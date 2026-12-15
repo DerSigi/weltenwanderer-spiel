@@ -1,0 +1,33 @@
+// LAN-Server: liefert das Spiel aus und verbindet die Spieler.  Start: node weltenwanderer-server.cjs [port]
+import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os';
+import { WebSocketServer } from 'ws';
+import { GameServer } from './gamelogic.js';
+
+const PORT = +(process.argv[2] || process.env.PORT || 8080);
+const HTML = [path.join(__dirname, 'Weltenwanderer.html'), path.join(__dirname, 'dist', 'index.html'), path.join(__dirname, 'index.html')].find(f => fs.existsSync(f));
+const game = new GameServer();
+
+const server = http.createServer((req, res) => {
+  if (req.url === '/' || req.url.startsWith('/?') || req.url.startsWith('/index.html')) {
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+    fs.createReadStream(HTML).pipe(res);
+  } else { res.writeHead(404); res.end('Nicht gefunden'); }
+});
+const wss = new WebSocketServer({ server, path: '/ws' });
+wss.on('connection', (ws) => {
+  const conn = { send: (s) => { if (ws.readyState === 1) ws.send(s); } };
+  ws.on('message', (data) => {
+    let msg; try { msg = JSON.parse(data); } catch { return; }
+    if (msg.t === 'hello' && !conn.player) { const p = game.join(conn, msg.name); console.log(`+ ${p.name} ist beigetreten (${game.players.size} online)`); }
+    else game.handle(conn, msg);
+  });
+  ws.on('close', () => { if (conn.player) console.log(`- ${conn.player.name} hat das Spiel verlassen`); game.leave(conn); });
+});
+setInterval(() => game.tick(), 100);
+server.listen(PORT, '0.0.0.0', () => {
+  console.log('\n  Weltenwanderer LAN-Server läuft.\n');
+  console.log(`  Auf diesem Mac:      http://localhost:${PORT}`);
+  for (const list of Object.values(os.networkInterfaces())) for (const a of list || [])
+    if (a.family === 'IPv4' && !a.internal) console.log(`  Im Netzwerk (Freunde): http://${a.address}:${PORT}`);
+  console.log('\n  Beenden mit Ctrl+C.\n');
+});

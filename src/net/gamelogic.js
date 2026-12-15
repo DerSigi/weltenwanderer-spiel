@@ -1,0 +1,262 @@
+// Spiel-Logik des Servers (Battle Royale). Läuft im LAN-Server (Node) und im Solo-Modus im Browser.
+import { rawHeight } from '../world/terrain.js';
+import { randomWeaponId, WEAPONS, AMMO, AMMO_IDS } from '../game/weapons.js';
+
+export const LOBBY = { x: 40, z: 418, r: 14 };
+const COLORS = [0x3f6fa8, 0xb5533c, 0x5f8f3e, 0xc9a55a, 0x8a4fb0, 0x2f9c9c, 0xd07a2a, 0x555a66, 0xc94a7a, 0x4a8fd6, 0x7a9a2a, 0xa83f3f];
+export const TEAM_COLORS = ['#4aa8ff', '#f2c14e', '#5fd35f', '#e8483b', '#b15ef0', '#2fd0c0', '#ff8c3a', '#e05aa8', '#9ad13a', '#c0c0c0', '#6f7cff', '#d8a060'];
+// Zonenphasen: Warten (s), Schrumpfen (s), Zielradius, Schaden pro Sekunde
+const ZONE_PHASES = [[75, 50, 430, 1], [50, 40, 240, 2], [45, 35, 130, 4], [40, 30, 65, 6], [30, 25, 25, 8], [20, 20, 0, 12]];
+const BUS_SPEED = 34, BUS_HEIGHT = 240;
+export const MEDS = { bandage: { name: 'Verband', max: 8, time: 2.5 }, tourniquet: { name: 'Aderpresse', max: 4, time: 3.5 }, medkit: { name: 'Medkit', max: 3, time: 6 } };
+function randomMed() { const r = Math.random(); return r < 0.55 ? 'bandage' : r < 0.8 ? 'tourniquet' : 'medkit'; }
+
+export class GameServer {
+  constructor() {
+    this.players = new Map(); this.items = new Map(); this.opened = new Set();
+    this.nextId = 1; this.nextItem = 1; this.timers = [];
+    this.phase = 'lobby'; this.teamSize = 2; this.host = null; this.bus = null; this.zone = null; this.startTeams = 0; this.lastZoneTick = 0;
+  }
+  now() { return Date.now(); }
+  broadcast(msg, except = null) { msg.now = this.now(); const s = JSON.stringify(msg); for (const p of this.players.values()) if (p !== except) p.conn.send(s); }
+  sendTo(p, msg) { msg.now = this.now(); p.conn.send(JSON.stringify(msg)); }
+  lobbySpot() { const a = Math.random() * Math.PI * 2, r = 3 + Math.random() * LOBBY.r; return { x: LOBBY.x + Math.cos(a) * r, z: LOBBY.z + Math.sin(a) * r }; }
+  lobbyInfo() {
+    return { t: 'lobby', teamSize: this.teamSize, host: this.host, phase: this.phase,
+      players: [...this.players.values()].map(p => ({ id: p.id, name: p.name, color: p.color, team: p.team, alive: p.alive, inMatch: p.inMatch, kills: p.kills })) };
+  }
+
+  join(conn, name) {
+    const id = this.nextId++;
+    const p = { id, conn, name: String(name || 'Spieler ' + id).slice(0, 16), color: COLORS[(id - 1) % COLORS.length], team: 0, hp: 100, alive: this.phase === 'lobby', inMatch: false, kills: 0, state: null, bleed: { light: false, heavy: false } };
+    this.players.set(id, p); conn.player = p;
+    if (!this.host || !this.players.has(this.host)) this.host = id;
+    this.sendTo(p, { t: 'welcome', id, color: p.color, name: p.name, spawn: this.lobbySpot(), phase: this.phase, teamSize: this.teamSize, host: this.host,
+      items: [...this.items.values()], opened: [...this.opened], bus: this.bus, zone: this.zone,
+      players: [...this.players.values()].filter(o => o !== p).map(o => ({ id: o.id, name: o.name, color: o.color, team: o.team, hp: o.hp, alive: o.alive, inMatch: o.inMatch, kills: o.kills, state: o.state })) });
+    this.broadcast({ t: 'join', id, name: p.name, color: p.color, team: p.team, alive: p.alive }, p);
+    this.broadcast(this.lobbyInfo());
+    return p;
+  }
+  leave(conn) {
+    const p = conn.player; if (!p) return;
+    this.players.delete(p.id);
+    if (this.host === p.id) this.host = this.players.size ? this.players.keys().next().value : null;
+    this.broadcast({ t: 'leave', id: p.id, name: p.name });
+    this.broadcast(this.lobbyInfo());
+    if (this.phase === 'match' || this.phase === 'bus') this.checkWin();
+  }
+  addItem(it) { const item = { id: this.nextItem++, ...it }; item.x = +item.x.toFixed(2); item.z = +item.z.toFixed(2); if (item.y != null) item.y = +(+item.y).toFixed(2); this.items.set(item.id, item); return item; }
+  ring(x, z, i, n, r = 0.9) { const a = (i / n) * Math.PI * 2 + 0.4; return { x: x + Math.cos(a) * r, z: z + Math.sin(a) * r }; }
+
+  handle(conn, msg) {
+    const p = conn.player; if (!p) return;
+    switch (msg.t) {
+      case 'state': p.state = msg.s; this.broadcast({ t: 'state', id: p.id, s: msg.s }, p); break;
+      case 'shot': this.broadcast({ t: 'shot', id: p.id, a: msg.a, b: msg.b, w: msg.w }, p); break;
+      case 'hit': {
+        const v = this.players.get(msg.target);
+        if (!v || !v.alive || !p.alive || this.phase !== 'match' || !v.inMatch) break;
+        if (v.team === p.team && v !== p) break; // kein Teambeschuss
+        const dmg = Math.max(0, Math.min(400, +msg.dmg || 0));
+        this.damage(v, dmg, p, msg.w, !!msg.head);
+        if (v.alive) { // Blutungen wie in Tarkov
+          const r = Math.random(); let changed = false;
+          if (r < 0.12 + dmg / 400) { if (!v.bleed.heavy) changed = true; v.bleed.heavy = true; }
+          else if (r < 0.45) { if (!v.bleed.light) changed = true; v.bleed.light = true; }
+          if (changed) { v.bleed.by = p.id; v.bleed.w = msg.w; this.broadcast({ t: 'bleed', id: v.id, light: v.bleed.light, heavy: v.bleed.heavy }); }
+        }
+        break;
+      }
+      case 'pickup': {
+        const item = this.items.get(msg.id); if (!item || !p.alive) { this.sendTo(p, { t: 'pickfail', id: msg.id }); break; }
+        this.items.delete(item.id); this.broadcast({ t: 'itemDel', id: item.id });
+        this.sendTo(p, { t: 'got', item }); break;
+      }
+      case 'drop': {
+        const it = msg.k === 'w' ? { k: 'w', w: msg.w, mag: msg.mag | 0 } : msg.k === 'm' ? { k: 'm', m: msg.m, n: msg.n | 0 } : { k: 'a', a: msg.a, n: msg.n | 0 };
+        if ((it.k === 'w' && !WEAPONS[it.w]) || (it.k === 'a' && (!AMMO[it.a] || it.n <= 0)) || (it.k === 'm' && (!MEDS[it.m] || it.n <= 0))) break;
+        const item = this.addItem({ ...it, x: +msg.x, z: +msg.z, y: msg.y }); this.broadcast({ t: 'items', items: [item] }); break;
+      }
+      case 'open': {
+        const cid = String(msg.cid); if (this.opened.has(cid) || !p.alive) break;
+        this.opened.add(cid); this.broadcast({ t: 'opened', cid });
+        const x = +msg.x, z = +msg.z, y = msg.y, out = [];
+        if (msg.kind === 'chest') {
+          const w = randomWeaponId(); const a = WEAPONS[w].ammo;
+          out.push({ k: 'w', w, mag: WEAPONS[w].mag }, { k: 'a', a, n: AMMO[a].stack }, { k: 'a', a, n: AMMO[a].stack });
+          if (Math.random() < 0.6) out.push({ k: 'm', m: randomMed(), n: 1 });
+          if (Math.random() < 0.35) { const a2 = AMMO_IDS[Math.floor(Math.random() * AMMO_IDS.length)]; out.push({ k: 'a', a: a2, n: AMMO[a2].stack }); }
+        } else {
+          const n = 2 + (Math.random() < 0.5 ? 1 : 0);
+          for (let i = 0; i < n; i++) { const a = randomAmmo(); out.push({ k: 'a', a, n: AMMO[a].stack }); }
+          if (Math.random() < 0.35) out.push({ k: 'm', m: 'bandage', n: 2 });
+        }
+        const items = out.map((it, i) => this.addItem({ ...it, ...this.ring(x, z, i, out.length, 1.0), y }));
+        this.broadcast({ t: 'items', items }); break;
+      }
+      case 'spawnLoot': {
+        if (this.phase !== 'lobby' && !conn.local) break; // nur in der Lobby (Übungsplatz) bzw. solo
+        const w = randomWeaponId(); const a = WEAPONS[w].ammo;
+        const items = [{ k: 'w', w, mag: WEAPONS[w].mag }, { k: 'a', a, n: AMMO[a].stack * 2 }, { k: 'm', m: randomMed(), n: 1 }].map((it, i) => this.addItem({ ...it, ...this.ring(+msg.x, +msg.z, i, 3, 0.9), y: msg.y }));
+        this.broadcast({ t: 'items', items }); break;
+      }
+      case 'team': {
+        if (this.phase !== 'lobby') break;
+        const t = Math.max(0, Math.min(12, msg.team | 0));
+        if (t && [...this.players.values()].filter(o => o.team === t && o !== p).length >= this.teamSize) { this.sendTo(p, { t: 'toast', text: `Team ${t} ist voll` }); break; }
+        p.team = t; this.broadcast(this.lobbyInfo()); break;
+      }
+      case 'settings': {
+        if (p.id !== this.host || this.phase !== 'lobby') break;
+        this.teamSize = Math.max(1, Math.min(4, msg.teamSize | 0)); this.broadcast(this.lobbyInfo()); break;
+      }
+      case 'start': if (p.id === this.host && this.phase === 'lobby') this.startMatch(); break;
+      case 'heal': {
+        if (!p.alive || !MEDS[msg.kind]) break;
+        if (msg.kind === 'bandage') p.bleed.light = false;
+        if (msg.kind === 'tourniquet') p.bleed.heavy = false;
+        if (msg.kind === 'medkit') { p.bleed.light = false; p.hp = Math.min(100, p.hp + 50); }
+        else p.hp = Math.min(100, p.hp + 5);
+        this.broadcast({ t: 'hp', id: p.id, hp: p.hp, by: 0, dmg: 0, heal: true });
+        this.broadcast({ t: 'bleed', id: p.id, light: p.bleed.light, heavy: p.bleed.heavy }); break;
+      }
+      case 'chat': this.broadcast({ t: 'chat', id: p.id, text: String(msg.text).slice(0, 120) }); break;
+    }
+  }
+
+  damage(v, dmg, by, w, head) {
+    v.hp = Math.max(0, v.hp - dmg);
+    this.broadcast({ t: 'hp', id: v.id, hp: v.hp, by: by ? by.id : 0, dmg, head, bl: v.bledOut != null && v.bleedTick ? 1 : 0 });
+    if (v.hp <= 0) this.eliminate(v, by, w);
+  }
+  eliminate(v, by, w) {
+    v.alive = false; v.bleed = { light: false, heavy: false }; if (by && by !== v) by.kills++;
+    // Ausrüstung fallen lassen
+    const st = v.state;
+    if (st && st.p) {
+      const out = [];
+      (st.inv || []).forEach(it => { if (it && WEAPONS[it.w]) out.push({ k: 'w', w: it.w, mag: it.m | 0 }); });
+      Object.entries(st.am || {}).forEach(([a, n]) => { if (AMMO[a] && n > 0) out.push({ k: 'a', a, n: n | 0 }); });
+      Object.entries(st.md || {}).forEach(([m, n]) => { if (MEDS[m] && n > 0) out.push({ k: 'm', m, n: n | 0 }); });
+      const items = out.map((it, i) => this.addItem({ ...it, ...this.ring(st.p[0], st.p[2], i, out.length, 1.1), y: st.p[1] }));
+      if (items.length) this.broadcast({ t: 'items', items });
+    }
+    const teamsAlive = this.aliveTeams();
+    const teamOut = !teamsAlive.has(v.team);
+    this.broadcast({ t: 'kill', bleed: !!v.bledOut, killer: by && by !== v ? by.id : 0, victim: v.id, w: w || null, kills: by ? by.kills : 0, place: teamOut ? teamsAlive.size + 1 : 0, zone: !by });
+    this.checkWin();
+  }
+  aliveTeams() { const s = new Set(); for (const p of this.players.values()) if (p.inMatch && p.alive) s.add(p.team); return s; }
+  checkWin() {
+    if (this.phase !== 'match' && this.phase !== 'bus') return;
+    const teams = this.aliveTeams();
+    if ((this.startTeams >= 2 && teams.size <= 1) || teams.size === 0) {
+      const team = teams.size ? [...teams][0] : null;
+      const winners = [...this.players.values()].filter(p => p.inMatch && p.team === team).map(p => p.name);
+      this.phase = 'end'; this.broadcast({ t: 'end', team, winners });
+      this.timers.push({ at: this.now() + 12000, fn: () => this.backToLobby() });
+    }
+  }
+  backToLobby() {
+    this.phase = 'lobby'; this.items.clear(); this.opened.clear(); this.bus = null; this.zone = null;
+    for (const p of this.players.values()) { p.alive = true; p.hp = 100; p.inMatch = false; p.bleed = { light: false, heavy: false }; }
+    for (const p of this.players.values()) this.sendTo(p, { t: 'phase', phase: 'lobby', spawn: this.lobbySpot() });
+    this.broadcast(this.lobbyInfo());
+  }
+
+  startMatch() {
+    const list = [...this.players.values()];
+    if (!list.length) return;
+    // Teams auffüllen
+    if (this.teamSize === 1) list.forEach(p => p.team = p.id);
+    else {
+      const count = (t) => list.filter(p => p.team === t).length;
+      for (const p of list) if (!p.team || count(p.team) > this.teamSize) {
+        p.team = 0; let t = 1; while (count(t) >= this.teamSize) t++; p.team = t;
+      }
+    }
+    list.forEach(p => { p.inMatch = true; p.alive = true; p.hp = 100; p.kills = 0; p.bleed = { light: false, heavy: false }; });
+    this.startTeams = new Set(list.map(p => p.team)).size;
+    this.items.clear(); this.opened.clear();
+    // Flugroute quer über die Insel
+    const a = Math.random() * Math.PI * 2, off = (Math.random() - 0.5) * 300;
+    const nx = -Math.sin(a), nz = Math.cos(a);
+    const from = [Math.cos(a) * -820 + nx * off, Math.sin(a) * -820 + nz * off], to = [Math.cos(a) * 820 + nx * off, Math.sin(a) * 820 + nz * off];
+    const dur = Math.hypot(to[0] - from[0], to[1] - from[1]) / BUS_SPEED * 1000;
+    const t0 = this.now() + 4000;
+    this.bus = { from, to, y: BUS_HEIGHT, t0, dur };
+    this.zone = { idx: -1, cx: 0, cz: 0, r: 900, ncx: 0, ncz: 0, nr: 900, waitEnd: t0, shrinkEnd: t0, dmg: 1 };
+    this.nextZone();
+    this.phase = 'match';
+    this.broadcast({ t: 'phase', phase: 'bus', bus: this.bus, zone: this.zone, teamSize: this.teamSize });
+    this.broadcast(this.lobbyInfo());
+  }
+  nextZone() {
+    const z = this.zone; z.idx++;
+    if (z.idx >= ZONE_PHASES.length) { z.cx = z.ncx; z.cz = z.ncz; z.r = z.nr; z.waitEnd = z.shrinkEnd = Infinity; return; }
+    const [wait, shrink, nr, dmg] = ZONE_PHASES[z.idx];
+    z.cx = z.ncx; z.cz = z.ncz; z.r = z.nr;
+    // neuer Mittelpunkt innerhalb der aktuellen Zone, bevorzugt auf Land
+    let best = null;
+    for (let i = 0; i < 40; i++) {
+      const a = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * Math.max(0, z.r - nr) * (z.idx === 0 ? 0.6 : 1);
+      const x = z.cx + Math.cos(a) * d, zz = z.cz + Math.sin(a) * d; const h = rawHeight(x, zz);
+      if (h > 2 && h < 100) { best = [x, zz]; break; } if (!best) best = [x, zz];
+    }
+    z.ncx = +best[0].toFixed(1); z.ncz = +best[1].toFixed(1); z.nr = nr; z.dmg = dmg;
+    const base = Math.max(this.now(), z.shrinkEnd === Infinity ? this.now() : z.shrinkEnd);
+    z.waitEnd = base + wait * 1000; z.shrinkEnd = z.waitEnd + shrink * 1000;
+  }
+  zoneNow(t = this.now()) {
+    const z = this.zone; if (!z) return null;
+    if (t <= z.waitEnd) return { x: z.cx, z: z.cz, r: z.r };
+    const k = Math.min(1, (t - z.waitEnd) / (z.shrinkEnd - z.waitEnd));
+    return { x: z.cx + (z.ncx - z.cx) * k, z: z.cz + (z.ncz - z.cz) * k, r: z.r + (z.nr - z.r) * k };
+  }
+  tick() {
+    const now = this.now();
+    this.timers = this.timers.filter(t => { if (t.at <= now) { t.fn(); return false; } return true; });
+    if (this.phase === 'match' && now - (this.lastBleed || 0) >= 1000) {
+      this.lastBleed = now;
+      for (const p of this.players.values()) {
+        if (!p.alive || !p.inMatch || !(p.bleed.light || p.bleed.heavy)) continue;
+        const dmg = (p.bleed.light ? 1 : 0) + (p.bleed.heavy ? 3 : 0);
+        p.bledOut = p.hp - dmg <= 0; p.bleedTick = true;
+        this.damage(p, dmg, this.players.get(p.bleed.by) || null, p.bleed.w, false);
+        p.bledOut = false; p.bleedTick = false;
+      }
+    }
+    if (this.phase === 'match' && this.zone) {
+      if (now >= this.zone.shrinkEnd && this.zone.shrinkEnd !== Infinity) { this.nextZone(); this.broadcast({ t: 'zone', zone: this.zone }); }
+      if (now - this.lastZoneTick >= 1000 && now > this.bus.t0 + this.bus.dur * 0.3) {
+        this.lastZoneTick = now; const zn = this.zoneNow(now);
+        for (const p of this.players.values()) {
+          if (!p.inMatch || !p.alive || !p.state || !p.state.p || p.state.po === 'bus') continue;
+          if (Math.hypot(p.state.p[0] - zn.x, p.state.p[2] - zn.z) > zn.r) this.damage(p, this.zone.dmg, null, null, false);
+        }
+      }
+    }
+  }
+}
+function randomAmmo() {
+  const w = { '9mm': 5, '12g': 3, '556': 5, '762': 3, '44': 2, '300': 1, 'cell': 1 }; let r = Math.random() * 20;
+  for (const [a, n] of Object.entries(w)) { r -= n; if (r <= 0) return a; } return '9mm';
+}
+
+/** Solo-Modus: gleicher Server, aber im Browser. */
+export function createLocalConnection(onMessage) {
+  const server = new GameServer(); server.teamSize = 1;
+  const conn = { local: true, send: (s) => setTimeout(() => onMessage(JSON.parse(s)), 0) };
+  setInterval(() => server.tick(), 100);
+  return { local: true, hello(name) { server.join(conn, name); }, send(msg) { server.handle(conn, msg); } };
+}
+
+export function createWsConnection(url, onMessage, onClose) {
+  const ws = new WebSocket(url); const queue = [];
+  ws.onmessage = (e) => onMessage(JSON.parse(e.data));
+  ws.onclose = () => onClose && onClose();
+  ws.onopen = () => { queue.forEach(m => ws.send(m)); queue.length = 0; };
+  const send = (msg) => { const s = JSON.stringify(msg); ws.readyState === 1 ? ws.send(s) : queue.push(s); };
+  return { local: false, hello(name) { send({ t: 'hello', name }); }, send };
+}

@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Weltenwanderer</title>
+<meta name="claude:search" content="Open-World-Shooter im Cel-Shading-Stil, spielbar im Browser, solo oder im lokalen Netzwerk. Man läuft, sprintet, duckt sich, liegt oder rutscht über eine Insel mit Dorf, Bauernhof, Wachturm und Ruinen, sammelt zufällig verteilte Waffen in fünf Seltenheitsstufen und kämpft gegen Mitspieler oder Übungspuppen.">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#cfe6ee;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;user-select:none}
+canvas{display:block}
+#hud{display:none;position:fixed;inset:0;pointer-events:none;color:#fff;text-shadow:0 1px 3px #0009}
+#minimap{position:fixed;top:14px;right:14px;width:170px;height:170px;border-radius:50%;border:3px solid #f4ecd8;box-shadow:0 2px 10px #0004}
+#crosshair{--s:8px;position:fixed;left:50%;top:50%;width:0;height:0}
+#crosshair i{position:absolute;background:#fff;box-shadow:0 0 2px #000}
+#crosshair i:nth-child(1){width:2px;height:8px;left:-1px;top:calc(-1 * var(--s) - 8px)}#crosshair i:nth-child(2){width:2px;height:8px;left:-1px;top:var(--s)}
+#crosshair i:nth-child(3){height:2px;width:8px;top:-1px;left:calc(-1 * var(--s) - 8px)}#crosshair i:nth-child(4){height:2px;width:8px;top:-1px;left:var(--s)}
+#crosshair i:nth-child(5){width:3px;height:3px;left:-1.5px;top:-1.5px;border-radius:50%}
+#hitmarker{position:fixed;left:50%;top:50%;width:26px;height:26px;margin:-13px;opacity:0}
+#hitmarker::before,#hitmarker::after{content:"";position:absolute;left:12px;top:0;width:2px;height:26px;background:#fff;transform:rotate(45deg)}#hitmarker::after{transform:rotate(-45deg)}
+#hitmarker.show{animation:fade .3s}
+@keyframes fade{from{opacity:1}to{opacity:0}}
+#bottom{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:8px}
+#hpwrap{width:340px;height:16px;background:#0006;border-radius:9px;overflow:hidden;position:relative}
+#hpbar{height:100%;width:100%;background:#e9f1e4;transition:width .2s}#hptext{position:absolute;inset:0;text-align:center;font-size:12px;line-height:16px;color:#222;text-shadow:none;font-weight:700}
+#slots{display:flex;gap:8px}
+.slot{--rc:#666;min-width:150px;padding:6px 10px 6px 26px;background:#0007;border-radius:8px;border-bottom:4px solid var(--rc);position:relative;display:flex;flex-direction:column;opacity:.65}
+.slot.active{opacity:1;background:#000a;outline:2px solid #fff8}
+.slot .key{position:absolute;left:8px;top:6px;font-size:12px;opacity:.8}.slot .wn{font-weight:700;color:var(--rc)}.slot .wr{font-size:11px;opacity:.85}.slot .am{position:absolute;right:10px;top:6px;font-weight:700}
+#status{position:fixed;left:16px;bottom:16px;font-size:13px;background:#0005;padding:4px 10px;border-radius:10px}
+#help{position:fixed;left:16px;top:14px;font-size:12px;line-height:1.6;background:#0004;padding:6px 10px;border-radius:8px}
+#prompt{display:none;position:fixed;left:50%;top:62%;transform:translateX(-50%);background:#000a;padding:8px 14px;border-radius:8px;font-size:15px}
+#prompt small{opacity:.75;margin-left:6px}
+kbd{background:#fff;color:#222;border-radius:4px;padding:0 6px;font-size:12px;text-shadow:none;font-weight:700}
+#toast{position:fixed;left:50%;top:22%;transform:translateX(-50%);font-size:20px;font-weight:700;opacity:0}#toast.show{animation:toast 2.5s}
+@keyframes toast{0%{opacity:0}10%{opacity:1}75%{opacity:1}100%{opacity:0}}
+#killfeed{position:fixed;right:16px;top:200px;display:flex;flex-direction:column;gap:4px;align-items:flex-end;font-size:13px}#killfeed div{background:#0006;padding:3px 8px;border-radius:6px}
+#scoreboard{display:none;position:fixed;left:50%;top:18%;transform:translateX(-50%);min-width:340px;background:#000b;border-radius:12px;padding:12px 18px}
+#scoreboard h3{margin:0 0 8px}#scoreboard div{display:flex;gap:8px;align-items:center;padding:3px 0}#scoreboard i{width:12px;height:12px;border-radius:50%}#scoreboard span{margin-left:auto;opacity:.85}
+.dmg{position:fixed;transform:translate(-50%,-50%);font-weight:800;font-size:22px;color:#fff;-webkit-text-stroke:1px #000a}.dmg.head{color:#ffd23a;font-size:26px}
+#reload{display:none;position:fixed;left:50%;top:56%;transform:translateX(-50%);font-size:14px;background:#0007;padding:3px 10px;border-radius:8px}
+#vignette{position:fixed;inset:0;box-shadow:inset 0 0 160px 40px #c0281ecc;opacity:0}#vignette.show{animation:fade .6s}
+#scope{display:none;position:fixed;inset:0;background:radial-gradient(circle at center,transparent 0 33vh,#000 33.2vh)}
+#scope::before{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:#000}#scope::after{content:"";position:absolute;top:0;bottom:0;left:50%;width:1px;background:#000}
+#death{display:none;position:fixed;left:0;right:0;top:16%;align-items:center;flex-direction:column;font-size:32px;font-weight:800}
+#endscreen{display:none;position:fixed;inset:0;background:#0006;align-items:center;justify-content:center;flex-direction:column;font-size:54px;font-weight:900;color:#f5c542}#endscreen small{font-size:18px;color:#fff;font-weight:400;margin-top:8px}
+#topbar{position:fixed;left:50%;top:12px;transform:translateX(-50%);display:flex;gap:14px;flex-wrap:wrap;justify-content:center;font-size:15px;font-weight:700}#topbar span{background:#0006;padding:4px 12px;border-radius:10px}#topbar .big{flex-basis:100%;text-align:center;font-size:20px;margin-top:40px}
+#lobbypanel{display:none;position:fixed;left:16px;top:90px;width:260px;background:#000a;border-radius:12px;padding:10px 14px;font-size:14px}#lobbypanel h3{margin:0 0 6px}#lobbypanel .team{margin:6px 0}#lobbypanel .team div{padding-left:10px}#lobbypanel p{font-size:12px;margin:8px 0 0;line-height:1.7}
+#ammolist{position:fixed;right:16px;bottom:16px;display:flex;flex-direction:column;gap:2px;align-items:flex-end;font-size:12px}#ammolist span{background:#0005;padding:2px 8px;border-radius:6px}
+#outzone{display:none;position:fixed;left:50%;top:30%;transform:translateX(-50%);color:#d6b8ff;font-size:22px;font-weight:800}
+#spectating{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);font-size:14px}
+#vignette.zone{box-shadow:inset 0 0 160px 40px #7a3cd0cc}
+.slot .am small{opacity:.7;font-weight:400}
+#death small{font-size:16px;font-weight:400;margin-top:8px}
+#paused{display:none;position:fixed;left:50%;top:40%;transform:translateX(-50%);background:#000a;padding:10px 18px;border-radius:10px;font-size:15px}
+#intro{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#0003}
+#intro .card{background:#f8f2e2f2;color:#3b3226;border-radius:14px;padding:24px 32px;max-width:520px;box-shadow:0 6px 30px #0004}
+#intro h1{margin:0 0 4px;font-size:28px}#intro p{margin:6px 0;font-size:14px;line-height:1.55}
+#intro input{font-size:16px;padding:8px 10px;border-radius:8px;border:1px solid #bba;width:200px}
+#intro button{font-size:16px;padding:9px 18px;border-radius:8px;border:0;background:#a0522d;color:#fff;font-weight:700;cursor:pointer;margin-left:6px}
+#mpinfo{font-size:13px;color:#6b5b45}
+.rar{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.rar span{font-size:12px;padding:2px 8px;border-radius:10px;color:#fff;font-weight:700}
+#medlist{position:fixed;left:16px;bottom:52px;display:flex;flex-direction:column;gap:3px;font-size:12px}#medlist span{background:#0005;padding:2px 8px;border-radius:6px}#medlist span.none{opacity:.4}#medlist span.hint{opacity:.7;background:none}#medlist b{color:#9fe3a0;margin-left:4px}
+#medbar{display:none;position:fixed;left:50%;top:58%;transform:translateX(-50%);width:240px;height:18px;background:#000a;border-radius:9px;overflow:hidden}#medbar i{position:absolute;left:0;top:0;bottom:0;background:#6fbf73}#medbar span{position:absolute;inset:0;text-align:center;font-size:12px;line-height:18px;font-weight:700}
+#bleedind{position:fixed;left:50%;bottom:118px;transform:translateX(-50%);display:flex;gap:8px;font-size:14px;font-weight:800}#bleedind span{background:#5a0606d0;padding:3px 10px;border-radius:8px;animation:pulse 1s infinite}#bleedind span.heavy{background:#a00d0d;animation-duration:.5s}
+@keyframes pulse{50%{opacity:.55}}
+#lowhp{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(circle at center,transparent 35%,#3a0000 100%)}
+</style></head><body>
+<div id="hud">
+  <canvas id="minimap" width="200" height="200"></canvas>
+  <div id="help"><kbd>WASD</kbd> laufen · <kbd>Shift</kbd> sprinten · <kbd>Leertaste</kbd> springen · <kbd>C</kbd> ducken (beim Sprinten: rutschen) · <kbd>Y</kbd> hinlegen<br>
+  <kbd>Leertaste</kbd> an Kante: klettern · Springen+Strafen: Bunny-Hop<br><kbd>Linksklick</kbd> schießen · <kbd>Rechtsklick</kbd> zielen · <kbd>R</kbd> nachladen · <kbd>E</kbd> aufheben · <kbd>G</kbd> wegwerfen · <kbd>1</kbd><kbd>2</kbd> Waffe · <kbd>V</kbd> Ego/3.-Person · <kbd>Tab</kbd> Spieler<br><kbd>H</kbd> behandeln · <kbd>4</kbd> Verband · <kbd>5</kbd> Aderpresse · <kbd>6</kbd> Medkit</div>
+  <div id="crosshair"><i></i><i></i><i></i><i></i><i></i></div><div id="hitmarker"></div>
+  <div id="scope"></div><div id="vignette"></div>
+  <div id="prompt"></div><div id="reload">Lädt nach …</div><div id="toast"></div>
+  <div id="killfeed"></div><div id="scoreboard"></div>
+  <div id="bottom"><div id="slots"></div><div id="hpwrap"><div id="hpbar"></div><div id="hptext">100</div></div></div>
+  <div id="status"></div>
+  <div id="topbar"></div><div id="lobbypanel"></div><div id="ammolist"></div><div id="medlist"></div><div id="medbar"><i></i><span></span></div><div id="bleedind"></div><div id="lowhp"></div>
+  <div id="outzone">Du bist außerhalb der Zone!</div><div id="spectating"></div>
+  <div id="endscreen"><b id="endtitle"></b><small id="endtext"></small><small>Zurück in die Lobby in wenigen Sekunden …</small></div>
+  <div id="death"><b id="deathtitle">Du wurdest eliminiert</b><small id="deathtext"></small></div>
+  <div id="paused">Klicke ins Bild, um weiterzuspielen</div>
+</div>
+<div id="intro"><div class="card"><h1>Weltenwanderer</h1>
+<p>Battle Royale auf der Insel: aus dem Luftschiff abspringen, Truhen plündern, Munition sammeln, in der Zone überleben – allein oder im Team mit Freunden im lokalen Netzwerk.</p>
+<div class="rar"><span style="background:#8a8a8a">Gewöhnlich</span><span style="background:#3fa83f">Ungewöhnlich</span><span style="background:#2f86d8">Selten</span><span style="background:#9a45d8">Episch</span><span style="background:#d88a12">Legendär</span></div>
+<p style="margin-top:14px"><input id="pname" maxlength="16" placeholder="Dein Name"><button id="startbtn">Spielen</button></p>
+<p id="mpinfo"></p></div></div>
+<script>/*BUNDLE*/</script>
+</body></html>

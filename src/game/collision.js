@@ -1,0 +1,64 @@
+// Kollision: Kapsel gegen statische Welt (BVH) + Strahltests für Schüsse.
+import * as THREE from 'three';
+import { MeshBVH } from 'three-mesh-bvh';
+
+function mergePositions(geos) {
+  let total = 0; const parts = geos.map(g => { const n = g.index ? g.toNonIndexed() : g; total += n.attributes.position.array.length; return n.attributes.position.array; });
+  const arr = new Float32Array(total); let o = 0; for (const a of parts) { arr.set(a, o); o += a.length; }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+  return geo;
+}
+
+export class Collision {
+  constructor(colliderGeos, terrainMesh) {
+    this.geo = mergePositions(colliderGeos);
+    this.bvh = new MeshBVH(this.geo, { maxLeafSize: 12 });
+    this.terrainBvh = new MeshBVH(terrainMesh.geometry);
+    this.seg = new THREE.Line3(); this.box = new THREE.Box3();
+    this.v1 = new THREE.Vector3(); this.v2 = new THREE.Vector3();
+    this.ray = new THREE.Ray();
+  }
+  /**
+   * Schiebt eine senkrechte Kapsel (Fußpunkt feet, Höhe h, Radius r) aus der Geometrie.
+   * Gibt { dx, dy, dz, ground } zurück: Korrektur und ob von unten gestützt (Boden/Treppe).
+   */
+  capsule(feet, h, r) {
+    const seg = this.seg; seg.start.set(feet.x, feet.y + r, feet.z); seg.end.set(feet.x, feet.y + Math.max(h - r, r + 0.01), feet.z);
+    const sx = seg.start.x, sy = seg.start.y, sz = seg.start.z;
+    for (let it = 0; it < 3; it++) {
+      this.box.makeEmpty(); this.box.expandByPoint(seg.start); this.box.expandByPoint(seg.end);
+      this.box.min.addScalar(-r); this.box.max.addScalar(r);
+      let moved = false;
+      this.bvh.shapecast({
+        intersectsBounds: b => b.intersectsBox(this.box),
+        intersectsTriangle: tri => {
+          const d = tri.closestPointToSegment(seg, this.v1, this.v2);
+          if (d < r) {
+            const depth = r - d; const dir = this.v2.sub(this.v1).normalize();
+            if (!isFinite(dir.x)) return;
+            seg.start.addScaledVector(dir, depth); seg.end.addScaledVector(dir, depth); moved = true;
+          }
+        },
+      });
+      if (!moved) break;
+    }
+    const dx = seg.start.x - sx, dy = seg.start.y - sy, dz = seg.start.z - sz;
+    return { dx, dy, dz, ground: dy > Math.hypot(dx, dz) * 0.6 && dy > 1e-4 };
+  }
+  /** Nächster Treffer gegen Gebäude/Felsen/Bäume und Gelände. */
+  raycast(origin, dir, far = 800) {
+    this.ray.origin.copy(origin); this.ray.direction.copy(dir);
+    let best = null;
+    const a = this.bvh.raycastFirst(this.ray, THREE.DoubleSide, 0, far);
+    if (a) best = a;
+    const b = this.terrainBvh.raycastFirst(this.ray, THREE.DoubleSide, 0, far);
+    if (b && (!best || b.distance < best.distance)) best = b;
+    return best;
+  }
+  /** Höchster Boden (Gebäudeboden) unter einem Punkt, sonst null. */
+  floorBelow(x, y, z, maxDrop = 30) {
+    this.ray.origin.set(x, y, z); this.ray.direction.set(0, -1, 0);
+    const a = this.bvh.raycastFirst(this.ray, THREE.DoubleSide, 0, maxDrop);
+    return a ? a.point.y : null;
+  }
+}

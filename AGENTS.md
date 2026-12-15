@@ -1,0 +1,50 @@
+# Weltenwanderer – Regeln für KI-Assistenten (Claude, ChatGPT/Codex, …)
+
+Dieses Projekt wird von **mehreren KI-Assistenten parallel** bearbeitet (Claude und ChatGPT), Auftraggeber ist Kai.
+Diese Datei ist die gemeinsame Arbeitsgrundlage. **Vor jeder Arbeit lesen: `AGENTS.md` und `HANDOFF.md`.**
+
+## Das Spiel
+Originelles Battle Royale im Cel-Shading-Stil (three.js), läuft als EINE HTML-Datei im Browser, Mehrspieler im LAN.
+Sprache im Spiel, in Kommentaren und Doku: **Deutsch**. Lizenz MIT.
+**Eigenes Design:** keine Figuren, Orte, Namen, Logos oder Assets aus existierenden Spielen nachbauen.
+
+## Bauen und testen
+```
+npm install
+node build.mjs                 # → dist/index.html (Spiel) + dist/weltenwanderer-server.cjs (LAN-Server)
+node dist/weltenwanderer-server.cjs 8080   # Server, dann http://localhost:8080 öffnen
+```
+- Fertige Kopien liegen zusätzlich im Hauptordner: `Weltenwanderer.html`, `weltenwanderer-server.cjs`.
+  Nach jedem Build aktualisieren: `cp dist/index.html Weltenwanderer.html && cp dist/weltenwanderer-server.cjs .`
+- Einzelmodell prüfen: `node tools/check.mjs <datei>` · Vorschau-PNG: `node tools/preview.mjs <datei> [export]`
+- Screenshot ohne Fenster (Linux, Chrome nötig): `tools/shot.sh "x,z,yaw,pitch,höhe" out.jpg "demo=tp"`
+  Test-Parameter in der URL: `?shot=…&demo=tp|fp|bus|glide&killdummy=1|selfdie=1&kt=Sekunden`
+- Konsolenfehler suchen: `tools/errs.sh "shot=40,402,0,-0.2,1.7&demo=tp"`
+
+## Aufbau
+| Ordner/Datei | Inhalt |
+|---|---|
+| `src/main.js` | Spielschleife, Bewegung, Schießen, HUD, Netzwerk-Client, Tod/Blut-Anzeige |
+| `src/net/gamelogic.js` | **Server-Logik** (läuft im Node-Server UND im Browser für Solo): Match, Zone, Truhen-Beute, Treffer, Blutung |
+| `src/net/server.js` | HTTP + WebSocket (`/ws`), Port aus argv |
+| `src/game/` | `weapons.js` (Waffen, Seltenheit, Munition), `collision.js` (three-mesh-bvh), `sound.js`, `blood.js` |
+| `src/world/` | Gelände (`terrain.js`), Weltaufbau/Platzierung (`world.js`), Materialien/Palette |
+| `src/buildings/`, `src/nature/`, `src/weapons/`, `src/characters/`, `src/vehicles/`, `src/items/` | Modelle als JS-Funktionen |
+| `index.template.html` | HUD/CSS, `/*BUNDLE*/` wird beim Build ersetzt |
+| `CONTRACT.md`, `WEAPONS_CONTRACT.md` | Pflichtregeln für neue Modelle |
+
+## Netzwerk-Protokoll (JSON über WebSocket)
+Client → Server: `hello, state, shot, hit, pickup, drop, open, spawnLoot, team, settings, start, heal, chat`
+Server → Client: `welcome, lobby, join, leave, state, shot, hp, kill, phase, zone, end, items, itemDel, opened, got, bleed, toast`
+Neue Nachrichten in **beiden** Dateien (`gamelogic.js` und `main.js` → `onNet`) ergänzen und hier eintragen.
+
+## Zusammenarbeit – so vermeiden wir Konflikte
+1. **Vor dem Start** in `HANDOFF.md` unter „In Arbeit“ eintragen: wer (Claude/ChatGPT), was, welche Dateien.
+   Dateien, die dort von jemand anderem gelistet sind, nicht gleichzeitig ändern.
+2. **Kleine, gezielte Änderungen.** Keine Dateien komplett neu schreiben oder umformatieren, keine Umbenennungen
+   ohne Absprache – sonst gehen die Änderungen des anderen verloren.
+3. **Vor dem Abgeben:** `node build.mjs` muss fehlerfrei laufen, Spiel kurz testen, Kopien im Hauptordner aktualisieren.
+4. **Nach dem Abgeben** in `HANDOFF.md`: Eintrag aus „In Arbeit“ entfernen, unter „Protokoll“ oben eine Zeile
+   ergänzen (Datum, wer, was, welche Dateien), offene Punkte unter „Offene Aufgaben“ pflegen.
+5. Wenn Git vorhanden ist: pro Aufgabe ein Commit mit klarer Nachricht, vorher `git pull`.
+6. Bestehende Spielwerte (Waffenschaden, Zonenzeiten …) nur ändern, wenn Kai es verlangt; dann im Protokoll nennen.

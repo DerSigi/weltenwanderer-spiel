@@ -1,0 +1,166 @@
+// Baut die gesamte Spielwelt (Gelände, Orte, Vegetation, Himmel) in eine Szene.
+import * as THREE from 'three';
+import { toon, palette, mesh } from './materials.js';
+import { makeRng, makeNoise2D, fbm } from './noise.js';
+import { createTerrain, heightAt, addPad, ROADS, roadDist, pads, WORLD_SIZE, WATER_LEVEL } from './terrain.js';
+import * as village from '../buildings/village.js';
+import * as outpost from '../buildings/outpost.js';
+import * as ruins from '../buildings/ruins.js';
+import * as farm from '../buildings/farm.js';
+import * as nature from '../nature/nature.js';
+
+export function buildWorld(scene, { lowDetail = false } = {}) {
+// ---------- Orte & Gebäude ----------
+const ctxFor = (seed) => ({ THREE, toon, palette, mesh, rng: makeRng(seed) });
+const animated = [];
+const POIS = []; const placed = []; const colliders = []; // Geometrien in Weltkoordinaten
+let seed = 100;
+
+function place(fn, x, z, { rot = 0, face = null, y = null, pad = true, scale = 1, poi = null } = {}) {
+  const g = fn(ctxFor(seed++));
+  const fp = (g.userData.footprint || 0) * scale;
+  if (pad && fp > 0) addPad(x, z, fp + 1, y ?? undefined);
+  if (face) rot = Math.atan2(face[0] - x, face[1] - z);
+  g.position.set(x, y ?? heightAt(x, z), z);
+  g.rotation.y = rot; g.scale.setScalar(scale);
+  g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  scene.add(g); placed.push(g);
+  if (g.userData.update) animated.push(g.userData.update);
+  if (poi) POIS.push({ name: poi, x, z, kind: g.userData.name });
+  return g;
+}
+
+// Wege (vor dem Gelände, damit sie eingefärbt werden)
+ROADS.push(
+  [[40, 430], [70, 330], [120, 220], [150, 150]],
+  [[150, 95], [185, 50], [240, 40], [285, -15], [298, -48]],
+  [[150, 95], [140, 20], [127, -70]],
+  [[103, -99], [40, -135], [-50, -120], [-120, -112]],
+  [[-150, -130], [-200, -160], [-245, -190]],
+  [[185, 50], [260, 120], [330, 220]],
+);
+
+addPad(40, 430, 8); // Startpunkt frei halten
+// Gelände-Flächen für Dorf, Hof, Ruine vorab einebnen
+const V = { x: 150, z: 120 }; addPad(V.x, V.z, 62);
+const F = { x: -140, z: -115 }; addPad(F.x, F.z, 58);
+
+// Dorf „Lindenau“
+const vh = heightAt(V.x, V.z);
+place(village.buildWell, V.x, V.z, { pad: false, poi: 'Lindenau' });
+place(village.buildInn, V.x, V.z - 26, { pad: false });
+for (const [x, z] of [[-30, -8], [30, -6], [-24, 26], [26, 28], [-44, 18], [46, 16], [0, 44], [-14, -46], [20, -46]])
+  place(village.buildCottage, V.x + x, V.z + z, { face: [V.x, V.z], pad: false });
+place(village.buildMarketStall, V.x - 9, V.z + 10, { face: [V.x, V.z], pad: false });
+place(village.buildMarketStall, V.x + 10, V.z + 11, { face: [V.x, V.z], pad: false });
+place(village.buildMarketStall, V.x + 12, V.z - 9, { face: [V.x, V.z], pad: false });
+
+// Bauernhof „Mühlengrund“
+place(farm.buildWindmill, F.x + 38, F.z - 30, { pad: false, face: [F.x, F.z], poi: 'Mühlengrund' });
+place(farm.buildBarn, F.x - 22, F.z + 18, { pad: false, face: [F.x, F.z + 40] });
+place(farm.buildStable, F.x - 26, F.z - 30, { pad: false, face: [F.x, F.z] });
+place(farm.buildFieldPlot, F.x + 20, F.z + 16, { pad: false, rot: 0.1 });
+place(farm.buildFieldPlot, F.x + 22, F.z + 34, { pad: false, rot: 0.1 });
+place(village.buildCottage, F.x + 4, F.z - 4, { pad: false, face: [F.x + 20, F.z + 30] });
+
+// Außenposten „Falkenwacht“
+place(outpost.buildWatchtower, 300, -58, { face: [150, 120], poi: 'Falkenwacht' });
+place(outpost.buildCampfire, 282, -32, { face: [300, -58] });
+place(outpost.buildGate, 240, 40, { rot: Math.atan2(55, -10) });
+place(outpost.buildCampfire, -300, 280, { face: [-380, 380], poi: 'Seelager' });
+
+// Brücke über den Fluss
+{
+  const cx = 115, cz = -85; const ax = Math.cos(-0.885), az = -Math.sin(-0.885);
+  const len = 24 * 1.5 / 2 + 3, bankH = 3.2;
+  addPad(cx + ax * len, cz + az * len, 5, bankH); addPad(cx - ax * len, cz - az * len, 5, bankH);
+  const b = place(outpost.buildBridge, cx, cz, { y: bankH, rot: -0.885, pad: false, poi: 'Flussbrücke' });
+  b.scale.set(1.5, 1, 1.1);
+}
+
+// Ruinen der Stufenerbauer
+place(ruins.buildTempleRuin, -262, -212, { face: [-150, -120], poi: 'Tempel der Stufenerbauer' });
+place(ruins.buildArch, -228, -180, { face: [-150, -120] });
+place(ruins.buildArch, -310, -258, { rot: 0.6 });
+place(ruins.buildStatue, -236, -194, { face: [-150, -120] });
+place(ruins.buildStatue, -246, -178, { face: [-150, -120] });
+place(ruins.buildMonolith, 60, -385, { poi: 'Gipfelmonolith' });
+place(ruins.buildMonolith, -430, 60, { poi: 'Westmonolith' });
+place(ruins.buildMonolith, 340, 270, { poi: 'Wiesenmonolith' });
+place(ruins.buildArch, 320, 250, { rot: 1.2 });
+place(ruins.buildStatue, -60, 250, { face: [40, 430] });
+
+// ---------- Gelände & Wasser ----------
+const terrain = createTerrain(lowDetail ? 360 : 420);
+scene.add(terrain);
+
+const waterMat = new THREE.MeshToonMaterial({ color: palette.water, transparent: true, opacity: 0.82 });
+const water = new THREE.Mesh(new THREE.PlaneGeometry(8000, 8000), waterMat);
+water.rotation.x = -Math.PI / 2; water.position.y = WATER_LEVEL; water.receiveShadow = true;
+scene.add(water);
+
+// ---------- Vegetation (instanziert) ----------
+const vn = makeNoise2D(77), vn2 = makeNoise2D(91);
+const slopeAt = (x, z) => { const e = 1.5; return Math.hypot(heightAt(x + e, z) - heightAt(x - e, z), heightAt(x, z + e) - heightAt(x, z - e)) / (2 * e); };
+const nearPad = (x, z, extra) => pads.some(p => Math.hypot(x - p.x, z - p.z) < p.r + extra);
+
+function scatter(fn, variants, count, accept, { tilt = 0, minS = 0.8, maxS = 1.25, padGap = 4, roadGap = 4, collide = null, trunkR = 0.3, trunkH = 4 } = {}) {
+  const rng = makeRng(seed++);
+  const protos = Array.from({ length: variants }, (_, i) => fn(ctxFor(1000 + seed * 7 + i)));
+  const mats = protos.map(() => []);
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3(), p = new THREE.Vector3();
+  let tries = 0;
+  while (mats.reduce((a, b) => a + b.length, 0) < count && tries++ < count * 30) {
+    const x = (rng() - 0.5) * WORLD_SIZE * 0.95, z = (rng() - 0.5) * WORLD_SIZE * 0.95;
+    const h = heightAt(x, z);
+    if (h < 1.8) continue;
+    if (!accept(x, z, h, rng)) continue;
+    if (roadGap && roadDist(x, z) < roadGap) continue;
+    if (nearPad(x, z, padGap)) continue;
+    const sc = minS + rng() * (maxS - minS);
+    e.set((rng() - 0.5) * tilt, rng() * Math.PI * 2, (rng() - 0.5) * tilt);
+    m4.compose(p.set(x, h, z), q.setFromEuler(e), s.set(sc, sc, sc));
+    const vi = Math.floor(rng() * variants); mats[vi].push(m4.clone());
+    if (collide === 'trunk') { const c = new THREE.CylinderGeometry(trunkR * sc, trunkR * sc * 1.2, trunkH * sc, 7, 1, true); c.translate(x, h + trunkH * sc / 2 - 0.3, z); colliders.push(c); }
+    else if (collide === 'mesh') protos[vi].children.forEach(ch => { if (ch.isMesh) colliders.push(ch.geometry.clone().applyMatrix4(m4)); });
+  }
+  protos.forEach((g, i) => g.children.forEach(child => {
+    if (!child.isMesh || !mats[i].length) return;
+    const im = new THREE.InstancedMesh(child.geometry, child.material, mats[i].length);
+    mats[i].forEach((m, j) => im.setMatrixAt(j, m));
+    im.castShadow = child.castShadow; im.receiveShadow = child.receiveShadow;
+    im.computeBoundingSphere(); scene.add(im);
+  }));
+}
+const forest = (x, z) => fbm(vn, x / 260, z / 260, 3);
+scatter(nature.buildOakTree, 3, 1400, (x, z, h, r) => h < 110 && slopeAt(x, z) < 0.6 && (forest(x, z) > 0.12 || r() < 0.08), { padGap: 12, collide: 'trunk', trunkR: 0.32, trunkH: 4 });
+scatter(nature.buildBirchTree, 2, 600, (x, z, h, r) => h < 90 && slopeAt(x, z) < 0.6 && forest(x, z) > 0.0 && forest(x, z) < 0.25, { padGap: 12, collide: 'trunk', trunkR: 0.17, trunkH: 5 });
+scatter(nature.buildPineTree, 3, 2600, (x, z, h, r) => h > 35 && h < 150 && slopeAt(x, z) < 0.85 && (fbm(vn2, x / 200, z / 200, 3) > -0.05 || h > 70), { padGap: 16, maxS: 1.4, collide: 'trunk', trunkR: 0.3, trunkH: 4 });
+scatter(nature.buildBush, 2, 1300, (x, z, h) => h < 120 && slopeAt(x, z) < 0.7, { padGap: 2 });
+scatter(nature.buildRockLarge, 3, 600, (x, z, h) => slopeAt(x, z) > 0.25 || h > 60 || fbm(vn2, x / 90, z / 90, 2) > 0.35, { tilt: 0.6, minS: 0.6, maxS: 2.2, roadGap: 6, collide: 'mesh' });
+scatter(nature.buildRockSmall, 2, 1600, () => true, { tilt: 0.8, minS: 0.6, maxS: 1.8, padGap: 1, roadGap: 2.5 });
+scatter(nature.buildFlowers, 3, 2500, (x, z, h) => h < 80 && slopeAt(x, z) < 0.4 && fbm(vn, x / 70, z / 70, 2) > 0.1, { padGap: 0, roadGap: 2 });
+scatter(nature.buildGrassTuft, 3, lowDetail ? 30000 : 60000, (x, z, h) => h < 100 && slopeAt(x, z) < 0.5, { padGap: -2, roadGap: 2, minS: 0.8, maxS: 1.6 });
+
+// Wolken
+const clouds = new THREE.Group(); const crng = makeRng(5);
+for (let i = 0; i < 40; i++) {
+  const c = new THREE.Group();
+  for (let j = 0; j < 6; j++) {
+    const s = 14 + crng() * 22;
+    const m = new THREE.Mesh(new THREE.IcosahedronGeometry(s, 1), toon(0xffffff, { fog: false, emissive: 0xffffff, emissiveIntensity: 0.45 }));
+    m.position.set((crng() - 0.5) * 70, (crng() - 0.5) * 8, (crng() - 0.5) * 30); m.scale.y = 0.45; c.add(m);
+  }
+  c.position.set((crng() - 0.5) * 2400, 260 + crng() * 120, (crng() - 0.5) * 2400);
+  clouds.add(c);
+}
+scene.add(clouds);
+
+
+  // Kollisionsgeometrie der Gebäude sammeln
+  for (const g of placed) {
+    g.updateMatrixWorld(true);
+    g.traverse(o => { if (o.isMesh && !(o.material && o.material.emissive && o.material.emissive.getHex() !== 0)) colliders.push(o.geometry.clone().applyMatrix4(o.matrixWorld)); });
+  }
+  return { POIS, animated, clouds, terrain, water, colliders, placed };
+}

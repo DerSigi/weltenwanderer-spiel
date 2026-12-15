@@ -1,0 +1,66 @@
+# Weltenwanderer
+
+Open-Source-Battle-Royale im Cel-Shading-Stil (three.js), solo oder im LAN spielbar. Lizenz: MIT.
+
+## Ablauf einer Runde
+1. **Lobby** am Startplatz im Süden: Teams wählen, Übungspuppen beschießen, mit `L` Übungsbeute holen.
+2. Der Host drückt **Enter**: Alle steigen ins **Luftschiff**, das quer über die Insel fliegt.
+3. **Leertaste** = abspringen. Im freien Fall nach unten schauen = schneller fallen. Der Gleiter öffnet sich automatisch (oder vorher mit Leertaste).
+4. **Truhen** (Waffe + passende Munition, oft Medizin) und **Munitionskisten** öffnen. Waffen liegen nicht mehr einfach herum.
+5. Die **Zone** zieht sich in 6 Phasen zusammen. Draußen verliert man Leben.
+6. Das letzte überlebende Team gewinnt. Nach 12 Sekunden geht es zurück in die Lobby.
+
+## Solo spielen
+`Weltenwanderer.html` doppelklicken. Enter startet ein Match allein (zum Üben).
+
+## Mit Freunden spielen (LAN)
+1. Auf einem Mac `LAN-Server starten.command` doppelklicken (braucht Node.js, `brew install node`).
+   Beim ersten Mal: Rechtsklick → Öffnen, falls macOS warnt.
+2. Im Terminal erscheinen Adressen wie `http://192.168.1.23:8080`.
+3. Alle Spieler (auch der Host) öffnen diese Adresse im Browser (Chrome oder Safari), Name eingeben, „Spielen“.
+   Alle müssen im selben WLAN sein. Fragt macOS nach eingehenden Verbindungen für „node“: erlauben.
+4. In der Lobby: `T` Team wechseln, Host: `M` Teamgröße (Solo/Duo/Trio/Squad), `Enter` Match starten.
+
+Über das Internet: alle installieren [Tailscale](https://tailscale.com) und nutzen die Tailscale-IP des Hosts statt der LAN-Adresse.
+
+## Steuerung
+WASD laufen · Shift sprinten · Leertaste springen / klettern · C ducken (beim Sprinten: rutschen) · Y/Z hinlegen
+Linksklick schießen · Rechtsklick zielen · R nachladen · E öffnen/aufheben · G wegwerfen · 1/2 Waffe wechseln
+H automatisch behandeln · 4 Verband · 5 Aderpresse · 6 Medkit
+V Ego/3.-Person · Tab Spielerliste · F Erkundungsflug (nur Solo-Lobby)
+
+**Bewegung:** Bunny-Hop (beim Springen strafen und die Maus mitziehen), Slide-Hop, an Kanten hochziehen, Tempo hängt von Untergrund und Steigung ab.
+
+## Verletzungen und Tod
+- Treffer können **leichte** oder **starke Blutungen** auslösen. Leichte kosten 1 HP pro Sekunde, starke 3 HP.
+- **Verband** stoppt leichte Blutungen, **Aderpresse** stoppt starke, **Medkit** heilt 50 HP und stoppt leichte Blutungen. Während der Behandlung kann man nicht schießen und läuft langsam.
+- Wer blutet, hinterlässt eine Blutspur. Mit starker Blutung kann man nicht sprinten, unter 30 HP humpelt man.
+- Wenig Leben: Farben verblassen, Herzschlag. Wer verblutet, wird dem Schützen angerechnet.
+- Beim Tod sackt die Figur zusammen und fällt, darunter breitet sich langsam eine Blutlache aus. Danach schaut man Mitspielern zu.
+
+## Waffen und Munition
+| Waffe | Art | Munition | Seltenheit |
+|---|---|---|---|
+| P9 Dienstpistole | Pistole | 9 mm | Gewöhnlich |
+| Model 87 Pumpgun | Pump-Schrotflinte | Kaliber 12 | Gewöhnlich |
+| MPK-9 | Maschinenpistole | 9 mm | Ungewöhnlich |
+| AR-556 | Sturmgewehr | 5,56 mm | Ungewöhnlich |
+| BR-7 Battle Rifle | Feuerstoß-Gewehr | 7,62 mm | Selten |
+| .44 Magnum | Revolver | .44 | Selten |
+| LMG-249 | Leichtes MG | 5,56 mm | Episch |
+| AWR .300 | Scharfschützengewehr | .300 | Episch |
+| SxS 12 Doppelflinte | Doppelflinte | Kaliber 12 | Legendär |
+| XM-E1 Energiegewehr | Energiegewehr | Energiezellen | Legendär |
+
+Seltenere Waffen sind seltener in Truhen. Werte stehen in `src/game/weapons.js`.
+
+## Entwickeln
+```
+npm install
+node build.mjs     # baut dist/index.html (Spiel) und dist/weltenwanderer-server.cjs (LAN-Server)
+```
+- `src/world/` Gelände, Welt-Aufbau · `src/buildings/`, `src/nature/` Modelle
+- `src/weapons/` Waffenmodelle · `src/characters/player.js` Spielfigur mit Posen
+- `src/vehicles/` Luftschiff und Gleiter · `src/items/` Truhen, Kisten, Munition
+- `src/game/` Kollision (three-mesh-bvh), Waffenwerte, Sound, Blut · `src/net/` Spiellogik (Server) + LAN-Server
+- `src/main.js` Bewegung, Schießen, HUD, Netzwerk · `CONTRACT.md`, `WEAPONS_CONTRACT.md` Regeln für Modelle

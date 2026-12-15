@@ -1,0 +1,2 @@
+#!/bin/sh
+timeout 170 google-chrome --headless=new --no-sandbox --use-angle=swiftshader --enable-unsafe-swiftshader --window-size=1280,720 --virtual-time-budget=60000 --enable-logging=stderr --v=0 --dump-dom "file://$(cd "$(dirname "$0")/.." && pwd)/dist/index.html?$1" 2>&1 >/dev/null | grep -i "uncaught\|error" | grep -iv "dbus\|gvt1\|object_proxy\|SODA\|gl_utils\|GL Driver\|ReadPixels" | head -8
