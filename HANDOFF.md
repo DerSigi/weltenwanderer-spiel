@@ -5,12 +5,12 @@ _(Hier eintragen, bevor du anfängst: `- [Wer] Aufgabe – Dateien`. Danach wied
 
 ## Offene Aufgaben
 - Rüstung/Westen und Helme (Tarkov-artig), Trefferzonen pro Körperteil
-- Mehr Orte/Gebäude in der Inselmitte und im Norden
 - Fahrzeuge
 - Einstellungen (Mausempfindlichkeit, Grafikqualität)
 - Echtes Mehrspieler-Match testen (bisher nur automatische Tests)
 
 ## Protokoll (neueste oben)
+- 2026-12-17 · ChatGPT · Lobby und Spielstart, 0–16 Bots, steuerbarer Freifall, Öffnung ab 48 m, flüssigere Bewegung und Landetöne, sieben neue Orte, Detailtexturen und Sichtprüfung für Vegetation. Geändert in index.template.html, src/main.js, src/net, src/game, src/characters, src/world, README, AGENTS und beiden Builds. Browser, beide Tore, Flug, Bot-Runden (node tools/test-match.mjs) und Serverstart mit zwei Clients geprüft. Ton am Windows-PC noch vor Ort prüfen.
 - 2026-12-17 · ChatGPT · Grafikstand #3–5 mit Claude #6 (9d0f18e) integriert. Windows-Starter, README, Serverausgabe und Build aktualisiert. ZIP mit zwei lokalen WebSocket-Clients bis zum Matchstart geprüft. Windows-Praxistest und vollständiges LAN-Match noch offen.
 - 2026-12-17 · ChatGPT · #5 Detaillierte Spielfigur, Waffen, Kisten und bewegliche Deckel – src/characters, src/weapons, src/items, grafik; Spiel neu gebaut.
 - 2026-12-17 · ChatGPT · #4 Gebäude mit Schindeln, Mauerwerk und begehbaren Eingängen – src/buildings, src/modelDetails.js, grafik/Bauten.png; Spiel neu gebaut.

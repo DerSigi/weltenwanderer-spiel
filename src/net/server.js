@@ -5,7 +5,16 @@ import { GameServer } from './gamelogic.js';
 
 const PORT = +(process.argv[2] || process.env.PORT || 8080);
 const HTML = [path.join(__dirname, 'Weltenwanderer.html'), path.join(__dirname, 'dist', 'index.html'), path.join(__dirname, 'index.html')].find(f => fs.existsSync(f));
-const game = new GameServer();
+import { Scene } from 'three';
+import { buildWorld } from '../world/world.js';
+import { Collision } from '../game/collision.js';
+
+// Gleiche Hindernisse wie im Browser, ohne sichtbare Vegetation und Texturen.
+function botCollision() {
+  const {colliders,terrain} = buildWorld(new Scene(), { collisionOnly:true });
+  return new Collision(colliders,terrain);
+}
+const game = new GameServer(botCollision());
 
 const server = http.createServer((req, res) => {
   if (req.url === '/' || req.url.startsWith('/?') || req.url.startsWith('/index.html')) {

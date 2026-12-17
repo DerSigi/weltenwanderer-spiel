@@ -425,6 +425,19 @@ export function posePlayer(parts, pose = 'idle', t = 0, aimPitch = 0) {
       legL.rotation.z = -0.12; legR.rotation.z = 0.1;
       break;
     }
+    case 'fall': {
+      // Bauchlage mit ausgestreckten Armen. Beim Sturzflug neigt sich die Hüfte.
+      const dive=Math.max(0,-aimPitch-.25);
+      hips.position.y=.95;
+      hips.rotation.x=-1.42-dive*.88;
+      torso.rotation.x=.1;
+      head.rotation.x=.88;
+      armL.rotation.set(.15,0,-1.62); armR.rotation.set(.15,0,1.62);
+      foreArmL.rotation.x=foreArmR.rotation.x=.42;
+      legL.rotation.z=-.29; legR.rotation.z=.29;
+      shinL.rotation.x=-.58+Math.sin(t*3)*.07; shinR.rotation.x=-.58-Math.sin(t*3)*.07;
+      return;
+    }
     case 'prone': {
       hips.position.y = 0.17;
       hips.rotation.x = -Math.PI / 2;

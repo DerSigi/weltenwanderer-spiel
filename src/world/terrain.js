@@ -1,3 +1,4 @@
+import { detailTexture } from './detail.js';
 // Prozedurales Inselgelände: Hügel, Gebirge im Norden, Fluss, See, Meer ringsum.
 import * as THREE from 'three';
 import { makeNoise2D, fbm } from './noise.js';
@@ -77,6 +78,7 @@ export function addPad(x, z, r, h = rawHeight(x, z)) { pads.push({ x, z, r, h })
 export function heightAt(x, z) {
   let h = rawHeight(x, z);
   for (const p of pads) {
+    if (Math.abs(x-p.x)>p.r+14 || Math.abs(z-p.z)>p.r+14) continue;
     const d = Math.hypot(x - p.x, z - p.z);
     if (d < p.r + 14) h = lerp(p.h, h, smooth(p.r, p.r + 14, d));
   }
@@ -88,14 +90,15 @@ export function roadDist(x, z) {
 }
 export function riverDist(x, z) { return distToPolyline(x, z, RIVER); }
 
-export function createTerrain(segments = 400) {
+export function createTerrain(segments = 400, collisionOnly = false) {
   const geo = new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE, segments, segments);
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) pos.setY(i, heightAt(pos.getX(i), pos.getZ(i)));
+  if (collisionOnly) return new THREE.Mesh(geo);
   geo.computeVertexNormals();
   const nrm = geo.attributes.normal; const colors = new Float32Array(pos.count * 3);
-  const rocky = new Float32Array(pos.count);
+  const rocky = new Float32Array(pos.count), pathMask = new Float32Array(pos.count);
   const c = new THREE.Color(), tmp = new THREE.Color();
   const C = Object.fromEntries(Object.entries(palette).map(([k, v]) => [k, new THREE.Color(v)]));
   const dryGrass = new THREE.Color(0x8a8648), moss = new THREE.Color(0x4a5a2e), scree = new THREE.Color(0x8d877c), wetSand = new THREE.Color(0x8c7c5c), rockWarm = new THREE.Color(0x857462);
@@ -107,8 +110,8 @@ export function createTerrain(segments = 400) {
     c.lerp(moss, smooth(0.2, 0.6, v2) * 0.25);
     if (y < 2.6) c.lerp(C.sand, smooth(2.6, 1.0, y));
     if (y < 0.6) c.lerp(wetSand, smooth(0.6, -0.5, y));
-    const rd = roadDist(x, z); if (rd < 4) c.lerp(C.dirt, smooth(4, 1.5, rd));
-    for (const p of pads) { const d = Math.hypot(x - p.x, z - p.z); if (d < p.r) c.lerp(C.dirt, smooth(p.r, p.r * 0.4, d) * 0.4); }
+    const rd = roadDist(x, z); pathMask[i]=Math.max(smooth(4,1.5,rd),smooth(2.6,.6,y)); if (rd < 4) c.lerp(C.dirt, smooth(4, 1.5, rd));
+    for (const p of pads) { if (Math.abs(x-p.x)>p.r || Math.abs(z-p.z)>p.r) continue; const d = Math.hypot(x - p.x, z - p.z); if (d < p.r) c.lerp(C.dirt, smooth(p.r, p.r * 0.4, d) * 0.4); }
     // Fels: steile Flächen, mit warmen/kalten Bändern (Gesteinsschichten)
     const strata = 0.5 + 0.5 * Math.sin(y * 0.9 + fbm(n4, x / 40, z / 40, 2) * 3);
     tmp.copy(C.rock).lerp(rockWarm, strata * 0.45).lerp(C.rockDark, smooth(0.1, 0.6, v2) * 0.4);
@@ -122,6 +125,7 @@ export function createTerrain(segments = 400) {
     colors.set([c.r, c.g, c.b], i * 3); rocky[i] = rk;
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  geo.setAttribute('pathMask', new THREE.BufferAttribute(pathMask, 1));
   geo.setAttribute('rocky', new THREE.BufferAttribute(rocky, 1));
   const m = new THREE.Mesh(geo, terrainMaterial());
   m.receiveShadow = true; m.castShadow = false;
@@ -139,24 +143,36 @@ float tFbm(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++){ s += a 
 function terrainMaterial() {
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0 });
   mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uDetail={value:detailTexture()};
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float rocky; varying float vRocky; varying vec3 vWPos;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRocky = rocky; vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      .replace('#include <common>', '#include <common>\nattribute float rocky; attribute float pathMask; varying vec3 vTerrainN; varying float vPath; varying float vRocky; varying vec3 vWPos;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTerrainN=normal; vPath=pathMask; vRocky = rocky; vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vRocky; varying vec3 vWPos;' + NOISE_GLSL)
+      .replace('#include <common>', '#include <common>\nuniform sampler2D uDetail; varying vec3 vTerrainN; varying float vPath; varying float vRocky; varying vec3 vWPos;' + NOISE_GLSL)
       .replace('#include <color_fragment>', `#include <color_fragment>
-        float dist = length(vWPos - cameraPosition);
-        float fade = 1.0 - smoothstep(60.0, 260.0, dist);
+        // Dreiachsige Projektion verhindert verzogene Texturen an Felswänden.
+        vec3 weights=pow(abs(vTerrainN),vec3(4.0));
+        weights/=max(dot(weights,vec3(1.0)),.0001);
         float big = tFbm(vWPos.xz * 0.045);
         float fine = tFbm3(vWPos.xz * 0.35);
         float grassN = mix(0.82, 1.14, fine) * mix(0.9, 1.08, big);
         float rockN = mix(0.72, 1.2, tFbm(vec2(vWPos.x + vWPos.z, vWPos.y * 2.5) * 0.35)) * mix(0.85, 1.1, fine);
-        diffuseColor.rgb *= mix(mix(1.0, grassN, fade * 0.9 + 0.1), rockN, vRocky);`)
+        vec3 uvD=vWPos*.22;
+        vec2 fineTex=texture2D(uDetail,uvD.xz).rg*weights.y+
+          texture2D(uDetail,uvD.zy).rg*weights.x+texture2D(uDetail,uvD.xy).rg*weights.z;
+        uvD=uvD.yzx*.48;
+        vec2 coarseTex=texture2D(uDetail,uvD.zy).rg*weights.y+
+          texture2D(uDetail,uvD.yx).rg*weights.x+texture2D(uDetail,uvD.zx).rg*weights.z;
+        float gravel=max(vRocky,vPath);
+        float micro=mix(fineTex.r,fineTex.g,gravel)-.48;
+        float patchNoise=mix(coarseTex.r,coarseTex.g,gravel)-.48;
+        diffuseColor.rgb *= mix(grassN,rockN,vRocky)*clamp(.91+micro*1.37+patchNoise*.65,.34,1.65);
+        diffuseColor.rgb *= mix(vec3(.94,1.02,.86),vec3(1.04,.97,.94),gravel);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         {
           float e = 0.12; vec2 q = vWPos.xz * mix(0.35, 0.3, vRocky);
           float h0 = tFbm3(q), hx = tFbm3(q + vec2(e, 0.0)), hz = tFbm3(q + vec2(0.0, e));
-          float str = mix(0.25, 1.4, vRocky) * (1.0 - smoothstep(25.0, mix(90.0, 220.0, vRocky), length(vWPos - cameraPosition)));
+          float str = mix(0.13, 0.87, vRocky) * (1.0 - smoothstep(25.0, mix(90.0, 220.0, vRocky), length(vWPos - cameraPosition)));
           vec3 pert = vec3(hx - h0, 0.0, hz - h0) / e * str;
           normal = normalize(normal - (viewMatrix * vec4(pert, 0.0)).xyz);
         }`)

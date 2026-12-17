@@ -9,8 +9,9 @@ import * as ruins from '../buildings/ruins.js';
 import * as farm from '../buildings/farm.js';
 import * as nature from '../nature/nature.js';
 
-export function buildWorld(scene, { lowDetail = false } = {}) {
+export function buildWorld(scene, { lowDetail = false, collisionOnly = false } = {}) {
 // ---------- Orte & Gebäude ----------
+ROADS.length=0; pads.length=0;
 const ctxFor = (seed) => ({ THREE, toon, palette, mesh, rng: makeRng(seed) });
 const animated = [];
 const POIS = []; const placed = []; const colliders = []; // Geometrien in Weltkoordinaten
@@ -90,12 +91,55 @@ place(ruins.buildMonolith, 340, 270, { poi: 'Wiesenmonolith' });
 place(ruins.buildArch, 320, 250, { rot: 1.2 });
 place(ruins.buildStatue, -60, 250, { face: [40, 430] });
 
+// Kleine Plätze mit festem Zentrum. Nur ein gemeinsames Plateau pro Ort,
+// sodass sich benachbarte Fundamente nicht gegenseitig verschieben.
+function hamlet(name,x,z,r,layout) {
+  const y=addPad(x,z,r);
+  for (const [model,dx,dz,rot] of layout) {
+    place(model,x+dx,z+dz,{y,pad:false,rot,face:rot==null?[x,z]:null});
+  }
+  POIS.push({name,x,z,kind:'Siedlung'});
+}
+const house=village.buildCottage, stall=village.buildMarketStall;
+const watch=outpost.buildWatchtower, camp=outpost.buildCampfire;
+hamlet('Nordpass',30,-330,34,[
+  [watch,-17,-10],[house,13,-13],[farm.buildBarn,19,10],[camp,-5,9],[stall,-16,10]
+]);
+hamlet('Weidenmarkt',-60,30,39,[
+  [village.buildInn,-4,-20],[village.buildWell,0,0,0],[house,-23,-1],
+  [stall,-9,10],[stall,8,7],[house,21,-10],[house,15,20]
+]);
+hamlet('Küstenhof',390,120,41,[
+  [farm.buildWindmill,19,-18],[farm.buildStable,-17,-12],[farm.buildFieldPlot,-18,14,.12],
+  [farm.buildBarn,19,12],[house,1,25]
+]);
+hamlet('Westwacht',-420,-60,32,[
+  [watch,-16,-11],[outpost.buildGate,0,19,0],[camp,5,-2],[house,15,-14],[house,-17,5]
+]);
+hamlet('Südhang',210,390,34,[
+  [house,-17,9],[house,17,11],[farm.buildBarn,2,-16],[stall,15,-6],[village.buildWell,-4,1,0]
+]);
+hamlet('Steinbruch',-330,120,28,[
+  [ruins.buildArch,-10,2,.52],[ruins.buildStatue,-3,-12],[camp,12,4],[house,3,16]
+]);
+// Trainingshof am Südrand, freie Sicht auf die Zielpuppen in der Mitte.
+hamlet('Flugfeld',40,418,38,[
+  [watch,-25,9],[house,25,11],[stall,13,22],[stall,-12,22],[camp,0,26]
+]);
+ROADS.push(
+  [[30,-330],[0,-248],[-60,-150],[-60,30],[-106,72],[-140,-112]],
+  [[-420,-60],[-330,-120],[-262,-212]],
+  [[-420,-60],[-396,45],[-330,120]],
+  [[390,120],[334,165],[260,120]],
+  [[210,390],[167,337],[120,220]]
+);
+
 // ---------- Gelände & Wasser ----------
-const terrain = createTerrain(lowDetail ? 640 : 1024);
+const terrain = createTerrain(collisionOnly ? 384 : lowDetail ? 640 : 1024, collisionOnly);
 scene.add(terrain);
 
 // Wasser: spiegelt den Himmel, bewegte Wellen über eine prozedurale Normal-Map
-const waterNormals = (() => {
+const waterNormals = collisionOnly ? null : (() => {
   const N = 256, data = new Uint8Array(N * N * 4), wn = makeNoise2D(311), hgt = (x, y) => fbm(wn, x / 24, y / 24, 4, 2, 0.5);
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     // kachelbar: Rauschen auf einem Torus abtasten
@@ -109,7 +153,7 @@ const waterNormals = (() => {
 const waterMat = new THREE.MeshStandardMaterial({ color: palette.water, roughness: 0.06, metalness: 0.15, transparent: true, opacity: 0.88, normalMap: waterNormals, normalScale: new THREE.Vector2(0.35, 0.35), envMapIntensity: 1.6 });
 const water = new THREE.Mesh(new THREE.PlaneGeometry(8000, 8000), waterMat);
 water.rotation.x = -Math.PI / 2; water.position.y = WATER_LEVEL; water.receiveShadow = true;
-animated.push((t) => { waterNormals.offset.set(t * 0.004, t * 0.0027); });
+if (!collisionOnly) animated.push((t) => { waterNormals.offset.set(t * 0.004, t * 0.0027); });
 scene.add(water);
 
 // ---------- Vegetation (instanziert) ----------
@@ -118,33 +162,54 @@ const slopeAt = (x, z) => { const e = 1.5; return Math.hypot(heightAt(x + e, z) 
 const nearPad = (x, z, extra) => pads.some(p => Math.hypot(x - p.x, z - p.z) < p.r + extra);
 
 // Pro Variante zwei Instanzpuffer statt eines eigenen LOD-Objekts je Pflanze.
-// Erst nach vier Metern Kamerabewegung neu sortieren, auch für den Schattenpass.
+// Nicht sichtbare Fernmodelle ausblenden. Im Nahbereich bleiben auch
+// Schattenwerfer hinter der Kamera erhalten. Der Rand puffert kleine Drehungen.
+const viewFrustum = new THREE.Frustum(), viewProj = new THREE.Matrix4();
+const bounds = new THREE.Sphere(), lastRotation = new THREE.Quaternion();
+let lastFov = 0;
 const vegetation = [];
 const lastEye = new THREE.Vector3(Infinity,0,0);
 const beforeRender = scene.onBeforeRender;
 scene.onBeforeRender = function(renderer, current, camera, ...args) {
   beforeRender.call(this, renderer, current, camera, ...args);
   const eye = camera.position;
-  if (lastEye.distanceToSquared(eye) < 16) return;
-  lastEye.copy(eye);
-  for (const { matrices, near, far, cutoff } of vegetation) {
+  const moved = lastEye.distanceToSquared(eye) >= 16;
+  if (!moved && lastRotation.angleTo(camera.quaternion)<.055 && Math.abs(lastFov-camera.fov)<2) return;
+  if (moved) lastEye.copy(eye);
+  lastRotation.copy(camera.quaternion);
+  lastFov=camera.fov;
+  viewFrustum.setFromProjectionMatrix(viewProj.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+  for (const { matrices, near, far, cutoff, limit } of vegetation) {
+    if (!moved && limit<=48**2) continue;
     let n=0, f=0;
     for (const matrix of matrices) {
       const m = matrix.elements;
-      const close = (m[12]-eye.x)**2 + (m[13]-eye.y)**2 + (m[14]-eye.z)**2 < cutoff;
+      const distance2 = (m[12]-eye.x)**2 + (m[13]-eye.y)**2 + (m[14]-eye.z)**2;
+      if(distance2>limit) continue;
+      if(distance2>100**2) {
+        bounds.center.set(m[12],m[13],m[14]);
+        bounds.radius=27+.09*Math.sqrt(distance2);
+        if (!viewFrustum.intersectsSphere(bounds)) continue;
+      }
+      const close = distance2 < cutoff;
       const index = close ? n++ : f++;
       for (const im of close ? near : far) im.setMatrixAt(index, matrix);
     }
     for (const batch of [near, far]) for (const im of batch) {
       im.count = batch === near ? n : f;
       im.visible = im.count > 0;
-      im.instanceMatrix.needsUpdate = true;
+      im.instanceMatrix.clearUpdateRanges();
+      if (im.count) {
+        im.instanceMatrix.addUpdateRange(0,im.count*16);
+        im.instanceMatrix.needsUpdate = true;
+      }
     }
   }
 };
 
 function scatter(fn, variants, count, accept, { tilt = 0, minS = 0.8, maxS = 1.25, padGap = 4, roadGap = 4, collide = null, trunkR = 0.3, trunkH = 4 } = {}) {
   const rng = makeRng(seed++);
+  if (collisionOnly && !collide) return;
   const protos = Array.from({ length: variants }, (_, i) => fn(ctxFor(1000 + seed * 7 + i)));
   const tiny = fn === nature.buildFlowers || fn === nature.buildGrassTuft;
   const distant = tiny ? [] : protos.map((_,i) => fn({ ...ctxFor(1000 + seed * 7 + i), far:true }));
@@ -165,6 +230,7 @@ function scatter(fn, variants, count, accept, { tilt = 0, minS = 0.8, maxS = 1.2
     if (collide === 'trunk') { const c = new THREE.CylinderGeometry(trunkR * sc, trunkR * sc * 1.2, trunkH * sc, 7, 1, true); c.translate(x, h + trunkH * sc / 2 - 0.3, z); colliders.push(c); }
     else if (collide === 'mesh') distant[vi].children.forEach(ch => { if (ch.isMesh) colliders.push(ch.geometry.clone().applyMatrix4(m4)); });
   }
+  if (collisionOnly) return;
   protos.forEach((g, i) => {
     const matrices = mats[i];
     if (!matrices.length) return;
@@ -179,8 +245,8 @@ function scatter(fn, variants, count, accept, { tilt = 0, minS = 0.8, maxS = 1.2
       scene.add(im);
       return im;
     });
-    const range = tiny ? 55 : collide === 'trunk' ? 100 : 62;
-    vegetation.push({ matrices, near:batch(g), far:tiny ? [] : batch(distant[i]), cutoff:range**2 });
+    const range = tiny ? 48 : collide === 'trunk' ? 86 : 51;
+    vegetation.push({ matrices, near:batch(g), far:tiny ? [] : batch(distant[i]), cutoff:range**2, limit:(tiny ? range : collide ? 670 : 240)**2 });
   });
 }
 const forest = (x, z) => fbm(vn, x / 260, z / 260, 3);

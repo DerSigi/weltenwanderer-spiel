@@ -24,10 +24,10 @@ const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffe
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.5;
+renderer.toneMappingExposure = 0.48;
 document.body.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -48,11 +48,11 @@ scene.add(sky);
 {
   const pm = new THREE.PMREMGenerator(renderer); const envScene = new THREE.Scene(); const s2 = new Sky(); s2.scale.setScalar(1000);
   for (const k in sky.material.uniforms) s2.material.uniforms[k].value = sky.material.uniforms[k].value;
-  envScene.add(s2); scene.environment = pm.fromScene(envScene, 0, 0.1, 2000).texture; scene.environmentIntensity = 0.55; pm.dispose();
+  envScene.add(s2); scene.environment = pm.fromScene(envScene, 0, 0.1, 2000).texture; scene.environmentIntensity = 0.34; pm.dispose();
 }
 scene.add(new THREE.HemisphereLight(0xbfd6ee, 0x4a4632, 0.35));
-const sun = new THREE.DirectionalLight(0xfff1dc, 3.0);
-sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.00025; sun.shadow.normalBias = 0.35; sun.shadow.radius = 3;
+const sun = new THREE.DirectionalLight(0xfff1dc, 3.55);
+sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.00025; sun.shadow.normalBias = 0.095; sun.shadow.radius = 1.45;
 Object.assign(sun.shadow.camera, { left: -120, right: 120, top: 120, bottom: -120, near: 1, far: 1200 });
 scene.add(sun, sun.target);
 
@@ -100,19 +100,40 @@ let thirdPerson = true, myModel = null, myGlider = null;
 // ---------- Eingabe ----------
 const keys = {}; let firing = false, fireHeld = false, adsHeld = false, dragging = false, started = false;
 const isLocked = () => document.pointerLockElement === renderer.domElement;
-function lock() { try { const r = renderer.domElement.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) { /* Ziehen als Ersatz */ } }
+let dragMode = false;
+function useDrag() { dragMode=true; $('paused').style.display='none'; }
+document.addEventListener('pointerlockerror',useDrag);
+function lock() {
+  try { renderer.domElement.requestPointerLock()?.catch(useDrag); }
+  catch { useDrag(); }
+}
 addEventListener('keydown', e => {
-  if (e.code === 'Tab') e.preventDefault();
+  if (started && e.code === 'F1') {
+    e.preventDefault();
+    if (!e.repeat) $('help').style.display=$('help').style.display==='block'?'none':'block';
+    return;
+  }
+  if (e.target.closest?.('input,select,button')) return;
+  if (started && e.code === 'Tab') e.preventDefault();
   const was = keys[e.code]; keys[e.code] = true;
-  if (!started || was || document.activeElement === $('pname')) return;
-  if (e.code === 'Space') me.jumpBuf = clockT;
+  if (!started || !me.id || was || e.repeat || document.activeElement === $('pname')) return;
+  if (e.code === 'Space') {
+    e.preventDefault();
+    if (me.air === 'bus') { jumpFromAirship(); return; }
+    if (me.air === 'fall') { deployGlider(); return; }
+    if (!me.air && me.alive) me.jumpBuf = clockT;
+  }
+  if (e.code === 'Enter' && me.id === game.host && (!me.alive || game.phase==='end')) {
+    net.send({t:'returnLobby'}); return;
+  }
   if (game.phase === 'lobby') {
+    if (e.code === 'KeyB' && me.id === game.host) net.send({t:'settings',botCount:(game.botCount+4)%20});
     if (e.code === 'KeyT') net.send({ t: 'team', team: nextTeam() });
     if (e.code === 'KeyM' && me.id === game.host) net.send({ t: 'settings', teamSize: game.teamSize % 4 + 1 });
-    if (e.code === 'Enter' && me.id === game.host) net.send({ t: 'start' });
+    if (e.code === 'Enter' && me.id === game.host) { lock(); net.send({ t: 'start' }); }
   }
   if (!me.alive) { if (e.code === 'Space' || e.code === 'KeyD' || e.code === 'KeyA') cycleSpectate(e.code === 'KeyA' ? -1 : 1); return; }
-  if (me.air === 'bus') { if (e.code === 'Space') jumpFromAirship(); return; }
+  if (me.air) return;
   switch (e.code) {
     case 'KeyC': if (me.air) break; if (me.sprint && me.grounded && me.stance === 'stand' && !me.sliding) startSlide(); else setStance(me.stance === 'crouch' ? 'stand' : 'crouch'); break;
     case 'KeyZ': case 'KeyY': if (!me.air) setStance(me.stance === 'prone' ? 'stand' : 'prone'); break;
@@ -124,7 +145,7 @@ addEventListener('keydown', e => {
     case 'Digit4': startMed('bandage'); break;
     case 'Digit5': startMed('tourniquet'); break;
     case 'Digit6': startMed('medkit'); break;
-    case 'KeyL': if (game.phase === 'lobby' || net.local) spawnPracticeLoot(); break;
+    case 'KeyL': if (game.phase === 'lobby' || (net.local && !game.botCount)) spawnPracticeLoot(); break;
     case 'Digit1': switchSlot(0); break;
     case 'Digit2': switchSlot(1); break;
     case 'KeyF': if (net && net.local && game.phase === 'lobby') { me.fly = !me.fly; me.vel.set(0, 0, 0); toast(me.fly ? 'Erkundungsflug an' : 'Erkundungsflug aus'); } break;
@@ -136,8 +157,9 @@ addEventListener('wheel', () => { if (started && me.alive) switchSlot(me.slot ==
 addEventListener('contextmenu', e => e.preventDefault());
 renderer.domElement.addEventListener('mousedown', e => {
   if (!started) return;
-  if (!isLocked()) lock();
+  sound.init();
   dragging = true;
+  if (!isLocked() && !dragMode) { lock(); return; }
   if (!me.alive) { if (e.button === 0) cycleSpectate(1); return; }
   if (e.button === 0) { fireHeld = true; firing = true; }
   if (e.button === 2) adsHeld = true;
@@ -592,10 +614,28 @@ function hudLobby() {
   const teams = {}; game.lobby.forEach(p => { (teams[p.team || 0] ||= []).push(p); });
   const host = game.lobby.find(p => p.id === game.host);
   const modeName = { 1: 'Solo', 2: 'Duos', 3: 'Trios', 4: 'Squads' }[game.teamSize];
-  el.innerHTML = `<h3>Lobby · ${modeName}</h3>` +
-    Object.entries(teams).sort((a, b) => a[0] - b[0]).map(([t, ps]) => `<div class="team"><b style="color:${teamCss(+t)}">${+t ? 'Team ' + t : 'Ohne Team (wird zugeteilt)'}</b>${ps.map(p => `<div>${esc(p.name)}${p.id === me.id ? ' (du)' : ''}${p.id === game.host ? ' ★' : ''}</div>`).join('')}</div>`).join('') +
-    `<p><kbd>T</kbd> Team wechseln${me.id === game.host ? ' · <kbd>M</kbd> Modus · <kbd>Enter</kbd> Match starten' : `<br>Warte auf ${esc(host ? host.name : 'den Host')} (★)`}</p><p class="small"><kbd>L</kbd> Übungswaffe · Übungspuppen stehen hier in der Nähe</p>`;
+  const own=me.id===game.host;
+  el.innerHTML = `<h3>Lobby · ${modeName}</h3>
+    <p>${game.lobby.length} Spieler · ${game.botCount} Bots beim Start</p>` +
+    Object.entries(teams).sort((a,b)=>a[0]-b[0]).map(([t,ps]) =>
+      `<div class="team">${game.teamSize===1?'':`<b style="color:${teamCss(+t)}">${+t?'Team '+t:'Automatische Zuteilung'}</b>`}${ps.map(p=>`<div>${esc(p.name)}${p.id===me.id?' (du)':''}${p.id===game.host?' ★':''}</div>`).join('')}</div>`).join('') +
+    (own ? `<button data-action="mode" class="secondary">Modus wechseln <kbd>M</kbd></button>
+    <button data-action="bots" class="secondary">Bots · ${game.botCount} <kbd>B</kbd></button>` : `<p>Warte auf ${esc(host?.name||'den Host')} …</p>`) +
+    (game.teamSize>1 ? '<button data-action="team" class="secondary">Team wechseln <kbd>T</kbd></button>' : '') +
+    (own ? '<button data-action="start">Match starten <span>Enter ↵</span></button>' : '') +
+    '<p>Ins Bild klicken und mit WASD üben. <kbd>L</kbd> gibt dir Beute. Mit <kbd>Esc</kbd> wird die Maus frei.</p>';
 }
+$('lobbypanel').addEventListener('click',e=>{
+  const button=e.target.closest('button');
+  if (!button || game.phase!=='lobby') return;
+  button.blur();
+  switch(button.dataset.action) {
+    case 'start': lock(); net.send({t:'start'}); break;
+    case 'mode': net.send({t:'settings',teamSize:game.teamSize%4+1}); break;
+    case 'bots': net.send({t:'settings',botCount:(game.botCount+4)%20}); break;
+    case 'team': net.send({t:'team',team:nextTeam()}); break;
+  }
+});
 function fmtTime(ms) { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
 
 // Minikarte
@@ -646,20 +686,22 @@ function onNet(m) {
       game.phase = m.phase === 'match' ? 'match' : m.phase; game.teamSize = m.teamSize; game.host = m.host; game.bus = m.bus; game.zone = m.zone;
       if (m.phase === 'lobby') { me.alive = true; spawnAt(m.spawn); }
       else { me.alive = false; me.inMatch = false; toast('Match läuft – du schaust zu bis zur nächsten Runde'); }
-      refreshHeldModels(); hudInventory(); hudHealth(); addDummies();
-      if (m.phase === 'lobby') toast(net.local ? 'Solo-Übung: Enter startet das Match' : 'Willkommen in der Lobby');
+      refreshHeldModels(); hudInventory(); hudHealth(); if (m.phase==='lobby') addDummies(); else cycleSpectate(1);
+      if (m.phase === 'lobby' && me.id===game.host && !SHOT) {
+        net.send({t:'settings',teamSize:+$('mode').value,botCount:+$('bots').value});
+      }
       break;
     }
     case 'lobby': {
-      game.lobby = m.players; game.teamSize = m.teamSize; game.host = m.host;
+      game.botCount = m.botCount ?? 0; game.lobby = m.players; game.teamSize = m.teamSize; game.host = m.host;
       for (const p of m.players) {
         if (p.id === me.id) { me.team = p.team; me.kills = p.kills; continue; }
         const r = remotes.get(p.id); if (r) { Object.assign(r, { team: p.team, kills: p.kills, inMatch: p.inMatch, alive: p.alive, name: p.name }); refreshTag(r); }
       }
       hudLobby(); break;
     }
-    case 'join': addRemote(m); toast(`${m.name} ist beigetreten`); break;
-    case 'leave': removeRemote(m.id); toast(`${m.name} hat das Spiel verlassen`); break;
+    case 'join': addRemote({...m, inMatch:!!m.bot}); if(!m.bot) toast(`${m.name} ist beigetreten`); break;
+    case 'leave': removeRemote(m.id); if(!m.bot) toast(`${m.name} hat das Spiel verlassen`); break;
     case 'state': { const r = remotes.get(m.id); if (r) applyRemoteState(r, m.s); break; }
     case 'shot': {
       const r = remotes.get(m.id); const a = new THREE.Vector3().fromArray(m.a), b = new THREE.Vector3().fromArray(m.b);
@@ -685,8 +727,11 @@ function onNet(m) {
       break;
     }
     case 'phase': {
-      if (m.phase === 'bus' || m.phase === 'lobby') { blood.clear(); me.collapse = null; me.deathT = -1; me.wantSpectate = false; for (const r of remotes.values()) { r.collapse = null; r.bleed = null; } }
+      if (m.phase === 'bus' || m.phase === 'lobby') { $('spectating').textContent=''; blood.clear(); me.collapse = null; me.deathT = -1; me.wantSpectate = false; for (const r of remotes.values()) { r.collapse = null; r.bleed = null; } }
       if (m.phase === 'bus') {
+        $('paused').style.display='none'; $('help').style.display='none';
+        me.jumpBuf=-1; me.mantle=null; me.swimming=false; me.sprint=false; me.vel.set(0,0,0);
+        me.yaw=Math.atan2(m.bus.from[0]-m.bus.to[0],m.bus.from[1]-m.bus.to[1]); me.pitch=-.26;
         game.phase = 'match'; game.bus = m.bus; game.zone = m.zone; game.endInfo = null;
         clearInventory(); me.alive = true; me.inMatch = true; me.hp = 100; hudHealth(); me.air = 'bus'; me.fly = false; me.stance = 'stand'; me.sliding = false;
         for (const [id, r] of remotes) if (r.dummy) removeRemote(id);
@@ -699,7 +744,8 @@ function onNet(m) {
         clearInventory(); for (const id of [...items.keys()]) removeItem(id);
         containers.forEach(c => { c.opened = false; c.openT = null; if (c.lid) c.lid.rotation.x = 0; });
         $('death').style.display = 'none'; $('endscreen').style.display = 'none'; me.spectate = null;
-        spawnAt(m.spawn); addDummies(); hudLobby();
+        spawnAt(m.spawn); me.yaw=0; me.pitch=-.12; addDummies(); hudLobby();
+        if (isLocked()) document.exitPointerLock();
       }
       break;
     }
@@ -730,6 +776,7 @@ function onNet(m) {
 function spawnAt(s) {
   me.pos.set(s.x, heightAt(s.x, s.z) + 0.05, s.z);
   const f = col.floorBelow(s.x, me.pos.y + 3, s.z, 3.2); if (f != null && f > me.pos.y) me.pos.y = f + 0.05;
+  me.jumpBuf=-1; me.lastGround=clockT; me.fly=false; me.swimming=false; me.grounded=false; me.onFloor=false;
   me.vel.set(0, 0, 0); me.stance = 'stand'; me.sliding = false; me.air = null; me.mantle = null;
 }
 function die(by, w, place, killerPos, bleedOut) {
@@ -796,22 +843,36 @@ function jumpFromAirship() {
   const b = busState(); if (!b || !b.started) return;
   const off = jumpPoint.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), b.yaw);
   me.pos.set(b.x + off.x, b.y - 3, b.z + off.z);
-  const dir = new THREE.Vector3(-Math.sin(b.yaw), 0, -Math.cos(b.yaw));
-  me.vel.set(dir.x * 12, 0, dir.z * 12); me.air = 'fall'; sound.whoosh();
+  // Am Ende der Route ohne selbst gewählte Blickrichtung zurück zur Insel.
+  if (b.k>.74 && Math.cos(me.yaw-b.yaw)>.99) me.yaw=Math.atan2(b.x,b.z);
+  const dir = new THREE.Vector3(-Math.sin(me.yaw), 0, -Math.cos(me.yaw));
+  me.vel.set(dir.x * 20, -4, dir.z * 20);
+  me.air='fall'; me.grounded=false; me.jumpBuf=-1; me.swimming=false;
+  me.pitch=Math.min(-.24,me.pitch);
+  sound.whoosh();
+}
+function deployGlider() {
+  if (me.air !== 'fall') return;
+  me.air='glide'; me.jumpBuf=-1;
+  me.vel.y=Math.max(-13,me.vel.y);
+  sound.whoosh();
 }
 function updateAirborne(dt) {
   const ground = Math.max(heightAt(me.pos.x, me.pos.z), WATER_LEVEL);
   const above = me.pos.y - ground;
   fwd.set(-Math.sin(me.yaw), 0, -Math.cos(me.yaw)); right.set(-fwd.z, 0, fwd.x);
   wish.set(0, 0, 0);
-  if (keys.KeyW) wish.add(fwd); if (keys.KeyS) wish.sub(fwd); if (keys.KeyD) wish.add(right); if (keys.KeyA) wish.sub(right);
+  if (keys.KeyW || keys.ArrowUp) wish.add(fwd); if (keys.KeyS || keys.ArrowDown) wish.sub(fwd); if (keys.KeyD || keys.ArrowRight) wish.add(right); if (keys.KeyA || keys.ArrowLeft) wish.sub(right);
   if (wish.lengthSq()) wish.normalize();
   if (me.air === 'fall') {
     const dive = Math.max(0, -me.pitch - 0.3) / 1.2; // nach unten schauen = schneller fallen
-    const vTarget = -(32 + dive * 30), hMax = 18 + dive * 6;
+    // Ohne Eingabe in Blickrichtung weiterfliegen, mit WASD seitlich ausbrechen.
+    if (!wish.lengthSq()) wish.copy(fwd);
+    const vTarget = -(19 + dive * 33), hMax = 29 + dive * 7;
     me.vel.y += (vTarget - me.vel.y) * Math.min(1, 2 * dt);
     me.vel.x += (wish.x * hMax - me.vel.x) * Math.min(1, 1.2 * dt); me.vel.z += (wish.z * hMax - me.vel.z) * Math.min(1, 1.2 * dt);
-    if (above < 85 || (me.jumpBuf > 0 && clockT - me.jumpBuf < 0.1 && above < 420)) { me.air = 'glide'; me.jumpBuf = -1; sound.whoosh(); }
+    const roof=above<85 ? col.floorBelow(me.pos.x,me.pos.y,me.pos.z,48) : null;
+    if (above <= 48 || roof!=null) deployGlider();
   } else {
     const fwdSpeed = keys.KeyS ? 7 : keys.KeyW ? 16 : 12;
     const target = fwd.clone().multiplyScalar(fwdSpeed).addScaledVector(right, ((keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0)) * 6);
@@ -822,7 +883,7 @@ function updateAirborne(dt) {
   const res = col.capsule(me.pos, 1.8, R); me.pos.x += res.dx; me.pos.y += res.dy; me.pos.z += res.dz;
   const g = heightAt(me.pos.x, me.pos.z);
   const landed = res.ground || me.pos.y <= g || (g < WATER_LEVEL - 1.2 && me.pos.y < WATER_LEVEL - 1);
-  if (landed) { me.pos.y = Math.max(me.pos.y, g); me.air = null; me.vel.y = 0; me.vel.multiplyScalar(0.3); me.grounded = true; }
+  if (landed) { me.jumpBuf=-1; me.lastGround=clockT; sound.land(); me.pos.y = Math.max(me.pos.y, g); me.air = null; me.vel.y = 0; me.vel.multiplyScalar(0.3); me.grounded = true; }
   const lim = WORLD_SIZE / 2 - 5; me.pos.x = Math.max(-lim, Math.min(lim, me.pos.x)); me.pos.z = Math.max(-lim, Math.min(lim, me.pos.z));
   me.eye = 1.65; me.surface = { name: me.air === 'fall' ? `Freier Fall · ${Math.round(above)} m` : me.air === 'glide' ? `Gleiten · ${Math.round(above)} m` : 'Gelandet' };
 }
@@ -885,7 +946,7 @@ function updateMovement(dt) {
   me.sprint = !!(keys.ShiftLeft || keys.ShiftRight) && me.stance === 'stand' && wish.dot(fwd) > 0.3 && !me.ads && !me.swimming && me.reloadT <= 0 && !me.using && !me.bleed.heavy;
 
   // Sprung: Puffer (kurz vor der Landung gedrückt) und Coyote-Zeit (kurz nach Verlassen der Kante)
-  const wantJump = me.alive && (keys.Space || (me.jumpBuf > 0 && clockT - me.jumpBuf < 0.15));
+  const wantJump = me.alive && me.jumpBuf > 0 && clockT - me.jumpBuf < 0.15;
   const canGroundJump = me.grounded || (clockT - me.lastGround < 0.1 && !me.jumped);
   let jumpedNow = false;
   if (wantJump && !me.swimming) {
@@ -935,8 +996,9 @@ function updateMovement(dt) {
 
   if (me.swimming) { me.vel.y += (WATER_LEVEL - 1.2 - me.pos.y) * 6 * dt; me.vel.y *= 0.9; if (keys.Space) me.vel.y = 1.5; me.stance = 'stand'; me.sliding = false; }
   else me.vel.y -= GRAVITY * dt;
+  const oldY=me.pos.y, impactSpeed=-me.vel.y;
   me.pos.addScaledVector(me.vel, dt);
-
+  const targetX=me.pos.x, targetZ=me.pos.z;
   const wasGrounded = me.grounded; me.grounded = false;
   const g2 = heightAt(me.pos.x, me.pos.z);
   if (me.pos.y <= g2) { me.pos.y = g2; if (me.vel.y < 0) me.vel.y = 0; me.grounded = true; }
@@ -946,18 +1008,39 @@ function updateMovement(dt) {
   me.onFloor = res.ground;
   if (res.ground) { me.grounded = true; if (me.vel.y < 0) me.vel.y = 0; }
   else if (res.dy < -1e-3 && me.vel.y > 0) me.vel.y = 0;
-  // Wand: Geschwindigkeit in Wandrichtung entfernen
+  // Erst prüfen, ob sich eine echte Stufe vor uns befindet. Die Geschwindigkeit
+  // erst nach einem fehlgeschlagenen Stufentest an die Wand projizieren.
   const pushH = Math.hypot(res.dx, res.dz);
-  if (pushH > 1e-4) { const nx = res.dx / pushH, nz = res.dz / pushH; const into = me.vel.x * nx + me.vel.z * nz; if (into < 0) { me.vel.x -= into * nx; me.vel.z -= into * nz; } }
-  // Gegen eine Kante gesprungen: hochziehen
-  if (pushH > 1e-3 && !me.grounded && me.moving && (keys.Space || clockT - me.jumpBuf < 0.4) && tryMantle()) return;
-  // Stufen hochsteigen
-  if (pushH > 1e-3 && me.moving && me.grounded && !me.sliding) {
-    const step = me.pos.clone(); step.y += 0.45; step.addScaledVector(wish, 0.05);
-    const r2 = col.capsule(step, h, R);
-    if (Math.abs(r2.dx) + Math.abs(r2.dz) < 1e-3) { const f = col.floorBelow(step.x, step.y + 0.1, step.z, 0.6); if (f != null) me.pos.set(step.x, f, step.z); }
+  let stepped=false;
+  if (pushH>1e-4 && wasGrounded && me.moving && !me.sliding && !jumpedNow) {
+    const probe=R+.035;
+    const floor=col.floorBelow(targetX+wish.x*probe,oldY+.46,targetZ+wish.z*probe,.49);
+    if (floor!=null && floor>oldY+.005 && floor<=oldY+.45) {
+      const step=new THREE.Vector3(targetX,floor+.001,targetZ);
+      const test=col.capsule(step,h,R);
+      if (Math.hypot(test.dx,test.dy,test.dz)<.004) {
+        me.pos.copy(step); me.onFloor=me.grounded=stepped=true; me.vel.y=0;
+      }
+    }
   }
-  if (me.grounded) { me.lastGround = clockT; me.jumped = false; if (!wasGrounded) sound.land(); }
+  if (!stepped && pushH>1e-4) {
+    const nx=res.dx/pushH,nz=res.dz/pushH,into=me.vel.x*nx+me.vel.z*nz;
+    if (into<0) { me.vel.x-=into*nx; me.vel.z-=into*nz; }
+  }
+  if (pushH>1e-3 && !me.grounded && me.moving && wantJump && tryMantle()) return;
+  // Beim Bergabgehen und an Türschwellen den Kontakt halten, ohne Sprünge
+  // oder Stürze von Dächern auf den Boden zurückzuziehen.
+  if (!me.grounded && wasGrounded && !jumpedNow && !me.swimming && me.vel.y<=0) {
+    const floor=col.floorBelow(me.pos.x,oldY+.04,me.pos.z,.36);
+    const support=Math.max(heightAt(me.pos.x,me.pos.z),floor??-Infinity);
+    if (support>=oldY-.32 && support<=oldY+.04) {
+      me.pos.y=support; me.vel.y=0; me.grounded=true; me.onFloor=support===floor;
+    }
+  }
+  if (me.grounded) {
+    if (!wasGrounded && impactSpeed>3 && clockT-me.lastGround>.14 && !me.swimming) sound.land();
+    me.lastGround=clockT; me.jumped=false;
+  }
   const lim = WORLD_SIZE / 2 - 5; me.pos.x = Math.max(-lim, Math.min(lim, me.pos.x)); me.pos.z = Math.max(-lim, Math.min(lim, me.pos.z));
   if (me.pos.y < -30) spawnAt({ x: LOBBY.x, z: LOBBY.z });
   const eyeT = me.swimming ? 1.5 : STANCE[me.sliding ? 'slide' : me.stance].eye;
@@ -1006,14 +1089,28 @@ function updateCamera(dt, t) {
 }
 
 // ---------- Hauptschleife ----------
-const clock = new THREE.Clock(); let clockT = 0;
+const clock = new THREE.Timer(); clock.connect(document); let clockT = 0;
 function update(dt, t) {
   clockT = t;
   me.ads = adsHeld && !!currentWeapon() && me.alive && !me.sprint && !me.swimming && !me.air;
-  if (me.alive) {
-    if (me.air === 'bus') { const b = busState(); if (b && b.done) jumpFromAirship(); }
-    else if (me.air) updateAirborne(dt);
-    else updateMovement(dt);
+  if (me.alive && me.id) {
+    if (me.air === 'bus') { const b = busState(); if (b && b.k >= .83) jumpFromAirship(); }
+    else if (me.air) {
+      const steps=Math.max(1,Math.ceil(dt*120));
+      for(let i=0;i<steps && me.air;i++) updateAirborne(dt/steps);
+    }
+    else {
+      const steps=Math.max(1,Math.ceil(dt*90));
+      const x=me.pos.x,z=me.pos.z;
+      for(let i=0;i<steps;i++) updateMovement(dt/steps);
+      const distance=Math.hypot(me.pos.x-x,me.pos.z-z);
+      me.moving=me.moving && distance>.1*dt;
+      if (me.grounded && me.moving) {
+        const stride=me.sprint?4.6:me.stance==='crouch'?1.85:2.9;
+        const direction=wish.dot(fwd)<-.5?-1:1;
+        me.stepPhase=((me.stepPhase||0)+direction*distance*2*Math.PI/stride)%(2*Math.PI);
+      }
+    }
   }
   // Waffe
   const w = currentWeapon();
@@ -1030,8 +1127,7 @@ function update(dt, t) {
   if (myModel) {
     myModel.position.copy(me.pos); myModel.rotation.y = me.yaw; myModel.rotation.z = 0;
     const pose = currentPose();
-    if (me.collapse) updateCollapse(me, myModel.userData.parts, myModel, dt, me.bleedOut); else posePlayer(myModel.userData.parts, pose === 'fall' ? 'prone' : pose === 'glide' ? 'idle' : pose, t * (me.sprint ? 1 : me.slopeF || 1), me.pitch * 0.8);
-    if (pose === 'fall') myModel.position.y += 0.8;
+    if (me.collapse) updateCollapse(me, myModel.userData.parts, myModel, dt, me.bleedOut); else posePlayer(myModel.userData.parts, pose === 'glide' ? 'idle' : pose, ['walk','run','crouchWalk'].includes(pose) ? (me.stepPhase||0)/(pose==='run'?9.5:pose==='walk'?6:5) : t, me.pitch * 0.8);
     myGlider.visible = pose === 'glide';
   }
   if (me.alive && (me.bleed.light || me.bleed.heavy)) bleedTrail(me, me.pos, dt);
@@ -1045,8 +1141,7 @@ function update(dt, t) {
     r.wasAlive = r.alive;
     if (r.alive && r.bleed && (r.bleed.light || r.bleed.heavy) && r.root.visible) bleedTrail(r, r.cur, dt);
     r.root.visible = pose !== 'bus' && !(game.phase !== 'lobby' && !r.inMatch && !r.dummy);
-    if (!(r.collapse && updateCollapse(r, r.parts, r.root, dt, r.bleedOut))) posePlayer(r.parts, pose === 'fall' ? 'prone' : pose === 'glide' ? 'idle' : pose, t + r.id, r.pitch * 0.8);
-    if (pose === 'fall') r.root.position.y += 0.8;
+    if (!(r.collapse && updateCollapse(r, r.parts, r.root, dt, r.bleedOut))) posePlayer(r.parts, pose === 'glide' ? 'idle' : pose, t + r.id, r.pitch * 0.8);
     if (pose === 'glide' && !r.glider) { r.glider = buildGlider(ctx0(5, { color: r.color })); r.glider.position.y = 1.45; r.root.add(r.glider); }
     if (r.glider) r.glider.visible = pose === 'glide';
     if (r.tag) { r.tag.visible = r.alive && (game.phase === 'lobby' || r.dummy || isMate(r) || r.cur.distanceTo(me.pos) < 18); r.tag.material.depthTest = !isMate(r); }
@@ -1098,7 +1193,7 @@ function update(dt, t) {
   updateEffects(dt); updateDamageNumbers(dt);
 
   // HUD
-  const stanceName = !me.alive ? 'Zuschauer' : me.air === 'bus' ? 'Im Luftschiff' : me.air ? '' : me.mantle ? 'Klettern' : me.swimming ? 'Schwimmen' : me.sliding ? 'Rutschen' : !me.grounded ? 'In der Luft' : { stand: me.sprint ? 'Sprinten' : 'Stehen', crouch: 'Geduckt', prone: 'Liegend' }[me.stance];
+  const stanceName = !me.alive ? 'Zuschauer' : me.air === 'bus' ? 'Im Luftschiff' : me.air ? '' : me.mantle ? 'Klettern' : me.swimming ? 'Schwimmen' : me.sliding ? 'Rutschen' : !me.grounded ? 'In der Luft' : { stand: me.moving ? (me.sprint ? 'Sprinten' : 'Gehen') : Math.hypot(me.vel.x,me.vel.z)>1 ? 'Rutschen' : 'Stehen', crouch: 'Geduckt', prone: 'Liegend' }[me.stance];
   const spd = Math.hypot(me.vel.x, me.vel.z);
   $('status').textContent = [stanceName, me.surface.name, me.moving && me.slopeF < 0.95 && me.grounded ? 'bergauf' : me.moving && me.slopeF > 1.05 && me.grounded ? 'bergab' : '', `${spd.toFixed(1)} m/s`].filter(Boolean).join(' · ');
   const cw = currentWeapon();
@@ -1115,10 +1210,14 @@ function update(dt, t) {
     const bs = busState();
     top = `<span>👤 ${alivePlayers} übrig${game.teamSize > 1 ? ` · ${teams.size} Teams` : ''}</span><span>☠ ${me.kills}</span><span>${zt}</span>` +
       (me.air === 'bus' ? `<div class="big">${bs.started ? '<kbd>Leertaste</kbd> Abspringen' : `Abflug in ${fmtTime(game.bus.t0 - now)}`}</div>` : '') +
-      (me.air === 'fall' ? `<div class="big"><kbd>Leertaste</kbd> Gleitschirm öffnen · nach unten schauen = schneller</div>` : '');
-  } else if (game.phase === 'lobby') top = `<span>Lobby · ${game.lobby.length} Spieler</span>`;
-  $('topbar').innerHTML = top;
-  if (net) sendState(dt);
+      (me.air === 'fall' ? `<div class="big"><kbd>Leertaste</kbd> Schirm öffnen · WASD lenken · Automatik ab 48 m</div>` : '');
+  } else if (game.phase === 'lobby') top = '<span>Übungsplatz</span>';
+  if (!me.alive && me.id===game.host && ![...remotes.values()].some(r=>!r.bot && !r.dummy && r.alive && r.inMatch))
+    top+='<span>Enter · Zurück zur Lobby</span>';
+  if (top!==game.lastTop) { $('topbar').innerHTML=top; game.lastTop=top; }
+  const poi=world.POIS.find(p=>Math.hypot(p.x-me.pos.x,p.z-me.pos.z)<48);
+  $('poiName').textContent=poi?.name||'';
+  if (net && me.id) sendState(dt);
 }
 function hudScoreboard() {
   const rows = [{ name: me.name + ' (du)', kills: me.kills, alive: me.alive, team: me.team }, ...[...remotes.values()].filter(r => !r.dummy)];
@@ -1130,18 +1229,24 @@ function hudScoreboard() {
 placeContainers();
 const intro = $('intro');
 const onServer = location.protocol.startsWith('http') && params.get('solo') == null && (location.port !== '' || /^(\d+\.){3}\d+$/.test(location.hostname) || location.hostname === 'localhost' || location.hostname.endsWith('.local'));
-$('mpinfo').textContent = onServer ? `Mehrspieler über ${location.host}` : 'Solo-Übung. Für Spiele mit Freunden den LAN-Server auf dem Mac starten (siehe README).';
+$('mode').value=onServer?'2':'1';
+$('mpinfo').textContent = onServer ? 'LAN · Der erste Spieler legt Modus und Bot-Anzahl für alle fest.' : 'Lokales Spiel · Übe zuerst in der Lobby und starte die Runde, wenn du bereit bist.';
 try { $('pname').value = localStorage.getItem('ww-name') || ''; } catch (e) {}
 function start(e) {
   if (started) return; e && e.preventDefault();
   const name = $('pname').value.trim() || 'Spieler'; try { localStorage.setItem('ww-name', name); } catch (err) {}
-  started = true; intro.style.display = 'none'; $('hud').style.display = 'block'; sound.init(); lock(); $('pname').blur();
-  net = onServer ? createWsConnection(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`, onNet, () => toast('Verbindung zum Server verloren', '#e8483b')) : createLocalConnection(onNet);
+  document.activeElement?.blur();
+  started = true; intro.style.display = 'none'; $('hud').style.display = 'block'; sound.init();
+  me.yaw=0; me.pitch=-.12;
+  net = onServer ? createWsConnection(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`, onNet, () => toast('Verbindung zum Server verloren', '#e8483b')) : createLocalConnection(onNet,col);
   net.hello(name);
 }
-$('startbtn').addEventListener('click', start);
-$('pname').addEventListener('keydown', e => { if (e.key === 'Enter') start(e); });
-document.addEventListener('pointerlockchange', () => { $('paused').style.display = started && !isLocked() ? 'block' : 'none'; });
+$('join').addEventListener('submit',start);
+document.addEventListener('pointerlockchange', () => {
+  if (isLocked()) dragMode=false;
+  $('paused').style.display = started && game.phase==='match' && !isLocked() ? 'block' : 'none';
+  fireHeld=adsHeld=firing=false;
+});
 
 function finishShot() {
   if (document.body.dataset.sim) { const q = document.createElement('pre'); q.id = 'simlog'; q.textContent = document.body.dataset.sim; document.body.appendChild(q); }
@@ -1197,9 +1302,18 @@ if (SHOT) {
   } else { updateCamera(1, 1.3); sky.position.copy(camera.position); drawMini(); renderer.render(scene, camera); finishShot(); }
 } else {
   renderer.setAnimationLoop(() => {
-    const dt = Math.min(clock.getDelta(), 0.05);
-    if (started) update(dt, clock.elapsedTime);
-    else { me.yaw += dt * 0.05; updateCamera(dt, clock.elapsedTime); sky.position.copy(camera.position); for (const u of world.animated) u(clock.elapsedTime); }
+    clock.update();
+    const dt = Math.min(clock.getDelta(), 0.08);
+    if (started) update(dt, clock.getElapsed());
+    else {
+      const t=clock.getElapsed(), ground=heightAt(150,120);
+      camera.position.set(164+Math.sin(t*.046)*4,ground+12,137);
+      camera.lookAt(139,ground+3,103);
+      sky.position.copy(camera.position); sky.material.uniforms.time.value=t;
+      sun.target.position.set(150,ground,120);
+      sun.position.copy(sun.target.position).addScaledVector(sunDir,420);
+      for(const u of world.animated) u(t);
+    }
     drawMini(); renderer.render(scene, camera);
   });
 }

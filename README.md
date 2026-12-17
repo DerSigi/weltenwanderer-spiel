@@ -9,21 +9,21 @@ Open-Source-Battle-Royale mit realistischer Grafik (three.js), solo oder im LAN 
 3. Für eine gemeinsame Runde startet nur der Host nach der Installation von [Node.js LTS](https://nodejs.org/) die Datei `LAN-Server starten.cmd`. Das Fenster offen lassen und auf dem Host `http://localhost:8080` öffnen. Alle anderen öffnen im selben privaten Netzwerk die dort angezeigte Netzwerkadresse. Kein npm-Installationsschritt nötig.
 
 ## Ablauf einer Runde
-1. **Lobby** am Startplatz im Süden: Teams wählen, Übungspuppen beschießen, mit `L` Übungsbeute holen.
+1. **Lobby betreten** und am Flugfeld mit `WASD` üben. Mit `L` bekommst du Übungsbeute. Der Host wählt mit `B` zwischen 0, 4, 8, 12 und 16 Bots. Die Bots steigen beim Matchstart ins Luftschiff.
 2. Der Host drückt **Enter**: Alle steigen ins **Luftschiff**, das quer über die Insel fliegt.
-3. **Leertaste** = abspringen. Im freien Fall nach unten schauen = schneller fallen. Der Gleiter öffnet sich automatisch (oder vorher mit Leertaste).
+3. Drücke die **Leertaste** zum Abspringen. Im freien Fall lenkst du mit **WASD** und der Maus. Schau nach unten, um schneller zu fallen. Drücke die **Leertaste erneut**, um den Schirm zu öffnen. Bei 48 Metern über dem Boden öffnet er sich automatisch.
 4. **Truhen** (Waffe + passende Munition, oft Medizin) und **Munitionskisten** öffnen. Waffen liegen nicht mehr einfach herum.
 5. Die **Zone** zieht sich in 6 Phasen zusammen. Draußen verliert man Leben.
 6. Das letzte überlebende Team gewinnt. Nach 12 Sekunden geht es zurück in die Lobby.
 
 ## Solo spielen
-`Weltenwanderer.html` doppelklicken. Enter startet ein Match allein (zum Üben).
+`Weltenwanderer.html` doppelklicken. Wähle die Bot-Anzahl (Standard 8) und klicke auf **Lobby betreten**. Starte mit **Match starten** oder **Enter**. Wenn du ausgeschieden bist, kannst du mit **Enter** direkt zur Lobby zurückkehren. Mit 0 Bots spielst du allein zum Üben.
 
 ## Mit Freunden spielen (LAN)
 1. Auf einem Mac `LAN-Server starten.command` doppelklicken (braucht Node.js, `brew install node`).
    Beim ersten Mal: Rechtsklick → Öffnen, falls macOS warnt.
 2. Im Terminal erscheinen Adressen wie `http://192.168.1.23:8080`.
-3. Alle Spieler (auch der Host) öffnen diese Adresse im Browser (Chrome oder Safari), Name eingeben, „Spielen“.
+3. Alle Spieler (auch der Host) öffnen diese Adresse im Browser (Chrome oder Safari), Name eingeben, „Lobby betreten“.
    Alle müssen im selben WLAN sein. Fragt macOS nach eingehenden Verbindungen für „node“: erlauben.
 4. In der Lobby: `T` Team wechseln, Host: `M` Teamgröße (Solo/Duo/Trio/Squad), `Enter` Match starten.
 
@@ -33,7 +33,7 @@ Open-Source-Battle-Royale mit realistischer Grafik (three.js), solo oder im LAN 
 WASD laufen · Shift sprinten · Leertaste springen / klettern · C ducken (beim Sprinten: rutschen) · Y/Z hinlegen
 Linksklick schießen · Rechtsklick zielen · R nachladen · E öffnen/aufheben · G wegwerfen · 1/2 Waffe wechseln
 H automatisch behandeln · 4 Verband · 5 Aderpresse · 6 Medkit
-V Ego/3.-Person · Tab Spielerliste · F Erkundungsflug (nur Solo-Lobby)
+F1 Hilfe · V Ego/3.-Person · Tab Spielerliste · F Erkundungsflug (nur Solo-Lobby)
 
 **Bewegung:** Bunny-Hop (beim Springen strafen und die Maus mitziehen), Slide-Hop, an Kanten hochziehen, Tempo hängt von Untergrund und Steigung ab.
 

@@ -1,7 +1,8 @@
-// Gemeinsame Cel-Shading-Materialien. Alle Modelle sollen diese nutzen,
-// damit die Welt einheitlich aussieht.
+import { finishSurface } from './detail.js';
 import * as THREE from 'three';
 
+const timber=new Set([0x8a5a36,0x5e3b22,0xb98a5a]);
+const masonry=new Set([0xcfc6b4,0x8f8778,0xeee3cc,0xb9b3a3,0x6a665f,0x44413d]);
 const cache = new Map();
 const METALS = new Set([0x707a80, 0xd8b04a]);
 /** Realistisches PBR-Material (MeshStandardMaterial, gecacht). */
@@ -9,6 +10,7 @@ export function pbr(color, opts = {}) {
   const key = 'p' + String(color) + JSON.stringify(opts);
   if (cache.has(key)) return cache.get(key);
   const m = new THREE.MeshStandardMaterial({ color, roughness: 0.85, metalness: 0, ...opts });
+  if(timber.has(color) || masonry.has(color)) finishSurface(m,timber.has(color));
   cache.set(key, m);
   return m;
 }
