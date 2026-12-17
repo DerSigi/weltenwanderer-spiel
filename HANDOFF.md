@@ -11,6 +11,7 @@ _(Hier eintragen, bevor du anfängst: `- [Wer] Aufgabe – Dateien`. Danach wied
 - Echtes Mehrspieler-Match testen (bisher nur automatische Tests)
 
 ## Protokoll (neueste oben)
+- 2026-12-17 · ChatGPT · #3 Natur mit verzweigten Bäumen, verwitterten Felsen und Fernstufen – src/nature/nature.js, src/world/world.js, grafik/Natur.png; Spiel neu gebaut.
 - 2026-12-15 · Claude · Startskript robust (baut selbst, klare Fehlermeldungen); AGENTS.md/HANDOFF.md für Zusammenarbeit; Tool-Pfade relativ gemacht.
 - 2026-12-15 · Claude · Realistischer Tod: Blutungen leicht/stark, Verband/Aderpresse/Medkit, Blutspritzer, Zusammensacken, Blutlache, Low-HP-Effekte (`blood.js`, `main.js`, `gamelogic.js`, `sound.js`, `index.template.html`).
 - 2026-12-15 · Claude · Battle Royale: Lobby, Luftschiff, Gleiter, Zone, Teams, Truhen, Munitionsarten, realistische Waffennamen, Bunny-Hop/Klettern.

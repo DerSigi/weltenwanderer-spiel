@@ -1,5 +1,5 @@
 // Vegetation und Felsen – optimiert für InstancedMesh.
-// Regeln: max. 3 Meshes (eins pro Material), ~400 Dreiecke, alle Meshes direkte Kinder,
+// Regeln: max. 3 Meshes (eins pro Material), Nah- und Fernstufe, alle Meshes direkte Kinder,
 // Transformationen in die Geometrie gebacken, footprint = 0, kein update.
 
 // ---------- Hilfsfunktionen ----------
@@ -98,192 +98,145 @@ function group(THREE, mesh, name, parts, { shadows = true } = {}) {
   return g;
 }
 
-// ---------- Bäume ----------
-
-export function buildOakTree({ THREE, toon, palette, mesh, rng }) {
-  const V = (x, y, z) => new THREE.Vector3(x, y, z);
-  const lean = (rng() - 0.5) * 0.4;
-  // Stamm mit Wurzelfuß und zwei Hauptästen
-  const top = V(lean, 4.2, lean * 0.5);
-  const trunk = merge(THREE, [
-    limb(THREE, 0.55, 0.32, V(0, -0.4, 0), top, 7),
-    (() => { const c = new THREE.ConeGeometry(0.85, 1.1, 7, 1, true); c.translate(0, 0.15, 0); return c; })(),
-    limb(THREE, 0.24, 0.1, V(lean * 0.8, 3.4, 0), V(-1.7, 5.6, 0.6), 4),
-    limb(THREE, 0.22, 0.1, V(lean, 3.8, 0), V(1.6, 5.5, -0.7), 4),
-    limb(THREE, 0.2, 0.08, V(lean, 4.0, 0), V(0.2, 6.0, 1.4), 4),
-  ]);
-  // Krone: helle obere Ballen, dunklere untere/innere Ballen
-  const light = [], dark = [];
-  const cy = 6.4;
-  light.push(blob(THREE, rng, 2.5, lean, cy + 0.6, 0, { amt: 0.12 }));
-  const n = 4;
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2 + rng() * 0.6;
-    const r = 1.6 + rng() * 0.4;
-    const target = i % 2 === 0 ? light : dark;
-    target.push(blob(THREE, rng, 1.8 + rng() * 0.4, lean + Math.cos(a) * r, cy - 0.5 + rng() * 0.9, Math.sin(a) * r, { amt: 0.14, detail: i === 3 ? 0 : 1 }));
+// Vertexfarben halten Rindenschattierungen, Blattfarben und Flechten in einem Drawcall.
+function tint(T, geo, hex, shade) {
+  const pos = geo.attributes.position, col = new Float32Array(pos.count * 3);
+  const c = new T.Color(hex);
+  for (let i = 0; i < pos.count; i++) {
+    const f = typeof shade === 'function' ? shade(pos.getX(i), pos.getY(i), pos.getZ(i), i) : shade;
+    c.clone().multiplyScalar(f).toArray(col, 3 * i);
   }
-  dark.push(blob(THREE, rng, 1.6, lean * 0.5, cy - 1.3, 0, { detail: 0, sy: 0.6, amt: 0.1 }));
-  light.push(blob(THREE, rng, 1.3, lean + 0.4, cy + 2.1, -0.3, { detail: 0, amt: 0.08 }));
-  return group(THREE, mesh, 'Eiche', [
-    [trunk, toon(palette.wood)],
-    [merge(THREE, light), toon(palette.leaf)],
-    [merge(THREE, dark), toon(palette.leafDark)],
-  ]);
+  return geo.setAttribute('color', new T.BufferAttribute(col, 3));
 }
+const tau = 2 * Math.PI;
+const spiral = 2.399963;
 
-export function buildPineTree({ THREE, toon, palette, mesh, rng }) {
-  const trunk = merge(THREE, [
-    (() => { const c = new THREE.CylinderGeometry(0.16, 0.42, 4.2, 6, 1, true); c.translate(0, 1.7, 0); return c; })(),
-    (() => { const c = new THREE.ConeGeometry(0.65, 0.8, 6, 1, true); c.translate(0, 0, 0); return c; })(),
-  ]);
-  const tiers = 5;
-  const a = [], b = [];
-  for (let i = 0; i < tiers; i++) {
-    const t = i / (tiers - 1);
-    const r = 3.0 - t * 2.1 + (rng() - 0.5) * 0.3;
-    const h = 3.6 - t * 1.0;
-    const y = 2.2 + i * 2.0;
-    const c = new THREE.ConeGeometry(r, h, 10, 1, false);
-    // Unterkante leicht zackig / hängend, Spitze minimal schief
-    const p = c.getAttribute('position');
-    const tipX = (rng() - 0.5) * 0.25, tipZ = (rng() - 0.5) * 0.25;
-    for (let k = 0; k < p.count; k++) {
-      if (p.getY(k) > 0) { p.setX(k, p.getX(k) + tipX); p.setZ(k, p.getZ(k) + tipZ); }
-      else if (Math.hypot(p.getX(k), p.getZ(k)) > 0.01) {
-        const ang = Math.atan2(p.getZ(k), p.getX(k));
-        p.setY(k, p.getY(k) - 0.25 * (Math.sin(ang * 5 + i) * 0.5 + 0.5));
-      }
+// Gebogene Blattbüschel mit gefalteten Blattspreiten an den äußeren Trieben.
+function spray(T, rng, parts, tip, radius, height, color, far, pine = false) {
+  const geo = blob(T, rng, radius, 0, 0, 0, { detail: far || pine ? 0 : 1, sy: height / radius, amt: .21 });
+  tint(T, geo, color, (x,y) => .81 + .3 * y / height + .09 * Math.sin(x * 13));
+  parts.push(geo.translate(...tip.toArray()));
+  if (far) return;
+  const verts = [], colors = [], c = new T.Color(color);
+  for (let i = 0; i < (pine ? 40 : 92); i++) {
+    const a = i * spiral, y = 2 * rng() - 1, s = Math.sqrt(1 - y*y);
+    const dir = new T.Vector3(Math.cos(a)*s*radius, y*height, Math.sin(a)*s*radius);
+    const side = new T.Vector3(-Math.sin(a), 0, Math.cos(a)).multiplyScalar(radius * (.04 + rng() * .076));
+    const stem = tip.clone().addScaledVector(dir, .68);
+    const end = tip.clone().addScaledVector(dir, 1.04 + rng() * .26);
+    end.y -= height * (pine ? .81 : .17);
+    const mid = stem.clone().lerp(end, .55);
+    mid.y += height * .17;
+    const left = mid.clone().sub(side), right = mid.clone().add(side);
+    const tone = .88 + y * .21 + rng() * .34;
+    for (const v of [stem,left,end,stem,end,right]) {
+      verts.push(v.x,v.y,v.z);
+      colors.push(...c.clone().multiplyScalar(tone * (v === stem ? .54 : v === end ? 1.38 : 1)).toArray());
     }
-    c.rotateY(rng() * Math.PI);
-    c.translate(0, y + h / 2, 0);
-    (i % 2 === 0 ? a : b).push(c);
   }
-  return group(THREE, mesh, 'Kiefer', [
-    [trunk, toon(palette.woodDark)],
-    [merge(THREE, a), toon(0x3f6e3c)],
-    [merge(THREE, b), toon(palette.leafDark)],
-  ]);
+  parts.push(new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(verts,3))
+    .setAttribute('color',new T.Float32BufferAttribute(colors,3)));
 }
 
-export function buildBirchTree({ THREE, toon, palette, mesh, rng }) {
-  const V = (x, y, z) => new THREE.Vector3(x, y, z);
-  const lx = (rng() - 0.5) * 0.5, lz = (rng() - 0.5) * 0.5;
-  const mid = V(lx * 0.5, 4.0, lz * 0.5);
-  const top = V(lx, 8.2, lz);
-  const trunk = merge(THREE, [
-    limb(THREE, 0.24, 0.17, V(0, -0.3, 0), mid, 6),
-    limb(THREE, 0.17, 0.07, mid, top, 6),
-    limb(THREE, 0.09, 0.04, V(lx * 0.6, 5.0, lz * 0.6), V(lx - 1.3, 6.8, lz + 0.3), 4),
-    limb(THREE, 0.08, 0.035, V(lx * 0.7, 5.8, lz * 0.7), V(lx + 1.2, 7.3, lz - 0.4), 4),
-  ]);
-  // Rindenstriche: dünne dunkle Bänder, teilweise um den Stamm
-  const marks = [];
-  for (let i = 0; i < 7; i++) {
-    const y = 0.4 + i * 0.75 + rng() * 0.3;
-    const t = y / 8.2;
-    const rad = (y < 4 ? 0.24 - (0.07 * y) / 4.3 : 0.17 - (0.1 * (y - 4)) / 4.2) + 0.012;
-    const arc = 2.0 + rng() * 2.5;
-    const m = new THREE.CylinderGeometry(rad, rad, 0.07 + rng() * 0.06, 3, 1, true, rng() * 6.28, arc);
-    m.translate(lx * t, y, lz * t);
-    marks.push(m);
+function tree({ THREE: T, toon, mesh, rng, far = false }, name, base, radius, fork, h, bark, leaf) {
+  const V = T.Vector3, birch = name === 'Birke', pine = name === 'Kiefer';
+  const wood = [], leaves = [], tips = [];
+  const lean = (rng() - .5) * .32;
+  const at = y => new V(lean*y/h, y, -lean*.55*y/h);
+  function branch(a,b,r,s,n) {
+    const g = limb(T,r,s,a,b,far ? 5 : n);
+    tint(T,g,bark,(x,y,z,i) => .86 + .15*Math.sin(i * 5 + y*.8) + .08 * Math.cos(9*x+z));
+    wood.push(g);
   }
-  // Lockere Krone: viele kleine, kantige Laubtupfer entlang der oberen Äste
-  const crown = [];
-  crown.push(blob(THREE, rng, 1.05, lx, 8.6, lz, { detail: 1, sy: 1.0, amt: 0.15 }));
-  crown.push(blob(THREE, rng, 0.8, lx - 1.25, 7.0, lz + 0.3, { detail: 0, sy: 0.9, amt: 0.1 }));
-  crown.push(blob(THREE, rng, 0.75, lx + 1.15, 7.4, lz - 0.4, { detail: 0, sy: 0.9, amt: 0.1 }));
-  for (let i = 0; i < 10; i++) {
-    const y = 5.0 + rng() * 4.6;
-    const spread = 0.5 + 1.0 * Math.sin(Math.PI * Math.min(1, (y - 4.6) / 5.2));
-    const a = i * 2.4 + rng() * 0.6;
-    const r = 0.35 + rng() * 0.3;
-    crown.push(blob(THREE, rng, r, lx + Math.cos(a) * spread, y, lz + Math.sin(a) * spread, { detail: 0, sy: 0.9, amt: 0.08 }));
+  branch(at(-.4),at(fork),base,radius,18);
+  branch(at(fork),at(h),radius,.035,12);
+  for (let i=0; i<7; i++) {
+    const a = i*spiral, l = base*(1.6+rng());
+    branch(at(.6),new V(l*Math.cos(a),-.13,l*Math.sin(a)),base*.54,.055,7);
   }
-  return group(THREE, mesh, 'Birke', [
-    [trunk, toon(0xece6d8)],
-    [merge(THREE, marks), toon(0x3b3833)],
-    [merge(THREE, crown), toon(0x9cc45c)],
-  ]);
-}
-
-// ---------- Busch ----------
-
-export function buildBush({ THREE, toon, palette, mesh, rng }) {
-  const balls = [[0.7, 0, 0.62, 0], [0.55, 0.42, 0.45, 0.22], [0.52, -0.4, 0.42, -0.18], [0.45, -0.15, 0.38, 0.42]];
-  const leaves = balls.slice(0, 3).map(([r, x, y, z]) => blob(THREE, rng, r, x, y, z, { amt: 0.1, sy: 0.88 }));
-  const dark = [
-    blob(THREE, rng, 0.45, -0.15, 0.38, 0.42, { detail: 0, sy: 0.85, amt: 0.06 }),
-    blob(THREE, rng, 0.5, 0.15, 0.28, -0.42, { detail: 0, sy: 0.75, amt: 0.06 }),
-  ];
-  // Beeren als kleine Oktaeder (8 Dreiecke), knapp außerhalb der Ballen-Oberflächen
-  const berries = [];
-  for (let i = 0; i < 10; i++) {
-    const [r, x, y, z] = balls[i % 3];
-    const a = rng() * Math.PI * 2, el = 0.1 + rng() * 0.9;
-    const b = new THREE.OctahedronGeometry(0.06, 0);
-    b.translate(x + Math.cos(a) * Math.cos(el) * r * 1.08, y + Math.sin(el) * r * 0.88 * 1.08, z + Math.sin(a) * Math.cos(el) * r * 1.08);
-    berries.push(b);
+  if (birch) for(let i=0;i<36;i++) {
+    const y = .2+i*.19, r = y<fork ? base+(radius-base)*(y+.4)/(fork+.4) : radius+(.035-radius)*(y-fork)/(h-fork);
+    const mark = new T.CylinderGeometry(r+.005,r+.006,.018+rng()*.065,6,1,true,rng()*tau,.3+rng()*1.7);
+    if(!far) wood.push(tint(T,mark.translate(...at(y).toArray()),0x473e36,1));
   }
-  return group(THREE, mesh, 'Busch', [
-    [merge(THREE, [...leaves]), toon(palette.leaf)],
-    [merge(THREE, [...dark]), toon(palette.leafDark)],
-    [merge(THREE, berries), toon(0xc23a3a)],
-  ]);
-}
-
-// ---------- Felsen ----------
-
-function rockGeo(THREE, rng, r, { detail = 1, amt = 0.22, sy = 0.7, sink = 0.25 } = {}) {
-  const g = new THREE.IcosahedronGeometry(1, detail);
-  jitter(g, rng, amt);
-  // Abflachen der Oberseite für einen kantigen, geschichteten Look
-  const p = g.getAttribute('position');
-  for (let i = 0; i < p.count; i++) if (p.getY(i) > 0.55) p.setY(i, 0.55 + (p.getY(i) - 0.55) * 0.35);
-  g.rotateY(rng() * Math.PI * 2);
-  g.scale(r * (0.9 + rng() * 0.3), r * sy, r * (0.8 + rng() * 0.3));
-  g.translate(0, r * sy * (1 - sink * 2) * 0.9, 0);
-  return g;
-}
-
-function mossFrom(THREE, geo, minY, lift) {
-  const src = flat(THREE, geo).getAttribute('position');
-  const out = [];
-  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3();
-  for (let i = 0; i < src.count; i += 3) {
-    a.fromBufferAttribute(src, i); b.fromBufferAttribute(src, i + 1); c.fromBufferAttribute(src, i + 2);
-    n.subVectors(c, b).cross(new THREE.Vector3().subVectors(a, b)).normalize();
-    if (n.y > minY) for (const v of [a, b, c]) out.push(v.x, v.y + lift, v.z);
+  const count = pine ? 57 : birch ? 14 : 17;
+  for(let i=0;i<count;i++) {
+    const t=i/count, a=i*spiral+rng()*.43;
+    const y = pine ? 2.85+t*9.65 : birch ? 3.65+t*4.65 : 2.72+t*4.55;
+    const len = (pine ? 2.27*(1-t)+.21 : birch ? 1.32-.8*t*t : 2.48-1.6*t*t) * (.79+.28*rng());
+    const rise = pine ? -.25+rng()*.44 : 1.37+rng()*.79;
+    const start=at(y), mid=start.clone().add(new V(Math.cos(a)*len*.53,rise*.46,Math.sin(a)*len*.53));
+    const point = (angle,up) => mid.clone().add(new V(Math.cos(angle)*len*.51,rise*.54+up,Math.sin(angle)*len*.51));
+    const end = point(a+.25,0), thick=(pine ? .063 : birch ? .078:.172)*(1-.7*t);
+    if(!far || !pine) {
+      branch(start,mid,thick,thick*.69,8);
+      branch(mid,end,thick*.7,.015,6);
+    }
+    const r = pine ? .71*(1-t)+.29 : birch ? .48+rng()*.22 : .91+rng()*.42;
+    tips.push([end,r,pine?r*.52:birch?r*1.35:r*.78]);
+    if(!pine){
+      const other = point(a-.69,rng()*.84-.25);
+      branch(mid,other,thick*.58,.017,6);
+      tips.push([other,r*.78,r*.78]);
+    } else tips.push([mid,r*.94,r*.74]);
   }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(out, 3));
-  return g;
-}
-
-export function buildRockLarge({ THREE, toon, palette, mesh, rng }) {
-  const main = rockGeo(THREE, rng, 2.1, { amt: 0.2, sy: 1.05, sink: 0.22 });
-  const side = rockGeo(THREE, rng, 1.0, { detail: 0, amt: 0.15, sy: 0.75 });
-  side.translate(1.8, -0.15, 0.9);
-  const pebble = rockGeo(THREE, rng, 0.5, { detail: 0, amt: 0.12, sy: 0.7 });
-  pebble.translate(-1.6, -0.05, 1.3);
-  // Moos: nach oben zeigende Dreiecke des Felsens, leicht angehoben
-  const moss = mossFrom(THREE, main, 0.8, 0.03);
-  return group(THREE, mesh, 'Großer Fels', [
-    [merge(THREE, [main]), toon(palette.rock)],
-    [merge(THREE, [side, pebble]), toon(palette.rockDark)],
-    [merge(THREE, [moss]), toon(palette.leaf)],
+  tips.push([at(h),pine ? .4:birch ? .77:1.26,pine ? .84:1.05]);
+  for(const [i,[tip,r,ry]] of tips.entries()) {
+    if (far && pine && i % 2) continue;
+    const color=new T.Color(leaf).multiplyScalar(.62+.52*tip.y/h+rng()*.18);
+    spray(T,rng,leaves,tip,far && pine ? r*1.35 : r,ry,color,far,pine);
+  }
+  return group(T,mesh,name,[
+    [merge(T,wood),toon(0xffffff,{vertexColors:true})],
+    [merge(T,leaves,{normals:'up'}),toon(0xffffff,{vertexColors:true,side:T.DoubleSide})],
   ]);
 }
+export function buildOakTree(ctx) { return tree(ctx,'Eiche',.55,.32,4.2,8.35,0x635043,0x597539); }
+export function buildPineTree(ctx) { return tree(ctx,'Kiefer',.42,.16,3.8,12.32,0x674a38,0x315640); }
+export function buildBirchTree(ctx) { return tree(ctx,'Birke',.24,.17,4,8.85,0xdedacc,0x849949); }
 
-export function buildRockSmall({ THREE, toon, palette, mesh, rng }) {
-  const main = rockGeo(THREE, rng, 0.45, { amt: 0.2, sy: 0.75, sink: 0.2 });
-  const chip = rockGeo(THREE, rng, 0.18, { detail: 0, amt: 0.12, sy: 0.7 });
-  chip.translate(0.45, -0.02, 0.2);
-  return group(THREE, mesh, 'Kleiner Stein', [
-    [merge(THREE, [main]), toon(palette.rock)],
-    [merge(THREE, [chip]), toon(palette.rockDark)],
-  ]);
+export function buildBush({ THREE:T, toon, mesh, rng, far=false }) {
+  const leaves=[], berries=[];
+  for(let i=0;i<11;i++) {
+    const a=i*spiral, r=.58*Math.sqrt(i/11);
+    const tip=new T.Vector3(Math.cos(a)*r,.82-r*.7,Math.sin(a)*r);
+    spray(T,rng,leaves,tip,.45,.43,i%2 ? 0x4b682e : 0x607d3e,far);
+    const b=tip.clone().add(new T.Vector3(Math.cos(a)*.37,.19,Math.sin(a)*.37));
+    if (!far) for(let j=0;j<3;j++) berries.push(new T.SphereGeometry(.034,6,4).translate(b.x+.05*Math.sin(j*2),b.y-.05*j,b.z+.05*Math.cos(j*2)));
+  }
+  return group(T,mesh,'Busch',[[merge(T,leaves,{normals:'up'}),toon(0xffffff,{vertexColors:true,side:T.DoubleSide})],...far ? [] : [[merge(T,berries),toon(0x922d29)]]]);
 }
+
+// Abgerundete Bruchflächen mit schrägen Sedimentschichten. Gleiche Punkte
+// benachbarter Würfelseiten erhalten exakt dieselbe Verformung.
+function stones({THREE:T,toon,mesh,rng,far=false},large) {
+  function block(r,sy,x,z,segments) {
+    const n=far?4:segments, g=new T.BoxGeometry(2,2,2,n,n,n);
+    const p=g.attributes.position, phase=rng()*tau, angle=rng()*tau;
+    for(let i=0;i<p.count;i++){
+      const a=p.getX(i),b=p.getY(i),c=p.getZ(i);
+      const norm=Math.hypot(a,b,c);
+      const wave=Math.sin(4*a+phase+2*c)*.074 + .042*Math.sin(11*b+3*c+phase)+.019*Math.sin(22*a-13*c+7*b);
+      const k=.23+.77/norm+wave;
+      p.setXYZ(i,(a*k+.19*b)*r,(b*k+.13*a-.07*c+.39)*sy*r,c*k*r*.84);
+    }
+    tint(T,g,0x89857a,(a,b,c)=>{
+      const layer=b/r*17-a/r*3+phase;
+      return .85+.15*Math.sin(layer)+.12*Math.cos(3*layer)+.12*b/r;
+    });
+    const color=g.attributes.color;
+    for(let i=0;i<p.count;i++) {
+      const lichen=Math.sin(6*p.getX(i)/r+phase)+Math.sin(7*p.getZ(i)/r);
+      if(p.getY(i)>r*sy*(.83+.24*lichen)) color.setXYZ(i,color.getX(i)*.56,color.getY(i)*.81,color.getZ(i)*.38);
+    }
+    return g.rotateY(angle).translate(x,0,z);
+  }
+  const pieces=large?[block(2.1,1,0,0,18),block(1,.75,1.8,.9,10),block(.5,.7,-1.6,1.3,6)]
+    :[block(.45,.75,0,0,18),block(.18,.7,.45,.2,10)];
+  return group(T,mesh,large?'Großer Fels':'Kleiner Stein',[[merge(T,pieces),toon(0xffffff,{vertexColors:true})]]);
+}
+export function buildRockLarge(ctx) { return stones(ctx,true); }
+export function buildRockSmall(ctx) { return stones(ctx,false); }
 
 // ---------- Kleinzeug ----------
 
@@ -302,7 +255,7 @@ function blade(THREE, rng, x, z, h, w, ang, bend) {
   tri.forEach((k, i) => pos.set(v[k], i * 3));
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  return g;
+  return tint(THREE,g,0x91aa52,(_,y) => .25 + .92*y/h);
 }
 
 export function buildFlowers({ THREE, toon, palette, mesh, rng }) {
@@ -315,19 +268,14 @@ export function buildFlowers({ THREE, toon, palette, mesh, rng }) {
     const h = 0.25 + rng() * 0.15;
     const tilt = 0.04 + rng() * 0.05;
     const tx = x + Math.cos(a) * tilt, tz = z + Math.sin(a) * tilt;
-    stems.push(blade(THREE, rng, x, z, h, 0.025, a, tilt));
-    // Blüte: flacher Stern (Kegel, 5 Seiten) + Mitte
-    const col = colors[i % 3];
-    const petal = new THREE.ConeGeometry(0.055, 0.03, 5, 1, false);
-    petal.rotateX(Math.PI); // offene Seite nach oben
-    petal.rotateY(rng() * 6.28);
-    petal.translate(tx, h + 0.01, tz);
-    const cp = new Float32Array(petal.getAttribute('position').count * 3);
-    for (let k = 0; k < cp.length; k += 3) cp.set(col, k);
-    petal.setAttribute('color', new THREE.BufferAttribute(cp, 3));
-    heads.push(petal);
+    stems.push(blade(THREE, rng, x, z, h, 0.012, a, tilt));
+    for(let j=0;j<6;j++) {
+      const petal = new THREE.SphereGeometry(.026,6,4).scale(.49,.16,1)
+        .rotateX(-.32).translate(0,.012,.029).rotateY(a+j*tau/6).translate(tx,h,tz);
+      heads.push(tint(THREE,petal,new THREE.Color(...colors[i%3]),(_,y)=>.64+18*(y-h)));
+    }
     const center = new THREE.OctahedronGeometry(0.018, 0);
-    center.translate(tx, h + 0.03, tz);
+    center.translate(tx, h + 0.012, tz);
     const cc = new Float32Array(center.getAttribute('position').count * 3);
     const cCol = i % 3 === 1 ? [0.85, 0.5, 0.15] : [1, 0.82, 0.2];
     for (let k = 0; k < cc.length; k += 3) cc.set(cCol, k);
@@ -340,23 +288,18 @@ export function buildFlowers({ THREE, toon, palette, mesh, rng }) {
     stems.push(blade(THREE, rng, Math.cos(a) * 0.05, Math.sin(a) * 0.05, 0.14, 0.07, a, 0.12));
   }
   return group(THREE, mesh, 'Blumen', [
-    [merge(THREE, stems, { normals: 'up' }), toon(palette.leafDark, { side: THREE.DoubleSide })],
+    [merge(THREE, stems, { normals: 'up' }), toon(0xffffff, { vertexColors:true, side: THREE.DoubleSide })],
     [merge(THREE, heads), toon(0xffffff, { vertexColors: true })],
   ], { shadows: false });
 }
 
 export function buildGrassTuft({ THREE, toon, palette, mesh, rng }) {
-  const a = [], b = [];
-  const n = 6 + Math.floor(rng() * 2); // 6–7 Halme à 3 Dreiecke = max. 21
-  for (let i = 0; i < n; i++) {
-    const ang = (i / n) * Math.PI * 2 + rng() * 0.6;
-    const r = 0.03 + rng() * 0.07;
-    const h = 0.4 + rng() * 0.25;
-    const bl = blade(THREE, rng, Math.cos(ang) * r, Math.sin(ang) * r, h, 0.06 + rng() * 0.03, ang, 0.15 + rng() * 0.2);
-    (i % 2 ? a : b).push(bl);
+  const blades=[];
+  for(let i=0;i<15;i++) {
+    const a=i*spiral+rng()*.45, r=.12*rng();
+    blades.push(blade(THREE,rng,Math.cos(a)*r,Math.sin(a)*r,.29+rng()*.36,.015+rng()*.022,a,.08+rng()*.24));
   }
-  return group(THREE, mesh, 'Grasbüschel', [
-    [merge(THREE, a, { normals: 'up' }), toon(0xa9d06a, { side: THREE.DoubleSide })],
-    [merge(THREE, b, { normals: 'up' }), toon(0x7aaa4a, { side: THREE.DoubleSide })],
-  ], { shadows: false });
+  return group(THREE,mesh,'Grasbüschel',[
+    [merge(THREE,blades,{normals:'up'}),toon(0xffffff,{vertexColors:true,side:THREE.DoubleSide})],
+  ],{shadows:false});
 }

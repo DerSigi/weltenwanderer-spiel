@@ -104,9 +104,37 @@ const vn = makeNoise2D(77), vn2 = makeNoise2D(91);
 const slopeAt = (x, z) => { const e = 1.5; return Math.hypot(heightAt(x + e, z) - heightAt(x - e, z), heightAt(x, z + e) - heightAt(x, z - e)) / (2 * e); };
 const nearPad = (x, z, extra) => pads.some(p => Math.hypot(x - p.x, z - p.z) < p.r + extra);
 
+// Pro Variante zwei Instanzpuffer statt eines eigenen LOD-Objekts je Pflanze.
+// Erst nach vier Metern Kamerabewegung neu sortieren, auch für den Schattenpass.
+const vegetation = [];
+const lastEye = new THREE.Vector3(Infinity,0,0);
+const beforeRender = scene.onBeforeRender;
+scene.onBeforeRender = function(renderer, current, camera, ...args) {
+  beforeRender.call(this, renderer, current, camera, ...args);
+  const eye = camera.position;
+  if (lastEye.distanceToSquared(eye) < 16) return;
+  lastEye.copy(eye);
+  for (const { matrices, near, far, cutoff } of vegetation) {
+    let n=0, f=0;
+    for (const matrix of matrices) {
+      const m = matrix.elements;
+      const close = (m[12]-eye.x)**2 + (m[13]-eye.y)**2 + (m[14]-eye.z)**2 < cutoff;
+      const index = close ? n++ : f++;
+      for (const im of close ? near : far) im.setMatrixAt(index, matrix);
+    }
+    for (const batch of [near, far]) for (const im of batch) {
+      im.count = batch === near ? n : f;
+      im.visible = im.count > 0;
+      im.instanceMatrix.needsUpdate = true;
+    }
+  }
+};
+
 function scatter(fn, variants, count, accept, { tilt = 0, minS = 0.8, maxS = 1.25, padGap = 4, roadGap = 4, collide = null, trunkR = 0.3, trunkH = 4 } = {}) {
   const rng = makeRng(seed++);
   const protos = Array.from({ length: variants }, (_, i) => fn(ctxFor(1000 + seed * 7 + i)));
+  const tiny = fn === nature.buildFlowers || fn === nature.buildGrassTuft;
+  const distant = tiny ? [] : protos.map((_,i) => fn({ ...ctxFor(1000 + seed * 7 + i), far:true }));
   const mats = protos.map(() => []);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3(), p = new THREE.Vector3();
   let tries = 0;
@@ -122,15 +150,25 @@ function scatter(fn, variants, count, accept, { tilt = 0, minS = 0.8, maxS = 1.2
     m4.compose(p.set(x, h, z), q.setFromEuler(e), s.set(sc, sc, sc));
     const vi = Math.floor(rng() * variants); mats[vi].push(m4.clone());
     if (collide === 'trunk') { const c = new THREE.CylinderGeometry(trunkR * sc, trunkR * sc * 1.2, trunkH * sc, 7, 1, true); c.translate(x, h + trunkH * sc / 2 - 0.3, z); colliders.push(c); }
-    else if (collide === 'mesh') protos[vi].children.forEach(ch => { if (ch.isMesh) colliders.push(ch.geometry.clone().applyMatrix4(m4)); });
+    else if (collide === 'mesh') distant[vi].children.forEach(ch => { if (ch.isMesh) colliders.push(ch.geometry.clone().applyMatrix4(m4)); });
   }
-  protos.forEach((g, i) => g.children.forEach(child => {
-    if (!child.isMesh || !mats[i].length) return;
-    const im = new THREE.InstancedMesh(child.geometry, child.material, mats[i].length);
-    mats[i].forEach((m, j) => im.setMatrixAt(j, m));
-    im.castShadow = child.castShadow; im.receiveShadow = child.receiveShadow;
-    im.computeBoundingSphere(); scene.add(im);
-  }));
+  protos.forEach((g, i) => {
+    const matrices = mats[i];
+    if (!matrices.length) return;
+    const batch = model => model.children.map(child => {
+      const im = new THREE.InstancedMesh(child.geometry, child.material, matrices.length);
+      im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      im.castShadow = child.castShadow;
+      im.receiveShadow = child.receiveShadow;
+      // Gesamtgrenze aller möglichen Positionen bleibt beim Umsortieren gültig.
+      matrices.forEach((m, j) => im.setMatrixAt(j, m));
+      im.computeBoundingSphere();
+      scene.add(im);
+      return im;
+    });
+    const range = tiny ? 55 : collide === 'trunk' ? 100 : 62;
+    vegetation.push({ matrices, near:batch(g), far:tiny ? [] : batch(distant[i]), cutoff:range**2 });
+  });
 }
 const forest = (x, z) => fbm(vn, x / 260, z / 260, 3);
 scatter(nature.buildOakTree, 3, 1400, (x, z, h, r) => h < 110 && slopeAt(x, z) < 0.6 && (forest(x, z) > 0.12 || r() < 0.08), { padGap: 12, collide: 'trunk', trunkR: 0.32, trunkH: 4 });
