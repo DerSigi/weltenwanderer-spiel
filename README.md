@@ -2,6 +2,12 @@
 
 Open-Source-Battle-Royale mit realistischer Grafik (three.js), solo oder im LAN spielbar. Lizenz: MIT.
 
+## Windows-Schnellstart
+
+1. Im GitHub-Release `Weltenwanderer-Windows.zip` unter **Assets** herunterladen. Für das private Repository mit einem berechtigten GitHub-Konto anmelden.
+2. Rechtsklick auf das ZIP → **Alle extrahieren**. Im entpackten Ordner `Weltenwanderer` die Datei `Spielen.cmd` oder direkt `Weltenwanderer.html` doppelklicken. Solo läuft lokal in einem Browser mit WebGL 2, etwa Edge oder Chrome.
+3. Für eine gemeinsame Runde startet nur der Host nach der Installation von [Node.js LTS](https://nodejs.org/) die Datei `LAN-Server starten.cmd`. Das Fenster offen lassen und auf dem Host `http://localhost:8080` öffnen. Alle anderen öffnen im selben privaten Netzwerk die dort angezeigte Netzwerkadresse. Kein npm-Installationsschritt nötig.
+
 ## Ablauf einer Runde
 1. **Lobby** am Startplatz im Süden: Teams wählen, Übungspuppen beschießen, mit `L` Übungsbeute holen.
 2. Der Host drückt **Enter**: Alle steigen ins **Luftschiff**, das quer über die Insel fliegt.

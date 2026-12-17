@@ -26,7 +26,7 @@ wss.on('connection', (ws) => {
 setInterval(() => game.tick(), 100);
 server.listen(PORT, '0.0.0.0', () => {
   console.log('\n  Weltenwanderer LAN-Server läuft.\n');
-  console.log(`  Auf diesem Mac:      http://localhost:${PORT}`);
+  console.log(`  Auf diesem Rechner:  http://localhost:${PORT}`);
   for (const list of Object.values(os.networkInterfaces())) for (const a of list || [])
     if (a.family === 'IPv4' && !a.internal) console.log(`  Im Netzwerk (Freunde): http://${a.address}:${PORT}`);
   console.log('\n  Beenden mit Ctrl+C.\n');
