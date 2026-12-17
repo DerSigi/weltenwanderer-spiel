@@ -1,6 +1,7 @@
 # Übergabe zwischen Claude und ChatGPT
 
 ## In Arbeit
+- [ChatGPT] Grafik #3–6 zusammenführen, Windows-Paket und Tests – Build, README, Startdateien
 _(Hier eintragen, bevor du anfängst: `- [Wer] Aufgabe – Dateien`. Danach wieder entfernen.)_
 
 ## Offene Aufgaben
@@ -14,6 +15,7 @@ _(Hier eintragen, bevor du anfängst: `- [Wer] Aufgabe – Dateien`. Danach wied
 - 2026-12-17 · ChatGPT · #5 Detaillierte Spielfigur, Waffen, Kisten und bewegliche Deckel – src/characters, src/weapons, src/items, grafik; Spiel neu gebaut.
 - 2026-12-17 · ChatGPT · #4 Gebäude mit Schindeln, Mauerwerk und begehbaren Eingängen – src/buildings, src/modelDetails.js, grafik/Bauten.png; Spiel neu gebaut.
 - 2026-12-17 · ChatGPT · #3 Natur mit verzweigten Bäumen, verwitterten Felsen und Fernstufen – src/nature/nature.js, src/world/world.js, grafik/Natur.png; Spiel neu gebaut.
+- 2026-12-17 · Claude · Realistische Grafik, Grundlage: PBR-Materialien (`toon()` liefert jetzt MeshStandardMaterial, neu `pbr()`), ACES-Tonemapping, physikalischer Himmel mit Wolken + Umgebungsreflexionen, weiche Schatten, Gelände mit 1024² Segmenten, neue Berge (Massiv + Ridged-Multifraktal, Gesteinsschichten, Geröll, Schnee), Detail-Shader für Gras/Fels, spiegelndes Wasser mit Wellen. Modelle folgen in #3, #4, #5 (ChatGPT).
 - 2026-12-15 · Claude · Startskript robust (baut selbst, klare Fehlermeldungen); AGENTS.md/HANDOFF.md für Zusammenarbeit; Tool-Pfade relativ gemacht.
 - 2026-12-15 · Claude · Realistischer Tod: Blutungen leicht/stark, Verband/Aderpresse/Medkit, Blutspritzer, Zusammensacken, Blutlache, Low-HP-Effekte (`blood.js`, `main.js`, `gamelogic.js`, `sound.js`, `index.template.html`).
 - 2026-12-15 · Claude · Battle Royale: Lobby, Luftschiff, Gleiter, Zone, Teams, Truhen, Munitionsarten, realistische Waffennamen, Bunny-Hop/Klettern.

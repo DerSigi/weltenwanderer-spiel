@@ -1,5 +1,6 @@
 // Weltenwanderer – Battle Royale (three.js, Cel-Shading, LAN-Multiplayer)
 import * as THREE from 'three';
+import { Sky } from 'three/examples/jsm/objects/Sky.js';
 import { toon, palette, mesh } from './world/materials.js';
 import { makeRng } from './world/noise.js';
 import { heightAt, roadDist, WORLD_SIZE, WATER_LEVEL } from './world/terrain.js';
@@ -23,29 +24,35 @@ const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffe
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.5;
 document.body.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
-const HORIZON = new THREE.Color(0xcfe6ee);
-scene.fog = new THREE.Fog(HORIZON, 220, 1500);
+const HORIZON = new THREE.Color(0xa9bccb);
+scene.fog = new THREE.FogExp2(HORIZON, 0.0006);
 const BASE_FOV = 72;
-const camera = new THREE.PerspectiveCamera(BASE_FOV, innerWidth / innerHeight, 0.05, 5000);
+const camera = new THREE.PerspectiveCamera(BASE_FOV, innerWidth / innerHeight, 0.05, 6000);
 scene.add(camera);
-const sunDir = new THREE.Vector3(0.55, 0.62, 0.35).normalize();
-const sky = new THREE.Mesh(new THREE.SphereGeometry(3000, 32, 16), new THREE.ShaderMaterial({
-  side: THREE.BackSide, depthWrite: false, fog: false,
-  uniforms: { top: { value: new THREE.Color(0x5aa6dc) }, horizon: { value: HORIZON }, sun: { value: sunDir } },
-  vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-  fragmentShader: `uniform vec3 top; uniform vec3 horizon; uniform vec3 sun; varying vec3 vP;
-    void main(){ float h = max(vP.y, 0.0); vec3 c = mix(horizon, top, pow(h, 0.6));
-      float s = dot(normalize(vP), sun); c += vec3(1.0,0.92,0.7) * (smoothstep(0.9965,0.998,s) * 0.9 + pow(max(s,0.0), 24.0) * 0.25);
-      gl_FragColor = vec4(c, 1.0); }`,
-}));
+const sunDir = new THREE.Vector3(0.55, 0.5, 0.35).normalize();
+// Physikalischer Himmel (Rayleigh-/Mie-Streuung)
+const sky = new Sky(); sky.scale.setScalar(3200);
+Object.assign(sky.material.uniforms, {});
+sky.material.uniforms.turbidity.value = 4.5; sky.material.uniforms.rayleigh.value = 1.4;
+sky.material.uniforms.mieCoefficient.value = 0.004; sky.material.uniforms.mieDirectionalG.value = 0.82;
+sky.material.uniforms.sunPosition.value.copy(sunDir).multiplyScalar(1000);
 scene.add(sky);
-scene.add(new THREE.HemisphereLight(0xdff1ff, 0x8a9a6a, 1.25));
-const sun = new THREE.DirectionalLight(0xfff0d0, 2.3);
-sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.4;
+// Umgebungslicht und Spiegelungen aus dem Himmel
+{
+  const pm = new THREE.PMREMGenerator(renderer); const envScene = new THREE.Scene(); const s2 = new Sky(); s2.scale.setScalar(1000);
+  for (const k in sky.material.uniforms) s2.material.uniforms[k].value = sky.material.uniforms[k].value;
+  envScene.add(s2); scene.environment = pm.fromScene(envScene, 0, 0.1, 2000).texture; scene.environmentIntensity = 0.55; pm.dispose();
+}
+scene.add(new THREE.HemisphereLight(0xbfd6ee, 0x4a4632, 0.35));
+const sun = new THREE.DirectionalLight(0xfff1dc, 3.0);
+sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.00025; sun.shadow.normalBias = 0.35; sun.shadow.radius = 3;
 Object.assign(sun.shadow.camera, { left: -120, right: 120, top: 120, bottom: -120, near: 1, far: 1200 });
 scene.add(sun, sun.target);
 
@@ -1087,7 +1094,7 @@ function update(dt, t) {
   sun.position.copy(focusPos).addScaledVector(sunDir, 500); sun.target.position.copy(focusPos);
   for (const u of world.animated) u(t);
   world.clouds.children.forEach((c, i) => { c.position.x += dt * (3 + (i % 3)); if (c.position.x > 1300) c.position.x = -1300; });
-  updateCamera(dt, t); sky.position.copy(camera.position);
+  updateCamera(dt, t); sky.position.copy(camera.position); sky.material.uniforms.time.value = t;
   updateEffects(dt); updateDamageNumbers(dt);
 
   // HUD

@@ -91,12 +91,25 @@ place(ruins.buildArch, 320, 250, { rot: 1.2 });
 place(ruins.buildStatue, -60, 250, { face: [40, 430] });
 
 // ---------- Gelände & Wasser ----------
-const terrain = createTerrain(lowDetail ? 360 : 420);
+const terrain = createTerrain(lowDetail ? 640 : 1024);
 scene.add(terrain);
 
-const waterMat = new THREE.MeshToonMaterial({ color: palette.water, transparent: true, opacity: 0.82 });
+// Wasser: spiegelt den Himmel, bewegte Wellen über eine prozedurale Normal-Map
+const waterNormals = (() => {
+  const N = 256, data = new Uint8Array(N * N * 4), wn = makeNoise2D(311), hgt = (x, y) => fbm(wn, x / 24, y / 24, 4, 2, 0.5);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    // kachelbar: Rauschen auf einem Torus abtasten
+    const h = (xx, yy) => { const a = xx / N * Math.PI * 2, b = yy / N * Math.PI * 2; return fbm(wn, Math.cos(a) * 9 + 50, Math.sin(a) * 9 + Math.cos(b) * 9, 4) + 0.6 * wn(Math.sin(b) * 9 + 20, Math.cos(a) * 4); };
+    const dx = h(x + 1, y) - h(x - 1, y), dy = h(x, y + 1) - h(x, y - 1);
+    const n = new THREE.Vector3(-dx * 2.5, -dy * 2.5, 1).normalize(); const i = (y * N + x) * 4;
+    data[i] = (n.x * 0.5 + 0.5) * 255; data[i + 1] = (n.y * 0.5 + 0.5) * 255; data[i + 2] = (n.z * 0.5 + 0.5) * 255; data[i + 3] = 255;
+  }
+  const t = new THREE.DataTexture(data, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(260, 260); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; return t;
+})();
+const waterMat = new THREE.MeshStandardMaterial({ color: palette.water, roughness: 0.06, metalness: 0.15, transparent: true, opacity: 0.88, normalMap: waterNormals, normalScale: new THREE.Vector2(0.35, 0.35), envMapIntensity: 1.6 });
 const water = new THREE.Mesh(new THREE.PlaneGeometry(8000, 8000), waterMat);
 water.rotation.x = -Math.PI / 2; water.position.y = WATER_LEVEL; water.receiveShadow = true;
+animated.push((t) => { waterNormals.offset.set(t * 0.004, t * 0.0027); });
 scene.add(water);
 
 // ---------- Vegetation (instanziert) ----------
@@ -182,11 +195,12 @@ scatter(nature.buildGrassTuft, 3, lowDetail ? 30000 : 60000, (x, z, h) => h < 10
 
 // Wolken
 const clouds = new THREE.Group(); const crng = makeRng(5);
-for (let i = 0; i < 40; i++) {
+const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, fog: false, transparent: true, opacity: 0.82, emissive: 0xdfe7ee, emissiveIntensity: 0.35, depthWrite: false });
+for (let i = 0; i < 0; i++) { // Wolken kommen jetzt aus dem Himmels-Shader
   const c = new THREE.Group();
   for (let j = 0; j < 6; j++) {
     const s = 14 + crng() * 22;
-    const m = new THREE.Mesh(new THREE.IcosahedronGeometry(s, 1), toon(0xffffff, { fog: false, emissive: 0xffffff, emissiveIntensity: 0.45 }));
+    const m = new THREE.Mesh(new THREE.IcosahedronGeometry(s, 3), cloudMat);
     m.position.set((crng() - 0.5) * 70, (crng() - 0.5) * 8, (crng() - 0.5) * 30); m.scale.y = 0.45; c.add(m);
   }
   c.position.set((crng() - 0.5) * 2400, 260 + crng() * 120, (crng() - 0.5) * 2400);

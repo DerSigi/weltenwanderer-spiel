@@ -1,6 +1,6 @@
 # Weltenwanderer
 
-Open-Source-Battle-Royale im Cel-Shading-Stil (three.js), solo oder im LAN spielbar. Lizenz: MIT.
+Open-Source-Battle-Royale mit realistischer Grafik (three.js), solo oder im LAN spielbar. Lizenz: MIT.
 
 ## Ablauf einer Runde
 1. **Lobby** am Startplatz im Süden: Teams wählen, Übungspuppen beschießen, mit `L` Übungsbeute holen.
