@@ -1,3 +1,22 @@
+import { bevel } from '../modelDetails.js';
+import { courses } from './craft.js';
+
+// Jede Dachseite verjüngt sich zum First.
+function hipRoof(T,K,cx,base,radius,h,c) {
+  const pitch=Math.atan2(h,radius);
+  const rows=Math.ceil(h/.26);
+  for(let i=0;i<rows;i++) {
+    const t=(i+.5)/rows;
+    const length=Math.hypot(radius,h)/rows;
+    const width=radius*2*t;
+    for(let k=0;k<4;k++) courses(T,width,length,.34,length,c,(x,_,w,d,color)=>{
+      const tile=new T.BoxGeometry(w,.056,d+.025).rotateX(pitch-.08)
+        .translate(x,base+(1-t)*h+.037,radius*t).rotateY(k*Math.PI/2);
+      K.geo(color,tile,[cx,0,0]);
+    });
+  }
+}
+
 // Außenposten-Bauten: Wachturm, Brücke, Palisadentor, Lagerplatz.
 // Eigenes Design. Geometrien gleicher Farbe werden intern zusammengefasst (wenige Meshes).
 
@@ -23,16 +42,16 @@ function makeKit(THREE, toon, mesh) {
 
   const kit = {
     box(color, w, h, d, pos, rot) { push(color, new THREE.BoxGeometry(w, h, d), pos, rot); },
-    cyl(color, rt, rb, h, seg, pos, rot) { push(color, new THREE.CylinderGeometry(rt, rb, h, seg), pos, rot); },
+    cyl(color, rt, rb, h, seg, pos, rot) { push(color, new THREE.CylinderGeometry(rt, rb, h, seg === 8 ? 8 : Math.max(12,seg)), pos, rot); },
     cone(color, r, h, seg, pos, rot) { push(color, new THREE.ConeGeometry(r, h, seg), pos, rot); },
     geo(color, geo, pos, rot) { push(color, geo, pos, rot); },
-    rock(color, r, pos, rot) { push(color, new THREE.DodecahedronGeometry(r, 0), pos, rot); },
+    rock(color, r, pos, rot) { push(color, new THREE.DodecahedronGeometry(r, 1), pos, rot); },
     // Rundholz / Balken zwischen zwei Punkten
     beam(color, a, b, t, round = false, seg = 6) {
       const A = new THREE.Vector3(...a), Bv = new THREE.Vector3(...b);
       const dir = Bv.clone().sub(A); const len = dir.length();
       const q = new THREE.Quaternion().setFromUnitVectors(UP, dir.normalize());
-      const geo = round ? new THREE.CylinderGeometry(t, t, len, seg) : new THREE.BoxGeometry(t, len, t);
+      const geo = round ? new THREE.CylinderGeometry(t, t, len, Math.max(seg,12)) : new THREE.BoxGeometry(t, len, t);
       const mid = A.add(Bv).multiplyScalar(0.5);
       push(color, geo, [mid.x, mid.y, mid.z], null, q);
     },
@@ -91,6 +110,10 @@ export function buildWatchtower({ THREE, toon, palette, mesh, rng }) {
   K.cyl(P.stoneDark, 3.3, 3.6, 1.0, 8, [0, -0.5, 0], [0, Math.PI / 8, 0]);
   K.cyl(P.stone, 3.0, 3.25, 0.9, 8, [0, 0.45, 0], [0, Math.PI / 8, 0]);
   K.cyl(P.stoneDark, 3.05, 3.05, 0.12, 8, [0, 0.95, 0], [0, Math.PI / 8, 0]);
+  for(let k=0;k<8;k++) courses(THREE,2.31,.87,.61,.29,0xa29986,(x,y,w,h,c)=>{
+    const depth=(3.25-.25*y/.9)*Math.cos(Math.PI/8);
+    K.geo(c,bevel(THREE,w,h,.14).translate(x,y,depth).rotateY(k*Math.PI/4),[0,0,0]);
+  });
   // lose Steine rund ums Fundament
   for (let i = 0; i < 14; i++) {
     const a = (i / 14) * Math.PI * 2 + rng() * 0.3; const r = 3.4 + rng() * 0.5;
@@ -192,6 +215,7 @@ export function buildWatchtower({ THREE, toon, palette, mesh, rng }) {
     K.beam(P.wood, [ax * (half - 0.05), roofBase - 0.6, az * (half - 0.05)], [(ax * 0.55 + bx * 0.45) * half, roofBase, (az * 0.55 + bz * 0.45) * half], 0.1);
   }
   const roofH = 2.6;
+  hipRoof(THREE,K,0,roofBase+.05,3.55/Math.SQRT2,roofH,0x495969);
   K.cone(P.roofBlue, 3.55, roofH, 4, [0, roofBase + roofH / 2 + 0.05, 0], [0, Math.PI / 4, 0]);
   K.cone(P.woodDark, 3.7, 0.25, 4, [0, roofBase + 0.05, 0], [0, Math.PI / 4, 0]); // Traufkante
   K.cone(P.woodDark, 0.4, 0.5, 4, [0, roofBase + roofH + 0.05, 0], [0, Math.PI / 4, 0]);
@@ -309,6 +333,9 @@ export function buildBridge({ THREE, toon, palette, mesh, rng }) {
   for (const s of [-1, 1]) {
     const x = s * (HL - 0.6);
     K.box(P.stone, 1.8, 1.6, W + 1.4, [x, -0.65, 0]);
+    for(const side of [-1,1]) courses(THREE,1.8,1.4,.51,.35,0x918a7f,(u,y,w,h,c)=>{
+      K.geo(c,bevel(THREE,w,h,.095),[x+u,y-1.42,side*(W/2+.705)]);
+    });
     K.box(P.stoneDark, 2.0, 0.25, W + 1.6, [x, 0.12, 0]);
     for (let i = 0; i < 4; i++) K.rock(P.rock, 0.35 + rng() * 0.3, [x + s * (0.6 + rng() * 0.8), -0.3 - rng() * 1.5, (rng() - 0.5) * (W + 2)], [rng(), rng(), 0]);
     for (const z of [-W / 2 - 0.4, W / 2 + 0.4]) {
@@ -398,6 +425,7 @@ export function buildGate({ THREE, toon, palette, mesh, rng }) {
     // Dach (vierseitig, Stroh)
     const rb = H + 2.3;
     K.box(P.woodDark, 2 * hw + 0.3, 0.16, 2 * hw + 0.3, [cx, rb, 0]);
+    hipRoof(THREE,K,cx,rb,2.55/Math.SQRT2,1.9,0xa68958);
     K.cone(P.thatch, 2.55, 1.9, 4, [cx, rb + 0.95, 0], [0, Math.PI / 4, 0]);
     K.cone(P.woodDark, 0.25, 0.4, 4, [cx, rb + 1.95, 0], [0, Math.PI / 4, 0]);
     K.cyl(P.woodDark, 0.04, 0.05, 1.2, 5, [cx, rb + 2.5, 0]);
