@@ -11,6 +11,7 @@ _(Hier eintragen, bevor du anfängst: `- [Wer] Aufgabe – Dateien`. Danach wied
 - Echtes Mehrspieler-Match testen (bisher nur automatische Tests)
 
 ## Protokoll (neueste oben)
+- 2026-12-17 · ChatGPT · #5 Detaillierte Spielfigur, Waffen, Kisten und bewegliche Deckel – src/characters, src/weapons, src/items, grafik; Spiel neu gebaut.
 - 2026-12-17 · ChatGPT · #4 Gebäude mit Schindeln, Mauerwerk und begehbaren Eingängen – src/buildings, src/modelDetails.js, grafik/Bauten.png; Spiel neu gebaut.
 - 2026-12-17 · ChatGPT · #3 Natur mit verzweigten Bäumen, verwitterten Felsen und Fernstufen – src/nature/nature.js, src/world/world.js, grafik/Natur.png; Spiel neu gebaut.
 - 2026-12-15 · Claude · Startskript robust (baut selbst, klare Fehlermeldungen); AGENTS.md/HANDOFF.md für Zusammenarbeit; Tool-Pfade relativ gemacht.

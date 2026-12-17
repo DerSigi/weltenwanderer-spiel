@@ -1,3 +1,4 @@
+import { bevel, surface } from '../modelDetails.js';
 // Waffenmodelle B: Donnerhahn, Hornisse, Falkenauge, Doppelzorn, Sternbrecher.
 // Eigenes Design, stilisiert fuer Cel-Shading. Lauf zeigt nach -Z, Ursprung = Griffstueck.
 
@@ -16,17 +17,17 @@ function kit({ THREE, toon, mesh }) {
     buckets.get(mat).push(geo);
     return geo;
   };
-  const box = (mat, w, h, d, p, r) => add(mat, new THREE.BoxGeometry(w, h, d), p, r);
+  const box = (mat, w, h, d, p, r) => add(mat, bevel(THREE,w,h,d,.002), p, r);
   // Zylinder entlang Z von zA nach zB (rA bei zA, rB bei zB)
   const cylZ = (mat, x, y, zA, zB, rA, rB = rA, seg = 10) => {
-    const g = new THREE.CylinderGeometry(rB, rA, Math.abs(zB - zA), seg);
+    const g = new THREE.CylinderGeometry(rB, rA, Math.abs(zB - zA), Math.max(24,seg));
     g.rotateX(PI / 2); // +Y -> +Z  (top = zB-Seite, wenn zB > zA)
     if (zB < zA) g.rotateY(PI);
     return add(mat, g, [x, y, (zA + zB) / 2]);
   };
   // Zylinder entlang X (Scheiben, Knoepfe)
   const cylX = (mat, x, y, z, r, len, seg = 10) => {
-    const g = new THREE.CylinderGeometry(r, r, len, seg);
+    const g = new THREE.CylinderGeometry(r, r, len, Math.max(seg,16));
     g.rotateZ(PI / 2);
     return add(mat, g, [x, y, z]);
   };
@@ -34,7 +35,7 @@ function kit({ THREE, toon, mesh }) {
   const rod = (mat, a, b, r, seg = 6) => {
     const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b);
     const d = B.clone().sub(A); const len = d.length();
-    const g = new THREE.CylinderGeometry(r, r, len, seg);
+    const g = new THREE.CylinderGeometry(r, r, len, Math.max(seg,16));
     g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()));
     const mid = A.add(B).multiplyScalar(0.5);
     return add(mat, g, [mid.x, mid.y, mid.z]);
@@ -45,13 +46,13 @@ function kit({ THREE, toon, mesh }) {
     for (const h of holes) sh.holes.push(new THREE.Path(h.map(([z, y]) => new THREE.Vector2(z, y))));
     const g = new THREE.ExtrudeGeometry(sh, {
       depth: Math.max(0.001, t - 2 * bevel), bevelEnabled: bevel > 0, bevelThickness: bevel,
-      bevelSize: bevel, bevelSegments: 1, curveSegments: 4,
+      bevelSize: bevel, bevelSegments: 3, curveSegments: 4,
     });
     g.translate(0, 0, -(t - 2 * bevel) / 2);
     g.rotateY(-PI / 2); // shape-x -> +Z, Extrusion -> X
     return add(mat, g, [x, 0, 0]);
   };
-  const torus = (mat, R, tube, arc, p, r, seg = 12) => add(mat, new THREE.TorusGeometry(R, tube, 5, seg, arc), p, r);
+  const torus = (mat, R, tube, arc, p, r, seg = 12) => add(mat, new THREE.TorusGeometry(R, tube, 8, Math.max(24,seg), arc), p, r);
   const finish = (THREEg) => {
     const g = new THREE.Group();
     for (const [mat, geos] of buckets) {
@@ -83,19 +84,25 @@ function mats({ toon, palette, rarityColor }) {
     rc,
     rar: toon(rc),
     glow: toon(rc, { emissive: rc, emissiveIntensity: 0.8 }),
-    steel: toon(palette.metal),
-    dark: toon(STEEL_DARK),
-    brass: toon(BRASS),
-    brassDark: toon(BRASS_DARK),
-    gold: toon(palette.gold),
+    steel: surface(toon,palette.metal,.8,.31),
+    dark: surface(toon,STEEL_DARK,.8,.31),
+    brass: surface(toon,BRASS,.8,.31),
+    brassDark: surface(toon,BRASS_DARK,.8,.31),
+    gold: surface(toon,palette.gold,.8,.31),
     wood: toon(palette.wood),
     woodDark: toon(palette.woodDark),
     woodLight: toon(palette.woodLight),
-    leather: toon(LEATHER),
+    leather: surface(toon,LEATHER,.02,.84),
   };
 }
 
 // 6. Donnerhahn – schwerer Revolver mit Trommel und Messingbeschlaegen
+function mount(K,M,y,z,length) {
+  K.box(M.dark,.019,.008,length,[0,y,z]);
+  const count=Math.round(length/.015);
+  for(let j=0;j<count;j++) K.box(M.dark,.025,.005,.009,[0,y+.005,z+length*((j+.5)/count-.5)]);
+}
+
 export function buildDonnerhahn(ctx) {
   const { THREE } = ctx; const M = mats(ctx); const K = kit(ctx);
   const by = 0.088; // Laufachse
@@ -135,6 +142,8 @@ export function buildDonnerhahn(ctx) {
   K.torus(M.brass, 0.028, 0.0045, PI, [0, 0.032, -0.022], [0, PI / 2, PI], 10);
   // Messing-Seitenplatte am Rahmen
   K.box(M.brass, 0.032, 0.012, 0.06, [0, 0.036, -0.06]);
+  mount(K,M,.111,-.202,.157);
+  for(const z of [-.235,-.255,-.275]) K.torus(M.brass,.016,.0018,PI*2,[0,by,z],[0,0,0]);
   const g = K.finish();
   g.userData = { name: 'Donnerhahn', muzzle: [0, by, -0.337] };
   return g;
@@ -193,6 +202,11 @@ export function buildHornisse(ctx) {
   K.torus(M.dark, 0.03, 0.005, PI, [0, 0.032, -0.025], [0, PI / 2, PI], 10);
   K.rod(M.brass, [0.03, 0.1, -0.12], [0.075, 0.1, -0.12], 0.007, 6);
   K.cylX(M.brass, 0.08, 0.1, -0.12, 0.014, 0.016, 8);
+  mount(K,M,.154,-.076,.295);
+  for(let j=0;j<12;j++) {
+    const a=PI*j/6;
+    K.cylX(M.dark,0,dy+.059*Math.cos(a),dz+.059*Math.sin(a),.004,.081);
+  }
   const g = K.finish();
   g.userData = { name: 'Hornisse', muzzle: [0, by, -0.95] };
   return g;
@@ -242,6 +256,8 @@ export function buildFalkenauge(ctx) {
   K.torus(M.brass, 0.03, 0.005, PI, [0, 0.022, -0.04], [0, PI / 2, PI], 10);
   K.torus(M.brass, 0.014, 0.003, PI, [0, 0.03, -0.44], [0, PI / 2, PI], 8);
   K.torus(M.brass, 0.014, 0.003, PI, [0, -0.08, 0.36], [0, PI / 2, PI + 0.5], 8);
+  mount(K,M,.101,-.007,.172);
+  for(let j=0;j<6;j++) K.torus(M.steel,.021,.0015,2*PI,[0,by,-.935-.01*j],[0,0,0]);
   const g = K.finish();
   g.userData = { name: 'Falkenauge', muzzle: [0, by, -1.0] };
   return g;
@@ -293,6 +309,8 @@ export function buildDoppelzorn(ctx) {
   // Seltenheits-Medaillon am Schaft
   K.cylX(M.gold, 0, -0.02, 0.24, 0.022, 0.05, 10);
   K.cylX(M.rar, 0, -0.02, 0.24, 0.015, 0.052, 6);
+  mount(K,M,.101,-.241,.175);
+  for(const x of [-bx,bx]) for(const z of [-.5,-.51,-.52]) K.torus(M.dark,.017,.0018,PI*2,[x,by,z],[0,0,0]);
   const g = K.finish();
   g.userData = { name: 'Doppelzorn', muzzle: [0, by, -0.747] };
   return g;
@@ -351,6 +369,8 @@ export function buildSternbrecher(ctx) {
   // Abzug + Buegel
   K.box(M.dark, 0.008, 0.03, 0.01, [0, 0.012, -0.02], [0.35, 0, 0]);
   K.torus(M.brassDark, 0.03, 0.005, PI, [0, 0.03, -0.025], [0, PI / 2, PI], 10);
+  for(let j=0;j<7;j++) K.torus(M.brass,.021,.0021,2*PI,[0,by,-.452-.013*j],[0,0,0]);
+  K.torus(M.dark,.032,.004,2*PI,[0,by,-.6],[0,0,0]);
   const g = K.finish();
   g.userData = { name: 'Sternbrecher', muzzle: [0, by, -0.78] };
   return g;

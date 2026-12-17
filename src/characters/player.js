@@ -1,3 +1,4 @@
+import { bevel } from '../modelDetails.js';
 // Spielfigur: stilisierter Abenteurer/Söldner, gegliedert für Code-Animationen.
 // Ursprung zwischen den Füßen auf dem Boden, Blick nach -Z (rechts = +X).
 //
@@ -54,12 +55,28 @@ export function buildPlayer({ THREE, toon, palette, mesh, rng, bodyColor }) {
     geo.applyMatrix4(tmpM);
     return geo;
   }
-  const box = (w, h, d, ...a) => xf(new THREE.BoxGeometry(w, h, d), ...a);
+  const box = (w, h, d, ...a) => xf(bevel(THREE,w,h,d,.009), ...a);
   // Zylinder von y0 nach y1 (lokal), Radien oben/unten
   const cyl = (rTop, rBot, y0, y1, seg = 8, x = 0, z = 0, sx = 1, sz = 1) =>
-    xf(new THREE.CylinderGeometry(rTop, rBot, Math.abs(y1 - y0), seg), x, (y0 + y1) / 2, z, 0, 0, 0, sx, 1, sz);
+    xf(new THREE.CylinderGeometry(rTop, rBot, Math.abs(y1 - y0), Math.max(16,seg)), x, (y0 + y1) / 2, z, 0, 0, 0, sx, 1, sz);
   const sph = (r, x, y, z, sx = 1, sy = 1, sz = 1, ws = 8, hs = 6) =>
-    xf(new THREE.SphereGeometry(r, ws, hs), x, y, z, 0, 0, 0, sx, sy, sz);
+    xf(new THREE.SphereGeometry(r, Math.max(ws,14), Math.max(hs,9)), x, y, z, 0, 0, 0, sx, sy, sz);
+
+  // Radien entlang des Gelenks. Schräg verlaufende Falten an Knie und Ellenbogen.
+  function fabric(length,top,bottom,folds) {
+    const geo=new THREE.CylinderGeometry(top,bottom,length,22,26);
+    const pos=geo.attributes.position;
+    for(let i=0;i<pos.count;i++) {
+      const x=pos.getX(i), y=pos.getY(i), z=pos.getZ(i);
+      const t=.5-y/length;
+      const a=Math.atan2(z,x);
+      const f=1+.09*Math.sin(t*Math.PI)+.055*Math.cos(a*3+t*4)
+        +.075*Math.sin(folds*t*6.28+.9*Math.cos(a*2))*Math.sin(t*Math.PI/2);
+      pos.setXYZ(i,x*f,y-length/2,z*f*1.04);
+    }
+    geo.computeVertexNormals();
+    return geo;
+  }
 
   function merge(geos) {
     let n = 0;
@@ -135,14 +152,22 @@ export function buildPlayer({ THREE, toon, palette, mesh, rng, bodyColor }) {
 
   // ---------- Beine ----------
   for (const [leg, shin, foot, s] of [[legL, shinL, footL, -1], [legR, shinR, footR, 1]]) {
-    const thigh = [cyl(0.088, 0.068, -THIGH, 0.03, 8, 0, 0, 1, 1)];
+    const thigh = [fabric(THIGH,.086,.064,6)];
     // Seitentasche am Oberschenkel (Cargohose)
     thigh.push(box(0.03, 0.11, 0.09, s * 0.085, -0.2, 0.0));
-    const legCols = [[pants, thigh]];
+    const legCols = [[pants, thigh],[shade(pants,.65),[
+      box(.038,.032,.105,s*.089,-.157,0,0,0,s*.08),
+      box(.04,.014,.101,s*.09,-.244,0),
+      sph(.011,s*.109,-.158,0,.4,1,1),
+    ]]];
     if (s > 0) legCols.push([leather, [box(0.04, 0.14, 0.1, 0.095, -0.14, -0.005), cyl(0.075, 0.075, -0.18, -0.15, 8)]]);
     dress(leg, legCols);
     dress(shin, [
-      [pants, [sph(0.07, 0, 0, 0, 1, 1, 1, 8, 5), cyl(0.066, 0.06, -0.27, 0, 8)]],
+      [leatherDark, [
+        sph(.059,0,-.013,-.049,1,1.26,.5),
+        ...Array.from({length:5},(_,i)=>box(.092,.007,.012,0,-.28-i*.022,-.057,0,0,i%2 ? .13 : -.13)),
+      ]],
+      [pants, [sph(0.07, 0, 0, 0, 1, 1, 1, 8, 5), fabric(.27,.064,.053,5)]],
       [leather, [
         cyl(0.07, 0.066, -SHIN - 0.01, -0.25, 8),                            // Stiefelschaft
         cyl(0.077, 0.077, -0.27, -0.24, 8),                                  // Stulpe
@@ -198,74 +223,81 @@ export function buildPlayer({ THREE, toon, palette, mesh, rng, bodyColor }) {
       cyl(0.07, 0.07, 0.43, 0.47, 8, 0.11, 0.2, 1, 1),
     ]],
   ];
+  // Gesteppte Weste, Webgurte, Verschlüsse und zwei aufgesetzte Packtaschen.
+  const vest=0x42493e, webbing=0x665c45, hardware=0x363634;
+  const panels=[box(.303,.305,.066,0,.195,-.128),box(.23,.075,.05,0,.364,-.118)];
+  const straps=[], buckles=[];
+  for(const s of [-1,1]) {
+    panels.push(box(.075,.335,.167,s*.14,.206,0,0,0,s*.05));
+    straps.push(box(.045,.336,.018,s*.104,.285,-.162,-.093),
+      box(.04,.315,.021,s*.112,.239,.293),box(.044,.075,.029,s*.112,.37,.288));
+    buckles.push(box(.052,.047,.022,s*.104,.336,-.174),box(.05,.037,.026,s*.112,.269,.304));
+    for(let j=0;j<3;j++) straps.push(box(.079,.012,.014,s*.05,.235+.027*j,-.162));
+    for(let j=0;j<2;j++) {
+      const x=s*(.036+j*.073);
+      panels.push(box(.067,.126,.055,x,.146,-.177));
+      straps.push(box(.064,.037,.014,x,.19,-.205,-.13));
+      buckles.push(sph(.007,x,.185,-.213,1,1,.54));
+    }
+    straps.push(box(.026,.12,.02,s*.067,.14,.312));
+    buckles.push(xf(new THREE.CylinderGeometry(.07,.07,.029,24),s*.112,.45,.2,0,0,Math.PI/2));
+  }
+  torsoCols.push([vest,panels],[webbing,straps],[hardware,buckles]);
   dress(torso, torsoCols);
 
   // ---------- Kopf ----------
-  const hy = 0.17; // Kopfmitte über Hals-Pivot
-  const headSkin = [
-    cyl(0.05, 0.055, -0.02, 0.09, 7),
-    sph(0.125, 0, hy, -0.005, 1, 1.08, 1.02, 10, 8),
-    sph(0.1, 0, hy - 0.06, -0.035, 0.95, 0.7, 0.9, 8, 5),          // Kiefer/Wangen
-    sph(0.028, -0.125, hy, 0.0, 0.6, 1, 1, 6, 4),                   // Ohren
-    sph(0.028, 0.125, hy, 0.0, 0.6, 1, 1, 6, 4),
-    sph(0.024, 0, hy - 0.025, -0.128, 1, 0.9, 1, 6, 4),             // Nase
-  ];
-  const dark = 0x2a211c;
-  const face = [
-    sph(0.021, -0.045, hy + 0.012, -0.117, 0.8, 1.3, 0.6, 6, 4),    // Augen
-    sph(0.021, 0.045, hy + 0.012, -0.117, 0.8, 1.3, 0.6, 6, 4),
-    box(0.045, 0.013, 0.02, -0.047, hy + 0.052, -0.113, 0, 0, 0.12), // Brauen
-    box(0.045, 0.013, 0.02, 0.047, hy + 0.052, -0.113, 0, 0, -0.12),
-    box(0.04, 0.008, 0.01, 0.005, hy - 0.072, -0.118, 0, 0, -0.08), // Mund (schiefes Grinsen)
-  ];
-  const headCols = [[skin, headSkin], [dark, face]];
-  if (headStyle === 0) {
-    // Strubbelige Haare
-    const hair = [sph(0.132, 0, hy + 0.03, 0.01, 1.02, 0.95, 1.04, 10, 6)];
-    // Haarkappe hinten etwas länger
-    hair.push(sph(0.11, 0, hy - 0.02, 0.05, 1.1, 0.9, 0.9, 8, 5));
-    for (let i = 0; i < 6; i++) {
-      const a = -0.9 + i * 0.36;
-      hair.push(xf(new THREE.ConeGeometry(0.045, 0.12, 5), Math.sin(a) * 0.08, hy + 0.115, -0.07 + Math.cos(a) * 0.01 - (i % 2) * 0.02, -1.0 - R() * 0.3, 0, -a * 0.8));
-    }
-    for (let i = 0; i < 4; i++) {
-      const a = i * 1.57 + 0.4;
-      hair.push(xf(new THREE.ConeGeometry(0.04, 0.1, 5), Math.sin(a) * 0.07, hy + 0.12, 0.03 + Math.cos(a) * 0.05, 0.7 * Math.cos(a), 0, -0.7 * Math.sin(a)));
-    }
-    headCols.push([hairCol, hair]);
-  } else if (headStyle === 1) {
-    // Strickmütze mit Bommel + Haarsträhnen
-    headCols.push([capCol, [
-      xf(new THREE.SphereGeometry(0.135, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.55), 0, hy + 0.06, 0.01, -0.2, 0, 0, 1, 1.0, 1),
-      sph(0.035, 0, hy + 0.195, 0.05, 1, 1, 1, 6, 4),
-    ]]);
-    headCols.push([capCol, [xf(new THREE.TorusGeometry(0.128, 0.022, 4, 12), 0, hy + 0.075, 0.015, Math.PI / 2 - 0.2, 0, 0)]]);
-    headCols.push([hairCol, [
-      sph(0.128, 0, hy + 0.03, 0.01, 1.02, 0.7, 1.02, 10, 5),
-      sph(0.11, 0, hy - 0.02, 0.05, 1.1, 0.9, 0.9, 8, 5),
-    ]]);
-  } else {
-    // Feldkappe mit Schirm
-    headCols.push([capCol, [
-      xf(new THREE.SphereGeometry(0.133, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.5), 0, hy + 0.085, 0.0, -0.06, 0, 0, 1, 0.8, 1.03),
-      cyl(0.133, 0.133, hy + 0.05, hy + 0.09, 10, 0, 0.0, 1, 1.03),
-    ]]);
-    headCols.push([capCol, [
-      xf(new THREE.CylinderGeometry(0.11, 0.11, 0.016, 10, 1, false, Math.PI / 2, Math.PI), 0, hy + 0.06, -0.09, -0.15, 0, 0, 1, 1, 0.85),
-      box(0.18, 0.025, 0.02, 0, hy + 0.07, 0.13),
-    ]]);
-    headCols.push([hairCol, [
-      sph(0.11, 0, hy - 0.025, 0.05, 1.12, 0.85, 0.9, 8, 5),
-      sph(0.128, 0, hy + 0.03, 0.01, 1.02, 0.7, 1.02, 10, 5),
-      xf(new THREE.ConeGeometry(0.03, 0.07, 4), 0.1, hy - 0.01, -0.06, 2.8, 0, 0.2),
-      xf(new THREE.ConeGeometry(0.03, 0.07, 4), -0.1, hy - 0.01, -0.06, 2.8, 0, -0.2),
-    ]]);
+  const hy=.167, dark=0x31271e;
+  // Kinn, Kiefer, Wangen, Schläfen und Stirn sind getrennte Profilringe.
+  const profile=[[.044,.009,-.071],[.051,.045,-.061],[.073,.068,-.038],
+    [.099,.081,-.021],[.129,.09,-.01],[.153,.093,-.009],[.176,.091,-.004],
+    [.193,.093,-.008],[.218,.092,-.005],[.246,.081,.003],[.271,.058,.007],[.288,.002,.008]];
+  const skull=new THREE.LatheGeometry(profile.map(([y,r])=>new THREE.Vector2(r,y)),36);
+  const pos=skull.attributes.position;
+  for(let i=0;i<pos.count;i++) {
+    const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
+    const center=profile[i%profile.length][2];
+    const socket=Math.exp(-((Math.abs(x)-.034)**2+(y-hy)**2)/.00029);
+    pos.setZ(i,z*1.17+center+(z<0 ? socket*.007 : 0));
   }
+  skull.computeVertexNormals();
+  const headSkin=[cyl(.049,.057,-.019,.103,20),skull,
+    xf(new THREE.SphereGeometry(.014,16,10),0,.15,-.116,.28,0,0,.76,2.4,.85),
+    sph(.014,0,.132,-.126,1,.71,.95)];
+  const eyes=[], face=[], lips=[];
+  for(const s of [-1,1]) {
+    headSkin.push(sph(.023,s*.093,.15,.003,.48,1.2,.72),sph(.011,s*.012,.129,-.119,1,.8,1));
+    eyes.push(sph(.011,s*.035,hy,-.102,1.49,.62,.7));
+    face.push(sph(.006,s*.035,hy,-.108,1,1,.65),
+      box(.039,.006,.008,s*.035,.186,-.109,0,-s*.28,s*.115),
+      box(.029,.002,.006,s*.035,.173,-.105,0,-s*.28,0));
+    lips.push(sph(.012,s*.094,.15,-.001,.89,1.16,.65));
+  }
+  lips.push(sph(.017,0,.1,-.116,1.32,.26,.27));
+  face.push(box(.035,.0018,.003,0,.102,-.121));
+  const headCols=[[skin,headSkin],[dark,face],[0xd5c8b1,eyes],[shade(skin,.69),lips]];
+  const hair=[sph(.097,0,.182,.033,.99,1.06,1.02)];
+  for(const s of [-1,1]) hair.push(sph(.023,s*.082,.198,-.013,.55,1.96,1.81));
+  if(headStyle===0) {
+    for(let i=0;i<17;i++) {
+      const a=i*.39;
+      hair.push(xf(new THREE.SphereGeometry(.026,12,8),.069*Math.cos(a),.247+R()*.017,.078*Math.sin(a),.22,.5,-.4,1.4,1.16,1.84));
+    }
+  } else {
+    const hat=[xf(new THREE.SphereGeometry(.103,32,14,0,2*Math.PI,0,1.65),0,.216,0,0,0,0,1,.82,1.18),
+      cyl(.104,.105,.205,.237,32,0,0,1,1.16)];
+    if(headStyle===2) hat.push(sph(.085,0,.21,-.101,1,.061,.9));
+    else for(let j=0;j<48;j++) {
+      const a=j*Math.PI/24;
+      hat.push(sph(.005,.104*Math.sin(a),.22,.121*Math.cos(a),.89,3.55,.89));
+    }
+    headCols.push([capCol,hat]);
+  }
+  headCols.push([hairCol,hair]);
   dress(head, headCols);
 
   // ---------- Arme ----------
   for (const [arm, fore, s] of [[armL, foreArmL, -1], [armR, foreArmR, 1]]) {
-    dress(arm, [[jacket, [cyl(0.066, 0.058, -UPPER_ARM + 0.02, 0.0, 8), sph(0.06, 0, -UPPER_ARM + 0.02, 0, 1, 0.8, 1, 8, 4),
+    dress(arm, [[jacket, [fabric(UPPER_ARM,.068,.052,6), sph(0.06, 0, -UPPER_ARM + 0.02, 0, 1, 0.8, 1, 8, 4),
       box(0.012, 0.07, 0.06, s * 0.065, -0.07, 0)]],
     ]);
     dress(fore, [
@@ -274,7 +306,7 @@ export function buildPlayer({ THREE, toon, palette, mesh, rng, bodyColor }) {
         cyl(0.052, 0.046, -0.2, -0.07, 7),                              // Armschiene
         cyl(0.05, 0.05, -0.245, -0.19, 7),                              // Handschuh-Stulpe
         box(0.07, 0.085, 0.09, 0, -0.275, -0.008),                      // Handfläche
-        box(0.075, 0.06, 0.03, 0, -0.33, -0.035, 0.6, 0, 0),            // gekrümmte Finger
+        ...Array.from({length:4},(_,i)=>box(.016,.054,.03,(i-1.5)*.017,-.327,-.035,.6)),            // gekrümmte Finger
         xf(new THREE.BoxGeometry(0.025, 0.06, 0.03), -s * 0.035, -0.27, -0.045, 0.5, 0, s * 0.3), // Daumen
       ]],
     ]);

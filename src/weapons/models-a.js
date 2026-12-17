@@ -1,3 +1,4 @@
+import { bevel, surface } from '../modelDetails.js';
 // Waffen-Modelle A: Stechling, Flintbüchse, Wespe, Grenzer, Dreischlag.
 // Eigenes Design im Fachwerkdorf-Abenteuerstil (Holz, Messing, Stahl, Leder).
 // Lauf zeigt nach -Z, +Y oben, Ursprung = Griffstück (Hand am Griff unter dem Abzug).
@@ -5,16 +6,17 @@
 const STEEL = 0x3d4449;   // dunkler Stahl
 const LEATHER = 0x6b4329; // Lederriemen / Griffwicklung
 const BLACK = 0x26231f;   // Wespen-Schwarz
-const YELLOW = 0xf0c23a;  // Wespen-Gelb
+const YELLOW = 0xaf893b;  // Wespen-Gelb
 
 // Kleiner Baukasten: sammelt Geometrien je Farbe und führt sie am Ende zu einem Mesh pro Farbe zusammen.
-function kit(THREE, toon, mesh) {
+function kit(THREE, toon, mesh, palette) {
   const parts = new Map(); // key -> { mat, geos: [] }
   const tmp = new THREE.Object3D();
 
   function put(color, geo, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, opts) {
     const key = String(color) + (opts ? JSON.stringify(opts) : '');
-    if (!parts.has(key)) parts.set(key, { mat: toon(color, opts), geos: [] });
+    if (!parts.has(key)) parts.set(key, { mat: [STEEL,palette.metal,palette.gold].includes(color)
+      ? surface(toon,color,.8,.32,opts) : surface(toon,color,.02,.78,opts), geos: [] });
     tmp.position.set(x, y, z); tmp.rotation.set(rx, ry, rz); tmp.scale.set(1, 1, 1);
     tmp.updateMatrix();
     const g = geo.index ? geo.toNonIndexed() : geo;
@@ -25,12 +27,12 @@ function kit(THREE, toon, mesh) {
   const api = {
     // Quader, Mitte bei (x,y,z)
     box(c, w, h, d, x, y, z, rx = 0, ry = 0, rz = 0, opts) {
-      put(c, new THREE.BoxGeometry(w, h, d), x, y, z, rx, ry, rz, opts);
+      put(c, bevel(THREE,w,h,d,.002), x, y, z, rx, ry, rz, opts);
     },
     // Zylinder entlang Z von z0 bis z1
     tube(c, r0, r1, x, y, z0, z1, seg = 10, opts) {
       const len = Math.abs(z1 - z0);
-      const g = new THREE.CylinderGeometry(r1, r0, len, seg); // oben (+Y) = r1 -> wird zu z1
+      const g = new THREE.CylinderGeometry(r1, r0, len, Math.max(seg,24)); // oben (+Y) = r1 -> wird zu z1
       // +Y soll nach Richtung (z1 - z0) zeigen
       const dir = Math.sign(z1 - z0) || 1;
       put(c, g, x, y, (z0 + z1) / 2, dir < 0 ? -Math.PI / 2 : Math.PI / 2, 0, 0, opts);
@@ -45,7 +47,7 @@ function kit(THREE, toon, mesh) {
     },
     // Ring in der YZ-Ebene (Abzugsbügel)
     guard(c, r, tube, x, y, z, arc = Math.PI * 2, rot = 0, opts) {
-      put(c, new THREE.TorusGeometry(r, tube, 4, 12, arc), x, y, z, rot, Math.PI / 2, 0, opts);
+      put(c, new THREE.TorusGeometry(r, tube, 8, 24, arc), x, y, z, rot, Math.PI / 2, 0, opts);
     },
     // Profil in der Seitenansicht: Punkte [z, y], extrudiert in X (Dicke t), mit kleiner Fase
     profile(c, pts, t, x = 0, bevel = 0.004, opts) {
@@ -54,7 +56,7 @@ function kit(THREE, toon, mesh) {
       s.closePath();
       const inner = Math.max(0.001, t - 2 * bevel);
       const g = new THREE.ExtrudeGeometry(s, {
-        depth: inner, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 1, curveSegments: 6,
+        depth: inner, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 3, curveSegments: 6,
       });
       g.translate(0, 0, -inner / 2);
       put(c, g, x, 0, 0, 0, Math.PI / 2, 0, opts);
@@ -63,7 +65,7 @@ function kit(THREE, toon, mesh) {
       put(c, new THREE.ConeGeometry(r, h, seg), x, y, z, rx, 0, 0, opts);
     },
     sphere(c, r, x, y, z, opts) {
-      put(c, new THREE.IcosahedronGeometry(r, 0), x, y, z, 0, 0, 0, opts);
+      put(c, new THREE.SphereGeometry(r,12,8), x, y, z, 0, 0, 0, opts);
     },
     finish(name, muzzle) {
       const group = new THREE.Group();
@@ -91,10 +93,22 @@ function kit(THREE, toon, mesh) {
 }
 
 // ---------------------------------------------------------------------------
+// Durchgehende Basis, getrennte Querstege und eingelassene Schraubenköpfe.
+function rail(k, y, z, length, width, color=STEEL) {
+  k.box(color,.021,.009,length,0,y-.003,z);
+  const count=Math.floor(length/.014);
+  for(let i=0;i<count;i++) k.box(color,.027,.005,.009,0,y+.004,z+length*((i+.5)/count-.5));
+  for (const sign of [-1,1]) {
+    const at=z+sign*length*.36;
+    k.post(color,.0045,.0045,width+.003,0,y-.025,at,12,0,Math.PI/2);
+    k.box(color,width+.005,.0015,.006,0,y-.025,at,.52);
+  }
+}
+
 // 1) Stechling – kompakte Pistole (~0,22 m)
 export function buildStechling({ THREE, toon, palette, mesh, rarityColor }) {
   const rc = rarityColor ?? 0xb0b0b0;
-  const k = kit(THREE, toon, mesh);
+  const k = kit(THREE, toon, mesh, palette);
   const M = palette.metal, W = palette.woodDark, B = palette.gold;
 
   // Schlitten (dicker, comichaft) mit abgeschrägter Front
@@ -126,6 +140,9 @@ export function buildStechling({ THREE, toon, palette, mesh, rarityColor }) {
   k.box(rc, 0.008, 0.012, 0.008, 0, 0.1, -0.16, 0, 0, 0, { emissive: rc, emissiveIntensity: 0.5 });
   k.box(STEEL, 0.026, 0.01, 0.01, 0, 0.099, 0.03);
 
+  rail(k,.095,-.056,.129,.034);
+  k.tube(STEEL,.007,.007,0,.073,-.182,-.183,20);
+  for(let i=0;i<6;i++) k.box(W,.041,.003,.035,0,-.015-i*.01,.024,-.08);
   return k.finish('Stechling', [0, 0.073, -0.183]);
 }
 
@@ -133,7 +150,7 @@ export function buildStechling({ THREE, toon, palette, mesh, rarityColor }) {
 // 2) Flintbüchse – Pump-Schrotflinte mit Holzschaft (~1,0 m)
 export function buildFlintbuechse({ THREE, toon, palette, mesh, rarityColor }) {
   const rc = rarityColor ?? 0xb0b0b0;
-  const k = kit(THREE, toon, mesh);
+  const k = kit(THREE, toon, mesh, palette);
   const M = palette.metal, W = palette.wood, WD = palette.woodDark, B = palette.gold;
 
   // Gehäuse
@@ -175,6 +192,8 @@ export function buildFlintbuechse({ THREE, toon, palette, mesh, rarityColor }) {
   // Riemenöse
   k.ring(B, 0.012, 0.003, 0, 0.03, -0.53, 8);
 
+  rail(k,.119,-.025,.168,.05);
+  for(let j=0;j<7;j++) k.ring(WD,.023,.002,0,.057,-.268-.018*j,24);
   return k.finish('Flintbüchse', [0, 0.098, -0.65]);
 }
 
@@ -182,7 +201,7 @@ export function buildFlintbuechse({ THREE, toon, palette, mesh, rarityColor }) {
 // 3) Wespe – kompakte Maschinenpistole (~0,45 m), gelb-schwarz
 export function buildWespe({ THREE, toon, palette, mesh, rarityColor }) {
   const rc = rarityColor ?? 0xb0b0b0;
-  const k = kit(THREE, toon, mesh);
+  const k = kit(THREE, toon, mesh, palette);
   const B = palette.gold;
 
   // Gehäuse (gelb) mit schwarzen Wespenstreifen
@@ -198,7 +217,8 @@ export function buildWespe({ THREE, toon, palette, mesh, rarityColor }) {
   k.tube(palette.metal, 0.014, 0.014, 0, 0.08, -0.2, -0.27, 10);
   k.tube(BLACK, 0.02, 0.02, 0, 0.08, -0.24, -0.28, 8);
   k.tube(YELLOW, 0.0205, 0.0205, 0, 0.08, -0.255, -0.265, 8);
-  k.cone(BLACK, 0.02, 0.05, 0, 0.08, -0.305, -Math.PI / 2, 8);
+  k.tube(BLACK,.018,.014,0,.08,-.28,-.33,24);
+  for(let j=0;j<4;j++) k.ring(palette.metal,.017-j*.0006,.0016,0,.08,-.289-j*.009,20);
   // Vordergriff-Stummel
   k.profile(BLACK, [[-0.17, 0.04], [-0.135, 0.04], [-0.14, -0.035], [-0.165, -0.04]], 0.032, 0, 0.007);
   k.sphere(YELLOW, 0.016, 0, -0.04, -0.153);
@@ -223,6 +243,8 @@ export function buildWespe({ THREE, toon, palette, mesh, rarityColor }) {
   k.sphere(B, 0.009, 0.037, 0.098, -0.02);
   k.sphere(B, 0.009, -0.037, 0.098, -0.02);
 
+  rail(k,.126,-.035,.225,.05,BLACK);
+  for(let j=0;j<3;j++) k.box(BLACK,.032,.004,.031,0,-.011-j*.014,-.076);
   return k.finish('Wespe', [0, 0.08, -0.33]);
 }
 
@@ -230,7 +252,7 @@ export function buildWespe({ THREE, toon, palette, mesh, rarityColor }) {
 // 4) Grenzer – Sturmgewehr mit Holz-Handschutz und gebogenem Magazin (~0,9 m)
 export function buildGrenzer({ THREE, toon, palette, mesh, rarityColor }) {
   const rc = rarityColor ?? 0xb0b0b0;
-  const k = kit(THREE, toon, mesh);
+  const k = kit(THREE, toon, mesh, palette);
   const M = palette.metal, W = palette.woodLight, WD = palette.woodDark, B = palette.gold;
 
   // Gehäuse
@@ -274,6 +296,13 @@ export function buildGrenzer({ THREE, toon, palette, mesh, rarityColor }) {
   // Riemen-Öse
   k.ring(B, 0.01, 0.003, 0, 0.03, -0.42, 8);
 
+  rail(k,.139,-.04,.196,.05);
+  for(let j=0;j<6;j++) {
+    const t=.18+j*.139;
+    k.box(M,.033,.005,.037,0,.04-.175*t,-.087-.104*t**1.55,-.28*t);
+  }
+  k.ring(STEEL,.017,.0025,0,.09,-.641,24);
+  k.tube(STEEL,.012,.012,0,.09,-.64,-.645,20);
   return k.finish('Grenzer', [0, 0.09, -0.645]);
 }
 
@@ -281,7 +310,7 @@ export function buildGrenzer({ THREE, toon, palette, mesh, rarityColor }) {
 // 5) Dreischlag – Feuerstoß-Gewehr mit dreiteiligem Mündungsaufsatz und Zielfernrohr (~1,0 m)
 export function buildDreischlag({ THREE, toon, palette, mesh, rarityColor }) {
   const rc = rarityColor ?? 0xb0b0b0;
-  const k = kit(THREE, toon, mesh);
+  const k = kit(THREE, toon, mesh, palette);
   const M = palette.metal, W = palette.wood, WD = palette.woodDark, B = palette.gold;
 
   // Gehäuse (lang, kantig)
@@ -328,5 +357,8 @@ export function buildDreischlag({ THREE, toon, palette, mesh, rarityColor }) {
   k.box(LEATHER, 0.05, 0.03, 0.14, 0, 0.125, 0.26, 0.06);
   k.profile(WD, [[0.36, 0.12], [0.385, 0.12], [0.395, -0.065], [0.37, -0.065]], 0.05, 0, 0.004);
 
+  rail(k,.126,-.084,.294,.054);
+  for(let j=0;j<4;j++) k.box(M,.035,.005,.041,0,-.012-j*.026,-.108);
+  k.ring(STEEL,.032,.003,0,.19,-.258,28);
   return k.finish('Dreischlag', [0, 0.1, -0.76]);
 }
