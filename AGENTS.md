@@ -4,7 +4,7 @@ Dieses Projekt wird von **mehreren KI-Assistenten parallel** bearbeitet (Claude 
 Diese Datei ist die gemeinsame Arbeitsgrundlage. **Vor jeder Arbeit lesen: `AGENTS.md` und `HANDOFF.md`.**
 
 ## Das Spiel
-Originelles Battle Royale im Cel-Shading-Stil (three.js), läuft als EINE HTML-Datei im Browser, Mehrspieler im LAN.
+Originelles Battle Royale mit realistischer Grafik (three.js, PBR-Materialien, physikalischer Himmel), läuft als EINE HTML-Datei im Browser, Mehrspieler im LAN.
 Sprache im Spiel, in Kommentaren und Doku: **Deutsch**. Lizenz MIT.
 **Eigenes Design:** keine Figuren, Orte, Namen, Logos oder Assets aus existierenden Spielen nachbauen.
 

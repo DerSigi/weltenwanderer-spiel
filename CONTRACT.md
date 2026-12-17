@@ -16,7 +16,7 @@ export function buildXyz({ THREE, toon, palette, mesh, rng }) {
 }
 ```
 - `THREE`: three.js-Namespace. **Nicht selbst `three` importieren** – nur den Parameter nutzen.
-- `toon(color)`: gecachtes Cel-Shading-Material. Nur dieses nutzen (Ausnahme: leuchtende Teile
+- `toon(color, { roughness, metalness })`: gecachtes realistisches PBR-Material (Name historisch; früher Cel-Shading). Nur dieses nutzen (Ausnahme: leuchtende Teile
   dürfen `toon(color, { emissive: color, emissiveIntensity: 0.8 })` nutzen).
 - `palette`: Farbpalette in src/world/materials.js – bevorzugt diese Farben verwenden.
 - `mesh(geo, mat)`: erzeugt Mesh mit Schatten.
