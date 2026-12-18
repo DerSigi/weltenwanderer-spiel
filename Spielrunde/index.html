@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Spielrunde · Privates Spielnetz</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#eaf1ff;background:#0b0e16;font:15px/1.53 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}main,header{width:min(980px,91vw);margin:auto}header,.row,.brand,.pill,.user{display:flex;align-items:center;gap:12px}header,.row{justify-content:space-between}header{height:88px}.brand{font-size:22px;font-weight:770;letter-spacing:-.7px}.brand svg{width:37px}.pill{font-size:13px;border:1px solid #303549;border-radius:30px;padding:7px 14px;gap:9px;color:#c3ccdd}.pill:before,.user:before{content:'';display:inline-block;width:8px;height:8px;background:#878da1;border-radius:50%}.active:before{background:#75f0b5;box-shadow:0 0 11px #64f6ba55}
+section,article,details{border:1px solid #282f43;border-radius:18px;background:#141926}section{overflow:hidden;padding:clamp(25px,4vw,47px);position:relative;background:linear-gradient(112deg,#192239,#151930 70%,#1c2244)}.top{position:relative;max-width:52%}h1,h2,h3,p{margin:0}h1{font-size:clamp(32px,4.6vw,51px);line-height:1.04;letter-spacing:-.049em;margin:15px 0 19px;font-weight:780}h2{font-size:23px;line-height:1.23;letter-spacing:-.6px;margin-bottom:12px}h3{font-size:17px}p,small,footer,details{color:#acb8d0}p{margin:8px 0 16px}a{color:#b1bbff;text-underline-offset:3px}button,.btn,input,select{font:inherit;border:0;border-radius:9px;padding:12px 18px}button,.btn{font-weight:690;cursor:pointer;background:#c0fc88;color:#112519;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;gap:16px;transition:filter .15s}button:hover,.btn:hover{filter:brightness(.9)}button:disabled{opacity:.5;cursor:default}.subtle{background:#27304a;color:#ecf0ff}.danger{color:#ffb7b2;background:#492b37}.top button,.top .btn{margin-top:8px}.kicker{color:#bdcbff;font:650 12px ui-monospace,monospace;letter-spacing:.13em;text-transform:uppercase}.art{position:absolute;width:51%;right:0;top:50%;transform:translateY(-50%)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:17px 0}article{padding:25px}article p:last-child{margin-bottom:0}article .kicker{display:block;color:#a6b8fc;margin-bottom:11px}details{padding:15px 23px;font-size:14px}summary{cursor:pointer;color:#d9e3ff;font-weight:620}details p{margin:12px 0 3px}footer{display:flex;justify-content:space-between;gap:15px;font-size:13px;padding:22px 0 38px}#msg,#err{background:#472e2c;color:#ffd9c6;border-radius:12px;padding:12px 20px;margin-bottom:14px}#msg:empty,#err:empty,[hidden]{display:none!important}
+#account{padding:22px 26px;overflow-wrap:anywhere;flex-wrap:wrap}#account p{margin:4px 0 0;font-size:14px}.tabs{display:flex;background:#0e1321;border-radius:10px;padding:4px;gap:3px;margin:12px 0 18px}.tabs button{flex:1;background:transparent;color:#a6b4ca;padding:9px}.tabs button.on{background:#333f61;color:#fff}label{display:block;color:#c9d4e9;font-size:14px;font-weight:600}select,input{padding:11px;background:#0d1221;border:1px solid #343f59;color:#f5f7ff;margin:6px 0 12px;width:100%;font-size:15px}#devices{max-height:300px;overflow:auto;margin:12px 0}.user{font-weight:550;cursor:pointer;padding:13px 10px;border-bottom:1px solid #2c3548;overflow-wrap:anywhere}.user input{width:18px;accent-color:#c0fc88;margin:0 0 0 auto;flex-shrink:0}.user small{display:block}.full{width:100%;margin-top:12px}.address{font:650 clamp(16px,2.1vw,21px) ui-monospace,monospace;overflow-wrap:anywhere;color:#c0fc88;display:block;margin:10px 0 16px}.small{font-size:13px}.addrbox{padding:14px 0;border-top:1px solid #2c3548;margin:15px 0}.wrap{flex-wrap:wrap}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #839fff;outline-offset:3px}
+@media(max-width:720px){.grid{grid-template-columns:1fr}.art{width:70%;opacity:.21;right:-18%}.top{max-width:100%}header{height:72px}article{padding:20px}footer{flex-wrap:wrap}.brand{font-size:20px}.row{flex-wrap:wrap}}
+</style>
+<header><div class="brand"><svg viewBox="0 0 40 40" fill="none" stroke="#bffa84" stroke-width="4"><path d="M7 28 20 8l13 20H7Z"/><circle cx="7" cy="28" r="5" fill="#121522"/><circle cx="20" cy="8" r="5" fill="#121522"/><circle cx="33" cy="28" r="5" fill="#121522"/></svg>Spielrunde</div><div class="pill" id="state">Getrennt</div></header>
+<main>
+<div id="err" role="alert"></div><div id="msg" role="status"></div>
+<section id="intro">
+<svg class="art" viewBox="0 0 480 365" fill="none" aria-hidden="true">
+<defs><radialGradient id="glow"><stop stop-color="#655bff" stop-opacity=".46"/><stop offset="1" stop-color="#655bff" stop-opacity="0"/></radialGradient><linearGradient id="lid" x2=".8" y2="1"><stop stop-color="#7789ff"/><stop offset="1" stop-color="#4447b0"/></linearGradient>
+<g id="pad" stroke="#abb8ff" stroke-width="1.5" stroke-linejoin="round"><path fill="#292b76" d="M-60 0v15L0 48l60-33V0"/><path fill="url(#lid)" d="M-60 0 0-33 60 0 0 33Z"/><path fill="#20234d" d="M-31-9 -5-24 18-11 38-1 35 4 11 18 -30-3Z"/><path d="M-25-3v-33L14-15v32" fill="#151a42"/><path d="M-25-36 11-56 49-36 14-15Z" fill="#8ea3ff"/><path d="M14-15 49-36v34L14 17Z" fill="#343a91"/><path d="m-18-22 25 14m-25-6L-2-5" stroke="#c6ff85" stroke-width="3"/><circle cx="2" cy="3" r="1" fill="#c6ff85"/></g></defs>
+<ellipse cx="243" cy="178" rx="241" ry="176" fill="url(#glow)"/>
+<g stroke="#98a5fc" stroke-opacity=".22"><ellipse cx="239" cy="190" rx="204" ry="100"/><ellipse cx="239" cy="190" rx="171" ry="82"/><path d="M45 219 345 58M124 296l301-166M35 145l314 168M142 62l300 159" stroke-dasharray="3 7"/></g>
+<path d="M123 219 250 96l120 113-116 62Z" stroke="#befe87" stroke-width="2.5" stroke-dasharray="6 6" stroke-linecap="round"/>
+<use href="#pad" x="250" y="98"/><use href="#pad" x="122" y="216"/><use href="#pad" x="371" y="205"/>
+<g fill="#c0fc88"><circle cx="250" cy="273" r="7"/><circle cx="193" cy="152" r="5"/><circle cx="320" cy="163" r="5"/></g>
+<g stroke="#c2d0fc" stroke-width="2"><path d="M89 89h12m-6-6v12M359 53h10m-5-5v10M403 277h12m-6-6v12M158 313h10m-5-5v10"/></g></svg>
+<div class="top">
+<div class="kicker">Privates Spielnetz</div>
+<h1 id="headline">Zusammen spielen.<br>Von überall.</h1>
+<p id="lead">Verbinde dich mit deinem separaten Tailscale-Spielkonto. Dein privates Tailscale bleibt unverändert.</p>
+<button id="connect">Spielnetz verbinden <span>→</span></button>
+<div id="login" hidden><a class="btn" target="_blank" rel="noopener noreferrer" id="signin">Spielkonto anmelden ↗</a> <button class="subtle" id="copylogin">Link kopieren</button> <button class="subtle" id="cancel">Abbrechen</button></div>
+</div></section>
+<div class="grid" id="how">
+<article><span class="kicker">01 / Gastgeber</span><h2>Deinen Server freigeben</h2><p>Wähle den Port deines LAN-Spiels. Du entscheidest, welche Geräte mitspielen dürfen.</p></article>
+<article><span class="kicker">02 / Mitspieler</span><h2>Einer Runde beitreten</h2><p>Nimm die Einladung mit deinem eigenen Konto an. Nutze die Adresse im Spiel oder wähle hier den Gastgeber aus.</p></article>
+</div>
+<section id="account" class="row" hidden><div><div class="kicker" id="net"></div><h3 id="user"></h3><p id="node"></p><small id="expiry"></small></div><button id="leave" class="danger">Spielnetz trennen</button></section>
+<div class="grid" id="setup" hidden>
+<article><h2>Deine Runde</h2><div class="tabs"><button class="on" id="host">Hosten</button><button id="join">Beitreten</button></div>
+<label>Spiel<select id="game"><option value="custom">Anderes LAN-Spiel</option></select></label>
+<div id="custom" hidden><label>Spielport<input type="number" min="1024" max="65535" id="port" placeholder="1024 – 65535"></label>
+<label>Protokoll<select id="protocol"><option value="tcp">TCP</option><option value="udp">UDP</option><option value="both">TCP + UDP</option></select></label></div>
+<p id="hint"></p><button class="full" id="start">Runde starten</button></article>
+<article><h2 id="who">Mitspieler auswählen</h2>
+<p id="selection"></p><div id="devices"></div>
+<a id="invite" href="https://login.tailscale.com/admin/machines" target="_blank" rel="noopener noreferrer">Gerät bei Tailscale teilen ↗</a></article></div>
+<div class="grid" id="live" hidden><article><span class="kicker" id="kind"></span><h2 id="room"></h2>
+<p id="direct"></p><b class="address" id="address"></b><button id="copy">Adresse kopieren</button>
+<a id="play" class="btn full" target="_blank" rel="noopener noreferrer">Weltenwanderer öffnen ↗</a>
+</article><article><h2 id="roles"></h2><div id="members"></div><p id="count"></p>
+<button class="subtle" id="stop">Runde schließen</button><p class="small">Die Verbindung zum Spielkonto bleibt bestehen, bis du das Spielnetz trennst.</p></article></div>
+<details><summary>Wie kommen Freunde von außerhalb dazu?</summary>
+<p>Öffne nach dem Verbinden die Tailscale-Geräteliste mit deinem Spielkonto. Teile nur das angezeigte Gerät <strong>spielrunde-…</strong> über „Share“. Schicke jedem Freund einen eigenen Einladungslink. Nach der Annahme wählst du sein Gerät für die Runde aus. Alternativ könnt ihr im selben separaten Spielnetz angemeldet sein.</p>
+<p>Für Direktverbindungen braucht der Gast Tailscale oder diesen Starter. Die automatische LAN-Suche per Broadcast wird nicht übertragen. Teile nur den Spielport, niemals einen lokalen Verwaltungsdienst. Verwende bei anderen Spielen außerdem ein Serverpasswort, falls verfügbar.</p>
+</details><footer><a href="/">Zum Weltenwanderer-Startmenü</a><span>Max. 4 Stunden · Zum Trennen „Spielnetz trennen“ oder Strg+C</span></footer>
+</main>
+<script>
+const $=id=>document.getElementById(id),show=(id,v)=>$(id).hidden=!v,txt=(id,s)=>$(id).textContent=s;
+let mode='host',current={},busy=false,signature='';
+function options(){
+ const hosting=mode==='host',custom=$('game').value==='custom';
+ $('host').classList.toggle('on',hosting);$('join').classList.toggle('on',!hosting);
+ show('custom',custom);show('invite',hosting);
+ txt('hint',hosting?(custom?'Starte den Server zuerst. Er muss auf 127.0.0.1 erreichbar sein. Gib nur den Spielport frei.':'Öffne Weltenwanderer im Hauptmenü.'):'Wähle dasselbe Spiel und denselben Port wie der Gastgeber. Du erhältst eine lokale Adresse zum Beitreten.');
+ txt('who',hosting?'Mitspieler auswählen':'Gastgeber auswählen');
+ txt('selection',hosting?'Prüfe Konto und Gerät. Nur ausgewählte Geräte erhalten Zugang.':'Der Gastgeber muss dein Gerät für die Runde auswählen.');
+ txt('start',hosting?'Runde starten':'Runde beitreten');
+ const list=current.Peers||[],key=mode+JSON.stringify(list);
+ if(signature!==key){
+  const checked=Array.from(document.querySelectorAll('#devices input:checked'),e=>e.value);
+  $('devices').replaceChildren();signature=key;
+  for(const p of list){
+   const row=document.createElement('label'),name=document.createElement('span'),sub=document.createElement('small'),box=document.createElement('input');
+   row.className='user'+(p.Online?' active':'');name.textContent=p.Name;
+   sub.textContent=(p.User||'Gerät')+' · '+p.IP+(p.Online?' · online':'');
+   name.append(sub);box.type=hosting?'checkbox':'radio';box.name='peer';box.value=p.ID;box.checked=checked.includes(p.ID);box.onchange=options;row.append(name,box);$('devices').append(row);
+  }
+  if(!list.length)txt('devices',hosting?'Noch keine Geräte. Teile unten dein Spielgerät und warte auf die Annahme.':'Noch kein Gastgeber sichtbar. Prüfe die Einladung und das angemeldete Konto.');
+ }
+ $('start').disabled=!document.querySelector('#devices input:checked')||(custom&&(!$('port').value||!$('port').validity.valid));
+}
+function render(s){
+ current=s;const online=s.Phase==='online',login=s.Phase==='login',r=s.Room;
+ txt('state',online?'Verbunden':login?'Anmeldung':'Getrennt');$('state').classList.toggle('active',online);
+ txt('msg',s.Message);show('intro',!online);show('how',!online);show('connect',!login);show('login',login);show('account',online);show('setup',online&&!r);show('live',online&&r);
+ if(!online){
+ $('members').replaceChildren();txt('user','');txt('node','');txt('net','');txt('address','');$('play').removeAttribute('href');
+ txt('headline',login?'Spielkonto anmelden':'Zusammen spielen. Von überall.');
+ txt('lead',login?(s.Auth?'Wähle dein zweites Konto. Ist dein privates Konto im Browser aktiv, kopiere den Link in ein privates Fenster. Den Anmeldelink für dich behalten.':'Warte auf den Anmeldelink von Tailscale …'):'Verbinde dich mit deinem separaten Tailscale-Spielkonto. Dein privates Tailscale bleibt unverändert.');
+ show('signin',s.Auth);show('copylogin',s.Auth);$('signin').href=s.Auth||'#';signature='';$('devices').replaceChildren();return;
+ }
+ $('signin').removeAttribute('href');
+ txt('net',s.Network||'Spielnetz');txt('user',s.Account||'Konto bitte in Tailscale prüfen');txt('node',s.Name+' · '+s.IP);txt('expiry','Automatische Trennung in '+Math.ceil(s.Remaining/60)+' Min.');
+ if(!r){options();return}
+ const hosting=r.Mode==='host',ww=r.Game==='ww';
+ txt('kind',hosting?'Gastgeber · '+r.Protocol.toUpperCase():'Mitspieler · '+r.Protocol.toUpperCase());
+ txt('room',ww?'Weltenwanderer':'LAN-Spiel');
+ txt('direct',hosting?'Für freigegebene Freunde mit Tailscale. Wer diesen Starter nutzt, wählt dein Gerät aus.':'Öffne diese Adresse auf deinem Rechner.');
+ txt('address',(ww?'http://':'')+(hosting?s.Address:s.Local));
+ show('play',ww);$('play').href='/';
+ txt('roles',hosting?'Freigegebene Geräte':'Gastgeber');$('members').replaceChildren();
+ for(const ip of r.Peers){const row=document.createElement('div');row.className='addrbox';row.textContent=((s.Peers||[]).find(p=>p.IP===ip)?.Name||'Gerät')+' · '+ip;$('members').append(row)}
+ txt('count',s.Connections+' aktive Verbindungen');
+}
+async function call(Action,data={}){
+ if(busy)return;busy=true;
+ if(Action!=='status')txt('err','');
+ try{
+  const res=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({Action,...data})});
+  if(!res.ok){txt('err',await res.text());return}
+  render(await res.json())
+ }catch{txt('err','Der Starter ist nicht erreichbar. Starte ihn erneut, falls das Programm beendet wurde.')}
+ finally{busy=false}
+}
+for(const [id,action]of Object.entries({connect:'connect',cancel:'disconnect',leave:'disconnect',stop:'stop'}))$(id).onclick=()=>call(action);
+for(const m of ['host','join'])$(m).onclick=()=>{if(mode!==m){mode=m;$('devices').replaceChildren();options()}};
+$('game').onchange=options;$('port').oninput=options;
+$('start').onclick=async()=>{txt('start','Starte …');await call('start',{Game:$('game').value,Mode:mode,Port:Number($('port').value),Protocol:$('protocol').value,Peers:Array.from(document.querySelectorAll('#devices input:checked'),e=>e.value)});if(!current.Room)options()};
+async function copy(id,text){try{await navigator.clipboard.writeText(text);const old=$(id).textContent;txt(id,'Kopiert ✓');setTimeout(()=>txt(id,old),1800)}catch{prompt('Bitte kopieren',text)}}
+$('copy').onclick=()=>copy('copy',$('address').textContent);$('copylogin').onclick=()=>copy('copylogin',current.Auth);
+call('status');setInterval(()=>call('status'),2000);
+</script>
+</html>

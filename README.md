@@ -2,11 +2,11 @@
 
 Open-Source-Battle-Royale mit realistischer Grafik (three.js), solo oder im LAN spielbar. Lizenz: MIT.
 
-## Windows-Schnellstart
+## Schnellstart für Windows und Mac
 
-1. Im GitHub-Release `Weltenwanderer-Windows.zip` unter **Assets** herunterladen. Für das private Repository mit einem berechtigten GitHub-Konto anmelden.
-2. Rechtsklick auf das ZIP → **Alle extrahieren**. Im entpackten Ordner `Weltenwanderer` die Datei `Spielen.cmd` oder direkt `Weltenwanderer.html` doppelklicken. Solo läuft lokal in einem Browser mit WebGL 2, etwa Edge oder Chrome.
-3. Für eine gemeinsame Runde startet nur der Host nach der Installation von [Node.js LTS](https://nodejs.org/) die Datei `LAN-Server starten.cmd`. Das Fenster offen lassen und auf dem Host `http://localhost:8080` öffnen. Alle anderen öffnen im selben privaten Netzwerk die dort angezeigte Netzwerkadresse. Kein npm-Installationsschritt nötig.
+1. Aus dem GitHub-Release unter **Assets** für Windows x64 `Weltenwanderer-Windows.zip` oder für Macs mit Apple-Chip `Weltenwanderer-Mac.zip` herunterladen. Bei einem privaten Repository zuerst mit dem berechtigten GitHub-Konto anmelden.
+2. Vollständig entpacken und **Spielen.cmd** (Windows) oder **Spielen.command** (Mac) öffnen. Das Terminal offen lassen. Die einzelne HTML-Datei startet den lokalen Modus.
+3. Im Startmenü **Lobby betreten** für ein lokales Spiel oder **Über Tailscale spielen** für das private Spielnetz wählen. Beide Varianten laufen ohne gesonderte Node.js-Installation.
 
 ## Ablauf einer Runde
 1. **Lobby betreten** und am Flugfeld mit `WASD` üben. Mit `L` bekommst du Übungsbeute. Der Host wählt mit `B` zwischen 0, 4, 8, 12 und 16 Bots. Die Bots steigen beim Matchstart ins Luftschiff.
@@ -20,14 +20,17 @@ Open-Source-Battle-Royale mit realistischer Grafik (three.js), solo oder im LAN 
 `Weltenwanderer.html` doppelklicken. Wähle die Bot-Anzahl (Standard 8) und klicke auf **Lobby betreten**. Starte mit **Match starten** oder **Enter**. Wenn du ausgeschieden bist, kannst du mit **Enter** direkt zur Lobby zurückkehren. Mit 0 Bots spielst du allein zum Üben.
 
 ## Mit Freunden spielen (LAN)
-1. Auf einem Mac `LAN-Server starten.command` doppelklicken (braucht Node.js, `brew install node`).
-   Beim ersten Mal: Rechtsklick → Öffnen, falls macOS warnt.
+1. Nur der LAN-Host braucht [Node.js LTS](https://nodejs.org/). Auf Windows `LAN-Server starten.cmd` oder auf Mac `LAN-Server starten.command` doppelklicken.
 2. Im Terminal erscheinen Adressen wie `http://192.168.1.23:8080`.
 3. Alle Spieler (auch der Host) öffnen diese Adresse im Browser (Chrome oder Safari), Name eingeben, „Lobby betreten“.
    Alle müssen im selben WLAN sein. Fragt macOS nach eingehenden Verbindungen für „node“: erlauben.
 4. In der Lobby: `T` Team wechseln, Host: `M` Teamgröße (Solo/Duo/Trio/Squad), `Enter` Match starten.
 
-Über das Internet: alle installieren [Tailscale](https://tailscale.com) und nutzen die Tailscale-IP des Hosts statt der LAN-Adresse.
+## Privates Spielnetz über das Internet
+
+Mit dem eingebauten Starter kann ein eigenes temporäres Spielgerät parallel zum privaten Tailscale laufen. Im Spiel **Über Tailscale spielen → Spielnetz verbinden** wählen und mit dem zweiten Konto anmelden. Teile ausschließlich das neue Spielgerät mit deinen Freunden. Sie nehmen die Einladung mit ihren eigenen Konten an. Unter **Hosten** die gewünschten Geräte freigeben, dann **Lobby erstellen**. Die Gäste wählen **Beitreten** und das Gerät des Gastgebers.
+
+**F8** öffnet die Verwaltung während der Runde. Der Gastgeber lässt seinen Tab geöffnet und aktiv. **Spielnetz trennen** beendet die Sitzung. Der Starter trennt sie automatisch nach vier Stunden. Details stehen in der [Anleitung](Spielrunde/Anleitung.txt). Für das herkömmliche LAN ohne Tailscale steht zusätzlich der Node.js-Server bereit.
 
 ## Steuerung
 WASD laufen · Shift sprinten · Leertaste springen / klettern · C ducken (beim Sprinten: rutschen) · Y/Z hinlegen

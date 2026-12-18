@@ -1,0 +1,92 @@
+WELTENWANDERER  |  Privates Spielnetz über Tailscale
+
+START
+
+Entpacke das gesamte Paket. Öffne auf dem Mac mit Apple-Chip
+„Spielen.command“, auf Windows x64 „Spielen.cmd“. Das Spiel öffnet sich
+im Browser. Falls nötig, öffne die im Terminal angezeigte lokale Adresse.
+Lass das Terminal während der Runde offen. Die HTML-Datei allein reicht
+für lokales Spielen und enthält keine eigene Tailscale-Verbindung.
+
+Weltenwanderer startet offline. Für das integrierte Spielnetz ist weder
+Node.js noch eine extra Tailscale-App erforderlich. Dein privates Tailscale
+bleibt unabhängig. Der Starter verändert weder DNS noch die Firewall oder
+den Router. Du brauchst ein separates Tailscale-Konto für Spiele.
+
+EINE LOBBY HOSTEN
+
+1. Gib im Startmenü deinen Namen ein und stelle Spielmodus und Bots ein.
+   Wähle „Über Tailscale spielen“ und „Spielnetz verbinden“. Melde dich
+   mit deinem Spielkonto an. Ist dein privates Konto im Browser aktiv,
+   kopiere den Anmeldelink in ein privates Fenster. Dieser Link gehört
+   nur dir. Gib weder ihn noch Passkeys oder Kontodaten weiter.
+2. Prüfe das angezeigte Konto und den Gerätenamen „spielrunde-…“.
+   Bei einem falschen Konto sofort „Spielnetz trennen“ wählen.
+3. Öffne mit dem Spielkonto https://login.tailscale.com/admin/machines
+   und prüfe dort noch einmal das aktive Konto. Wähle genau das gerade
+   angezeigte Gerät. Stelle unter „…“ > „Share“ für jeden Gast einen
+   eigenen Einladungslink aus. Sende den Gästen nur ihre Einladung.
+   Alle nehmen sie mit ihrem jeweils eigenen Tailscale-Konto an.
+4. Deine Freunde verbinden sich im Spiel oder mit ihrer Tailscale-App.
+   Vergleicht Namen und IP. Wähle unter „Hosten“ genau ihre Geräte aus
+   und klicke auf „Lobby erstellen“. Du bist automatisch der Spielleiter.
+5. Mit F8 kannst du die Spieladresse für Gäste mit Tailscale-App kopieren.
+   Warte, bis alle Namen in der Lobby stehen. Starte dann mit Enter.
+   Lass den Spiel-Tab aktiv. Ein Neuladen oder Schließen beim Gastgeber
+   beendet die Partie für alle.
+
+ALS GAST BEITRETEN
+
+Nimm die Gerätefreigabe des Gastgebers mit deinem eigenen Konto an.
+Öffne Weltenwanderer mit dem Starter und melde dich unter „Über Tailscale
+spielen“ mit demselben Konto an. Nenne dem Gastgeber deine angezeigte
+Spiel-IP. Warte, bis er die Lobby erstellt hat. Wähle „Beitreten“,
+sein Spielgerät und „Lobby beitreten“. Die Spieladresse ist dabei unnötig.
+
+Alternativ kannst du mit deiner verbundenen Tailscale-App die vom Host
+kopierte http-Adresse direkt im Browser öffnen und die Lobby betreten.
+In diesem Fall muss der Gastgeber das Gerät der App ausgewählt haben.
+
+Wenn Geräte fehlen, prüft die Einladung, die verwendeten Konten und die
+Zugriffsregeln beider Netze. Für die Spielverbindung muss das Spielgerät
+über TCP 8080 erreichbar sein. Eine öffentliche Portfreigabe ist unnötig.
+
+ALTERNATIVE FÜR EINE FESTE GRUPPE
+
+Ihr könnt mit einzelnen Benutzerkonten auch demselben separaten
+Spielnetz beitreten. Dafür gelten die Benutzerlimits und Zugriffsregeln
+dieses Netzes. Lade niemanden in dein privates Netz ein. Bei der
+Gerätefreigabe oben reicht dagegen der Zugriff auf das eine Spielgerät.
+
+ANDERE LAN-SPIELE
+
+Öffne „Andere LAN-Spiele“ im Tailscale-Menü. Starte zuerst den Spielserver auf dem Host. Wähle „Anderes LAN-Spiel“
+und seinen Port von 1024 bis 65535. TCP, UDP oder beide auf derselben
+Portnummer sind möglich. Der Server muss über 127.0.0.1 erreichbar sein.
+Binde ihn wenn möglich ausschließlich an diese Adresse. Nur Spielports
+teilen, keine Verwaltungsdienste. Der Server sieht lokale Verbindungen,
+deshalb keine Sonderrechte für lokale Spieler vergeben. Benutze, wenn
+möglich, ein Spielpasswort. Ein zusätzlich im LAN oder Internet lauschender
+Server bleibt unabhängig von Spielrunde über seine eigenen Wege erreichbar.
+
+Der Starter überträgt keine LAN-Broadcasts oder Multicasts. Spiele, die nur
+automatische LAN-Suche, mehrere unterschiedliche Ports oder direkte
+Verbindungen zwischen allen Spielern verlangen, sind nicht abgedeckt.
+
+BEENDEN
+
+Mit F8 oder der Tailscale-Schaltfläche kannst du eine Runde verlassen
+oder als Gastgeber für alle schließen. „Spielnetz trennen“ oder Strg+C im
+Terminal beendet zusätzlich das temporäre Netzwerk. Das alleinige
+Schließen des Browser-Tabs reicht dafür nicht aus. Nach vier Stunden
+trennt der Starter automatisch. Pro Verbindung wird ein neues Spielgerät
+angelegt, daher musst du dich erneut anmelden und bei Gerätefreigabe neu
+teilen. Bei einem Absturz kann das alte Gerät noch kurz offline in der
+Tailscale-Konsole erscheinen. Bei Bedarf dort Freigaben widerrufen.
+
+Diese Vorschau ist nicht mit einem Apple- oder Windows-Herausgeberzertifikat
+signiert. Die Betriebssysteme können daher einen Warnhinweis anzeigen.
+
+Tailscale-Hilfe
+https://tailscale.com/docs/features/sharing
+https://tailscale.com/docs/features/tsnet

@@ -1,0 +1,186 @@
+import { GameServer, createWsConnection } from './gamelogic.js';
+
+// Die Spielleitung bleibt im Browser des Hosts. Die Verbindungsnummer
+// stammt ausschließlich vom lokalen Starter, niemals vom Gast.
+export function hostConnection(socket, onMessage, onClose, collision) {
+  const server = new GameServer(collision), guests = new Map();
+  const host = { send: data => queueMicrotask(() => onMessage(JSON.parse(data))) };
+  let timer;
+  const send = (id, data) => {
+    if (socket.readyState === 1) socket.send(JSON.stringify({id, data}));
+  };
+  function remove(id) {
+    const guest = guests.get(id);
+    guests.delete(id);
+    if (guest?.player) server.leave(guest);
+  }
+  socket.onmessage = ({ data }) => {
+    const frame = JSON.parse(data), id = frame.id;
+    if (!frame.data) { remove(id); return; }
+    try {
+      const msg = JSON.parse(frame.data);
+      let guest = guests.get(id);
+      if (!guest && msg.t === 'hello') {
+        guest = { send: payload => send(id, payload) };
+        guests.set(id, guest);
+        server.join(guest, msg.name);
+      } else if (guest) {
+        if (msg.t === 'state') {
+          const s = msg.s;
+          if (!Array.isArray(s?.p) || s.p.length !== 3 || !s.p.every(Number.isFinite) ||
+            typeof s.po !== 'string' || !Number.isFinite(s.y) || !Number.isFinite(s.pi) ||
+            !Array.isArray(s.inv)) throw Error('Ungültiger Spielzustand');
+        }
+        server.handle(guest, msg);
+      }
+    } catch { remove(id); send(id); }
+  };
+  socket.onclose = () => { clearInterval(timer); onClose(); };
+  return {
+    local:false,
+    hello(name) {
+      socket.onopen = () => {
+        server.join(host, name);
+        timer = setInterval(() => server.tick(), 100);
+      };
+    },
+    send(msg) { server.handle(host, msg); },
+  };
+}
+
+export const hasStarter = typeof document !== "undefined" && document.documentElement.hasAttribute('data-spielrunde');
+export function setupSpielnetz(enter, playing) {
+  const $ = id => document.getElementById('vpn' + id);
+  const show = (id, visible) => $(id).hidden = !visible;
+  const text = (id, value) => $(id).textContent = value;
+  const dialog = $('');
+  let state = {}, mode = 'host', key = '', busy = false, inGame = false, lost = false, leaving = false, timer;
+  const selected = () => Array.from($('Devices').querySelectorAll('input:checked'), e => e.value);
+  const updateSelection = () => $('Start').disabled = busy || !selected().length;
+  function devices() {
+    const hosting = mode === 'host', list = state.Peers || [];
+    $('Host').setAttribute('aria-pressed', String(hosting));
+    $('Join').setAttribute('aria-pressed', String(!hosting));
+    show('Invite', hosting);
+    text('Instructions', hosting ? 'Wähle die Geräte deiner Freunde aus. Nur sie dürfen deiner Lobby beitreten.' :
+      'Wähle den Gastgeber aus. Er muss dein Spielgerät für die Lobby freigeben.');
+    text('Start', hosting ? 'Lobby erstellen' : 'Lobby beitreten');
+    const signature = mode + JSON.stringify(list);
+    if (key !== signature) {
+      const saved = key.startsWith(mode) ? selected() : [];
+      key = signature;
+      $('Devices').replaceChildren();
+      for (const p of list) {
+        const label = document.createElement('label'), input = document.createElement('input');
+        input.type = hosting ? 'checkbox' : 'radio';
+        input.name = 'device'; input.value = p.ID; input.checked = saved.includes(p.ID);
+        input.onchange = updateSelection;
+        const name = document.createElement('span'), info = document.createElement('small');
+        name.textContent = p.Name || p.IP;
+        info.textContent = [p.User, p.IP, p.Online ? 'Online' : ''].filter(Boolean).join(' · ');
+        name.append(info); label.append(input, name); $('Devices').append(label);
+      }
+      if (!list.length) text('Devices', hosting ? 'Noch keine Geräte. Teile dein Spielgerät über den Link unten.' : 'Noch kein Gastgeber sichtbar. Prüfe Konto und Einladung.');
+    }
+    updateSelection();
+  }
+  function render(s) {
+    state = s;
+    const online = s.Phase === 'online', login = s.Phase === 'login', room = s.Room;
+    text('Status', online ? 'Tailscale · verbunden' : login ? 'Tailscale · Anmeldung' : 'Tailscale · getrennt');
+    text('Badge', online ? 'Verbunden' : login ? 'Anmeldung' : 'Privat');
+    $('Button').classList.toggle('connected', online);
+    text('Identity', online ? [s.Account || s.Network, s.Name, s.IP, Math.ceil(s.Remaining/60)+' Min.'].filter(Boolean).join(' · ') :
+      login ? (s.Auth ? 'Anmeldung im Browser erforderlich' : 'Anmeldelink wird angefordert …') : '');
+    document.getElementById('startbtn').hidden = !!(online || login || room);
+    document.getElementById('mpinfo').textContent = online ? 'Privates Spielnetz · Öffne Tailscale, um eine Lobby zu erstellen oder beizutreten.' : login ? 'Tailscale wartet auf deine Anmeldung.' : 'Lokales Spiel · Übe zuerst in der Lobby und starte die Runde, wenn du bereit bist.';
+    show('Identity', online || login);
+    show('Offline', !online && !login && !inGame);
+    show('Login', login); show('Sign', login && s.Auth); show('CopyLogin', login && s.Auth);
+    if (s.Auth) $('Sign').href = s.Auth; else $('Sign').removeAttribute('href');
+    show('Setup', online && !room && !inGame); show('Live', room || inGame);
+    show('End', online || login); text('End', login ? 'Anmeldung abbrechen' : 'Spielnetz trennen');
+    show('Other', !inGame && !room);
+    if (online && !room && !inGame) devices();
+    if (!online) { key = ''; $('Devices').replaceChildren(); }
+    if (room || inGame) {
+      const hosting = room?.Mode === 'host', ww = room?.Game === 'ww';
+      show('Copy', hosting && ww && !lost);
+      text('Addr', hosting && ww && !lost ? 'http://' + s.Address : '');
+      text('Summary', lost ? 'Verbindung beendet. Prüfe, ob der Gastgeber in der Lobby ist und dein Gerät freigegeben hat.' :
+        !ww ? 'Ein anderes Spiel nutzt die Verbindung.' : hosting ?
+        'Du leitest die Lobby. Halte den Spiel-Tab geöffnet. Freigegebene Freunde mit Tailscale können diese Adresse direkt öffnen.' :
+        'Du trittst der Lobby auf ' + s.Address + ' bei.');
+      text('Stop', lost ? 'Zurück zum Startmenü' : hosting ? 'Runde für alle schließen' : 'Runde verlassen');
+    }
+    if (s.Message) text('Error',s.Message);
+  }
+  function open() {
+    if (document.pointerLockElement) document.exitPointerLock();
+    if (!dialog.open) dialog.showModal();
+    if (hasStarter) call('status');
+  }
+  function connectionLost() {
+    if (leaving || lost) return;
+    lost = true;
+    clearTimeout(timer);
+    render(state); open();
+  }
+  async function call(Action) {
+    if (busy) {
+      if (Action==='disconnect' || Action==='stop') setTimeout(()=>call(Action),150);
+      return;
+    }
+    busy = true;
+    if (Action !== 'status') text('Error', '');
+    if (Action === 'start') { $('Start').disabled = true; text('Start','Verbindung wird aufgebaut …'); }
+    const finish = Action === 'disconnect' || Action === 'stop';
+    if (finish) leaving = true;
+    try {
+      const opts = Action === 'start' ? { Game:'ww', Mode:mode, Peers:selected() } : {};
+      const response = await fetch('/api', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({Action,...opts})});
+      if (!response.ok) throw Error(await response.text());
+      const s = await response.json();
+      render(s);
+      if (finish && inGame) { location.reload(); return; }
+      if (Action === 'start') {
+        inGame = true; dialog.close(); show('Quick',true);
+        const url = 'ws://' + location.host + '/play';
+        timer = setTimeout(connectionLost, 15000);
+        enter((receive, collision) => {
+          const got = msg => { if (msg.t === 'welcome') clearTimeout(timer); if (!lost) receive(msg); };
+          return mode === 'host' ? hostConnection(new WebSocket(url),got,connectionLost,collision) : createWsConnection(url,got,connectionLost);
+        });
+      }
+      if (inGame && !s.Room && !finish) connectionLost();
+    } catch (e) { text('Error', e.message || 'Spielstarter ist nicht erreichbar.'); }
+    finally {
+      busy = false; leaving = false;
+      if (state.Phase === 'online' && !state.Room && !inGame) devices();
+    }
+  }
+  function copy(value) {
+    navigator.clipboard.writeText(value).then(() => text('Error','In die Zwischenablage kopiert.'),
+      () => prompt('Zum Kopieren markieren',value));
+  }
+  $('Button').onclick = $('Quick').onclick = open;
+  $('Close').onclick = () => dialog.close();
+  if (!hasStarter) {
+    for (const id of ['Offline','Other','End']) show(id,false);
+    text('Identity','Für ein privates Spielnetz öffne das entpackte Paket mit Spielen.cmd (Windows) oder Spielen.command (Mac). Die einzelne HTML-Datei startet den lokalen Übungsmodus.');
+    return;
+  }
+  for (const [id,action] of Object.entries({Connect:'connect',End:'disconnect',Stop:'stop',Start:'start'}))
+    $(id).onclick = () => call(action);
+  $('Host').onclick = () => {mode='host'; devices();};
+  $('Join').onclick = () => {mode='join'; devices();};
+  $('CopyLogin').onclick=()=>copy(state.Auth);
+  $('Copy').onclick=()=>copy($('Addr').textContent);
+  addEventListener('keydown',e=>{
+    if (e.code==='F8' && (!playing() || inGame)) {
+      e.preventDefault(); if (!e.repeat) dialog.open ? dialog.close() : open();
+    }
+  });
+  setInterval(()=>{if (dialog.open || state.Phase==='login' || inGame || state.Room || state.Phase==='online') call('status');},2000);
+  call('status');
+}

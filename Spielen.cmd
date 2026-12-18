@@ -6,5 +6,10 @@ if not exist "Weltenwanderer.html" (
   pause
   exit /b 1
 )
-start "" "%CD%\Weltenwanderer.html"
+if exist "Spielrunde.exe" (
+  "Spielrunde.exe"
+  if errorlevel 1 pause
+) else (
+  start "" "%CD%\Weltenwanderer.html"
+)
 popd

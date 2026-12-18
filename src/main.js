@@ -11,6 +11,7 @@ import { buildPlayer, posePlayer } from './characters/player.js';
 import { buildAirship, buildGlider } from './vehicles/airship.js';
 import * as C from './items/containers.js';
 import { createLocalConnection, createWsConnection, LOBBY, TEAM_COLORS, MEDS } from './net/gamelogic.js';
+import { hasStarter, setupSpielnetz } from './net/spielnetz.js';
 import { Blood } from './game/blood.js';
 import { Sound } from './game/sound.js';
 
@@ -108,6 +109,7 @@ function lock() {
   catch { useDrag(); }
 }
 addEventListener('keydown', e => {
+  if ($('vpn').open) return;
   if (started && e.code === 'F1') {
     e.preventDefault();
     if (!e.repeat) $('help').style.display=$('help').style.display==='block'?'none':'block';
@@ -166,7 +168,7 @@ renderer.domElement.addEventListener('mousedown', e => {
 });
 addEventListener('mouseup', e => { dragging = false; if (e.button === 0) fireHeld = false; if (e.button === 2) adsHeld = false; });
 addEventListener('mousemove', e => {
-  if (!started || (!isLocked() && !dragging)) return;
+  if (!started || $('vpn').open || (!isLocked() && !dragging)) return;
   const sens = 0.0022 / currentZoom();
   me.yaw -= e.movementX * sens; me.pitch = Math.max(-1.5, Math.min(1.45, me.pitch - e.movementY * sens));
 });
@@ -1228,17 +1230,24 @@ function hudScoreboard() {
 // ---------- Start ----------
 placeContainers();
 const intro = $('intro');
-const onServer = location.protocol.startsWith('http') && params.get('solo') == null && (location.port !== '' || /^(\d+\.){3}\d+$/.test(location.hostname) || location.hostname === 'localhost' || location.hostname.endsWith('.local'));
+const onServer = !hasStarter && location.protocol.startsWith('http') && params.get('solo') == null && (location.port !== '' || /^(\d+\.){3}\d+$/.test(location.hostname) || location.hostname === 'localhost' || location.hostname.endsWith('.local'));
 $('mode').value=onServer?'2':'1';
 $('mpinfo').textContent = onServer ? 'LAN · Der erste Spieler legt Modus und Bot-Anzahl für alle fest.' : 'Lokales Spiel · Übe zuerst in der Lobby und starte die Runde, wenn du bereit bist.';
 try { $('pname').value = localStorage.getItem('ww-name') || ''; } catch (e) {}
-function start(e) {
-  if (started) return; e && e.preventDefault();
+$('vpnButton').hidden=onServer;
+setupSpielnetz(factory=>start(null,factory),()=>started);
+$('vpn').addEventListener('close',()=>document.activeElement?.blur());
+$('vpn').addEventListener('toggle',()=>{
+  if ($('vpn').open) {for (const k in keys) keys[k]=false; firing=fireHeld=adsHeld=dragging=false;}
+});
+function start(e,networkFactory) {
+  e?.preventDefault();
+  if (started || (!networkFactory && $('startbtn').hidden)) return;
   const name = $('pname').value.trim() || 'Spieler'; try { localStorage.setItem('ww-name', name); } catch (err) {}
   document.activeElement?.blur();
   started = true; intro.style.display = 'none'; $('hud').style.display = 'block'; sound.init();
   me.yaw=0; me.pitch=-.12;
-  net = onServer ? createWsConnection(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`, onNet, () => toast('Verbindung zum Server verloren', '#e8483b')) : createLocalConnection(onNet,col);
+  net = networkFactory ? networkFactory(onNet,col) : onServer ? createWsConnection(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`, onNet, () => toast('Verbindung zum Server verloren', '#e8483b')) : createLocalConnection(onNet,col);
   net.hello(name);
 }
 $('join').addEventListener('submit',start);

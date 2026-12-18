@@ -81,6 +81,40 @@ kbd{background:#fff;color:#222;border-radius:4px;padding:0 6px;font-size:12px;te
 #bleedind{position:fixed;left:50%;bottom:118px;transform:translateX(-50%);display:flex;gap:8px;font-size:14px;font-weight:800}#bleedind span{background:#5a0606d0;padding:3px 10px;border-radius:8px;animation:pulse 1s infinite}#bleedind span.heavy{background:#a00d0d;animation-duration:.5s}
 @keyframes pulse{50%{opacity:.55}}
 #lowhp{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(circle at center,transparent 35%,#3a0000 100%)}
+#intro #vpnButton{background:#122c3df5;border:1px solid #91afc3a6;color:#f0f7ff;margin-top:12px;padding:12px 18px;font-size:15px}
+#intro #vpnButton:hover,#vpnQuick:hover{background:#26435b}
+#vpnButton span{display:flex;align-items:center;gap:10px}
+#vpnButton small{font-weight:550;color:#b9ccdb}
+#vpnButton.connected small,#vpnStatus{color:#8ce1bc}
+#vpnQuick{position:fixed;right:17px;bottom:40px;z-index:5;pointer-events:auto;background:#112836e8;color:white;border:1px solid #aec5d562;border-radius:6px;padding:9px 13px;font:600 13px system-ui;cursor:pointer}
+#vpn{border:1px solid #647c87;border-top:3px solid #ffbc53;background:#0e202e;color:#f7fbff;border-radius:12px;width:min(438px,85vw);padding:24px;box-shadow:0 20px 70px #0007;font:14px/1.48 system-ui;max-height:82vh;overflow:auto;user-select:text}
+#vpn::backdrop{background:#031019aa;backdrop-filter:blur(4px)}
+#vpn [hidden],#intro [hidden]{display:none!important}
+#vpn h2{margin:0;font:750 24px system-ui;letter-spacing:-.7px}
+#vpn p{color:#c6d6e0;margin:11px 0 15px}
+#vpn .row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#vpn button,#vpn .cta{display:block;color:white;text-align:center;background:#284052;padding:11px 15px;border:0;border-radius:6px;font:650 14px system-ui;cursor:pointer;text-decoration:none}
+#vpn button:hover,#vpn .cta:hover{filter:brightness(1.17)}
+#vpn button:disabled{opacity:.55;cursor:default}
+#vpn .cta{background:#ffbc53;color:#141f27;margin:12px 0;width:100%;box-sizing:border-box}
+#vpn a{color:#ffd288;text-underline-offset:3px}
+#vpn #vpnClose{border-radius:50%;font-size:21px;padding:2px 10px}
+#vpn #vpnStatus{font-size:12px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase}
+#vpn #vpnIdentity{font-size:13px;overflow-wrap:anywhere;border-bottom:1px solid #92b2c337;padding-bottom:15px}
+#vpn .tabs{background:#061724;padding:4px;border-radius:8px;margin:12px 0}
+#vpn .tabs button{flex:1;background:none;color:#b5c5ce}
+#vpn .tabs [aria-pressed=true]{background:#2d485e;color:#fff}
+#vpnDevices{max-height:208px;overflow:auto}
+#vpnDevices label{display:flex;align-items:center;gap:13px;padding:12px;background:#172e3f;border:1px solid #a3bfd33d;border-radius:7px;cursor:pointer;margin-top:6px;overflow-wrap:anywhere}
+#vpnDevices label:has(input:checked){border-color:#ffbf58}
+#vpnDevices input{accent-color:#ffc56b;width:17px;height:17px;flex-shrink:0}
+#vpnDevices small{display:block;color:#b8cbd8;margin-top:2px}
+#vpn #vpnEnd{background:transparent;color:#ffb1a7;padding:8px 0}
+#vpn #vpnError{color:#ffd1b9;background:#502d25;border-radius:5px;padding:10px}
+#vpn #vpnError:empty{display:none}
+#vpnAddr{color:#ffcd7a;font:600 18px ui-monospace,monospace;overflow-wrap:anywhere}
+#vpn .foot{border-top:1px solid #92b2c337;margin-top:15px;padding-top:13px}
+#vpn .note{font-size:12px;color:#a6bbc9}
 </style></head><body>
 <div id="hud">
   <canvas id="minimap" width="200" height="200"></canvas>
@@ -110,7 +144,38 @@ kbd{background:#fff;color:#222;border-radius:4px;padding:0 6px;font-size:12px;te
     <div><label for="bots">Bots</label><select id="bots"><option value="0">Keine</option><option value="4">4</option><option selected value="8">8</option><option value="12">12</option><option value="16">16</option></select></div>
   </div>
   <button id="startbtn" type="submit">Lobby betreten <svg width="23" height="18" viewBox="0 0 23 18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 9h20m-8-7 8 7-8 7"/></svg></button>
+  <button type="button" id="vpnButton" hidden><span><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10" cy="4" r="2.7"/><circle cx="4" cy="15" r="2.7"/><circle cx="16" cy="15" r="2.7"/><path d="M5 12 9 6m2 0 4 6M7 15h6"/></svg>Über Tailscale spielen</span><small id="vpnBadge">Privat</small></button>
   <p id="mpinfo"></p>
 </form><div class="panorama"><small>INSELPANORAMA</small>Lindenau</div></div>
+<button type="button" id="vpnQuick" hidden>Tailscale · F8</button>
+<dialog id="vpn" aria-labelledby="vpnTitle">
+ <div class="row"><div><div id="vpnStatus">Spielnetz</div><h2 id="vpnTitle">Über Tailscale spielen</h2></div><button id="vpnClose" aria-label="Schließen">×</button></div>
+ <p id="vpnIdentity"></p>
+ <div id="vpnOffline">
+  <p>Verwende ein separates Spielkonto. Deine normale Tailscale-App und dein privates Netz bleiben unverändert.</p>
+  <button class="cta" id="vpnConnect">Spielnetz verbinden</button>
+  <p class="note">Nur für diese Sitzung · Automatische Trennung nach vier Stunden</p>
+ </div>
+ <div id="vpnLogin" hidden>
+  <p>Wähle dein Spielkonto. Ist im Browser dein privates Konto aktiv, kopiere den Link in ein privates Fenster. Behalte den Anmeldelink für dich.</p>
+  <a id="vpnSign" class="cta" target="_blank" rel="noopener noreferrer" hidden>Spielkonto anmelden ↗</a>
+  <button id="vpnCopyLogin" hidden>Anmeldelink kopieren</button>
+ </div>
+ <div id="vpnSetup" hidden>
+  <div class="row tabs"><button id="vpnHost" aria-pressed="true">Hosten</button><button id="vpnJoin" aria-pressed="false">Beitreten</button></div>
+  <p id="vpnInstructions"></p>
+  <div id="vpnDevices"></div>
+  <button id="vpnStart" class="cta" disabled>Lobby erstellen</button>
+  <div id="vpnInvite"><a href="https://login.tailscale.com/admin/machines" target="_blank" rel="noopener noreferrer">Spielgerät bei Tailscale teilen ↗</a>
+  <p class="note">Im Spielkonto nur das oben genannte Gerät unter „…“ → „Share“ teilen. Freunde nehmen ihre Einladung mit eigenem Konto an. Danach hier ihr Gerät auswählen.</p></div>
+ </div>
+ <div id="vpnLive" hidden>
+  <p id="vpnSummary"></p><div id="vpnAddr"></div>
+  <button class="cta" id="vpnCopy">Spieladresse kopieren</button>
+  <button id="vpnStop">Runde verlassen</button>
+ </div>
+ <p role="alert" id="vpnError"></p>
+ <div class="row foot"><button id="vpnEnd" hidden>Spielnetz trennen</button><a id="vpnOther" href="/andere" target="_blank" rel="noopener noreferrer">Andere LAN-Spiele ↗</a></div>
+</dialog>
 <script>/*BUNDLE*/</script>
 </body></html>

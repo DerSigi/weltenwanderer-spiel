@@ -28,6 +28,7 @@ node dist/weltenwanderer-server.cjs 8080   # Server, dann http://localhost:8080 
 | `src/main.js` | Spielschleife, Bewegung, Schießen, HUD, Netzwerk-Client, Tod/Blut-Anzeige |
 | `src/net/gamelogic.js` | **Server-Logik** (läuft im Node-Server UND im Browser für Solo): Match, Zone, Truhen-Beute, Treffer, Blutung |
 | `src/net/bots.js` | Bot-Absprung, Navigation und Gegnerverhalten |
+| `src/net/spielnetz.js`, `Spielrunde/` | Tailscale-Spielnetz mit lokalem Browser-Host und eigenem tsnet-Gerät. Build und Integrationstest in `Spielrunde/README.md`. |
 | `src/net/server.js` | HTTP + WebSocket (`/ws`), Port aus argv |
 | `src/game/` | `weapons.js` (Waffen, Seltenheit, Munition), `collision.js` (three-mesh-bvh), `sound.js`, `blood.js` |
 | `src/world/` | Gelände (`terrain.js`), Weltaufbau/Platzierung (`world.js`), Materialien/Palette |
