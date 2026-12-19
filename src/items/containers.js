@@ -1,3 +1,4 @@
+import { bevel, surface } from '../modelDetails.js';
 // Behälter & Munition: Schatztruhe, Munitionskiste und Munitions-Pakete (Bodenbeute).
 // Eigenes Design im Fachwerkdorf-Abenteuerstil (Holz, Eisen, Messing, Leder).
 // Ursprung = Mitte der Grundfläche auf Bodenhöhe, Front zeigt nach +Z.
@@ -39,19 +40,19 @@ function kit(THREE, toon, mesh) {
   }
   return {
     // Quader mit Mitte (x,y,z)
-    box(c, w, h, d, x, y, z, rx = 0, ry = 0, rz = 0, opts) { put(c, new THREE.BoxGeometry(w, h, d), x, y, z, rx, ry, rz, opts); },
+    box(c, w, h, d, x, y, z, rx = 0, ry = 0, rz = 0, opts) { put(c, bevel(THREE,w,h,d,.004), x, y, z, rx, ry, rz, opts); },
     // Zylinder (Achse +Y), Mitte (x,y,z), frei rotierbar
     cyl(c, r0, r1, h, x, y, z, seg = 8, rx = 0, ry = 0, rz = 0, opts, open = false, a0 = 0, al = Math.PI * 2) {
-      put(c, new THREE.CylinderGeometry(r1, r0, h, seg, 1, open, a0, al), x, y, z, rx, ry, rz, opts);
+      put(c, new THREE.CylinderGeometry(r1, r0, h, Math.max(16,seg), 1, open, a0, al), x, y, z, rx, ry, rz, opts);
     },
-    cone(c, r, h, x, y, z, seg = 6, rx = 0, ry = 0, rz = 0, opts) { put(c, new THREE.ConeGeometry(r, h, seg), x, y, z, rx, ry, rz, opts); },
+    cone(c, r, h, x, y, z, seg = 6, rx = 0, ry = 0, rz = 0, opts) { put(c, new THREE.ConeGeometry(r,h,Math.max(seg,16)), x, y, z, rx, ry, rz, opts); },
     torus(c, r, t, x, y, z, seg = 8, arc = Math.PI * 2, rx = 0, ry = 0, rz = 0, opts) {
-      put(c, new THREE.TorusGeometry(r, t, 4, seg, arc), x, y, z, rx, ry, rz, opts);
+      put(c, new THREE.TorusGeometry(r, t, 8, Math.max(18,seg), arc), x, y, z, rx, ry, rz, opts);
     },
     geo(c, g, x, y, z, rx, ry, rz, opts) { put(c, g, x, y, z, rx, ry, rz, opts); },
     // Alles als Meshes in die Zielgruppe hängen
     into(group) {
-      for (const { color, opts, geos } of parts.values()) group.add(mesh(merge(geos), toon(color, opts)));
+      for (const { color, opts, geos } of parts.values()) group.add(mesh(merge(geos), [IRON,BRASS,COPPER,0x707a80,0xd8b04a].includes(color) ? surface(toon,color,.8,.34,opts) : toon(color,opts)));
       parts.clear();
       return group;
     },
@@ -61,12 +62,14 @@ function kit(THREE, toon, mesh) {
 // Patrone liegend entlang X (Spitze nach +X), Mitte bei (x,y,z)
 function roundX(k, len, r, x, y, z, tip = COPPER, seg = 6) {
   const body = len * 0.68, tl = len * 0.32;
+  k.cyl(BRASS,r*1.08,r*1.08,body*.09,x-len/2+body*.045,y,z,seg,0,0,-Math.PI/2);
   k.cyl(BRASS, r, r, body, x - len / 2 + body / 2, y, z, seg, 0, 0, -Math.PI / 2);
   k.cone(tip, r * 0.95, tl, x - len / 2 + body + tl / 2, y, z, seg, 0, 0, -Math.PI / 2);
 }
 // Patrone stehend, Unterkante bei y
 function roundUp(k, len, r, x, y, z, tip = COPPER, seg = 6) {
   const body = len * 0.68, tl = len * 0.32;
+  k.cyl(BRASS,r*1.08,r*1.08,body*.09,x,y+body*.045,z,seg);
   k.cyl(BRASS, r, r, body, x, y + body / 2, z, seg);
   k.cone(tip, r * 0.95, tl, x, y + body + tl / 2, z, seg);
 }
@@ -81,7 +84,17 @@ export function buildChest({ THREE, toon, palette, mesh }) {
   const glow = { emissive: GLOW, emissiveIntensity: 0.9 };
 
   // Korpus: Bretter (leicht versetzt) über dunklem Kern
-  k.box(palette.woodDark, W - 0.04, H - 0.02, D - 0.04, 0, H / 2, 0);
+  k.box(palette.woodDark,W-.04,.04,D-.04,0,.037,0);
+  for(const side of [-1,1]) {
+    k.box(palette.woodDark,W-.04,H-.02,.022,0,H/2,side*(D/2-.033));
+    k.box(palette.woodDark,.022,H-.02,D-.04,side*(W/2-.033),H/2,0);
+    for(const x of [-.3,.3]) for(const y of [.069,.182,.304,.358])
+      k.cyl(BRASS,.011,.008,.013,x,y,side*(D/2+.014),12,Math.PI/2);
+    for(let i=0;i<9;i++) {
+      const z=side*(D/2-.004);
+      k.box(palette.woodDark,.13+.07*(i%3),.0025,.0015,.18*Math.sin(i*12),.04+i*.036,z,0,0,.023*Math.sin(i));
+    }
+  }
   for (let i = 0; i < 3; i++) {
     const y = 0.065 + i * 0.12;
     k.box(palette.wood, W - 0.02, 0.105, 0.03, 0, y, D / 2 - 0.02);   // vorne
@@ -117,11 +130,15 @@ export function buildChest({ THREE, toon, palette, mesh }) {
   k.cyl(0x1c1a18, 0.014, 0.014, 0.012, 0, H - 0.07, D / 2 + 0.035, 8, Math.PI / 2);
   k.box(GLOW, 0.012, 0.03, 0.012, 0, H - 0.092, D / 2 + 0.032, 0, 0, 0, glow);
   // Leuchtende Fuge (zwischen Korpus und Deckel)
-  k.box(GLOW, W - 0.012, 0.02, D - 0.012, 0, H + 0.006, 0, 0, 0, 0, glow);
+  for(const side of [-1,1]) {
+    k.box(GLOW,W-.012,.02,.026,0,H+.006,side*(D/2-.019),0,0,0,glow);
+    k.box(GLOW,.026,.02,D-.012,side*(W/2-.019),H+.006,0,0,0,0,glow);
+  }
   k.into(g);
 
   // Deckel: Pivot an hinterer Oberkante
   const lid = new THREE.Group();
+  lid.name = "Deckel";
   lid.position.set(0, H + 0.015, -D / 2);
   g.add(lid);
   const L = kit(THREE, toon, mesh);
@@ -130,7 +147,7 @@ export function buildChest({ THREE, toon, palette, mesh }) {
   const sq = 0.45;                  // Höhe der Wölbung relativ zu R
   L.box(palette.wood, W, LH, D, 0, LH / 2, D / 2);
   // gewölbter Deckel: Halbzylinder entlang X, flachgedrückt
-  const arch = new THREE.CylinderGeometry(R, R, W, 10, 1, false, 0, Math.PI); // Achse Y -> wird auf X gedreht
+  const arch = new THREE.CylinderGeometry(R, R, W, 32, 1, false, 0, Math.PI); // Achse Y -> wird auf X gedreht
   const archG = arch.toNonIndexed();
   archG.applyMatrix4(new THREE.Matrix4().makeRotationZ(Math.PI / 2));
   archG.applyMatrix4(new THREE.Matrix4().makeScale(1, sq, 1));
@@ -141,11 +158,14 @@ export function buildChest({ THREE, toon, palette, mesh }) {
   }
   // Eisenbänder über den Deckel
   for (const x of [-0.3, 0.3]) {
-    const band = new THREE.CylinderGeometry(R + 0.012, R + 0.012, 0.065, 10, 1, true, 0, Math.PI).toNonIndexed();
+    const band = new THREE.CylinderGeometry(R + 0.012, R + 0.012, 0.065, 32, 1, true, 0, Math.PI).toNonIndexed();
     band.applyMatrix4(new THREE.Matrix4().makeRotationZ(Math.PI / 2));
     band.applyMatrix4(new THREE.Matrix4().makeScale(1, sq, 1));
     L.geo(IRON, band, x, LH, D / 2, 0, 0, 0);
     L.box(IRON, 0.065, LH, 0.012, x, LH / 2, D + 0.006);
+    for(const a of [-1.17,-.66,.66,1.17]) {
+      L.geo(BRASS,new THREE.SphereGeometry(.011,12,8),x,LH+Math.cos(a)*(R+.015)*sq,D/2+Math.sin(a)*(R+.015));
+    }
     // Nieten
     L.box(palette.gold, 0.02, 0.02, 0.02, x, LH + R * sq + 0.015, D / 2);
   }
@@ -173,7 +193,13 @@ export function buildAmmoCrate({ THREE, toon, palette, mesh }) {
   const W = 0.7, D = 0.4, H = 0.3;
   const OLIVE = 0x6f7346, OLIVE_D = 0x50543a, STENCIL = 0xe8d27a;
   const k = kit(THREE, toon, mesh);
-  k.box(OLIVE, W, H, D, 0, H / 2, 0);
+  k.box(OLIVE_D,W,.036,D,0,.018,0);
+  for(const s of [-1,1]) for(let i=0;i<3;i++) {
+    const y=.079+.074*i, c=i===1 ? 0x747756 : OLIVE;
+    k.box(c,W-.02,.073,.027,0,y,s*(D/2-.014));
+    k.box(c,.027,.073,D-.02,s*(W/2-.014),y,0);
+    for(const x of [-.337,.337]) k.cyl(IRON,.008,.006,.012,x,y,s*(D/2+.011),12,Math.PI/2);
+  }
   // Verstärkungsleisten
   k.box(OLIVE_D, W + 0.02, 0.04, D + 0.02, 0, 0.02, 0);
   k.box(OLIVE_D, W + 0.02, 0.03, D + 0.02, 0, H - 0.015, 0);
@@ -194,11 +220,12 @@ export function buildAmmoCrate({ THREE, toon, palette, mesh }) {
   k.into(g);
 
   const lid = new THREE.Group();
+  lid.name = "Deckel";
   lid.position.set(0, H, -D / 2);
   g.add(lid);
   const L = kit(THREE, toon, mesh);
   L.box(OLIVE, W + 0.02, 0.06, D + 0.02, 0, 0.03, D / 2);
-  L.box(OLIVE_D, W - 0.1, 0.02, D - 0.1, 0, 0.07, D / 2);
+  for(let i=0;i<4;i++) L.box(OLIVE_D,W-.1,.02,.073,0,.07,.0875+i*.075);
   // Deckelgriff
   L.box(palette.metal, 0.02, 0.04, 0.02, -0.1, 0.09, D / 2);
   L.box(palette.metal, 0.02, 0.04, 0.02, 0.1, 0.09, D / 2);

@@ -1,6 +1,6 @@
 # Modell-Vertrag (für alle Modellierer)
 
-Projekt: originelles Open-World-Spiel im Cel-Shading-Stil (weite Landschaft, warme Aquarellfarben,
+Projekt: originelles Open-World-Spiel mit realistischer Grafik (weite Landschaft, natürliche Farben,
 weiche Hügel). Läuft mit three.js im Browser/Mac. KEINE Nachbauten von Figuren, Orten, Gebäuden
 oder Symbolen aus existierenden Spielen (z. B. Zelda/BotW) – alles eigenes Design.
 
@@ -16,7 +16,7 @@ export function buildXyz({ THREE, toon, palette, mesh, rng }) {
 }
 ```
 - `THREE`: three.js-Namespace. **Nicht selbst `three` importieren** – nur den Parameter nutzen.
-- `toon(color)`: gecachtes Cel-Shading-Material. Nur dieses nutzen (Ausnahme: leuchtende Teile
+- `toon(color, { roughness, metalness })`: gecachtes realistisches PBR-Material (Name historisch; früher Cel-Shading). Nur dieses nutzen (Ausnahme: leuchtende Teile
   dürfen `toon(color, { emissive: color, emissiveIntensity: 0.8 })` nutzen).
 - `palette`: Farbpalette in src/world/materials.js – bevorzugt diese Farben verwenden.
 - `mesh(geo, mat)`: erzeugt Mesh mit Schatten.
@@ -37,6 +37,6 @@ export function buildXyz({ THREE, toon, palette, mesh, rng }) {
   nichts – stattdessen einfach viele Meshes ist ok bis ~150 Meshes).
 - Prüfen: `node tools/check.mjs <deine-datei>` muss ohne Fehler laufen.
 - Ansehen: `node tools/preview.mjs <deine-datei> [exportName]` rendert ein PNG nach
-  previews/ (Cel-Shading wie im Spiel). Sieh dir das PNG mit dem Read-Tool an und
+  previews/ (Materialien wie im Spiel). Sieh dir das PNG mit dem Read-Tool an und
   verbessere das Modell, bis es gut aussieht (mind. 2 Iterationen).
 - Fasse nur deine eigene Datei an. Keine anderen Dateien ändern.

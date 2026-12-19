@@ -1,5 +1,6 @@
 // Weltenwanderer – Battle Royale (three.js, Cel-Shading, LAN-Multiplayer)
 import * as THREE from 'three';
+import { Sky } from 'three/examples/jsm/objects/Sky.js';
 import { toon, palette, mesh } from './world/materials.js';
 import { makeRng } from './world/noise.js';
 import { heightAt, roadDist, WORLD_SIZE, WATER_LEVEL } from './world/terrain.js';
@@ -10,10 +11,15 @@ import { buildPlayer, posePlayer } from './characters/player.js';
 import { buildAirship, buildGlider } from './vehicles/airship.js';
 import * as C from './items/containers.js';
 import { createLocalConnection, createWsConnection, LOBBY, TEAM_COLORS, MEDS } from './net/gamelogic.js';
+import { hasStarter, setupSpielnetz } from './net/spielnetz.js';
 import { Blood } from './game/blood.js';
+import { BASE_FOV, AimView, canAim, weaponOffsets } from './game/aim.js';
 import { Sound } from './game/sound.js';
 import { GEAR, gearModel } from './game/gear.js';
 import { GearClient } from './game/gearClient.js';
+import { createTeamMap } from './game/map.js';
+import { findDownedMate, updateReviveHud } from './game/revive.js';
+import { DOWN_TIME, REVIVE_TIME as REVIVE_MS } from './net/revive.js';
 
 const params = new URLSearchParams(location.search);
 const SHOT = params.get('shot'); // Screenshot-/Testmodus
@@ -25,29 +31,35 @@ const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffe
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.48;
 document.body.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
-const HORIZON = new THREE.Color(0xcfe6ee);
-scene.fog = new THREE.Fog(HORIZON, 220, 1500);
-const BASE_FOV = 72;
-const camera = new THREE.PerspectiveCamera(BASE_FOV, innerWidth / innerHeight, 0.05, 5000);
+const HORIZON = new THREE.Color(0xa9bccb);
+scene.fog = new THREE.FogExp2(HORIZON, 0.0006);
+const aimView = new AimView();
+const camera = new THREE.PerspectiveCamera(BASE_FOV, innerWidth / innerHeight, 0.05, 6000);
 scene.add(camera);
-const sunDir = new THREE.Vector3(0.55, 0.62, 0.35).normalize();
-const sky = new THREE.Mesh(new THREE.SphereGeometry(3000, 32, 16), new THREE.ShaderMaterial({
-  side: THREE.BackSide, depthWrite: false, fog: false,
-  uniforms: { top: { value: new THREE.Color(0x5aa6dc) }, horizon: { value: HORIZON }, sun: { value: sunDir } },
-  vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-  fragmentShader: `uniform vec3 top; uniform vec3 horizon; uniform vec3 sun; varying vec3 vP;
-    void main(){ float h = max(vP.y, 0.0); vec3 c = mix(horizon, top, pow(h, 0.6));
-      float s = dot(normalize(vP), sun); c += vec3(1.0,0.92,0.7) * (smoothstep(0.9965,0.998,s) * 0.9 + pow(max(s,0.0), 24.0) * 0.25);
-      gl_FragColor = vec4(c, 1.0); }`,
-}));
+const sunDir = new THREE.Vector3(0.55, 0.5, 0.35).normalize();
+// Physikalischer Himmel (Rayleigh-/Mie-Streuung)
+const sky = new Sky(); sky.scale.setScalar(3200);
+Object.assign(sky.material.uniforms, {});
+sky.material.uniforms.turbidity.value = 4.5; sky.material.uniforms.rayleigh.value = 1.4;
+sky.material.uniforms.mieCoefficient.value = 0.004; sky.material.uniforms.mieDirectionalG.value = 0.82;
+sky.material.uniforms.sunPosition.value.copy(sunDir).multiplyScalar(1000);
 scene.add(sky);
-scene.add(new THREE.HemisphereLight(0xdff1ff, 0x8a9a6a, 1.25));
-const sun = new THREE.DirectionalLight(0xfff0d0, 2.3);
-sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.4;
+// Umgebungslicht und Spiegelungen aus dem Himmel
+{
+  const pm = new THREE.PMREMGenerator(renderer); const envScene = new THREE.Scene(); const s2 = new Sky(); s2.scale.setScalar(1000);
+  for (const k in sky.material.uniforms) s2.material.uniforms[k].value = sky.material.uniforms[k].value;
+  envScene.add(s2); scene.environment = pm.fromScene(envScene, 0, 0.1, 2000).texture; scene.environmentIntensity = 0.34; pm.dispose();
+}
+scene.add(new THREE.HemisphereLight(0xbfd6ee, 0x4a4632, 0.35));
+const sun = new THREE.DirectionalLight(0xfff1dc, 3.55);
+sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.00025; sun.shadow.normalBias = 0.095; sun.shadow.radius = 1.45;
 Object.assign(sun.shadow.camera, { left: -120, right: 120, top: 120, bottom: -120, near: 1, far: 1200 });
 scene.add(sun, sun.target);
 
@@ -85,7 +97,7 @@ const me = {
   stance: 'stand', sliding: false, slideT: 0, grounded: false, onFloor: false, swimming: false, eye: 1.65, slopeF: 1,
   hp: 100, alive: true, inMatch: false, kills: 0, inv: [null, null], slot: 0, ammo: {}, reloadT: 0, fireCd: 0, burst: 0, ads: false, fly: false,
   surface: SURFACES.grass, moving: false, sprint: false, air: null, mantle: null, lastGround: 0, jumpBuf: -1, jumped: false, spectate: null,
-  meds: {}, bleed: { light: false, heavy: false }, using: null, deathT: -1, trailT: 0,
+  meds: {}, bleed: { light: false, heavy: false }, using: null, deathT: -1, trailT: 0, down: null, helping: null,
 };
 me.pos.y = heightAt(me.pos.x, me.pos.z);
 const game = { phase: 'lobby', teamSize: 2, host: 0, bus: null, zone: null, timeOffset: 0, lobby: [], endInfo: null };
@@ -95,53 +107,84 @@ let thirdPerson = true, myModel = null, myGlider = null;
 // ---------- Eingabe ----------
 const keys = {}; let firing = false, fireHeld = false, adsHeld = false, dragging = false, started = false;
 const isLocked = () => document.pointerLockElement === renderer.domElement;
-function lock() { try { const r = renderer.domElement.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) { /* Ziehen als Ersatz */ } }
+let dragMode = false;
+function useDrag() { dragMode=true; $('paused').style.display='none'; }
+document.addEventListener('pointerlockerror',useDrag);
+function lock() {
+  try { renderer.domElement.requestPointerLock()?.catch(useDrag); }
+  catch { useDrag(); }
+}
 addEventListener('keydown', e => {
-  if (e.code === 'Tab') e.preventDefault();
+  if ($('vpn').open) return;
+  if (started && e.code === 'F1') {
+    e.preventDefault();
+    if (!e.repeat) $('help').style.display=$('help').style.display==='block'?'none':'block';
+    return;
+  }
+  if (e.target.closest?.('input,select,button')) return;
+  if (started && e.code === 'Tab') e.preventDefault();
   const was = keys[e.code]; keys[e.code] = true;
-  if (!started || was || document.activeElement === $('pname')) return;
-  if (e.code === 'Space') me.jumpBuf = clockT;
+  if (!started || !me.id || was || e.repeat || document.activeElement === $('pname')) return;
+  if (teamMap.isOpen() && (e.code === 'Escape' || e.code === 'KeyM')) { teamMap.close(); return; }
+  if (e.code === 'KeyM' && !(game.phase === 'lobby' && me.id === game.host)) { teamMap.open(); return; }
+  if (e.code === 'Space') {
+    e.preventDefault();
+    if (me.air === 'bus') { jumpFromAirship(); return; }
+    if (me.air === 'fall') { deployGlider(); return; }
+    if (!me.air && me.alive && !me.down) me.jumpBuf = clockT;
+  }
+  if (e.code === 'Enter' && me.id === game.host && (!me.alive || game.phase==='end')) {
+    net.send({t:'returnLobby'}); return;
+  }
   if (game.phase === 'lobby') {
+    if (e.code === 'KeyB' && me.id === game.host) net.send({t:'settings',botCount:(game.botCount+4)%20});
     if (e.code === 'KeyT') net.send({ t: 'team', team: nextTeam() });
     if (e.code === 'KeyM' && me.id === game.host) net.send({ t: 'settings', teamSize: game.teamSize % 4 + 1 });
-    if (e.code === 'Enter' && me.id === game.host) net.send({ t: 'start' });
+    if (e.code === 'Enter' && me.id === game.host) { lock(); net.send({ t: 'start' }); }
   }
+  if (e.code === 'KeyQ' && me.alive && game.phase !== 'lobby' && !teamMap.isOpen()) { teamMap.pingCrosshair(rayFromCamera); return; }
   if (!me.alive) { if (e.code === 'Space' || e.code === 'KeyD' || e.code === 'KeyA') cycleSpectate(e.code === 'KeyA' ? -1 : 1); return; }
-  if (me.air === 'bus') { if (e.code === 'Space') jumpFromAirship(); return; }
+  if (me.air) return;
+  if (me.down) { if (e.code === 'KeyV') thirdPerson = !thirdPerson; return; } // am Boden: nur kriechen
   switch (e.code) {
     case 'KeyC': if (me.air) break; if (me.sprint && me.grounded && me.stance === 'stand' && !me.sliding) startSlide(); else setStance(me.stance === 'crouch' ? 'stand' : 'crouch'); break;
     case 'KeyZ': case 'KeyY': if (!me.air) setStance(me.stance === 'prone' ? 'stand' : 'prone'); break;
     case 'KeyV': thirdPerson = !thirdPerson; break;
     case 'KeyR': startReload(); break;
-    case 'KeyE': interact(); break;
+    case 'KeyE': if (!startHelp()) interact(); break;
     case 'KeyG': dropCurrent(); break;
     case 'KeyX': gear.useSpecial(); break;
     case 'KeyH': useSmartMed(); break;
     case 'Digit4': startMed('bandage'); break;
     case 'Digit5': startMed('tourniquet'); break;
     case 'Digit6': startMed('medkit'); break;
-    case 'KeyL': if (game.phase === 'lobby' || net.local) spawnPracticeLoot(); break;
+    case 'KeyL': if (game.phase === 'lobby' || (net.local && !game.botCount)) spawnPracticeLoot(); break;
     case 'Digit1': switchSlot(0); break;
     case 'Digit2': switchSlot(1); break;
     case 'KeyF': if (net && net.local && game.phase === 'lobby') { me.fly = !me.fly; me.vel.set(0, 0, 0); toast(me.fly ? 'Erkundungsflug an' : 'Erkundungsflug aus'); } break;
   }
 });
-addEventListener('keyup', e => keys[e.code] = false);
-addEventListener('blur', () => { for (const k in keys) keys[k] = false; fireHeld = adsHeld = false; });
+addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'KeyE') stopHelp(); });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; fireHeld = adsHeld = false; stopHelp(); });
 addEventListener('wheel', () => { if (started && me.alive) switchSlot(me.slot === 0 ? 1 : 0); });
 addEventListener('contextmenu', e => e.preventDefault());
 renderer.domElement.addEventListener('mousedown', e => {
-  if (!started) return;
-  if (!isLocked()) lock();
+  if (!started || teamMap.isOpen()) return;
+  sound.init();
   dragging = true;
+  if (!isLocked() && !dragMode) {
+    lock();
+    if (e.button !== 2) return;
+  }
   if (!me.alive) { if (e.button === 0) cycleSpectate(1); return; }
+  if (e.button === 1) { e.preventDefault(); teamMap.pingCrosshair(rayFromCamera); return; }
   if (e.button === 0) { fireHeld = true; firing = true; }
   if (e.button === 2) adsHeld = true;
 });
 addEventListener('mouseup', e => { dragging = false; if (e.button === 0) fireHeld = false; if (e.button === 2) adsHeld = false; });
 addEventListener('mousemove', e => {
-  if (!started || (!isLocked() && !dragging)) return;
-  const sens = 0.0022 / currentZoom();
+  if (!started || $('vpn').open || (!isLocked() && !dragging)) return;
+  const sens = 0.0022 / Math.max(1, aimView.factor);
   me.yaw -= e.movementX * sens; me.pitch = Math.max(-1.5, Math.min(1.45, me.pitch - e.movementY * sens));
 });
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
@@ -165,7 +208,6 @@ function startSlide() {
 
 // ---------- Inventar ----------
 function currentWeapon() { const it = me.inv[me.slot]; return it ? { ...it, def: WEAPONS[it.w] } : null; }
-function currentZoom() { const w = currentWeapon(); return me.ads && w ? w.def.zoom : 1; }
 function switchSlot(i) { if (me.slot === i) return; me.slot = i; me.reloadT = 0; me.burst = 0; refreshHeldModels(); hudInventory(); }
 function startReload() {
   const w = currentWeapon(); if (!w || me.reloadT > 0 || w.ammo >= w.def.mag) return;
@@ -206,7 +248,7 @@ function spawnPracticeLoot() {
   net.send({ t: 'spawnLoot', x: me.pos.x + f.x * 3, z: me.pos.z + f.z * 3, y: me.pos.y });
 }
 function startMed(kind) {
-  if (!me.alive || me.air || me.using || !(me.meds[kind] > 0)) { if (!(me.meds[kind] > 0)) toast(`Kein ${MEDS[kind].name} dabei`, '#e8a03b'); return; }
+  if (!me.alive || me.down || me.air || me.using || !(me.meds[kind] > 0)) { if (!(me.meds[kind] > 0)) toast(`Kein ${MEDS[kind].name} dabei`, '#e8a03b'); return; }
   if (kind === 'medkit' && me.hp >= 100 && !me.bleed.light) { toast('Du bist nicht verletzt'); return; }
   me.using = { kind, t: 0, dur: MEDS[kind].time * gear.healMult() }; me.reloadT = 0; sound.reload();
 }
@@ -232,7 +274,10 @@ function refreshHeldModels() {
   if (tpWeapon && tpWeapon.parent) tpWeapon.parent.remove(tpWeapon); tpWeapon = null;
   const it = me.inv[me.slot]; if (!it) return;
   vmWeapon = weaponModel(it.w); vmWeapon.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
-  vmWeapon.position.set(0.24, -0.45, -0.5); viewmodel.add(vmWeapon);
+  vmOffsets = weaponOffsets(vmWeapon, WEAPONS[it.w].zoom);
+  vmWeapon.position.copy(vmOffsets.hip);
+  vmKick = 0;
+  viewmodel.add(vmWeapon);
   if (myModel) { tpWeapon = weaponModel(it.w); myModel.userData.parts.handR.add(tpWeapon); }
 }
 
@@ -491,17 +536,17 @@ function updateEffects(dt) {
 // ---------- Schießen ----------
 const sound = new Sound();
 const tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3(), rayDir = new THREE.Vector3();
-function activeWeaponObj() { return thirdPerson && !me.ads ? tpWeapon : vmWeapon; }
+function activeWeaponObj() { return myModel?.visible ? tpWeapon : vmWeapon; }
 function muzzleWorld(out) {
   const obj = activeWeaponObj();
-  if (obj && obj.parent) { obj.updateMatrixWorld(true); return out.fromArray(obj.userData.muzzle || [0, 0, -0.5]).applyMatrix4(obj.matrixWorld); }
+  if (obj && obj.parent) { obj.updateWorldMatrix(true, false); return out.fromArray(obj.userData.muzzle || [0, 0, -0.5]).applyMatrix4(obj.matrixWorld); }
   return out.copy(camera.position);
 }
 function hitRemote(origin, dir, maxDist) {
   let best = null;
   for (const r of remotes.values()) {
     if (!r.alive || !r.hasPos || isMate(r) || ['bus', 'dead'].includes(r.pose)) continue;
-    const prone = r.pose === 'prone' || r.pose === 'fall';
+    const prone = r.pose === 'prone' || r.pose === 'fall' || String(r.pose).startsWith('down');
     const h = prone ? 0.5 : (r.pose || '').startsWith('crouch') ? 1.2 : r.pose === 'slide' ? 0.9 : 1.8;
     const base = r.cur.clone(); if (r.pose === 'fall') base.y += 1;
     const fwd = new THREE.Vector3(-Math.sin(r.yaw), 0, -Math.cos(r.yaw));
@@ -518,7 +563,7 @@ function hitRemote(origin, dir, maxDist) {
   return best;
 }
 const RECOIL = { pistol: 0.012, revolver: 0.04, shotgun: 0.05, smg: 0.006, rifle: 0.009, lmg: 0.008, sniper: 0.07, energy: 0.004 };
-function canShoot() { return me.alive && !me.swimming && !me.air && !me.mantle && me.reloadT <= 0 && !me.using; }
+function canShoot() { return me.alive && !me.down && !me.helping && !me.swimming && !me.air && !me.mantle && me.reloadT <= 0 && !me.using; }
 function fire() {
   const w = currentWeapon(); if (!w || !canShoot()) return false;
   if (w.ammo <= 0) { startReload(); return false; }
@@ -595,10 +640,28 @@ function hudLobby() {
   const teams = {}; game.lobby.forEach(p => { (teams[p.team || 0] ||= []).push(p); });
   const host = game.lobby.find(p => p.id === game.host);
   const modeName = { 1: 'Solo', 2: 'Duos', 3: 'Trios', 4: 'Squads' }[game.teamSize];
-  el.innerHTML = `<h3>Lobby · ${modeName}</h3>` +
-    Object.entries(teams).sort((a, b) => a[0] - b[0]).map(([t, ps]) => `<div class="team"><b style="color:${teamCss(+t)}">${+t ? 'Team ' + t : 'Ohne Team (wird zugeteilt)'}</b>${ps.map(p => `<div>${esc(p.name)}${p.id === me.id ? ' (du)' : ''}${p.id === game.host ? ' ★' : ''}</div>`).join('')}</div>`).join('') +
-    `<p><kbd>T</kbd> Team wechseln${me.id === game.host ? ' · <kbd>M</kbd> Modus · <kbd>Enter</kbd> Match starten' : `<br>Warte auf ${esc(host ? host.name : 'den Host')} (★)`}</p><p class="small"><kbd>L</kbd> Übungswaffe · Übungspuppen stehen hier in der Nähe</p>`;
+  const own=me.id===game.host;
+  el.innerHTML = `<h3>Lobby · ${modeName}</h3>
+    <p>${game.lobby.length} Spieler · ${game.botCount} Bots beim Start</p>` +
+    Object.entries(teams).sort((a,b)=>a[0]-b[0]).map(([t,ps]) =>
+      `<div class="team">${game.teamSize===1?'':`<b style="color:${teamCss(+t)}">${+t?'Team '+t:'Automatische Zuteilung'}</b>`}${ps.map(p=>`<div>${esc(p.name)}${p.id===me.id?' (du)':''}${p.id===game.host?' ★':''}</div>`).join('')}</div>`).join('') +
+    (own ? `<button data-action="mode" class="secondary">Modus wechseln <kbd>M</kbd></button>
+    <button data-action="bots" class="secondary">Bots · ${game.botCount} <kbd>B</kbd></button>` : `<p>Warte auf ${esc(host?.name||'den Host')} …</p>`) +
+    (game.teamSize>1 ? '<button data-action="team" class="secondary">Team wechseln <kbd>T</kbd></button>' : '') +
+    (own ? '<button data-action="start">Match starten <span>Enter ↵</span></button>' : '') +
+    '<p>Ins Bild klicken und mit WASD üben. <kbd>L</kbd> gibt dir Beute. Mit <kbd>Esc</kbd> wird die Maus frei.</p>';
 }
+$('lobbypanel').addEventListener('click',e=>{
+  const button=e.target.closest('button');
+  if (!button || game.phase!=='lobby') return;
+  button.blur();
+  switch(button.dataset.action) {
+    case 'start': lock(); net.send({t:'start'}); break;
+    case 'mode': net.send({t:'settings',teamSize:game.teamSize%4+1}); break;
+    case 'bots': net.send({t:'settings',botCount:(game.botCount+4)%20}); break;
+    case 'team': net.send({t:'team',team:nextTeam()}); break;
+  }
+});
 function fmtTime(ms) { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
 
 // Minikarte
@@ -629,11 +692,36 @@ function drawMini() {
     mctx.strokeStyle = '#b07cff'; mctx.lineWidth = 2; mctx.beginPath(); mctx.arc(toM(zn.x), toM(zn.z), zn.r * s, 0, 7); mctx.stroke();
     mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.5; mctx.beginPath(); mctx.arc(toM(game.zone.ncx), toM(game.zone.ncz), game.zone.nr * s, 0, 7); mctx.stroke();
   }
-  for (const r of remotes.values()) if (isMate(r) && r.alive) { mctx.fillStyle = teamCss(r.team); mctx.beginPath(); mctx.arc(toM(r.cur.x), toM(r.cur.z), 3.5, 0, 7); mctx.fill(); }
+  for (const r of remotes.values()) if (isMate(r) && r.alive) { mctx.fillStyle = r.down && Math.sin(clockT * 8) > 0 ? '#ff4b3b' : teamCss(r.team); mctx.beginPath(); mctx.arc(toM(r.cur.x), toM(r.cur.z), 3.5, 0, 7); mctx.fill(); }
+  teamMap.drawMini(mctx, toM);
   gear.drawMini(mctx, toM, serverNow());
   mctx.save(); mctx.translate(toM(me.pos.x), toM(me.pos.z)); mctx.rotate(-me.yaw);
   mctx.fillStyle = '#e8483b'; mctx.beginPath(); mctx.moveTo(0, -8); mctx.lineTo(5, 6); mctx.lineTo(-5, 6); mctx.fill(); mctx.restore();
 }
+
+// Große Inselkarte (src/game/map.js): gibt die Maus frei und stellt den Pointer-Lock danach wieder her
+let mapRelock = false;
+const rayFromCamera = (o, d, far) => col.raycast(o, d, far);
+const teamMap = createTeamMap({
+  THREE, scene, camera, hud: $('hud'), minimap: mini, pois: () => world.POIS, toast,
+  myId: () => me.id, send: msg => net && net.send(msg),
+  who: id => { const p = id === me.id ? me : remotes.get(id); return p ? { name: p.name, color: p.color } : null; },
+  view: () => {
+    const live = game.phase !== 'lobby', z = live && game.zone, b = live && game.bus ? busState() : null;
+    return {
+      phase: game.phase, me: { x: me.pos.x, z: me.pos.z, yaw: me.yaw },
+      mates: [...remotes.values()].filter(r => isMate(r) && r.alive && r.hasPos).map(r => ({ name: r.name, css: teamCss(r.team), x: r.cur.x, z: r.cur.z })),
+      zone: z ? zoneNow() : null, next: z && z.idx >= 0 ? { x: z.ncx, z: z.ncz, r: z.nr } : null,
+      bus: b && !b.done ? { from: game.bus.from, to: game.bus.to, x: b.x, z: b.z } : null,
+    };
+  },
+  onToggle: open => {
+    firing = fireHeld = adsHeld = dragging = false;
+    if (open) { mapRelock = isLocked() && !dragMode; if (isLocked()) document.exitPointerLock(); }
+    else if (mapRelock && started) { mapRelock = false; try { renderer.domElement.requestPointerLock()?.catch(() => {}); } catch (err) {} }
+    $('paused').style.display = !open && started && game.phase === 'match' && !isLocked() && !dragMode ? 'block' : 'none';
+  },
+});
 
 // ---------- Netzwerk ----------
 let net = null;
@@ -646,24 +734,26 @@ function onNet(m) {
       myModel = buildPlayer({ ...ctx0(m.id * 31 + 7), bodyColor: m.color });
       myModel.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(myModel);
       myGlider = buildGlider(ctx0(5, { color: m.color })); myGlider.visible = false; myModel.add(myGlider); myGlider.position.y = 1.45;
-      m.players.forEach(addRemote); m.items.forEach(addItem); m.opened.forEach(setOpened);
+      m.players.forEach(p => { const r = addRemote(p); if (p.down) r.down = { until: p.down }; }); m.items.forEach(addItem); m.opened.forEach(setOpened);
       game.phase = m.phase === 'match' ? 'match' : m.phase; game.teamSize = m.teamSize; game.host = m.host; game.bus = m.bus; game.zone = m.zone;
       if (m.phase === 'lobby') { me.alive = true; spawnAt(m.spawn); }
       else { me.alive = false; me.inMatch = false; toast('Match läuft – du schaust zu bis zur nächsten Runde'); }
-      refreshHeldModels(); hudInventory(); hudHealth(); addDummies();
-      if (m.phase === 'lobby') toast(net.local ? 'Solo-Übung: Enter startet das Match' : 'Willkommen in der Lobby');
+      refreshHeldModels(); hudInventory(); hudHealth(); if (m.phase==='lobby') addDummies(); else cycleSpectate(1);
+      if (m.phase === 'lobby' && me.id===game.host && !SHOT) {
+        net.send({t:'settings',teamSize:+$('mode').value,botCount:+$('bots').value});
+      }
       break;
     }
     case 'lobby': {
-      game.lobby = m.players; game.teamSize = m.teamSize; game.host = m.host;
+      game.botCount = m.botCount ?? 0; game.lobby = m.players; game.teamSize = m.teamSize; game.host = m.host;
       for (const p of m.players) {
         if (p.id === me.id) { me.team = p.team; me.kills = p.kills; continue; }
         const r = remotes.get(p.id); if (r) { Object.assign(r, { team: p.team, kills: p.kills, inMatch: p.inMatch, alive: p.alive, name: p.name }); refreshTag(r); }
       }
       hudLobby(); break;
     }
-    case 'join': addRemote(m); toast(`${m.name} ist beigetreten`); break;
-    case 'leave': removeRemote(m.id); toast(`${m.name} hat das Spiel verlassen`); break;
+    case 'join': addRemote({...m, inMatch:!!m.bot}); if(!m.bot) toast(`${m.name} ist beigetreten`); break;
+    case 'leave': teamMap.delPing(m.id); removeRemote(m.id); if(!m.bot) toast(`${m.name} hat das Spiel verlassen`); break;
     case 'state': { const r = remotes.get(m.id); if (r) applyRemoteState(r, m.s); break; }
     case 'shot': {
       const r = remotes.get(m.id); const a = new THREE.Vector3().fromArray(m.a), b = new THREE.Vector3().fromArray(m.b);
@@ -685,12 +775,16 @@ function onNet(m) {
       if (k) k.kills = m.kills; addKill(k ? k.name : '?', v ? v.name : '?', m.w, m.zone);
       const kp = k === me ? me.pos.clone() : k && k.cur ? k.cur.clone() : null;
       if (m.victim === me.id) die(m.zone ? 'der Zone' : k ? k.name : 'jemand', m.w, m.place, kp, m.bleed);
-      else { const r = remotes.get(m.victim); if (r) { r.killerPos = kp; r.bleedOut = m.bleed; r.alive = false; r.bleed = null; } if (m.killer === me.id) toast(`Du hast ${v ? v.name : 'jemanden'} eliminiert`, '#f5a623'); }
+      else { const r = remotes.get(m.victim); if (r) { r.killerPos = kp; r.bleedOut = m.bleed; r.alive = false; r.bleed = null; r.down = null; } if (me.helping && me.helping.id === m.victim) me.helping = null; if (m.killer === me.id) toast(`Du hast ${v ? v.name : 'jemanden'} eliminiert`, '#f5a623'); }
       break;
     }
     case 'phase': {
-      if (m.phase === 'bus' || m.phase === 'lobby') { blood.clear(); me.collapse = null; me.deathT = -1; me.wantSpectate = false; for (const r of remotes.values()) { r.collapse = null; r.bleed = null; } }
+      teamMap.clearPings();
+      if (m.phase === 'bus' || m.phase === 'lobby') { $('spectating').textContent=''; blood.clear(); me.collapse = null; me.deathT = -1; me.wantSpectate = false; me.down = null; me.helping = null; for (const r of remotes.values()) { r.collapse = null; r.bleed = null; r.down = null; } }
       if (m.phase === 'bus') {
+        $('paused').style.display='none'; $('help').style.display='none';
+        me.jumpBuf=-1; me.mantle=null; me.swimming=false; me.sprint=false; me.vel.set(0,0,0);
+        me.yaw=Math.atan2(m.bus.from[0]-m.bus.to[0],m.bus.from[1]-m.bus.to[1]); me.pitch=-.26;
         game.phase = 'match'; game.bus = m.bus; game.zone = m.zone; game.endInfo = null;
         clearInventory(); me.alive = true; me.inMatch = true; me.hp = 100; hudHealth(); me.air = 'bus'; me.fly = false; me.stance = 'stand'; me.sliding = false;
         for (const [id, r] of remotes) if (r.dummy) removeRemote(id);
@@ -703,7 +797,8 @@ function onNet(m) {
         clearInventory(); for (const id of [...items.keys()]) removeItem(id);
         containers.forEach(c => { c.opened = false; c.openT = null; if (c.lid) c.lid.rotation.x = 0; });
         $('death').style.display = 'none'; $('endscreen').style.display = 'none'; me.spectate = null;
-        spawnAt(m.spawn); addDummies(); hudLobby();
+        spawnAt(m.spawn); me.yaw=0; me.pitch=-.12; addDummies(); hudLobby();
+        if (isLocked()) document.exitPointerLock();
       }
       break;
     }
@@ -721,6 +816,9 @@ function onNet(m) {
     case 'opened': setOpened(m.cid); break;
     case 'got': give(m.item); break;
     case 'toast': toast(m.text); break;
+    case 'ping': teamMap.setPing(m.id, m.x, m.y, m.z); break;
+    case 'unping': teamMap.delPing(m.id); break;
+    case 'down': case 'reviving': case 'revived': onDownMsg(m); break;
     case 'bleed': {
       const b = { light: !!m.light, heavy: !!m.heavy };
       if (m.id === me.id) {
@@ -735,12 +833,13 @@ function onNet(m) {
 function spawnAt(s) {
   me.pos.set(s.x, heightAt(s.x, s.z) + 0.05, s.z);
   const f = col.floorBelow(s.x, me.pos.y + 3, s.z, 3.2); if (f != null && f > me.pos.y) me.pos.y = f + 0.05;
+  me.jumpBuf=-1; me.lastGround=clockT; me.fly=false; me.swimming=false; me.grounded=false; me.onFloor=false;
   me.vel.set(0, 0, 0); me.stance = 'stand'; me.sliding = false; me.air = null; me.mantle = null;
 }
 function die(by, w, place, killerPos, bleedOut) {
   if (myModel && !me.air) { me.bleedOut = bleedOut; startCollapse(me, myModel.userData.parts, me.yaw, killerPos, me.pos); }
   me.deathT = 0; me.wantSpectate = true; me.spectate = null;
-  me.alive = false; clearInventory(); firing = false; me.air = null; if (myGlider) myGlider.visible = false;
+  me.alive = false; me.down = null; me.helping = null; clearInventory(); firing = false; me.air = null; if (myGlider) myGlider.visible = false;
   $('death').style.display = 'flex';
   $('deathtitle').textContent = place ? `Platz ${place}` : 'Du wurdest eliminiert';
   $('deathtext').textContent = bleedOut ? `Verblutet · Wunde von ${by}` : `Eliminiert von ${by}${w && (WEAPONS[w] || GEAR[w]) ? ' mit ' + (WEAPONS[w] || GEAR[w]).name : ''}`;
@@ -780,13 +879,15 @@ function hurtFlash(zone) { const v = $('vignette'); v.classList.toggle('zone', !
 let sendT = 0;
 function sendState(dt) {
   sendT += dt; if (sendT < 1 / 15) return; sendT = 0;
-  const w = currentWeapon();
+  const w = me.down ? null : currentWeapon();
   net.send({ t: 'state', s: { p: [+me.pos.x.toFixed(2), +me.pos.y.toFixed(2), +me.pos.z.toFixed(2)], y: +me.yaw.toFixed(3), pi: +me.pitch.toFixed(3), po: currentPose(), w: w ? w.w : null,
     inv: me.inv.map(i => i && { w: i.w, m: i.ammo }), am: me.ammo, md: me.meds, gr: gear.stateList(), u: me.using ? 1 : 0 } });
 }
 function currentPose() {
   if (!me.alive) return 'dead';
+  if (me.down) return me.moving ? 'downCrawl' : 'down';
   if (me.air) return me.air;
+  if (me.helping) return 'crouch';
   if (me.mantle) return 'crouch';
   if (me.sliding) return 'slide';
   if (me.stance === 'prone') return 'prone';
@@ -801,22 +902,36 @@ function jumpFromAirship() {
   const b = busState(); if (!b || !b.started) return;
   const off = jumpPoint.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), b.yaw);
   me.pos.set(b.x + off.x, b.y - 3, b.z + off.z);
-  const dir = new THREE.Vector3(-Math.sin(b.yaw), 0, -Math.cos(b.yaw));
-  me.vel.set(dir.x * 12, 0, dir.z * 12); me.air = 'fall'; sound.whoosh();
+  // Am Ende der Route ohne selbst gewählte Blickrichtung zurück zur Insel.
+  if (b.k>.74 && Math.cos(me.yaw-b.yaw)>.99) me.yaw=Math.atan2(b.x,b.z);
+  const dir = new THREE.Vector3(-Math.sin(me.yaw), 0, -Math.cos(me.yaw));
+  me.vel.set(dir.x * 20, -4, dir.z * 20);
+  me.air='fall'; me.grounded=false; me.jumpBuf=-1; me.swimming=false;
+  me.pitch=Math.min(-.24,me.pitch);
+  sound.whoosh();
+}
+function deployGlider() {
+  if (me.air !== 'fall') return;
+  me.air='glide'; me.jumpBuf=-1;
+  me.vel.y=Math.max(-13,me.vel.y);
+  sound.whoosh();
 }
 function updateAirborne(dt) {
   const ground = Math.max(heightAt(me.pos.x, me.pos.z), WATER_LEVEL);
   const above = me.pos.y - ground;
   fwd.set(-Math.sin(me.yaw), 0, -Math.cos(me.yaw)); right.set(-fwd.z, 0, fwd.x);
   wish.set(0, 0, 0);
-  if (keys.KeyW) wish.add(fwd); if (keys.KeyS) wish.sub(fwd); if (keys.KeyD) wish.add(right); if (keys.KeyA) wish.sub(right);
+  if (keys.KeyW || keys.ArrowUp) wish.add(fwd); if (keys.KeyS || keys.ArrowDown) wish.sub(fwd); if (keys.KeyD || keys.ArrowRight) wish.add(right); if (keys.KeyA || keys.ArrowLeft) wish.sub(right);
   if (wish.lengthSq()) wish.normalize();
   if (me.air === 'fall') {
     const dive = Math.max(0, -me.pitch - 0.3) / 1.2; // nach unten schauen = schneller fallen
-    const vTarget = -(32 + dive * 30), hMax = 18 + dive * 6;
+    // Ohne Eingabe in Blickrichtung weiterfliegen, mit WASD seitlich ausbrechen.
+    if (!wish.lengthSq()) wish.copy(fwd);
+    const vTarget = -(19 + dive * 33), hMax = 29 + dive * 7;
     me.vel.y += (vTarget - me.vel.y) * Math.min(1, 2 * dt);
     me.vel.x += (wish.x * hMax - me.vel.x) * Math.min(1, 1.2 * dt); me.vel.z += (wish.z * hMax - me.vel.z) * Math.min(1, 1.2 * dt);
-    if (above < 85 || (me.jumpBuf > 0 && clockT - me.jumpBuf < 0.1 && above < 420)) { me.air = 'glide'; me.jumpBuf = -1; sound.whoosh(); }
+    const roof=above<85 ? col.floorBelow(me.pos.x,me.pos.y,me.pos.z,48) : null;
+    if (above <= 48 || roof!=null) deployGlider();
   } else {
     const fwdSpeed = keys.KeyS ? 7 : keys.KeyW ? 16 : 12;
     const target = fwd.clone().multiplyScalar(fwdSpeed).addScaledVector(right, ((keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0)) * 6);
@@ -827,7 +942,7 @@ function updateAirborne(dt) {
   const res = col.capsule(me.pos, 1.8, R); me.pos.x += res.dx; me.pos.y += res.dy; me.pos.z += res.dz;
   const g = heightAt(me.pos.x, me.pos.z);
   const landed = res.ground || me.pos.y <= g || (g < WATER_LEVEL - 1.2 && me.pos.y < WATER_LEVEL - 1);
-  if (landed) { me.pos.y = Math.max(me.pos.y, g); me.air = null; me.vel.y = 0; me.vel.multiplyScalar(0.3); me.grounded = true; }
+  if (landed) { me.jumpBuf=-1; me.lastGround=clockT; sound.land(); me.pos.y = Math.max(me.pos.y, g); me.air = null; me.vel.y = 0; me.vel.multiplyScalar(0.3); me.grounded = true; }
   const lim = WORLD_SIZE / 2 - 5; me.pos.x = Math.max(-lim, Math.min(lim, me.pos.x)); me.pos.z = Math.max(-lim, Math.min(lim, me.pos.z));
   me.eye = 1.65; me.surface = { name: me.air === 'fall' ? `Freier Fall · ${Math.round(above)} m` : me.air === 'glide' ? `Gleiten · ${Math.round(above)} m` : 'Gelandet' };
 }
@@ -890,7 +1005,7 @@ function updateMovement(dt) {
   me.sprint = !!(keys.ShiftLeft || keys.ShiftRight) && me.stance === 'stand' && wish.dot(fwd) > 0.3 && !me.ads && !me.swimming && me.reloadT <= 0 && !me.using && !me.bleed.heavy;
 
   // Sprung: Puffer (kurz vor der Landung gedrückt) und Coyote-Zeit (kurz nach Verlassen der Kante)
-  const wantJump = me.alive && (keys.Space || (me.jumpBuf > 0 && clockT - me.jumpBuf < 0.15));
+  const wantJump = me.alive && me.jumpBuf > 0 && clockT - me.jumpBuf < 0.15;
   const canGroundJump = me.grounded || (clockT - me.lastGround < 0.1 && !me.jumped);
   let jumpedNow = false;
   if (wantJump && !me.swimming) {
@@ -917,7 +1032,7 @@ function updateMovement(dt) {
   } else if (me.swimming) {
     friction(dt, 0.6); accelerate(wish, 2.6, 6, dt);
   } else if (me.grounded && !jumpedNow) {
-    let speed = STANCE[me.stance].speed * (me.sprint ? 1.6 : 1) * (me.ads ? 0.6 : 1) * me.surface.mult * (me.using ? 0.45 : 1) * (me.hp < 30 ? 0.75 : 1) * gear.speedMult();
+    let speed = STANCE[me.stance].speed * (me.sprint ? 1.6 : 1) * (me.ads ? 0.6 : 1) * me.surface.mult * (me.using ? 0.45 : 1) * (me.hp < 30 && !me.down ? 0.75 : 1) * (me.down ? 0.55 : 1) * gear.speedMult();
     let slopeF = 1;
     if (me.moving && me.surface !== SURFACES.floor) {
       const dh = (heightAt(me.pos.x + wish.x * 0.6, me.pos.z + wish.z * 0.6) - ground) / 0.6;
@@ -940,8 +1055,9 @@ function updateMovement(dt) {
 
   if (me.swimming) { me.vel.y += (WATER_LEVEL - 1.2 - me.pos.y) * 6 * dt; me.vel.y *= 0.9; if (keys.Space) me.vel.y = 1.5; me.stance = 'stand'; me.sliding = false; }
   else me.vel.y -= GRAVITY * dt;
+  const oldY=me.pos.y, impactSpeed=-me.vel.y;
   me.pos.addScaledVector(me.vel, dt);
-
+  const targetX=me.pos.x, targetZ=me.pos.z;
   const wasGrounded = me.grounded; me.grounded = false;
   const g2 = heightAt(me.pos.x, me.pos.z);
   if (me.pos.y <= g2) { me.pos.y = g2; if (me.vel.y < 0) me.vel.y = 0; me.grounded = true; }
@@ -951,18 +1067,39 @@ function updateMovement(dt) {
   me.onFloor = res.ground;
   if (res.ground) { me.grounded = true; if (me.vel.y < 0) me.vel.y = 0; }
   else if (res.dy < -1e-3 && me.vel.y > 0) me.vel.y = 0;
-  // Wand: Geschwindigkeit in Wandrichtung entfernen
+  // Erst prüfen, ob sich eine echte Stufe vor uns befindet. Die Geschwindigkeit
+  // erst nach einem fehlgeschlagenen Stufentest an die Wand projizieren.
   const pushH = Math.hypot(res.dx, res.dz);
-  if (pushH > 1e-4) { const nx = res.dx / pushH, nz = res.dz / pushH; const into = me.vel.x * nx + me.vel.z * nz; if (into < 0) { me.vel.x -= into * nx; me.vel.z -= into * nz; } }
-  // Gegen eine Kante gesprungen: hochziehen
-  if (pushH > 1e-3 && !me.grounded && me.moving && (keys.Space || clockT - me.jumpBuf < 0.4) && tryMantle()) return;
-  // Stufen hochsteigen
-  if (pushH > 1e-3 && me.moving && me.grounded && !me.sliding) {
-    const step = me.pos.clone(); step.y += 0.45; step.addScaledVector(wish, 0.05);
-    const r2 = col.capsule(step, h, R);
-    if (Math.abs(r2.dx) + Math.abs(r2.dz) < 1e-3) { const f = col.floorBelow(step.x, step.y + 0.1, step.z, 0.6); if (f != null) me.pos.set(step.x, f, step.z); }
+  let stepped=false;
+  if (pushH>1e-4 && wasGrounded && me.moving && !me.sliding && !jumpedNow) {
+    const probe=R+.035;
+    const floor=col.floorBelow(targetX+wish.x*probe,oldY+.46,targetZ+wish.z*probe,.49);
+    if (floor!=null && floor>oldY+.005 && floor<=oldY+.45) {
+      const step=new THREE.Vector3(targetX,floor+.001,targetZ);
+      const test=col.capsule(step,h,R);
+      if (Math.hypot(test.dx,test.dy,test.dz)<.004) {
+        me.pos.copy(step); me.onFloor=me.grounded=stepped=true; me.vel.y=0;
+      }
+    }
   }
-  if (me.grounded) { me.lastGround = clockT; me.jumped = false; gear.landed(); if (!wasGrounded) sound.land(); }
+  if (!stepped && pushH>1e-4) {
+    const nx=res.dx/pushH,nz=res.dz/pushH,into=me.vel.x*nx+me.vel.z*nz;
+    if (into<0) { me.vel.x-=into*nx; me.vel.z-=into*nz; }
+  }
+  if (pushH>1e-3 && !me.grounded && me.moving && wantJump && tryMantle()) return;
+  // Beim Bergabgehen und an Türschwellen den Kontakt halten, ohne Sprünge
+  // oder Stürze von Dächern auf den Boden zurückzuziehen.
+  if (!me.grounded && wasGrounded && !jumpedNow && !me.swimming && me.vel.y<=0) {
+    const floor=col.floorBelow(me.pos.x,oldY+.04,me.pos.z,.36);
+    const support=Math.max(heightAt(me.pos.x,me.pos.z),floor??-Infinity);
+    if (support>=oldY-.32 && support<=oldY+.04) {
+      me.pos.y=support; me.vel.y=0; me.grounded=true; me.onFloor=support===floor;
+    }
+  }
+  if (me.grounded) {
+    if (!wasGrounded && impactSpeed>3 && clockT-me.lastGround>.14 && !me.swimming) sound.land();
+    me.lastGround=clockT; me.jumped=false; gear.landed();
+  }
   const lim = WORLD_SIZE / 2 - 5; me.pos.x = Math.max(-lim, Math.min(lim, me.pos.x)); me.pos.z = Math.max(-lim, Math.min(lim, me.pos.z));
   if (me.pos.y < -30) spawnAt({ x: LOBBY.x, z: LOBBY.z });
   const eyeT = me.swimming ? 1.5 : STANCE[me.sliding ? 'slide' : me.stance].eye;
@@ -971,7 +1108,7 @@ function updateMovement(dt) {
 
 // ---------- Kamera ----------
 let vmKick = 0, camDist = 3.2;
-const vmHip = new THREE.Vector3(0.24, -0.25, -0.5), vmAds = new THREE.Vector3(), vmTarget = new THREE.Vector3();
+let vmOffsets;
 function orbitCamera(target, dist, dt, side = 0.6) {
   camera.rotation.set(me.pitch, me.yaw, 0, 'YXZ');
   const back = new THREE.Vector3(0, 0, 1).applyEuler(camera.rotation), sv = new THREE.Vector3(1, 0, 0).applyEuler(camera.rotation);
@@ -981,10 +1118,10 @@ function orbitCamera(target, dist, dt, side = 0.6) {
   camera.position.copy(pivot).addScaledVector(back, camDist);
 }
 function updateCamera(dt, t) {
-  const zoom = currentZoom();
-  const sprintFov = me.sprint || Math.hypot(me.vel.x, me.vel.z) > 8 ? 6 : 0;
-  camera.fov += ((BASE_FOV + sprintFov) / zoom - camera.fov) * Math.min(1, 10 * dt); camera.updateProjectionMatrix();
-  const scoped = me.ads && currentWeapon()?.def.scope;
+  const def = currentWeapon()?.def;
+  camera.fov = aimView.update(dt, me, def);
+  camera.updateProjectionMatrix();
+  const { scoped, blend } = aimView;
   let tp = thirdPerson && !scoped && !me.fly;
   if (!me.alive && me.deathT >= 0 && me.deathT < 3.2 && me.collapse) {
     const k = Math.min(1, me.deathT / 3); orbitCamera(me.pos.clone().setY(me.pos.y + 1.2 - k * 0.7), 2.4 + k * 2.2, dt, 0); tp = true;
@@ -994,35 +1131,116 @@ function updateCamera(dt, t) {
     const b = busState(); airship.position.set(b.x, b.y, b.z); orbitCamera(new THREE.Vector3(b.x, b.y + 8, b.z), 55, dt, 0); me.pos.set(b.x, b.y, b.z); tp = true;
   } else if (me.air) {
     orbitCamera(me.pos.clone().setY(me.pos.y + 1.4), me.air === 'glide' ? 6 : 5, dt, 0); tp = true;
-  } else if (tp) orbitCamera(me.pos.clone().setY(me.pos.y + me.eye), me.ads ? 1.4 : 3.2, dt, me.ads ? 0.45 : 0.6);
+  } else if (tp) orbitCamera(me.pos.clone().setY(me.pos.y + me.eye), 3.2 - 1.8 * blend, dt, 0.6 - 0.15 * blend);
   else { camera.position.copy(me.pos).setY(me.pos.y + (me.fly ? 1.7 : me.eye)); camera.rotation.set(me.pitch, me.yaw, 0, 'YXZ'); }
-  viewmodel.visible = !tp && !!vmWeapon && me.alive && !scoped;
+  viewmodel.visible = !tp && !!vmWeapon && me.alive && !scoped && !me.down;
   if (myModel) myModel.visible = me.alive ? (tp && me.air !== 'bus') : !!me.collapse && me.inMatch !== false;
   if (vmWeapon) {
     const sway = me.moving ? Math.sin(t * (me.sprint ? 12 : 8)) * (me.sprint ? 0.02 : 0.008) : 0;
-    vmAds.set(0, -0.08 - (vmWeapon.userData.muzzle?.[1] || 0.08) + 0.04, -0.34);
-    vmTarget.copy(me.ads ? vmAds : vmHip); vmTarget.y += sway;
-    if (me.reloadT > 0) vmTarget.y -= 0.18;
-    vmWeapon.position.lerp(vmTarget, Math.min(1, 16 * dt)); vmWeapon.position.z += vmKick * 0.04;
-    vmWeapon.rotation.set(me.reloadT > 0 ? 0.6 : (me.sprint ? -0.3 : 0) + vmKick * 0.08, me.sprint ? 0.5 : 0, 0);
+    vmWeapon.position.lerpVectors(vmOffsets.hip, vmOffsets.aim, blend);
+    vmWeapon.position.y += sway * (1 - blend) - (me.reloadT > 0 ? .18 : 0);
+    vmWeapon.position.z += vmKick * .04;
+    const kick = vmKick * (.08 - .068 * blend);
+    vmWeapon.rotation.set(me.reloadT > 0 ? .6 : (me.sprint ? -.3 : 0) + kick, me.sprint ? .5 : 0, 0);
     vmKick = Math.max(0, vmKick - dt * 10);
   }
   $('scope').style.display = scoped && me.alive ? 'block' : 'none';
+  const label = me.ads && def ? String(def.zoom).replace('.', ',') + '×' : '';
+  if ($('magnification').textContent !== label) $('magnification').textContent = label;
+}
+
+// ---------- Niederschlagen & Wiederbeleben (Teamrunden) ----------
+let helpTarget = null;
+const nameOf = (id) => id === me.id ? me.name : remotes.get(id)?.name || 'jemand';
+function onDownMsg(m) {
+  const now = serverNow(), ent = m.id === me.id ? me : remotes.get(m.id); if (!ent) return;
+  if (m.t === 'down') {
+    const first = !ent.down;
+    ent.down = { ...(ent.down || {}), until: m.until, total: DOWN_TIME }; ent.hp = 0;
+    if (ent === me && first) {
+      hudHealth(); stopHelp(); me.using = null; me.reloadT = 0; me.burst = 0; firing = fireHeld = false;
+      me.sliding = false; me.stance = 'prone';
+      toast(`Niedergeschlagen von ${nameOf(m.by)} – warte auf Hilfe!`, '#ff6b5b');
+    } else if (ent === me) hurtFlash(false);
+    else if (first && isMate(ent)) toast(`${ent.name} ist am Boden – E halten zum Wiederbeleben`, '#ff6b5b');
+    else if (first && m.by === me.id) toast(`Du hast ${ent.name} niedergeschlagen`, '#f5a623');
+  } else if (m.t === 'reviving') {
+    if (!ent.down) return;
+    ent.down.revive = m.by ? { by: m.by, name: nameOf(m.by), start: m.until - REVIVE_MS, until: m.until } : null;
+    if (m.by === me.id) me.helping = { id: m.id, name: ent.name, start: m.until - REVIVE_MS, until: m.until };
+    else if (me.helping && me.helping.id === m.id) me.helping = null;
+  } else {
+    ent.down = null; ent.hp = m.hp;
+    if (me.helping && me.helping.id === m.id) { me.helping = null; helpTarget = null; }
+    if (ent === me) { hudHealth(); setStance('crouch'); toast(`${nameOf(m.by)} hat dich wiederbelebt`, '#7fd88a'); }
+    else if (m.by === me.id) toast(`Du hast ${ent.name} wiederbelebt`, '#7fd88a');
+  }
+}
+// E halten neben einem niedergeschlagenen Teammitglied
+function startHelp() {
+  if (!me.alive || me.down || me.air || game.phase !== 'match') return false;
+  const r = findDownedMate(me.pos, remotes, isMate); if (!r) return false;
+  helpTarget = r.id; net.send({ t: 'revive', target: r.id }); return true;
+}
+function stopHelp() {
+  if (helpTarget == null && !me.helping) return;
+  helpTarget = null; me.helping = null; if (net) net.send({ t: 'reviveStop' });
+}
+function updateHelp(pr) {
+  if (helpTarget != null) {
+    const r = remotes.get(helpTarget);
+    if (!keys.KeyE || !r || !r.down || !r.alive || !me.alive || me.down || r.cur.distanceTo(me.pos) > 2.6) stopHelp();
+  }
+  if (me.helping || !me.alive || me.down || me.air || game.phase !== 'match') return;
+  const r = findDownedMate(me.pos, remotes, isMate);
+  if (r && !r.down.revive) { pr.innerHTML = `<kbd>E</kbd> halten: <b style="color:#7fd88a">${esc(r.name)}</b> wiederbeleben`; pr.style.display = 'block'; }
+}
+function hudRevive() {
+  const team = game.phase === 'match' && game.teamSize > 1 && me.inMatch;
+  const mates = team ? [...remotes.values()].filter(r => isMate(r) && r.inMatch !== false).map(r => ({ name: r.name, alive: r.alive, down: r.down, hp: r.hp, css: teamCss(r.team) })) : [];
+  updateReviveHud(me, serverNow(), mates, mates.length > 0);
 }
 
 // ---------- Hauptschleife ----------
-const clock = new THREE.Clock(); let clockT = 0;
+const clock = new THREE.Timer(); clock.connect(document); let clockT = 0;
 function update(dt, t) {
   clockT = t;
-  me.ads = adsHeld && !!currentWeapon() && me.alive && !me.sprint && !me.swimming && !me.air;
-  if (me.alive) {
-    if (me.air === 'bus') { const b = busState(); if (b && b.done) jumpFromAirship(); }
-    else if (me.air) updateAirborne(dt);
-    else updateMovement(dt);
+  // Zielen unterbricht einen Sprint, auch bei weiter gedrückter Umschalttaste.
+  me.ads = canAim(me, adsHeld && !me.down, currentWeapon()?.def);
+  if (me.alive && me.id) {
+    if (me.air === 'bus') { const b = busState(); if (b && b.k >= .83) jumpFromAirship(); }
+    else if (me.air) {
+      const steps=Math.max(1,Math.ceil(dt*120));
+      for(let i=0;i<steps && me.air;i++) updateAirborne(dt/steps);
+    }
+    else {
+      const steps=Math.max(1,Math.ceil(dt*90));
+      const x=me.pos.x,z=me.pos.z;
+      for(let i=0;i<steps;i++) updateMovement(dt/steps);
+      const distance=Math.hypot(me.pos.x-x,me.pos.z-z);
+      me.moving=me.moving && distance>.1*dt;
+      if (me.grounded && me.moving) {
+        const stride=me.sprint?4.6:me.stance==='crouch'?1.85:2.9;
+        const direction=wish.dot(fwd)<-.5?-1:1;
+        me.stepPhase=((me.stepPhase||0)+direction*distance*2*Math.PI/stride)%(2*Math.PI);
+      }
+    }
   }
   // Waffe
   const w = currentWeapon();
   if (me.reloadT > 0) { me.reloadT -= dt; if (me.reloadT <= 0) { me.reloadT = 0; finishReload(); } }
+  me.ads = canAim(me, adsHeld && !me.down, w?.def);
+  updateCamera(dt, t); gear.applyShake(dt);
+
+  // Modelle
+  if (myModel) {
+    myModel.position.copy(me.pos); myModel.rotation.y = me.yaw; myModel.rotation.z = 0;
+    const pose = currentPose();
+    if (me.collapse) updateCollapse(me, myModel.userData.parts, myModel, dt, me.bleedOut); else posePlayer(myModel.userData.parts, pose === 'glide' ? 'idle' : pose, ['walk','run','crouchWalk'].includes(pose) ? (me.stepPhase||0)/(pose==='run'?9.5:pose==='walk'?6:5) : t, me.pitch * 0.8);
+    myGlider.visible = pose === 'glide';
+    if (tpWeapon) tpWeapon.visible = !me.down;
+  }
+  // Schussrichtung und Mündung aus dem aktuellen Bild übernehmen.
   me.fireCd -= dt;
   if (w && me.alive) {
     const d = w.def;
@@ -1031,17 +1249,9 @@ function update(dt, t) {
   }
   if (!fireHeld) firing = false;
 
-  // Modelle
-  if (myModel) {
-    myModel.position.copy(me.pos); myModel.rotation.y = me.yaw; myModel.rotation.z = 0;
-    const pose = currentPose();
-    if (me.collapse) updateCollapse(me, myModel.userData.parts, myModel, dt, me.bleedOut); else posePlayer(myModel.userData.parts, pose === 'fall' ? 'prone' : pose === 'glide' ? 'idle' : pose, t * (me.sprint ? 1 : me.slopeF || 1), me.pitch * 0.8);
-    if (pose === 'fall') myModel.position.y += 0.8;
-    myGlider.visible = pose === 'glide';
-  }
   if (me.alive && (me.bleed.light || me.bleed.heavy)) bleedTrail(me, me.pos, dt);
   if (!me.alive && me.deathT >= 0) { me.deathT += dt; if (me.deathT > 3.2 && me.spectate == null && me.wantSpectate) { me.wantSpectate = false; cycleSpectate(1); } }
-  updateMed(dt); blood.update(dt); updateBodyFx(dt, t);
+  updateMed(dt); blood.update(dt); updateBodyFx(dt, t); hudRevive();
   for (const r of remotes.values()) {
     if (r.alive) r.cur.lerp(r.tgt, Math.min(1, 12 * dt)); r.root.position.copy(r.cur); r.root.rotation.y = r.yaw; r.root.rotation.z = 0;
     const pose = r.alive ? r.pose : 'dead';
@@ -1050,8 +1260,7 @@ function update(dt, t) {
     r.wasAlive = r.alive;
     if (r.alive && r.bleed && (r.bleed.light || r.bleed.heavy) && r.root.visible) bleedTrail(r, r.cur, dt);
     r.root.visible = pose !== 'bus' && !(game.phase !== 'lobby' && !r.inMatch && !r.dummy);
-    if (!(r.collapse && updateCollapse(r, r.parts, r.root, dt, r.bleedOut))) posePlayer(r.parts, pose === 'fall' ? 'prone' : pose === 'glide' ? 'idle' : pose, t + r.id, r.pitch * 0.8);
-    if (pose === 'fall') r.root.position.y += 0.8;
+    if (!(r.collapse && updateCollapse(r, r.parts, r.root, dt, r.bleedOut))) posePlayer(r.parts, pose === 'glide' ? 'idle' : pose, t + r.id, r.pitch * 0.8);
     if (pose === 'glide' && !r.glider) { r.glider = buildGlider(ctx0(5, { color: r.color })); r.glider.position.y = 1.45; r.root.add(r.glider); }
     if (r.glider) r.glider.visible = pose === 'glide';
     if (r.tag) { r.tag.visible = r.alive && (game.phase === 'lobby' || r.dummy || isMate(r) || r.cur.distanceTo(me.pos) < 18); r.tag.material.depthTest = !isMate(r); }
@@ -1066,14 +1275,14 @@ function update(dt, t) {
   for (const c of containers) {
     const d = Math.hypot(c.x - me.pos.x, c.z - me.pos.z); c.group.visible = d < 160;
     if (c.opened && c.lid && c.openT != null && c.openT < 1) { c.openT = Math.min(1, c.openT + dt * 3); c.lid.rotation.x = -1.75 * c.openT; }
-    if (!c.opened && d < fd && Math.abs(c.y - me.pos.y) < 1.6 && me.alive && !me.air) { fd = d; focus = { type: 'container', obj: c }; }
+    if (!c.opened && d < fd && Math.abs(c.y - me.pos.y) < 1.6 && me.alive && !me.down && !me.air) { fd = d; focus = { type: 'container', obj: c }; }
   }
   for (const g of items.values()) {
     const it = g.userData.item;
     if (it.k === 'w') { g.userData.model.rotation.y = t * 0.8 + g.userData.phase; g.userData.model.position.y = 0.6 + Math.sin(t * 2 + g.userData.phase) * 0.08; }
     else g.userData.model.rotation.y = t * 0.5 + g.userData.phase;
     const d = Math.hypot(g.position.x - me.pos.x, g.position.z - me.pos.z) + Math.abs(g.position.y - me.pos.y) * 0.5;
-    if (!me.alive || me.air) continue;
+    if (!me.alive || me.down || me.air) continue;
     if (it.k === 'a' && d < 1.3 && (me.ammo[it.a] || 0) < AMMO[it.a].max * gear.capMult() && !autoPicked.has(it.id)) { autoPicked.add(it.id); net.send({ t: 'pickup', id: it.id }); }
     if (d < fd) { fd = d; focus = { type: 'item', obj: g }; }
   }
@@ -1087,6 +1296,7 @@ function update(dt, t) {
     pr.style.display = 'block';
   } else if (focus) { pr.innerHTML = `<kbd>E</kbd> ${focus.obj.kind === 'chest' ? '<b style="color:#f5c542">Truhe</b> öffnen' : '<b>Munitionskiste</b> öffnen'}`; pr.style.display = 'block'; }
   else pr.style.display = 'none';
+  updateHelp(pr);
 
   // Zone
   const zn = zoneNow();
@@ -1101,15 +1311,15 @@ function update(dt, t) {
   for (const u of world.animated) u(t);
   world.clouds.children.forEach((c, i) => { c.position.x += dt * (3 + (i % 3)); if (c.position.x > 1300) c.position.x = -1300; });
   gear.update(dt, t, serverNow());
-  updateCamera(dt, t); gear.applyShake(dt); sky.position.copy(camera.position);
+  sky.position.copy(camera.position); sky.material.uniforms.time.value = t;
   updateEffects(dt); updateDamageNumbers(dt);
 
   // HUD
-  const stanceName = !me.alive ? 'Zuschauer' : me.air === 'bus' ? 'Im Luftschiff' : me.air ? '' : me.mantle ? 'Klettern' : me.swimming ? 'Schwimmen' : me.sliding ? 'Rutschen' : !me.grounded ? 'In der Luft' : { stand: me.sprint ? 'Sprinten' : 'Stehen', crouch: 'Geduckt', prone: 'Liegend' }[me.stance];
+  const stanceName = !me.alive ? 'Zuschauer' : me.down ? 'Am Boden' : me.air === 'bus' ? 'Im Luftschiff' : me.air ? '' : me.mantle ? 'Klettern' : me.swimming ? 'Schwimmen' : me.sliding ? 'Rutschen' : !me.grounded ? 'In der Luft' : { stand: me.moving ? (me.sprint ? 'Sprinten' : 'Gehen') : Math.hypot(me.vel.x,me.vel.z)>1 ? 'Rutschen' : 'Stehen', crouch: 'Geduckt', prone: 'Liegend' }[me.stance];
   const spd = Math.hypot(me.vel.x, me.vel.z);
   $('status').textContent = [stanceName, me.surface.name, me.moving && me.slopeF < 0.95 && me.grounded ? 'bergauf' : me.moving && me.slopeF > 1.05 && me.grounded ? 'bergab' : '', `${spd.toFixed(1)} m/s`].filter(Boolean).join(' · ');
   const cw = currentWeapon();
-  $('crosshair').style.display = me.alive && !me.air && !(me.ads && cw?.def.scope) ? 'block' : 'none';
+  $('crosshair').style.display = me.alive && !me.down && !me.air && !aimView.scoped ? 'block' : 'none';
   $('crosshair').style.setProperty('--s', (cw ? 6 + Math.min(40, cw.def.spread * (me.ads ? 0.35 : 1) * (me.moving ? 1.6 : 1) * 5) : 6) + 'px');
   $('reload').style.display = me.reloadT > 0 ? 'block' : 'none';
   $('scoreboard').style.display = keys.Tab ? 'block' : 'none'; if (keys.Tab) hudScoreboard();
@@ -1122,15 +1332,20 @@ function update(dt, t) {
     const bs = busState();
     top = `<span>👤 ${alivePlayers} übrig${game.teamSize > 1 ? ` · ${teams.size} Teams` : ''}</span><span>☠ ${me.kills}</span><span>${zt}</span>` +
       (me.air === 'bus' ? `<div class="big">${bs.started ? '<kbd>Leertaste</kbd> Abspringen' : `Abflug in ${fmtTime(game.bus.t0 - now)}`}</div>` : '') +
-      (me.air === 'fall' ? `<div class="big"><kbd>Leertaste</kbd> Gleitschirm öffnen · nach unten schauen = schneller</div>` : '');
-  } else if (game.phase === 'lobby') top = `<span>Lobby · ${game.lobby.length} Spieler</span>`;
-  $('topbar').innerHTML = top;
-  if (net) sendState(dt);
+      (me.air === 'fall' ? `<div class="big"><kbd>Leertaste</kbd> Schirm öffnen · WASD lenken · Automatik ab 48 m</div>` : '');
+  } else if (game.phase === 'lobby') top = '<span>Übungsplatz</span>';
+  if (!me.alive && me.id===game.host && ![...remotes.values()].some(r=>!r.bot && !r.dummy && r.alive && r.inMatch))
+    top+='<span>Enter · Zurück zur Lobby</span>';
+  if (top!==game.lastTop) { $('topbar').innerHTML=top; game.lastTop=top; }
+  const poi=world.POIS.find(p=>Math.hypot(p.x-me.pos.x,p.z-me.pos.z)<48);
+  $('poiName').textContent=poi?.name||'';
+  teamMap.update();
+  if (net && me.id) sendState(dt);
 }
 function hudScoreboard() {
   const rows = [{ name: me.name + ' (du)', kills: me.kills, alive: me.alive, team: me.team }, ...[...remotes.values()].filter(r => !r.dummy)];
   rows.sort((a, b) => (a.team - b.team) || (b.kills - a.kills));
-  $('scoreboard').innerHTML = `<h3>Spieler (${rows.length})</h3>` + rows.map(r => `<div><i style="background:${teamCss(r.team)}"></i>${esc(r.name)}<span>${game.teamSize > 1 && r.team ? 'Team ' + r.team + ' · ' : ''}${r.kills} Kills${r.alive ? '' : ' · raus'}</span></div>`).join('');
+  $('scoreboard').innerHTML = `<h3>Spieler (${rows.length})</h3>` + rows.map(r => `<div><i style="background:${teamCss(r.team)}"></i>${esc(r.name)}<span>${game.teamSize > 1 && r.team ? 'Team ' + r.team + ' · ' : ''}${r.kills} Kills${!r.alive ? ' · raus' : r.down ? ' · am Boden' : ''}</span></div>`).join('');
 }
 
 // ---------- Ausrüstung & Spezialitems ----------
@@ -1139,23 +1354,41 @@ const gear = new GearClient({ scene, camera, me, remotes, isMate, toast, sound, 
 // ---------- Start ----------
 placeContainers();
 const intro = $('intro');
-const onServer = location.protocol.startsWith('http') && params.get('solo') == null && (location.port !== '' || /^(\d+\.){3}\d+$/.test(location.hostname) || location.hostname === 'localhost' || location.hostname.endsWith('.local'));
-$('mpinfo').textContent = onServer ? `Mehrspieler über ${location.host}` : 'Solo-Übung. Für Spiele mit Freunden den LAN-Server auf dem Mac starten (siehe README).';
+const onServer = !hasStarter && location.protocol.startsWith('http') && params.get('solo') == null && (location.port !== '' || /^(\d+\.){3}\d+$/.test(location.hostname) || location.hostname === 'localhost' || location.hostname.endsWith('.local'));
+$('mode').value=onServer?'2':'1';
+$('mpinfo').textContent = onServer ? 'LAN · Der erste Spieler legt Modus und Bot-Anzahl für alle fest.' : 'Lokales Spiel · Übe zuerst in der Lobby und starte die Runde, wenn du bereit bist.';
 try { $('pname').value = localStorage.getItem('ww-name') || ''; } catch (e) {}
-function start(e) {
-  if (started) return; e && e.preventDefault();
+$('vpnButton').hidden=onServer;
+setupSpielnetz(factory=>start(null,factory),()=>started);
+$('vpn').addEventListener('close',()=>document.activeElement?.blur());
+$('vpn').addEventListener('toggle',()=>{
+  if ($('vpn').open) {for (const k in keys) keys[k]=false; firing=fireHeld=adsHeld=dragging=false;}
+});
+function start(e,networkFactory) {
+  e?.preventDefault();
+  if (started || (!networkFactory && $('startbtn').hidden)) return;
   const name = $('pname').value.trim() || 'Spieler'; try { localStorage.setItem('ww-name', name); } catch (err) {}
-  started = true; intro.style.display = 'none'; $('hud').style.display = 'block'; sound.init(); lock(); $('pname').blur();
-  net = onServer ? createWsConnection(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`, onNet, () => toast('Verbindung zum Server verloren', '#e8483b')) : createLocalConnection(onNet);
+  document.activeElement?.blur();
+  started = true; intro.style.display = 'none'; $('hud').style.display = 'block'; sound.init();
+  me.yaw=0; me.pitch=-.12;
+  net = networkFactory ? networkFactory(onNet,col) : onServer ? createWsConnection(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`, onNet, () => toast('Verbindung zum Server verloren', '#e8483b')) : createLocalConnection(onNet,col);
   net.hello(name);
 }
-$('startbtn').addEventListener('click', start);
-$('pname').addEventListener('keydown', e => { if (e.key === 'Enter') start(e); });
-document.addEventListener('pointerlockchange', () => { $('paused').style.display = started && !isLocked() ? 'block' : 'none'; });
+$('join').addEventListener('submit',start);
+document.addEventListener('pointerlockchange', () => {
+  if (isLocked()) dragMode=false;
+  $('paused').style.display = started && game.phase==='match' && !isLocked() && !teamMap.isOpen() ? 'block' : 'none';
+  fireHeld=firing=false;
+  if (!isLocked()) adsHeld=false;
+});
 
 function finishShot() {
   if (document.body.dataset.sim) { const q = document.createElement('pre'); q.id = 'simlog'; q.textContent = document.body.dataset.sim; document.body.appendChild(q); }
   const pre = document.createElement('pre'); pre.id = 'shotdata'; pre.textContent = renderer.domElement.toDataURL('image/jpeg', 0.9); document.body.appendChild(pre); document.title = 'done ' + containers.length;
+  if (params.has('dom')) { // Test: 3D-Bild als <img> hinter das HUD legen, damit Chrome --screenshot es mitnimmt
+    const img = new Image(); img.src = pre.textContent; img.style.cssText = 'position:fixed;inset:0;width:100%;height:100%';
+    document.body.prepend(img); renderer.domElement.style.visibility = 'hidden';
+  }
 }
 if (SHOT) {
   // Testmodus: ?shot=x,z,yaw,pitch,höhe[&demo=tp|fp|bus|glide][&sim=Tasten:Frames:yaw]
@@ -1180,7 +1413,8 @@ if (SHOT) {
           const gt = params.get('gear'); // Test: &gear=federstiefel,pulsorter legt Ausrüstung an und alle Teile auf den Boden
           if (gt) { window.__gear = gear; window.__step = (n, t0) => { for (let i = 0; i < n; i++) update(1 / 30, t0 + i / 30); drawMini(); renderer.render(scene, camera); }; gt.split(',').forEach(g => GEAR[g] && gear.give({ k: 'g', g })); Object.keys(GEAR).forEach((g, i) => addItem({ id: 9300 + i, k: 'g', g, x: x - 3 + i, z: z - 6 })); }
         }
-        for (let i = 0; i < 4; i++) update(0.05, 1 + i * 0.05);
+        adsHeld = params.has('ads');
+        for (let i = 0; i < (adsHeld ? 10 : 4); i++) update(0.05, 1 + i * 0.05);
         if (params.get('sim')) {
           const [ks, frames, yawT] = params.get('sim').split(':'); if (yawT) me.yaw = +yawT;
           const log = [];
@@ -1204,15 +1438,62 @@ if (SHOT) {
           if (params.get('setdead')) me.deathT = +params.get('setdead');
           updateCamera(1 / 30, 9); document.body.dataset.sim = blood.decals.filter(d => d.geometry.attributes.position.count > 100).map(d => { d.geometry.computeBoundingBox(); const b = d.geometry.boundingBox; return [d.position.x, b.min.x, b.max.x, b.min.y, b.max.y, d.visible, d.parent ? 1 : 0].map(v => +(+v).toFixed(2)).join(','); }).join(' / ');
         }
+        if (params.get('ping')) params.get('ping').split(';').forEach((q, i) => { // Test: &ping=x,z;x2,z2 (weitere als Übungspuppen)
+          const [px, pz] = q.split(',').map(Number); onNet({ t: 'ping', id: i ? -i : me.id, x: px, y: heightAt(px, pz), z: pz });
+        });
+        if (params.get('map')) teamMap.open();
+        teamMap.update();
+        if (params.get('knock')) {
+          // Testbild Niederschlagen: knock=1 selbst am Boden · knock=2 Teammitglied wiederbeleben
+          game.phase = 'match'; game.teamSize = 3; me.team = 1; me.inMatch = true;
+          const now = serverNow(), gy = (px, pz) => heightAt(px, pz);
+          const mila = addRemote({ id: 900, name: 'Mila', color: 0x5f8f3e, team: 1, alive: true, inMatch: true, hp: 64 });
+          const tobi = addRemote({ id: 901, name: 'Tobi', color: 0x2f9c9c, team: 1, alive: true, inMatch: true, hp: 100 });
+          addRemote({ id: 902, name: 'Gegner', color: 0xb5533c, team: 2, alive: true, inMatch: true });
+          applyRemoteState(tobi, { p: [x + 40, gy(x + 40, z), z], y: 0, pi: 0, po: 'idle', w: 'grenzer' });
+          if (params.get('knock') === '1') {
+            applyRemoteState(mila, { p: [x - 2.5, gy(x - 2.5, z - 4), z - 4], y: -0.6, pi: 0, po: 'run', w: 'grenzer' });
+            onNet({ t: 'bleed', id: me.id, light: false, heavy: true });
+            onNet({ t: 'down', id: me.id, by: 902, w: 'grenzer', until: now + 27400 });
+            tobi.alive = false;
+          } else {
+            const fx = x - Math.sin(me.yaw) * 1.6, fz = z - Math.cos(me.yaw) * 1.6;
+            applyRemoteState(mila, { p: [fx, gy(fx, fz), fz], y: me.yaw + 2.4, pi: 0, po: 'down', w: null });
+            onNet({ t: 'down', id: 900, by: 902, w: 'grenzer', until: now + 21000 });
+            onNet({ t: 'reviving', id: 900, by: me.id, until: now + 2100 });
+            tobi.hp = 82;
+          }
+          for (let i = 0; i < 30; i++) update(1 / 30, 3 + i / 30);
+        }
         drawMini(); renderer.render(scene, camera); finishShot();
+        if (params.get('knock')) { renderer.domElement.style.opacity = 0; document.body.style.background = `url(${$('shotdata').textContent}) 0 0/100% 100%`; $('lobbypanel').style.display = 'none'; }
       }, 120);
     }, 60);
-  } else { updateCamera(1, 1.3); sky.position.copy(camera.position); drawMini(); renderer.render(scene, camera); finishShot(); }
+  } else {
+    updateCamera(1, 1.3); sky.position.copy(camera.position);
+    // Sonne wie im Spiel über den Blickpunkt legen, sonst fehlen Schatten und Seitenlicht.
+    sun.position.copy(camera.position).addScaledVector(sunDir, 500); sun.target.position.copy(camera.position);
+    drawMini(); renderer.render(scene, camera); finishShot();
+  }
+  // Der Testmodus zeichnet nur ein Bild. Größenänderung, Tabwechsel oder ein
+  // verlorener WebGL-Kontext (Safari) leeren die Leinwand, daher neu zeichnen.
+  const redraw = () => { if (!document.hidden) requestAnimationFrame(() => renderer.render(scene, camera)); };
+  addEventListener('resize', redraw); document.addEventListener('visibilitychange', redraw);
+  renderer.domElement.addEventListener('webglcontextrestored', redraw);
 } else {
   renderer.setAnimationLoop(() => {
-    const dt = Math.min(clock.getDelta(), 0.05);
-    if (started) update(dt, clock.elapsedTime);
-    else { me.yaw += dt * 0.05; updateCamera(dt, clock.elapsedTime); sky.position.copy(camera.position); for (const u of world.animated) u(clock.elapsedTime); }
+    clock.update();
+    const dt = Math.min(clock.getDelta(), 0.08);
+    if (started) update(dt, clock.getElapsed());
+    else {
+      const t=clock.getElapsed(), ground=heightAt(150,120);
+      camera.position.set(164+Math.sin(t*.046)*4,ground+12,137);
+      camera.lookAt(139,ground+3,103);
+      sky.position.copy(camera.position); sky.material.uniforms.time.value=t;
+      sun.target.position.set(150,ground,120);
+      sun.position.copy(sun.target.position).addScaledVector(sunDir,420);
+      for(const u of world.animated) u(t);
+    }
     drawMini(); renderer.render(scene, camera);
   });
 }

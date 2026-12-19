@@ -1,0 +1,165 @@
+// Gegner werden genau einmal auf dem Server simuliert, auch im lokalen Spiel.
+import { Vector3 } from 'three';
+import { heightAt } from '../world/terrain.js';
+import { WEAPONS } from '../game/weapons.js';
+import { startRevive, stopHelping, REVIVE_RANGE } from './revive.js';
+
+const names = ['Fink','Nebel','Rabe','Luchs','Kiesel','Frost','Esche','Komet',
+  'Dachs','Lotse','Funke','Uhu','Farn','Birke','Milan','Stein'];
+const weapons = ['stechling','grenzer','wespe'];
+const airborne = new Set(['bus','fall','glide']);
+const at = (bus,k) => [bus.from[0]+(bus.to[0]-bus.from[0])*k, bus.from[1]+(bus.to[1]-bus.from[1])*k];
+
+// Neue Landepunkte liegen im Inneren der Insel und außerhalb von Wänden.
+function landing(x,z,col) {
+  for (let i=0; i<72; i++) {
+    const a=i*2.4, r=3+i*1.6;
+    const px=x+r*Math.cos(a), pz=z+r*Math.sin(a), h=heightAt(px,pz);
+    if (h<2 || h>165 || Math.abs(heightAt(px+1,pz)-h)>.65) continue;
+    if (col.floorBelow(px,h+24,pz,24)!=null) continue;
+    const res=col.capsule(new Vector3(px,h,pz),1.8,.4);
+    if (Math.hypot(res.dx,res.dy,res.dz)<.01) return [px,h,pz];
+  }
+  return [40,heightAt(40,418),418];
+}
+
+export function spawnBots(game,colors) {
+  const maxTeam=Math.max(...Array.from(game.players.values(),p=>p.team));
+  for (let i=0;i<game.botCount;i++) {
+    const id=game.nextId++;
+    const k=.23+.54*(i+.5)/game.botCount, [x,z]=at(game.bus,k);
+    const a=i*2.4, radius=65+Math.random()*115;
+    const dest=landing(x+radius*Math.cos(a),z+radius*Math.sin(a),game.collision);
+    const w=weapons[i%weapons.length];
+    const state={p:[x,game.bus.y,z],po:'bus',w:null,y:0,pi:0,inv:[],am:{}};
+    const bot={id,bot:true,name:names[i]+' · Bot',color:colors[i%colors.length],
+      team:maxTeam+1+Math.floor(i/game.teamSize),hp:100,alive:true,inMatch:true,kills:0,
+      bleed:{},state,conn:{send(){}},ai:{dest,k,w,nextShot:0,turn:i%2?1:-1,mag:WEAPONS[w].mag}};
+    game.players.set(id,bot);
+    game.broadcast({t:'join',id,name:bot.name,bot:true,color:bot.color,team:bot.team,alive:true,state});
+  }
+}
+
+export function clearBots(game) {
+  for (const p of game.players.values()) if (p.bot) {
+    game.players.delete(p.id);
+    game.broadcast({t:'leave',id:p.id,name:p.name,bot:true});
+  }
+}
+
+function descend(game,bot,now,dt) {
+  const {ai,state:s}=bot;
+  const [tx,ty,tz]=ai.dest;
+  if (s.po==='bus') {
+    if (now<game.bus.t0+game.bus.dur*ai.k) return;
+    s.po='fall';
+  }
+  const [x,y,z]=s.p;
+  s.y=Math.atan2(x-tx,z-tz);
+  const height=Math.max(ty,heightAt(x,z));
+  if (y-height<55) s.po='glide';
+  const speed=s.po==='fall'?26:6;
+  const frac=Math.min(1,dt*speed/Math.max(.1,y-ty));
+  const px=x+(tx-x)*frac, pz=z+(tz-z)*frac;
+  const py=Math.max(y-speed*dt,heightAt(px,pz)+.2);
+  s.p=[px,py,pz];
+  if (frac>=1) {
+    s.p=ai.dest.slice(); s.po='idle'; s.w=ai.w;
+    s.inv=[{w:ai.w,m:ai.mag}]; s.am[WEAPONS[ai.w].ammo]=WEAPONS[ai.w].mag;
+    ai.nextShot=now+1800;
+  }
+}
+
+// Suche eine freie Richtung vor dem Spieler. Kleine Schritte vermeiden das
+// Durchqueren schmaler Wände selbst bei niedriger Server-Frequenz.
+function walk(pos,angle,dist,col,ai) {
+  const [x,y,z]=pos;
+  for (const turn of [0,.48,-.48,1,-1,1.56,-1.56,2.1]) {
+    const a=angle+turn*ai.turn;
+    const px=x-Math.sin(a)*dist,pz=z-Math.cos(a)*dist;
+    const ground=heightAt(px,pz);
+    const floor=col.floorBelow(px,y+.42,pz,1.12);
+    const py=Math.max(ground,floor??-Infinity);
+    if (py<-.5 || Math.abs(py-y)>.62) continue;
+    const hit=col.capsule(new Vector3(px,py+.01,pz),1.8,.36);
+    if (Math.hypot(hit.dx,hit.dz)>.04 || Math.abs(hit.dy)>.04) continue;
+    pos[0]=px; pos[1]=py; pos[2]=pz;
+    return true;
+  }
+  ai.turn*=-1;
+  return false;
+}
+
+function hunt(game,bot,now,dt,zone) {
+  const {ai,state:s}=bot, [x,y,z]=s.p;
+  const eye=new Vector3(x,y+1.48,z);
+  let target=null, distance=Infinity;
+  for(const other of game.players.values()) {
+    if (!other.alive || !other.inMatch || other.team===bot.team || !other.state?.p || airborne.has(other.state.po)) continue;
+    const [ox,oy,oz]=other.state.p;
+    const aim=new Vector3(ox,oy+(other.state.po==='prone' || String(other.state.po).startsWith('down') ? .35 : String(other.state.po).startsWith('crouch') ? .9 : 1.2),oz);
+    const dir=aim.clone().sub(eye), real=dir.length(), d=real+(other.down?30:0); // Stehende Gegner zuerst
+    if (d>=distance || real>125 || real<.01 || game.collision.raycast(eye,dir.normalize(),real)) continue;
+    distance=d; target={other,aim,real};
+  }
+  if (target) distance=target.real;
+  const flee=Math.hypot(x-zone.x,z-zone.z)>zone.r-25;
+  // Niedergeschlagene Teammitglieder wiederbeleben, solange kein Gegner nah ist.
+  let mate=(!target || distance>30) && !flee ? downedMate(game,bot) : null;
+  if (mate && ai.mateId!==mate.id) { ai.mateId=mate.id; ai.mateSince=now; }
+  if (mate && now-ai.mateSince>25000 && bot.helping!==mate.id) mate=null; // unerreichbar: aufgeben
+  if (mate) {
+    const [mx,,mz]=mate.state.p, md=Math.hypot(x-mx,z-mz);
+    s.y=Math.atan2(x-mx,z-mz);
+    if (md<REVIVE_RANGE*.7) { s.po='crouch'; if (bot.helping!==mate.id) startRevive(game,bot,mate.id); return; }
+    if (bot.helping) stopHelping(game,bot);
+    s.po=walk(s.p,s.y,Math.min(.31,dt*4.5),game.collision,ai)?'run':'idle';
+    return;
+  }
+  if (bot.helping) stopHelping(game,bot);
+  if (!ai.goal || now>=ai.until || Math.hypot(x-ai.goal[0],z-ai.goal[1])<4) {
+    const a=Math.random()*Math.PI*2, r=Math.min(game.zone.nr*.68,145)*Math.random();
+    ai.goal=[game.zone.ncx+r*Math.cos(a),game.zone.ncz+r*Math.sin(a)];
+    ai.until=now+12000;
+  }
+  const [gx,gz]=flee?[game.zone.ncx,game.zone.ncz]:target?[target.aim.x,target.aim.z]:ai.goal;
+  s.y=Math.atan2(x-gx,z-gz);
+  const advance=distance>22 || flee;
+  const side=Math.sin(now*.0016+bot.id)>0?1:-1;
+  const heading=s.y+(advance?0:side*1.67);
+  s.po=walk(s.p,heading,Math.min(.31,dt*(advance?4.5:2.1)),game.collision,ai)?(advance?'run':'walk'):'idle';
+  if (!target || flee || distance>72 || now<ai.nextShot) return;
+  const w=WEAPONS[ai.w];
+  const hit=Math.random()<Math.max(.1,.55-distance*.006);
+  const end=target.aim.clone();
+  if (!hit) end.add(new Vector3(1.7*side,1.5,-side));
+  game.broadcast({t:'shot',id:bot.id,a:eye.toArray(),b:end.toArray(),w:ai.w});
+  ai.nextShot=now+640+Math.random()*730;
+  if (--ai.mag===0) { ai.nextShot+=w.reload*1000; ai.mag=w.mag; }
+  s.inv[0].m=ai.mag;
+  if(hit) game.damage(target.other,w.dmg,bot,ai.w,false);
+}
+
+function downedMate(game,bot) {
+  let best=null, bd=80;
+  for (const o of game.players.values()) {
+    if (o===bot || !o.down || !o.alive || o.team!==bot.team || !o.state?.p) continue;
+    if (o.down.helper && o.down.helper!==bot.id) continue;
+    const d=Math.hypot(o.state.p[0]-bot.state.p[0],o.state.p[2]-bot.state.p[2]);
+    if (d<bd) { bd=d; best=o; }
+  }
+  return best;
+}
+
+export function updateBots(game,now) {
+  const dt=Math.min(.18,Math.max(0,(now-game.lastBotTick)/1000));
+  game.lastBotTick=now;
+  const zone=game.zoneNow(now);
+  for(const bot of game.players.values()) {
+    if(!bot.bot || !bot.alive || game.phase!=='match') continue;
+    if(bot.down) { bot.state.po='down'; bot.state.w=null; if(now-(bot.ai.downSent||0)>1000) { bot.ai.downSent=now; game.broadcast({t:'state',id:bot.id,s:bot.state}); } continue; }
+    if(airborne.has(bot.state.po)) descend(game,bot,now,dt);
+    else hunt(game,bot,now,dt,zone);
+    if(bot.state.po!=='bus') game.broadcast({t:'state',id:bot.id,s:bot.state});
+  }
+}
