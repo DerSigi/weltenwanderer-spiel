@@ -137,7 +137,7 @@ addEventListener('keydown', e => {
     net.send({t:'returnLobby'}); return;
   }
   if (game.phase === 'lobby') {
-    if (e.code === 'KeyB' && me.id === game.host) net.send({t:'settings',botCount:(game.botCount+4)%20});
+    if (e.code === 'KeyB' && me.id === game.host) sendBots(nextBotStep(e.shiftKey ? -1 : 1));
     if (e.code === 'KeyT') net.send({ t: 'team', team: nextTeam() });
     if (e.code === 'KeyM' && me.id === game.host) net.send({ t: 'settings', teamSize: game.teamSize % 4 + 1 });
     if (e.code === 'Enter' && me.id === game.host) { lock(); net.send({ t: 'start' }); }
@@ -465,9 +465,13 @@ function applyRemoteState(r, s) {
   r.yaw = s.y; r.pitch = s.pi; r.pose = s.po;
   if (s.w !== r.wid) {
     if (r.weapon) r.weapon.parent.remove(r.weapon); r.weapon = null; r.wid = s.w;
-    if (s.w && WEAPONS[s.w]) { r.weapon = weaponModel(s.w); r.parts.handR.add(r.weapon); }
+    if (s.w && WEAPONS[s.w]) { r.weapon = weaponModel(s.w); r.parts.handR.add(r.weapon); if (r.lodShadow === false) setRemoteShadow(r, false); }
   }
 }
+// Detailstufe für Fernspieler (viele Bots): Abstand zur Kamera, bei Zoom (Zielfernrohr) entsprechend verkürzt
+const LOD_HIDE = 450, LOD_SHADOW = 70, LOD_MID = 150; // Meter (effektiv, ohne Zoom)
+let lodFrame = 0;
+function setRemoteShadow(r, on) { r.lodShadow = on; r.root.traverse(o => { if (o.isMesh) o.castShadow = on; }); }
 function removeRemote(id) { const r = remotes.get(id); if (r) { scene.remove(r.root); remotes.delete(id); } }
 const isMate = (r) => !r.dummy && game.phase !== 'lobby' && r.team === me.team && me.team !== 0;
 function addDummies() {
@@ -633,6 +637,16 @@ function addKill(killer, victim, w, zone) {
   el.innerHTML = zone ? `<b>${esc(victim)}</b> <span style="color:#b07cff">[Zone]</span>` : `<b>${esc(killer)}</b> <span style="color:${d ? RARITIES[d.rarity].css : '#ccc'}">[${d ? esc(d.name) : '?'}]</span> <b>${esc(victim)}</b>`;
   $('killfeed').prepend(el); setTimeout(() => el.remove(), 6000);
 }
+// Bots frei wählbar (0 bis maxBots vom Server). B springt durch grobe Stufen, −/+ ändern um eins.
+const BOT_STEPS = [0, 4, 8, 12, 16, 24, 32, 48, 64, 80, 99];
+const maxBots = () => game.maxBots ?? 99;
+const clampBots = n => Math.max(0, Math.min(maxBots(), Math.round(n) || 0));
+function nextBotStep(dir) {
+  const steps = [...new Set(BOT_STEPS.map(clampBots))];
+  const i = dir > 0 ? steps.findIndex(v => v > game.botCount) : steps.findLastIndex(v => v < game.botCount);
+  return i < 0 ? (dir > 0 ? 0 : steps.at(-1)) : steps[i];
+}
+function sendBots(n) { net.send({ t: 'settings', botCount: clampBots(n) }); }
 function hudLobby() {
   const el = $('lobbypanel');
   if (game.phase !== 'lobby') { el.style.display = 'none'; return; }
@@ -646,7 +660,7 @@ function hudLobby() {
     Object.entries(teams).sort((a,b)=>a[0]-b[0]).map(([t,ps]) =>
       `<div class="team">${game.teamSize===1?'':`<b style="color:${teamCss(+t)}">${+t?'Team '+t:'Automatische Zuteilung'}</b>`}${ps.map(p=>`<div>${esc(p.name)}${p.id===me.id?' (du)':''}${p.id===game.host?' ★':''}</div>`).join('')}</div>`).join('') +
     (own ? `<button data-action="mode" class="secondary">Modus wechseln <kbd>M</kbd></button>
-    <button data-action="bots" class="secondary">Bots · ${game.botCount} <kbd>B</kbd></button>` : `<p>Warte auf ${esc(host?.name||'den Host')} …</p>`) +
+    <div class="botrow"><button data-action="botsDown" class="secondary step" title="Ein Bot weniger">−</button><button data-action="bots" class="secondary" title="B: nächste Stufe, Umschalt+B: vorige">Bots · ${game.botCount} <kbd>B</kbd></button><button data-action="botsUp" class="secondary step" title="Ein Bot mehr">+</button></div>` : `<p>Warte auf ${esc(host?.name||'den Host')} …</p>`) +
     (game.teamSize>1 ? '<button data-action="team" class="secondary">Team wechseln <kbd>T</kbd></button>' : '') +
     (own ? '<button data-action="start">Match starten <span>Enter ↵</span></button>' : '') +
     '<p>Ins Bild klicken und mit WASD üben. <kbd>L</kbd> gibt dir Beute. Mit <kbd>Esc</kbd> wird die Maus frei.</p>';
@@ -658,7 +672,9 @@ $('lobbypanel').addEventListener('click',e=>{
   switch(button.dataset.action) {
     case 'start': lock(); net.send({t:'start'}); break;
     case 'mode': net.send({t:'settings',teamSize:game.teamSize%4+1}); break;
-    case 'bots': net.send({t:'settings',botCount:(game.botCount+4)%20}); break;
+    case 'bots': sendBots(nextBotStep(1)); break;
+    case 'botsDown': sendBots(game.botCount - 1); break;
+    case 'botsUp': sendBots(game.botCount + 1); break;
     case 'team': net.send({t:'team',team:nextTeam()}); break;
   }
 });
@@ -740,12 +756,12 @@ function onNet(m) {
       else { me.alive = false; me.inMatch = false; toast('Match läuft – du schaust zu bis zur nächsten Runde'); }
       refreshHeldModels(); hudInventory(); hudHealth(); if (m.phase==='lobby') addDummies(); else cycleSpectate(1);
       if (m.phase === 'lobby' && me.id===game.host && !SHOT) {
-        net.send({t:'settings',teamSize:+$('mode').value,botCount:+$('bots').value});
+        net.send({t:'settings',teamSize:+$('mode').value,botCount:clampBots(+$('bots').value)});
       }
       break;
     }
     case 'lobby': {
-      game.botCount = m.botCount ?? 0; game.lobby = m.players; game.teamSize = m.teamSize; game.host = m.host;
+      game.botCount = m.botCount ?? 0; game.maxBots = m.maxBots; game.lobby = m.players; game.teamSize = m.teamSize; game.host = m.host;
       for (const p of m.players) {
         if (p.id === me.id) { me.team = p.team; me.kills = p.kills; continue; }
         const r = remotes.get(p.id); if (r) { Object.assign(r, { team: p.team, kills: p.kills, inMatch: p.inMatch, alive: p.alive, name: p.name }); refreshTag(r); }
@@ -755,6 +771,7 @@ function onNet(m) {
     case 'join': addRemote({...m, inMatch:!!m.bot}); if(!m.bot) toast(`${m.name} ist beigetreten`); break;
     case 'leave': teamMap.delPing(m.id); removeRemote(m.id); if(!m.bot) toast(`${m.name} hat das Spiel verlassen`); break;
     case 'state': { const r = remotes.get(m.id); if (r) applyRemoteState(r, m.s); break; }
+    case 'states': for (const [id, st] of m.l) { const r = remotes.get(id); if (r) applyRemoteState(r, st); } break;
     case 'shot': {
       const r = remotes.get(m.id); const a = new THREE.Vector3().fromArray(m.a), b = new THREE.Vector3().fromArray(m.b);
       tracer(a, b, WEAPONS[m.w]?.energy); impact(b);
@@ -1252,15 +1269,24 @@ function update(dt, t) {
   if (me.alive && (me.bleed.light || me.bleed.heavy)) bleedTrail(me, me.pos, dt);
   if (!me.alive && me.deathT >= 0) { me.deathT += dt; if (me.deathT > 3.2 && me.spectate == null && me.wantSpectate) { me.wantSpectate = false; cycleSpectate(1); } }
   updateMed(dt); blood.update(dt); updateBodyFx(dt, t); hudRevive();
+  lodFrame++; const lodZoom = Math.tan(camera.fov * Math.PI / 360) / Math.tan(BASE_FOV * Math.PI / 360);
   for (const r of remotes.values()) {
     if (r.alive) r.cur.lerp(r.tgt, Math.min(1, 12 * dt)); r.root.position.copy(r.cur); r.root.rotation.y = r.yaw; r.root.rotation.z = 0;
     const pose = r.alive ? r.pose : 'dead';
     if (r.wasAlive && !r.alive && r.hasPos && game.phase !== 'end') startCollapse(r, r.parts, r.yaw, r.killerPos, r.cur);
     if (r.alive && r.collapse) r.collapse = null;
     r.wasAlive = r.alive;
-    if (r.alive && r.bleed && (r.bleed.light || r.bleed.heavy) && r.root.visible) bleedTrail(r, r.cur, dt);
-    r.root.visible = pose !== 'bus' && !(game.phase !== 'lobby' && !r.inMatch && !r.dummy);
-    if (!(r.collapse && updateCollapse(r, r.parts, r.root, dt, r.bleedOut))) posePlayer(r.parts, pose === 'glide' ? 'idle' : pose, t + r.id, r.pitch * 0.8);
+    // r.shown = logisch im Spiel sichtbar (Radar/Drohne nutzen das), r.root.visible zusätzlich mit Detailstufe
+    const shown = r.shown = pose !== 'bus' && !(game.phase !== 'lobby' && !r.inMatch && !r.dummy);
+    if (r.alive && r.bleed && (r.bleed.light || r.bleed.heavy) && shown) bleedTrail(r, r.cur, dt);
+    const near = game.phase === 'lobby' || r.dummy || isMate(r) || r.id === me.spectate;
+    const ld = near ? 0 : r.cur.distanceTo(camera.position) * lodZoom;
+    const wasHidden = !r.root.visible; r.root.visible = shown && ld < LOD_HIDE;
+    if ((ld < LOD_SHADOW) !== (r.lodShadow !== false)) setRemoteShadow(r, ld < LOD_SHADOW);
+    const every = ld < LOD_SHADOW ? 1 : ld < LOD_MID ? 2 : 4;
+    const animate = r.root.visible && (wasHidden || (lodFrame + Math.abs(r.id)) % every === 0);
+    // Kollaps läuft immer weiter (Blutlache, Drehung), sonst Pose nur sichtbar und gedrosselt
+    if (!(r.collapse && updateCollapse(r, r.parts, r.root, dt, r.bleedOut)) && animate) posePlayer(r.parts, pose === 'glide' ? 'idle' : pose, t + r.id, r.pitch * 0.8);
     if (pose === 'glide' && !r.glider) { r.glider = buildGlider(ctx0(5, { color: r.color })); r.glider.position.y = 1.45; r.root.add(r.glider); }
     if (r.glider) r.glider.visible = pose === 'glide';
     if (r.tag) { r.tag.visible = r.alive && (game.phase === 'lobby' || r.dummy || isMate(r) || r.cur.distanceTo(me.pos) < 18); r.tag.material.depthTest = !isMate(r); }
