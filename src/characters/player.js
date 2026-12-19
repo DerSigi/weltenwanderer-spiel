@@ -449,6 +449,24 @@ export function posePlayer(parts, pose = 'idle', t = 0, aimPitch = 0) {
       flat = false;
       break;
     }
+    case 'down':
+    case 'downCrawl': {
+      // Niedergeschlagen: Bauchlage, Oberkörper auf die Unterarme gestützt, beim Kriechen abwechselnd ziehen
+      hold = false; flat = false;
+      const crawl = pose === 'downCrawl', ph = t * (crawl ? 3.2 : 1.2);
+      const sL = crawl ? Math.sin(ph) : 0, sR = crawl ? Math.sin(ph + Math.PI) : 0;
+      hips.position.y = 0.2;
+      hips.rotation.x = -Math.PI / 2;
+      hips.rotation.z = 0.12 + (crawl ? Math.sin(ph) * 0.06 : 0);
+      torso.rotation.x = 0.32 + breathe * 2;
+      head.rotation.x = 0.7;
+      armL.rotation.set(1.75 + 0.35 * sL, 0, -0.25); foreArmL.rotation.x = 1.25 - 0.3 * sL;
+      armR.rotation.set(1.75 + 0.35 * sR, 0, 0.25); foreArmR.rotation.x = 1.25 - 0.3 * sR;
+      legL.rotation.set(0, 0, -0.18 - 0.3 * Math.max(0, sR)); shinL.rotation.x = -0.25 - 0.8 * Math.max(0, sR);
+      legR.rotation.set(0, 0, 0.14 + 0.3 * Math.max(0, sL)); shinR.rotation.x = -0.35 - 0.8 * Math.max(0, sL);
+      if (footL) { footL.rotation.x = 0.5; footR.rotation.x = 0.5; }
+      break;
+    }
     case 'slide': {
       hips.position.y = 0.3;
       hips.rotation.x = 1.0;
@@ -506,7 +524,7 @@ export function posePlayer(parts, pose = 'idle', t = 0, aimPitch = 0) {
   // Oberkörper nach Zielrichtung neigen
   if (hold && aimPitch) torso.rotation.x += aimPitch * 0.75;
   // Kopf hält den Blick ungefähr waagerecht
-  if (pose !== 'dead' && pose !== 'prone') {
+  if (pose !== 'dead' && pose !== 'prone' && pose !== 'down' && pose !== 'downCrawl') {
     head.rotation.x = -(hips.rotation.x + torso.rotation.x) * 0.75 + (aim ? -0.12 : 0) + (hold ? aimPitch * 0.25 : 0);
     head.rotation.y = -(hips.rotation.y + torso.rotation.y) * 0.6;
   }

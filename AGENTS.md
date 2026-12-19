@@ -37,9 +37,10 @@ node dist/weltenwanderer-server.cjs 8080   # Server, dann http://localhost:8080 
 | `CONTRACT.md`, `WEAPONS_CONTRACT.md` | Pflichtregeln für neue Modelle |
 
 ## Netzwerk-Protokoll (JSON über WebSocket)
-Client → Server: `hello, state, shot, hit, pickup, drop, open, spawnLoot, team, settings, start, returnLobby, heal, chat, ping, unping`
-Server → Client: `welcome, lobby, join, leave, state, shot, hp, kill, phase, zone, end, items, itemDel, opened, got, bleed, toast, ping, unping`
+Client → Server: `hello, state, shot, hit, pickup, drop, open, spawnLoot, team, settings, start, returnLobby, heal, chat, ping, unping, revive, reviveStop`
+Server → Client: `welcome, lobby, join, leave, state, shot, hp, kill, phase, zone, end, items, itemDel, opened, got, bleed, toast, ping, unping, down, reviving, revived`
 Team-Markierungen: `ping {x,y,z}` setzt bzw. ersetzt die eigene Markierung, `unping` löscht sie (nur im Match). Der Server schickt `ping {id,x,y,z}` / `unping {id}` **nur an Menschen im eigenen Team** (`sendTeam`), Gegner erfahren nichts. Clients löschen alle Markierungen bei `phase` und `leave`. Test: `node tools/test-ping.mjs`.
+Niederschlagen (Teamrunden, Logik in `src/net/revive.js`): `down {id, by, w, until}` (auch bei verkürzter Ausblutzeit erneut), `revive {target}` startet das Helfen, `reviveStop` bricht ab, `reviving {id, by, until}` (`by: 0` = abgebrochen), `revived {id, by, hp}`. Niedergeschlagene bleiben `alive`, zählen aber nicht als handlungsfähig (`aliveTeams`); Pose `down`/`downCrawl`.
 Der Host wählt in der Lobby über `settings.botCount` 0, 4, 8, 12 oder 16 Bots. `returnLobby` beendet die Zuschauerphase, sobald alle Menschen ausgeschieden sind. Bots verwenden die gleichen Zustandsmeldungen wie Spieler.
 Neue Nachrichten in **beiden** Dateien (`gamelogic.js` und `main.js` → `onNet`) ergänzen und hier eintragen.
 

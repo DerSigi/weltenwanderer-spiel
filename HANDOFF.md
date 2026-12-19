@@ -2,11 +2,6 @@
 
 ## In Arbeit
 _(Hier eintragen, bevor du anfängst: `- [Wer] Aufgabe – Dateien`. Danach wieder entfernen.)_
-- [Claude] #9 neue Orte – src/world/world.js, src/buildings/*
-- [Claude] #10 große Karte + #11 Team-Pings – src/main.js, src/net/gamelogic.js, index.template.html
-- [Claude] #12 Niederschlag/Wiederbeleben – src/net/gamelogic.js, src/net/bots.js, src/main.js, src/characters/player.js
-- [Claude] #13 HUD-Lesbarkeit – index.template.html
-- [Claude] #8 Grafik-Review, #2 LAN-Test – nur Prüfung/Tests
 
 ## Offene Aufgaben
 - Rüstung/Westen und Helme (Tarkov-artig), Trefferzonen pro Körperteil
@@ -15,6 +10,7 @@ _(Hier eintragen, bevor du anfängst: `- [Wer] Aufgabe – Dateien`. Danach wied
 - Echtes Mehrspieler-Match testen (bisher nur automatische Tests)
 
 ## Protokoll (neueste oben)
+- 2026-12-19 · Claude · Issues #2, #8–#13 (Subagenten, Basis 99c4e73): #9 vierzehn neue Orte (`src/world/world.js`, neu `src/buildings/landmarks.js`); #10 große Inselkarte M/Minikarte und #11 Team-Pings Q/Mittelklick, nur ans eigene Team (neu `src/game/map.js`, `tools/test-ping.mjs`); #12 Niederschlagen/Wiederbeleben in Teamrunden, E halten 5 s, Ausbluten 40 s, danach 25 HP (neu `src/net/revive.js`, `src/game/revive.js`, `tools/test-revive.mjs`, Bots beleben wieder); #13 HUD-Kontrast, CSS-Variablen `--hud-*` und `.hud-panel` (`index.template.html`); #8 Testmodus zeichnet nach Größenänderung/Kontextverlust neu, Sonne folgt Kamera; #2 automatischer LAN-Test mit zwei Clients `tools/test-lan-zwei.mjs` (15/15 Schritte ok). Geteilt geändert: `src/main.js`, `src/net/gamelogic.js`, `bots.js`, `player.js`, AGENTS/README. Offen: Test auf zwei echten Geräten, Safari-Gegenprobe Dorfansicht, Pointer-Lock/Mittelklick mit echter Maus, Server prüft Treffer/Aufheben nicht (Anti-Cheat), `tools/preview.mjs` relativer Pfad.
 - 2026-12-19 · ChatGPT · Waffenzoom über Brennweite, mitlaufende Mausgeschwindigkeit, freie Visierlinie und aktuelles Kamerabild beim Schießen. Geändert in src/game/aim.js, src/main.js, index.template.html, README, tools/test-zoom.mjs und HTML-Build. 120 Projektionsprüfungen, 20 simulierte Durchläufe und lokaler tsnet-Test bestanden. Visueller Browsertest und Windows-Praxistest offen.
 - 2026-12-17 · ChatGPT · Eigenständiges Tailscale-Spielgerät und Host-/Gast-Menü in Weltenwanderer integriert. Geändert in Spielrunde/, src/net/spielnetz.js, src/main.js, index.template.html, Startdateien, Tests, README und HTML-Build. Über tsnet zwei Browser bis ins Match mit acht Bots, F8, Austritt und Trennung lokal getestet. Internet-Test über zwei echte Konten und Windows-Praxistest offen.
 - 2026-12-17 · ChatGPT · Lobby und Spielstart, 0–16 Bots, steuerbarer Freifall, Öffnung ab 48 m, flüssigere Bewegung und Landetöne, sieben neue Orte, Detailtexturen und Sichtprüfung für Vegetation. Geändert in index.template.html, src/main.js, src/net, src/game, src/characters, src/world, README, AGENTS und beiden Builds. Browser, beide Tore, Flug, Bot-Runden (node tools/test-match.mjs) und Serverstart mit zwei Clients geprüft. Ton am Windows-PC noch vor Ort prüfen.
