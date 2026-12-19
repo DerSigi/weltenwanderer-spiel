@@ -15,6 +15,7 @@ import { hasStarter, setupSpielnetz } from './net/spielnetz.js';
 import { Blood } from './game/blood.js';
 import { BASE_FOV, AimView, canAim, weaponOffsets } from './game/aim.js';
 import { Sound } from './game/sound.js';
+import { createTeamMap } from './game/map.js';
 
 const params = new URLSearchParams(location.search);
 const SHOT = params.get('shot'); // Screenshot-/Testmodus
@@ -120,6 +121,8 @@ addEventListener('keydown', e => {
   if (started && e.code === 'Tab') e.preventDefault();
   const was = keys[e.code]; keys[e.code] = true;
   if (!started || !me.id || was || e.repeat || document.activeElement === $('pname')) return;
+  if (teamMap.isOpen() && (e.code === 'Escape' || e.code === 'KeyM')) { teamMap.close(); return; }
+  if (e.code === 'KeyM' && !(game.phase === 'lobby' && me.id === game.host)) { teamMap.open(); return; }
   if (e.code === 'Space') {
     e.preventDefault();
     if (me.air === 'bus') { jumpFromAirship(); return; }
@@ -159,7 +162,7 @@ addEventListener('blur', () => { for (const k in keys) keys[k] = false; fireHeld
 addEventListener('wheel', () => { if (started && me.alive) switchSlot(me.slot === 0 ? 1 : 0); });
 addEventListener('contextmenu', e => e.preventDefault());
 renderer.domElement.addEventListener('mousedown', e => {
-  if (!started) return;
+  if (!started || teamMap.isOpen()) return;
   sound.init();
   dragging = true;
   if (!isLocked() && !dragMode) {
@@ -678,6 +681,27 @@ function drawMini() {
   mctx.save(); mctx.translate(toM(me.pos.x), toM(me.pos.z)); mctx.rotate(-me.yaw);
   mctx.fillStyle = '#e8483b'; mctx.beginPath(); mctx.moveTo(0, -8); mctx.lineTo(5, 6); mctx.lineTo(-5, 6); mctx.fill(); mctx.restore();
 }
+
+// Große Inselkarte (src/game/map.js): gibt die Maus frei und stellt den Pointer-Lock danach wieder her
+let mapRelock = false;
+const teamMap = createTeamMap({
+  minimap: mini, pois: () => world.POIS,
+  view: () => {
+    const live = game.phase !== 'lobby', z = live && game.zone, b = live && game.bus ? busState() : null;
+    return {
+      phase: game.phase, me: { x: me.pos.x, z: me.pos.z, yaw: me.yaw },
+      mates: [...remotes.values()].filter(r => isMate(r) && r.alive && r.hasPos).map(r => ({ name: r.name, css: teamCss(r.team), x: r.cur.x, z: r.cur.z })),
+      zone: z ? zoneNow() : null, next: z && z.idx >= 0 ? { x: z.ncx, z: z.ncz, r: z.nr } : null,
+      bus: b && !b.done ? { from: game.bus.from, to: game.bus.to, x: b.x, z: b.z } : null,
+    };
+  },
+  onToggle: open => {
+    firing = fireHeld = adsHeld = dragging = false;
+    if (open) { mapRelock = isLocked() && !dragMode; if (isLocked()) document.exitPointerLock(); }
+    else if (mapRelock && started) { mapRelock = false; try { renderer.domElement.requestPointerLock()?.catch(() => {}); } catch (err) {} }
+    $('paused').style.display = !open && started && game.phase === 'match' && !isLocked() && !dragMode ? 'block' : 'none';
+  },
+});
 
 // ---------- Netzwerk ----------
 let net = null;
@@ -1232,6 +1256,7 @@ function update(dt, t) {
   if (top!==game.lastTop) { $('topbar').innerHTML=top; game.lastTop=top; }
   const poi=world.POIS.find(p=>Math.hypot(p.x-me.pos.x,p.z-me.pos.z)<48);
   $('poiName').textContent=poi?.name||'';
+  teamMap.update();
   if (net && me.id) sendState(dt);
 }
 function hudScoreboard() {
@@ -1266,7 +1291,7 @@ function start(e,networkFactory) {
 $('join').addEventListener('submit',start);
 document.addEventListener('pointerlockchange', () => {
   if (isLocked()) dragMode=false;
-  $('paused').style.display = started && game.phase==='match' && !isLocked() ? 'block' : 'none';
+  $('paused').style.display = started && game.phase==='match' && !isLocked() && !teamMap.isOpen() ? 'block' : 'none';
   fireHeld=firing=false;
   if (!isLocked()) adsHeld=false;
 });
@@ -1320,6 +1345,7 @@ if (SHOT) {
           if (params.get('setdead')) me.deathT = +params.get('setdead');
           updateCamera(1 / 30, 9); document.body.dataset.sim = blood.decals.filter(d => d.geometry.attributes.position.count > 100).map(d => { d.geometry.computeBoundingBox(); const b = d.geometry.boundingBox; return [d.position.x, b.min.x, b.max.x, b.min.y, b.max.y, d.visible, d.parent ? 1 : 0].map(v => +(+v).toFixed(2)).join(','); }).join(' / ');
         }
+        if (params.get('map')) teamMap.open();
         drawMini(); renderer.render(scene, camera); finishShot();
       }, 120);
     }, 60);

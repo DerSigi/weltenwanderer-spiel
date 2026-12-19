@@ -37,6 +37,7 @@ WASD laufen · Shift sprinten · Leertaste springen / klettern · C ducken (beim
 Linksklick schießen · Rechte Maustaste zum Zielen halten · R nachladen · E öffnen/aufheben · G wegwerfen · 1/2 Waffe wechseln
 H automatisch behandeln · 4 Verband · 5 Aderpresse · 6 Medkit
 F1 Hilfe · V Ego/3.-Person · Tab Spielerliste · F Erkundungsflug (nur Solo-Lobby)
+M oder Klick auf die Minikarte: große Inselkarte mit Orten, Zone, Team und Flugroute (schließen mit M oder Esc; in der Lobby wechselt der Host mit M den Modus)
 
 **Bewegung:** Bunny-Hop (beim Springen strafen und die Maus mitziehen), Slide-Hop, an Kanten hochziehen, Tempo hängt von Untergrund und Steigung ab.
 
