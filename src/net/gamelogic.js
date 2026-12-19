@@ -22,6 +22,8 @@ export class GameServer {
   now() { return Date.now(); }
   broadcast(msg, except = null) { msg.now = this.now(); const s = JSON.stringify(msg); for (const p of this.players.values()) if (!p.bot && p !== except) p.conn.send(s); }
   sendTo(p, msg) { msg.now = this.now(); p.conn.send(JSON.stringify(msg)); }
+  // Nur an menschliche Mitspieler im selben Team (inkl. Absender) – Gegner erfahren nichts.
+  sendTeam(p, msg) { msg.now = this.now(); const s = JSON.stringify(msg); for (const o of this.players.values()) if (!o.bot && o.inMatch && o.team === p.team) o.conn.send(s); }
   lobbySpot() { const a = Math.random() * Math.PI * 2, r = 3 + Math.random() * LOBBY.r; return { x: LOBBY.x + Math.cos(a) * r, z: LOBBY.z + Math.sin(a) * r }; }
   lobbyInfo() {
     return { t: 'lobby', botCount: this.botCount, teamSize: this.teamSize, host: this.host, phase: this.phase,
@@ -130,6 +132,14 @@ export class GameServer {
         this.broadcast({ t: 'hp', id: p.id, hp: p.hp, by: 0, dmg: 0, heal: true });
         this.broadcast({ t: 'bleed', id: p.id, light: p.bleed.light, heavy: p.bleed.heavy }); break;
       }
+      case 'ping': { // Team-Markierung: ein Ping pro Spieler, ersetzt den vorherigen
+        if (this.phase !== 'match' || !p.inMatch) break;
+        const x = +msg.x, y = +msg.y, z = +msg.z;
+        if (![x, y, z].every(Number.isFinite) || Math.abs(x) > 1200 || Math.abs(z) > 1200 || Math.abs(y) > 2000) break;
+        p.ping = { x: +x.toFixed(1), y: +y.toFixed(1), z: +z.toFixed(1) };
+        this.sendTeam(p, { t: 'ping', id: p.id, ...p.ping }); break;
+      }
+      case 'unping': if (p.ping) { p.ping = null; this.sendTeam(p, { t: 'unping', id: p.id }); } break;
       case 'chat': this.broadcast({ t: 'chat', id: p.id, text: String(msg.text).slice(0, 120) }); break;
     }
   }
@@ -171,7 +181,7 @@ export class GameServer {
     this.timers.length = 0;
     clearBots(this);
     this.phase = 'lobby'; this.items.clear(); this.opened.clear(); this.bus = null; this.zone = null;
-    for (const p of this.players.values()) { p.alive = true; p.hp = 100; p.state = null; p.kills = 0; p.inMatch = false; p.bleed = { light: false, heavy: false }; }
+    for (const p of this.players.values()) { p.alive = true; p.hp = 100; p.state = null; p.kills = 0; p.inMatch = false; p.ping = null; p.bleed = { light: false, heavy: false }; }
     for (const p of this.players.values()) this.sendTo(p, { t: 'phase', phase: 'lobby', spawn: this.lobbySpot() });
     this.broadcast(this.lobbyInfo());
   }
@@ -187,7 +197,7 @@ export class GameServer {
         p.team = 0; let t = 1; while (count(t) >= this.teamSize) t++; p.team = t;
       }
     }
-    list.forEach(p => { p.inMatch = true; p.alive = true; p.hp = 100; p.kills = 0; p.bleed = { light: false, heavy: false }; });
+    list.forEach(p => { p.inMatch = true; p.alive = true; p.hp = 100; p.kills = 0; p.ping = null; p.bleed = { light: false, heavy: false }; });
     for (const p of list) p.state = null;
     this.items.clear(); this.opened.clear();
     // Flugroute quer über die Insel
