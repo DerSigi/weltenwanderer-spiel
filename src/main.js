@@ -1323,7 +1323,17 @@ if (SHOT) {
         drawMini(); renderer.render(scene, camera); finishShot();
       }, 120);
     }, 60);
-  } else { updateCamera(1, 1.3); sky.position.copy(camera.position); drawMini(); renderer.render(scene, camera); finishShot(); }
+  } else {
+    updateCamera(1, 1.3); sky.position.copy(camera.position);
+    // Sonne wie im Spiel über den Blickpunkt legen, sonst fehlen Schatten und Seitenlicht.
+    sun.position.copy(camera.position).addScaledVector(sunDir, 500); sun.target.position.copy(camera.position);
+    drawMini(); renderer.render(scene, camera); finishShot();
+  }
+  // Der Testmodus zeichnet nur ein Bild. Größenänderung, Tabwechsel oder ein
+  // verlorener WebGL-Kontext (Safari) leeren die Leinwand, daher neu zeichnen.
+  const redraw = () => { if (!document.hidden) requestAnimationFrame(() => renderer.render(scene, camera)); };
+  addEventListener('resize', redraw); document.addEventListener('visibilitychange', redraw);
+  renderer.domElement.addEventListener('webglcontextrestored', redraw);
 } else {
   renderer.setAnimationLoop(() => {
     clock.update();
