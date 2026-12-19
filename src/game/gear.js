@@ -1,50 +1,91 @@
-// Ausrüstung (passiv, je ein Platz für Füße und Rücken) und Spezialitems (Taste X, mit Ladungen).
+// Gadgets: Ausrüstung (passiv, je ein Platz für Füße und Rücken) und Spezialitems (Taste X, mit Ladungen).
+// Jedes Gadget gibt es in mehreren Seltenheitsstufen; höhere Stufen wirken stärker.
 // Eigene Namen und eigenes Design. Wird vom Server (gamelogic.js) und vom Client (main.js) genutzt.
 import * as THREE from 'three';
 import { toon, palette, mesh } from '../world/materials.js';
 import { makeRng } from '../world/noise.js';
 import { RARITIES } from './weapons.js';
 import * as M from '../items/gear-models.js';
+import * as M2 from '../items/gear-models-2.js';
 
-// slot: 'feet' | 'back' | 'special'. n = Ladungen beim Fund (Pulsorter: Akku in Sekunden).
+export const RANKS = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
+const pick = (arr) => (r) => arr[RANKS.indexOf(r)];
+
+// slot: 'feet' | 'back' | 'special'. tier(r): Werte je Seltenheit. n = Ladungen beim Fund (Pulsorter: Akku in Sekunden).
+// rarity = höchste Stufe (Farbe im Kill-Feed).
 export const GEAR = {
-  federstiefel: { name: 'Federstiefel',   slot: 'feet',    rarity: 'epic',      build: 'buildFederstiefel', desc: 'Doppelsprung in der Luft' },
-  windsohlen:   { name: 'Windsohlen',     slot: 'feet',    rarity: 'rare',      build: 'buildWindsohlen',   desc: '+15 % Laufgeschwindigkeit' },
-  lastenkraxe:  { name: 'Lastenkraxe',    slot: 'back',    rarity: 'uncommon',  build: 'buildLastenkraxe',  desc: '+50 % Platz für Munition und Heilmittel' },
-  sanitasche:   { name: 'Sanitasche',     slot: 'back',    rarity: 'rare',      build: 'buildSanitasche',   desc: 'Heilen geht 40 % schneller' },
-  pulsorter:    { name: 'Pulsorter',      slot: 'special', rarity: 'rare',      build: 'buildPulsorter',    n: 40, desc: 'Herzschlag-Radar: zeigt Gegner bis 45 m (Akku 40 s, X an/aus)' },
-  spaeher:      { name: 'Späherdrohne',   slot: 'special', rarity: 'epic',      build: 'buildSpaeherdrohne', n: 1, desc: 'Zeigt dem Team 20 s lang alle Gegner im Umkreis von 160 m' },
-  glutregen:    { name: 'Glutregen-Funk', slot: 'special', rarity: 'legendary', build: 'buildGlutregenFunk', n: 1, desc: 'Luftschlag auf den anvisierten Punkt (bis 250 m)' },
+  federstiefel: { name: 'Federstiefel', slot: 'feet', build: 'buildFederstiefel', rarities: ['uncommon', 'rare', 'epic', 'legendary'],
+    tier: (r) => ({ v: pick([0, 8.5, 9.5, 10.5, 12])(r), jumps: pick([0, 1, 1, 2, 2])(r), push: pick([0, 1.5, 2.5, 3.5, 5])(r) }),
+    desc: (t) => `${t.jumps === 2 ? 'Zwei Zusatzsprünge' : 'Doppelsprung'} in der Luft mit Schub nach vorn` },
+  windsohlen: { name: 'Windsohlen', slot: 'feet', build: 'buildWindsohlen', rarities: RANKS,
+    tier: (r) => ({ speed: pick([1.08, 1.12, 1.16, 1.2, 1.25])(r) }),
+    desc: (t) => `+${Math.round((t.speed - 1) * 100)} % Laufgeschwindigkeit` },
+  lastenkraxe: { name: 'Lastenkraxe', slot: 'back', build: 'buildLastenkraxe', rarities: ['common', 'uncommon', 'rare', 'epic'],
+    tier: (r) => ({ cap: pick([1.25, 1.5, 1.75, 2, 2])(r) }),
+    desc: (t) => `+${Math.round((t.cap - 1) * 100)} % Platz für Munition und Heilmittel` },
+  sanitasche: { name: 'Sanitasche', slot: 'back', build: 'buildSanitasche', rarities: ['uncommon', 'rare', 'epic', 'legendary'],
+    tier: (r) => ({ heal: pick([1, 0.8, 0.65, 0.5, 0.35])(r) }),
+    desc: (t) => `Heilen geht ${Math.round((1 - t.heal) * 100)} % schneller` },
+  pulsorter: { name: 'Pulsorter', slot: 'special', build: 'buildPulsorter', rarities: ['rare', 'epic', 'legendary'],
+    tier: (r) => ({ range: pick([0, 0, 35, 50, 70])(r), n: pick([0, 0, 30, 45, 60])(r) }),
+    desc: (t) => `Herzschlag-Radar bis ${t.range} m, Akku ${t.n} s (X an/aus)` },
+  spaeher: { name: 'Späherdrohne', slot: 'special', build: 'buildSpaeherdrohne', rarities: ['rare', 'epic', 'legendary'],
+    tier: (r) => ({ range: pick([0, 0, 120, 170, 260])(r), time: pick([0, 0, 12000, 18000, 25000])(r), n: 1 }),
+    desc: (t) => `Dein Team sieht ${t.time / 1000} s lang alle Gegner im Umkreis von ${t.range} m` },
+  glutregen: { name: 'Glutregen-Funk', slot: 'special', build: 'buildGlutregenFunk', rarities: ['epic', 'legendary'],
+    tier: (r) => ({ shells: pick([0, 0, 0, 5, 8])(r), n: 1 }),
+    desc: (t) => `Luftschlag mit ${t.shells} Einschlägen auf den anvisierten Punkt (bis 250 m)` },
+  wurfanker: { name: 'Wurfanker', slot: 'special', build: 'buildWurfanker', rarities: ['uncommon', 'rare', 'epic', 'legendary'],
+    tier: (r) => ({ range: pick([0, 30, 35, 42, 50])(r), n: pick([0, 2, 3, 4, 6])(r) }),
+    desc: (t) => `Zieht dich zum anvisierten Punkt (bis ${t.range} m)` },
+  rauchtopf: { name: 'Rauchtopf', slot: 'special', build: 'buildRauchtopf', rarities: ['common', 'uncommon', 'rare', 'epic'],
+    tier: (r) => ({ radius: pick([5, 6, 7, 8.5, 8.5])(r), n: pick([1, 2, 3, 4, 4])(r) }),
+    desc: (t) => `Dichte Rauchwolke (${t.radius} m) am anvisierten Punkt` },
+  sprungplatte: { name: 'Sprungplatte', slot: 'special', build: 'buildSprungplatte', rarities: ['uncommon', 'rare', 'epic', 'legendary'],
+    tier: (r) => ({ v: pick([0, 16, 19, 22, 26])(r), n: pick([0, 1, 2, 2, 3])(r) }),
+    desc: () => 'Stellt eine Platte auf, die jeden hochschleudert' },
+  heilquelle: { name: 'Heilquelle', slot: 'special', build: 'buildHeilquelle', rarities: ['rare', 'epic', 'legendary'],
+    tier: (r) => ({ hps: pick([0, 0, 3, 4, 6])(r), n: 1 }),
+    desc: (t) => `Heilt dein Team in 6 m Umkreis 12 s lang um ${t.hps} LP pro Sekunde` },
+  tarnumhang: { name: 'Tarnumhang', slot: 'special', build: 'buildTarnumhang', rarities: ['rare', 'epic', 'legendary'],
+    tier: (r) => ({ time: pick([0, 0, 6, 9, 12])(r), n: 1 }),
+    desc: (t) => `Macht dich ${t.time} s lang für Gegner unsichtbar (außer ganz nah)` },
 };
+for (const g of Object.values(GEAR)) g.rarity = g.rarities[g.rarities.length - 1];
 export const GEAR_IDS = Object.keys(GEAR);
 export const SLOT_NAMES = { feet: 'Füße', back: 'Rücken', special: 'Spezial' };
 
-// Spielwerte an einer Stelle
+/** Stufe eines Gegenstands (fehlende/ungültige Seltenheit → niedrigste erlaubte). */
+export function gearRarity(it) { const d = GEAR[it.g]; return d && d.rarities.includes(it.r) ? it.r : d ? d.rarities[0] : 'common'; }
+export function gearTier(it) { return GEAR[it.g].tier(gearRarity(it)); }
+
+// Feste Werte
 export const GEAR_FX = {
-  sprintMult: 1.15,        // Windsohlen
-  doubleJumpV: 6.2,        // Federstiefel: Sprunggeschwindigkeit des zweiten Sprungs
-  capMult: 1.5,            // Lastenkraxe
-  healMult: 0.6,           // Sanitasche: Heilzeit-Faktor
-  pulseRange: 45,          // Pulsorter
-  droneRange: 160, droneTime: 20000,
-  strikeRange: 250, strikeDelay: 3500, strikeShells: 7, strikeSpread: 9, strikeGap: 260, strikeRadius: 7, strikeDmg: 110,
+  strikeRange: 250, strikeDelay: 3500, strikeSpread: 9, strikeGap: 260, strikeRadius: 7, strikeDmg: 110,
+  smokeTime: 18000, throwRange: 35,
+  padTime: 90000, padRadius: 1.0,
+  springTime: 12000, springRadius: 6,
+  cloakSeen: 5, // so nah sieht man Getarnte trotzdem
 };
 
-/** Zufälliges Ausrüstungsteil, gewichtet nach Seltenheit (wie bei Waffen). */
-export function randomGearId(rng = Math.random) {
-  const w = (id) => RARITIES[GEAR[id].rarity].weight;
-  let r = rng() * GEAR_IDS.reduce((s, id) => s + w(id), 0);
-  for (const id of GEAR_IDS) { r -= w(id); if (r <= 0) return id; }
-  return GEAR_IDS[0];
+/** Zufälliges Gadget samt Seltenheit, gewichtet nach Seltenheit. */
+export function randomGear(rng = Math.random) {
+  const pairs = []; for (const id of GEAR_IDS) for (const r of GEAR[id].rarities) pairs.push([id, r, RARITIES[r].weight]);
+  let x = rng() * pairs.reduce((s, p) => s + p[2], 0);
+  for (const [id, r, w] of pairs) { x -= w; if (x <= 0) return gearItem(id, r); }
+  return gearItem(GEAR_IDS[0], GEAR[GEAR_IDS[0]].rarities[0]);
 }
-/** Bodengegenstand für ein Teil (Spezialitems mit voller Ladung). */
-export function gearItem(id, n) { return { k: 'g', g: id, n: n != null ? n : (GEAR[id].n || 1) }; }
+/** Bodengegenstand (Spezialitems mit voller Ladung). */
+export function gearItem(id, r, n) {
+  const it = { k: 'g', g: id, r: GEAR[id].rarities.includes(r) ? r : GEAR[id].rarities[0] };
+  it.n = n != null ? n : (gearTier(it).n || 1); return it;
+}
 
 const cache = new Map();
-/** 3D-Modell eines Ausrüstungsteils (Klon). */
-export function gearModel(id) {
-  const def = GEAR[id];
-  if (!cache.has(id)) cache.set(id, M[def.build]({ THREE, toon, palette, mesh, rng: makeRng(11), rarityColor: RARITIES[def.rarity].color }));
-  const src = cache.get(id); const g = src.clone(true); g.userData = { ...src.userData };
+/** 3D-Modell eines Gadgets in seiner Seltenheitsfarbe (Klon). */
+export function gearModel(id, r) {
+  const def = GEAR[id]; const rar = def.rarities.includes(r) ? r : def.rarities[0]; const key = id + ':' + rar;
+  if (!cache.has(key)) cache.set(key, (M[def.build] || M2[def.build])({ THREE, toon, palette, mesh, rng: makeRng(11), rarityColor: RARITIES[rar].color }));
+  const src = cache.get(key); const g = src.clone(true); g.userData = { ...src.userData };
   return g;
 }

@@ -15,8 +15,9 @@ import { hasStarter, setupSpielnetz } from './net/spielnetz.js';
 import { Blood } from './game/blood.js';
 import { BASE_FOV, AimView, canAim, weaponOffsets } from './game/aim.js';
 import { Sound } from './game/sound.js';
-import { GEAR, gearModel } from './game/gear.js';
+import { GEAR, gearModel, gearRarity, gearItem } from './game/gear.js';
 import { GearClient } from './game/gearClient.js';
+import { lootSpots } from './world/lootSpots.js';
 import { createTeamMap } from './game/map.js';
 import { findDownedMate, updateReviveHud } from './game/revive.js';
 import { DOWN_TIME, REVIVE_TIME as REVIVE_MS } from './net/revive.js';
@@ -286,13 +287,15 @@ const containers = []; // { cid, kind, group, lid, x, y, z, opened }
 function placeContainers() {
   const rng = makeRng(4242); const chestProto = C.buildChest(ctx0(1)), crateProto = C.buildAmmoCrate(ctx0(2));
   const free = (x, z) => {
-    const y = heightAt(x, z); if (y < 1.5) return null;
-    const g = terrainGrad(x, z); if (Math.hypot(g[0], g[1]) > 0.45) return null;
-    const p = new THREE.Vector3(x, y, z); const r = col.capsule(p, 1.0, 0.7);
+    let y = heightAt(x, z); if (y < 1.5) return null;
+    const f = col.floorBelow(x, y + 3, z, 3.5); if (f != null && f > y && f - y < 1.2) y = f; // Holzboden in Gebäuden
+    const g = terrainGrad(x, z); if (y === heightAt(x, z) && Math.hypot(g[0], g[1]) > 0.45) return null;
+    const p = new THREE.Vector3(x, y + 0.02, z); const r = col.capsule(p, 1.0, 0.7);
     if (Math.abs(r.dx) + Math.abs(r.dz) + Math.abs(r.dy) > 1e-3) return null;
     return y;
   };
   const put = (kind, x, z, rot) => {
+    if (containers.some(c => Math.hypot(c.x - x, c.z - z) < 1.8)) return false;
     const y = free(x, z); if (y == null) return false;
     const g = (kind === 'chest' ? chestProto : crateProto).clone(true); g.position.set(x, y, z); g.rotation.y = rot;
     const lid = g.getObjectByName(kind === 'chest' ? chestProto.userData.lid.name : crateProto.userData.lid.name) || findLid(g, kind === 'chest' ? chestProto : crateProto);
@@ -300,24 +303,8 @@ function placeContainers() {
     scene.add(g); containers.push({ cid: (kind === 'chest' ? 'c' : 'a') + containers.filter(c => c.kind === kind).length, kind, group: g, lid, x, y, z, opened: false });
     return true;
   };
-  // neben jedem Gebäude
-  for (const b of world.placed) {
-    const fp = b.userData.footprint || 0; if (fp < 2) continue;
-    const n = fp > 7 ? 2 : 1; let placedN = 0;
-    for (let tries = 0; tries < 30 && placedN < n; tries++) {
-      const a = rng() * Math.PI * 2, r = fp * 0.75 + 1 + rng() * 3;
-      if (put('chest', b.position.x + Math.cos(a) * r, b.position.z + Math.sin(a) * r, rng() * 6.28)) placedN++;
-    }
-    if (rng() < 0.7) for (let tries = 0; tries < 20; tries++) { const a = rng() * 6.28, r = fp + 2 + rng() * 6; if (put('crate', b.position.x + Math.cos(a) * r, b.position.z + Math.sin(a) * r, rng() * 6.28)) break; }
-  }
-  // verstreut auf der Insel
-  let chestN = 0, crateN = 0;
-  for (let i = 0; i < 4000 && (chestN < 40 || crateN < 70); i++) {
-    const x = (rng() - 0.5) * 1150, z = (rng() - 0.5) * 1150, h = heightAt(x, z);
-    if (h < 2 || h > 110) continue;
-    if (chestN < 40 && rng() < 0.4) { if (put('chest', x, z, rng() * 6.28)) chestN++; }
-    else if (crateN < 70) { if (put('crate', x, z, rng() * 6.28)) crateN++; }
-  }
+  // feste, sinnvolle Plätze (siehe world/lootSpots.js)
+  for (const spot of lootSpots(world, { roadDist, heightAt })) for (const c of spot.cands) if (put(spot.kind, c.x, c.z, c.rot)) break;
 }
 function findLid(g, proto) { let idx = 0, found = null; proto.traverse(o => { if (o === proto.userData.lid) found = idx; idx++; }); idx = 0; let res = null; g.traverse(o => { if (idx === found) res = o; idx++; }); return res; }
 function setOpened(cid) { const c = containers.find(c => c.cid === cid); if (c && !c.opened) { c.opened = true; c.openT = 0; } }
@@ -367,10 +354,10 @@ function addItem(item) {
     beam.scale.y = { common: 2.5, uncommon: 3.5, rare: 5, epic: 7, legendary: 10 }[def.rarity]; g.add(beam);
     const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: rar.color, transparent: true, opacity: 0.8, side: THREE.DoubleSide })); ring.position.y = 0.05; g.add(ring);
   } else if (item.k === 'g') {
-    const def = GEAR[item.g]; if (!def) return; const rar = RARITIES[def.rarity];
-    model = gearModel(item.g); model.scale.setScalar(1.4); model.position.y = 0.3;
+    const def = GEAR[item.g]; if (!def) return; const rk = gearRarity(item), rar = RARITIES[rk];
+    model = gearModel(item.g, rk); model.scale.setScalar(1.4); model.position.y = 0.3;
     const beam = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({ color: rar.color, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
-    beam.scale.y = { common: 2.5, uncommon: 3.5, rare: 5, epic: 7, legendary: 10 }[def.rarity]; g.add(beam);
+    beam.scale.y = { common: 2.5, uncommon: 3.5, rare: 5, epic: 7, legendary: 10 }[rk]; g.add(beam);
     const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: rar.color, transparent: true, opacity: 0.8, side: THREE.DoubleSide })); ring.position.y = 0.05; g.add(ring);
   } else if (item.k === 'm') {
     if (!MEDS[item.m]) return; model = medModel(item.m); model.position.y = 0.05;
@@ -780,7 +767,7 @@ function onNet(m) {
     }
     case 'phase': {
       teamMap.clearPings();
-      if (m.phase === 'bus' || m.phase === 'lobby') { $('spectating').textContent=''; blood.clear(); me.collapse = null; me.deathT = -1; me.wantSpectate = false; me.down = null; me.helping = null; for (const r of remotes.values()) { r.collapse = null; r.bleed = null; r.down = null; } }
+      if (m.phase === 'bus' || m.phase === 'lobby') { gear.clearDeployables(); $('spectating').textContent=''; blood.clear(); me.collapse = null; me.deathT = -1; me.wantSpectate = false; me.down = null; me.helping = null; for (const r of remotes.values()) { r.collapse = null; r.bleed = null; r.down = null; } }
       if (m.phase === 'bus') {
         $('paused').style.display='none'; $('help').style.display='none';
         me.jumpBuf=-1; me.mantle=null; me.swimming=false; me.sprint=false; me.vel.set(0,0,0);
@@ -1349,7 +1336,7 @@ function hudScoreboard() {
 }
 
 // ---------- Ausrüstung & Spezialitems ----------
-const gear = new GearClient({ scene, camera, me, remotes, isMate, toast, sound, col, esc, $, get net() { return net; }, damageDummy: (r, dmg) => onHitRemote(r, dmg, false, 'glutregen') });
+const gear = new GearClient({ scene, camera, me, remotes, isMate, toast, sound, col, heightAt, esc, $, get net() { return net; }, damageDummy: (r, dmg) => onHitRemote(r, dmg, false, 'glutregen') });
 
 // ---------- Start ----------
 placeContainers();
@@ -1411,7 +1398,7 @@ if (SHOT) {
           ['9mm', '12g', '556', '762', '44', '300', 'cell'].forEach((a, i) => addItem({ id: 9100 + i, k: 'a', a, n: AMMO[a].stack, x: x - 3 + i, z: z - 3.5 }));
           addItem({ id: 9200, k: 'w', w: 'falkenauge', x: x + 2, z: z - 5 });
           const gt = params.get('gear'); // Test: &gear=federstiefel,pulsorter legt Ausrüstung an und alle Teile auf den Boden
-          if (gt) { window.__gear = gear; window.__step = (n, t0) => { for (let i = 0; i < n; i++) update(1 / 30, t0 + i / 30); drawMini(); renderer.render(scene, camera); }; gt.split(',').forEach(g => GEAR[g] && gear.give({ k: 'g', g })); Object.keys(GEAR).forEach((g, i) => addItem({ id: 9300 + i, k: 'g', g, x: x - 3 + i, z: z - 6 })); }
+          if (gt) { window.__gear = gear; window.__cont = containers; window.__pois = world.POIS; window.__step = (n, t0) => { for (let i = 0; i < n; i++) update(1 / 30, t0 + i / 30); drawMini(); renderer.render(scene, camera); }; gt.split(',').forEach(g => { const [id, r] = g.split(':'); if (GEAR[id]) gear.give(gearItem(id, r || 'legendary')); }); Object.keys(GEAR).forEach((g, i) => addItem({ id: 9300 + i, ...gearItem(g, GEAR[g].rarity), x: x - 5.5 + i, z: z - 6 })); }
         }
         adsHeld = params.has('ads');
         for (let i = 0; i < (adsHeld ? 10 : 4); i++) update(0.05, 1 + i * 0.05);
