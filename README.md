@@ -34,11 +34,13 @@ Mit dem eingebauten Starter kann ein eigenes temporäres Spielgerät parallel zu
 
 ## Steuerung
 WASD laufen · Shift sprinten · Leertaste springen / klettern · C ducken (beim Sprinten: rutschen) · Y/Z hinlegen
-Linksklick schießen · Rechtsklick zielen · R nachladen · E öffnen/aufheben · G wegwerfen · 1/2 Waffe wechseln
+Linksklick schießen · Rechte Maustaste zum Zielen halten · R nachladen · E öffnen/aufheben · G wegwerfen · 1/2 Waffe wechseln
 H automatisch behandeln · 4 Verband · 5 Aderpresse · 6 Medkit
 F1 Hilfe · V Ego/3.-Person · Tab Spielerliste · F Erkundungsflug (nur Solo-Lobby)
 
 **Bewegung:** Bunny-Hop (beim Springen strafen und die Maus mitziehen), Slide-Hop, an Kanten hochziehen, Tempo hängt von Untergrund und Steigung ab.
+
+Beim Zielen wird die Vergrößerung eingeblendet. Je nach Waffe reicht sie von 1,2× bis 5×. Die Maus reagiert passend zum aktuellen Bildausschnitt. Zielen unterbricht einen Sprint. Nach dem Nachladen kehrt das Visier zurück, solange du die rechte Maustaste hältst.
 
 ## Verletzungen und Tod
 - Treffer können **leichte** oder **starke Blutungen** auslösen. Leichte kosten 1 HP pro Sekunde, starke 3 HP.

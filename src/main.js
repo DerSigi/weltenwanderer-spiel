@@ -13,6 +13,7 @@ import * as C from './items/containers.js';
 import { createLocalConnection, createWsConnection, LOBBY, TEAM_COLORS, MEDS } from './net/gamelogic.js';
 import { hasStarter, setupSpielnetz } from './net/spielnetz.js';
 import { Blood } from './game/blood.js';
+import { BASE_FOV, AimView, canAim, weaponOffsets } from './game/aim.js';
 import { Sound } from './game/sound.js';
 
 const params = new URLSearchParams(location.search);
@@ -34,7 +35,7 @@ document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 const HORIZON = new THREE.Color(0xa9bccb);
 scene.fog = new THREE.FogExp2(HORIZON, 0.0006);
-const BASE_FOV = 72;
+const aimView = new AimView();
 const camera = new THREE.PerspectiveCamera(BASE_FOV, innerWidth / innerHeight, 0.05, 6000);
 scene.add(camera);
 const sunDir = new THREE.Vector3(0.55, 0.5, 0.35).normalize();
@@ -161,7 +162,10 @@ renderer.domElement.addEventListener('mousedown', e => {
   if (!started) return;
   sound.init();
   dragging = true;
-  if (!isLocked() && !dragMode) { lock(); return; }
+  if (!isLocked() && !dragMode) {
+    lock();
+    if (e.button !== 2) return;
+  }
   if (!me.alive) { if (e.button === 0) cycleSpectate(1); return; }
   if (e.button === 0) { fireHeld = true; firing = true; }
   if (e.button === 2) adsHeld = true;
@@ -169,7 +173,7 @@ renderer.domElement.addEventListener('mousedown', e => {
 addEventListener('mouseup', e => { dragging = false; if (e.button === 0) fireHeld = false; if (e.button === 2) adsHeld = false; });
 addEventListener('mousemove', e => {
   if (!started || $('vpn').open || (!isLocked() && !dragging)) return;
-  const sens = 0.0022 / currentZoom();
+  const sens = 0.0022 / Math.max(1, aimView.factor);
   me.yaw -= e.movementX * sens; me.pitch = Math.max(-1.5, Math.min(1.45, me.pitch - e.movementY * sens));
 });
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
@@ -193,7 +197,6 @@ function startSlide() {
 
 // ---------- Inventar ----------
 function currentWeapon() { const it = me.inv[me.slot]; return it ? { ...it, def: WEAPONS[it.w] } : null; }
-function currentZoom() { const w = currentWeapon(); return me.ads && w ? w.def.zoom : 1; }
 function switchSlot(i) { if (me.slot === i) return; me.slot = i; me.reloadT = 0; me.burst = 0; refreshHeldModels(); hudInventory(); }
 function startReload() {
   const w = currentWeapon(); if (!w || me.reloadT > 0 || w.ammo >= w.def.mag) return;
@@ -259,7 +262,10 @@ function refreshHeldModels() {
   if (tpWeapon && tpWeapon.parent) tpWeapon.parent.remove(tpWeapon); tpWeapon = null;
   const it = me.inv[me.slot]; if (!it) return;
   vmWeapon = weaponModel(it.w); vmWeapon.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
-  vmWeapon.position.set(0.24, -0.45, -0.5); viewmodel.add(vmWeapon);
+  vmOffsets = weaponOffsets(vmWeapon, WEAPONS[it.w].zoom);
+  vmWeapon.position.copy(vmOffsets.hip);
+  vmKick = 0;
+  viewmodel.add(vmWeapon);
   if (myModel) { tpWeapon = weaponModel(it.w); myModel.userData.parts.handR.add(tpWeapon); }
 }
 
@@ -512,10 +518,10 @@ function updateEffects(dt) {
 // ---------- Schießen ----------
 const sound = new Sound();
 const tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3(), rayDir = new THREE.Vector3();
-function activeWeaponObj() { return thirdPerson && !me.ads ? tpWeapon : vmWeapon; }
+function activeWeaponObj() { return myModel?.visible ? tpWeapon : vmWeapon; }
 function muzzleWorld(out) {
   const obj = activeWeaponObj();
-  if (obj && obj.parent) { obj.updateMatrixWorld(true); return out.fromArray(obj.userData.muzzle || [0, 0, -0.5]).applyMatrix4(obj.matrixWorld); }
+  if (obj && obj.parent) { obj.updateWorldMatrix(true, false); return out.fromArray(obj.userData.muzzle || [0, 0, -0.5]).applyMatrix4(obj.matrixWorld); }
   return out.copy(camera.position);
 }
 function hitRemote(origin, dir, maxDist) {
@@ -1051,7 +1057,7 @@ function updateMovement(dt) {
 
 // ---------- Kamera ----------
 let vmKick = 0, camDist = 3.2;
-const vmHip = new THREE.Vector3(0.24, -0.25, -0.5), vmAds = new THREE.Vector3(), vmTarget = new THREE.Vector3();
+let vmOffsets;
 function orbitCamera(target, dist, dt, side = 0.6) {
   camera.rotation.set(me.pitch, me.yaw, 0, 'YXZ');
   const back = new THREE.Vector3(0, 0, 1).applyEuler(camera.rotation), sv = new THREE.Vector3(1, 0, 0).applyEuler(camera.rotation);
@@ -1061,10 +1067,10 @@ function orbitCamera(target, dist, dt, side = 0.6) {
   camera.position.copy(pivot).addScaledVector(back, camDist);
 }
 function updateCamera(dt, t) {
-  const zoom = currentZoom();
-  const sprintFov = me.sprint || Math.hypot(me.vel.x, me.vel.z) > 8 ? 6 : 0;
-  camera.fov += ((BASE_FOV + sprintFov) / zoom - camera.fov) * Math.min(1, 10 * dt); camera.updateProjectionMatrix();
-  const scoped = me.ads && currentWeapon()?.def.scope;
+  const def = currentWeapon()?.def;
+  camera.fov = aimView.update(dt, me, def);
+  camera.updateProjectionMatrix();
+  const { scoped, blend } = aimView;
   let tp = thirdPerson && !scoped && !me.fly;
   if (!me.alive && me.deathT >= 0 && me.deathT < 3.2 && me.collapse) {
     const k = Math.min(1, me.deathT / 3); orbitCamera(me.pos.clone().setY(me.pos.y + 1.2 - k * 0.7), 2.4 + k * 2.2, dt, 0); tp = true;
@@ -1074,27 +1080,30 @@ function updateCamera(dt, t) {
     const b = busState(); airship.position.set(b.x, b.y, b.z); orbitCamera(new THREE.Vector3(b.x, b.y + 8, b.z), 55, dt, 0); me.pos.set(b.x, b.y, b.z); tp = true;
   } else if (me.air) {
     orbitCamera(me.pos.clone().setY(me.pos.y + 1.4), me.air === 'glide' ? 6 : 5, dt, 0); tp = true;
-  } else if (tp) orbitCamera(me.pos.clone().setY(me.pos.y + me.eye), me.ads ? 1.4 : 3.2, dt, me.ads ? 0.45 : 0.6);
+  } else if (tp) orbitCamera(me.pos.clone().setY(me.pos.y + me.eye), 3.2 - 1.8 * blend, dt, 0.6 - 0.15 * blend);
   else { camera.position.copy(me.pos).setY(me.pos.y + (me.fly ? 1.7 : me.eye)); camera.rotation.set(me.pitch, me.yaw, 0, 'YXZ'); }
   viewmodel.visible = !tp && !!vmWeapon && me.alive && !scoped;
   if (myModel) myModel.visible = me.alive ? (tp && me.air !== 'bus') : !!me.collapse && me.inMatch !== false;
   if (vmWeapon) {
     const sway = me.moving ? Math.sin(t * (me.sprint ? 12 : 8)) * (me.sprint ? 0.02 : 0.008) : 0;
-    vmAds.set(0, -0.08 - (vmWeapon.userData.muzzle?.[1] || 0.08) + 0.04, -0.34);
-    vmTarget.copy(me.ads ? vmAds : vmHip); vmTarget.y += sway;
-    if (me.reloadT > 0) vmTarget.y -= 0.18;
-    vmWeapon.position.lerp(vmTarget, Math.min(1, 16 * dt)); vmWeapon.position.z += vmKick * 0.04;
-    vmWeapon.rotation.set(me.reloadT > 0 ? 0.6 : (me.sprint ? -0.3 : 0) + vmKick * 0.08, me.sprint ? 0.5 : 0, 0);
+    vmWeapon.position.lerpVectors(vmOffsets.hip, vmOffsets.aim, blend);
+    vmWeapon.position.y += sway * (1 - blend) - (me.reloadT > 0 ? .18 : 0);
+    vmWeapon.position.z += vmKick * .04;
+    const kick = vmKick * (.08 - .068 * blend);
+    vmWeapon.rotation.set(me.reloadT > 0 ? .6 : (me.sprint ? -.3 : 0) + kick, me.sprint ? .5 : 0, 0);
     vmKick = Math.max(0, vmKick - dt * 10);
   }
   $('scope').style.display = scoped && me.alive ? 'block' : 'none';
+  const label = me.ads && def ? String(def.zoom).replace('.', ',') + '×' : '';
+  if ($('magnification').textContent !== label) $('magnification').textContent = label;
 }
 
 // ---------- Hauptschleife ----------
 const clock = new THREE.Timer(); clock.connect(document); let clockT = 0;
 function update(dt, t) {
   clockT = t;
-  me.ads = adsHeld && !!currentWeapon() && me.alive && !me.sprint && !me.swimming && !me.air;
+  // Zielen unterbricht einen Sprint, auch bei weiter gedrückter Umschalttaste.
+  me.ads = canAim(me, adsHeld, currentWeapon()?.def);
   if (me.alive && me.id) {
     if (me.air === 'bus') { const b = busState(); if (b && b.k >= .83) jumpFromAirship(); }
     else if (me.air) {
@@ -1117,13 +1126,8 @@ function update(dt, t) {
   // Waffe
   const w = currentWeapon();
   if (me.reloadT > 0) { me.reloadT -= dt; if (me.reloadT <= 0) { me.reloadT = 0; finishReload(); } }
-  me.fireCd -= dt;
-  if (w && me.alive) {
-    const d = w.def;
-    if (me.burst > 0) { if (me.fireCd <= 0) { if (fire()) { me.burst--; me.fireCd = me.burst ? 0.07 : 1 / d.rps; } else me.burst = 0; } }
-    else if ((firing || (fireHeld && d.auto)) && me.fireCd <= 0) { if (d.burst) me.burst = d.burst; else if (fire()) me.fireCd = 1 / d.rps; firing = false; }
-  }
-  if (!fireHeld) firing = false;
+  me.ads = canAim(me, adsHeld, w?.def);
+  updateCamera(dt, t);
 
   // Modelle
   if (myModel) {
@@ -1132,6 +1136,15 @@ function update(dt, t) {
     if (me.collapse) updateCollapse(me, myModel.userData.parts, myModel, dt, me.bleedOut); else posePlayer(myModel.userData.parts, pose === 'glide' ? 'idle' : pose, ['walk','run','crouchWalk'].includes(pose) ? (me.stepPhase||0)/(pose==='run'?9.5:pose==='walk'?6:5) : t, me.pitch * 0.8);
     myGlider.visible = pose === 'glide';
   }
+  // Schussrichtung und Mündung aus dem aktuellen Bild übernehmen.
+  me.fireCd -= dt;
+  if (w && me.alive) {
+    const d = w.def;
+    if (me.burst > 0) { if (me.fireCd <= 0) { if (fire()) { me.burst--; me.fireCd = me.burst ? 0.07 : 1 / d.rps; } else me.burst = 0; } }
+    else if ((firing || (fireHeld && d.auto)) && me.fireCd <= 0) { if (d.burst) me.burst = d.burst; else if (fire()) me.fireCd = 1 / d.rps; firing = false; }
+  }
+  if (!fireHeld) firing = false;
+
   if (me.alive && (me.bleed.light || me.bleed.heavy)) bleedTrail(me, me.pos, dt);
   if (!me.alive && me.deathT >= 0) { me.deathT += dt; if (me.deathT > 3.2 && me.spectate == null && me.wantSpectate) { me.wantSpectate = false; cycleSpectate(1); } }
   updateMed(dt); blood.update(dt); updateBodyFx(dt, t);
@@ -1191,7 +1204,7 @@ function update(dt, t) {
   sun.position.copy(focusPos).addScaledVector(sunDir, 500); sun.target.position.copy(focusPos);
   for (const u of world.animated) u(t);
   world.clouds.children.forEach((c, i) => { c.position.x += dt * (3 + (i % 3)); if (c.position.x > 1300) c.position.x = -1300; });
-  updateCamera(dt, t); sky.position.copy(camera.position); sky.material.uniforms.time.value = t;
+  sky.position.copy(camera.position); sky.material.uniforms.time.value = t;
   updateEffects(dt); updateDamageNumbers(dt);
 
   // HUD
@@ -1199,7 +1212,7 @@ function update(dt, t) {
   const spd = Math.hypot(me.vel.x, me.vel.z);
   $('status').textContent = [stanceName, me.surface.name, me.moving && me.slopeF < 0.95 && me.grounded ? 'bergauf' : me.moving && me.slopeF > 1.05 && me.grounded ? 'bergab' : '', `${spd.toFixed(1)} m/s`].filter(Boolean).join(' · ');
   const cw = currentWeapon();
-  $('crosshair').style.display = me.alive && !me.air && !(me.ads && cw?.def.scope) ? 'block' : 'none';
+  $('crosshair').style.display = me.alive && !me.air && !aimView.scoped ? 'block' : 'none';
   $('crosshair').style.setProperty('--s', (cw ? 6 + Math.min(40, cw.def.spread * (me.ads ? 0.35 : 1) * (me.moving ? 1.6 : 1) * 5) : 6) + 'px');
   $('reload').style.display = me.reloadT > 0 ? 'block' : 'none';
   $('scoreboard').style.display = keys.Tab ? 'block' : 'none'; if (keys.Tab) hudScoreboard();
@@ -1254,7 +1267,8 @@ $('join').addEventListener('submit',start);
 document.addEventListener('pointerlockchange', () => {
   if (isLocked()) dragMode=false;
   $('paused').style.display = started && game.phase==='match' && !isLocked() ? 'block' : 'none';
-  fireHeld=adsHeld=firing=false;
+  fireHeld=firing=false;
+  if (!isLocked()) adsHeld=false;
 });
 
 function finishShot() {
@@ -1282,7 +1296,8 @@ if (SHOT) {
           ['9mm', '12g', '556', '762', '44', '300', 'cell'].forEach((a, i) => addItem({ id: 9100 + i, k: 'a', a, n: AMMO[a].stack, x: x - 3 + i, z: z - 3.5 }));
           addItem({ id: 9200, k: 'w', w: 'falkenauge', x: x + 2, z: z - 5 });
         }
-        for (let i = 0; i < 4; i++) update(0.05, 1 + i * 0.05);
+        adsHeld = params.has('ads');
+        for (let i = 0; i < (adsHeld ? 10 : 4); i++) update(0.05, 1 + i * 0.05);
         if (params.get('sim')) {
           const [ks, frames, yawT] = params.get('sim').split(':'); if (yawT) me.yaw = +yawT;
           const log = [];
