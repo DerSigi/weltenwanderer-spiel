@@ -3,6 +3,7 @@ import { able, tryKnock, hurtDowned, teamWipe, clearDown, startRevive, stopHelpi
 // Spiel-Logik des Servers (Battle Royale). Läuft im LAN-Server (Node) und im Solo-Modus im Browser.
 import { rawHeight, heightAt } from '../world/terrain.js';
 import { randomWeaponId, WEAPONS, AMMO, AMMO_IDS } from '../game/weapons.js';
+import { GEAR, GEAR_FX, randomGearId, gearItem } from '../game/gear.js';
 
 export const LOBBY = { x: 40, z: 418, r: 14 };
 const COLORS = [0x3f6fa8, 0xb5533c, 0x5f8f3e, 0xc9a55a, 0x8a4fb0, 0x2f9c9c, 0xd07a2a, 0x555a66, 0xc94a7a, 0x4a8fd6, 0x7a9a2a, 0xa83f3f];
@@ -83,8 +84,8 @@ export class GameServer {
       }
       case 'drop': {
         if (p.down) break;
-        const it = msg.k === 'w' ? { k: 'w', w: msg.w, mag: msg.mag | 0 } : msg.k === 'm' ? { k: 'm', m: msg.m, n: msg.n | 0 } : { k: 'a', a: msg.a, n: msg.n | 0 };
-        if ((it.k === 'w' && !WEAPONS[it.w]) || (it.k === 'a' && (!AMMO[it.a] || it.n <= 0)) || (it.k === 'm' && (!MEDS[it.m] || it.n <= 0))) break;
+        const it = msg.k === 'w' ? { k: 'w', w: msg.w, mag: msg.mag | 0 } : msg.k === 'g' ? { k: 'g', g: msg.g, n: Math.max(1, msg.n | 0) } : msg.k === 'm' ? { k: 'm', m: msg.m, n: msg.n | 0 } : { k: 'a', a: msg.a, n: msg.n | 0 };
+        if ((it.k === 'w' && !WEAPONS[it.w]) || (it.k === 'g' && !GEAR[it.g]) || (it.k === 'a' && (!AMMO[it.a] || it.n <= 0)) || (it.k === 'm' && (!MEDS[it.m] || it.n <= 0))) break;
         const item = this.addItem({ ...it, x: +msg.x, z: +msg.z, y: msg.y }); this.broadcast({ t: 'items', items: [item] }); break;
       }
       case 'open': {
@@ -96,10 +97,12 @@ export class GameServer {
           out.push({ k: 'w', w, mag: WEAPONS[w].mag }, { k: 'a', a, n: AMMO[a].stack }, { k: 'a', a, n: AMMO[a].stack });
           if (Math.random() < 0.6) out.push({ k: 'm', m: randomMed(), n: 1 });
           if (Math.random() < 0.35) { const a2 = AMMO_IDS[Math.floor(Math.random() * AMMO_IDS.length)]; out.push({ k: 'a', a: a2, n: AMMO[a2].stack }); }
+          if (Math.random() < 0.35) out.push(gearItem(randomGearId())); // Ausrüstung oder Spezialitem
         } else {
           const n = 2 + (Math.random() < 0.5 ? 1 : 0);
           for (let i = 0; i < n; i++) { const a = randomAmmo(); out.push({ k: 'a', a, n: AMMO[a].stack }); }
           if (Math.random() < 0.35) out.push({ k: 'm', m: 'bandage', n: 2 });
+          if (Math.random() < 0.08) out.push(gearItem(randomGearId()));
         }
         const items = out.map((it, i) => this.addItem({ ...it, ...this.ring(x, z, i, out.length, 1.0), y }));
         this.broadcast({ t: 'items', items }); break;
@@ -107,7 +110,7 @@ export class GameServer {
       case 'spawnLoot': {
         if (this.phase !== 'lobby' && (!conn.local || this.botCount)) break;
         const w = randomWeaponId(); const a = WEAPONS[w].ammo;
-        const items = [{ k: 'w', w, mag: WEAPONS[w].mag }, { k: 'a', a, n: AMMO[a].stack * 2 }, { k: 'm', m: randomMed(), n: 1 }].map((it, i) => this.addItem({ ...it, ...this.ring(+msg.x, +msg.z, i, 3, 0.9), y: msg.y }));
+        const items = [{ k: 'w', w, mag: WEAPONS[w].mag }, { k: 'a', a, n: AMMO[a].stack * 2 }, { k: 'm', m: randomMed(), n: 1 }, gearItem(randomGearId())].map((it, i) => this.addItem({ ...it, ...this.ring(+msg.x, +msg.z, i, 4, 0.9), y: msg.y }));
         this.broadcast({ t: 'items', items }); break;
       }
       case 'team': {
@@ -136,6 +139,7 @@ export class GameServer {
         this.broadcast({ t: 'hp', id: p.id, hp: p.hp, by: 0, dmg: 0, heal: true });
         this.broadcast({ t: 'bleed', id: p.id, light: p.bleed.light, heavy: p.bleed.heavy }); break;
       }
+      case 'special': this.special(p, msg); break;
       case 'ping': { // Team-Markierung: ein Ping pro Spieler, ersetzt den vorherigen
         if (this.phase !== 'match' || !p.inMatch) break;
         const x = +msg.x, y = +msg.y, z = +msg.z;
@@ -150,6 +154,34 @@ export class GameServer {
     }
   }
 
+  /** Spezialitems: Späherdrohne (Team sieht Gegner) und Glutregen-Luftschlag. */
+  special(p, msg) {
+    if (!p.alive || p.down) return;
+    if (msg.s === 'spaeher') {
+      this.broadcast({ t: 'uav', by: p.id, team: p.team, x: +msg.x || 0, z: +msg.z || 0, r: GEAR_FX.droneRange, until: this.now() + GEAR_FX.droneTime });
+    } else if (msg.s === 'glutregen') {
+      const x = +msg.x || 0, y = +msg.y || 0, z = +msg.z || 0, F = GEAR_FX;
+      const t0 = this.now() + F.strikeDelay, a = Math.random() * Math.PI, pts = [];
+      for (let i = 0; i < F.strikeShells; i++) { // Einschläge entlang einer Linie über dem Ziel
+        const k = (i / (F.strikeShells - 1) - 0.5) * 2 * F.strikeSpread, j = (Math.random() - 0.5) * 3;
+        const px = x + Math.cos(a) * k - Math.sin(a) * j, pz = z + Math.sin(a) * k + Math.cos(a) * j;
+        const h = Math.max(rawHeight(px, pz), y - 3);
+        pts.push([+px.toFixed(1), +(Math.abs(h - y) < 4 ? y : h).toFixed(1), +pz.toFixed(1), t0 + i * F.strikeGap]);
+      }
+      this.broadcast({ t: 'strike', by: p.id, x, y, z, pts });
+      for (const pt of pts) this.timers.push({ at: pt[3], fn: () => this.strikeHit(p, pt) });
+    }
+  }
+  strikeHit(by, pt) {
+    if (this.phase !== 'match') return;
+    const R = GEAR_FX.strikeRadius;
+    for (const v of this.players.values()) {
+      if (!v.alive || !v.inMatch || !v.state || !v.state.p || v.state.po === 'bus') continue;
+      if (v.team === by.team) continue; // kein Teamschaden, auch nicht für den Rufer
+      const d = Math.hypot(v.state.p[0] - pt[0], (v.state.p[1] + 0.9) - pt[1], v.state.p[2] - pt[2]); if (d >= R) continue;
+      this.damage(v, Math.round(GEAR_FX.strikeDmg * (1 - d / R * 0.7)), by, 'glutregen', false);
+    }
+  }
   damage(v, dmg, by, w, head) {
     if (v.down) { hurtDowned(this, v, dmg, by, w); return; }
     if (v.helping && by && by !== v && !v.bleedTick) stopHelping(this, v); // eigener Treffer bricht die Hilfe ab
@@ -167,6 +199,7 @@ export class GameServer {
       (st.inv || []).forEach(it => { if (it && WEAPONS[it.w]) out.push({ k: 'w', w: it.w, mag: it.m | 0 }); });
       Object.entries(st.am || {}).forEach(([a, n]) => { if (AMMO[a] && n > 0) out.push({ k: 'a', a, n: n | 0 }); });
       Object.entries(st.md || {}).forEach(([m, n]) => { if (MEDS[m] && n > 0) out.push({ k: 'm', m, n: n | 0 }); });
+      (st.gr || []).forEach(it => { if (it && GEAR[it.g] && it.n > 0) out.push({ k: 'g', g: it.g, n: it.n | 0 }); });
       const items = out.map((it, i) => this.addItem({ ...it, ...this.ring(st.p[0], st.p[2], i, out.length, 1.1), y: st.p[1] }));
       if (items.length) this.broadcast({ t: 'items', items });
     }

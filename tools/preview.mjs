@@ -25,6 +25,6 @@ r.render(scene, cam); document.title = 'done';
 `;
 const res = await esbuild.build({ stdin: { contents: entry, resolveDir: process.cwd() }, bundle: true, write: false, format: 'iife' });
 const html = `<!doctype html><html><body><script>${res.outputFiles[0].text}</script></body></html>`;
-const tmp = `previews/_p_${process.pid}.html`; fs.writeFileSync(tmp, html);
+const tmp = path.resolve(`previews/_p_${process.pid}.html`); fs.writeFileSync(tmp, html);
 execFileSync('google-chrome', ['--headless=new', '--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--hide-scrollbars', '--window-size=1000,700', '--virtual-time-budget=5000', `--screenshot=${out}`, 'file://' + tmp], { stdio: 'ignore', timeout: 120000 });
 fs.unlinkSync(tmp); console.log('Vorschau:', out);
