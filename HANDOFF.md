@@ -2,6 +2,11 @@
 
 ## In Arbeit
 _(Hier eintragen, bevor du anfängst: `- [Wer] Aufgabe – Dateien`. Danach wieder entfernen.)_
+- [Claude] #9 neue Orte – src/world/world.js, src/buildings/*
+- [Claude] #10 große Karte + #11 Team-Pings – src/main.js, src/net/gamelogic.js, index.template.html
+- [Claude] #12 Niederschlag/Wiederbeleben – src/net/gamelogic.js, src/net/bots.js, src/main.js, src/characters/player.js
+- [Claude] #13 HUD-Lesbarkeit – index.template.html
+- [Claude] #8 Grafik-Review, #2 LAN-Test – nur Prüfung/Tests
 
 ## Offene Aufgaben
 - Rüstung/Westen und Helme (Tarkov-artig), Trefferzonen pro Körperteil
