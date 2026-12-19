@@ -12,6 +12,8 @@ import * as C from './items/containers.js';
 import { createLocalConnection, createWsConnection, LOBBY, TEAM_COLORS, MEDS } from './net/gamelogic.js';
 import { Blood } from './game/blood.js';
 import { Sound } from './game/sound.js';
+import { GEAR, gearModel } from './game/gear.js';
+import { GearClient } from './game/gearClient.js';
 
 const params = new URLSearchParams(location.search);
 const SHOT = params.get('shot'); // Screenshot-/Testmodus
@@ -113,6 +115,7 @@ addEventListener('keydown', e => {
     case 'KeyR': startReload(); break;
     case 'KeyE': interact(); break;
     case 'KeyG': dropCurrent(); break;
+    case 'KeyQ': if (!me.fly) gear.useSpecial(); break;
     case 'KeyH': useSmartMed(); break;
     case 'Digit4': startMed('bandage'); break;
     case 'Digit5': startMed('tourniquet'); break;
@@ -174,13 +177,14 @@ function finishReload() {
   const take = Math.min(d.mag - it.ammo, me.ammo[d.ammo] || 0); it.ammo += take; me.ammo[d.ammo] -= take; hudInventory();
 }
 function give(item) {
+  if (item.k === 'g') { gear.give(item); return; }
   if (item.k === 'm') {
-    const max = MEDS[item.m].max, have = me.meds[item.m] || 0, take = Math.min(item.n, max - have);
+    const max = Math.round(MEDS[item.m].max * gear.capMult()), have = me.meds[item.m] || 0, take = Math.min(item.n, max - have);
     me.meds[item.m] = have + take; if (item.n - take > 0) net.send({ t: 'drop', k: 'm', m: item.m, n: item.n - take, x: me.pos.x, z: me.pos.z, y: me.pos.y });
     toast(`+${take} ${MEDS[item.m].name}`, '#9fe3a0'); sound.pickup(); hudInventory(); return;
   }
   if (item.k === 'a') {
-    const max = AMMO[item.a].max, have = me.ammo[item.a] || 0, take = Math.min(item.n, max - have);
+    const max = Math.round(AMMO[item.a].max * gear.capMult()), have = me.ammo[item.a] || 0, take = Math.min(item.n, max - have);
     me.ammo[item.a] = have + take; if (item.n - take > 0) net.send({ t: 'drop', k: 'a', a: item.a, n: item.n - take, x: me.pos.x, z: me.pos.z, y: me.pos.y });
     toast(`+${take} ${AMMO[item.a].name}`, '#e9dcb0'); sound.pickup(); hudInventory(); return;
   }
@@ -204,7 +208,7 @@ function spawnPracticeLoot() {
 function startMed(kind) {
   if (!me.alive || me.air || me.using || !(me.meds[kind] > 0)) { if (!(me.meds[kind] > 0)) toast(`Kein ${MEDS[kind].name} dabei`, '#e8a03b'); return; }
   if (kind === 'medkit' && me.hp >= 100 && !me.bleed.light) { toast('Du bist nicht verletzt'); return; }
-  me.using = { kind, t: 0, dur: MEDS[kind].time }; me.reloadT = 0; sound.reload();
+  me.using = { kind, t: 0, dur: MEDS[kind].time * gear.healMult() }; me.reloadT = 0; sound.reload();
 }
 function useSmartMed() {
   if (me.bleed.heavy && me.meds.tourniquet > 0) return startMed('tourniquet');
@@ -219,7 +223,7 @@ function updateMed(dt) {
   u.t += dt;
   if (u.t >= u.dur) { me.meds[u.kind]--; net.send({ t: 'heal', kind: u.kind }); me.using = null; hudInventory(); sound.pickup(); }
 }
-function clearInventory() { setTimeout(hudBleed, 0); me.meds = {}; me.bleed = { light: false, heavy: false }; me.using = null; me.inv = [null, null]; me.ammo = {}; me.slot = 0; me.reloadT = 0; refreshHeldModels(); hudInventory(); }
+function clearInventory() { setTimeout(hudBleed, 0); me.meds = {}; me.bleed = { light: false, heavy: false }; me.using = null; me.inv = [null, null]; me.ammo = {}; me.slot = 0; me.reloadT = 0; gear.reset(); refreshHeldModels(); hudInventory(); }
 
 const viewmodel = new THREE.Group(); camera.add(viewmodel);
 let vmWeapon = null, tpWeapon = null;
@@ -314,6 +318,12 @@ function addItem(item) {
   if (item.k === 'w') {
     const def = WEAPONS[item.w]; if (!def) return; const rar = RARITIES[def.rarity];
     model = weaponModel(item.w); model.scale.setScalar(1.5); model.position.y = 0.6; model.rotation.z = 0.3;
+    const beam = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({ color: rar.color, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+    beam.scale.y = { common: 2.5, uncommon: 3.5, rare: 5, epic: 7, legendary: 10 }[def.rarity]; g.add(beam);
+    const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: rar.color, transparent: true, opacity: 0.8, side: THREE.DoubleSide })); ring.position.y = 0.05; g.add(ring);
+  } else if (item.k === 'g') {
+    const def = GEAR[item.g]; if (!def) return; const rar = RARITIES[def.rarity];
+    model = gearModel(item.g); model.scale.setScalar(1.4); model.position.y = 0.3;
     const beam = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({ color: rar.color, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
     beam.scale.y = { common: 2.5, uncommon: 3.5, rare: 5, epic: 7, legendary: 10 }[def.rarity]; g.add(beam);
     const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: rar.color, transparent: true, opacity: 0.8, side: THREE.DoubleSide })); ring.position.y = 0.05; g.add(ring);
@@ -542,10 +552,10 @@ function fire() {
   vmKick = 1; if (anyHit) showHitmarker(); hudInventory();
   return true;
 }
-function onHitRemote(r, dmg, head) {
+function onHitRemote(r, dmg, head, w = currentWeapon()?.w) {
   damageNumber(r.cur.clone().setY(r.cur.y + 2), dmg, head);
-  if (r.dummy) { r.hp -= dmg; if (r.hp <= 0 && r.alive) { r.killerPos = me.pos.clone(); r.alive = false; addKill(me.name, 'Übungspuppe', currentWeapon()?.w); setTimeout(() => { r.hp = 100; r.alive = true; }, 8000); } return; }
-  net.send({ t: 'hit', target: r.id, dmg, head, w: currentWeapon()?.w });
+  if (r.dummy) { r.hp -= dmg; if (r.hp <= 0 && r.alive) { r.killerPos = me.pos.clone(); r.alive = false; addKill(me.name, 'Übungspuppe', w); setTimeout(() => { r.hp = 100; r.alive = true; }, 8000); } return; }
+  net.send({ t: 'hit', target: r.id, dmg, head, w });
 }
 
 // ---------- HUD ----------
@@ -574,7 +584,7 @@ function hudInventory() {
 }
 function hudHealth() { $('hpbar').style.width = me.hp + '%'; $('hpbar').style.background = me.hp > 50 ? '#e9f1e4' : me.hp > 25 ? '#f2c14e' : '#e8483b'; $('hptext').textContent = Math.ceil(me.hp); }
 function addKill(killer, victim, w, zone) {
-  const d = w && WEAPONS[w]; const el = document.createElement('div');
+  const d = w && (WEAPONS[w] || GEAR[w]); const el = document.createElement('div');
   el.innerHTML = zone ? `<b>${esc(victim)}</b> <span style="color:#b07cff">[Zone]</span>` : `<b>${esc(killer)}</b> <span style="color:${d ? RARITIES[d.rarity].css : '#ccc'}">[${d ? esc(d.name) : '?'}]</span> <b>${esc(victim)}</b>`;
   $('killfeed').prepend(el); setTimeout(() => el.remove(), 6000);
 }
@@ -620,6 +630,7 @@ function drawMini() {
     mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.5; mctx.beginPath(); mctx.arc(toM(game.zone.ncx), toM(game.zone.ncz), game.zone.nr * s, 0, 7); mctx.stroke();
   }
   for (const r of remotes.values()) if (isMate(r) && r.alive) { mctx.fillStyle = teamCss(r.team); mctx.beginPath(); mctx.arc(toM(r.cur.x), toM(r.cur.z), 3.5, 0, 7); mctx.fill(); }
+  gear.drawMini(mctx, toM, serverNow());
   mctx.save(); mctx.translate(toM(me.pos.x), toM(me.pos.z)); mctx.rotate(-me.yaw);
   mctx.fillStyle = '#e8483b'; mctx.beginPath(); mctx.moveTo(0, -8); mctx.lineTo(5, 6); mctx.lineTo(-5, 6); mctx.fill(); mctx.restore();
 }
@@ -718,6 +729,7 @@ function onNet(m) {
       } else { const r = remotes.get(m.id); if (r) r.bleed = b; }
       break;
     }
+    default: gear.onNet(m, serverNow());
   }
 }
 function spawnAt(s) {
@@ -731,7 +743,7 @@ function die(by, w, place, killerPos, bleedOut) {
   me.alive = false; clearInventory(); firing = false; me.air = null; if (myGlider) myGlider.visible = false;
   $('death').style.display = 'flex';
   $('deathtitle').textContent = place ? `Platz ${place}` : 'Du wurdest eliminiert';
-  $('deathtext').textContent = bleedOut ? `Verblutet · Wunde von ${by}` : `Eliminiert von ${by}${w && WEAPONS[w] ? ' mit ' + WEAPONS[w].name : ''}`;
+  $('deathtext').textContent = bleedOut ? `Verblutet · Wunde von ${by}` : `Eliminiert von ${by}${w && (WEAPONS[w] || GEAR[w]) ? ' mit ' + (WEAPONS[w] || GEAR[w]).name : ''}`;
   if (!me.collapse) { me.wantSpectate = false; cycleSpectate(1); }
 }
 function cycleSpectate(dir) {
@@ -770,7 +782,7 @@ function sendState(dt) {
   sendT += dt; if (sendT < 1 / 15) return; sendT = 0;
   const w = currentWeapon();
   net.send({ t: 'state', s: { p: [+me.pos.x.toFixed(2), +me.pos.y.toFixed(2), +me.pos.z.toFixed(2)], y: +me.yaw.toFixed(3), pi: +me.pitch.toFixed(3), po: currentPose(), w: w ? w.w : null,
-    inv: me.inv.map(i => i && { w: i.w, m: i.ammo }), am: me.ammo, md: me.meds, u: me.using ? 1 : 0 } });
+    inv: me.inv.map(i => i && { w: i.w, m: i.ammo }), am: me.ammo, md: me.meds, gr: gear.stateList(), u: me.using ? 1 : 0 } });
 }
 function currentPose() {
   if (!me.alive) return 'dead';
@@ -891,7 +903,7 @@ function updateMovement(dt) {
         if (me.sliding) { me.sliding = false; me.stance = 'stand'; } // Slide-Hop behält das Tempo
         const hs = Math.hypot(me.vel.x, me.vel.z); if (hs > 7) { me.vel.x *= 0.98; me.vel.z *= 0.98; } // Bunny-Hop: leichter Verlust pro Sprung
       }
-    } else if (!me.grounded && me.jumpBuf > 0 && clockT - me.jumpBuf < 0.05) tryMantle(); // in der Luft an Kante greifen
+    } else if (!me.grounded && me.jumpBuf > 0 && clockT - me.jumpBuf < 0.05) { if (!tryMantle() && gear.tryAirJump()) me.jumpBuf = -1; } // in der Luft: Kante greifen oder Doppelsprung (Federstiefel)
   }
 
   if (me.sliding) {
@@ -905,7 +917,7 @@ function updateMovement(dt) {
   } else if (me.swimming) {
     friction(dt, 0.6); accelerate(wish, 2.6, 6, dt);
   } else if (me.grounded && !jumpedNow) {
-    let speed = STANCE[me.stance].speed * (me.sprint ? 1.6 : 1) * (me.ads ? 0.6 : 1) * me.surface.mult * (me.using ? 0.45 : 1) * (me.hp < 30 ? 0.75 : 1);
+    let speed = STANCE[me.stance].speed * (me.sprint ? 1.6 : 1) * (me.ads ? 0.6 : 1) * me.surface.mult * (me.using ? 0.45 : 1) * (me.hp < 30 ? 0.75 : 1) * gear.speedMult();
     let slopeF = 1;
     if (me.moving && me.surface !== SURFACES.floor) {
       const dh = (heightAt(me.pos.x + wish.x * 0.6, me.pos.z + wish.z * 0.6) - ground) / 0.6;
@@ -950,7 +962,7 @@ function updateMovement(dt) {
     const r2 = col.capsule(step, h, R);
     if (Math.abs(r2.dx) + Math.abs(r2.dz) < 1e-3) { const f = col.floorBelow(step.x, step.y + 0.1, step.z, 0.6); if (f != null) me.pos.set(step.x, f, step.z); }
   }
-  if (me.grounded) { me.lastGround = clockT; me.jumped = false; if (!wasGrounded) sound.land(); }
+  if (me.grounded) { me.lastGround = clockT; me.jumped = false; gear.landed(); if (!wasGrounded) sound.land(); }
   const lim = WORLD_SIZE / 2 - 5; me.pos.x = Math.max(-lim, Math.min(lim, me.pos.x)); me.pos.z = Math.max(-lim, Math.min(lim, me.pos.z));
   if (me.pos.y < -30) spawnAt({ x: LOBBY.x, z: LOBBY.z });
   const eyeT = me.swimming ? 1.5 : STANCE[me.sliding ? 'slide' : me.stance].eye;
@@ -1062,13 +1074,14 @@ function update(dt, t) {
     else g.userData.model.rotation.y = t * 0.5 + g.userData.phase;
     const d = Math.hypot(g.position.x - me.pos.x, g.position.z - me.pos.z) + Math.abs(g.position.y - me.pos.y) * 0.5;
     if (!me.alive || me.air) continue;
-    if (it.k === 'a' && d < 1.3 && (me.ammo[it.a] || 0) < AMMO[it.a].max && !autoPicked.has(it.id)) { autoPicked.add(it.id); net.send({ t: 'pickup', id: it.id }); }
+    if (it.k === 'a' && d < 1.3 && (me.ammo[it.a] || 0) < AMMO[it.a].max * gear.capMult() && !autoPicked.has(it.id)) { autoPicked.add(it.id); net.send({ t: 'pickup', id: it.id }); }
     if (d < fd) { fd = d; focus = { type: 'item', obj: g }; }
   }
   const pr = $('prompt');
   if (focus && focus.type === 'item') {
     const it = focus.obj.userData.item;
     if (it.k === 'w') { const d = WEAPONS[it.w], r = RARITIES[d.rarity]; pr.innerHTML = `<kbd>E</kbd> <b style="color:${r.css}">${esc(d.name)}</b> aufheben <small>${r.name} · ${d.type} · ${AMMO[d.ammo].name}</small>`; }
+    else if (it.k === 'g') pr.innerHTML = gear.prompt(it);
     else if (it.k === 'm') pr.innerHTML = `<kbd>E</kbd> <b style="color:#9fe3a0">${it.n}× ${MEDS[it.m].name}</b> aufheben`;
     else pr.innerHTML = `<kbd>E</kbd> <b>${it.n}× ${AMMO[it.a].name}</b> aufheben`;
     pr.style.display = 'block';
@@ -1087,7 +1100,8 @@ function update(dt, t) {
   sun.position.copy(focusPos).addScaledVector(sunDir, 500); sun.target.position.copy(focusPos);
   for (const u of world.animated) u(t);
   world.clouds.children.forEach((c, i) => { c.position.x += dt * (3 + (i % 3)); if (c.position.x > 1300) c.position.x = -1300; });
-  updateCamera(dt, t); sky.position.copy(camera.position);
+  gear.update(dt, t, serverNow());
+  updateCamera(dt, t); gear.applyShake(dt); sky.position.copy(camera.position);
   updateEffects(dt); updateDamageNumbers(dt);
 
   // HUD
@@ -1118,6 +1132,9 @@ function hudScoreboard() {
   rows.sort((a, b) => (a.team - b.team) || (b.kills - a.kills));
   $('scoreboard').innerHTML = `<h3>Spieler (${rows.length})</h3>` + rows.map(r => `<div><i style="background:${teamCss(r.team)}"></i>${esc(r.name)}<span>${game.teamSize > 1 && r.team ? 'Team ' + r.team + ' · ' : ''}${r.kills} Kills${r.alive ? '' : ' · raus'}</span></div>`).join('');
 }
+
+// ---------- Ausrüstung & Spezialitems ----------
+const gear = new GearClient({ scene, camera, me, remotes, isMate, toast, sound, col, esc, $, get net() { return net; }, damageDummy: (r, dmg) => onHitRemote(r, dmg, false, 'glutregen') });
 
 // ---------- Start ----------
 placeContainers();
@@ -1160,6 +1177,8 @@ if (SHOT) {
           me.inv = [{ w: params.get('w') || 'grenzer', ammo: 30 }, { w: 'sternbrecher', ammo: 30 }]; me.ammo = { '556': 90, 'cell': 40 }; refreshHeldModels(); hudInventory();
           ['9mm', '12g', '556', '762', '44', '300', 'cell'].forEach((a, i) => addItem({ id: 9100 + i, k: 'a', a, n: AMMO[a].stack, x: x - 3 + i, z: z - 3.5 }));
           addItem({ id: 9200, k: 'w', w: 'falkenauge', x: x + 2, z: z - 5 });
+          const gt = params.get('gear'); // Test: &gear=federstiefel,pulsorter legt Ausrüstung an und alle Teile auf den Boden
+          if (gt) { window.__gear = gear; window.__step = (n, t0) => { for (let i = 0; i < n; i++) update(1 / 30, t0 + i / 30); drawMini(); renderer.render(scene, camera); }; gt.split(',').forEach(g => GEAR[g] && gear.give({ k: 'g', g })); Object.keys(GEAR).forEach((g, i) => addItem({ id: 9300 + i, k: 'g', g, x: x - 3 + i, z: z - 6 })); }
         }
         for (let i = 0; i < 4; i++) update(0.05, 1 + i * 0.05);
         if (params.get('sim')) {
@@ -1168,6 +1187,7 @@ if (SHOT) {
           ks.split(',').forEach(k => { if (!k.startsWith('tap') && k !== 'Fire') keys[k] = true; if (k === 'Fire') { fireHeld = true; firing = true; } });
           for (let i = 0; i < +frames; i++) {
             if (i === 20) ks.split(',').filter(k => k.startsWith('tap')).forEach(k => dispatchEvent(new KeyboardEvent('keydown', { code: k.slice(3) })));
+            if (params.get('tap2') && i === +params.get('tap2').split(':')[1]) { const c = params.get('tap2').split(':')[0]; dispatchEvent(new KeyboardEvent('keyup', { code: c })); dispatchEvent(new KeyboardEvent('keydown', { code: c })); }
             if (params.get('strafe')) { const s = Math.sin(i / 12) > 0; keys.KeyA = s; keys.KeyD = !s; me.yaw += (s ? 1 : -1) * 0.035; }
             update(1 / 60, 2 + i / 60);
             if (i % 30 === 0) log.push(`${i}:${me.pos.x.toFixed(1)},${me.pos.y.toFixed(2)},${me.pos.z.toFixed(1)} ${me.air || me.stance}${me.sliding ? '/slide' : ''}${me.mantle ? '/mantle' : ''} ${me.mdbg || ''} v=${Math.hypot(me.vel.x, me.vel.z).toFixed(1)} ${me.surface.name}`);

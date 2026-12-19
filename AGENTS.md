@@ -27,15 +27,15 @@ node dist/weltenwanderer-server.cjs 8080   # Server, dann http://localhost:8080 
 | `src/main.js` | Spielschleife, Bewegung, Schießen, HUD, Netzwerk-Client, Tod/Blut-Anzeige |
 | `src/net/gamelogic.js` | **Server-Logik** (läuft im Node-Server UND im Browser für Solo): Match, Zone, Truhen-Beute, Treffer, Blutung |
 | `src/net/server.js` | HTTP + WebSocket (`/ws`), Port aus argv |
-| `src/game/` | `weapons.js` (Waffen, Seltenheit, Munition), `collision.js` (three-mesh-bvh), `sound.js`, `blood.js` |
+| `src/game/` | `weapons.js` (Waffen, Seltenheit, Munition), `gear.js` + `gearClient.js` (Ausrüstung/Spezialitems), `collision.js` (three-mesh-bvh), `sound.js`, `blood.js` |
 | `src/world/` | Gelände (`terrain.js`), Weltaufbau/Platzierung (`world.js`), Materialien/Palette |
 | `src/buildings/`, `src/nature/`, `src/weapons/`, `src/characters/`, `src/vehicles/`, `src/items/` | Modelle als JS-Funktionen |
 | `index.template.html` | HUD/CSS, `/*BUNDLE*/` wird beim Build ersetzt |
 | `CONTRACT.md`, `WEAPONS_CONTRACT.md` | Pflichtregeln für neue Modelle |
 
 ## Netzwerk-Protokoll (JSON über WebSocket)
-Client → Server: `hello, state, shot, hit, pickup, drop, open, spawnLoot, team, settings, start, heal, chat`
-Server → Client: `welcome, lobby, join, leave, state, shot, hp, kill, phase, zone, end, items, itemDel, opened, got, bleed, toast`
+Client → Server: `hello, state, shot, hit, pickup, drop, open, spawnLoot, team, settings, start, heal, special, chat`
+Server → Client: `welcome, lobby, join, leave, state, shot, hp, kill, phase, zone, end, items, itemDel, opened, got, bleed, toast, uav, strike`
 Neue Nachrichten in **beiden** Dateien (`gamelogic.js` und `main.js` → `onNet`) ergänzen und hier eintragen.
 
 ## Zusammenarbeit – so vermeiden wir Konflikte
