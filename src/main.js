@@ -115,7 +115,7 @@ addEventListener('keydown', e => {
     case 'KeyR': startReload(); break;
     case 'KeyE': interact(); break;
     case 'KeyG': dropCurrent(); break;
-    case 'KeyQ': if (!me.fly) gear.useSpecial(); break;
+    case 'KeyX': gear.useSpecial(); break;
     case 'KeyH': useSmartMed(); break;
     case 'Digit4': startMed('bandage'); break;
     case 'Digit5': startMed('tourniquet'); break;

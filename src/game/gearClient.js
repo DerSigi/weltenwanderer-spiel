@@ -67,7 +67,7 @@ export class GearClient {
   }
   landed() { this.airJumps = 1; }
 
-  /** Taste Q: Spezialitem einsetzen. */
+  /** Taste X: Spezialitem einsetzen. */
   useSpecial() {
     const s = this.slots.special, me = this.me;
     if (!s) { this.toast('Kein Spezialitem dabei'); return; }
@@ -233,7 +233,7 @@ export class GearClient {
       if (!s) return `<span class="none">${SLOT_NAMES[slot]}: –</span>`;
       const def = GEAR[s.g], r = RARITIES[def.rarity];
       const extra = slot === 'special' ? (s.g === 'pulsorter' ? ` <small>${Math.ceil(s.n)} s${this.pulseOn ? ' · an' : ''}</small>` : s.n > 1 ? ` <small>×${s.n}</small>` : '') : '';
-      return `<span style="--rc:${r.css}">${slot === 'special' ? '<kbd>Q</kbd> ' : ''}${this.esc(def.name)}${extra}</span>`;
+      return `<span style="--rc:${r.css}">${slot === 'special' ? '<kbd>X</kbd> ' : ''}${this.esc(def.name)}${extra}</span>`;
     };
     this.list.innerHTML = row('feet') + row('back') + row('special');
   }

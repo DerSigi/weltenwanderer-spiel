@@ -1,4 +1,4 @@
-// Ausrüstung (passiv, je ein Platz für Füße und Rücken) und Spezialitems (Taste Q, mit Ladungen).
+// Ausrüstung (passiv, je ein Platz für Füße und Rücken) und Spezialitems (Taste X, mit Ladungen).
 // Eigene Namen und eigenes Design. Wird vom Server (gamelogic.js) und vom Client (main.js) genutzt.
 import * as THREE from 'three';
 import { toon, palette, mesh } from '../world/materials.js';
@@ -12,7 +12,7 @@ export const GEAR = {
   windsohlen:   { name: 'Windsohlen',     slot: 'feet',    rarity: 'rare',      build: 'buildWindsohlen',   desc: '+15 % Laufgeschwindigkeit' },
   lastenkraxe:  { name: 'Lastenkraxe',    slot: 'back',    rarity: 'uncommon',  build: 'buildLastenkraxe',  desc: '+50 % Platz für Munition und Heilmittel' },
   sanitasche:   { name: 'Sanitasche',     slot: 'back',    rarity: 'rare',      build: 'buildSanitasche',   desc: 'Heilen geht 40 % schneller' },
-  pulsorter:    { name: 'Pulsorter',      slot: 'special', rarity: 'rare',      build: 'buildPulsorter',    n: 40, desc: 'Herzschlag-Radar: zeigt Gegner bis 45 m (Akku 40 s, Q an/aus)' },
+  pulsorter:    { name: 'Pulsorter',      slot: 'special', rarity: 'rare',      build: 'buildPulsorter',    n: 40, desc: 'Herzschlag-Radar: zeigt Gegner bis 45 m (Akku 40 s, X an/aus)' },
   spaeher:      { name: 'Späherdrohne',   slot: 'special', rarity: 'epic',      build: 'buildSpaeherdrohne', n: 1, desc: 'Zeigt dem Team 20 s lang alle Gegner im Umkreis von 160 m' },
   glutregen:    { name: 'Glutregen-Funk', slot: 'special', rarity: 'legendary', build: 'buildGlutregenFunk', n: 1, desc: 'Luftschlag auf den anvisierten Punkt (bis 250 m)' },
 };
