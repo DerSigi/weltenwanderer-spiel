@@ -2,6 +2,7 @@
 import { Vector3 } from 'three';
 import { heightAt } from '../world/terrain.js';
 import { WEAPONS } from '../game/weapons.js';
+import { startRevive, stopHelping, REVIVE_RANGE } from './revive.js';
 
 const names = ['Fink','Nebel','Rabe','Luchs','Kiesel','Frost','Esche','Komet',
   'Dachs','Lotse','Funke','Uhu','Farn','Birke','Milan','Stein'];
@@ -96,12 +97,26 @@ function hunt(game,bot,now,dt,zone) {
   for(const other of game.players.values()) {
     if (!other.alive || !other.inMatch || other.team===bot.team || !other.state?.p || airborne.has(other.state.po)) continue;
     const [ox,oy,oz]=other.state.p;
-    const aim=new Vector3(ox,oy+(other.state.po==='prone' ? .35 : String(other.state.po).startsWith('crouch') ? .9 : 1.2),oz);
-    const dir=aim.clone().sub(eye), d=dir.length();
-    if (d>=distance || d>125 || d<.01 || game.collision.raycast(eye,dir.normalize(),d)) continue;
-    distance=d; target={other,aim};
+    const aim=new Vector3(ox,oy+(other.state.po==='prone' || String(other.state.po).startsWith('down') ? .35 : String(other.state.po).startsWith('crouch') ? .9 : 1.2),oz);
+    const dir=aim.clone().sub(eye), real=dir.length(), d=real+(other.down?30:0); // Stehende Gegner zuerst
+    if (d>=distance || real>125 || real<.01 || game.collision.raycast(eye,dir.normalize(),real)) continue;
+    distance=d; target={other,aim,real};
   }
+  if (target) distance=target.real;
   const flee=Math.hypot(x-zone.x,z-zone.z)>zone.r-25;
+  // Niedergeschlagene Teammitglieder wiederbeleben, solange kein Gegner nah ist.
+  let mate=(!target || distance>30) && !flee ? downedMate(game,bot) : null;
+  if (mate && ai.mateId!==mate.id) { ai.mateId=mate.id; ai.mateSince=now; }
+  if (mate && now-ai.mateSince>25000 && bot.helping!==mate.id) mate=null; // unerreichbar: aufgeben
+  if (mate) {
+    const [mx,,mz]=mate.state.p, md=Math.hypot(x-mx,z-mz);
+    s.y=Math.atan2(x-mx,z-mz);
+    if (md<REVIVE_RANGE*.7) { s.po='crouch'; if (bot.helping!==mate.id) startRevive(game,bot,mate.id); return; }
+    if (bot.helping) stopHelping(game,bot);
+    s.po=walk(s.p,s.y,Math.min(.31,dt*4.5),game.collision,ai)?'run':'idle';
+    return;
+  }
+  if (bot.helping) stopHelping(game,bot);
   if (!ai.goal || now>=ai.until || Math.hypot(x-ai.goal[0],z-ai.goal[1])<4) {
     const a=Math.random()*Math.PI*2, r=Math.min(game.zone.nr*.68,145)*Math.random();
     ai.goal=[game.zone.ncx+r*Math.cos(a),game.zone.ncz+r*Math.sin(a)];
@@ -125,12 +140,24 @@ function hunt(game,bot,now,dt,zone) {
   if(hit) game.damage(target.other,w.dmg,bot,ai.w,false);
 }
 
+function downedMate(game,bot) {
+  let best=null, bd=80;
+  for (const o of game.players.values()) {
+    if (o===bot || !o.down || !o.alive || o.team!==bot.team || !o.state?.p) continue;
+    if (o.down.helper && o.down.helper!==bot.id) continue;
+    const d=Math.hypot(o.state.p[0]-bot.state.p[0],o.state.p[2]-bot.state.p[2]);
+    if (d<bd) { bd=d; best=o; }
+  }
+  return best;
+}
+
 export function updateBots(game,now) {
   const dt=Math.min(.18,Math.max(0,(now-game.lastBotTick)/1000));
   game.lastBotTick=now;
   const zone=game.zoneNow(now);
   for(const bot of game.players.values()) {
     if(!bot.bot || !bot.alive || game.phase!=='match') continue;
+    if(bot.down) { bot.state.po='down'; bot.state.w=null; if(now-(bot.ai.downSent||0)>1000) { bot.ai.downSent=now; game.broadcast({t:'state',id:bot.id,s:bot.state}); } continue; }
     if(airborne.has(bot.state.po)) descend(game,bot,now,dt);
     else hunt(game,bot,now,dt,zone);
     if(bot.state.po!=='bus') game.broadcast({t:'state',id:bot.id,s:bot.state});

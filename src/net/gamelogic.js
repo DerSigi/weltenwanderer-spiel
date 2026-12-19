@@ -1,4 +1,5 @@
 import { spawnBots, updateBots, clearBots } from './bots.js';
+import { able, tryKnock, hurtDowned, teamWipe, clearDown, startRevive, stopHelping, tickDowned } from './revive.js';
 // Spiel-Logik des Servers (Battle Royale). Läuft im LAN-Server (Node) und im Solo-Modus im Browser.
 import { rawHeight, heightAt } from '../world/terrain.js';
 import { randomWeaponId, WEAPONS, AMMO, AMMO_IDS } from '../game/weapons.js';
@@ -22,6 +23,8 @@ export class GameServer {
   now() { return Date.now(); }
   broadcast(msg, except = null) { msg.now = this.now(); const s = JSON.stringify(msg); for (const p of this.players.values()) if (!p.bot && p !== except) p.conn.send(s); }
   sendTo(p, msg) { msg.now = this.now(); p.conn.send(JSON.stringify(msg)); }
+  // Nur an menschliche Mitspieler im selben Team (inkl. Absender) – Gegner erfahren nichts.
+  sendTeam(p, msg) { msg.now = this.now(); const s = JSON.stringify(msg); for (const o of this.players.values()) if (!o.bot && o.inMatch && o.team === p.team) o.conn.send(s); }
   lobbySpot() { const a = Math.random() * Math.PI * 2, r = 3 + Math.random() * LOBBY.r; return { x: LOBBY.x + Math.cos(a) * r, z: LOBBY.z + Math.sin(a) * r }; }
   lobbyInfo() {
     return { t: 'lobby', botCount: this.botCount, teamSize: this.teamSize, host: this.host, phase: this.phase,
@@ -35,18 +38,20 @@ export class GameServer {
     if (!this.host || !this.players.has(this.host)) this.host = id;
     this.sendTo(p, { t: 'welcome', id, color: p.color, name: p.name, spawn: this.lobbySpot(), phase: this.phase, teamSize: this.teamSize, host: this.host,
       items: [...this.items.values()], opened: [...this.opened], bus: this.bus, zone: this.zone,
-      players: [...this.players.values()].filter(o => o !== p).map(o => ({ id: o.id, bot: !!o.bot, name: o.name, color: o.color, team: o.team, hp: o.hp, alive: o.alive, inMatch: o.inMatch, kills: o.kills, state: o.state })) });
+      players: [...this.players.values()].filter(o => o !== p).map(o => ({ id: o.id, bot: !!o.bot, name: o.name, color: o.color, team: o.team, hp: o.hp, alive: o.alive, inMatch: o.inMatch, kills: o.kills, state: o.state, down: o.down ? o.down.until : 0 })) });
     this.broadcast({ t: 'join', id, name: p.name, color: p.color, team: p.team, alive: p.alive }, p);
     this.broadcast(this.lobbyInfo());
     return p;
   }
   leave(conn) {
     const p = conn.player; if (!p) return;
+    clearDown(this, p);
     this.players.delete(p.id);
     if (this.host === p.id) this.host = [...this.players.values()].find(o=>!o.bot)?.id ?? null;
     if (!this.host) { this.backToLobby(); return; }
     this.broadcast({ t: 'leave', id: p.id, name: p.name });
     this.broadcast(this.lobbyInfo());
+    if (this.phase === 'match') teamWipe(this, p.team);
     if (this.phase === 'match' || this.phase === 'bus') this.checkWin();
   }
   addItem(it) { const item = { id: this.nextItem++, ...it }; item.x = +item.x.toFixed(2); item.z = +item.z.toFixed(2); if (item.y != null) item.y = +(+item.y).toFixed(2); this.items.set(item.id, item); return item; }
@@ -59,11 +64,11 @@ export class GameServer {
       case 'shot': this.broadcast({ t: 'shot', id: p.id, a: msg.a, b: msg.b, w: msg.w }, p); break;
       case 'hit': {
         const v = this.players.get(msg.target);
-        if (!v || !v.alive || !p.alive || this.phase !== 'match' || !v.inMatch) break;
+        if (!v || !v.alive || !able(p) || this.phase !== 'match' || !v.inMatch) break;
         if (v.team === p.team && v !== p) break; // kein Teambeschuss
         const dmg = Math.max(0, Math.min(400, +msg.dmg || 0));
         this.damage(v, dmg, p, msg.w, !!msg.head);
-        if (v.alive) { // Blutungen wie in Tarkov
+        if (v.alive && !v.down) { // Blutungen wie in Tarkov
           const r = Math.random(); let changed = false;
           if (r < 0.12 + dmg / 400) { if (!v.bleed.heavy) changed = true; v.bleed.heavy = true; }
           else if (r < 0.45) { if (!v.bleed.light) changed = true; v.bleed.light = true; }
@@ -72,17 +77,18 @@ export class GameServer {
         break;
       }
       case 'pickup': {
-        const item = this.items.get(msg.id); if (!item || !p.alive) { this.sendTo(p, { t: 'pickfail', id: msg.id }); break; }
+        const item = this.items.get(msg.id); if (!item || !p.alive || p.down) { this.sendTo(p, { t: 'pickfail', id: msg.id }); break; }
         this.items.delete(item.id); this.broadcast({ t: 'itemDel', id: item.id });
         this.sendTo(p, { t: 'got', item }); break;
       }
       case 'drop': {
+        if (p.down) break;
         const it = msg.k === 'w' ? { k: 'w', w: msg.w, mag: msg.mag | 0 } : msg.k === 'm' ? { k: 'm', m: msg.m, n: msg.n | 0 } : { k: 'a', a: msg.a, n: msg.n | 0 };
         if ((it.k === 'w' && !WEAPONS[it.w]) || (it.k === 'a' && (!AMMO[it.a] || it.n <= 0)) || (it.k === 'm' && (!MEDS[it.m] || it.n <= 0))) break;
         const item = this.addItem({ ...it, x: +msg.x, z: +msg.z, y: msg.y }); this.broadcast({ t: 'items', items: [item] }); break;
       }
       case 'open': {
-        const cid = String(msg.cid); if (this.opened.has(cid) || !p.alive) break;
+        const cid = String(msg.cid); if (this.opened.has(cid) || !p.alive || p.down) break;
         this.opened.add(cid); this.broadcast({ t: 'opened', cid });
         const x = +msg.x, z = +msg.z, y = msg.y, out = [];
         if (msg.kind === 'chest') {
@@ -122,7 +128,7 @@ export class GameServer {
         break;
       case 'start': if (p.id === this.host && this.phase === 'lobby') this.startMatch(); break;
       case 'heal': {
-        if (!p.alive || !MEDS[msg.kind]) break;
+        if (!p.alive || p.down || !MEDS[msg.kind]) break;
         if (msg.kind === 'bandage') p.bleed.light = false;
         if (msg.kind === 'tourniquet') p.bleed.heavy = false;
         if (msg.kind === 'medkit') { p.bleed.light = false; p.hp = Math.min(100, p.hp + 50); }
@@ -130,16 +136,29 @@ export class GameServer {
         this.broadcast({ t: 'hp', id: p.id, hp: p.hp, by: 0, dmg: 0, heal: true });
         this.broadcast({ t: 'bleed', id: p.id, light: p.bleed.light, heavy: p.bleed.heavy }); break;
       }
+      case 'ping': { // Team-Markierung: ein Ping pro Spieler, ersetzt den vorherigen
+        if (this.phase !== 'match' || !p.inMatch) break;
+        const x = +msg.x, y = +msg.y, z = +msg.z;
+        if (![x, y, z].every(Number.isFinite) || Math.abs(x) > 1200 || Math.abs(z) > 1200 || Math.abs(y) > 2000) break;
+        p.ping = { x: +x.toFixed(1), y: +y.toFixed(1), z: +z.toFixed(1) };
+        this.sendTeam(p, { t: 'ping', id: p.id, ...p.ping }); break;
+      }
+      case 'unping': if (p.ping) { p.ping = null; this.sendTeam(p, { t: 'unping', id: p.id }); } break;
+      case 'revive': startRevive(this, p, msg.target | 0); break;
+      case 'reviveStop': stopHelping(this, p); break;
       case 'chat': this.broadcast({ t: 'chat', id: p.id, text: String(msg.text).slice(0, 120) }); break;
     }
   }
 
   damage(v, dmg, by, w, head) {
+    if (v.down) { hurtDowned(this, v, dmg, by, w); return; }
+    if (v.helping && by && by !== v && !v.bleedTick) stopHelping(this, v); // eigener Treffer bricht die Hilfe ab
     v.hp = Math.max(0, v.hp - dmg);
     this.broadcast({ t: 'hp', id: v.id, hp: v.hp, by: by ? by.id : 0, dmg, head, bl: v.bledOut != null && v.bleedTick ? 1 : 0 });
-    if (v.hp <= 0) this.eliminate(v, by, w);
+    if (v.hp <= 0 && !tryKnock(this, v, by, w)) this.eliminate(v, by, w);
   }
   eliminate(v, by, w) {
+    clearDown(this, v);
     v.alive = false; v.bleed = { light: false, heavy: false }; if (by && by !== v) by.kills++;
     // Ausrüstung fallen lassen
     const st = v.state;
@@ -154,9 +173,10 @@ export class GameServer {
     const teamsAlive = this.aliveTeams();
     const teamOut = !teamsAlive.has(v.team);
     this.broadcast({ t: 'kill', bleed: !!v.bledOut, killer: by && by !== v ? by.id : 0, victim: v.id, w: w || null, kills: by ? by.kills : 0, place: teamOut ? teamsAlive.size + 1 : 0, zone: !by });
+    teamWipe(this, v.team);
     this.checkWin();
   }
-  aliveTeams() { const s = new Set(); for (const p of this.players.values()) if (p.inMatch && p.alive) s.add(p.team); return s; }
+  aliveTeams() { const s = new Set(); for (const p of this.players.values()) if (able(p)) s.add(p.team); return s; }
   checkWin() {
     if (this.phase !== 'match' && this.phase !== 'bus') return;
     const teams = this.aliveTeams();
@@ -171,7 +191,7 @@ export class GameServer {
     this.timers.length = 0;
     clearBots(this);
     this.phase = 'lobby'; this.items.clear(); this.opened.clear(); this.bus = null; this.zone = null;
-    for (const p of this.players.values()) { p.alive = true; p.hp = 100; p.state = null; p.kills = 0; p.inMatch = false; p.bleed = { light: false, heavy: false }; }
+    for (const p of this.players.values()) { p.alive = true; p.hp = 100; p.state = null; p.kills = 0; p.inMatch = false; p.ping = null; p.bleed = { light: false, heavy: false }; p.down = null; p.helping = 0; }
     for (const p of this.players.values()) this.sendTo(p, { t: 'phase', phase: 'lobby', spawn: this.lobbySpot() });
     this.broadcast(this.lobbyInfo());
   }
@@ -187,7 +207,7 @@ export class GameServer {
         p.team = 0; let t = 1; while (count(t) >= this.teamSize) t++; p.team = t;
       }
     }
-    list.forEach(p => { p.inMatch = true; p.alive = true; p.hp = 100; p.kills = 0; p.bleed = { light: false, heavy: false }; });
+    list.forEach(p => { p.inMatch = true; p.alive = true; p.hp = 100; p.kills = 0; p.ping = null; p.bleed = { light: false, heavy: false }; p.down = null; p.helping = 0; });
     for (const p of list) p.state = null;
     this.items.clear(); this.opened.clear();
     // Flugroute quer über die Insel
@@ -238,6 +258,7 @@ export class GameServer {
     const now = this.now();
     this.timers = this.timers.filter(t => { if (t.at <= now) { t.fn(); return false; } return true; });
     if (this.phase === 'match' && this.botCount) updateBots(this,now);
+    tickDowned(this, now);
     if (this.phase === 'match' && now - (this.lastBleed || 0) >= 1000) {
       this.lastBleed = now;
       for (const p of this.players.values()) {

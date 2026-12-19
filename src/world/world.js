@@ -7,6 +7,7 @@ import * as village from '../buildings/village.js';
 import * as outpost from '../buildings/outpost.js';
 import * as ruins from '../buildings/ruins.js';
 import * as farm from '../buildings/farm.js';
+import * as L from '../buildings/landmarks.js';
 import * as nature from '../nature/nature.js';
 
 export function buildWorld(scene, { lowDetail = false, collisionOnly = false } = {}) {
@@ -126,12 +127,74 @@ hamlet('Steinbruch',-330,120,28,[
 hamlet('Flugfeld',40,418,38,[
   [watch,-25,9],[house,25,11],[stall,13,22],[stall,-12,22],[camp,0,26]
 ]);
+// Neue Orte (Issue #9) auf bisher leeren Flächen. Positionen in Polarform um das
+// Ortszentrum: Winkel in Grad (0 = +z/Süden, 90 = +x/Osten) und Abstand in Metern.
+// Gebäude stehen außen und blicken mit der Tür (+Z) zur Mitte, Deckungen (Mauern,
+// Holz- und Frachtstapel) liegen weiter innen auf den Winkeln zwischen den Gebäuden,
+// damit kein Eingang versperrt wird.
+const at=(model,deg,r,rot)=>[model,Math.sin(deg*Math.PI/180)*r,Math.cos(deg*Math.PI/180)*r,rot];
+const wall=L.buildStoneWall, logs=L.buildLogPile, crates=L.buildCrateStack, shed=L.buildShed;
+const NEW_PLACES=[
+  ['Gischtfeuer',490,-95,34,[
+    at(L.buildLighthouse,90,17),at(house,200,19),at(shed,300,18),at(shed,20,18),
+    at(crates,145,9),at(wall,250,9),at(logs,340,8),at(wall,55,10)]],
+  ['Erzhalde',420,-300,36,[
+    at(L.buildMineEntrance,180,18),at(watch,70,20),at(house,30,21),at(shed,295,18),
+    at(logs,240,9),at(crates,120,9),at(wall,0,9),at(crates,340,13)]],
+  ['Sonnenkoppel',440,380,40,[
+    at(farm.buildStable,200,20),at(L.buildWaterTower,100,16),at(farm.buildBarn,300,22),
+    at(farm.buildFieldPlot,40,22,.3),at(house,140,22),
+    at(wall,250,9),at(crates,125,8),at(logs,0,9),at(wall,55,7)]],
+  ['Salzsiederei',320,470,34,[
+    at(house,150,18),at(house,210,18),at(shed,270,17),at(shed,90,17),at(stall,30,16),
+    at(village.buildWell,0,0,0),at(wall,180,9),at(crates,240,9),at(wall,60,9),at(logs,330,10)]],
+  ['Kapellenhain',60,170,34,[
+    at(L.buildChapel,180,16),at(house,100,18),at(house,260,18),at(ruins.buildStatue,40,13),
+    at(ruins.buildStatue,320,13),at(village.buildWell,0,0,0),at(wall,140,9),at(wall,220,9),at(crates,0,14)]],
+  ['Spanholz',-220,60,34,[
+    at(shed,0,17),at(shed,120,17),at(house,240,18),at(watch,180,18),
+    at(logs,60,9),at(logs,300,9),at(logs,210,8),at(logs,150,9),at(crates,30,12)]],
+  ['Rabenschanze',-400,-290,36,[
+    at(watch,180,17),at(outpost.buildGate,90,22),at(house,270,18),at(shed,330,18),at(stall,30,17),
+    at(wall,0,27),at(wall,45,27),at(wall,135,27),at(wall,225,27),at(wall,315,27),
+    at(crates,225,8),at(logs,60,7),at(wall,135,9)]],
+  ['Abendfeuer',-500,200,32,[
+    at(L.buildLighthouse,270,16),at(house,30,17),at(house,150,17),at(shed,330,17),at(shed,210,17),
+    at(wall,90,9),at(crates,0,8),at(wall,180,8)]],
+  ['Birkenfurt',260,-160,34,[
+    at(village.buildInn,180,16),at(house,90,19),at(house,270,19),at(shed,20,18),at(stall,330,16),
+    at(logs,225,9),at(crates,135,9),at(crates,305,8)]],
+  ['Wollgrund',-160,480,38,[
+    at(farm.buildStable,0,20),at(house,180,18),at(L.buildWaterTower,100,17),at(shed,260,18),
+    at(wall,45,11),at(wall,315,11),at(crates,140,9),at(logs,220,9)]],
+  ['Ginsterhof',130,500,38,[
+    at(farm.buildWindmill,180,20),at(farm.buildBarn,60,20),at(farm.buildFieldPlot,300,20,.2),at(house,0,20),
+    at(crates,120,9),at(wall,240,9),at(logs,330,9)]],
+  ['Hohlacker',260,200,38,[
+    at(L.buildWaterTower,0,0,.4),at(farm.buildBarn,200,22),at(farm.buildFieldPlot,60,22,-.2),
+    at(farm.buildFieldPlot,120,22,.15),at(house,300,20),at(shed,0,20),
+    at(wall,160,10),at(crates,250,10),at(logs,30,10)]],
+  ['Mondsteinkreis',-370,-180,34,[
+    at(ruins.buildMonolith,0,17),at(ruins.buildMonolith,120,17),at(ruins.buildMonolith,240,17),
+    at(ruins.buildStatue,60,14),at(ruins.buildStatue,180,14),at(ruins.buildStatue,300,14),
+    at(ruins.buildArch,0,0,.3),at(crates,90,8),at(wall,210,9),at(wall,330,9)]],
+  ['Lerchenhang',-80,330,32,[
+    at(house,0,17),at(house,120,17),at(house,240,17),at(stall,60,13),at(stall,180,13),
+    at(village.buildWell,0,0,0),at(crates,300,9),at(wall,90,8)]],
+];
+for (const [name,x,z,r,layout] of NEW_PLACES) hamlet(name,x,z,r,layout);
 ROADS.push(
   [[30,-330],[0,-248],[-60,-150],[-60,30],[-106,72],[-140,-112]],
   [[-420,-60],[-330,-120],[-262,-212]],
   [[-420,-60],[-396,45],[-330,120]],
   [[390,120],[334,165],[260,120]],
-  [[210,390],[167,337],[120,220]]
+  [[210,390],[167,337],[120,220]],
+  [[60,170],[105,150],[150,120]],
+  [[260,200],[262,150],[260,120]],
+  [[-220,60],[-160,58],[-106,72]],
+  [[260,-160],[255,-60],[285,-15]],
+  [[130,500],[80,455],[40,418]],
+  [[-80,330],[-70,280],[-60,250]]
 );
 
 // ---------- Gelände & Wasser ----------

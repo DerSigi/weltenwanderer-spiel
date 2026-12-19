@@ -34,9 +34,11 @@ Mit dem eingebauten Starter kann ein eigenes temporäres Spielgerät parallel zu
 
 ## Steuerung
 WASD laufen · Shift sprinten · Leertaste springen / klettern · C ducken (beim Sprinten: rutschen) · Y/Z hinlegen
-Linksklick schießen · Rechte Maustaste zum Zielen halten · R nachladen · E öffnen/aufheben · G wegwerfen · 1/2 Waffe wechseln
+Linksklick schießen · Rechte Maustaste zum Zielen halten · R nachladen · E öffnen/aufheben (halten: Teammitglied wiederbeleben) · G wegwerfen · 1/2 Waffe wechseln
 H automatisch behandeln · 4 Verband · 5 Aderpresse · 6 Medkit
 F1 Hilfe · V Ego/3.-Person · Tab Spielerliste · F Erkundungsflug (nur Solo-Lobby)
+Q (im Match; im Erkundungsflug sinken) oder mittlere Maustaste: Team-Markierung am Fadenkreuz setzen (erneut auf die eigene Markierung zielen löscht sie) · auf der großen Karte Linksklick markieren, Rechtsklick löschen. Jeder hat eine Markierung, nur das eigene Team sieht sie mit Entfernung, zum Rundenwechsel verschwinden alle.
+M oder Klick auf die Minikarte: große Inselkarte mit Orten, Zone, Team und Flugroute (schließen mit M oder Esc; in der Lobby wechselt der Host mit M den Modus)
 
 **Bewegung:** Bunny-Hop (beim Springen strafen und die Maus mitziehen), Slide-Hop, an Kanten hochziehen, Tempo hängt von Untergrund und Steigung ab.
 
@@ -47,6 +49,7 @@ Beim Zielen wird die Vergrößerung eingeblendet. Je nach Waffe reicht sie von 1
 - **Verband** stoppt leichte Blutungen, **Aderpresse** stoppt starke, **Medkit** heilt 50 HP und stoppt leichte Blutungen. Während der Behandlung kann man nicht schießen und läuft langsam.
 - Wer blutet, hinterlässt eine Blutspur. Mit starker Blutung kann man nicht sprinten, unter 30 HP humpelt man.
 - Wenig Leben: Farben verblassen, Herzschlag. Wer verblutet, wird dem Schützen angerechnet.
+- **Teamrunden:** Wer auf 0 HP fällt, während ein Teammitglied noch steht, wird **niedergeschlagen** statt sofort auszuscheiden. Am Boden kriecht man langsam (WASD), ohne Waffen und ohne Selbstheilung. Nach 40 Sekunden blutet man aus; jeder weitere Treffer, die Zone und Blutungen verkürzen die Zeit. Ein Teammitglied in höchstens 2 m Abstand hält **E** 5 Sekunden lang gedrückt. Danach steht man mit 25 HP wieder auf, Blutungen sind gestoppt. Loslassen, Weggehen oder ein Treffer am Helfer brechen ab. Liegen alle Teammitglieder am Boden, scheidet das Team sofort aus. Den Kill bekommt, wer niedergeschlagen hat.
 - Beim Tod sackt die Figur zusammen und fällt, darunter breitet sich langsam eine Blutlache aus. Danach schaut man Mitspielern zu.
 
 ## Waffen und Munition
