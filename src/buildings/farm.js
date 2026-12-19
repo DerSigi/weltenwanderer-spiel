@@ -1,3 +1,5 @@
+import { bevel, surface } from '../modelDetails.js';
+import { courses, shell } from './craft.js';
 // Bauernhof-Gebäude: Windmühle, Scheune, Pferdestall mit Koppel, Gemüsefeld.
 // Eigenes Design, nur prozedurale Geometrie. Geometrien gleicher Farbe werden
 // intern zu einem Mesh zusammengefasst (eigener kleiner Merge, kein Import).
@@ -30,7 +32,7 @@ function kit(THREE, toon, mesh) {
       bg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
       bg.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
       bg.computeBoundingSphere();
-      parent.add(mesh(bg, toon(color)));
+      parent.add(mesh(bg, color === 0x34465a ? surface(toon,color,.24,.14) : toon(color)));
     }
     buckets.clear();
   }
@@ -66,22 +68,23 @@ export function buildWindmill({ THREE, toon, palette: P, mesh, rng }) {
 
   // Steinsockel
   const baseTop = 2.6, rB = 3.3, rT = 3.1;
-  K.add(P.stone, new THREE.CylinderGeometry(rT, rB, baseTop + 0.6, 8).rotateY(oct), 0, (baseTop - 0.6) / 2, 0);
-  K.add(P.stoneDark, new THREE.CylinderGeometry(rB + 0.15, rB + 0.2, 0.5, 8).rotateY(oct), 0, -0.1, 0);
+  // Sieben geschlossene Wandfelder, am achten Feld bleibt der Eingang frei.
+  for(let k=1;k<8;k++) {
+    const wall = new THREE.BoxGeometry(2.49,2.7,.21).rotateX(-.058)
+      .translate(0,1.25,2.87).rotateY(k*PI/4);
+    K.add(P.stone,wall);
+  }
+  K.add(P.stoneDark, new THREE.CylinderGeometry(rB + .15,rB+.2,.75,8).rotateY(oct),0,-.225,0);
   K.add(P.stoneDark, new THREE.CylinderGeometry(rT + 0.12, rT + 0.12, 0.22, 8).rotateY(oct), 0, baseTop - 0.1, 0);
   const baseAp = (y) => co * (rB + (rT - rB) * (y + 0.6) / (baseTop + 0.6));
-  for (let i = 0; i < 26; i++) {
-    const k = Math.floor(rng() * 8); if (k === 0 && rng() < 0.8) continue;
-    const y = 0.4 + rng() * 1.9, a = k * PI / 4, ap = baseAp(y) + 0.03, off = (rng() - 0.5) * 1.6;
-    K.add(P.stoneDark, new THREE.BoxGeometry(0.5 + rng() * 0.4, 0.3, 0.1).translate(off, 0, ap).rotateY(a), 0, y, 0);
-  }
-  // Tür im Sockel (vorne, +z)
   const ap0 = baseAp(1.2);
-  K.box(P.stoneDark, 1.8, 2.6, 0.2, 0, 1.2, ap0 + 0.02);
-  K.box(P.woodDark, 1.25, 2.2, 0.16, 0, 1.1, ap0 + 0.1);
-  for (const y of [0.45, 1.75]) K.box(P.woodLight, 1.15, 0.12, 0.06, 0, y, ap0 + 0.2);
-  K.box(P.woodLight, 0.12, 1.5, 0.06, 0, 1.1, ap0 + 0.2, 0, 0, 0.75);
-  K.box(P.metal, 0.08, 0.08, 0.1, 0.45, 1.1, ap0 + 0.24);
+  for(const side of [-1,1]) {
+    K.box(P.stone,.62,2.48,.21,.94*side,1.32,ap0-.09,-.058);
+    K.box(P.woodDark,.12,2.3,.24,.68*side,1.4,ap0);
+  }
+  K.box(P.woodDark,1.5,.17,.26,0,2.51,ap0);
+  for(let j=0;j<5;j++) K.box(j%2 ? P.wood : P.woodDark,.09,2.11,.24,-.58,1.38,ap0-.12-.25*j);
+  for(const y of [.65,2.05]) K.box(P.metal,.12,.08,1.19,-.57,y,ap0-.62);
   K.box(P.stone, 2.2, 0.22, 0.9, 0, 0.0, ap0 + 0.45);
   K.box(P.stone, 1.8, 0.22, 0.5, 0, 0.2, ap0 + 0.3);
   // kleines Fenster im Sockel
@@ -91,6 +94,14 @@ export function buildWindmill({ THREE, toon, palette: P, mesh, rng }) {
     K.add(glass, new THREE.BoxGeometry(0.5, 0.6, 0.16).translate(0, 0, ap).rotateY(a), 0, 1.5, 0);
   }
 
+  // Sprossen der kleinen Fenster und versetztes Mauerwerk.
+  for (const side of [-1,1]) {
+    for(const [w,h] of [[.06,.62],[.53,.06]]) K.box(P.woodLight,.07,h,w,side*(baseAp(1.5)+.086),1.5,0);
+  }
+  for(let k=0;k<8;k++) courses(THREE,2.38,2.28,.54,.29,0xa69682,(x,y,w,h,c)=>{
+    if(k===0 && Math.abs(x)<.96+w/2 || (k===2 || k===6) && Math.abs(x)<.68 && Math.abs(y-1.3)<.6) return;
+    K.add(c,bevel(THREE,w,h,.087).translate(x,y+.17,baseAp(y+.17)+.008).rotateY(k*PI/4));
+  });
   // Galerie auf dem Sockel
   const gy = baseTop + 0.09, gr = 3.95;
   K.add(P.woodDark, new THREE.CylinderGeometry(gr, gr, 0.18, 8).rotateY(oct), 0, gy, 0);
@@ -99,7 +110,7 @@ export function buildWindmill({ THREE, toon, palette: P, mesh, rng }) {
     K.box(P.woodDark, 0.12, 1.0, 0.12, Math.sin(a) * (gr - 0.1), gy + 0.55, Math.cos(a) * (gr - 0.1));
     const fa = k * PI / 4, segL = 2 * (gr - 0.1) * Math.sin(oct), ap = (gr - 0.1) * co;
     for (const ry of [0.55, 1.02]) K.box(P.woodLight, segL, 0.08, 0.08, Math.sin(fa) * ap, gy + ry, Math.cos(fa) * ap, 0, fa, 0);
-    K.add(P.woodDark, new THREE.BoxGeometry(0.12, 1.1, 0.12).rotateX(0.75).translate(0, 0, baseAp(2) + 0.35).rotateY(fa), 0, baseTop - 0.45, 0);
+    if(k!==0) K.add(P.woodDark, new THREE.BoxGeometry(0.12, 1.1, 0.12).rotateX(0.75).translate(0, 0, baseAp(2) + 0.35).rotateY(fa), 0, baseTop - 0.45, 0);
   }
 
   // Holzkörper (achteckig, konisch)
@@ -219,10 +230,19 @@ export function buildBarn({ THREE, toon, palette: P, mesh, rng }) {
   const ridgeY = y0 + wallH + rise, eaveY = y0 + wallH;
 
   K.box(P.stoneDark, W + 0.4, 0.8, D + 0.4, 0, -0.2, 0);
-  const s = new THREE.Shape();
-  s.moveTo(-hw, 0); s.lineTo(hw, 0); s.lineTo(hw, wallH); s.lineTo(0, wallH + rise); s.lineTo(-hw, wallH);
-  K.add(P.wood, new THREE.ExtrudeGeometry(s, { depth: D, bevelEnabled: false }), 0, y0, -hd);
-  K.box(P.stone, W + 0.12, 1.0, D + 0.12, 0, y0 + 0.5, 0);
+  const wall = (w,h,d,c,[x,y,z]) => K.box(c,w,h,d,x,y,z);
+  shell(wall,W,D,y0,y0+wallH,0,3.7,3.9,P.wood);
+  const gable = new THREE.Shape();
+  gable.moveTo(-hw,0); gable.lineTo(hw,0); gable.lineTo(0,rise);
+  for (const side of [-1,1]) {
+    K.add(P.wood,new THREE.ExtrudeGeometry(gable,{depth:.2,bevelEnabled:false}),0,eaveY,side*hd-(side>0 ? .2 : 0));
+    courses(THREE,W,1,.6,.25,P.stoneDark,(x,y,w,h,c)=>{
+      if(side<0 || Math.abs(x)-w/2>=1.85) K.add(c,bevel(THREE,w,h,.105),x,y0+y,side*(hd+.02));
+    });
+    courses(THREE,D,1,.6,.25,P.stoneDark,(z,y,w,h,c)=>{
+      K.add(c,bevel(THREE,.11,h,w),side*(hw+.02),y0+y,z);
+    });
+  }
 
   // Bretterleisten an den Längsseiten
   const winZ = [-3.8, 3.8];
@@ -269,10 +289,10 @@ export function buildBarn({ THREE, toon, palette: P, mesh, rng }) {
   for (const sx of [-1, 1]) {
     const cx = (dx * sc + nx * th / 2) * sx, cy = ridgeY + dy * sc + ny * th / 2;
     K.box(P.roofRed, plateW, th, roofD, cx, cy, 0, 0, 0, -sx * pitch);
-    for (let si = 0.7; si < plateW - 0.3; si += 0.85) {
-      const px = (dx * (si - 0.1) + nx * (th + 0.02)) * sx, py = ridgeY + dy * (si - 0.1) + ny * (th + 0.02);
-      K.box(shingle, 0.14, 0.07, roofD, px, py, 0, 0, 0, -sx * pitch);
-    }
+    courses(THREE,roofD,plateW,.4,.39,shingle,(z,u,w,h,c)=>{
+      const offset=u-.1;
+      K.box(c,h+.018,.062,w,(dx*offset+nx*(th+.024))*sx,ridgeY+dy*offset+ny*(th+.024),z,0,0,-sx*(pitch-.083));
+    });
     // Windbretter
     for (const sz of [-1, 1]) K.box(P.woodLight, plateW, 0.3, 0.12, (dx * sc + nx * 0.02) * sx, ridgeY + dy * sc + ny * 0.02, sz * (roofD / 2 + 0.03), 0, 0, -sx * pitch);
   }
@@ -280,7 +300,7 @@ export function buildBarn({ THREE, toon, palette: P, mesh, rng }) {
 
   // Großes Doppeltor (+z)
   const fz = hd;
-  K.box(dark, doorHalf * 2, doorTop - y0, 0.05, 0, (doorTop + y0) / 2, fz + 0.01);
+
   K.box(P.thatch, 1.6, 0.9, 0.06, -0.8, y0 + 0.45, fz + 0.02);
   for (const sx of [-1, 1]) K.box(P.woodLight, 0.3, doorTop - y0 + 0.3, 0.26, sx * (doorHalf + 0.15), (doorTop + y0 + 0.3) / 2, fz + 0.05);
   K.box(P.woodLight, doorHalf * 2 + 0.6, 0.35, 0.26, 0, doorTop + 0.15, fz + 0.05);
@@ -388,10 +408,10 @@ export function buildStable({ THREE, toon, palette: P, mesh, rng }) {
   const ang = Math.atan((hFront - hBack) / depth), roofDepth = Math.hypot(depth, hFront - hBack) + 1.2;
   const roofY = (hFront + hBack) / 2 + 0.2;
   K.box(P.roofGreen, 15.4, 0.22, roofDepth, 0, roofY, zc + 0.05, -ang, 0, 0);
-  for (let i = 0; i < 7; i++) {
-    const off = -roofDepth / 2 + 0.6 + i * (roofDepth - 1.0) / 6;
-    K.box(0x4d6b3b, 15.4, 0.07, 0.14, 0, roofY + 0.13 + Math.sin(ang) * off, zc + 0.05 + Math.cos(ang) * off, -ang, 0, 0);
-  }
+  courses(THREE,15.4,roofDepth,.4,.42,0x506048,(x,v,w,h,c)=>{
+    const off=v-roofDepth/2;
+    K.box(c,w,.05,h+.016,x,roofY+.135+Math.sin(ang)*off,zc+.05+Math.cos(ang)*off,-ang+.06);
+  });
   for (let x = -6.5; x <= 6.6; x += 1.3) K.box(P.woodDark, 0.14, 0.2, depth + 0.4, x, roofY - 0.2, zc, -ang, 0, 0);
   K.box(P.woodLight, 15.5, 0.3, 0.1, 0, roofY + Math.sin(ang) * roofDepth / 2 - 0.05, zc + 0.05 + roofDepth / 2 + 0.02, -ang, 0, 0);
 

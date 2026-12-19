@@ -1,3 +1,5 @@
+import { bevel, surface } from '../modelDetails.js';
+import { courses, shell } from './craft.js';
 // Bergdorf: Wohnhaus, Gasthaus, Marktstand, Brunnen.
 // Fachwerk/Holz auf Steinsockel, steile Dächer, eigenes Design.
 
@@ -56,7 +58,7 @@ function builder(ctx) {
         bg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
         bg.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
         bg.computeBoundingSphere();
-        group.add(mesh(bg, opts ? toon(color, opts) : toon(color)));
+        group.add(mesh(bg, color === GLASS ? surface(toon,color,.24,.14,opts) : toon(color, opts)));
       }
       return group;
     },
@@ -78,10 +80,9 @@ function gableRoof(B, { W, D, H, pitch, ohS = 0.6, ohG = 0.45, t = 0.22, color, 
   for (const side of [0, Math.PI]) {
     B.at([0, H + rise, 0], [pitch, side, 0], () => {
       B.box(Wr, t, L + 0.12, color, [0, t / 2, L / 2 - 0.06]);
-      if (rows) {
-        const n = Math.max(2, Math.round(L / 0.5));
-        for (let i = 1; i <= n; i++) B.box(Wr + 0.04, 0.06, 0.12, dark, [0, t + 0.01, L - (i - 0.6) * (L / n)], [-0.12, 0, 0]);
-      }
+      courses(THREE, Wr, L, rows ? .36 : .23, rows ? .38 : .55, color, (x,z,w,h,c) => {
+        B.box(w,.052,h+.02,c,[x,t+.023,z],[-.074,0,0]);
+      });
       for (const sx of [-1, 1]) B.box(0.12, t + 0.2, L + 0.14, P.woodDark, [sx * (Wr / 2 + 0.05), t / 2 - 0.08, L / 2 - 0.05]);
       B.box(Wr + 0.2, t + 0.12, 0.12, P.woodDark, [0, t / 2 - 0.04, L + 0.04]);
     });
@@ -123,6 +124,10 @@ function windowUnit(B, rng, { x, y, w = 0.9, h = 1.1, shutter, flowers = false }
   B.box(0.1, h, 0.12, P.woodLight, [x + w / 2 + 0.03, y, fz]);
   B.box(0.06, h, 0.1, P.woodLight, [x, y, fz]);
   B.box(w, 0.06, 0.1, P.woodLight, [x, y + h * 0.1, fz]);
+  for(const s of [-1,1]) {
+    B.box(.025,h,.052,P.woodLight,[x+s*w*.25,y,.077]);
+    B.box(w+.13,.029,.045,P.woodDark,[x,y+s*h*.49,.125]);
+  }
   if (shutter != null) {
     const sw = w / 2 + 0.04, sd = B.shade(shutter, 0.75);
     for (const sx of [-1, 1]) {
@@ -148,34 +153,46 @@ function windowUnit(B, rng, { x, y, w = 0.9, h = 1.1, shutter, flowers = false }
 }
 
 // Holztür mit Rahmen, Beschlägen und Knauf.
-function doorUnit(B, { x, y = 0, w = 1.1, h = 2.2, color, arch = false }) {
+function doorUnit(B, { x, y = 0, w = 1.1, h = 2.2, color, arch = false, open = false }) {
   const P = B.P, c = color ?? P.wood;
-  B.box(w, h, 0.1, c, [x, y + h / 2, 0.02]);
-  const n = 4;
-  for (let i = 1; i < n; i++) B.box(0.035, h - 0.05, 0.12, B.shade(c, 0.7), [x - w / 2 + (i * w) / n, y + h / 2, 0.03]);
+  B.at([x-w/2,y,0],[0,open ? Math.PI/2 : 0,0],()=>{
+    const x=w/2, y=open ? .11 : 0;
+    B.box(w,h-y,.1,c,[x,(y+h)/2,.02]);
+    const n = 4;
+    for (let i = 1; i < n; i++) B.box(0.025, h - 2*y - 0.05, 0.12, B.shade(c, 0.7), [x - w / 2 + (i * w) / n, y + h / 2, 0.03]);
+    for (const hy of [0.3, h - 0.35]) B.box(w * 0.55, 0.07, 0.13, P.metal, [x - w * 0.2, y + hy, 0.05]);
+    B.sph(0.06, P.gold, [x + w * 0.32, y + h * 0.48, 0.12], undefined, 4);
+  });
   if (arch) {
-    B.put(new B.THREE.CylinderGeometry(w / 2, w / 2, 0.1, 10, 1, false, -Math.PI / 2, Math.PI), c, [x, y + h, 0.02], [Math.PI / 2, 0, 0]);
+    B.put(new B.THREE.CylinderGeometry(w / 2, w / 2, 0.1, 10, 1, false, -Math.PI / 2, Math.PI), c, [x, y + h, 0.02], [-Math.PI / 2, 0, 0]);
     B.put(new B.THREE.TorusGeometry(w / 2 + 0.08, 0.1, 4, 10, Math.PI), P.woodDark, [x, y + h, 0.06]);
   } else {
     B.box(w + 0.3, 0.18, 0.18, P.woodDark, [x, y + h + 0.09, 0.07]);
   }
   B.box(0.14, h + (arch ? 0 : 0.05), 0.16, P.woodDark, [x - w / 2 - 0.07, y + h / 2, 0.06]);
   B.box(0.14, h + (arch ? 0 : 0.05), 0.16, P.woodDark, [x + w / 2 + 0.07, y + h / 2, 0.06]);
-  for (const hy of [0.3, h - 0.35]) B.box(w * 0.55, 0.07, 0.13, P.metal, [x - w * 0.2, y + hy, 0.05]);
-  B.sph(0.06, P.gold, [x + w * 0.32, y + h * 0.48, 0.12], undefined, 4);
+
 }
 
 // Fachwerkfassade (lokal: Wand in XY-Ebene, Außenseite +Z, Wand bei z=0).
 function timberFacade(B, { len, y0, y1, openings = [], c, cross = true }) {
-  const th = 0.17, z = 0.03, d = 0.1;
-  B.box(len + 0.05, th, d, c, [0, y0 + th / 2, z]);
+  const th = 0.17, z = 0.045, d = 0.15;
+  const door = openings.find(o=>o.bottom === undefined);
+  if (!door) B.box(len+.05, th, d, c, [0,y0+th/2,z]);
+  else for(const s of [-1,1]) {
+    const span=len/2-door.w/2-s*door.x;
+    B.box(span,th,d,c,[s*(len-span)/2,y0+th/2,z]);
+  }
   B.box(len + 0.05, th, d, c, [0, y1 - th / 2, z]);
   const posts = [-len / 2 + th / 2, len / 2 - th / 2];
   for (const o of openings) { posts.push(o.x - o.w / 2 - 0.18); posts.push(o.x + o.w / 2 + 0.18); }
   posts.sort((a, b) => a - b);
   const clean = [];
   for (const p of posts) if (!clean.length || p - clean[clean.length - 1] > 0.3) clean.push(p);
-  for (const p of clean) B.box(th, y1 - y0, d, c, [p, (y0 + y1) / 2, z]);
+  for (const p of clean) {
+    B.put(bevel(B.THREE,th,y1-y0,d,.012),c,[p,(y0+y1)/2,z],[0,0,.009*Math.sin(4*p)]);
+    for(const y of [y0+.14,y1-.14]) B.cyl(.024,.024,.036,B.P.woodLight,[p,y,z+d/2],[Math.PI/2,0,0]);
+  }
   for (let i = 0; i < clean.length - 1; i++) {
     const a = clean[i], b = clean[i + 1];
     const inside = openings.some((o) => o.x > a && o.x < b);
@@ -207,19 +224,11 @@ function stonePlinth(B, rng, { W, D, h, y = -1 }) {
   B.box(W + 0.08, 0.1, D + 0.08, P.stoneDark, [0, h - 0.02, 0]);
   for (const [len, face] of [[W, 'z'], [D, 'x']]) {
     for (const s of [-1, 1]) {
-      let x = -len / 2 + 0.1;
-      let row = 0;
-      while (x < len / 2 - 0.3) {
-        const bw = 0.35 + rng() * 0.5;
-        const yy = 0.15 + (row++ % 2) * 0.3 + rng() * 0.08;
-        if (yy < h - 0.15 && rng() < 0.75) {
-          const cx = Math.min(x + bw / 2, len / 2 - bw / 2);
-          const col = rng() < 0.5 ? P.stoneDark : P.rock;
-          if (face === 'z') B.box(bw, 0.22, 0.08, col, [cx, yy, s * (D / 2 + 0.02)]);
-          else B.box(0.08, 0.22, bw, col, [s * (W / 2 + 0.02), yy, cx]);
-        }
-        x += bw + 0.08;
-      }
+      courses(B.THREE,len,h+.08,.54,.24,0x948679,(x,dy,w,bh,c)=>{
+        const shift=(rng()-.5)*.02;
+        const at=face==='z' ? [x,dy-.08,s*(D/2+.014)] : [s*(W/2+.014),dy-.08,x];
+        B.put(bevel(B.THREE,w,bh,.08,.019),c,at,[0,face==='z'?0:Math.PI/2,shift]);
+      });
     }
   }
 }
@@ -296,9 +305,10 @@ export function buildCottage(ctx) {
 
   const W = 6, D = 5, S = 0.75, H = 4.0;
   stonePlinth(B, rng, { W: W + 0.3, D: D + 0.3, h: S });
-  B.box(W, H - S, D, P.plaster, [0, (H + S) / 2, 0]);
+
 
   const doorX = side * 0.7;
+  shell(B.box,W,D,S,H,doorX,1.1,2.2,P.plaster);
   const winA = -side * 1.75, winB = side * 2.15;
   // Vorderseite
   B.at([0, 0, D / 2], [0, 0, 0], () => {
@@ -310,7 +320,7 @@ export function buildCottage(ctx) {
         { x: winB, w: 0.7, top: 2.95, bottom: 1.85 },
       ],
     });
-    doorUnit(B, { x: doorX, y: S, w: 1.1, h: 2.2 });
+    doorUnit(B, { x: doorX, y: S, w: 1.1, h: 2.2, open: true });
     windowUnit(B, rng, { x: winA, y: 2.4, w: 0.9, h: 1.0, shutter, flowers: true });
     windowUnit(B, rng, { x: winB, y: 2.4, w: 0.7, h: 1.0, shutter, flowers: true });
     // Stufen
@@ -402,7 +412,12 @@ export function buildInn(ctx) {
 
   // Erdgeschoss aus Stein
   B.box(W + 0.3, 1.3, D + 0.3, P.stoneDark, [0, -0.35, 0]);
-  B.box(W, G - 0.3, D, P.stone, [0, (G + 0.3) / 2, 0]);
+  shell(B.box,W,D,.3,G,0,1.5,2.2,P.stone);
+  for (const side of [-1,1]) courses(THREE,W-.9,2.88,.62,.32,0xc0b29e,(x,y,w,h,c)=>{
+    if (side===1 && Math.abs(x)<.87+w/2) return;
+    if (y<2 && y>.55 && (side>0 ? Math.abs(Math.abs(x)-3.1)<1.45 : [-3,0,3].some(a=>Math.abs(a-x)<.8))) return;
+    B.put(bevel(THREE,w,h,.073),c,[x,.3+y,side*(D/2+.009)]);
+  });
   // Ecksteine (Quader)
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (let i = 0; i < 6; i++) {
     const big = i % 2 === 0;
@@ -422,7 +437,7 @@ export function buildInn(ctx) {
 
   // Front: Erdgeschoss
   B.at([0, 0, D / 2], [0, 0, 0], () => {
-    doorUnit(B, { x: 0, y: 0.2, w: 1.5, h: 2.2, arch: true, color: P.wood });
+    doorUnit(B, { x: 0, y: 0.3, w: 1.5, h: 2.2, open: true, arch: true, color: P.wood });
     B.box(2.4, 0.2, 0.9, P.stoneDark, [0, 0.1, 0.45]);
     B.box(2.0, 0.12, 0.5, P.stone, [0, 0.26, 0.3]);
     for (const x of [-3.2, 3.0]) {

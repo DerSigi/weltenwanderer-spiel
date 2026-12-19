@@ -1,5 +1,6 @@
+import { spawnBots, updateBots, clearBots } from './bots.js';
 // Spiel-Logik des Servers (Battle Royale). Läuft im LAN-Server (Node) und im Solo-Modus im Browser.
-import { rawHeight } from '../world/terrain.js';
+import { rawHeight, heightAt } from '../world/terrain.js';
 import { randomWeaponId, WEAPONS, AMMO, AMMO_IDS } from '../game/weapons.js';
 
 export const LOBBY = { x: 40, z: 418, r: 14 };
@@ -12,18 +13,19 @@ export const MEDS = { bandage: { name: 'Verband', max: 8, time: 2.5 }, tournique
 function randomMed() { const r = Math.random(); return r < 0.55 ? 'bandage' : r < 0.8 ? 'tourniquet' : 'medkit'; }
 
 export class GameServer {
-  constructor() {
+  constructor(collision = null) {
+    this.collision = collision; this.botCount = collision ? 8 : 0;
     this.players = new Map(); this.items = new Map(); this.opened = new Set();
     this.nextId = 1; this.nextItem = 1; this.timers = [];
     this.phase = 'lobby'; this.teamSize = 2; this.host = null; this.bus = null; this.zone = null; this.startTeams = 0; this.lastZoneTick = 0;
   }
   now() { return Date.now(); }
-  broadcast(msg, except = null) { msg.now = this.now(); const s = JSON.stringify(msg); for (const p of this.players.values()) if (p !== except) p.conn.send(s); }
+  broadcast(msg, except = null) { msg.now = this.now(); const s = JSON.stringify(msg); for (const p of this.players.values()) if (!p.bot && p !== except) p.conn.send(s); }
   sendTo(p, msg) { msg.now = this.now(); p.conn.send(JSON.stringify(msg)); }
   lobbySpot() { const a = Math.random() * Math.PI * 2, r = 3 + Math.random() * LOBBY.r; return { x: LOBBY.x + Math.cos(a) * r, z: LOBBY.z + Math.sin(a) * r }; }
   lobbyInfo() {
-    return { t: 'lobby', teamSize: this.teamSize, host: this.host, phase: this.phase,
-      players: [...this.players.values()].map(p => ({ id: p.id, name: p.name, color: p.color, team: p.team, alive: p.alive, inMatch: p.inMatch, kills: p.kills })) };
+    return { t: 'lobby', botCount: this.botCount, teamSize: this.teamSize, host: this.host, phase: this.phase,
+      players: [...this.players.values()].map(p => ({ id: p.id, bot: !!p.bot, name: p.name, color: p.color, team: p.team, alive: p.alive, inMatch: p.inMatch, kills: p.kills })) };
   }
 
   join(conn, name) {
@@ -33,7 +35,7 @@ export class GameServer {
     if (!this.host || !this.players.has(this.host)) this.host = id;
     this.sendTo(p, { t: 'welcome', id, color: p.color, name: p.name, spawn: this.lobbySpot(), phase: this.phase, teamSize: this.teamSize, host: this.host,
       items: [...this.items.values()], opened: [...this.opened], bus: this.bus, zone: this.zone,
-      players: [...this.players.values()].filter(o => o !== p).map(o => ({ id: o.id, name: o.name, color: o.color, team: o.team, hp: o.hp, alive: o.alive, inMatch: o.inMatch, kills: o.kills, state: o.state })) });
+      players: [...this.players.values()].filter(o => o !== p).map(o => ({ id: o.id, bot: !!o.bot, name: o.name, color: o.color, team: o.team, hp: o.hp, alive: o.alive, inMatch: o.inMatch, kills: o.kills, state: o.state })) });
     this.broadcast({ t: 'join', id, name: p.name, color: p.color, team: p.team, alive: p.alive }, p);
     this.broadcast(this.lobbyInfo());
     return p;
@@ -41,7 +43,8 @@ export class GameServer {
   leave(conn) {
     const p = conn.player; if (!p) return;
     this.players.delete(p.id);
-    if (this.host === p.id) this.host = this.players.size ? this.players.keys().next().value : null;
+    if (this.host === p.id) this.host = [...this.players.values()].find(o=>!o.bot)?.id ?? null;
+    if (!this.host) { this.backToLobby(); return; }
     this.broadcast({ t: 'leave', id: p.id, name: p.name });
     this.broadcast(this.lobbyInfo());
     if (this.phase === 'match' || this.phase === 'bus') this.checkWin();
@@ -96,7 +99,7 @@ export class GameServer {
         this.broadcast({ t: 'items', items }); break;
       }
       case 'spawnLoot': {
-        if (this.phase !== 'lobby' && !conn.local) break; // nur in der Lobby (Übungsplatz) bzw. solo
+        if (this.phase !== 'lobby' && (!conn.local || this.botCount)) break;
         const w = randomWeaponId(); const a = WEAPONS[w].ammo;
         const items = [{ k: 'w', w, mag: WEAPONS[w].mag }, { k: 'a', a, n: AMMO[a].stack * 2 }, { k: 'm', m: randomMed(), n: 1 }].map((it, i) => this.addItem({ ...it, ...this.ring(+msg.x, +msg.z, i, 3, 0.9), y: msg.y }));
         this.broadcast({ t: 'items', items }); break;
@@ -109,8 +112,14 @@ export class GameServer {
       }
       case 'settings': {
         if (p.id !== this.host || this.phase !== 'lobby') break;
-        this.teamSize = Math.max(1, Math.min(4, msg.teamSize | 0)); this.broadcast(this.lobbyInfo()); break;
+        if (msg.teamSize != null) this.teamSize = Math.max(1, Math.min(4, msg.teamSize | 0));
+        if (this.collision && [0,4,8,12,16].includes(msg.botCount)) this.botCount = msg.botCount;
+        this.broadcast(this.lobbyInfo()); break;
       }
+      case 'returnLobby':
+        if (p.id===this.host && (this.phase==='end' || (this.phase==='match' &&
+            ![...this.players.values()].some(o=>!o.bot && o.alive && o.inMatch)))) this.backToLobby();
+        break;
       case 'start': if (p.id === this.host && this.phase === 'lobby') this.startMatch(); break;
       case 'heal': {
         if (!p.alive || !MEDS[msg.kind]) break;
@@ -159,8 +168,10 @@ export class GameServer {
     }
   }
   backToLobby() {
+    this.timers.length = 0;
+    clearBots(this);
     this.phase = 'lobby'; this.items.clear(); this.opened.clear(); this.bus = null; this.zone = null;
-    for (const p of this.players.values()) { p.alive = true; p.hp = 100; p.inMatch = false; p.bleed = { light: false, heavy: false }; }
+    for (const p of this.players.values()) { p.alive = true; p.hp = 100; p.state = null; p.kills = 0; p.inMatch = false; p.bleed = { light: false, heavy: false }; }
     for (const p of this.players.values()) this.sendTo(p, { t: 'phase', phase: 'lobby', spawn: this.lobbySpot() });
     this.broadcast(this.lobbyInfo());
   }
@@ -177,7 +188,7 @@ export class GameServer {
       }
     }
     list.forEach(p => { p.inMatch = true; p.alive = true; p.hp = 100; p.kills = 0; p.bleed = { light: false, heavy: false }; });
-    this.startTeams = new Set(list.map(p => p.team)).size;
+    for (const p of list) p.state = null;
     this.items.clear(); this.opened.clear();
     // Flugroute quer über die Insel
     const a = Math.random() * Math.PI * 2, off = (Math.random() - 0.5) * 300;
@@ -185,10 +196,19 @@ export class GameServer {
     const from = [Math.cos(a) * -820 + nx * off, Math.sin(a) * -820 + nz * off], to = [Math.cos(a) * 820 + nx * off, Math.sin(a) * 820 + nz * off];
     const dur = Math.hypot(to[0] - from[0], to[1] - from[1]) / BUS_SPEED * 1000;
     const t0 = this.now() + 4000;
-    this.bus = { from, to, y: BUS_HEIGHT, t0, dur };
+    // Auch über dem Nordmassiv bleibt genügend Höhe für den freien Fall.
+    let y = BUS_HEIGHT;
+    for (let i=0; i<=410; i++) {
+      const k=i/410;
+      y=Math.max(y,110+heightAt(from[0]+(to[0]-from[0])*k,from[1]+(to[1]-from[1])*k));
+    }
+    this.bus = { from, to, y: Math.ceil(y), t0, dur };
     this.zone = { idx: -1, cx: 0, cz: 0, r: 900, ncx: 0, ncz: 0, nr: 900, waitEnd: t0, shrinkEnd: t0, dmg: 1 };
     this.nextZone();
     this.phase = 'match';
+    this.lastBotTick = this.now();
+    spawnBots(this,COLORS);
+    this.startTeams = this.aliveTeams().size;
     this.broadcast({ t: 'phase', phase: 'bus', bus: this.bus, zone: this.zone, teamSize: this.teamSize });
     this.broadcast(this.lobbyInfo());
   }
@@ -217,6 +237,7 @@ export class GameServer {
   tick() {
     const now = this.now();
     this.timers = this.timers.filter(t => { if (t.at <= now) { t.fn(); return false; } return true; });
+    if (this.phase === 'match' && this.botCount) updateBots(this,now);
     if (this.phase === 'match' && now - (this.lastBleed || 0) >= 1000) {
       this.lastBleed = now;
       for (const p of this.players.values()) {
@@ -245,8 +266,8 @@ function randomAmmo() {
 }
 
 /** Solo-Modus: gleicher Server, aber im Browser. */
-export function createLocalConnection(onMessage) {
-  const server = new GameServer(); server.teamSize = 1;
+export function createLocalConnection(onMessage, collision) {
+  const server = new GameServer(collision); server.teamSize = 1;
   const conn = { local: true, send: (s) => setTimeout(() => onMessage(JSON.parse(s)), 0) };
   setInterval(() => server.tick(), 100);
   return { local: true, hello(name) { server.join(conn, name); }, send(msg) { server.handle(conn, msg); } };

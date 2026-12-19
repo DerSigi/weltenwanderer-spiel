@@ -4,13 +4,14 @@ Dieses Projekt wird von **mehreren KI-Assistenten parallel** bearbeitet (Claude 
 Diese Datei ist die gemeinsame Arbeitsgrundlage. **Vor jeder Arbeit lesen: `AGENTS.md` und `HANDOFF.md`.**
 
 ## Das Spiel
-Originelles Battle Royale im Cel-Shading-Stil (three.js), läuft als EINE HTML-Datei im Browser, Mehrspieler im LAN.
+Originelles Battle Royale mit realistischer Grafik (three.js, PBR-Materialien, physikalischer Himmel), läuft als EINE HTML-Datei im Browser, Mehrspieler im LAN.
 Sprache im Spiel, in Kommentaren und Doku: **Deutsch**. Lizenz MIT.
 **Eigenes Design:** keine Figuren, Orte, Namen, Logos oder Assets aus existierenden Spielen nachbauen.
 
 ## Bauen und testen
 ```
 npm install
+node tools/test-match.mjs      # Lobby, Bots, Teamgrößen und Rundenwechsel
 node build.mjs                 # → dist/index.html (Spiel) + dist/weltenwanderer-server.cjs (LAN-Server)
 node dist/weltenwanderer-server.cjs 8080   # Server, dann http://localhost:8080 öffnen
 ```
@@ -26,6 +27,8 @@ node dist/weltenwanderer-server.cjs 8080   # Server, dann http://localhost:8080 
 |---|---|
 | `src/main.js` | Spielschleife, Bewegung, Schießen, HUD, Netzwerk-Client, Tod/Blut-Anzeige |
 | `src/net/gamelogic.js` | **Server-Logik** (läuft im Node-Server UND im Browser für Solo): Match, Zone, Truhen-Beute, Treffer, Blutung |
+| `src/net/bots.js` | Bot-Absprung, Navigation und Gegnerverhalten |
+| `src/net/spielnetz.js`, `Spielrunde/` | Tailscale-Spielnetz mit lokalem Browser-Host und eigenem tsnet-Gerät. Build und Integrationstest in `Spielrunde/README.md`. |
 | `src/net/server.js` | HTTP + WebSocket (`/ws`), Port aus argv |
 | `src/game/` | `weapons.js` (Waffen, Seltenheit, Munition), `collision.js` (three-mesh-bvh), `sound.js`, `blood.js` |
 | `src/world/` | Gelände (`terrain.js`), Weltaufbau/Platzierung (`world.js`), Materialien/Palette |
@@ -34,8 +37,9 @@ node dist/weltenwanderer-server.cjs 8080   # Server, dann http://localhost:8080 
 | `CONTRACT.md`, `WEAPONS_CONTRACT.md` | Pflichtregeln für neue Modelle |
 
 ## Netzwerk-Protokoll (JSON über WebSocket)
-Client → Server: `hello, state, shot, hit, pickup, drop, open, spawnLoot, team, settings, start, heal, chat`
+Client → Server: `hello, state, shot, hit, pickup, drop, open, spawnLoot, team, settings, start, returnLobby, heal, chat`
 Server → Client: `welcome, lobby, join, leave, state, shot, hp, kill, phase, zone, end, items, itemDel, opened, got, bleed, toast`
+Der Host wählt in der Lobby über `settings.botCount` 0, 4, 8, 12 oder 16 Bots. `returnLobby` beendet die Zuschauerphase, sobald alle Menschen ausgeschieden sind. Bots verwenden die gleichen Zustandsmeldungen wie Spieler.
 Neue Nachrichten in **beiden** Dateien (`gamelogic.js` und `main.js` → `onNet`) ergänzen und hier eintragen.
 
 ## Zusammenarbeit – so vermeiden wir Konflikte

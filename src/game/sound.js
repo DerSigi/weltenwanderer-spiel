@@ -7,11 +7,16 @@ const PROFILES = {
 };
 export class Sound {
   init() {
-    if (this.ctx) return;
+    if (this.ctx) {
+      if (this.ctx.state==='suspended') this.ctx.resume().catch(()=>{});
+      return;
+    }
     try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
     const len = this.ctx.sampleRate * 0.6; this.noise = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
     const d = this.noise.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-    this.master = this.ctx.createGain(); this.master.gain.value = 0.5; this.master.connect(this.ctx.destination);
+    this.master = this.ctx.createGain(); this.master.gain.value = 0.5; const limit=this.ctx.createDynamicsCompressor();
+    limit.threshold.value=-12; limit.ratio.value=8;
+    this.master.connect(limit).connect(this.ctx.destination);
   }
   env(gain, t, a, dur, v) { gain.gain.setValueAtTime(0.0001, t); gain.gain.exponentialRampToValueAtTime(v, t + a); gain.gain.exponentialRampToValueAtTime(0.0001, t + dur); }
   shot(kind, dist = 0) {
@@ -42,7 +47,11 @@ export class Sound {
     src.connect(f).connect(g).connect(this.master); src.start(t); src.stop(t + 0.6);
   }
   open() { this.beep(330, 0.12, 'triangle', 0.15, 1.6); setTimeout(() => this.beep(520, 0.18, 'triangle', 0.15, 1.5), 110); }
-  land() { this.beep(90, 0.08, 'sine', 0.12, 0.6); }
+  land() {
+    if (!this.ctx || this.ctx.currentTime < (this.nextLand || 0)) return;
+    this.nextLand=this.ctx.currentTime+.35;
+    this.beep(84,.09,'sine',.09,.55);
+  }
   mantle() { this.beep(200, 0.1, 'triangle', 0.08, 1.4); }
   win() { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => this.beep(f, 0.3, 'triangle', 0.2), i * 160)); }
   whoosh() {
