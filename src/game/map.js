@@ -1,4 +1,4 @@
-// Große Inselkarte (Taste M / Klick auf die Minikarte).
+// Große Inselkarte (Taste M / Klick auf die Minikarte) und Team-Markierungen („Pings“).
 // Orte kommen aus world.POIS, Zone/Luftschiff/Team aus dem Spielzustand von main.js.
 import { heightAt, roadDist, WORLD_SIZE, WATER_LEVEL } from '../world/terrain.js';
 
@@ -7,20 +7,33 @@ const CSS = `
 #bigmap{display:none;position:fixed;inset:0;z-index:6;background:#06121bf2;pointer-events:auto;
   flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#fff;text-shadow:0 1px 3px #000c}
 #bigmap.open{display:flex}
-#bigmap canvas{border-radius:10px;border:3px solid #f4ecd8;box-shadow:0 6px 30px #000a}
+#bigmap canvas{cursor:crosshair;border-radius:10px;border:3px solid #f4ecd8;box-shadow:0 6px 30px #000a}
 #bigmap header{font:700 18px system-ui;letter-spacing:.04em}
 #bigmap footer{font:13px system-ui;opacity:.92;display:flex;gap:16px;flex-wrap:wrap;justify-content:center;max-width:90vw}
-#bigmap kbd{color:#fff;background:#fff2;border:1px solid #fff5;border-radius:4px;padding:0 5px;font:inherit}
+#bigmap kbd,#pings kbd{color:#fff;background:#fff2;border:1px solid #fff5;border-radius:4px;padding:0 5px;font:inherit}
 #bigmap .lg i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+#pings{position:fixed;inset:0;pointer-events:none}
+#pings .pg{position:absolute;left:0;top:0;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;
+  font:700 12px system-ui;white-space:nowrap;text-shadow:0 1px 3px #000,0 0 2px #000}
+#pings .pg b{display:block;width:14px;height:14px;transform:rotate(45deg);border:2px solid #fff;background:var(--c);box-shadow:0 0 6px #000a;margin-top:3px}
+#pings .pg.edge{opacity:.8}
 `;
 
+const css = (c) => '#' + ((c >>> 0) & 0xffffff).toString(16).padStart(6, '0');
+
 /**
+ * @param o.THREE, o.scene, o.camera
+ * @param o.hud        Element, in das die HUD-Marker kommen
  * @param o.minimap    Canvas der Minikarte (Klick öffnet die Karte)
  * @param o.pois       () => world.POIS ([{name,x,z,kind}])
  * @param o.view       () => { me:{x,z,yaw}, mates:[{name,css,x,z}], zone, next, bus, phase }
+ * @param o.who        (id) => { name, color } | null
+ * @param o.myId       () => eigene Spieler-ID
+ * @param o.send       (msg) => void
  * @param o.onToggle   (open) => void – main.js gibt Maus/Pointer-Lock frei bzw. stellt ihn wieder her
  */
 export function createTeamMap(o) {
+  const { THREE, scene, camera } = o;
   const style = document.createElement('style'); style.textContent = CSS; document.head.appendChild(style);
 
   // ---------- Overlay ----------
@@ -29,11 +42,13 @@ export function createTeamMap(o) {
     <span class="lg"><i style="background:#e8483b"></i>Du</span><span class="lg"><i style="background:#4aa8ff"></i>Team</span>
     <span class="lg"><i style="background:#b07cff"></i>Zone</span><span class="lg"><i style="border:2px solid #fff;width:7px;height:7px"></i>Nächste Zone</span>
     <span class="lg"><i style="background:#f2c14e"></i>Luftschiff</span>
-    <span><kbd>M</kbd>/<kbd>Esc</kbd> schließen</span></footer>`;
+    <span><kbd>Linksklick</kbd> markieren · <kbd>Rechtsklick</kbd> Markierung löschen · <kbd>M</kbd>/<kbd>Esc</kbd> schließen</span></footer>`;
   document.body.appendChild(wrap);
   const cv = wrap.querySelector('canvas'), cx = cv.getContext('2d');
+  const pingLayer = document.createElement('div'); pingLayer.id = 'pings'; o.hud.appendChild(pingLayer);
 
   let open = false, terrain = null, size = 0;
+  const pings = new Map(); // Spieler-ID -> { x, y, z, el, beam }
 
   // Hochaufgelöstes Geländebild, erst beim ersten Öffnen berechnet
   function terrainImage() {
@@ -99,6 +114,15 @@ export function createTeamMap(o) {
       cx.fillStyle = '#fff'; cx.strokeStyle = '#222'; cx.lineWidth = 1.5 * u; cx.beginPath(); cx.arc(x, z, 4 * u, 0, 7); cx.fill(); cx.stroke();
       cx.lineWidth = 4 * u; cx.strokeStyle = '#000b'; cx.strokeText(p.name, x, z - 6 * u); cx.fillText(p.name, x, z - 6 * u);
     }
+    // Team-Markierungen
+    for (const [id, p] of pings) {
+      const x = toMap(p.x), z = toMap(p.z), w = o.who(id), c = w ? css(w.color) : '#fff';
+      cx.save(); cx.translate(x, z); cx.fillStyle = c; cx.strokeStyle = '#fff'; cx.lineWidth = 2 * u;
+      cx.beginPath(); cx.moveTo(0, 0); cx.lineTo(-7 * u, -11 * u); cx.arc(0, -14 * u, 8 * u, Math.PI * 0.8, Math.PI * 0.2); cx.closePath(); cx.fill(); cx.stroke();
+      cx.font = `700 ${12.5 * u}px system-ui`; cx.textBaseline = 'middle'; cx.textAlign = 'left'; cx.lineWidth = 3 * u; cx.strokeStyle = '#000b';
+      const label = `${w ? w.name : '?'} · ${Math.round(Math.hypot(p.x - v.me.x, p.z - v.me.z))} m`;
+      cx.strokeText(label, 11 * u, -14 * u); cx.fillStyle = '#fff'; cx.fillText(label, 11 * u, -14 * u); cx.restore();
+    }
     // Teammitglieder und eigene Position mit Blickrichtung
     cx.textAlign = 'center'; cx.textBaseline = 'top'; cx.font = `700 ${11 * u}px system-ui`;
     for (const m of v.mates) {
@@ -119,12 +143,93 @@ export function createTeamMap(o) {
     o.onToggle && o.onToggle(open);
   }
 
+  // Bedienung der großen Karte
+  const mapPos = (e) => { const r = cv.getBoundingClientRect(); return { x: fromMap((e.clientX - r.left) / r.width * cv.width), z: fromMap((e.clientY - r.top) / r.height * cv.height) }; };
+  cv.addEventListener('mousedown', e => {
+    e.preventDefault(); e.stopPropagation();
+    if (e.button === 2) { clearOwn(); return; }
+    if (e.button !== 0) return;
+    const p = mapPos(e); if (Math.abs(p.x) > WORLD_SIZE / 2 || Math.abs(p.z) > WORLD_SIZE / 2) return;
+    sendPing(p.x, Math.max(heightAt(p.x, p.z), WATER_LEVEL), p.z);
+  });
   wrap.addEventListener('mousedown', e => { if (e.target === wrap) setOpen(false); });
   wrap.addEventListener('contextmenu', e => e.preventDefault());
   o.minimap.addEventListener('mousedown', e => { e.preventDefault(); e.stopPropagation(); setOpen(!open); });
 
+  // ---------- Pings ----------
+  function sendPing(x, y, z) {
+    if (o.view().phase !== 'match') { o.toast && o.toast('Markierungen gibt es nur im Match'); return; }
+    o.send({ t: 'ping', x: +x.toFixed(1), y: +y.toFixed(1), z: +z.toFixed(1) });
+  }
+  function clearOwn() { if (pings.has(o.myId())) o.send({ t: 'unping' }); }
+  const beamGeo = new THREE.CylinderGeometry(0.18, 0.18, 1, 6, 1, true); beamGeo.translate(0, 0.5, 0);
+  function setPing(id, x, y, z) {
+    delPing(id);
+    const w = o.who(id), c = w ? w.color : 0xffffff;
+    const el = document.createElement('div'); el.className = 'pg'; el.style.setProperty('--c', css(c));
+    el.innerHTML = '<span></span><small></small><b></b>'; pingLayer.appendChild(el);
+    const beam = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.55, depthWrite: false, fog: false }));
+    beam.position.set(x, y, z); beam.scale.y = 80; beam.renderOrder = 6; scene.add(beam);
+    pings.set(id, { x, y, z, el, beam, name: w ? w.name : '?' });
+    if (open) draw();
+  }
+  function delPing(id) {
+    const p = pings.get(id); if (!p) return;
+    p.el.remove(); scene.remove(p.beam); p.beam.material.dispose(); pings.delete(id);
+  }
+  // Ping per Fadenkreuz: Strahl aus der Kamera; erneut auf die eigene Markierung = löschen
+  const _o = new THREE.Vector3(), _d = new THREE.Vector3(), _p = new THREE.Vector3();
+  function pingCrosshair(raycast) {
+    camera.getWorldPosition(_o); camera.getWorldDirection(_d);
+    const own = pings.get(o.myId());
+    if (own) {
+      _p.set(own.x, own.y + 1, own.z).sub(_o);
+      if (_d.angleTo(_p) < Math.max(0.035, 2.5 / Math.max(1, _p.length()))) { clearOwn(); return; }
+    }
+    const hit = raycast(_o, _d, 900);
+    if (hit) _p.copy(hit.point);
+    else { // kein Treffer: entlang des Strahls bis zum Gelände/Wasser suchen
+      let t = 0; for (; t < 1500; t += 6) { _p.copy(_o).addScaledVector(_d, t); if (_p.y <= Math.max(heightAt(_p.x, _p.z), WATER_LEVEL)) break; }
+      if (t >= 1500) return;
+      _p.y = Math.max(heightAt(_p.x, _p.z), WATER_LEVEL);
+    }
+    sendPing(_p.x, _p.y, _p.z);
+  }
+
+  // HUD-Marker mit Entfernung, am Bildrand festgehalten wenn außerhalb
+  const _v = new THREE.Vector3();
+  function update() {
+    if (open) draw();
+    if (!pings.size) return;
+    const W = innerWidth, H = innerHeight; camera.getWorldPosition(_o);
+    for (const p of pings.values()) {
+      _v.set(p.x, p.y + 1.2, p.z);
+      const dist = Math.hypot(p.x - _o.x, p.y - _o.y, p.z - _o.z);
+      _v.project(camera);
+      const behind = _v.z > 1, m = 34;
+      let px = _v.x * W / 2, py = -_v.y * H / 2; if (behind) { px = -px; py = -py; }
+      const f = Math.max(Math.abs(px) / (W / 2 - m), Math.abs(py) / (H / 2 - (py > 0 ? 140 : 60))), edge = behind || f > 1; // unten Platz für Waffenleiste
+      if (edge) { px /= Math.max(f, 1e-6); py /= Math.max(f, 1e-6); }
+      const sx = W / 2 + px, sy = H / 2 + py;
+      p.el.style.transform = `translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px) translate(-50%,-100%)`;
+      p.el.classList.toggle('edge', edge);
+      const txt = `${Math.round(dist)} m`; if (p.el.dataset.d !== txt) { p.el.dataset.d = txt; p.el.firstChild.textContent = p.name; p.el.children[1].textContent = txt; }
+      p.beam.material.opacity = Math.min(0.6, 0.2 + dist / 300); p.beam.scale.x = p.beam.scale.z = Math.max(1, dist / 70);
+    }
+  }
+
+  // Pings auf der Minikarte
+  function drawMini(mctx, toM) {
+    for (const [id, p] of pings) {
+      const w = o.who(id); mctx.fillStyle = w ? css(w.color) : '#fff'; mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.5;
+      mctx.save(); mctx.translate(toM(p.x), toM(p.z)); mctx.rotate(Math.PI / 4); mctx.fillRect(-4, -4, 8, 8); mctx.strokeRect(-4, -4, 8, 8); mctx.restore();
+    }
+  }
+
   return {
     isOpen: () => open, open: () => setOpen(true), close: () => setOpen(false), toggle: () => setOpen(!open),
-    update() { if (open) draw(); },
+    update, drawMini, pingCrosshair, setPing, delPing, clearOwn, sendPing,
+    clearPings() { for (const id of [...pings.keys()]) delPing(id); },
+    hasOwn: () => pings.has(o.myId()),
   };
 }

@@ -1,0 +1,49 @@
+// Team-Pings: nur das eigene Team erhält Markierungen. Start mit node tools/test-ping.mjs
+import assert from 'node:assert/strict';
+import { GameServer } from '../src/net/gamelogic.js';
+
+const game = new GameServer(); // ohne Kollision: keine Bots
+const conn = (name) => ({ name, inbox: [], send(s) { this.inbox.push(JSON.parse(s)); } });
+const [a, b, c] = ['A', 'B', 'C'].map(conn);
+const pings = (cn) => cn.inbox.filter(m => m.t === 'ping' || m.t === 'unping');
+const reset = () => [a, b, c].forEach(cn => cn.inbox.length = 0);
+for (const cn of [a, b, c]) game.join(cn, cn.name);
+game.handle(a, { t: 'settings', teamSize: 2 });
+game.handle(a, { t: 'team', team: 1 }); game.handle(b, { t: 'team', team: 1 }); game.handle(c, { t: 'team', team: 2 });
+
+// In der Lobby gibt es keine Markierungen
+game.handle(a, { t: 'ping', x: 10, y: 5, z: 20 });
+assert.equal(pings(a).length + pings(b).length + pings(c).length, 0);
+
+game.handle(a, { t: 'start' }); reset();
+game.handle(a, { t: 'ping', x: 10.04, y: 5, z: 20 });
+assert.deepEqual(pings(a).map(m => [m.t, m.id, m.x, m.z]), [['ping', a.player.id, 10, 20]]);
+assert.equal(pings(b).length, 1, 'Teammitglied erhält den Ping');
+assert.equal(pings(c).length, 0, 'Gegner erhält keinen Ping');
+
+// Ersetzen: ein Ping pro Spieler
+game.handle(a, { t: 'ping', x: -50, y: 3, z: 70 });
+assert.deepEqual(a.player.ping, { x: -50, y: 3, z: 70 });
+assert.equal(pings(b).length, 2);
+
+// Ungültige Werte werden verworfen
+game.handle(a, { t: 'ping', x: 'NaN', y: 0, z: 0 }); game.handle(a, { t: 'ping', x: 99999, y: 0, z: 0 });
+assert.equal(pings(b).length, 2);
+
+// Gegner pingt: nur sein eigenes Team (nur er selbst)
+game.handle(c, { t: 'ping', x: 1, y: 1, z: 1 });
+assert.equal(pings(c).length, 1); assert.equal(pings(a).length, 2); assert.equal(pings(b).length, 2);
+
+// Löschen
+game.handle(a, { t: 'unping' });
+assert.deepEqual(pings(b).at(-1), { t: 'unping', id: a.player.id, now: pings(b).at(-1).now });
+assert.equal(a.player.ping, null);
+assert.equal(pings(c).length, 1, 'Löschen geht nicht an Gegner');
+game.handle(a, { t: 'unping' }); assert.equal(pings(b).length, 3, 'doppeltes Löschen sendet nichts');
+
+// Rundenwechsel: Server vergisst die Pings, Clients räumen bei „phase“ auf
+game.handle(b, { t: 'ping', x: 2, y: 2, z: 2 });
+game.backToLobby();
+assert.ok([...game.players.values()].every(p => !p.ping));
+assert.ok(b.inbox.some(m => m.t === 'phase' && m.phase === 'lobby'));
+console.log('OK · Pings nur ans eigene Team, ersetzen, löschen, Rundenwechsel');

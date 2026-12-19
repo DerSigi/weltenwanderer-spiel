@@ -138,6 +138,7 @@ addEventListener('keydown', e => {
     if (e.code === 'KeyM' && me.id === game.host) net.send({ t: 'settings', teamSize: game.teamSize % 4 + 1 });
     if (e.code === 'Enter' && me.id === game.host) { lock(); net.send({ t: 'start' }); }
   }
+  if (e.code === 'KeyQ' && me.alive && game.phase !== 'lobby' && !teamMap.isOpen()) { teamMap.pingCrosshair(rayFromCamera); return; }
   if (!me.alive) { if (e.code === 'Space' || e.code === 'KeyD' || e.code === 'KeyA') cycleSpectate(e.code === 'KeyA' ? -1 : 1); return; }
   if (me.air) return;
   switch (e.code) {
@@ -170,6 +171,7 @@ renderer.domElement.addEventListener('mousedown', e => {
     if (e.button !== 2) return;
   }
   if (!me.alive) { if (e.button === 0) cycleSpectate(1); return; }
+  if (e.button === 1) { e.preventDefault(); teamMap.pingCrosshair(rayFromCamera); return; }
   if (e.button === 0) { fireHeld = true; firing = true; }
   if (e.button === 2) adsHeld = true;
 });
@@ -678,14 +680,18 @@ function drawMini() {
     mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.5; mctx.beginPath(); mctx.arc(toM(game.zone.ncx), toM(game.zone.ncz), game.zone.nr * s, 0, 7); mctx.stroke();
   }
   for (const r of remotes.values()) if (isMate(r) && r.alive) { mctx.fillStyle = teamCss(r.team); mctx.beginPath(); mctx.arc(toM(r.cur.x), toM(r.cur.z), 3.5, 0, 7); mctx.fill(); }
+  teamMap.drawMini(mctx, toM);
   mctx.save(); mctx.translate(toM(me.pos.x), toM(me.pos.z)); mctx.rotate(-me.yaw);
   mctx.fillStyle = '#e8483b'; mctx.beginPath(); mctx.moveTo(0, -8); mctx.lineTo(5, 6); mctx.lineTo(-5, 6); mctx.fill(); mctx.restore();
 }
 
 // Große Inselkarte (src/game/map.js): gibt die Maus frei und stellt den Pointer-Lock danach wieder her
 let mapRelock = false;
+const rayFromCamera = (o, d, far) => col.raycast(o, d, far);
 const teamMap = createTeamMap({
-  minimap: mini, pois: () => world.POIS,
+  THREE, scene, camera, hud: $('hud'), minimap: mini, pois: () => world.POIS, toast,
+  myId: () => me.id, send: msg => net && net.send(msg),
+  who: id => { const p = id === me.id ? me : remotes.get(id); return p ? { name: p.name, color: p.color } : null; },
   view: () => {
     const live = game.phase !== 'lobby', z = live && game.zone, b = live && game.bus ? busState() : null;
     return {
@@ -733,7 +739,7 @@ function onNet(m) {
       hudLobby(); break;
     }
     case 'join': addRemote({...m, inMatch:!!m.bot}); if(!m.bot) toast(`${m.name} ist beigetreten`); break;
-    case 'leave': removeRemote(m.id); if(!m.bot) toast(`${m.name} hat das Spiel verlassen`); break;
+    case 'leave': teamMap.delPing(m.id); removeRemote(m.id); if(!m.bot) toast(`${m.name} hat das Spiel verlassen`); break;
     case 'state': { const r = remotes.get(m.id); if (r) applyRemoteState(r, m.s); break; }
     case 'shot': {
       const r = remotes.get(m.id); const a = new THREE.Vector3().fromArray(m.a), b = new THREE.Vector3().fromArray(m.b);
@@ -759,6 +765,7 @@ function onNet(m) {
       break;
     }
     case 'phase': {
+      teamMap.clearPings();
       if (m.phase === 'bus' || m.phase === 'lobby') { $('spectating').textContent=''; blood.clear(); me.collapse = null; me.deathT = -1; me.wantSpectate = false; for (const r of remotes.values()) { r.collapse = null; r.bleed = null; } }
       if (m.phase === 'bus') {
         $('paused').style.display='none'; $('help').style.display='none';
@@ -795,6 +802,8 @@ function onNet(m) {
     case 'opened': setOpened(m.cid); break;
     case 'got': give(m.item); break;
     case 'toast': toast(m.text); break;
+    case 'ping': teamMap.setPing(m.id, m.x, m.y, m.z); break;
+    case 'unping': teamMap.delPing(m.id); break;
     case 'bleed': {
       const b = { light: !!m.light, heavy: !!m.heavy };
       if (m.id === me.id) {
@@ -1299,6 +1308,10 @@ document.addEventListener('pointerlockchange', () => {
 function finishShot() {
   if (document.body.dataset.sim) { const q = document.createElement('pre'); q.id = 'simlog'; q.textContent = document.body.dataset.sim; document.body.appendChild(q); }
   const pre = document.createElement('pre'); pre.id = 'shotdata'; pre.textContent = renderer.domElement.toDataURL('image/jpeg', 0.9); document.body.appendChild(pre); document.title = 'done ' + containers.length;
+  if (params.has('dom')) { // Test: 3D-Bild als <img> hinter das HUD legen, damit Chrome --screenshot es mitnimmt
+    const img = new Image(); img.src = pre.textContent; img.style.cssText = 'position:fixed;inset:0;width:100%;height:100%';
+    document.body.prepend(img); renderer.domElement.style.visibility = 'hidden';
+  }
 }
 if (SHOT) {
   // Testmodus: ?shot=x,z,yaw,pitch,höhe[&demo=tp|fp|bus|glide][&sim=Tasten:Frames:yaw]
@@ -1345,7 +1358,11 @@ if (SHOT) {
           if (params.get('setdead')) me.deathT = +params.get('setdead');
           updateCamera(1 / 30, 9); document.body.dataset.sim = blood.decals.filter(d => d.geometry.attributes.position.count > 100).map(d => { d.geometry.computeBoundingBox(); const b = d.geometry.boundingBox; return [d.position.x, b.min.x, b.max.x, b.min.y, b.max.y, d.visible, d.parent ? 1 : 0].map(v => +(+v).toFixed(2)).join(','); }).join(' / ');
         }
+        if (params.get('ping')) params.get('ping').split(';').forEach((q, i) => { // Test: &ping=x,z;x2,z2 (weitere als Übungspuppen)
+          const [px, pz] = q.split(',').map(Number); onNet({ t: 'ping', id: i ? -i : me.id, x: px, y: heightAt(px, pz), z: pz });
+        });
         if (params.get('map')) teamMap.open();
+        teamMap.update();
         drawMini(); renderer.render(scene, camera); finishShot();
       }, 120);
     }, 60);
