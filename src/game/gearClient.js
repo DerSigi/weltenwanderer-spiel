@@ -59,7 +59,7 @@ export class GearClient {
   /** Federstiefel: zweiter Sprung in der Luft. Gibt true zurück, wenn gesprungen wurde. */
   tryAirJump() {
     const me = this.me;
-    if (!this.has('federstiefel') || me.grounded || me.swimming || me.air || this.airJumps < 1) return false;
+    if (!this.has('federstiefel') || me.down || me.grounded || me.swimming || me.air || this.airJumps < 1) return false;
     this.airJumps--; me.vel.y = GEAR_FX.doubleJumpV; me.jumped = true;
     this.sound.beep(420, 0.12, 'triangle', 0.15, 1.8);
     for (let i = 0; i < 6; i++) this.puff(me.pos.clone().add(_v.set((Math.random() - 0.5) * 0.6, 0.05, (Math.random() - 0.5) * 0.6)), 0xe8f2ff, 0.35, 0.6);
@@ -71,7 +71,7 @@ export class GearClient {
   useSpecial() {
     const s = this.slots.special, me = this.me;
     if (!s) { this.toast('Kein Spezialitem dabei'); return; }
-    if (!me.alive || me.air === 'bus') return;
+    if (!me.alive || me.down || me.air === 'bus') return;
     if (s.g === 'pulsorter') {
       if (s.n <= 0) { this.toast('Pulsorter-Akku leer', '#e8a03b'); return; }
       this.pulseOn = !this.pulseOn; this.sound.beep(this.pulseOn ? 880 : 440, 0.1, 'sine', 0.12); this.hud(); return;
