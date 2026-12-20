@@ -17,7 +17,11 @@ Ohne App geht es weiter wie bisher: `Weltenwanderer.html` doppelklicken (Solo) o
 3. Drücke die **Leertaste** zum Abspringen. Im freien Fall lenkst du mit **WASD** und der Maus. Schau nach unten, um schneller zu fallen. Drücke die **Leertaste erneut**, um den Schirm zu öffnen. Bei 48 Metern über dem Boden öffnet er sich automatisch.
 4. **Truhen** (Waffe + passende Munition, oft Medizin) und **Munitionskisten** öffnen. Waffen liegen nicht mehr einfach herum.
 5. Die **Zone** zieht sich in 6 Phasen zusammen. Draußen verliert man Leben.
-6. Das letzte überlebende Team gewinnt. Nach 12 Sekunden geht es zurück in die Lobby.
+6. Das letzte überlebende Team gewinnt. Nach 12 Sekunden geht es zurück in die **Lobby** (Startbildschirm mit Spind und Fortschritt). **Spielen** bringt dich wieder auf den Übungsplatz, dort startet der Host die nächste Runde.
+
+Oben in der Mitte zeigt ein **Kompass** die Blickrichtung, Team-Markierungen, Mitspieler und die Mitte der nächsten Zone (lila).
+
+**Nachladen:** Jede Waffenart lädt sichtbar anders nach (Magazin, Trommel, Kipplauf, Kammerverschluss, Energiezelle). Ist noch Munition im Magazin, geht es etwa 18 % schneller („Schnelles Nachladen“). Die Pumpgun lädt Patrone für Patrone, ein Schuss bricht das Nachladen ab.
 
 ## Solo spielen
 `Weltenwanderer.html` doppelklicken. Wähle die Bot-Anzahl (Standard 8) und klicke auf **Lobby betreten**. Starte mit **Match starten** oder **Enter**. Wenn du ausgeschieden bist, kannst du mit **Enter** direkt zur Lobby zurückkehren. Mit 0 Bots spielst du allein zum Üben.

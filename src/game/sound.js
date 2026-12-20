@@ -40,6 +40,27 @@ export class Sound {
   heartbeat(k = 0.5) { const v = 0.12 + k * 0.18; this.beep(55, 0.12, 'sine', v, 0.7); setTimeout(() => this.beep(48, 0.14, 'sine', v * 0.8, 0.7), 170); }
   hurt() { this.beep(160, 0.25, 'sawtooth', 0.15, 0.5); }
   reload() { this.beep(500, 0.05, 'square', 0.08); setTimeout(() => this.beep(700, 0.05, 'square', 0.08), 180); }
+  // Einzelne Nachlade-Geräusche (Magazin raus/rein, Durchladen, Patrone …), siehe reloadAnim.js
+  click(freq, dur, vol, type = 'bandpass', q = 1.2, delay = 0) {
+    if (!this.ctx) return; const c = this.ctx, t = c.currentTime + delay, src = c.createBufferSource(); src.buffer = this.noise;
+    const f = c.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q; const g = c.createGain(); this.env(g, t, 0.002, dur, vol);
+    src.connect(f).connect(g).connect(this.master); src.start(t); src.stop(t + dur + 0.05);
+  }
+  reloadStep(kind) {
+    if (!this.ctx) return;
+    switch (kind) {
+      case 'out': this.click(1100, 0.07, 0.35); this.beep(180, 0.06, 'triangle', 0.08, 0.8); break;
+      case 'in': this.click(2600, 0.05, 0.45); this.click(900, 0.08, 0.3, 'bandpass', 1.2, 0.03); this.beep(320, 0.05, 'square', 0.05, 0.7); break;
+      case 'rack': this.click(2000, 0.07, 0.4); this.click(1400, 0.09, 0.45, 'bandpass', 1.2, 0.12); break;
+      case 'slide': this.click(2400, 0.05, 0.35); this.click(1700, 0.06, 0.35, 'bandpass', 1.2, 0.08); break;
+      case 'open': this.click(1500, 0.08, 0.3); this.beep(260, 0.07, 'triangle', 0.06, 1.2); break;
+      case 'close': this.click(1800, 0.05, 0.45); this.beep(220, 0.06, 'square', 0.05, 0.8); break;
+      case 'shell': this.click(3200, 0.035, 0.3); this.click(1200, 0.05, 0.22, 'bandpass', 1.2, 0.04); break;
+      case 'brass': for (let i = 0; i < 3; i++) setTimeout(() => this.beep(3800 + i * 300, 0.06, 'triangle', 0.05, 0.9), 120 + i * 70); this.click(1300, 0.06, 0.25); break;
+      case 'charge': { const c = this.ctx, t = c.currentTime, o = c.createOscillator(), g = c.createGain();
+        o.type = 'sine'; o.frequency.setValueAtTime(260, t); o.frequency.exponentialRampToValueAtTime(1500, t + 0.3); this.env(g, t, 0.02, 0.32, 0.1); o.connect(g).connect(this.master); o.start(t); o.stop(t + 0.36); break; }
+    }
+  }
   pickup() { this.beep(660, 0.08, 'triangle', 0.15, 1.5); }
   slide() {
     if (!this.ctx) return; const c = this.ctx, t = c.currentTime, src = c.createBufferSource(); src.buffer = this.noise;

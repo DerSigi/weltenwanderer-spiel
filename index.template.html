@@ -92,7 +92,7 @@ kbd{background:#fff;color:#222;border-radius:4px;padding:0 6px;font-size:12px;te
 #scoreboard{display:none;position:fixed;left:50%;top:18%;transform:translateX(-50%);min-width:340px;background:#000b;border-radius:12px;padding:12px 18px}
 #scoreboard h3{margin:0 0 8px}#scoreboard div{display:flex;gap:8px;align-items:center;padding:3px 0}#scoreboard i{width:12px;height:12px;border-radius:50%}#scoreboard span{margin-left:auto;opacity:.85}
 .dmg{position:fixed;transform:translate(-50%,-50%);font-weight:800;font-size:22px;color:#fff;-webkit-text-stroke:1px #000a}.dmg.head{color:#ffd23a;font-size:26px}
-#reload{display:none;position:fixed;left:50%;top:56%;transform:translateX(-50%);font-size:14px;background:#0007;padding:3px 10px;border-radius:8px}
+#reload{display:none;position:fixed;left:50%;top:56%;transform:translateX(-50%);font-size:14px;background:#0007;padding:3px 10px;border-radius:8px}#reload i{display:block;height:4px;margin:4px 0 2px;background:#fff3;border-radius:2px;overflow:hidden}#reload i b{display:block;height:100%;width:0;background:#f5c542}
 #vignette{position:fixed;inset:0;box-shadow:inset 0 0 160px 40px #c0281ecc;opacity:0}#vignette.show{animation:fade .6s}
 #scope{display:none;position:fixed;inset:0;background:radial-gradient(circle at center,transparent 0 34vmin,#0006 39vmin,#0b0c0d 39.2vmin,#030406 40vmin)}
 #scope svg{position:absolute;left:50%;top:50%;width:78vmin;height:78vmin;transform:translate(-50%,-50%);filter:drop-shadow(0 0 1px #fff5)}
@@ -226,6 +226,22 @@ kbd{background:#fff;color:#222;border-radius:4px;padding:0 6px;font-size:12px;te
 #lbNext li b{font-weight:900}#lbNext li span{float:right;color:#b9ccff;font-size:12px}#lbNext .bar{margin:7px 0 0}
 #lbEpInfo{color:#b9ccff;font-size:12px;line-height:1.45;margin:10px 0 0}
 @media(max-width:900px){.lb-pane,.lb-pane[data-pane=spind]{left:4vw;right:4vw;width:auto;top:auto;bottom:3vh;max-height:52vh}.lb-skinname{display:none}.lb-logo{display:none}.lb-top{padding:10px 12px;gap:8px}.lb-tabs button{font-size:14px;padding:8px 10px}#lbLevel .xp{width:80px}}
+
+#lbTags{position:absolute;inset:0;z-index:2;pointer-events:none}
+.lb-tag{position:absolute;left:0;top:0;font:900 14px system-ui;color:#16245a;background:#fff;border:3px solid #16245a;border-radius:9px;padding:3px 9px;white-space:nowrap;box-shadow:0 3px 0 #16245a80}
+.lb-kats{display:flex;gap:6px;margin:6px 0 8px}
+.lb-kats button{flex:1;font:900 14px system-ui;text-transform:uppercase;border:3px solid #0d1a45;border-radius:10px;padding:7px;background:#243a8a;color:#cfe0ff;cursor:pointer}
+.lb-kats button[aria-selected=true]{background:#5fd3ff;color:#16245a}
+#intro.connected #join{display:none}#intro:not(.connected) #lbParty{display:none}
+#lbParty ul{list-style:none;padding:0;margin:10px 0}#lbParty li{background:#0d1a45;border-radius:9px;padding:8px 11px;margin-bottom:6px;display:flex;justify-content:space-between;gap:8px}
+#lbParty li small{color:#9fb4ee}
+#lbParty button{display:block;width:100%;margin-top:10px;font:900 18px system-ui;text-transform:uppercase;border:0;border-radius:12px;padding:13px;cursor:pointer;background:#5fd3ff;color:#16245a;box-shadow:0 5px 0 #2a8ab8}
+#lbParty button.go{background:#ffd34d;box-shadow:0 5px 0 #c98f00;font-size:22px}
+#lbParty kbd{font:700 12px system-ui;background:#16245a33;border-radius:4px;padding:1px 5px;margin-left:6px}
+#emotewheel{display:none;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(520px,90vw);display:none;grid-template-columns:repeat(4,1fr);gap:8px;padding:16px;background:#16245ae8;border:4px solid #0d1a45;border-radius:18px;z-index:6;pointer-events:auto}
+#emotewheel.open{display:grid}#emotewheel h4{grid-column:1/-1;margin:0 0 4px;font:900 18px system-ui;text-transform:uppercase;color:#fff}
+#emotewheel button{font:800 13px system-ui;color:#fff;background:linear-gradient(180deg,var(--rar),color-mix(in srgb,var(--rar) 50%,#16245a));border:3px solid #0d1a45;border-radius:10px;padding:10px 6px;cursor:pointer}
+#emotewheel button kbd{display:block;font:900 18px system-ui;margin-bottom:3px}#emotewheel button:disabled{filter:grayscale(1) brightness(.6);cursor:default}
 </style></head><body>
 <div id="hud">
   <canvas id="minimap" width="200" height="200"></canvas>
@@ -242,7 +258,7 @@ kbd{background:#fff;color:#222;border-radius:4px;padding:0 6px;font-size:12px;te
   <div id="killfeed"></div><div id="scoreboard"></div>
   <div id="bottom"><div id="slots"></div><div id="hpwrap"><div id="hpbar"></div><div id="hptext">100</div></div></div>
   <div id="status"></div>
-  <div id="topbar"></div><div id="lobbypanel"></div><div id="ammolist"></div><div id="medlist"></div><div id="medbar"><i></i><span></span></div><div id="bleedind"></div><div id="lowhp"></div>
+  <div id="topbar"></div><div id="lobbypanel"></div><div id="ammolist"></div><div id="medlist"></div><div id="medbar"><i></i><span></span></div><div id="bleedind"></div><div id="lowhp"></div><div id="emotewheel"></div>
   <div id="outzone">Du bist außerhalb der Zone!</div><div id="spectating"></div>
   <div id="endscreen"><b id="endtitle"></b><small id="endtext"></small><small>Zurück in die Lobby in wenigen Sekunden …</small></div>
   <div id="death"><b id="deathtitle">Du wurdest eliminiert</b><small id="deathtext"></small></div>
@@ -255,8 +271,8 @@ kbd{background:#fff;color:#222;border-radius:4px;padding:0 6px;font-size:12px;te
     <nav class="lb-tabs" role="tablist"><button type="button" role="tab" data-tab="spielen">Spielen</button><button type="button" role="tab" data-tab="spind">Spind</button><button type="button" role="tab" data-tab="fortschritt">Fortschritt</button></nav>
     <div id="lbLevel"></div>
   </header>
-  <div class="lb-skinname" id="lbSkinName"></div>
-  <section class="lb-pane" data-pane="spielen"><form class="lb-box" id="join">
+  <div class="lb-skinname" id="lbSkinName"></div><div id="lbTags"></div>
+  <section class="lb-pane" data-pane="spielen"><div class="lb-box" id="lbParty"></div><form class="lb-box" id="join">
   <h2>Spielen</h2><p class="sub">Battle Royale · Lindenau-Insel</p>
   <label for="pname">Spielername</label>
   <input id="pname" maxlength="16" placeholder="Dein Name" autocomplete="off">
@@ -268,7 +284,7 @@ kbd{background:#fff;color:#222;border-radius:4px;padding:0 6px;font-size:12px;te
   <button type="button" id="vpnButton" hidden><span><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10" cy="4" r="2.7"/><circle cx="4" cy="15" r="2.7"/><circle cx="16" cy="15" r="2.7"/><path d="M5 12 9 6m2 0 4 6M7 15h6"/></svg>Über Tailscale spielen</span><small id="vpnBadge">Privat</small></button>
   <p id="mpinfo"></p>
 </form></section>
-  <section class="lb-pane" data-pane="spind" hidden><div class="lb-box"><h2>Spind</h2><p class="sub" id="lbSpindCount"></p><div class="lb-grid" id="lbSkins"></div><button type="button" id="lbEquip">Ausrüsten</button></div></section>
+  <section class="lb-pane" data-pane="spind" hidden><div class="lb-box"><h2>Spind</h2><nav class="lb-kats"><button type="button" data-kat="skin">Outfits</button><button type="button" data-kat="gleiter">Gleiter</button><button type="button" data-kat="emote">Emotes</button></nav><p class="sub" id="lbSpindCount"></p><div class="lb-grid" id="lbSkins"></div><button type="button" id="lbEquip">Ausrüsten</button></div></section>
   <section class="lb-pane" data-pane="fortschritt" hidden><div class="lb-box"><h2>Fortschritt</h2><p class="sub">Spiele Runden, sammle EP und schalte neue Skins frei.</p><div id="lbStats"></div><h3>Als Nächstes</h3><ul id="lbNext"></ul><p id="lbEpInfo"></p></div></section>
 </div>
 <button type="button" id="vpnQuick" hidden>Tailscale · F8</button>

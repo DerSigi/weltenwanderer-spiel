@@ -1,8 +1,8 @@
-import { SKIN_IDS } from './skinIds.js';
+import { SKIN_IDS, GLIDER_IDS } from './skinIds.js';
 // Gegner werden genau einmal auf dem Server simuliert, auch im lokalen Spiel.
 import { Vector3 } from 'three';
 import { heightAt } from '../world/terrain.js';
-import { WEAPONS } from '../game/weapons.js';
+import { WEAPONS, fullReloadTime } from '../game/weapons.js';
 import { startRevive, stopHelping, REVIVE_RANGE } from './revive.js';
 
 const names = ['Fink','Nebel','Rabe','Luchs','Kiesel','Frost','Esche','Komet',
@@ -35,11 +35,11 @@ export function spawnBots(game,colors) {
     const dest=landing(x+radius*Math.cos(a),z+radius*Math.sin(a),game.collision);
     const w=weapons[i%weapons.length];
     const state={p:[x,game.bus.y,z],po:'bus',w:null,y:0,pi:0,inv:[],am:{}};
-    const bot={id,bot:true,name:botName(i),color:colors[i%colors.length],skin:SKIN_IDS[(id*7+i)%SKIN_IDS.length],
+    const bot={id,bot:true,name:botName(i),color:colors[i%colors.length],skin:SKIN_IDS[(id*7+i)%SKIN_IDS.length],glider:GLIDER_IDS[(id*3+i)%GLIDER_IDS.length],
       team:maxTeam+1+Math.floor(i/game.teamSize),hp:100,alive:true,inMatch:true,kills:0,
       bleed:{},state,conn:{send(){}},ai:{dest,k,w,nextShot:0,turn:i%2?1:-1,mag:WEAPONS[w].mag}};
     game.players.set(id,bot);
-    game.broadcast({t:'join',id,name:bot.name,bot:true,color:bot.color,skin:bot.skin,team:bot.team,alive:true,state});
+    game.broadcast({t:'join',id,name:bot.name,bot:true,color:bot.color,skin:bot.skin,glider:bot.glider,team:bot.team,alive:true,state});
   }
 }
 
@@ -138,7 +138,7 @@ function hunt(game,bot,now,dt,zone) {
   if (!hit) end.add(new Vector3(1.7*side,1.5,-side));
   game.broadcast({t:'shot',id:bot.id,a:eye.toArray(),b:end.toArray(),w:ai.w});
   ai.nextShot=now+640+Math.random()*730;
-  if (--ai.mag===0) { ai.nextShot+=w.reload*1000; ai.mag=w.mag; }
+  if (--ai.mag===0) { ai.nextShot+=fullReloadTime(w)*1000; ai.mag=w.mag; }
   s.inv[0].m=ai.mag;
   if(hit) game.damage(target.other,w.dmg,bot,ai.w,false);
 }
