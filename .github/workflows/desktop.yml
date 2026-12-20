@@ -8,7 +8,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    paths: ['desktop/**', '.github/workflows/desktop.yml']
+    paths: ['desktop/**', 'Spielrunde/**', '.github/workflows/desktop.yml']
   workflow_dispatch:
     inputs:
       app:
@@ -60,7 +60,7 @@ jobs:
           if [ "${{ github.event_name }}" = "pull_request" ]; then bauen=true; fi
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.app }}" = "true" ]; then bauen=true; fi
           if [ "${{ github.event_name }}" = "push" ]; then
-            if git diff --name-only HEAD~1 HEAD 2>/dev/null | grep -qE '^(desktop/|\.github/workflows/desktop\.yml)'; then bauen=true; fi
+            if git diff --name-only HEAD~1 HEAD 2>/dev/null | grep -qE '^(desktop/|Spielrunde/|\.github/workflows/desktop\.yml)'; then bauen=true; fi
             gh release view "$RELEASE_TAG" --json assets -q '.assets[].name' 2>/dev/null | grep -q 'Weltenwanderer-Setup.exe' || bauen=true
           fi
           echo "bauen=$bauen" >> "$GITHUB_OUTPUT"
@@ -93,6 +93,24 @@ jobs:
         with: { node-version: 22 }
       - uses: actions/download-artifact@v4
         with: { name: spiel, path: desktop/spiel }
+      - uses: actions/setup-go@v5
+        with: { go-version-file: Spielrunde/go.mod, cache-dependency-path: Spielrunde/go.sum }
+      - name: Tailscale-Starter bauen (Windows)
+        if: matrix.ziel == 'win'
+        working-directory: Spielrunde
+        shell: bash
+        env: { CGO_ENABLED: '0' }
+        run: go build -tags ts_omit_logtail -trimpath -ldflags="-s -w" -o ../desktop/spielrunde/Spielrunde.exe .
+      - name: Tailscale-Starter bauen (Mac, universal)
+        if: matrix.ziel == 'mac'
+        working-directory: Spielrunde
+        env: { CGO_ENABLED: '0' }
+        run: |
+          mkdir -p ../desktop/spielrunde
+          GOARCH=arm64 bash mac-build.sh build -trimpath -ldflags="-s -w" -o "$RUNNER_TEMP/sr-arm64" .
+          GOARCH=amd64 bash mac-build.sh build -trimpath -ldflags="-s -w" -o "$RUNNER_TEMP/sr-amd64" .
+          lipo -create -output ../desktop/spielrunde/Spielrunde-Mac "$RUNNER_TEMP/sr-arm64" "$RUNNER_TEMP/sr-amd64"
+          lipo -info ../desktop/spielrunde/Spielrunde-Mac
       - name: App bauen
         working-directory: desktop
         env:

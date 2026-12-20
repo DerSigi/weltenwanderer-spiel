@@ -20,7 +20,8 @@ let fenster = null;
 let server = null;            // { proc, port }
 let stand = null;             // aktueller Spielstand (Manifest + dir)
 let status = { schritt: 'start', text: 'Prüfe auf Updates …' };
-let appUpdate = null;         // Infos zum Hüllen-Update
+let appUpdate = null;
+let spielrunde = null;       // Tailscale-Starter (Spielrunde): { proc, url }         // Infos zum Hüllen-Update
 const protokoll = [];
 
 function log(t) {
@@ -37,7 +38,7 @@ function zustand() {
   return {
     appVersion: app.getVersion(), plattform: process.platform,
     spiel: stand && { version: stand.version, quelle: stand.quelle, commit: stand.commit },
-    status, appUpdate, serverPort: server && server.port, adressen: lanAdressen(), protokoll: protokoll.slice(-12),
+    status, appUpdate, serverPort: server && server.port, tailscale: fs.existsSync(spielrundeDatei()), adressen: lanAdressen(), protokoll: protokoll.slice(-12),
   };
 }
 function lanAdressen() {
@@ -129,6 +130,36 @@ async function starteServer() {
 }
 function stoppeServer() { if (server) { try { server.proc.kill(); } catch {} server = null; } }
 
+// ---- Tailscale-Spielnetz (Spielrunde/, Go + tsnet) ----
+// Der Starter liegt der App bei (resources/spielrunde). Er bekommt den aktuellen Spielstand
+// über SPIELRUNDE_HTML und gibt seine lokale Adresse (http://127.0.0.1:<port>/) auf stdout aus.
+function spielrundeDatei() {
+  const name = { win32: 'Spielrunde.exe', darwin: 'Spielrunde-Mac' }[process.platform] || 'Spielrunde-Linux';
+  const basis = app.isPackaged ? path.join(process.resourcesPath, 'spielrunde') : path.join(__dirname, 'spielrunde');
+  return process.env.WW_SPIELRUNDE || path.join(basis, name);
+}
+function starteSpielrunde() {
+  if (spielrunde && spielrunde.url) return Promise.resolve(spielrunde.url);
+  if (!stand) return Promise.reject(new Error('Kein Spielstand vorhanden'));
+  const datei = spielrundeDatei();
+  if (!fs.existsSync(datei)) return Promise.reject(new Error('Tailscale-Starter fehlt in dieser App-Version. Bitte die App aktualisieren.'));
+  log('Starte Tailscale-Spielnetz …');
+  return new Promise((ok, fehler) => {
+    const proc = spawn(datei, ['--no-browser'], { cwd: stand.dir, env: { ...process.env, SPIELRUNDE_HTML: path.join(stand.dir, 'Weltenwanderer.html') }, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+    spielrunde = { proc, url: null };
+    const zeitlimit = setTimeout(() => fehler(new Error('Tailscale-Starter antwortet nicht')), 15000);
+    proc.stdout.on('data', d => {
+      const t = String(d); t.split('\n').map(s => s.trim()).filter(Boolean).forEach(s => log('Spielnetz: ' + s));
+      const m = t.match(/http:\/\/127\.0\.0\.1:\d+\//);
+      if (m && !spielrunde.url) { spielrunde.url = m[0]; clearTimeout(zeitlimit); ok(m[0]); }
+    });
+    proc.stderr.on('data', d => log('Spielnetz-Fehler: ' + String(d).trim()));
+    proc.on('error', e => { clearTimeout(zeitlimit); spielrunde = null; fehler(e); });
+    proc.on('exit', c => { log(`Tailscale-Spielnetz beendet (${c})`); if (spielrunde && spielrunde.proc === proc) spielrunde = null; clearTimeout(zeitlimit); fehler(new Error('Tailscale-Starter wurde beendet')); senden(); });
+  });
+}
+function stoppeSpielrunde() { if (spielrunde) { try { spielrunde.proc.kill(); } catch {} spielrunde = null; } }
+
 // ---- Fenster ----
 function zeigeStart() { fenster.loadFile(path.join(__dirname, 'start.html')); }
 
@@ -167,6 +198,10 @@ ipcMain.handle('ww:spielen', async () => {
   try { const port = await starteServer(); fenster.loadURL(`http://localhost:${port}/`); return { ok: true }; }
   catch (e) { log(e.message); return { ok: false, fehler: e.message }; }
 });
+ipcMain.handle('ww:tailscale', async () => {
+  try { const url = await starteSpielrunde(); fenster.loadURL(url); return { ok: true }; }
+  catch (e) { log(e.message); return { ok: false, fehler: e.message }; }
+});
 ipcMain.handle('ww:beitreten', async (_e, adresse) => {
   let a = String(adresse || '').trim().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
   if (!/^[\w.-]+(:\d{2,5})?$/.test(a)) return { ok: false, fehler: 'Adresse wie 192.168.1.23 oder 192.168.1.23:8080 eingeben' };
@@ -195,7 +230,7 @@ else {
     // Für Tests und Verknüpfungen: --spielen startet sofort den eigenen Server.
     if (process.argv.includes('--spielen') && stand) { const port = await starteServer().catch(e => log(e.message)); if (port) fenster.loadURL(`http://localhost:${port}/`); }
   });
-  app.on('window-all-closed', () => { stoppeServer(); app.quit(); });
-  app.on('before-quit', stoppeServer);
+  app.on('window-all-closed', () => { stoppeServer(); stoppeSpielrunde(); app.quit(); });
+  app.on('before-quit', () => { stoppeServer(); stoppeSpielrunde(); });
   process.on('uncaughtException', (e) => { log('Fehler: ' + e.message); dialog.showErrorBox('Weltenwanderer', e.stack || e.message); });
 }
