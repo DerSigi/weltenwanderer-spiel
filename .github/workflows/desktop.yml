@@ -7,6 +7,7 @@ name: Desktop-App und Spiel-Updates
 on:
   push:
     branches: [main]
+    paths-ignore: ['**/*.md', 'grafik/**', 'LICENSE']   # reine Doku: kein Update nötig
   pull_request:
     paths: ['desktop/**', 'Spielrunde/**', '.github/workflows/desktop.yml']
   workflow_dispatch:
@@ -38,11 +39,13 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - name: Tests
+        # parallel, jeder Fehler bricht ab
         run: |
-          node tools/test-match.mjs
-          node tools/test-revive.mjs
-          node tools/test-ping.mjs
-          node desktop/test-updater.mjs
+          pids=()
+          for t in tools/test-match.mjs tools/test-revive.mjs tools/test-ping.mjs desktop/test-updater.mjs; do node "$t" > "$RUNNER_TEMP/$(basename $t).log" 2>&1 & pids+=($!); done
+          ok=0; for p in "${pids[@]}"; do wait "$p" || ok=1; done
+          tail -n 3 "$RUNNER_TEMP"/*.log
+          exit $ok
       - name: Spiel bauen
         run: |
           node build.mjs
@@ -90,46 +93,69 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 22 }
+        with: { node-version: 22, cache: npm, cache-dependency-path: desktop/package-lock.json }
       - uses: actions/download-artifact@v4
         with: { name: spiel, path: desktop/spiel }
+      # Tempo: Der Tailscale-Starter wird nur neu gebaut, wenn sich Spielrunde/ ändert (sonst 1,5–2,5 min gespart).
+      - name: Tailscale-Starter aus dem Cache
+        id: sr
+        uses: actions/cache@v4
+        with:
+          path: desktop/spielrunde
+          key: spielrunde-${{ matrix.ziel }}-${{ hashFiles('Spielrunde/**', '.github/workflows/desktop.yml') }}
       - uses: actions/setup-go@v5
-        with: { go-version-file: Spielrunde/go.mod, cache-dependency-path: Spielrunde/go.sum }
+        if: steps.sr.outputs.cache-hit != 'true'
+        with: { go-version-file: Spielrunde/go.mod, cache: false }
       - name: Tailscale-Starter bauen (Windows)
-        if: matrix.ziel == 'win'
+        if: steps.sr.outputs.cache-hit != 'true' && matrix.ziel == 'win'
         working-directory: Spielrunde
         shell: bash
         env: { CGO_ENABLED: '0' }
         run: go build -tags ts_omit_logtail -trimpath -ldflags="-s -w" -o ../desktop/spielrunde/Spielrunde.exe .
       - name: Tailscale-Starter bauen (Mac, universal)
-        if: matrix.ziel == 'mac'
+        if: steps.sr.outputs.cache-hit != 'true' && matrix.ziel == 'mac'
         working-directory: Spielrunde
         env: { CGO_ENABLED: '0' }
         run: |
           mkdir -p ../desktop/spielrunde
           go mod download tailscale.com   # mac-build.sh braucht das Modul im Cache
-          GOARCH=arm64 bash mac-build.sh build -trimpath -ldflags="-s -w" -o "$RUNNER_TEMP/sr-arm64" .
-          GOARCH=amd64 bash mac-build.sh build -trimpath -ldflags="-s -w" -o "$RUNNER_TEMP/sr-amd64" .
+          GOARCH=arm64 bash mac-build.sh build -trimpath -ldflags="-s -w" -o "$RUNNER_TEMP/sr-arm64" . &
+          GOARCH=amd64 bash mac-build.sh build -trimpath -ldflags="-s -w" -o "$RUNNER_TEMP/sr-amd64" . &
+          wait %1 && wait %2
           lipo -create -output ../desktop/spielrunde/Spielrunde-Mac "$RUNNER_TEMP/sr-arm64" "$RUNNER_TEMP/sr-amd64"
           lipo -info ../desktop/spielrunde/Spielrunde-Mac
+      # Tempo: Electron-Downloads zwischenspeichern.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/electron
+            ~/.cache/electron-builder
+            ~/Library/Caches/electron
+            ~/Library/Caches/electron-builder
+            ~/AppData/Local/electron/Cache
+            ~/AppData/Local/electron-builder/Cache
+          key: electron-${{ runner.os }}-${{ hashFiles('desktop/package-lock.json') }}
       - name: App bauen
         working-directory: desktop
+        shell: bash
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
         run: |
-          npm ci
+          npm ci --no-audit --no-fund
           npx electron-builder --${{ matrix.ziel }} --publish never
-      - name: Dateien auflisten
-        shell: bash
-        run: ls -la desktop/release
+          # Mac: kein .zip mehr (spart Packen und Hochladen). Die App liest aus latest-mac.yml nur die Version.
+          if [ "${{ matrix.ziel }}" = "mac" ] && [ ! -f release/latest-mac.yml ]; then
+            printf 'version: %s\npath: Weltenwanderer-Mac.dmg\nreleaseDate: %s\n' "$(node -p "require('./package.json').version")" "$(date -u +%FT%TZ)" > release/latest-mac.yml
+          fi
+          ls -la release
       - uses: actions/upload-artifact@v4
+        if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
         with:
           name: app-${{ matrix.ziel }}
+          compression-level: 0
           path: |
             desktop/release/*.exe
             desktop/release/*.dmg
-            desktop/release/*.zip
-            desktop/release/*.blockmap
             desktop/release/latest*.yml
       - name: App veröffentlichen
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
@@ -137,7 +163,7 @@ jobs:
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           cd desktop/release
-          dateien=$(ls *.exe *.dmg *.zip *.blockmap 2>/dev/null || true)
+          dateien=$(ls *.exe *.dmg *.blockmap 2>/dev/null || true)
           gh release upload "$RELEASE_TAG" $dateien --clobber
           # latest*.yml zuletzt, damit die App erst dann von der neuen Version erfährt
           gh release upload "$RELEASE_TAG" latest*.yml --clobber

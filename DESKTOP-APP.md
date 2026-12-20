@@ -42,7 +42,15 @@ Zwei Update-Ebenen:
 | `Spielrunde/` → `desktop/spielrunde/` | Tailscale-Starter (Go, tsnet). Die Action baut ihn für Windows (`Spielrunde.exe`) und Mac (`Spielrunde-Mac`, universal) und legt ihn der App bei. Die App startet ihn mit `--no-browser` und `SPIELRUNDE_HTML=<aktueller Spielstand>`, liest die Adresse `http://127.0.0.1:<port>/` aus der Ausgabe und zeigt sie im Fenster. |
 | `desktop/build/icon.png` | App-Symbol (1024², wird für .ico/.icns umgerechnet) |
 | `tools/spiel-manifest.mjs` | erzeugt `spiel-manifest.json`, enthält `MIN_APP` |
-| `.github/workflows/desktop.yml` | Build und Veröffentlichung |
+| `.github/workflows/desktop.yml` | Build und Veröffentlichung (mit Caches, siehe „Wie lange dauert ein Update?“) |
+
+## Wie lange dauert ein Update?
+Gemessen am 20.12.2026, ab Merge auf `main`:
+- **Nur Spiel geändert** (der Normalfall): etwa **40 Sekunden** bis zum Release, plus Wartezeit auf einen freien GitHub-Rechner (meist unter 1 Minute). Tests laufen parallel.
+- **Nur Doku/Grafik-Vorschauen** (`*.md`, `grafik/`): kein Lauf, kein Update.
+- **App-Hülle geändert** (`desktop/`, `Spielrunde/`): Windows etwa 2–3 Minuten, Mac etwa 4–5 Minuten (der Mac-Rechner muss bei GitHub oft erst frei werden). Der Tailscale-Starter kommt aus dem Cache, solange `Spielrunde/` gleich bleibt; Electron-Downloads und npm-Pakete sind ebenfalls zwischengespeichert. Mac baut nur noch die `.dmg` (kein `.zip`), `latest-mac.yml` schreibt die Action selbst, falls electron-builder keine erzeugt.
+- In Pull Requests werden .exe/.dmg nur gebaut, wenn `desktop/`, `Spielrunde/` oder der Workflow geändert sind. Sonst ist der PR-Check nach etwa 30 Sekunden fertig.
+- Die App lädt ein neues Spiel beim **nächsten Start** (oder „nach Updates suchen“ auf der Startseite).
 
 ## Regeln für Änderungen
 - **Spiel ändern:** wie immer (`AGENTS.md`). Nach dem Merge auf `main` bekommt jede App das Update automatisch. Nichts in `desktop/` anfassen.
