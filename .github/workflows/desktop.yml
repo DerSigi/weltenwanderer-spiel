@@ -1,0 +1,124 @@
+# Baut bei jedem Push auf main das Spiel und legt es in das Release "desktop".
+# Die Desktop-App lädt von dort beim Start die neueste Spielversion (spiel-manifest.json).
+# Die App-Hülle (Windows .exe, Mac .dmg) wird nur neu gebaut, wenn sich desktop/ ändert,
+# beim ersten Mal oder wenn man den Workflow von Hand mit "app" startet.
+name: Desktop-App und Spiel-Updates
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths: ['desktop/**', '.github/workflows/desktop.yml']
+  workflow_dispatch:
+    inputs:
+      app:
+        description: 'App-Hülle für Windows und Mac neu bauen'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  RELEASE_TAG: desktop
+
+jobs:
+  spiel:
+    runs-on: ubuntu-latest
+    outputs:
+      app: ${{ steps.app.outputs.bauen }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 2 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Tests
+        run: |
+          node tools/test-match.mjs
+          node tools/test-revive.mjs
+          node tools/test-ping.mjs
+          node desktop/test-updater.mjs
+      - name: Spiel bauen
+        run: |
+          node build.mjs
+          mkdir -p spiel-out
+          cp dist/index.html spiel-out/Weltenwanderer.html
+          cp dist/weltenwanderer-server.cjs spiel-out/
+          node tools/spiel-manifest.mjs spiel-out
+      - uses: actions/upload-artifact@v4
+        with: { name: spiel, path: spiel-out }
+      - name: Muss die App neu gebaut werden?
+        id: app
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          bauen=false
+          if [ "${{ github.event_name }}" = "pull_request" ]; then bauen=true; fi
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.app }}" = "true" ]; then bauen=true; fi
+          if [ "${{ github.event_name }}" = "push" ]; then
+            if git diff --name-only HEAD~1 HEAD 2>/dev/null | grep -qE '^(desktop/|\.github/workflows/desktop\.yml)'; then bauen=true; fi
+            gh release view "$RELEASE_TAG" --json assets -q '.assets[].name' 2>/dev/null | grep -q 'Weltenwanderer-Setup.exe' || bauen=true
+          fi
+          echo "bauen=$bauen" >> "$GITHUB_OUTPUT"
+      - name: Spiel-Update veröffentlichen
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release view "$RELEASE_TAG" >/dev/null 2>&1 || gh release create "$RELEASE_TAG" --latest=false \
+            --title "Weltenwanderer Desktop-App (aktualisiert sich selbst)" \
+            --notes "Windows: Weltenwanderer-Setup.exe · Mac: Weltenwanderer-Mac.dmg. Die App holt sich neue Spielstände von hier automatisch."
+          # Spieldateien zuerst, Manifest zuletzt: die App sieht einen neuen Stand erst, wenn alles da ist.
+          gh release upload "$RELEASE_TAG" spiel-out/Weltenwanderer.html spiel-out/weltenwanderer-server.cjs --clobber
+          gh release upload "$RELEASE_TAG" spiel-out/spiel-manifest.json --clobber
+
+  app:
+    needs: spiel
+    if: needs.spiel.outputs.app == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            ziel: win
+          - os: macos-latest
+            ziel: mac
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { name: spiel, path: desktop/spiel }
+      - name: App bauen
+        working-directory: desktop
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          npm ci
+          npx electron-builder --${{ matrix.ziel }} --publish never
+      - name: Dateien auflisten
+        shell: bash
+        run: ls -la desktop/release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-${{ matrix.ziel }}
+          path: |
+            desktop/release/*.exe
+            desktop/release/*.dmg
+            desktop/release/*.zip
+            desktop/release/*.blockmap
+            desktop/release/latest*.yml
+      - name: App veröffentlichen
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        shell: bash
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          cd desktop/release
+          dateien=$(ls *.exe *.dmg *.zip *.blockmap 2>/dev/null || true)
+          gh release upload "$RELEASE_TAG" $dateien --clobber
+          # latest*.yml zuletzt, damit die App erst dann von der neuen Version erfährt
+          gh release upload "$RELEASE_TAG" latest*.yml --clobber
