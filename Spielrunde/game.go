@@ -74,6 +74,12 @@ func (p *playerSocket) forward(f frame) {
 	p.send(data)
 }
 func loadGame() []byte {
+	// Die Desktop-App übergibt den aktuellen (ggf. aktualisierten) Spielstand.
+	if f := os.Getenv("SPIELRUNDE_HTML"); f != "" {
+		if html, err := os.ReadFile(f); err == nil {
+			return html
+		}
+	}
 	exe, _ := os.Executable()
 	for _, dir := range []string{filepath.Dir(exe), filepath.Dir(filepath.Dir(exe))} {
 		html, err := os.ReadFile(filepath.Join(dir, "Weltenwanderer.html"))

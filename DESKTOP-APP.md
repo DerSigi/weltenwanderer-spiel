@@ -29,7 +29,7 @@ App-Start  ──▶  lädt spiel-manifest.json  ──▶  neuer? Dateien laden
 ```
 Zwei Update-Ebenen:
 1. **Spiel** (fast alles: `src/`, `index.template.html`, Server-Logik). Kommt bei jedem Start, auf beiden Systemen, ohne Signatur. Ein kaputter oder unvollständiger Download wird verworfen, dann läuft der vorherige Stand weiter.
-2. **App-Hülle** (`desktop/`). Ändert sich selten. Windows: `electron-updater` lädt im Hintergrund und installiert beim Beenden. Mac: ohne Apple-Entwicklerkonto gibt es kein stilles Update, die Startseite zeigt dann „Neue App-Version, Herunterladen“.
+2. **App-Hülle** (`desktop/` und der Tailscale-Starter `Spielrunde/`). Ändert sich selten. Windows: `electron-updater` lädt im Hintergrund und installiert beim Beenden. Mac: ohne Apple-Entwicklerkonto gibt es kein stilles Update, die Startseite zeigt dann „Neue App-Version, Herunterladen“.
 
 ## Dateien
 | Datei | Inhalt |
@@ -39,6 +39,7 @@ Zwei Update-Ebenen:
 | `desktop/start.html`, `desktop/preload.cjs` | Startseite: Spielen, Beitreten per IP, Versionen, Protokoll |
 | `desktop/package.json` | Version der App-Hülle, Update-Adresse (`weltenwanderer.updateUrl`), electron-builder-Einstellungen |
 | `desktop/test-updater.mjs` | 9 Prüfungen: offline, neu, aktuell, Prüfsumme falsch, App zu alt, Aufräumen |
+| `Spielrunde/` → `desktop/spielrunde/` | Tailscale-Starter (Go, tsnet). Die Action baut ihn für Windows (`Spielrunde.exe`) und Mac (`Spielrunde-Mac`, universal) und legt ihn der App bei. Die App startet ihn mit `--no-browser` und `SPIELRUNDE_HTML=<aktueller Spielstand>`, liest die Adresse `http://127.0.0.1:<port>/` aus der Ausgabe und zeigt sie im Fenster. |
 | `desktop/build/icon.png` | App-Symbol (1024², wird für .ico/.icns umgerechnet) |
 | `tools/spiel-manifest.mjs` | erzeugt `spiel-manifest.json`, enthält `MIN_APP` |
 | `.github/workflows/desktop.yml` | Build und Veröffentlichung |
@@ -68,5 +69,5 @@ npx electron-builder --win      # bzw. --mac, Ergebnis in desktop/release/
 ## Bekannte Grenzen / offen
 - **Mac ohne Apple-Signatur:** Beim ersten Öffnen meldet macOS „nicht verifizierter Entwickler“. Lösung: Rechtsklick → Öffnen, oder Systemeinstellungen → Datenschutz & Sicherheit → „Dennoch öffnen“. Hilft das nicht: `xattr -cr /Applications/Weltenwanderer.app` im Terminal. Mit Apple-Entwicklerkonto (99 €/Jahr) ließe sich das und das stille Mac-Update lösen.
 - **Windows ohne Signatur:** SmartScreen warnt beim ersten Start („Weitere Informationen → Trotzdem ausführen“). Die Windows-Firewall fragt beim ersten „Spielen“ nach Netzwerkzugriff: für LAN-Spiele „Private Netzwerke“ erlauben.
-- Das Tailscale-Spielnetz (`Spielrunde/`) ist noch nicht in die App eingebaut. Die Startdateien `Spielen.cmd`/`.command` funktionieren weiter.
+- Tailscale-Spielnetz: seit App 1.1.0 eingebaut (Knopf „Über Tailscale spielen“ auf der Startseite). Änderungen in `Spielrunde/` brauchen eine neue App-Hülle (die Action baut sie automatisch, Version in `desktop/package.json` erhöhen).
 - Ein laufendes Spiel wird nicht mitten in der Runde aktualisiert. Ein neuer Stand gilt ab dem nächsten App-Start (oder „nach Updates suchen“ auf der Startseite und dann „Spielen“).

@@ -51,6 +51,13 @@
     <p class="fehler" id="fehlerBeitreten"></p>
   </div>
 
+  <div class="karte">
+    <button class="zweit" id="tailscale" style="width:100%">Über Tailscale spielen (übers Internet)</button>
+    <p class="klein" style="margin:10px 0 0">Eigenes, temporäres Spielnetz: Gastgeber und Gäste melden sich mit ihrem Tailscale-Konto an.
+      Anmeldung öffnet sich im Browser. Ablauf: Spielnetz verbinden → Hosten oder Beitreten.</p>
+    <p class="fehler" id="fehlerTailscale"></p>
+  </div>
+
   <p class="klein">
     App <span id="appVersion">–</span> · Spiel <span id="spielVersion">–</span>
     · <a href="#" id="pruefen" style="color:var(--leise)">nach Updates suchen</a>
@@ -66,6 +73,8 @@
     $('appVersion').textContent = z.appVersion;
     $('spielVersion').textContent = z.spiel ? `${z.spiel.version} (${quelle[z.spiel.quelle] || z.spiel.quelle})` : '–';
     $('spielen').disabled = !z.spiel || z.status.schritt === 'pruefe';
+    $('tailscale').disabled = !z.spiel || !z.tailscale || z.status.schritt === 'pruefe';
+    if (z.spiel && !z.tailscale) $('fehlerTailscale').textContent = 'Tailscale-Starter fehlt in dieser App-Version.';
     $('adressen').textContent = z.adressen.length ? z.adressen.map(a => `${a}:${z.serverPort || 8080}`).join(', ') : 'kein Netzwerk gefunden';
     $('protokoll').textContent = z.protokoll.join('\n');
     const u = z.appUpdate;
@@ -82,6 +91,11 @@
     $('spielen').disabled = true; $('spielen').textContent = 'Starte …'; $('fehlerSpielen').textContent = '';
     const r = await window.ww.spielen();
     if (!r.ok) { $('fehlerSpielen').textContent = r.fehler; $('spielen').disabled = false; $('spielen').textContent = 'Spielen'; }
+  });
+  $('tailscale').addEventListener('click', async () => {
+    $('tailscale').disabled = true; $('fehlerTailscale').textContent = '';
+    const r = await window.ww.tailscale();
+    if (!r.ok) { $('fehlerTailscale').textContent = r.fehler; $('tailscale').disabled = false; }
   });
   async function beitreten() {
     $('fehlerBeitreten').textContent = '';
