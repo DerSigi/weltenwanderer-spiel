@@ -1,0 +1,45 @@
+{
+  "name": "weltenwanderer-desktop",
+  "productName": "Weltenwanderer",
+  "version": "1.0.0",
+  "description": "Weltenwanderer als Desktop-App für Windows und Mac, aktualisiert sich selbst",
+  "main": "main.cjs",
+  "license": "MIT",
+  "private": true,
+  "author": "Weltenwanderer",
+  "weltenwanderer": {
+    "updateUrl": "https://github.com/DerSigi/weltenwanderer-spiel/releases/download/desktop"
+  },
+  "scripts": {
+    "start": "electron .",
+    "test": "node test-updater.mjs",
+    "dist:win": "electron-builder --win --publish never",
+    "dist:mac": "electron-builder --mac --publish never"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "de.dersigi.weltenwanderer",
+    "productName": "Weltenwanderer",
+    "artifactName": "Weltenwanderer-${os}.${ext}",
+    "directories": { "output": "release", "buildResources": "build" },
+    "files": ["main.cjs", "updater.cjs", "preload.cjs", "start.html", "package.json"],
+    "extraResources": [{ "from": "spiel", "to": "spiel" }],
+    "publish": [{ "provider": "generic", "url": "https://github.com/DerSigi/weltenwanderer-spiel/releases/download/desktop" }],
+    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "artifactName": "Weltenwanderer-Setup.${ext}" },
+    "nsis": { "oneClick": true, "perMachine": false, "deleteAppDataOnUninstall": false, "shortcutName": "Weltenwanderer" },
+    "mac": {
+      "target": [{ "target": "dmg", "arch": ["universal"] }, { "target": "zip", "arch": ["universal"] }],
+      "category": "public.app-category.games",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "notarize": false,
+      "artifactName": "Weltenwanderer-Mac.${ext}"
+    }
+  }
+}

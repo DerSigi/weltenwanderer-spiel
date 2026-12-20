@@ -2,14 +2,17 @@
 
 Open-Source-Battle-Royale mit realistischer Grafik (three.js), solo oder im LAN spielbar. Lizenz: MIT.
 
-## Schnellstart für Windows und Mac
+## Schnellstart: Desktop-App für Windows und Mac
+1. Unter [Releases → desktop](https://github.com/DerSigi/weltenwanderer-spiel/releases/tag/desktop) für Windows **Weltenwanderer-Setup.exe** oder für Mac **Weltenwanderer-Mac.dmg** laden und installieren.
+2. App öffnen und **Spielen** klicken. Freunde im selben WLAN tippen unter **Beitreten** die angezeigte Adresse ein.
+3. Die App holt sich bei jedem Start die neueste Spielversion selbst. Einmal installieren reicht.
 
-1. Aus dem GitHub-Release unter **Assets** für Windows x64 `Weltenwanderer-Windows.zip` oder für Macs mit Apple-Chip `Weltenwanderer-Mac.zip` herunterladen. Bei einem privaten Repository zuerst mit dem berechtigten GitHub-Konto anmelden.
-2. Vollständig entpacken und **Spielen.cmd** (Windows) oder **Spielen.command** (Mac) öffnen. Das Terminal offen lassen. Die einzelne HTML-Datei startet den lokalen Modus.
-3. Im Startmenü **Lobby betreten** für ein lokales Spiel oder **Über Tailscale spielen** für das private Spielnetz wählen. Beide Varianten laufen ohne gesonderte Node.js-Installation.
+Erster Start: Windows zeigt eventuell „Der Computer wurde durch Windows geschützt“ → *Weitere Informationen* → *Trotzdem ausführen*. Der Mac meldet einen nicht verifizierten Entwickler → im Programme-Ordner Rechtsklick auf Weltenwanderer → *Öffnen*. Technik und Regeln: [DESKTOP-APP.md](DESKTOP-APP.md).
+
+Ohne App geht es weiter wie bisher: `Weltenwanderer.html` doppelklicken (Solo) oder `Spielen.cmd` / `Spielen.command`.
 
 ## Ablauf einer Runde
-1. **Lobby betreten** und am Flugfeld mit `WASD` üben. Mit `L` bekommst du Übungsbeute. Der Host wählt mit `B` zwischen 0, 4, 8, 12 und 16 Bots. Die Bots steigen beim Matchstart ins Luftschiff.
+1. **Lobby betreten** und am Flugfeld mit `WASD` üben. Mit `L` bekommst du Übungsbeute. Der Host wählt mit `B` die Bot-Anzahl (0–99). Die Bots steigen beim Matchstart ins Luftschiff.
 2. Der Host drückt **Enter**: Alle steigen ins **Luftschiff**, das quer über die Insel fliegt.
 3. Drücke die **Leertaste** zum Abspringen. Im freien Fall lenkst du mit **WASD** und der Maus. Schau nach unten, um schneller zu fallen. Drücke die **Leertaste erneut**, um den Schirm zu öffnen. Bei 48 Metern über dem Boden öffnet er sich automatisch.
 4. **Truhen** (Waffe + passende Munition, oft Medizin) und **Munitionskisten** öffnen. Waffen liegen nicht mehr einfach herum.

@@ -8,6 +8,11 @@ Originelles Battle Royale mit realistischer Grafik (three.js, PBR-Materialien, p
 Sprache im Spiel, in Kommentaren und Doku: **Deutsch**. Lizenz MIT.
 **Eigenes Design:** keine Figuren, Orte, Namen, Logos oder Assets aus existierenden Spielen nachbauen.
 
+## Repository und Desktop-App
+Gemeinsamer Stand ist das **öffentliche** Repo `https://github.com/DerSigi/weltenwanderer-spiel` (seit 20.12.2026, das alte private `DerSigi/weltenwanderer` ist nur noch Archiv).
+Commits nur mit anonymer Adresse (`123293667+DerSigi@users.noreply.github.com` o. ä.), nie mit privater Mail.
+Jeder Merge auf `main` wird automatisch als Spiel-Update an die Desktop-App ausgeliefert. Details und Regeln: **`DESKTOP-APP.md`**.
+
 ## Bauen und testen
 ```
 npm install
@@ -33,6 +38,7 @@ node dist/weltenwanderer-server.cjs 8080   # Server, dann http://localhost:8080 
 | `src/game/` | `weapons.js` (Waffen, Seltenheit, Munition), `gear.js` + `gearClient.js` (Ausrüstung/Spezialitems), `collision.js` (three-mesh-bvh), `sound.js`, `blood.js` |
 | `src/world/` | Gelände (`terrain.js`), Weltaufbau/Platzierung (`world.js`), Materialien/Palette |
 | `src/buildings/`, `src/nature/`, `src/weapons/`, `src/characters/`, `src/vehicles/`, `src/items/` | Modelle als JS-Funktionen |
+| `desktop/`, `.github/workflows/desktop.yml` | Desktop-App (Electron) mit Auto-Update, siehe `DESKTOP-APP.md` |
 | `index.template.html` | HUD/CSS, `/*BUNDLE*/` wird beim Build ersetzt |
 | `CONTRACT.md`, `WEAPONS_CONTRACT.md` | Pflichtregeln für neue Modelle |
 
