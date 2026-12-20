@@ -126,6 +126,7 @@ kbd{background:#fff;color:#222;border-radius:4px;padding:0 6px;font-size:12px;te
 #lobbypanel{top:26px;left:24px;max-height:58vh;overflow:auto;background:#0a1a25ed;border-radius:8px;padding:18px;width:255px;pointer-events:auto;border-top:3px solid #ffbd52}
 #lobbypanel h3{font-size:21px}#lobbypanel p{color:#d5e0e6}
 #lobbypanel button{padding:10px 12px;font-size:14px;margin-top:12px}
+#lobbypanel .botrow{display:flex;gap:6px}#lobbypanel .botrow button.step{width:auto;flex:0 0 2.6em;justify-content:center}
 #lobbypanel button.secondary{background:#243845;color:#f0f3f5}
 #lobbypanel .team{border-block:1px solid #ffffff24;padding:9px 0;line-height:1.55}
 #help{display:none;z-index:5;top:76px;background:#0b1925fa;max-width:min(420px,80vw)}
@@ -206,7 +207,7 @@ kbd{background:#fff;color:#222;border-radius:4px;padding:0 6px;font-size:12px;te
   <input id="pname" maxlength="16" placeholder="Dein Name" autocomplete="off">
   <div class="options">
     <div><label for="mode">Spielmodus</label><select id="mode"><option value="1">Solo</option><option value="2">Duos</option><option value="3">Trios</option><option value="4">Squads</option></select></div>
-    <div><label for="bots">Bots</label><select id="bots"><option value="0">Keine</option><option value="4">4</option><option selected value="8">8</option><option value="12">12</option><option value="16">16</option></select></div>
+    <div><label for="bots">Bots</label><input id="bots" type="number" min="0" max="99" step="1" value="8" inputmode="numeric" title="0 bis 99 Bots"></div>
   </div>
   <button id="startbtn" type="submit">Lobby betreten <svg width="23" height="18" viewBox="0 0 23 18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 9h20m-8-7 8 7-8 7"/></svg></button>
   <button type="button" id="vpnButton" hidden><span><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10" cy="4" r="2.7"/><circle cx="4" cy="15" r="2.7"/><circle cx="16" cy="15" r="2.7"/><path d="M5 12 9 6m2 0 4 6M7 15h6"/></svg>Über Tailscale spielen</span><small id="vpnBadge">Privat</small></button>

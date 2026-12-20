@@ -6,6 +6,8 @@ import { randomWeaponId, WEAPONS, AMMO, AMMO_IDS } from '../game/weapons.js';
 import { GEAR, GEAR_FX, randomGear, gearItem, gearTier } from '../game/gear.js';
 
 export const LOBBY = { x: 40, z: 418, r: 14 };
+// Bots frei wählbar; die Obergrenze schützt Server und Browser (Issue #15: bis zu 100 Teilnehmer).
+export const MAX_BOTS = 99;
 const COLORS = [0x3f6fa8, 0xb5533c, 0x5f8f3e, 0xc9a55a, 0x8a4fb0, 0x2f9c9c, 0xd07a2a, 0x555a66, 0xc94a7a, 0x4a8fd6, 0x7a9a2a, 0xa83f3f];
 export const TEAM_COLORS = ['#4aa8ff', '#f2c14e', '#5fd35f', '#e8483b', '#b15ef0', '#2fd0c0', '#ff8c3a', '#e05aa8', '#9ad13a', '#c0c0c0', '#6f7cff', '#d8a060'];
 // Zonenphasen: Warten (s), Schrumpfen (s), Zielradius, Schaden pro Sekunde
@@ -28,7 +30,7 @@ export class GameServer {
   sendTeam(p, msg) { msg.now = this.now(); const s = JSON.stringify(msg); for (const o of this.players.values()) if (!o.bot && o.inMatch && o.team === p.team) o.conn.send(s); }
   lobbySpot() { const a = Math.random() * Math.PI * 2, r = 3 + Math.random() * LOBBY.r; return { x: LOBBY.x + Math.cos(a) * r, z: LOBBY.z + Math.sin(a) * r }; }
   lobbyInfo() {
-    return { t: 'lobby', botCount: this.botCount, teamSize: this.teamSize, host: this.host, phase: this.phase,
+    return { t: 'lobby', botCount: this.botCount, maxBots: MAX_BOTS, teamSize: this.teamSize, host: this.host, phase: this.phase,
       players: [...this.players.values()].map(p => ({ id: p.id, bot: !!p.bot, name: p.name, color: p.color, team: p.team, alive: p.alive, inMatch: p.inMatch, kills: p.kills })) };
   }
 
@@ -125,7 +127,7 @@ export class GameServer {
       case 'settings': {
         if (p.id !== this.host || this.phase !== 'lobby') break;
         if (msg.teamSize != null) this.teamSize = Math.max(1, Math.min(4, msg.teamSize | 0));
-        if (this.collision && [0,4,8,12,16].includes(msg.botCount)) this.botCount = msg.botCount;
+        if (this.collision && Number.isInteger(msg.botCount) && msg.botCount >= 0 && msg.botCount <= MAX_BOTS) this.botCount = msg.botCount;
         this.broadcast(this.lobbyInfo()); break;
       }
       case 'returnLobby':

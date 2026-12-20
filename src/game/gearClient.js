@@ -198,7 +198,7 @@ export class GearClient {
     // Späherdrohne: Markierungen über Gegnern (durch Wände sichtbar)
     const uavOn = this.uav && now < this.uav.until && me.alive;
     for (const r of this.remotes.values()) {
-      const show = uavOn && r.alive && r.hasPos && !this.isMate(r) && r.root.visible && Math.hypot(r.cur.x - this.uav.x, r.cur.z - this.uav.z) < this.uav.r;
+      const show = uavOn && r.alive && r.hasPos && !this.isMate(r) && r.shown && Math.hypot(r.cur.x - this.uav.x, r.cur.z - this.uav.z) < this.uav.r;
       let mk = this.marks.get(r.id);
       if (show && !mk) { mk = new THREE.Mesh(this.markGeo, this.markMat); mk.renderOrder = 10; this.scene.add(mk); this.marks.set(r.id, mk); }
       if (mk) { mk.visible = !!show; if (show) { mk.position.set(r.cur.x, r.cur.y + 2.9 + Math.sin(t * 3) * 0.1, r.cur.z); mk.rotation.y = t * 2; mk.scale.setScalar(1 + r.cur.distanceTo(me.pos) / 40); } }
@@ -270,7 +270,7 @@ export class GearClient {
     const sweep = (t * 1.2) % 1; c.strokeStyle = `rgba(111,227,176,${1 - sweep})`; c.lineWidth = 2; c.beginPath(); c.arc(C, C, (C - 4) * sweep, 0, 7); c.stroke();
     const cs = Math.cos(me.yaw), sn = Math.sin(me.yaw);
     for (const r of this.remotes.values()) {
-      if (!r.alive || !r.hasPos || this.isMate(r) || !r.root.visible) continue;
+      if (!r.alive || !r.hasPos || this.isMate(r) || !r.shown) continue;
       const dx = r.cur.x - me.pos.x, dz = r.cur.z - me.pos.z, d = Math.hypot(dx, dz); if (d > R) continue;
       // in Blickrichtung drehen: vorne = oben
       const lx = dx * cs - dz * sn, lz = dx * sn + dz * cs;
@@ -324,7 +324,7 @@ export class GearClient {
     mctx.strokeStyle = '#ff6b5b88'; mctx.lineWidth = 1; mctx.beginPath(); mctx.arc(toM(this.uav.x), toM(this.uav.z), this.uav.r * (toM(1) - toM(0)), 0, 7); mctx.stroke();
     mctx.fillStyle = '#ff4a3a';
     for (const r of this.remotes.values()) {
-      if (!r.alive || !r.hasPos || this.isMate(r) || !r.root.visible) continue;
+      if (!r.alive || !r.hasPos || this.isMate(r) || !r.shown) continue;
       if (Math.hypot(r.cur.x - this.uav.x, r.cur.z - this.uav.z) > this.uav.r) continue;
       mctx.beginPath(); mctx.arc(toM(r.cur.x), toM(r.cur.z), 3, 0, 7); mctx.fill();
     }
