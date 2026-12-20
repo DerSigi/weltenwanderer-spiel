@@ -164,11 +164,11 @@ export class GameServer {
   special(p, msg) {
     if (!p.alive || p.down) return;
     if (msg.s === 'spaeher') {
-      const r = Math.max(50, Math.min(260, +msg.range || 160)), time = Math.max(5000, Math.min(25000, +msg.time || 15000));
+      const r = Math.max(50, Math.min(GEAR_FX.max.uavRange, +msg.range || 160)), time = Math.max(5000, Math.min(GEAR_FX.max.uavTime, +msg.time || 15000));
       this.broadcast({ t: 'uav', by: p.id, team: p.team, x: +msg.x || 0, z: +msg.z || 0, r, until: this.now() + time });
     } else if (msg.s === 'glutregen') {
       const x = +msg.x || 0, y = +msg.y || 0, z = +msg.z || 0, F = GEAR_FX;
-      const t0 = this.now() + F.strikeDelay, a = Math.random() * Math.PI, pts = [], shells = Math.max(3, Math.min(8, msg.shells | 0 || 7));
+      const t0 = this.now() + F.strikeDelay, a = Math.random() * Math.PI, pts = [], shells = Math.max(3, Math.min(F.max.shells, msg.shells | 0 || 7));
       for (let i = 0; i < shells; i++) { // Einschläge entlang einer Linie über dem Ziel
         const k = (i / (shells - 1) - 0.5) * 2 * F.strikeSpread, j = (Math.random() - 0.5) * 3;
         const px = x + Math.cos(a) * k - Math.sin(a) * j, pz = z + Math.sin(a) * k + Math.cos(a) * j;
@@ -179,11 +179,11 @@ export class GameServer {
       for (const pt of pts) this.timers.push({ at: pt[3], fn: () => this.strikeHit(p, pt) });
     }
     const x = +msg.x, y = +msg.y, z = +msg.z, ok = [x, y, z].every(Number.isFinite), F = GEAR_FX;
-    if (msg.s === 'rauch' && ok) this.broadcast({ t: 'smoke', by: p.id, x, y, z, r: Math.max(3, Math.min(9, +msg.r || 6)), until: this.now() + F.smokeTime });
+    if (msg.s === 'rauch' && ok) this.broadcast({ t: 'smoke', by: p.id, x, y, z, r: Math.max(3, Math.min(F.max.smoke, +msg.r || 6)), until: this.now() + F.smokeTime });
     if (msg.s === 'platte' && ok) this.broadcast({ t: 'pad', id: this.nextItem++, by: p.id, x, y, z, r: msg.r, v: Math.max(10, Math.min(26, +msg.v || 16)), until: this.now() + F.padTime });
-    if (msg.s === 'tarn') this.broadcast({ t: 'cloak', id: p.id, until: this.now() + Math.max(1000, Math.min(12000, +msg.time || 6000)) });
+    if (msg.s === 'tarn') this.broadcast({ t: 'cloak', id: p.id, until: this.now() + Math.max(1000, Math.min(F.max.cloak, +msg.time || 6000)) });
     if (msg.s === 'quelle' && ok) {
-      const hps = Math.max(1, Math.min(6, +msg.hps || 3)), until = this.now() + F.springTime, team = p.team;
+      const hps = Math.max(1, Math.min(F.max.hps, +msg.hps || 3)), until = this.now() + F.springTime, team = p.team;
       this.broadcast({ t: 'totem', by: p.id, team, x, y, z, r: msg.r, until });
       for (let i = 1; i <= F.springTime / 1000; i++) this.timers.push({ at: this.now() + i * 1000, fn: () => {
         for (const v of this.players.values()) {
