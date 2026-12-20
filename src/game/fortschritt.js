@@ -1,8 +1,8 @@
 // Fortschritt des Spielers: Spielzeit, Runden, Eliminierungen, Siege, Erfahrung (EP) und Stufe.
-// Wird nur lokal im Browser gespeichert (localStorage 'ww-fortschritt'), ebenso der gewählte Skin ('ww-skin').
-import { SKINS, UNLOCKS } from '../characters/skins/index.js';
+// Wird nur lokal im Browser gespeichert (localStorage 'ww-fortschritt'), ebenso Skin ('ww-skin') und Gleiter ('ww-gleiter').
+import { KATEGORIEN } from './kosmetik.js';
 
-const KEY = 'ww-fortschritt', SKIN_KEY = 'ww-skin';
+const KEY = 'ww-fortschritt';
 // EP pro Ereignis
 export const EP = { minute: 10, match: 100, kill: 50, sieg: 250 };
 
@@ -29,27 +29,31 @@ const BED = {
   level: (n) => `Stufe ${n}`, minuten: (n) => n >= 60 ? `${n / 60} Std. spielen` : `${n} Min. spielen`,
   matches: (n) => `${n} Runden spielen`, kills: (n) => `${n} Eliminierungen`, siege: (n) => n === 1 ? '1 Sieg' : `${n} Siege`,
 };
-/** Freischaltstand eines Skins: { frei, text, anteil (0..1), wert, ziel } */
-export function unlockInfo(id, st = stats()) {
-  const u = UNLOCKS[id];
+/** Freischaltstand: { frei, text, anteil (0..1), wert, ziel }. kat = 'skin' | 'gleiter' | 'emote' */
+export function unlockInfo(id, st = stats(), kat = 'skin') {
+  const u = KATEGORIEN[kat].unlocks[id];
   if (!u) return { frei: true, text: 'Startskin', anteil: 1 };
   const [art, ziel] = Object.entries(u)[0];
   const wert = Math.min(ziel, st[art] || 0);
   return { frei: wert >= ziel, text: BED[art](ziel), anteil: wert / ziel, wert, ziel, art };
 }
-const freieIds = () => { const st = stats(); return SKINS.filter(s => unlockInfo(s.id, st).frei).map(s => s.id); };
+export const freieIds = (kat = 'skin') => { const st = stats(); return KATEGORIEN[kat].liste.filter(s => unlockInfo(s.id, st, kat).frei).map(s => s.id); };
 
-export function getSkin() {
-  let id = null; try { id = localStorage.getItem(SKIN_KEY); } catch (e) {}
-  return id && freieIds().includes(id) ? id : 'wanderer';
+/** Gewählter Skin bzw. Gleiter (nur freigeschaltete, sonst Standard) */
+export function getAuswahl(kat) {
+  const k = KATEGORIEN[kat]; let id = null; try { id = localStorage.getItem(k.key); } catch (e) {}
+  return id && freieIds(kat).includes(id) ? id : k.standard;
 }
-export function setSkin(id) { if (freieIds().includes(id)) try { localStorage.setItem(SKIN_KEY, id); } catch (e) {} }
+export function setAuswahl(kat, id) { if (freieIds(kat).includes(id)) try { localStorage.setItem(KATEGORIEN[kat].key, id); } catch (e) {} }
+export const getSkin = () => getAuswahl('skin');
+export const setSkin = (id) => setAuswahl('skin', id);
 
 // Ereignisse. Jede Funktion liefert die neu freigeschalteten Skins (für eine Meldung im Spiel).
 function add(fn) {
-  const vorher = new Set(freieIds()), stufeVorher = stats().level;
+  const alle = () => Object.keys(KATEGORIEN).flatMap(k => freieIds(k).map(id => k + ':' + id));
+  const vorher = new Set(alle()), stufeVorher = stats().level;
   fn(); save();
-  const neu = SKINS.filter(s => !vorher.has(s.id) && unlockInfo(s.id).frei);
+  const neu = Object.entries(KATEGORIEN).flatMap(([k, kat]) => kat.liste.filter(s => !vorher.has(k + ':' + s.id) && unlockInfo(s.id, stats(), k).frei).map(s => ({ ...s, kat: k, katName: kat.name })));
   return { neu, aufstieg: stats().level > stufeVorher ? stats().level : 0 };
 }
 export const addZeit = (sek) => add(() => {

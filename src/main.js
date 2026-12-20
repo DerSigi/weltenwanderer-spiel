@@ -10,6 +10,7 @@ import { WEAPONS, RARITIES, AMMO, weaponModel } from './game/weapons.js';
 import { posePlayer } from './characters/player.js';
 import { buildSkinnedPlayer, skinById } from './characters/skins/index.js';
 import { createLobby } from './ui/lobby.js';
+import { KATEGORIEN, EMOTES, gleiterById, emoteById } from './game/kosmetik.js';
 import * as Fortschritt from './game/fortschritt.js';
 import { buildAirship, buildGlider } from './vehicles/airship.js';
 import * as C from './items/containers.js';
@@ -131,6 +132,19 @@ addEventListener('keydown', e => {
   if (started && e.code === 'Tab') e.preventDefault();
   const was = keys[e.code]; keys[e.code] = true;
   if (!started || !me.id || was || e.repeat || document.activeElement === $('pname')) return;
+  if (lobby.visible) { // Lobby-Bildschirm über dem Spiel
+    if (e.code === 'KeyO') partyAction('welt');
+    if (e.code === 'Enter') partyAction('start');
+    return;
+  }
+  if (e.code === 'KeyO' && (game.phase === 'lobby' || !me.alive)) { if (isLocked()) document.exitPointerLock(); stopEmote(); closeWheel(); lobby.show(); hudParty(); return; }
+  if (wheel.classList.contains('open')) {
+    const n = /^Digit([1-8])$/.exec(e.code);
+    if (n && EMOTES[+n[1] - 1]) startEmote(EMOTES[+n[1] - 1].id);
+    else if (e.code === 'KeyN' || e.code === 'Escape') closeWheel();
+    return;
+  }
+  if (e.code === 'KeyN') { if (me.emote) stopEmote(); else if (canEmote()) openWheel(); return; }
   if (teamMap.isOpen() && (e.code === 'Escape' || e.code === 'KeyM')) { teamMap.close(); return; }
   if (e.code === 'KeyM' && !(game.phase === 'lobby' && me.id === game.host)) { teamMap.open(); return; }
   if (e.code === 'Space') {
@@ -449,10 +463,55 @@ function addRemote(info) {
   const root = buildSkinnedPlayer(ctx0(Math.abs(info.id) * 31 + 7), skinById(info.skin), info.color);
   root.traverse(o => { if (o.isMesh) o.castShadow = true; });
   scene.add(root);
-  const r = { team: 0, alive: true, inMatch: false, kills: 0, ...info, root, parts: root.userData.parts, tag: null, weapon: null, wid: null, glider: null,
+  const r = { team: 0, alive: true, inMatch: false, kills: 0, ...info, gliderId: info.glider, root, parts: root.userData.parts, tag: null, weapon: null, wid: null, glider: null,
     cur: new THREE.Vector3(), tgt: new THREE.Vector3(), yaw: 0, pitch: 0, pose: 'idle', hasPos: false };
   remotes.set(info.id, r); refreshTag(r); if (info.state) applyRemoteState(r, info.state);
   return r;
+}
+// Gleiter nach Skin-Auswahl (Standard = Schirm in Teamfarbe)
+function makeGliderFor(color, gid) { const g = gleiterById(gid); const m = g ? g.build(ctx0(5)) : buildGlider(ctx0(5, { color })); m.position.y = 1.45; return m; }
+// Skin/Gleiter eines Mitspielers wechseln (Nachricht 'look')
+function restyleRemote(r, skin, glider) {
+  r.skin = skin; r.gliderId = glider;
+  const old = r.root, root = buildSkinnedPlayer(ctx0(Math.abs(r.id) * 31 + 7), skinById(skin), r.color);
+  root.traverse(o => { if (o.isMesh) o.castShadow = true; }); r.lodShadow = true;
+  root.position.copy(old.position); root.rotation.copy(old.rotation); root.visible = old.visible;
+  scene.remove(old); scene.add(root); r.root = root; r.parts = root.userData.parts;
+  if (r.tag) { old.remove(r.tag); root.add(r.tag); }
+  if (r.weapon) { r.weapon.parent?.remove(r.weapon); r.parts.handR.add(r.weapon); }
+  r.glider = null;
+}
+function restyleMe(skin, glider) {
+  me.skin = skin; me.glider = glider; if (!myModel) return;
+  const old = myModel; myModel = buildSkinnedPlayer(ctx0(me.id * 31 + 7), skinById(skin), me.color);
+  myModel.traverse(o => { if (o.isMesh) o.castShadow = true; }); myModel.visible = old.visible; scene.remove(old); scene.add(myModel);
+  myGlider = makeGliderFor(me.color, glider); myGlider.visible = false; myModel.add(myGlider);
+  if (tpWeapon) { tpWeapon.parent?.remove(tpWeapon); myModel.userData.parts.handR.add(tpWeapon); }
+}
+// ---------- Emotes (Taste N) ----------
+// Getanzt wird über die Pose 'emote:<id>' im normalen Zustand – andere Spieler sehen es ohne neue Nachricht.
+const nowS = () => performance.now() / 1000;
+const emoteFrei = () => { const st = Fortschritt.stats(); return new Set(EMOTES.filter(e => Fortschritt.unlockInfo(e.id, st, 'emote').frei).map(e => e.id)); };
+function playEmote(parts, id, t) { const e = emoteById(id); if (e) e.pose(parts, t); else posePlayer(parts, 'idle', t); }
+const canEmote = () => me.alive && !me.down && !me.air && !me.sliding && !me.mantle && !me.helping;
+function startEmote(id) {
+  closeWheel(); if (!canEmote() || !emoteFrei().has(id)) return;
+  if (!me.emote) me.emoteTP = thirdPerson;
+  me.emote = { id, t0: nowS() }; thirdPerson = true; me.stance = 'stand';
+}
+function stopEmote() { if (!me.emote) return; me.emote = null; thirdPerson = me.emoteTP; }
+const wheel = document.getElementById('emotewheel');
+function openWheel() {
+  const frei = emoteFrei();
+  wheel.innerHTML = '<h4>Emotes · Taste 1–8</h4>' + EMOTES.map((e, i) => `<button type="button" data-emote="${e.id}" style="--rar:${RARITIES[e.rarity].css}" ${frei.has(e.id) ? '' : 'disabled title="Noch gesperrt – siehe Spind"'}><kbd>${i + 1}</kbd>${esc(e.name)}</button>`).join('');
+  wheel.classList.add('open');
+}
+function closeWheel() { wheel.classList.remove('open'); }
+wheel.addEventListener('click', e => { const b = e.target.closest('[data-emote]'); if (b && !b.disabled) startEmote(b.dataset.emote); });
+function poseRemote(r, pose, t) {
+  if (pose && pose.startsWith('emote:')) { if (r.emoteKey !== pose) { r.emoteKey = pose; r.emoteT0 = t; } playEmote(r.parts, pose.slice(6), t - r.emoteT0); }
+  else { r.emoteKey = null; posePlayer(r.parts, pose === 'glide' ? 'idle' : pose, t + r.id, r.rl ? -0.55 : r.pitch * 0.8); }
+  if (r.weapon) r.weapon.visible = !r.emoteKey;
 }
 function applyRemoteState(r, s) {
   r.tgt.set(s.p[0], s.p[1], s.p[2]); if (!r.hasPos || r.tgt.distanceTo(r.cur) > 30) { r.cur.copy(r.tgt); r.hasPos = true; }
@@ -669,7 +728,8 @@ function hudLobby() {
     <div class="botrow"><button data-action="botsDown" class="secondary step" title="Ein Bot weniger">−</button><button data-action="bots" class="secondary" title="B: nächste Stufe, Umschalt+B: vorige">Bots · ${game.botCount} <kbd>B</kbd></button><button data-action="botsUp" class="secondary step" title="Ein Bot mehr">+</button></div>` : `<p>Warte auf ${esc(host?.name||'den Host')} …</p>`) +
     (game.teamSize>1 ? '<button data-action="team" class="secondary">Team wechseln <kbd>T</kbd></button>' : '') +
     (own ? '<button data-action="start">Match starten <span>Enter ↵</span></button>' : '') +
-    '<p>Ins Bild klicken und mit WASD üben. <kbd>L</kbd> gibt dir Beute. Mit <kbd>Esc</kbd> wird die Maus frei.</p>';
+    '<button data-action="lobby" class="secondary">Lobby &amp; Spind <kbd>O</kbd></button>' +
+    '<p>Ins Bild klicken und mit WASD üben. <kbd>N</kbd> tanzen. <kbd>L</kbd> gibt dir Beute. Mit <kbd>Esc</kbd> wird die Maus frei.</p>';
 }
 $('lobbypanel').addEventListener('click',e=>{
   const button=e.target.closest('button');
@@ -682,6 +742,7 @@ $('lobbypanel').addEventListener('click',e=>{
     case 'botsDown': sendBots(game.botCount - 1); break;
     case 'botsUp': sendBots(game.botCount + 1); break;
     case 'team': net.send({t:'team',team:nextTeam()}); break;
+    case 'lobby': lobby.show(); hudParty(); break;
   }
 });
 function fmtTime(ms) { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
@@ -755,7 +816,8 @@ function onNet(m) {
       me.id = m.id; me.color = m.color; me.name = m.name;
       myModel = buildSkinnedPlayer(ctx0(m.id * 31 + 7), skinById(m.skin), m.color);
       myModel.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(myModel);
-      myGlider = buildGlider(ctx0(5, { color: m.color })); myGlider.visible = false; myModel.add(myGlider); myGlider.position.y = 1.45;
+      me.skin = m.skin; me.glider = m.glider; myGlider = makeGliderFor(m.color, m.glider); myGlider.visible = false; myModel.add(myGlider);
+      lobby.setConnected(); hudParty();
       m.players.forEach(p => { const r = addRemote(p); if (p.down) r.down = { until: p.down }; }); m.items.forEach(addItem); m.opened.forEach(setOpened);
       game.phase = m.phase === 'match' ? 'match' : m.phase; game.teamSize = m.teamSize; game.host = m.host; game.bus = m.bus; game.zone = m.zone;
       if (m.phase === 'lobby') { me.alive = true; spawnAt(m.spawn); }
@@ -772,8 +834,9 @@ function onNet(m) {
         if (p.id === me.id) { me.team = p.team; me.kills = p.kills; continue; }
         const r = remotes.get(p.id); if (r) { Object.assign(r, { team: p.team, kills: p.kills, inMatch: p.inMatch, alive: p.alive, name: p.name }); refreshTag(r); }
       }
-      hudLobby(); break;
+      hudLobby(); hudParty(); break;
     }
+    case 'look': { const r = remotes.get(m.id); if (r) restyleRemote(r, m.skin, m.glider); break; }
     case 'join': addRemote({...m, inMatch:!!m.bot}); if(!m.bot) toast(`${m.name} ist beigetreten`); break;
     case 'leave': teamMap.delPing(m.id); removeRemote(m.id); if(!m.bot) toast(`${m.name} hat das Spiel verlassen`); break;
     case 'state': { const r = remotes.get(m.id); if (r) applyRemoteState(r, m.s); break; }
@@ -802,7 +865,7 @@ function onNet(m) {
       break;
     }
     case 'phase': {
-      teamMap.clearPings(); const afterRound = game.phase === 'match' || game.phase === 'end';
+      teamMap.clearPings();
       if (m.phase === 'bus' || m.phase === 'lobby') { gear.clearDeployables(); $('spectating').textContent=''; blood.clear(); me.collapse = null; me.deathT = -1; me.wantSpectate = false; me.down = null; me.helping = null; for (const r of remotes.values()) { r.collapse = null; r.bleed = null; r.down = null; } }
       if (m.phase === 'bus') {
         $('paused').style.display='none'; $('help').style.display='none';
@@ -814,8 +877,7 @@ function onNet(m) {
         for (const id of [...items.keys()]) removeItem(id);
         containers.forEach(c => { c.opened = false; c.openT = null; if (c.lid) c.lid.rotation.x = 0; });
         $('death').style.display = 'none'; $('endscreen').style.display = 'none'; me.spectate = null;
-        toast('Abflug! Leertaste zum Abspringen', '#f2c14e'); hudLobby(); fortschritt(Fortschritt.addMatch());
-        if (inMenu) leaveMenu(); // Host hat gestartet, während man noch im Startbildschirm war
+        toast('Abflug! Leertaste zum Abspringen', '#f2c14e'); hudLobby(); fortschritt(Fortschritt.addMatch()); stopEmote(); closeWheel(); if (lobby.visible) lobby.hide();
       } else if (m.phase === 'lobby') {
         game.phase = 'lobby'; game.bus = null; game.zone = null; me.air = null; me.alive = true; me.inMatch = false; me.hp = 100; hudHealth();
         clearInventory(); for (const id of [...items.keys()]) removeItem(id);
@@ -823,7 +885,7 @@ function onNet(m) {
         $('death').style.display = 'none'; $('endscreen').style.display = 'none'; me.spectate = null;
         spawnAt(m.spawn); me.yaw=0; me.pitch=-.12; addDummies(); hudLobby();
         if (isLocked()) document.exitPointerLock();
-        if (afterRound) openMenu(); // nach Rundenende zurück in die Lobby (Startbildschirm)
+        if (!SHOT) { stopEmote(); lobby.show(); hudParty(); } // zurück in die Lobby mit allen Mitspielern
       }
       break;
     }
@@ -912,6 +974,7 @@ function currentPose() {
   if (!me.alive) return 'dead';
   if (me.down) return me.moving ? 'downCrawl' : 'down';
   if (me.air) return me.air;
+  if (me.emote) return 'emote:' + me.emote.id;
   if (me.helping) return 'crouch';
   if (me.mantle) return 'crouch';
   if (me.sliding) return 'slide';
@@ -1261,10 +1324,11 @@ function update(dt, t) {
   // Modelle
   if (myModel) {
     myModel.position.copy(me.pos); myModel.rotation.y = me.yaw; myModel.rotation.z = 0;
+    if (me.emote && (me.moving || !canEmote() || me.stance !== 'stand' || firing || me.ads)) stopEmote();
     const pose = currentPose();
-    if (me.collapse) updateCollapse(me, myModel.userData.parts, myModel, dt, me.bleedOut); else posePlayer(myModel.userData.parts, pose === 'glide' ? 'idle' : pose, ['walk','run','crouchWalk'].includes(pose) ? (me.stepPhase||0)/(pose==='run'?9.5:pose==='walk'?6:5) : t, me.reloadT > 0 ? -0.55 : me.pitch * 0.8);
-    myGlider.visible = pose === 'glide';
-    if (tpWeapon) tpWeapon.visible = !me.down;
+    if (me.collapse) updateCollapse(me, myModel.userData.parts, myModel, dt, me.bleedOut); else if (me.emote) playEmote(myModel.userData.parts, me.emote.id, nowS() - me.emote.t0); else posePlayer(myModel.userData.parts, pose === 'glide' ? 'idle' : pose, ['walk','run','crouchWalk'].includes(pose) ? (me.stepPhase||0)/(pose==='run'?9.5:pose==='walk'?6:5) : t, me.reloadT > 0 ? -0.55 : me.pitch * 0.8);
+    myGlider.visible = pose === 'glide'; if (myGlider.visible) myGlider.userData.update?.(t);
+    if (tpWeapon) tpWeapon.visible = !me.down && !me.emote;
   }
   // Schussrichtung und Mündung aus dem aktuellen Bild übernehmen.
   me.fireCd -= dt;
@@ -1295,9 +1359,9 @@ function update(dt, t) {
     const every = ld < LOD_SHADOW ? 1 : ld < LOD_MID ? 2 : 4;
     const animate = r.root.visible && (wasHidden || (lodFrame + Math.abs(r.id)) % every === 0);
     // Kollaps läuft immer weiter (Blutlache, Drehung), sonst Pose nur sichtbar und gedrosselt
-    if (!(r.collapse && updateCollapse(r, r.parts, r.root, dt, r.bleedOut)) && animate) posePlayer(r.parts, pose === 'glide' ? 'idle' : pose, t + r.id, r.rl ? -0.55 : r.pitch * 0.8);
-    if (pose === 'glide' && !r.glider) { r.glider = buildGlider(ctx0(5, { color: r.color })); r.glider.position.y = 1.45; r.root.add(r.glider); }
-    if (r.glider) r.glider.visible = pose === 'glide';
+    if (!(r.collapse && updateCollapse(r, r.parts, r.root, dt, r.bleedOut)) && animate) poseRemote(r, pose, t);
+    if (pose === 'glide' && !r.glider) { r.glider = makeGliderFor(r.color, r.gliderId); r.root.add(r.glider); }
+    if (r.glider) { r.glider.visible = pose === 'glide'; if (r.glider.visible) r.glider.userData.update?.(t); }
     if (r.tag) { r.tag.visible = r.alive && (game.phase === 'lobby' || r.dummy || isMate(r) || r.cur.distanceTo(me.pos) < 18); r.tag.material.depthTest = !isMate(r); }
   }
   // Luftschiff
@@ -1397,11 +1461,30 @@ const gear = new GearClient({ scene, camera, me, remotes, isMate, toast, sound, 
 // ---------- Start ----------
 placeContainers();
 const intro = $('intro');
-const lobby = SHOT && !params.get('lobby') ? { active: false, skin: () => params.get('skin') || 'wanderer', close() {} } : createLobby();
+const lobby = SHOT && !params.get('lobby') ? { active: false, visible: false, skin: () => params.get('skin') || 'wanderer', glider: () => params.get('glider') || 'standard', close() {}, show() {}, hide() {}, setConnected() {}, setParty() {} }
+  : createLobby({ onLook: (skin, glider) => { if (net && me.id) { net.send({ t: 'look', skin, glider }); restyleMe(skin, glider); } } });
+// Mitspieler-Karte in der Lobby (rechts) und Mitspieler auf der Bühne
+function hudParty() {
+  if (!lobby.active || !me.id) return;
+  const others = game.lobby.filter(p => p.id !== me.id && !p.bot);
+  lobby.setParty(others.map(p => ({ id: p.id, name: p.name, skin: p.skin, color: p.color, host: p.id === game.host })));
+  const modeName = { 1: 'Solo', 2: 'Duos', 3: 'Trios', 4: 'Squads' }[game.teamSize] || '';
+  const skinName = (id) => (KATEGORIEN.skin.liste.find(s => s.id === id) || KATEGORIEN.skin.liste[0]).name;
+  const own = me.id === game.host, live = game.phase !== 'lobby';
+  $('lbParty').innerHTML = `<h2>Lobby</h2><p class="sub">${modeName} · ${game.lobby.length} Spieler · ${game.botCount ?? 0} Bots beim Start</p>
+    <ul>${game.lobby.filter(p => !p.bot).map(p => `<li><span>${p.id === game.host ? '★ ' : ''}${esc(p.name)}${p.id === me.id ? ' (du)' : ''}</span><small>${esc(skinName(p.skin))}</small></li>`).join('')}</ul>
+    ${live ? '<p class="sub">Match läuft – du schaust zu.</p>' : own ? '<button type="button" class="go" data-act="start">Match starten<kbd>Enter</kbd></button>' : `<p class="sub">Warte auf ${esc(game.lobby.find(p => p.id === game.host)?.name || 'den Host')} …</p>`}
+    <button type="button" data-act="welt">${live ? 'Zum Spiel' : 'Zum Übungsplatz'}<kbd>O</kbd></button>`;
+}
+function partyAction(act) {
+  if (act === 'start' && me.id === game.host && game.phase === 'lobby') { lobby.hide(); lock(); net.send({ t: 'start' }); }
+  if (act === 'welt') { lobby.hide(); lock(); }
+}
+document.getElementById('lbParty').addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) partyAction(b.dataset.act); });
 // Fortschritt: Meldung bei Aufstieg und neuen Skins
 function fortschritt(r) {
   if (r.aufstieg) toast(`Stufe ${r.aufstieg} erreicht!`, '#ffd34d');
-  for (const s of r.neu) toast(`Neuer Skin freigeschaltet: ${s.name} – im Spind ausrüsten`, '#9dff7a');
+  for (const s of r.neu) toast(`Freigeschaltet (${s.katName}): ${s.name} – siehe Spind`, "#9dff7a");
 }
 // Spielzeit zählt, solange eine Runde oder der Übungsplatz läuft und das Fenster sichtbar ist
 setInterval(() => { if (started && !document.hidden) fortschritt(Fortschritt.addZeit(15)); }, 15000);
@@ -1410,38 +1493,20 @@ $('mode').value=onServer?'2':'1';
 $('mpinfo').textContent = onServer ? 'LAN · Der erste Spieler legt Modus und Bot-Anzahl für alle fest.' : 'Lokales Spiel · Übe zuerst in der Lobby und starte die Runde, wenn du bereit bist.';
 try { $('pname').value = localStorage.getItem('ww-name') || ''; } catch (e) {}
 $('vpnButton').hidden=onServer;
-setupSpielnetz(factory=>start(null,factory),()=>started||inMenu);
+setupSpielnetz(factory=>start(null,factory),()=>started);
 $('vpn').addEventListener('close',()=>document.activeElement?.blur());
 $('vpn').addEventListener('toggle',()=>{
   if ($('vpn').open) {for (const k in keys) keys[k]=false; firing=fireHeld=adsHeld=dragging=false;}
 });
-// Nach einer Runde: Startbildschirm (Lobby mit Spind/Fortschritt) wieder zeigen, Verbindung bleibt bestehen
-let inMenu = false;
-function openMenu() {
-  if (SHOT || inMenu) return;
-  inMenu = true; started = false; for (const k in keys) keys[k] = false; firing = fireHeld = adsHeld = dragging = false;
-  if (isLocked()) document.exitPointerLock();
-  $('hud').style.display = 'none'; intro.style.display = ''; lobby.open();
-  $('pname').disabled = true; $('vpnButton').hidden = true;
-  const host = me.id === game.host; $('mode').disabled = $('bots').disabled = !host;
-  $('mpinfo').textContent = host ? 'Runde vorbei! Mit „Spielen“ geht es auf den Übungsplatz, dort startest du die nächste Runde.' : 'Runde vorbei! Mit „Spielen“ geht es auf den Übungsplatz, der Host startet die nächste Runde.';
-}
-function leaveMenu() {
-  if (!inMenu) return;
-  inMenu = false; started = true; intro.style.display = 'none'; lobby.close(); $('hud').style.display = 'block'; sound.init();
-  // Hinweis: Ein im Spind gewechselter Skin gilt erst beim nächsten Spielstart (Neuverbinden).
-  if (me.id === game.host && game.phase === 'lobby') net.send({ t: 'settings', teamSize: +$('mode').value, botCount: clampBots(+$('bots').value) });
-}
 function start(e,networkFactory) {
   e?.preventDefault();
-  if (inMenu && !networkFactory) { leaveMenu(); return; }
   if (started || (!networkFactory && $('startbtn').hidden)) return;
   const name = $('pname').value.trim() || 'Spieler'; try { localStorage.setItem('ww-name', name); } catch (err) {}
   document.activeElement?.blur();
-  started = true; intro.style.display = 'none'; lobby.close(); $('hud').style.display = 'block'; sound.init();
+  started = true; if (!lobby.active) intro.style.display = 'none'; $('hud').style.display = 'block'; sound.init();
   me.yaw=0; me.pitch=-.12;
   net = networkFactory ? networkFactory(onNet,col) : onServer ? createWsConnection(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`, onNet, () => toast('Verbindung zum Server verloren', '#e8483b')) : createLocalConnection(onNet,col);
-  net.hello(name, lobby.skin());
+  net.hello(name, lobby.skin(), lobby.glider());
 }
 $('join').addEventListener('submit',start);
 document.addEventListener('pointerlockchange', () => {
@@ -1466,7 +1531,7 @@ if (SHOT) {
   intro.style.display = 'none';
   const demo = params.get('demo');
   if (demo) {
-    started = true; net = createLocalConnection(onNet); net.hello('Kai', lobby.skin());
+    started = true; net = createLocalConnection(onNet); net.hello('Kai', lobby.skin(), lobby.glider());
     setTimeout(() => {
       thirdPerson = demo !== 'fp'; $('hud').style.display = 'block';
       if (demo === 'bus' || demo === 'glide') net.send({ t: 'start' });
@@ -1552,8 +1617,9 @@ if (SHOT) {
 } else {
   renderer.setAnimationLoop(() => {
     clock.update();
-    if (!started && lobby.active) return; // Lobby-Bühne zeichnet selbst, Welt dahinter ruht
     const dt = Math.min(clock.getDelta(), 0.08);
+    // Lobby-Bühne zeichnet selbst; die Welt dahinter läuft nur logisch weiter (Netz, Zustand)
+    if (lobby.visible) { if (started) update(dt, clock.getElapsed()); return; }
     if (started) update(dt, clock.getElapsed());
     else {
       const t=clock.getElapsed(), ground=heightAt(150,120);
