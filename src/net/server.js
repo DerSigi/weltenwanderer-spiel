@@ -27,7 +27,7 @@ wss.on('connection', (ws) => {
   const conn = { send: (s) => { if (ws.readyState === 1) ws.send(s); } };
   ws.on('message', (data) => {
     let msg; try { msg = JSON.parse(data); } catch { return; }
-    if (msg.t === 'hello' && !conn.player) { const p = game.join(conn, msg.name); console.log(`+ ${p.name} ist beigetreten (${game.players.size} online)`); }
+    if (msg.t === 'hello' && !conn.player) { const p = game.join(conn, msg.name, msg.skin); console.log(`+ ${p.name} ist beigetreten (${game.players.size} online)`); }
     else game.handle(conn, msg);
   });
   ws.on('close', () => { if (conn.player) console.log(`- ${conn.player.name} hat das Spiel verlassen`); game.leave(conn); });

@@ -30,22 +30,26 @@ function shade(hex, f) {
   return (r << 16) | (g << 8) | b;
 }
 
-export function buildPlayer({ THREE, toon, palette, mesh, rng, bodyColor }) {
+// look (optional, für Skins): { jacket, skin, hair, scarf, pants, cap, leather, leatherDark, headStyle }
+// headStyle: 0 Haare, 1 Mütze, 2 Feldkappe, 3 nur Grundfrisur (Platz für Helme/Masken aus Skins)
+export function buildPlayer({ THREE, toon, palette, mesh, rng, bodyColor, look = null }) {
   const R = typeof rng === 'function' ? rng : () => 0.5;
-  const jacket = bodyColor == null ? 0x3f6fa8 : bodyColor;
+  const L = look || {};
+  const jacket = L.jacket ?? (bodyColor == null ? 0x3f6fa8 : bodyColor);
   const jacketDark = shade(jacket, 0.72);
   const skinTones = [0xf1c8a0, 0xe0ac84, 0xc68a62, 0x8f5f3f];
   const hairTones = [0x3b2a1e, 0x6b4428, 0xb07a3c, 0x222222, 0xd9b36a];
   const scarfTones = [palette.cloth, palette.gold, 0xd9773a, palette.leaf, 0xe8e0cc];
   const pantsTones = [0x5a5248, 0x4c5a3e, 0x6b5a44, 0x3e4450];
   const pick = (a) => a[Math.floor(R() * a.length) % a.length];
-  const skin = pick(skinTones);
-  const hairCol = pick(hairTones);
-  const scarfCol = pick(scarfTones);
-  const pants = pick(pantsTones);
-  const headStyle = Math.floor(R() * 3) % 3; // 0 Haare, 1 Mütze, 2 Feldkappe
-  const leather = 0x6a4428, leatherDark = 0x3e2a1c, canvas = 0x8c8260;
-  const capCol = pick([0x7a3a32, 0x4f6a3a, 0xc9a55a, 0x3a4a5e]);
+  // Zufallsfolge immer gleich ziehen, damit Figuren ohne Skin unverändert bleiben
+  const skin = L.skin ?? pick(skinTones);
+  const hairCol = L.hair ?? pick(hairTones);
+  const scarfCol = L.scarf ?? pick(scarfTones);
+  const pants = L.pants ?? pick(pantsTones);
+  const headStyle = L.headStyle ?? Math.floor(R() * 3) % 3; // 0 Haare, 1 Mütze, 2 Feldkappe, 3 nur Grundfrisur
+  const leather = L.leather ?? 0x6a4428, leatherDark = L.leatherDark ?? 0x3e2a1c, canvas = 0x8c8260;
+  const capCol = L.cap ?? pick([0x7a3a32, 0x4f6a3a, 0xc9a55a, 0x3a4a5e]);
 
   // --- kleine Geometrie-Helfer ---
   const tmpM = new THREE.Matrix4(), tmpQ = new THREE.Quaternion(), tmpE = new THREE.Euler(), tmpS = new THREE.Vector3(), tmpP = new THREE.Vector3();
@@ -277,7 +281,9 @@ export function buildPlayer({ THREE, toon, palette, mesh, rng, bodyColor }) {
   const headCols=[[skin,headSkin],[dark,face],[0xd5c8b1,eyes],[shade(skin,.69),lips]];
   const hair=[sph(.097,0,.182,.033,.99,1.06,1.02)];
   for(const s of [-1,1]) hair.push(sph(.023,s*.082,.198,-.013,.55,1.96,1.81));
-  if(headStyle===0) {
+  if(headStyle===3) {
+    // keine Haarbüschel und kein Hut: Skins setzen eigene Kopfbedeckung
+  } else if(headStyle===0) {
     for(let i=0;i<17;i++) {
       const a=i*.39;
       hair.push(xf(new THREE.SphereGeometry(.026,12,8),.069*Math.cos(a),.247+R()*.017,.078*Math.sin(a),.22,.5,-.4,1.4,1.16,1.84));

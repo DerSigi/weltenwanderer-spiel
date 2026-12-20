@@ -7,7 +7,10 @@ import { heightAt, roadDist, WORLD_SIZE, WATER_LEVEL } from './world/terrain.js'
 import { buildWorld } from './world/world.js';
 import { Collision } from './game/collision.js';
 import { WEAPONS, RARITIES, AMMO, weaponModel } from './game/weapons.js';
-import { buildPlayer, posePlayer } from './characters/player.js';
+import { posePlayer } from './characters/player.js';
+import { buildSkinnedPlayer, skinById } from './characters/skins/index.js';
+import { createLobby } from './ui/lobby.js';
+import * as Fortschritt from './game/fortschritt.js';
 import { buildAirship, buildGlider } from './vehicles/airship.js';
 import * as C from './items/containers.js';
 import { createLocalConnection, createWsConnection, LOBBY, TEAM_COLORS, MEDS } from './net/gamelogic.js';
@@ -439,7 +442,7 @@ function updateCollapse(ent, parts, root, dt, bleedOut) {
 }
 function addRemote(info) {
   if (remotes.has(info.id)) return remotes.get(info.id);
-  const root = buildPlayer({ ...ctx0(Math.abs(info.id) * 31 + 7), bodyColor: info.color });
+  const root = buildSkinnedPlayer(ctx0(Math.abs(info.id) * 31 + 7), skinById(info.skin), info.color);
   root.traverse(o => { if (o.isMesh) o.castShadow = true; });
   scene.add(root);
   const r = { team: 0, alive: true, inMatch: false, kills: 0, ...info, root, parts: root.userData.parts, tag: null, weapon: null, wid: null, glider: null,
@@ -734,7 +737,7 @@ function onNet(m) {
   switch (m.t) {
     case 'welcome': {
       me.id = m.id; me.color = m.color; me.name = m.name;
-      myModel = buildPlayer({ ...ctx0(m.id * 31 + 7), bodyColor: m.color });
+      myModel = buildSkinnedPlayer(ctx0(m.id * 31 + 7), skinById(m.skin), m.color);
       myModel.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(myModel);
       myGlider = buildGlider(ctx0(5, { color: m.color })); myGlider.visible = false; myModel.add(myGlider); myGlider.position.y = 1.45;
       m.players.forEach(p => { const r = addRemote(p); if (p.down) r.down = { until: p.down }; }); m.items.forEach(addItem); m.opened.forEach(setOpened);
@@ -779,7 +782,7 @@ function onNet(m) {
       if (k) k.kills = m.kills; addKill(k ? k.name : '?', v ? v.name : '?', m.w, m.zone);
       const kp = k === me ? me.pos.clone() : k && k.cur ? k.cur.clone() : null;
       if (m.victim === me.id) die(m.zone ? 'der Zone' : k ? k.name : 'jemand', m.w, m.place, kp, m.bleed);
-      else { const r = remotes.get(m.victim); if (r) { r.killerPos = kp; r.bleedOut = m.bleed; r.alive = false; r.bleed = null; r.down = null; } if (me.helping && me.helping.id === m.victim) me.helping = null; if (m.killer === me.id) toast(`Du hast ${v ? v.name : 'jemanden'} eliminiert`, '#f5a623'); }
+      else { if (m.killer === me.id && me.inMatch) fortschritt(Fortschritt.addKill()); const r = remotes.get(m.victim); if (r) { r.killerPos = kp; r.bleedOut = m.bleed; r.alive = false; r.bleed = null; r.down = null; } if (me.helping && me.helping.id === m.victim) me.helping = null; if (m.killer === me.id) toast(`Du hast ${v ? v.name : 'jemanden'} eliminiert`, '#f5a623'); }
       break;
     }
     case 'phase': {
@@ -795,7 +798,7 @@ function onNet(m) {
         for (const id of [...items.keys()]) removeItem(id);
         containers.forEach(c => { c.opened = false; c.openT = null; if (c.lid) c.lid.rotation.x = 0; });
         $('death').style.display = 'none'; $('endscreen').style.display = 'none'; me.spectate = null;
-        toast('Abflug! Leertaste zum Abspringen', '#f2c14e'); hudLobby();
+        toast('Abflug! Leertaste zum Abspringen', '#f2c14e'); hudLobby(); fortschritt(Fortschritt.addMatch());
       } else if (m.phase === 'lobby') {
         game.phase = 'lobby'; game.bus = null; game.zone = null; me.air = null; me.alive = true; me.inMatch = false; me.hp = 100; hudHealth();
         clearInventory(); for (const id of [...items.keys()]) removeItem(id);
@@ -812,7 +815,7 @@ function onNet(m) {
       $('endscreen').style.display = 'flex';
       $('endtitle').textContent = won ? '#1 · SIEG!' : m.team == null ? 'Niemand hat überlebt' : 'Match vorbei';
       $('endtext').textContent = m.winners && m.winners.length ? `Gewonnen: ${m.winners.join(', ')}` : '';
-      if (won) sound.win();
+      if (won) { sound.win(); fortschritt(Fortschritt.addSieg()); }
       break;
     }
     case 'items': m.items.forEach(addItem); break;
@@ -1367,6 +1370,14 @@ const gear = new GearClient({ scene, camera, me, remotes, isMate, toast, sound, 
 // ---------- Start ----------
 placeContainers();
 const intro = $('intro');
+const lobby = SHOT && !params.get('lobby') ? { active: false, skin: () => params.get('skin') || 'wanderer', close() {} } : createLobby();
+// Fortschritt: Meldung bei Aufstieg und neuen Skins
+function fortschritt(r) {
+  if (r.aufstieg) toast(`Stufe ${r.aufstieg} erreicht!`, '#ffd34d');
+  for (const s of r.neu) toast(`Neuer Skin freigeschaltet: ${s.name} – im Spind ausrüsten`, '#9dff7a');
+}
+// Spielzeit zählt, solange eine Runde oder der Übungsplatz läuft und das Fenster sichtbar ist
+setInterval(() => { if (started && !document.hidden) fortschritt(Fortschritt.addZeit(15)); }, 15000);
 const onServer = !hasStarter && location.protocol.startsWith('http') && params.get('solo') == null && (location.port !== '' || /^(\d+\.){3}\d+$/.test(location.hostname) || location.hostname === 'localhost' || location.hostname.endsWith('.local'));
 $('mode').value=onServer?'2':'1';
 $('mpinfo').textContent = onServer ? 'LAN · Der erste Spieler legt Modus und Bot-Anzahl für alle fest.' : 'Lokales Spiel · Übe zuerst in der Lobby und starte die Runde, wenn du bereit bist.';
@@ -1382,10 +1393,10 @@ function start(e,networkFactory) {
   if (started || (!networkFactory && $('startbtn').hidden)) return;
   const name = $('pname').value.trim() || 'Spieler'; try { localStorage.setItem('ww-name', name); } catch (err) {}
   document.activeElement?.blur();
-  started = true; intro.style.display = 'none'; $('hud').style.display = 'block'; sound.init();
+  started = true; intro.style.display = 'none'; lobby.close(); $('hud').style.display = 'block'; sound.init();
   me.yaw=0; me.pitch=-.12;
   net = networkFactory ? networkFactory(onNet,col) : onServer ? createWsConnection(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`, onNet, () => toast('Verbindung zum Server verloren', '#e8483b')) : createLocalConnection(onNet,col);
-  net.hello(name);
+  net.hello(name, lobby.skin());
 }
 $('join').addEventListener('submit',start);
 document.addEventListener('pointerlockchange', () => {
@@ -1410,7 +1421,7 @@ if (SHOT) {
   intro.style.display = 'none';
   const demo = params.get('demo');
   if (demo) {
-    started = true; net = createLocalConnection(onNet); net.hello('Kai');
+    started = true; net = createLocalConnection(onNet); net.hello('Kai', lobby.skin());
     setTimeout(() => {
       thirdPerson = demo !== 'fp'; $('hud').style.display = 'block';
       if (demo === 'bus' || demo === 'glide') net.send({ t: 'start' });
@@ -1496,6 +1507,7 @@ if (SHOT) {
 } else {
   renderer.setAnimationLoop(() => {
     clock.update();
+    if (!started && lobby.active) return; // Lobby-Bühne zeichnet selbst, Welt dahinter ruht
     const dt = Math.min(clock.getDelta(), 0.08);
     if (started) update(dt, clock.getElapsed());
     else {
