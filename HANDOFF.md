@@ -2,6 +2,7 @@
 
 ## In Arbeit
 _(Hier eintragen, bevor du anfängst: `- [Wer] Aufgabe – Dateien`. Danach wieder entfernen.)_
+- [Claude] Synergien zwischen Gadgets (Kombi-Boni, HUD-Anzeige) – `src/game/gear.js`, `src/game/gearClient.js`, Obergrenzen in `src/net/gamelogic.js` → `special()`
 
 ## Offene Aufgaben
 - Rüstung/Westen und Helme (Tarkov-artig), Trefferzonen pro Körperteil
