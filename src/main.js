@@ -15,8 +15,9 @@ import { hasStarter, setupSpielnetz } from './net/spielnetz.js';
 import { Blood } from './game/blood.js';
 import { BASE_FOV, AimView, canAim, weaponOffsets } from './game/aim.js';
 import { Sound } from './game/sound.js';
-import { GEAR, gearModel } from './game/gear.js';
+import { GEAR, gearModel, gearRarity, gearItem } from './game/gear.js';
 import { GearClient } from './game/gearClient.js';
+import { lootSpots } from './world/lootSpots.js';
 import { createTeamMap } from './game/map.js';
 import { findDownedMate, updateReviveHud } from './game/revive.js';
 import { DOWN_TIME, REVIVE_TIME as REVIVE_MS } from './net/revive.js';
@@ -137,7 +138,7 @@ addEventListener('keydown', e => {
     net.send({t:'returnLobby'}); return;
   }
   if (game.phase === 'lobby') {
-    if (e.code === 'KeyB' && me.id === game.host) net.send({t:'settings',botCount:(game.botCount+4)%20});
+    if (e.code === 'KeyB' && me.id === game.host) sendBots(nextBotStep(e.shiftKey ? -1 : 1));
     if (e.code === 'KeyT') net.send({ t: 'team', team: nextTeam() });
     if (e.code === 'KeyM' && me.id === game.host) net.send({ t: 'settings', teamSize: game.teamSize % 4 + 1 });
     if (e.code === 'Enter' && me.id === game.host) { lock(); net.send({ t: 'start' }); }
@@ -286,13 +287,15 @@ const containers = []; // { cid, kind, group, lid, x, y, z, opened }
 function placeContainers() {
   const rng = makeRng(4242); const chestProto = C.buildChest(ctx0(1)), crateProto = C.buildAmmoCrate(ctx0(2));
   const free = (x, z) => {
-    const y = heightAt(x, z); if (y < 1.5) return null;
-    const g = terrainGrad(x, z); if (Math.hypot(g[0], g[1]) > 0.45) return null;
-    const p = new THREE.Vector3(x, y, z); const r = col.capsule(p, 1.0, 0.7);
+    let y = heightAt(x, z); if (y < 1.5) return null;
+    const f = col.floorBelow(x, y + 3, z, 3.5); if (f != null && f > y && f - y < 1.2) y = f; // Holzboden in Gebäuden
+    const g = terrainGrad(x, z); if (y === heightAt(x, z) && Math.hypot(g[0], g[1]) > 0.45) return null;
+    const p = new THREE.Vector3(x, y + 0.02, z); const r = col.capsule(p, 1.0, 0.7);
     if (Math.abs(r.dx) + Math.abs(r.dz) + Math.abs(r.dy) > 1e-3) return null;
     return y;
   };
   const put = (kind, x, z, rot) => {
+    if (containers.some(c => Math.hypot(c.x - x, c.z - z) < 1.8)) return false;
     const y = free(x, z); if (y == null) return false;
     const g = (kind === 'chest' ? chestProto : crateProto).clone(true); g.position.set(x, y, z); g.rotation.y = rot;
     const lid = g.getObjectByName(kind === 'chest' ? chestProto.userData.lid.name : crateProto.userData.lid.name) || findLid(g, kind === 'chest' ? chestProto : crateProto);
@@ -300,24 +303,8 @@ function placeContainers() {
     scene.add(g); containers.push({ cid: (kind === 'chest' ? 'c' : 'a') + containers.filter(c => c.kind === kind).length, kind, group: g, lid, x, y, z, opened: false });
     return true;
   };
-  // neben jedem Gebäude
-  for (const b of world.placed) {
-    const fp = b.userData.footprint || 0; if (fp < 2) continue;
-    const n = fp > 7 ? 2 : 1; let placedN = 0;
-    for (let tries = 0; tries < 30 && placedN < n; tries++) {
-      const a = rng() * Math.PI * 2, r = fp * 0.75 + 1 + rng() * 3;
-      if (put('chest', b.position.x + Math.cos(a) * r, b.position.z + Math.sin(a) * r, rng() * 6.28)) placedN++;
-    }
-    if (rng() < 0.7) for (let tries = 0; tries < 20; tries++) { const a = rng() * 6.28, r = fp + 2 + rng() * 6; if (put('crate', b.position.x + Math.cos(a) * r, b.position.z + Math.sin(a) * r, rng() * 6.28)) break; }
-  }
-  // verstreut auf der Insel
-  let chestN = 0, crateN = 0;
-  for (let i = 0; i < 4000 && (chestN < 40 || crateN < 70); i++) {
-    const x = (rng() - 0.5) * 1150, z = (rng() - 0.5) * 1150, h = heightAt(x, z);
-    if (h < 2 || h > 110) continue;
-    if (chestN < 40 && rng() < 0.4) { if (put('chest', x, z, rng() * 6.28)) chestN++; }
-    else if (crateN < 70) { if (put('crate', x, z, rng() * 6.28)) crateN++; }
-  }
+  // feste, sinnvolle Plätze (siehe world/lootSpots.js)
+  for (const spot of lootSpots(world, { roadDist, heightAt })) for (const c of spot.cands) if (put(spot.kind, c.x, c.z, c.rot)) break;
 }
 function findLid(g, proto) { let idx = 0, found = null; proto.traverse(o => { if (o === proto.userData.lid) found = idx; idx++; }); idx = 0; let res = null; g.traverse(o => { if (idx === found) res = o; idx++; }); return res; }
 function setOpened(cid) { const c = containers.find(c => c.cid === cid); if (c && !c.opened) { c.opened = true; c.openT = 0; } }
@@ -367,10 +354,10 @@ function addItem(item) {
     beam.scale.y = { common: 2.5, uncommon: 3.5, rare: 5, epic: 7, legendary: 10 }[def.rarity]; g.add(beam);
     const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: rar.color, transparent: true, opacity: 0.8, side: THREE.DoubleSide })); ring.position.y = 0.05; g.add(ring);
   } else if (item.k === 'g') {
-    const def = GEAR[item.g]; if (!def) return; const rar = RARITIES[def.rarity];
-    model = gearModel(item.g); model.scale.setScalar(1.4); model.position.y = 0.3;
+    const def = GEAR[item.g]; if (!def) return; const rk = gearRarity(item), rar = RARITIES[rk];
+    model = gearModel(item.g, rk); model.scale.setScalar(1.4); model.position.y = 0.3;
     const beam = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({ color: rar.color, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
-    beam.scale.y = { common: 2.5, uncommon: 3.5, rare: 5, epic: 7, legendary: 10 }[def.rarity]; g.add(beam);
+    beam.scale.y = { common: 2.5, uncommon: 3.5, rare: 5, epic: 7, legendary: 10 }[rk]; g.add(beam);
     const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: rar.color, transparent: true, opacity: 0.8, side: THREE.DoubleSide })); ring.position.y = 0.05; g.add(ring);
   } else if (item.k === 'm') {
     if (!MEDS[item.m]) return; model = medModel(item.m); model.position.y = 0.05;
@@ -465,9 +452,13 @@ function applyRemoteState(r, s) {
   r.yaw = s.y; r.pitch = s.pi; r.pose = s.po;
   if (s.w !== r.wid) {
     if (r.weapon) r.weapon.parent.remove(r.weapon); r.weapon = null; r.wid = s.w;
-    if (s.w && WEAPONS[s.w]) { r.weapon = weaponModel(s.w); r.parts.handR.add(r.weapon); }
+    if (s.w && WEAPONS[s.w]) { r.weapon = weaponModel(s.w); r.parts.handR.add(r.weapon); if (r.lodShadow === false) setRemoteShadow(r, false); }
   }
 }
+// Detailstufe für Fernspieler (viele Bots): Abstand zur Kamera, bei Zoom (Zielfernrohr) entsprechend verkürzt
+const LOD_HIDE = 450, LOD_SHADOW = 70, LOD_MID = 150; // Meter (effektiv, ohne Zoom)
+let lodFrame = 0;
+function setRemoteShadow(r, on) { r.lodShadow = on; r.root.traverse(o => { if (o.isMesh) o.castShadow = on; }); }
 function removeRemote(id) { const r = remotes.get(id); if (r) { scene.remove(r.root); remotes.delete(id); } }
 const isMate = (r) => !r.dummy && game.phase !== 'lobby' && r.team === me.team && me.team !== 0;
 function addDummies() {
@@ -633,6 +624,16 @@ function addKill(killer, victim, w, zone) {
   el.innerHTML = zone ? `<b>${esc(victim)}</b> <span style="color:#b07cff">[Zone]</span>` : `<b>${esc(killer)}</b> <span style="color:${d ? RARITIES[d.rarity].css : '#ccc'}">[${d ? esc(d.name) : '?'}]</span> <b>${esc(victim)}</b>`;
   $('killfeed').prepend(el); setTimeout(() => el.remove(), 6000);
 }
+// Bots frei wählbar (0 bis maxBots vom Server). B springt durch grobe Stufen, −/+ ändern um eins.
+const BOT_STEPS = [0, 4, 8, 12, 16, 24, 32, 48, 64, 80, 99];
+const maxBots = () => game.maxBots ?? 99;
+const clampBots = n => Math.max(0, Math.min(maxBots(), Math.round(n) || 0));
+function nextBotStep(dir) {
+  const steps = [...new Set(BOT_STEPS.map(clampBots))];
+  const i = dir > 0 ? steps.findIndex(v => v > game.botCount) : steps.findLastIndex(v => v < game.botCount);
+  return i < 0 ? (dir > 0 ? 0 : steps.at(-1)) : steps[i];
+}
+function sendBots(n) { net.send({ t: 'settings', botCount: clampBots(n) }); }
 function hudLobby() {
   const el = $('lobbypanel');
   if (game.phase !== 'lobby') { el.style.display = 'none'; return; }
@@ -646,7 +647,7 @@ function hudLobby() {
     Object.entries(teams).sort((a,b)=>a[0]-b[0]).map(([t,ps]) =>
       `<div class="team">${game.teamSize===1?'':`<b style="color:${teamCss(+t)}">${+t?'Team '+t:'Automatische Zuteilung'}</b>`}${ps.map(p=>`<div>${esc(p.name)}${p.id===me.id?' (du)':''}${p.id===game.host?' ★':''}</div>`).join('')}</div>`).join('') +
     (own ? `<button data-action="mode" class="secondary">Modus wechseln <kbd>M</kbd></button>
-    <button data-action="bots" class="secondary">Bots · ${game.botCount} <kbd>B</kbd></button>` : `<p>Warte auf ${esc(host?.name||'den Host')} …</p>`) +
+    <div class="botrow"><button data-action="botsDown" class="secondary step" title="Ein Bot weniger">−</button><button data-action="bots" class="secondary" title="B: nächste Stufe, Umschalt+B: vorige">Bots · ${game.botCount} <kbd>B</kbd></button><button data-action="botsUp" class="secondary step" title="Ein Bot mehr">+</button></div>` : `<p>Warte auf ${esc(host?.name||'den Host')} …</p>`) +
     (game.teamSize>1 ? '<button data-action="team" class="secondary">Team wechseln <kbd>T</kbd></button>' : '') +
     (own ? '<button data-action="start">Match starten <span>Enter ↵</span></button>' : '') +
     '<p>Ins Bild klicken und mit WASD üben. <kbd>L</kbd> gibt dir Beute. Mit <kbd>Esc</kbd> wird die Maus frei.</p>';
@@ -658,7 +659,9 @@ $('lobbypanel').addEventListener('click',e=>{
   switch(button.dataset.action) {
     case 'start': lock(); net.send({t:'start'}); break;
     case 'mode': net.send({t:'settings',teamSize:game.teamSize%4+1}); break;
-    case 'bots': net.send({t:'settings',botCount:(game.botCount+4)%20}); break;
+    case 'bots': sendBots(nextBotStep(1)); break;
+    case 'botsDown': sendBots(game.botCount - 1); break;
+    case 'botsUp': sendBots(game.botCount + 1); break;
     case 'team': net.send({t:'team',team:nextTeam()}); break;
   }
 });
@@ -740,12 +743,12 @@ function onNet(m) {
       else { me.alive = false; me.inMatch = false; toast('Match läuft – du schaust zu bis zur nächsten Runde'); }
       refreshHeldModels(); hudInventory(); hudHealth(); if (m.phase==='lobby') addDummies(); else cycleSpectate(1);
       if (m.phase === 'lobby' && me.id===game.host && !SHOT) {
-        net.send({t:'settings',teamSize:+$('mode').value,botCount:+$('bots').value});
+        net.send({t:'settings',teamSize:+$('mode').value,botCount:clampBots(+$('bots').value)});
       }
       break;
     }
     case 'lobby': {
-      game.botCount = m.botCount ?? 0; game.lobby = m.players; game.teamSize = m.teamSize; game.host = m.host;
+      game.botCount = m.botCount ?? 0; game.maxBots = m.maxBots; game.lobby = m.players; game.teamSize = m.teamSize; game.host = m.host;
       for (const p of m.players) {
         if (p.id === me.id) { me.team = p.team; me.kills = p.kills; continue; }
         const r = remotes.get(p.id); if (r) { Object.assign(r, { team: p.team, kills: p.kills, inMatch: p.inMatch, alive: p.alive, name: p.name }); refreshTag(r); }
@@ -755,6 +758,7 @@ function onNet(m) {
     case 'join': addRemote({...m, inMatch:!!m.bot}); if(!m.bot) toast(`${m.name} ist beigetreten`); break;
     case 'leave': teamMap.delPing(m.id); removeRemote(m.id); if(!m.bot) toast(`${m.name} hat das Spiel verlassen`); break;
     case 'state': { const r = remotes.get(m.id); if (r) applyRemoteState(r, m.s); break; }
+    case 'states': for (const [id, st] of m.l) { const r = remotes.get(id); if (r) applyRemoteState(r, st); } break;
     case 'shot': {
       const r = remotes.get(m.id); const a = new THREE.Vector3().fromArray(m.a), b = new THREE.Vector3().fromArray(m.b);
       tracer(a, b, WEAPONS[m.w]?.energy); impact(b);
@@ -780,7 +784,7 @@ function onNet(m) {
     }
     case 'phase': {
       teamMap.clearPings();
-      if (m.phase === 'bus' || m.phase === 'lobby') { $('spectating').textContent=''; blood.clear(); me.collapse = null; me.deathT = -1; me.wantSpectate = false; me.down = null; me.helping = null; for (const r of remotes.values()) { r.collapse = null; r.bleed = null; r.down = null; } }
+      if (m.phase === 'bus' || m.phase === 'lobby') { gear.clearDeployables(); $('spectating').textContent=''; blood.clear(); me.collapse = null; me.deathT = -1; me.wantSpectate = false; me.down = null; me.helping = null; for (const r of remotes.values()) { r.collapse = null; r.bleed = null; r.down = null; } }
       if (m.phase === 'bus') {
         $('paused').style.display='none'; $('help').style.display='none';
         me.jumpBuf=-1; me.mantle=null; me.swimming=false; me.sprint=false; me.vel.set(0,0,0);
@@ -1252,15 +1256,24 @@ function update(dt, t) {
   if (me.alive && (me.bleed.light || me.bleed.heavy)) bleedTrail(me, me.pos, dt);
   if (!me.alive && me.deathT >= 0) { me.deathT += dt; if (me.deathT > 3.2 && me.spectate == null && me.wantSpectate) { me.wantSpectate = false; cycleSpectate(1); } }
   updateMed(dt); blood.update(dt); updateBodyFx(dt, t); hudRevive();
+  lodFrame++; const lodZoom = Math.tan(camera.fov * Math.PI / 360) / Math.tan(BASE_FOV * Math.PI / 360);
   for (const r of remotes.values()) {
     if (r.alive) r.cur.lerp(r.tgt, Math.min(1, 12 * dt)); r.root.position.copy(r.cur); r.root.rotation.y = r.yaw; r.root.rotation.z = 0;
     const pose = r.alive ? r.pose : 'dead';
     if (r.wasAlive && !r.alive && r.hasPos && game.phase !== 'end') startCollapse(r, r.parts, r.yaw, r.killerPos, r.cur);
     if (r.alive && r.collapse) r.collapse = null;
     r.wasAlive = r.alive;
-    if (r.alive && r.bleed && (r.bleed.light || r.bleed.heavy) && r.root.visible) bleedTrail(r, r.cur, dt);
-    r.root.visible = pose !== 'bus' && !(game.phase !== 'lobby' && !r.inMatch && !r.dummy);
-    if (!(r.collapse && updateCollapse(r, r.parts, r.root, dt, r.bleedOut))) posePlayer(r.parts, pose === 'glide' ? 'idle' : pose, t + r.id, r.pitch * 0.8);
+    // r.shown = logisch im Spiel sichtbar (Radar/Drohne nutzen das), r.root.visible zusätzlich mit Detailstufe
+    const shown = r.shown = pose !== 'bus' && !(game.phase !== 'lobby' && !r.inMatch && !r.dummy);
+    if (r.alive && r.bleed && (r.bleed.light || r.bleed.heavy) && shown) bleedTrail(r, r.cur, dt);
+    const near = game.phase === 'lobby' || r.dummy || isMate(r) || r.id === me.spectate;
+    const ld = near ? 0 : r.cur.distanceTo(camera.position) * lodZoom;
+    const wasHidden = !r.root.visible; r.root.visible = shown && ld < LOD_HIDE;
+    if ((ld < LOD_SHADOW) !== (r.lodShadow !== false)) setRemoteShadow(r, ld < LOD_SHADOW);
+    const every = ld < LOD_SHADOW ? 1 : ld < LOD_MID ? 2 : 4;
+    const animate = r.root.visible && (wasHidden || (lodFrame + Math.abs(r.id)) % every === 0);
+    // Kollaps läuft immer weiter (Blutlache, Drehung), sonst Pose nur sichtbar und gedrosselt
+    if (!(r.collapse && updateCollapse(r, r.parts, r.root, dt, r.bleedOut)) && animate) posePlayer(r.parts, pose === 'glide' ? 'idle' : pose, t + r.id, r.pitch * 0.8);
     if (pose === 'glide' && !r.glider) { r.glider = buildGlider(ctx0(5, { color: r.color })); r.glider.position.y = 1.45; r.root.add(r.glider); }
     if (r.glider) r.glider.visible = pose === 'glide';
     if (r.tag) { r.tag.visible = r.alive && (game.phase === 'lobby' || r.dummy || isMate(r) || r.cur.distanceTo(me.pos) < 18); r.tag.material.depthTest = !isMate(r); }
@@ -1349,7 +1362,7 @@ function hudScoreboard() {
 }
 
 // ---------- Ausrüstung & Spezialitems ----------
-const gear = new GearClient({ scene, camera, me, remotes, isMate, toast, sound, col, esc, $, get net() { return net; }, damageDummy: (r, dmg) => onHitRemote(r, dmg, false, 'glutregen') });
+const gear = new GearClient({ scene, camera, me, remotes, isMate, toast, sound, col, heightAt, esc, $, get net() { return net; }, damageDummy: (r, dmg) => onHitRemote(r, dmg, false, 'glutregen') });
 
 // ---------- Start ----------
 placeContainers();
@@ -1411,7 +1424,7 @@ if (SHOT) {
           ['9mm', '12g', '556', '762', '44', '300', 'cell'].forEach((a, i) => addItem({ id: 9100 + i, k: 'a', a, n: AMMO[a].stack, x: x - 3 + i, z: z - 3.5 }));
           addItem({ id: 9200, k: 'w', w: 'falkenauge', x: x + 2, z: z - 5 });
           const gt = params.get('gear'); // Test: &gear=federstiefel,pulsorter legt Ausrüstung an und alle Teile auf den Boden
-          if (gt) { window.__gear = gear; window.__step = (n, t0) => { for (let i = 0; i < n; i++) update(1 / 30, t0 + i / 30); drawMini(); renderer.render(scene, camera); }; gt.split(',').forEach(g => GEAR[g] && gear.give({ k: 'g', g })); Object.keys(GEAR).forEach((g, i) => addItem({ id: 9300 + i, k: 'g', g, x: x - 3 + i, z: z - 6 })); }
+          if (gt) { window.__gear = gear; window.__cont = containers; window.__pois = world.POIS; window.__step = (n, t0) => { for (let i = 0; i < n; i++) update(1 / 30, t0 + i / 30); drawMini(); renderer.render(scene, camera); }; gt.split(',').forEach(g => { const [id, r] = g.split(':'); if (GEAR[id]) gear.give(gearItem(id, r || 'legendary')); }); Object.keys(GEAR).forEach((g, i) => addItem({ id: 9300 + i, ...gearItem(g, GEAR[g].rarity), x: x - 5.5 + i, z: z - 6 })); }
         }
         adsHeld = params.has('ads');
         for (let i = 0; i < (adsHeld ? 10 : 4); i++) update(0.05, 1 + i * 0.05);

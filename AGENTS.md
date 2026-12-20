@@ -38,10 +38,10 @@ node dist/weltenwanderer-server.cjs 8080   # Server, dann http://localhost:8080 
 
 ## Netzwerk-Protokoll (JSON über WebSocket)
 Client → Server: `hello, state, shot, hit, pickup, drop, open, spawnLoot, team, settings, start, returnLobby, heal, special, chat, ping, unping, revive, reviveStop`
-Server → Client: `welcome, lobby, join, leave, state, shot, hp, kill, phase, zone, end, items, itemDel, opened, got, bleed, toast, uav, strike, ping, unping, down, reviving, revived`
+Server → Client: `welcome, lobby, join, leave, state, states, shot, hp, kill, phase, zone, end, items, itemDel, opened, got, bleed, toast, uav, strike, smoke, pad, totem, cloak, ping, unping, down, reviving, revived`
 Team-Markierungen: `ping {x,y,z}` setzt bzw. ersetzt die eigene Markierung, `unping` löscht sie (nur im Match). Der Server schickt `ping {id,x,y,z}` / `unping {id}` **nur an Menschen im eigenen Team** (`sendTeam`), Gegner erfahren nichts. Clients löschen alle Markierungen bei `phase` und `leave`. Test: `node tools/test-ping.mjs`.
 Niederschlagen (Teamrunden, Logik in `src/net/revive.js`): `down {id, by, w, until}` (auch bei verkürzter Ausblutzeit erneut), `revive {target}` startet das Helfen, `reviveStop` bricht ab, `reviving {id, by, until}` (`by: 0` = abgebrochen), `revived {id, by, hp}`. Niedergeschlagene bleiben `alive`, zählen aber nicht als handlungsfähig (`aliveTeams`); Pose `down`/`downCrawl`.
-Der Host wählt in der Lobby über `settings.botCount` 0, 4, 8, 12 oder 16 Bots. `returnLobby` beendet die Zuschauerphase, sobald alle Menschen ausgeschieden sind. Bots verwenden die gleichen Zustandsmeldungen wie Spieler.
+Der Host wählt in der Lobby über `settings.botCount` 0 bis `MAX_BOTS` (99, aus `gamelogic.js`, steht als `maxBots` in `lobby`) Bots. Bot-Zustände eines Ticks gehen gebündelt als `states {l:[[id,state],…]}` raus. Lasttest: `node tools/test-viele-bots.mjs [Anzahl]`. `returnLobby` beendet die Zuschauerphase, sobald alle Menschen ausgeschieden sind. Bots verwenden die gleichen Zustandsmeldungen wie Spieler.
 Neue Nachrichten in **beiden** Dateien (`gamelogic.js` und `main.js` → `onNet`) ergänzen und hier eintragen.
 
 ## Zusammenarbeit – so vermeiden wir Konflikte

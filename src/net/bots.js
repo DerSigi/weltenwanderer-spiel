@@ -6,6 +6,8 @@ import { startRevive, stopHelping, REVIVE_RANGE } from './revive.js';
 
 const names = ['Fink','Nebel','Rabe','Luchs','Kiesel','Frost','Esche','Komet',
   'Dachs','Lotse','Funke','Uhu','Farn','Birke','Milan','Stein'];
+// Ab dem 17. Bot wiederholen sich die Namen mit Nummer: Fink, …, Stein, Fink 2, …
+const botName = i => names[i%names.length]+(i<names.length?'':' '+(Math.floor(i/names.length)+1))+' · Bot';
 const weapons = ['stechling','grenzer','wespe'];
 const airborne = new Set(['bus','fall','glide']);
 const at = (bus,k) => [bus.from[0]+(bus.to[0]-bus.from[0])*k, bus.from[1]+(bus.to[1]-bus.from[1])*k];
@@ -32,7 +34,7 @@ export function spawnBots(game,colors) {
     const dest=landing(x+radius*Math.cos(a),z+radius*Math.sin(a),game.collision);
     const w=weapons[i%weapons.length];
     const state={p:[x,game.bus.y,z],po:'bus',w:null,y:0,pi:0,inv:[],am:{}};
-    const bot={id,bot:true,name:names[i]+' · Bot',color:colors[i%colors.length],
+    const bot={id,bot:true,name:botName(i),color:colors[i%colors.length],
       team:maxTeam+1+Math.floor(i/game.teamSize),hp:100,alive:true,inMatch:true,kills:0,
       bleed:{},state,conn:{send(){}},ai:{dest,k,w,nextShot:0,turn:i%2?1:-1,mag:WEAPONS[w].mag}};
     game.players.set(id,bot);
@@ -155,11 +157,14 @@ export function updateBots(game,now) {
   const dt=Math.min(.18,Math.max(0,(now-game.lastBotTick)/1000));
   game.lastBotTick=now;
   const zone=game.zoneNow(now);
+  // Alle Bot-Zustände eines Ticks gehen gebündelt in EINER Nachricht raus (viele Bots).
+  const list=[];
   for(const bot of game.players.values()) {
     if(!bot.bot || !bot.alive || game.phase!=='match') continue;
-    if(bot.down) { bot.state.po='down'; bot.state.w=null; if(now-(bot.ai.downSent||0)>1000) { bot.ai.downSent=now; game.broadcast({t:'state',id:bot.id,s:bot.state}); } continue; }
+    if(bot.down) { bot.state.po='down'; bot.state.w=null; if(now-(bot.ai.downSent||0)>1000) { bot.ai.downSent=now; list.push([bot.id,bot.state]); } continue; }
     if(airborne.has(bot.state.po)) descend(game,bot,now,dt);
     else hunt(game,bot,now,dt,zone);
-    if(bot.state.po!=='bus') game.broadcast({t:'state',id:bot.id,s:bot.state});
+    if(bot.state.po!=='bus') list.push([bot.id,bot.state]);
   }
+  if(list.length) game.broadcast({t:'states',l:list});
 }

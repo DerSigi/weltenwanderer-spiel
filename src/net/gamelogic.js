@@ -3,9 +3,11 @@ import { able, tryKnock, hurtDowned, teamWipe, clearDown, startRevive, stopHelpi
 // Spiel-Logik des Servers (Battle Royale). Läuft im LAN-Server (Node) und im Solo-Modus im Browser.
 import { rawHeight, heightAt } from '../world/terrain.js';
 import { randomWeaponId, WEAPONS, AMMO, AMMO_IDS } from '../game/weapons.js';
-import { GEAR, GEAR_FX, randomGearId, gearItem } from '../game/gear.js';
+import { GEAR, GEAR_FX, randomGear, gearItem, gearTier } from '../game/gear.js';
 
 export const LOBBY = { x: 40, z: 418, r: 14 };
+// Bots frei wählbar; die Obergrenze schützt Server und Browser (Issue #15: bis zu 100 Teilnehmer).
+export const MAX_BOTS = 99;
 const COLORS = [0x3f6fa8, 0xb5533c, 0x5f8f3e, 0xc9a55a, 0x8a4fb0, 0x2f9c9c, 0xd07a2a, 0x555a66, 0xc94a7a, 0x4a8fd6, 0x7a9a2a, 0xa83f3f];
 export const TEAM_COLORS = ['#4aa8ff', '#f2c14e', '#5fd35f', '#e8483b', '#b15ef0', '#2fd0c0', '#ff8c3a', '#e05aa8', '#9ad13a', '#c0c0c0', '#6f7cff', '#d8a060'];
 // Zonenphasen: Warten (s), Schrumpfen (s), Zielradius, Schaden pro Sekunde
@@ -28,7 +30,7 @@ export class GameServer {
   sendTeam(p, msg) { msg.now = this.now(); const s = JSON.stringify(msg); for (const o of this.players.values()) if (!o.bot && o.inMatch && o.team === p.team) o.conn.send(s); }
   lobbySpot() { const a = Math.random() * Math.PI * 2, r = 3 + Math.random() * LOBBY.r; return { x: LOBBY.x + Math.cos(a) * r, z: LOBBY.z + Math.sin(a) * r }; }
   lobbyInfo() {
-    return { t: 'lobby', botCount: this.botCount, teamSize: this.teamSize, host: this.host, phase: this.phase,
+    return { t: 'lobby', botCount: this.botCount, maxBots: MAX_BOTS, teamSize: this.teamSize, host: this.host, phase: this.phase,
       players: [...this.players.values()].map(p => ({ id: p.id, bot: !!p.bot, name: p.name, color: p.color, team: p.team, alive: p.alive, inMatch: p.inMatch, kills: p.kills })) };
   }
 
@@ -84,7 +86,7 @@ export class GameServer {
       }
       case 'drop': {
         if (p.down) break;
-        const it = msg.k === 'w' ? { k: 'w', w: msg.w, mag: msg.mag | 0 } : msg.k === 'g' ? { k: 'g', g: msg.g, n: Math.max(1, msg.n | 0) } : msg.k === 'm' ? { k: 'm', m: msg.m, n: msg.n | 0 } : { k: 'a', a: msg.a, n: msg.n | 0 };
+        const it = msg.k === 'w' ? { k: 'w', w: msg.w, mag: msg.mag | 0 } : msg.k === 'g' && GEAR[msg.g] ? gearItem(msg.g, msg.r, Math.max(1, msg.n | 0)) : msg.k === 'm' ? { k: 'm', m: msg.m, n: msg.n | 0 } : { k: 'a', a: msg.a, n: msg.n | 0 };
         if ((it.k === 'w' && !WEAPONS[it.w]) || (it.k === 'g' && !GEAR[it.g]) || (it.k === 'a' && (!AMMO[it.a] || it.n <= 0)) || (it.k === 'm' && (!MEDS[it.m] || it.n <= 0))) break;
         const item = this.addItem({ ...it, x: +msg.x, z: +msg.z, y: msg.y }); this.broadcast({ t: 'items', items: [item] }); break;
       }
@@ -93,16 +95,19 @@ export class GameServer {
         this.opened.add(cid); this.broadcast({ t: 'opened', cid });
         const x = +msg.x, z = +msg.z, y = msg.y, out = [];
         if (msg.kind === 'chest') {
-          const w = randomWeaponId(); const a = WEAPONS[w].ammo;
-          out.push({ k: 'w', w, mag: WEAPONS[w].mag }, { k: 'a', a, n: AMMO[a].stack }, { k: 'a', a, n: AMMO[a].stack });
+          if (Math.random() < 0.4) { // Gadget statt Waffe
+            out.push(randomGear()); const a2 = randomAmmo(); out.push({ k: 'a', a: a2, n: AMMO[a2].stack });
+          } else {
+            const w = randomWeaponId(); const a = WEAPONS[w].ammo;
+            out.push({ k: 'w', w, mag: WEAPONS[w].mag }, { k: 'a', a, n: AMMO[a].stack }, { k: 'a', a, n: AMMO[a].stack });
+            if (Math.random() < 0.35) { const a2 = AMMO_IDS[Math.floor(Math.random() * AMMO_IDS.length)]; out.push({ k: 'a', a: a2, n: AMMO[a2].stack }); }
+          }
           if (Math.random() < 0.6) out.push({ k: 'm', m: randomMed(), n: 1 });
-          if (Math.random() < 0.35) { const a2 = AMMO_IDS[Math.floor(Math.random() * AMMO_IDS.length)]; out.push({ k: 'a', a: a2, n: AMMO[a2].stack }); }
-          if (Math.random() < 0.35) out.push(gearItem(randomGearId())); // Ausrüstung oder Spezialitem
         } else {
           const n = 2 + (Math.random() < 0.5 ? 1 : 0);
           for (let i = 0; i < n; i++) { const a = randomAmmo(); out.push({ k: 'a', a, n: AMMO[a].stack }); }
           if (Math.random() < 0.35) out.push({ k: 'm', m: 'bandage', n: 2 });
-          if (Math.random() < 0.08) out.push(gearItem(randomGearId()));
+          if (Math.random() < 0.08) out.push(randomGear());
         }
         const items = out.map((it, i) => this.addItem({ ...it, ...this.ring(x, z, i, out.length, 1.0), y }));
         this.broadcast({ t: 'items', items }); break;
@@ -110,7 +115,7 @@ export class GameServer {
       case 'spawnLoot': {
         if (this.phase !== 'lobby' && (!conn.local || this.botCount)) break;
         const w = randomWeaponId(); const a = WEAPONS[w].ammo;
-        const items = [{ k: 'w', w, mag: WEAPONS[w].mag }, { k: 'a', a, n: AMMO[a].stack * 2 }, { k: 'm', m: randomMed(), n: 1 }, gearItem(randomGearId())].map((it, i) => this.addItem({ ...it, ...this.ring(+msg.x, +msg.z, i, 4, 0.9), y: msg.y }));
+        const items = [{ k: 'w', w, mag: WEAPONS[w].mag }, { k: 'a', a, n: AMMO[a].stack * 2 }, { k: 'm', m: randomMed(), n: 1 }, randomGear()].map((it, i) => this.addItem({ ...it, ...this.ring(+msg.x, +msg.z, i, 4, 0.9), y: msg.y }));
         this.broadcast({ t: 'items', items }); break;
       }
       case 'team': {
@@ -122,7 +127,7 @@ export class GameServer {
       case 'settings': {
         if (p.id !== this.host || this.phase !== 'lobby') break;
         if (msg.teamSize != null) this.teamSize = Math.max(1, Math.min(4, msg.teamSize | 0));
-        if (this.collision && [0,4,8,12,16].includes(msg.botCount)) this.botCount = msg.botCount;
+        if (this.collision && Number.isInteger(msg.botCount) && msg.botCount >= 0 && msg.botCount <= MAX_BOTS) this.botCount = msg.botCount;
         this.broadcast(this.lobbyInfo()); break;
       }
       case 'returnLobby':
@@ -158,18 +163,34 @@ export class GameServer {
   special(p, msg) {
     if (!p.alive || p.down) return;
     if (msg.s === 'spaeher') {
-      this.broadcast({ t: 'uav', by: p.id, team: p.team, x: +msg.x || 0, z: +msg.z || 0, r: GEAR_FX.droneRange, until: this.now() + GEAR_FX.droneTime });
+      const r = Math.max(50, Math.min(260, +msg.range || 160)), time = Math.max(5000, Math.min(25000, +msg.time || 15000));
+      this.broadcast({ t: 'uav', by: p.id, team: p.team, x: +msg.x || 0, z: +msg.z || 0, r, until: this.now() + time });
     } else if (msg.s === 'glutregen') {
       const x = +msg.x || 0, y = +msg.y || 0, z = +msg.z || 0, F = GEAR_FX;
-      const t0 = this.now() + F.strikeDelay, a = Math.random() * Math.PI, pts = [];
-      for (let i = 0; i < F.strikeShells; i++) { // Einschläge entlang einer Linie über dem Ziel
-        const k = (i / (F.strikeShells - 1) - 0.5) * 2 * F.strikeSpread, j = (Math.random() - 0.5) * 3;
+      const t0 = this.now() + F.strikeDelay, a = Math.random() * Math.PI, pts = [], shells = Math.max(3, Math.min(8, msg.shells | 0 || 7));
+      for (let i = 0; i < shells; i++) { // Einschläge entlang einer Linie über dem Ziel
+        const k = (i / (shells - 1) - 0.5) * 2 * F.strikeSpread, j = (Math.random() - 0.5) * 3;
         const px = x + Math.cos(a) * k - Math.sin(a) * j, pz = z + Math.sin(a) * k + Math.cos(a) * j;
         const h = Math.max(rawHeight(px, pz), y - 3);
         pts.push([+px.toFixed(1), +(Math.abs(h - y) < 4 ? y : h).toFixed(1), +pz.toFixed(1), t0 + i * F.strikeGap]);
       }
       this.broadcast({ t: 'strike', by: p.id, x, y, z, pts });
       for (const pt of pts) this.timers.push({ at: pt[3], fn: () => this.strikeHit(p, pt) });
+    }
+    const x = +msg.x, y = +msg.y, z = +msg.z, ok = [x, y, z].every(Number.isFinite), F = GEAR_FX;
+    if (msg.s === 'rauch' && ok) this.broadcast({ t: 'smoke', by: p.id, x, y, z, r: Math.max(3, Math.min(9, +msg.r || 6)), until: this.now() + F.smokeTime });
+    if (msg.s === 'platte' && ok) this.broadcast({ t: 'pad', id: this.nextItem++, by: p.id, x, y, z, r: msg.r, v: Math.max(10, Math.min(26, +msg.v || 16)), until: this.now() + F.padTime });
+    if (msg.s === 'tarn') this.broadcast({ t: 'cloak', id: p.id, until: this.now() + Math.max(1000, Math.min(12000, +msg.time || 6000)) });
+    if (msg.s === 'quelle' && ok) {
+      const hps = Math.max(1, Math.min(6, +msg.hps || 3)), until = this.now() + F.springTime, team = p.team;
+      this.broadcast({ t: 'totem', by: p.id, team, x, y, z, r: msg.r, until });
+      for (let i = 1; i <= F.springTime / 1000; i++) this.timers.push({ at: this.now() + i * 1000, fn: () => {
+        for (const v of this.players.values()) {
+          if (!v.alive || v.down || v.team !== team || !v.state || !v.state.p || v.hp >= 100) continue;
+          if (Math.hypot(v.state.p[0] - x, v.state.p[1] - y, v.state.p[2] - z) > F.springRadius) continue;
+          v.hp = Math.min(100, v.hp + hps); this.broadcast({ t: 'hp', id: v.id, hp: v.hp, by: 0, dmg: 0, heal: true });
+        }
+      } });
     }
   }
   strikeHit(by, pt) {
@@ -199,7 +220,7 @@ export class GameServer {
       (st.inv || []).forEach(it => { if (it && WEAPONS[it.w]) out.push({ k: 'w', w: it.w, mag: it.m | 0 }); });
       Object.entries(st.am || {}).forEach(([a, n]) => { if (AMMO[a] && n > 0) out.push({ k: 'a', a, n: n | 0 }); });
       Object.entries(st.md || {}).forEach(([m, n]) => { if (MEDS[m] && n > 0) out.push({ k: 'm', m, n: n | 0 }); });
-      (st.gr || []).forEach(it => { if (it && GEAR[it.g] && it.n > 0) out.push({ k: 'g', g: it.g, n: it.n | 0 }); });
+      (st.gr || []).forEach(it => { if (it && GEAR[it.g] && it.n > 0) out.push(gearItem(it.g, it.r, it.n | 0)); });
       const items = out.map((it, i) => this.addItem({ ...it, ...this.ring(st.p[0], st.p[2], i, out.length, 1.1), y: st.p[1] }));
       if (items.length) this.broadcast({ t: 'items', items });
     }

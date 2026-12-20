@@ -2,7 +2,7 @@
 // Pulsorter-Radar, Späherdrohnen-Markierungen und Glutregen-Luftschlag (Anzeige und Klang).
 // main.js ruft nur die Methoden dieser Klasse auf, damit dort wenig geändert werden muss.
 import * as THREE from 'three';
-import { GEAR, GEAR_FX, SLOT_NAMES } from './gear.js';
+import { GEAR, GEAR_FX, SLOT_NAMES, gearTier, gearRarity, gearModel } from './gear.js';
 import { RARITIES } from './weapons.js';
 
 const CSS = `
@@ -28,30 +28,33 @@ export class GearClient {
     this.markGeo = new THREE.OctahedronGeometry(0.35, 0);
     this.markMat = new THREE.MeshBasicMaterial({ color: 0xff4a3a, depthTest: false, transparent: true, opacity: 0.85, fog: false });
     this.marks = new Map();
+    this.smokes = []; this.pads = new Map(); this.totems = []; this.cloaks = new Map(); this.ropes = []; this.padCd = 0;
     this.hud();
   }
   has(id) { return Object.values(this.slots).some(s => s && s.g === id); }
+  tier(id) { const s = Object.values(this.slots).find(s => s && s.g === id); return s ? gearTier(s) : null; }
   // --- Werte für main.js ---
-  speedMult() { return this.has('windsohlen') ? GEAR_FX.sprintMult : 1; }
-  capMult() { return this.has('lastenkraxe') ? GEAR_FX.capMult : 1; }
-  healMult() { return this.has('sanitasche') ? GEAR_FX.healMult : 1; }
-  stateList() { return Object.values(this.slots).filter(Boolean).map(s => ({ g: s.g, n: Math.ceil(s.n) })); }
+  speedMult() { const t = this.tier('windsohlen'); return t ? t.speed : 1; }
+  capMult() { const t = this.tier('lastenkraxe'); return t ? t.cap : 1; }
+  healMult() { const t = this.tier('sanitasche'); return t ? t.heal : 1; }
+  stateList() { return Object.values(this.slots).filter(Boolean).map(s => ({ g: s.g, r: s.r, n: Math.ceil(s.n) })); }
 
   /** Aufgehobenen Gegenstand anlegen; alter Gegenstand im selben Platz fällt zu Boden. */
   give(item) {
     const def = GEAR[item.g]; if (!def) return;
     const old = this.slots[def.slot];
     if (old) this.dropSlot(def.slot);
-    this.slots[def.slot] = { g: item.g, n: item.n != null ? item.n : (def.n || 1) };
-    const r = RARITIES[def.rarity];
-    this.toast(`${def.name}: ${def.desc}`, r.css); this.sound.pickup(); this.hud();
+    const r = gearRarity(item), tier = gearTier({ g: item.g, r });
+    this.slots[def.slot] = { g: item.g, r, n: item.n != null ? item.n : (tier.n || 1) };
+    if (def.slot === 'feet') this.landed();
+    this.toast(`${def.name} (${RARITIES[r].name}): ${def.desc(tier)}`, RARITIES[r].css); this.sound.pickup(); this.hud();
   }
   dropSlot(slot) {
     const s = this.slots[slot]; if (!s) return;
     if (slot === 'special') this.pulseOn = false;
     this.slots[slot] = null; const me = this.me;
     const a = Math.random() * Math.PI * 2;
-    this.net.send({ t: 'drop', k: 'g', g: s.g, n: Math.ceil(s.n), x: me.pos.x + Math.cos(a) * 1.1, z: me.pos.z + Math.sin(a) * 1.1, y: me.pos.y });
+    this.net.send({ t: 'drop', k: 'g', g: s.g, r: s.r, n: Math.ceil(s.n), x: me.pos.x + Math.cos(a) * 1.1, z: me.pos.z + Math.sin(a) * 1.1, y: me.pos.y });
     this.hud();
   }
   reset() { this.slots = { feet: null, back: null, special: null }; this.pulseOn = false; this.airJumps = 0; this.hud(); }
@@ -59,13 +62,16 @@ export class GearClient {
   /** Federstiefel: zweiter Sprung in der Luft. Gibt true zurück, wenn gesprungen wurde. */
   tryAirJump() {
     const me = this.me;
-    if (!this.has('federstiefel') || me.down || me.grounded || me.swimming || me.air || this.airJumps < 1) return false;
-    this.airJumps--; me.vel.y = GEAR_FX.doubleJumpV; me.jumped = true;
+    const t = this.tier('federstiefel');
+    if (!t || me.down || me.grounded || me.swimming || me.air || this.airJumps < 1) return false;
+    this.airJumps--; me.vel.y = t.v; me.jumped = true;
+    // Schub nach vorn (in Blick- bzw. Laufrichtung)
+    me.vel.x += -Math.sin(me.yaw) * t.push; me.vel.z += -Math.cos(me.yaw) * t.push;
     this.sound.beep(420, 0.12, 'triangle', 0.15, 1.8);
     for (let i = 0; i < 6; i++) this.puff(me.pos.clone().add(_v.set((Math.random() - 0.5) * 0.6, 0.05, (Math.random() - 0.5) * 0.6)), 0xe8f2ff, 0.35, 0.6);
     return true;
   }
-  landed() { this.airJumps = 1; }
+  landed() { const t = this.tier('federstiefel'); this.airJumps = t ? t.jumps : 0; }
 
   /** Taste X: Spezialitem einsetzen. */
   useSpecial() {
@@ -77,7 +83,8 @@ export class GearClient {
       this.pulseOn = !this.pulseOn; this.sound.beep(this.pulseOn ? 880 : 440, 0.1, 'sine', 0.12); this.hud(); return;
     }
     if (s.g === 'spaeher') {
-      this.net.send({ t: 'special', s: 'spaeher', x: +me.pos.x.toFixed(1), z: +me.pos.z.toFixed(1) });
+      const t = gearTier(s);
+      this.net.send({ t: 'special', s: 'spaeher', x: +me.pos.x.toFixed(1), z: +me.pos.z.toFixed(1), range: t.range, time: t.time });
       this.consume(); this.toast('Späherdrohne gestartet', RARITIES.epic.css); this.sound.whoosh(); return;
     }
     if (s.g === 'glutregen') {
@@ -85,9 +92,45 @@ export class GearClient {
       const hit = this.col.raycast(this.camera.position.clone(), dir, GEAR_FX.strikeRange);
       if (!hit) { this.toast(`Kein Ziel – auf den Boden zielen (max. ${GEAR_FX.strikeRange} m)`, '#e8a03b'); return; }
       const p = hit.point;
-      this.net.send({ t: 'special', s: 'glutregen', x: +p.x.toFixed(1), y: +p.y.toFixed(1), z: +p.z.toFixed(1) });
+      this.net.send({ t: 'special', s: 'glutregen', x: +p.x.toFixed(1), y: +p.y.toFixed(1), z: +p.z.toFixed(1), shells: gearTier(s).shells });
       this.consume(); this.toast('Glutregen angefordert – in Deckung!', RARITIES.legendary.css); this.sound.beep(300, 0.4, 'square', 0.12, 2);
+      return;
     }
+    const t = gearTier(s), r3 = (v) => +v.toFixed(2);
+    if (s.g === 'wurfanker') {
+      if (me.air) return;
+      const dir = new THREE.Vector3(); this.camera.getWorldDirection(dir);
+      const hit = this.col.raycast(this.camera.position.clone(), dir, t.range + 4);
+      if (!hit || hit.point.distanceTo(me.pos) > t.range + 1) { this.toast(`Nichts in Reichweite (${t.range} m)`, '#e8a03b'); return; }
+      const p = hit.point, d = new THREE.Vector3().subVectors(p, me.pos), dist = d.length(), sp = 20, tt = dist / sp;
+      me.vel.set(d.x / tt, d.y / tt + 0.5 * 20 * tt + 2.5, d.z / tt); // Gravitation ausgleichen, leicht über das Ziel
+      me.grounded = false; me.jumped = true; me.sliding = false; this.landed();
+      const rope = new THREE.Line(new THREE.BufferGeometry().setFromPoints([me.pos.clone(), p.clone()]), new THREE.LineBasicMaterial({ color: 0x8a6a3a }));
+      this.scene.add(rope); this.ropes.push({ obj: rope, to: p.clone(), t: 0, life: Math.min(1.2, tt + 0.2) });
+      this.sound.beep(900, 0.15, 'square', 0.1, 0.4); this.sound.whoosh(); this.consume(); return;
+    }
+    if (s.g === 'rauchtopf') {
+      const p = this.aimPoint(GEAR_FX.throwRange) || this.ahead(12);
+      this.net.send({ t: 'special', s: 'rauch', x: r3(p.x), y: r3(p.y), z: r3(p.z), r: t.radius }); this.consume(); this.sound.whoosh(); return;
+    }
+    if (s.g === 'sprungplatte' || s.g === 'heilquelle') {
+      if (me.air || !me.grounded) { this.toast('Nur am Boden aufstellen'); return; }
+      const p = this.ahead(1.6);
+      if (s.g === 'sprungplatte') this.net.send({ t: 'special', s: 'platte', x: r3(p.x), y: r3(p.y), z: r3(p.z), v: t.v, r: s.r });
+      else this.net.send({ t: 'special', s: 'quelle', x: r3(p.x), y: r3(p.y), z: r3(p.z), hps: t.hps, r: s.r });
+      this.consume(); this.sound.open(); return;
+    }
+    if (s.g === 'tarnumhang') {
+      this.net.send({ t: 'special', s: 'tarn', time: t.time * 1000 }); this.consume();
+      this.toast(`Getarnt für ${t.time} s`, RARITIES[s.r].css); this.sound.beep(300, 0.5, 'sine', 0.12, 2.5);
+    }
+  }
+  /** Punkt, auf den das Fadenkreuz zeigt (oder null). */
+  aimPoint(range) { const dir = new THREE.Vector3(); this.camera.getWorldDirection(dir); const h = this.col.raycast(this.camera.position.clone(), dir, range); return h ? h.point.clone() : null; }
+  /** Boden vor dem Spieler. */
+  ahead(dist) {
+    const me = this.me, x = me.pos.x - Math.sin(me.yaw) * dist, z = me.pos.z - Math.cos(me.yaw) * dist;
+    const f = this.col.floorBelow(x, me.pos.y + 1.2, z, 3); return new THREE.Vector3(x, f != null ? f : Math.max(this.heightAt(x, z), me.pos.y - 2), z);
   }
   consume() { const s = this.slots.special; if (!s) return; s.n--; if (s.n <= 0) this.slots.special = null; this.hud(); }
 
@@ -112,10 +155,38 @@ export class GearClient {
       this.sound.beep(700, 0.25, 'sawtooth', 0.1 / (1 + d / 60), 0.6);
       return true;
     }
+    if (m.t === 'smoke') {
+      const g = new THREE.Group(); g.position.set(m.x, m.y, m.z); const parts = [];
+      let seed = Math.abs(Math.floor(m.x * 73 + m.z * 37)) % 233280; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280; // gleiches Bild bei allen
+      this.smokeGeo = this.smokeGeo || new THREE.IcosahedronGeometry(1, 0);
+      for (let i = 0; i < 26; i++) {
+        const a = rnd() * Math.PI * 2, rr = Math.sqrt(rnd()) * m.r * 0.75, shade = 0xb8 + Math.floor(rnd() * 0x30);
+        const b = new THREE.Mesh(this.smokeGeo, new THREE.MeshLambertMaterial({ color: (shade << 16) | (shade << 8) | (shade - 6), transparent: true, opacity: 0, depthWrite: false, flatShading: true }));
+        b.position.set(Math.cos(a) * rr, 0.6 + rnd() * 3.4, Math.sin(a) * rr); b.rotation.set(rnd() * 6, rnd() * 6, 0);
+        b.userData.s = m.r * (0.3 + rnd() * 0.22); g.add(b); parts.push(b);
+      }
+      this.scene.add(g); this.smokes.push({ g, parts, t0: now, until: m.until, r: m.r });
+      this.sound.whoosh(); return true;
+    }
+    if (m.t === 'pad' || m.t === 'totem') {
+      const g = gearModel(m.t === 'pad' ? 'sprungplatte' : 'heilquelle', m.r); g.position.set(m.x, m.y, m.z);
+      if (m.t === 'totem') g.scale.setScalar(1.6);
+      g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+      this.scene.add(g);
+      if (m.t === 'pad') this.pads.set(m.id, { g, x: m.x, y: m.y, z: m.z, v: m.v, until: m.until });
+      else {
+        const ring = new THREE.Mesh(new THREE.RingGeometry(GEAR_FX.springRadius - 0.25, GEAR_FX.springRadius, 48), new THREE.MeshBasicMaterial({ color: 0x7af0a0, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false }));
+        ring.rotation.x = -Math.PI / 2; ring.position.set(m.x, m.y + 0.12, m.z); this.scene.add(ring);
+        this.totems.push({ g, ring, until: m.until, team: m.team });
+      }
+      return true;
+    }
+    if (m.t === 'cloak') { this.cloaks.set(m.id, m.until); if (m.id === this.me.id) this.cloakedUntil = m.until; return true; }
     return false;
   }
 
   update(dt, t, now) {
+    this.updateDeployables(dt, t, now);
     const me = this.me;
     // Pulsorter-Akku
     const s = this.slots.special;
@@ -127,14 +198,15 @@ export class GearClient {
     // Späherdrohne: Markierungen über Gegnern (durch Wände sichtbar)
     const uavOn = this.uav && now < this.uav.until && me.alive;
     for (const r of this.remotes.values()) {
-      const show = uavOn && r.alive && r.hasPos && !this.isMate(r) && r.root.visible && Math.hypot(r.cur.x - this.uav.x, r.cur.z - this.uav.z) < this.uav.r;
+      const show = uavOn && r.alive && r.hasPos && !this.isMate(r) && r.shown && Math.hypot(r.cur.x - this.uav.x, r.cur.z - this.uav.z) < this.uav.r;
       let mk = this.marks.get(r.id);
       if (show && !mk) { mk = new THREE.Mesh(this.markGeo, this.markMat); mk.renderOrder = 10; this.scene.add(mk); this.marks.set(r.id, mk); }
       if (mk) { mk.visible = !!show; if (show) { mk.position.set(r.cur.x, r.cur.y + 2.9 + Math.sin(t * 3) * 0.1, r.cur.z); mk.rotation.y = t * 2; mk.scale.setScalar(1 + r.cur.distanceTo(me.pos) / 40); } }
     }
     for (const [id, mk] of this.marks) if (!this.remotes.has(id)) { this.scene.remove(mk); this.marks.delete(id); }
-    this.banner.style.display = uavOn ? 'block' : 'none';
-    if (uavOn) this.banner.textContent = `🛰 Späherdrohne aktiv · ${Math.ceil((this.uav.until - now) / 1000)} s`;
+    const cloakOn = this.cloakedUntil && now < this.cloakedUntil && me.alive;
+    this.banner.style.display = uavOn || cloakOn ? 'block' : 'none';
+    this.banner.textContent = [uavOn ? `🛰 Späherdrohne aktiv · ${Math.ceil((this.uav.until - now) / 1000)} s` : '', cloakOn ? `Getarnt · ${Math.ceil((this.cloakedUntil - now) / 1000)} s` : ''].filter(Boolean).join(' · ');
     // Luftschläge
     for (let i = this.strikes.length - 1; i >= 0; i--) {
       const st = this.strikes[i];
@@ -192,13 +264,13 @@ export class GearClient {
   drawRadar(t) {
     const show = this.pulseOn && this.me.alive;
     this.radar.style.display = show ? 'block' : 'none'; if (!show) return;
-    const c = this.radar.getContext('2d'), W = 150, C = W / 2, R = GEAR_FX.pulseRange, me = this.me;
+    const ps = this.slots.special, c = this.radar.getContext('2d'), W = 150, C = W / 2, R = ps && ps.g === 'pulsorter' ? gearTier(ps).range : 45, me = this.me;
     c.clearRect(0, 0, W, W);
     c.strokeStyle = '#6fe3b055'; c.lineWidth = 1; for (const k of [0.33, 0.66, 1]) { c.beginPath(); c.arc(C, C, (C - 4) * k, 0, 7); c.stroke(); }
     const sweep = (t * 1.2) % 1; c.strokeStyle = `rgba(111,227,176,${1 - sweep})`; c.lineWidth = 2; c.beginPath(); c.arc(C, C, (C - 4) * sweep, 0, 7); c.stroke();
     const cs = Math.cos(me.yaw), sn = Math.sin(me.yaw);
     for (const r of this.remotes.values()) {
-      if (!r.alive || !r.hasPos || this.isMate(r) || !r.root.visible) continue;
+      if (!r.alive || !r.hasPos || this.isMate(r) || !r.shown) continue;
       const dx = r.cur.x - me.pos.x, dz = r.cur.z - me.pos.z, d = Math.hypot(dx, dz); if (d > R) continue;
       // in Blickrichtung drehen: vorne = oben
       const lx = dx * cs - dz * sn, lz = dx * sn + dz * cs;
@@ -209,29 +281,66 @@ export class GearClient {
     c.fillStyle = '#6fe3b0'; c.beginPath(); c.moveTo(C, C - 5); c.lineTo(C + 3, C + 3); c.lineTo(C - 3, C + 3); c.fill(); // du
     c.font = 'bold 11px sans-serif'; c.textAlign = 'center'; c.fillText(`${R} m`, C, W - 8);
   }
+  /** Rauch, Sprungplatten, Heilquellen, Tarnung, Seile. */
+  updateDeployables(dt, t, now) {
+    const me = this.me;
+    for (let i = this.smokes.length - 1; i >= 0; i--) {
+      const sm = this.smokes[i], age = (now - sm.t0) / 1000, left = (sm.until - now) / 1000;
+      const k = Math.min(1, age / 1.5) * Math.min(1, left / 3);
+      sm.parts.forEach((b, j) => { b.scale.setScalar(b.userData.s * (0.5 + 0.5 * Math.min(1, age / 2)) * (1 + 0.06 * Math.sin(t * 0.7 + j))); b.material.opacity = 0.9 * k; b.rotation.y += dt * 0.08; b.position.y += dt * 0.05; });
+      if (left <= 0) { this.scene.remove(sm.g); sm.parts.forEach(b => b.material.dispose()); this.smokes.splice(i, 1); }
+    }
+    this.padCd -= dt;
+    for (const [id, p] of this.pads) {
+      if (now > p.until) { this.scene.remove(p.g); this.pads.delete(id); continue; }
+      if (me.alive && !me.down && !me.air && this.padCd <= 0 && me.vel.y <= 1 && Math.hypot(me.pos.x - p.x, me.pos.z - p.z) < GEAR_FX.padRadius && Math.abs(me.pos.y - p.y) < 0.8) {
+        me.vel.y = p.v; me.grounded = false; me.jumped = true; me.sliding = false; this.padCd = 0.6; this.landed();
+        this.sound.beep(220, 0.3, 'triangle', 0.18, 3); this.puff(new THREE.Vector3(p.x, p.y + 0.2, p.z), 0xeaf4ff, 0.4, 0.5);
+      }
+    }
+    for (let i = this.totems.length - 1; i >= 0; i--) {
+      const to = this.totems[i]; to.ring.material.opacity = 0.35 + 0.2 * Math.sin(t * 4);
+      if (now > to.until) { this.scene.remove(to.g); this.scene.remove(to.ring); to.ring.geometry.dispose(); to.ring.material.dispose(); this.totems.splice(i, 1); }
+    }
+    for (const r of this.remotes.values()) {
+      const until = this.cloaks.get(r.id);
+      if (until && now < until && !this.isMate(r) && r.cur.distanceTo(me.pos) > GEAR_FX.cloakSeen) r.root.visible = false;
+    }
+    for (const [id, until] of this.cloaks) if (now > until) this.cloaks.delete(id);
+    for (let i = this.ropes.length - 1; i >= 0; i--) {
+      const rp = this.ropes[i]; rp.t += dt; const pos = rp.obj.geometry.attributes.position;
+      pos.setXYZ(0, me.pos.x, me.pos.y + 1.2, me.pos.z); pos.needsUpdate = true;
+      if (rp.t > rp.life) { this.scene.remove(rp.obj); rp.obj.geometry.dispose(); this.ropes.splice(i, 1); }
+    }
+  }
+  clearDeployables() {
+    for (const sm of this.smokes) this.scene.remove(sm.g); for (const p of this.pads.values()) this.scene.remove(p.g);
+    for (const to of this.totems) { this.scene.remove(to.g); this.scene.remove(to.ring); }
+    this.smokes = []; this.pads.clear(); this.totems = []; this.cloaks.clear(); this.cloakedUntil = 0;
+  }
   /** Minikarte: Gegner aus Späherdrohne einzeichnen. */
   drawMini(mctx, toM, now) {
     if (!this.uav || now > this.uav.until) return;
     mctx.strokeStyle = '#ff6b5b88'; mctx.lineWidth = 1; mctx.beginPath(); mctx.arc(toM(this.uav.x), toM(this.uav.z), this.uav.r * (toM(1) - toM(0)), 0, 7); mctx.stroke();
     mctx.fillStyle = '#ff4a3a';
     for (const r of this.remotes.values()) {
-      if (!r.alive || !r.hasPos || this.isMate(r) || !r.root.visible) continue;
+      if (!r.alive || !r.hasPos || this.isMate(r) || !r.shown) continue;
       if (Math.hypot(r.cur.x - this.uav.x, r.cur.z - this.uav.z) > this.uav.r) continue;
       mctx.beginPath(); mctx.arc(toM(r.cur.x), toM(r.cur.z), 3, 0, 7); mctx.fill();
     }
   }
   /** Text für die Aufheben-Anzeige. */
   prompt(it) {
-    const def = GEAR[it.g], r = RARITIES[def.rarity];
+    const def = GEAR[it.g], rk = gearRarity(it), r = RARITIES[rk];
     const cur = this.slots[def.slot];
-    const swap = cur ? ` <small>tauscht ${this.esc(GEAR[cur.g].name)}</small>` : '';
-    return `<kbd>E</kbd> <b style="color:${r.css}">${this.esc(def.name)}</b> aufheben <small>${r.name} · ${SLOT_NAMES[def.slot]} · ${this.esc(def.desc)}</small>${swap}`;
+    const swap = cur ? ` <small>tauscht ${this.esc(GEAR[cur.g].name)} (${RARITIES[cur.r].name})</small>` : '';
+    return `<kbd>E</kbd> <b style="color:${r.css}">${this.esc(def.name)}</b> aufheben <small>${r.name} · ${SLOT_NAMES[def.slot]} · ${this.esc(def.desc(gearTier({ g: it.g, r: rk })))}</small>${swap}`;
   }
   hud() {
     const row = (slot) => {
       const s = this.slots[slot];
       if (!s) return `<span class="none">${SLOT_NAMES[slot]}: –</span>`;
-      const def = GEAR[s.g], r = RARITIES[def.rarity];
+      const def = GEAR[s.g], r = RARITIES[s.r];
       const extra = slot === 'special' ? (s.g === 'pulsorter' ? ` <small>${Math.ceil(s.n)} s${this.pulseOn ? ' · an' : ''}</small>` : s.n > 1 ? ` <small>×${s.n}</small>` : '') : '';
       return `<span style="--rc:${r.css}">${slot === 'special' ? '<kbd>X</kbd> ' : ''}${this.esc(def.name)}${extra}</span>`;
     };
