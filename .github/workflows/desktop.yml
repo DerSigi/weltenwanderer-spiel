@@ -107,6 +107,7 @@ jobs:
         env: { CGO_ENABLED: '0' }
         run: |
           mkdir -p ../desktop/spielrunde
+          go mod download tailscale.com   # mac-build.sh braucht das Modul im Cache
           GOARCH=arm64 bash mac-build.sh build -trimpath -ldflags="-s -w" -o "$RUNNER_TEMP/sr-arm64" .
           GOARCH=amd64 bash mac-build.sh build -trimpath -ldflags="-s -w" -o "$RUNNER_TEMP/sr-amd64" .
           lipo -create -output ../desktop/spielrunde/Spielrunde-Mac "$RUNNER_TEMP/sr-arm64" "$RUNNER_TEMP/sr-amd64"
