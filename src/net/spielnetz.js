@@ -23,7 +23,7 @@ export function hostConnection(socket, onMessage, onClose, collision) {
       if (!guest && msg.t === 'hello') {
         guest = { send: payload => send(id, payload) };
         guests.set(id, guest);
-        server.join(guest, msg.name);
+        server.join(guest, msg.name, msg.skin);
       } else if (guest) {
         if (msg.t === 'state') {
           const s = msg.s;
@@ -38,9 +38,9 @@ export function hostConnection(socket, onMessage, onClose, collision) {
   socket.onclose = () => { clearInterval(timer); onClose(); };
   return {
     local:false,
-    hello(name) {
+    hello(name, skin) {
       socket.onopen = () => {
-        server.join(host, name);
+        server.join(host, name, skin);
         timer = setInterval(() => server.tick(), 100);
       };
     },
