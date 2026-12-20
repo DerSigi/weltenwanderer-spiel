@@ -18,6 +18,8 @@ import { hasStarter, setupSpielnetz } from './net/spielnetz.js';
 import { Blood } from './game/blood.js';
 import { BASE_FOV, AimView, canAim, weaponOffsets } from './game/aim.js';
 import { Sound } from './game/sound.js';
+import { ReloadAnimator, reloadDuration } from './game/reloadAnim.js';
+import { createCompass } from './game/compass.js';
 import { GEAR, gearModel, gearRarity, gearItem } from './game/gear.js';
 import { GearClient } from './game/gearClient.js';
 import { lootSpots } from './world/lootSpots.js';
@@ -216,11 +218,13 @@ function switchSlot(i) { if (me.slot === i) return; me.slot = i; me.reloadT = 0;
 function startReload() {
   const w = currentWeapon(); if (!w || me.reloadT > 0 || w.ammo >= w.def.mag) return;
   if (!(me.ammo[w.def.ammo] > 0)) { toast(`Keine ${AMMO[w.def.ammo].name} Munition`, '#e8a03b'); return; }
-  me.reloadT = w.def.reload; sound.reload();
+  me.reloadT = me.reloadDur = reloadDuration(w.def, w.ammo); reloadAnim.start(w.def, w.ammo);
 }
 function finishReload() {
   const it = me.inv[me.slot]; if (!it) return; const d = WEAPONS[it.w];
-  const take = Math.min(d.mag - it.ammo, me.ammo[d.ammo] || 0); it.ammo += take; me.ammo[d.ammo] -= take; hudInventory();
+  // Schrotflinte mit Röhrenmagazin: Patrone für Patrone, Schießen bricht ab
+  const take = Math.min(d.rl === 'shell' ? 1 : d.mag - it.ammo, me.ammo[d.ammo] || 0); it.ammo += take; me.ammo[d.ammo] -= take; hudInventory();
+  if (d.rl === 'shell' && it.ammo < d.mag && me.ammo[d.ammo] > 0) { me.reloadT = me.reloadDur = d.reload; reloadAnim.start(d, it.ammo); }
 }
 function give(item) {
   if (item.k === 'g') { gear.give(item); return; }
@@ -452,7 +456,7 @@ function addRemote(info) {
 }
 function applyRemoteState(r, s) {
   r.tgt.set(s.p[0], s.p[1], s.p[2]); if (!r.hasPos || r.tgt.distanceTo(r.cur) > 30) { r.cur.copy(r.tgt); r.hasPos = true; }
-  r.yaw = s.y; r.pitch = s.pi; r.pose = s.po;
+  r.yaw = s.y; r.pitch = s.pi; r.pose = s.po; r.rl = !!s.rl;
   if (s.w !== r.wid) {
     if (r.weapon) r.weapon.parent.remove(r.weapon); r.weapon = null; r.wid = s.w;
     if (s.w && WEAPONS[s.w]) { r.weapon = weaponModel(s.w); r.parts.handR.add(r.weapon); if (r.lodShadow === false) setRemoteShadow(r, false); }
@@ -529,6 +533,7 @@ function updateEffects(dt) {
 
 // ---------- Schießen ----------
 const sound = new Sound();
+const reloadAnim = new ReloadAnimator(sound);
 const tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3(), rayDir = new THREE.Vector3();
 function activeWeaponObj() { return myModel?.visible ? tpWeapon : vmWeapon; }
 function muzzleWorld(out) {
@@ -559,7 +564,9 @@ function hitRemote(origin, dir, maxDist) {
 const RECOIL = { pistol: 0.012, revolver: 0.04, shotgun: 0.05, smg: 0.006, rifle: 0.009, lmg: 0.008, sniper: 0.07, energy: 0.004 };
 function canShoot() { return me.alive && !me.down && !me.helping && !me.swimming && !me.air && !me.mantle && me.reloadT <= 0 && !me.using; }
 function fire() {
-  const w = currentWeapon(); if (!w || !canShoot()) return false;
+  const w = currentWeapon();
+  if (w && me.reloadT > 0 && w.def.rl === 'shell' && w.ammo > 0) me.reloadT = 0; // Patronen-Nachladen abbrechen
+  if (!w || !canShoot()) return false;
   if (w.ammo <= 0) { startReload(); return false; }
   const d = w.def; me.inv[me.slot].ammo--;
   let spread = d.spread * (me.ads ? (d.scope ? 0.01 : 0.35) : 1) * (me.moving ? 1.6 : 1) * (me.stance === 'crouch' ? 0.75 : me.stance === 'prone' ? 0.55 : 1) * (me.grounded ? 1 : 2.5);
@@ -598,6 +605,15 @@ function onHitRemote(r, dmg, head, w = currentWeapon()?.w) {
 }
 
 // ---------- HUD ----------
+// Nachlade-Anzeige mit Fortschrittsbalken (bei Patronen einzeln: Zähler)
+let reloadShown = '';
+function hudReload(cw) {
+  const on = me.reloadT > 0 && cw && me.alive, el = $('reload');
+  if (!on) { if (reloadShown) { el.style.display = 'none'; reloadShown = ''; } return; }
+  const text = cw.def.rl === 'shell' ? `Lädt nach · ${cw.ammo}/${cw.def.mag}` : me.reloadDur < cw.def.reload ? 'Schnelles Nachladen' : 'Lädt nach';
+  if (text !== reloadShown) { el.innerHTML = `${text}<i><b></b></i>`; el.style.display = 'block'; reloadShown = text; }
+  el.querySelector('b').style.width = (cw.def.rl === 'shell' ? cw.ammo / cw.def.mag : 1 - me.reloadT / me.reloadDur) * 100 + '%';
+}
 function toast(text, color) { const t = $('toast'); t.textContent = text; t.style.color = color || '#fff'; t.classList.remove('show'); void t.offsetWidth; t.classList.add('show'); }
 function showHitmarker() { const h = $('hitmarker'); h.classList.remove('show'); void h.offsetWidth; h.classList.add('show'); sound.hit(); }
 const dmgNums = [];
@@ -786,7 +802,7 @@ function onNet(m) {
       break;
     }
     case 'phase': {
-      teamMap.clearPings();
+      teamMap.clearPings(); const afterRound = game.phase === 'match' || game.phase === 'end';
       if (m.phase === 'bus' || m.phase === 'lobby') { gear.clearDeployables(); $('spectating').textContent=''; blood.clear(); me.collapse = null; me.deathT = -1; me.wantSpectate = false; me.down = null; me.helping = null; for (const r of remotes.values()) { r.collapse = null; r.bleed = null; r.down = null; } }
       if (m.phase === 'bus') {
         $('paused').style.display='none'; $('help').style.display='none';
@@ -799,6 +815,7 @@ function onNet(m) {
         containers.forEach(c => { c.opened = false; c.openT = null; if (c.lid) c.lid.rotation.x = 0; });
         $('death').style.display = 'none'; $('endscreen').style.display = 'none'; me.spectate = null;
         toast('Abflug! Leertaste zum Abspringen', '#f2c14e'); hudLobby(); fortschritt(Fortschritt.addMatch());
+        if (inMenu) leaveMenu(); // Host hat gestartet, während man noch im Startbildschirm war
       } else if (m.phase === 'lobby') {
         game.phase = 'lobby'; game.bus = null; game.zone = null; me.air = null; me.alive = true; me.inMatch = false; me.hp = 100; hudHealth();
         clearInventory(); for (const id of [...items.keys()]) removeItem(id);
@@ -806,6 +823,7 @@ function onNet(m) {
         $('death').style.display = 'none'; $('endscreen').style.display = 'none'; me.spectate = null;
         spawnAt(m.spawn); me.yaw=0; me.pitch=-.12; addDummies(); hudLobby();
         if (isLocked()) document.exitPointerLock();
+        if (afterRound) openMenu(); // nach Rundenende zurück in die Lobby (Startbildschirm)
       }
       break;
     }
@@ -888,7 +906,7 @@ function sendState(dt) {
   sendT += dt; if (sendT < 1 / 15) return; sendT = 0;
   const w = me.down ? null : currentWeapon();
   net.send({ t: 'state', s: { p: [+me.pos.x.toFixed(2), +me.pos.y.toFixed(2), +me.pos.z.toFixed(2)], y: +me.yaw.toFixed(3), pi: +me.pitch.toFixed(3), po: currentPose(), w: w ? w.w : null,
-    inv: me.inv.map(i => i && { w: i.w, m: i.ammo }), am: me.ammo, md: me.meds, gr: gear.stateList(), u: me.using ? 1 : 0 } });
+    inv: me.inv.map(i => i && { w: i.w, m: i.ammo }), am: me.ammo, md: me.meds, gr: gear.stateList(), u: me.using ? 1 : 0, rl: me.reloadT > 0 ? 1 : 0 } });
 }
 function currentPose() {
   if (!me.alive) return 'dead';
@@ -1145,10 +1163,11 @@ function updateCamera(dt, t) {
   if (vmWeapon) {
     const sway = me.moving ? Math.sin(t * (me.sprint ? 12 : 8)) * (me.sprint ? 0.02 : 0.008) : 0;
     vmWeapon.position.lerpVectors(vmOffsets.hip, vmOffsets.aim, blend);
-    vmWeapon.position.y += sway * (1 - blend) - (me.reloadT > 0 ? .18 : 0);
-    vmWeapon.position.z += vmKick * .04;
-    const kick = vmKick * (.08 - .068 * blend);
-    vmWeapon.rotation.set(me.reloadT > 0 ? .6 : (me.sprint ? -.3 : 0) + kick, me.sprint ? .5 : 0, 0);
+    const rp = reloadAnim.update(me.reloadT > 0 && me.reloadDur ? 1 - me.reloadT / me.reloadDur : null, vmWeapon, dt);
+    vmWeapon.position.x += rp.x; vmWeapon.position.y += sway * (1 - blend) + rp.y;
+    vmWeapon.position.z += vmKick * .04 + rp.z;
+    const kick = vmKick * (.08 - .068 * blend), sprintK = me.reloadT > 0 ? 0 : 1;
+    vmWeapon.rotation.set(rp.rx + (me.sprint ? -.3 * sprintK : 0) + kick, rp.ry + (me.sprint ? .5 * sprintK : 0), rp.rz);
     vmKick = Math.max(0, vmKick - dt * 10);
   }
   $('scope').style.display = scoped && me.alive ? 'block' : 'none';
@@ -1243,7 +1262,7 @@ function update(dt, t) {
   if (myModel) {
     myModel.position.copy(me.pos); myModel.rotation.y = me.yaw; myModel.rotation.z = 0;
     const pose = currentPose();
-    if (me.collapse) updateCollapse(me, myModel.userData.parts, myModel, dt, me.bleedOut); else posePlayer(myModel.userData.parts, pose === 'glide' ? 'idle' : pose, ['walk','run','crouchWalk'].includes(pose) ? (me.stepPhase||0)/(pose==='run'?9.5:pose==='walk'?6:5) : t, me.pitch * 0.8);
+    if (me.collapse) updateCollapse(me, myModel.userData.parts, myModel, dt, me.bleedOut); else posePlayer(myModel.userData.parts, pose === 'glide' ? 'idle' : pose, ['walk','run','crouchWalk'].includes(pose) ? (me.stepPhase||0)/(pose==='run'?9.5:pose==='walk'?6:5) : t, me.reloadT > 0 ? -0.55 : me.pitch * 0.8);
     myGlider.visible = pose === 'glide';
     if (tpWeapon) tpWeapon.visible = !me.down;
   }
@@ -1276,7 +1295,7 @@ function update(dt, t) {
     const every = ld < LOD_SHADOW ? 1 : ld < LOD_MID ? 2 : 4;
     const animate = r.root.visible && (wasHidden || (lodFrame + Math.abs(r.id)) % every === 0);
     // Kollaps läuft immer weiter (Blutlache, Drehung), sonst Pose nur sichtbar und gedrosselt
-    if (!(r.collapse && updateCollapse(r, r.parts, r.root, dt, r.bleedOut)) && animate) posePlayer(r.parts, pose === 'glide' ? 'idle' : pose, t + r.id, r.pitch * 0.8);
+    if (!(r.collapse && updateCollapse(r, r.parts, r.root, dt, r.bleedOut)) && animate) posePlayer(r.parts, pose === 'glide' ? 'idle' : pose, t + r.id, r.rl ? -0.55 : r.pitch * 0.8);
     if (pose === 'glide' && !r.glider) { r.glider = buildGlider(ctx0(5, { color: r.color })); r.glider.position.y = 1.45; r.root.add(r.glider); }
     if (r.glider) r.glider.visible = pose === 'glide';
     if (r.tag) { r.tag.visible = r.alive && (game.phase === 'lobby' || r.dummy || isMate(r) || r.cur.distanceTo(me.pos) < 18); r.tag.material.depthTest = !isMate(r); }
@@ -1337,7 +1356,7 @@ function update(dt, t) {
   const cw = currentWeapon();
   $('crosshair').style.display = me.alive && !me.down && !me.air && !aimView.scoped ? 'block' : 'none';
   $('crosshair').style.setProperty('--s', (cw ? 6 + Math.min(40, cw.def.spread * (me.ads ? 0.35 : 1) * (me.moving ? 1.6 : 1) * 5) : 6) + 'px');
-  $('reload').style.display = me.reloadT > 0 ? 'block' : 'none';
+  hudReload(cw);
   $('scoreboard').style.display = keys.Tab ? 'block' : 'none'; if (keys.Tab) hudScoreboard();
   let top = '';
   if (game.phase === 'match') {
@@ -1355,7 +1374,7 @@ function update(dt, t) {
   if (top!==game.lastTop) { $('topbar').innerHTML=top; game.lastTop=top; }
   const poi=world.POIS.find(p=>Math.hypot(p.x-me.pos.x,p.z-me.pos.z)<48);
   $('poiName').textContent=poi?.name||'';
-  teamMap.update();
+  teamMap.update(); compass.update(!teamMap.isOpen());
   if (net && me.id) sendState(dt);
 }
 function hudScoreboard() {
@@ -1363,6 +1382,14 @@ function hudScoreboard() {
   rows.sort((a, b) => (a.team - b.team) || (b.kills - a.kills));
   $('scoreboard').innerHTML = `<h3>Spieler (${rows.length})</h3>` + rows.map(r => `<div><i style="background:${teamCss(r.team)}"></i>${esc(r.name)}<span>${game.teamSize > 1 && r.team ? 'Team ' + r.team + ' · ' : ''}${r.kills} Kills${!r.alive ? ' · raus' : r.down ? ' · am Boden' : ''}</span></div>`).join('');
 }
+
+// ---------- Kompass (src/game/compass.js) ----------
+const compass = createCompass({ hud: $('hud'), camera, getPos: () => camera.position, markers: () => {
+  const list = teamMap.list();
+  if (game.phase !== 'lobby') for (const r of remotes.values()) if (isMate(r) && r.alive) list.push({ x: r.cur.x, z: r.cur.z, color: teamCss(r.team) });
+  if (game.zone && game.phase === 'match' && game.zone.ncx != null) list.push({ x: game.zone.ncx, z: game.zone.ncz, color: '#b07cff', label: 'Zone' });
+  return list;
+} });
 
 // ---------- Ausrüstung & Spezialitems ----------
 const gear = new GearClient({ scene, camera, me, remotes, isMate, toast, sound, col, heightAt, esc, $, get net() { return net; }, damageDummy: (r, dmg) => onHitRemote(r, dmg, false, 'glutregen') });
@@ -1383,13 +1410,31 @@ $('mode').value=onServer?'2':'1';
 $('mpinfo').textContent = onServer ? 'LAN · Der erste Spieler legt Modus und Bot-Anzahl für alle fest.' : 'Lokales Spiel · Übe zuerst in der Lobby und starte die Runde, wenn du bereit bist.';
 try { $('pname').value = localStorage.getItem('ww-name') || ''; } catch (e) {}
 $('vpnButton').hidden=onServer;
-setupSpielnetz(factory=>start(null,factory),()=>started);
+setupSpielnetz(factory=>start(null,factory),()=>started||inMenu);
 $('vpn').addEventListener('close',()=>document.activeElement?.blur());
 $('vpn').addEventListener('toggle',()=>{
   if ($('vpn').open) {for (const k in keys) keys[k]=false; firing=fireHeld=adsHeld=dragging=false;}
 });
+// Nach einer Runde: Startbildschirm (Lobby mit Spind/Fortschritt) wieder zeigen, Verbindung bleibt bestehen
+let inMenu = false;
+function openMenu() {
+  if (SHOT || inMenu) return;
+  inMenu = true; started = false; for (const k in keys) keys[k] = false; firing = fireHeld = adsHeld = dragging = false;
+  if (isLocked()) document.exitPointerLock();
+  $('hud').style.display = 'none'; intro.style.display = ''; lobby.open();
+  $('pname').disabled = true; $('vpnButton').hidden = true;
+  const host = me.id === game.host; $('mode').disabled = $('bots').disabled = !host;
+  $('mpinfo').textContent = host ? 'Runde vorbei! Mit „Spielen“ geht es auf den Übungsplatz, dort startest du die nächste Runde.' : 'Runde vorbei! Mit „Spielen“ geht es auf den Übungsplatz, der Host startet die nächste Runde.';
+}
+function leaveMenu() {
+  if (!inMenu) return;
+  inMenu = false; started = true; intro.style.display = 'none'; lobby.close(); $('hud').style.display = 'block'; sound.init();
+  // Hinweis: Ein im Spind gewechselter Skin gilt erst beim nächsten Spielstart (Neuverbinden).
+  if (me.id === game.host && game.phase === 'lobby') net.send({ t: 'settings', teamSize: +$('mode').value, botCount: clampBots(+$('bots').value) });
+}
 function start(e,networkFactory) {
   e?.preventDefault();
+  if (inMenu && !networkFactory) { leaveMenu(); return; }
   if (started || (!networkFactory && $('startbtn').hidden)) return;
   const name = $('pname').value.trim() || 'Spieler'; try { localStorage.setItem('ww-name', name); } catch (err) {}
   document.activeElement?.blur();

@@ -174,10 +174,11 @@ export function createLobby({ onStartTab } = {}) {
   const want = new URLSearchParams(location.search).get('lobby'); tab(['spind', 'fortschritt'].includes(want) ? want : 'spielen');
 
   lobby.skin = () => lobby.skinId;
-  lobby.close = () => {
-    lobby.active = false; if (!renderer) return;
-    renderer.setAnimationLoop(null); removeEventListener('resize', resize);
-    renderer.dispose(); renderer.forceContextLoss(); renderer = null; canvas.remove();
+  // Schließen pausiert die Bühne nur, damit die Lobby nach einer Runde wieder aufgehen kann
+  lobby.close = () => { lobby.active = false; if (renderer) renderer.setAnimationLoop(null); };
+  lobby.open = () => {
+    lobby.active = !!renderer; hudLevel(); showSkin(lobby.skinId); tab('spielen');
+    if (renderer) { resize(); renderer.setAnimationLoop(frame); }
   };
   return lobby;
 }

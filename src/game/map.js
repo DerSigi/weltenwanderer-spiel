@@ -170,7 +170,7 @@ export function createTeamMap(o) {
     el.innerHTML = '<span></span><small></small><b></b>'; pingLayer.appendChild(el);
     const beam = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.55, depthWrite: false, fog: false }));
     beam.position.set(x, y, z); beam.scale.y = 80; beam.renderOrder = 6; scene.add(beam);
-    pings.set(id, { x, y, z, el, beam, name: w ? w.name : '?' });
+    pings.set(id, { x, y, z, el, beam, name: w ? w.name : '?', css: css(c) });
     if (open) draw();
   }
   function delPing(id) {
@@ -231,5 +231,6 @@ export function createTeamMap(o) {
     update, drawMini, pingCrosshair, setPing, delPing, clearOwn, sendPing,
     clearPings() { for (const id of [...pings.keys()]) delPing(id); },
     hasOwn: () => pings.has(o.myId()),
+    list: () => [...pings.values()].map(p => ({ x: p.x, z: p.z, color: p.css })), // für den Kompass
   };
 }
