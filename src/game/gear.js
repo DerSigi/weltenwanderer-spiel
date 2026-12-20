@@ -55,6 +55,35 @@ for (const g of Object.values(GEAR)) g.rarity = g.rarities[g.rarities.length - 1
 export const GEAR_IDS = Object.keys(GEAR);
 export const SLOT_NAMES = { feet: 'Füße', back: 'Rücken', special: 'Spezial' };
 
+// Synergien: bestimmte Gadgets verstärken sich gegenseitig, wenn man sie gleichzeitig trägt.
+// needs: Gadget-IDs, die alle angelegt sein müssen (ein Array darin = eines davon). same: alle drei Plätze gleiche Seltenheit.
+// Die Wirkung steckt in gearClient.js (syn('id')); Grenzwerte für den Server in GEAR_FX.max.
+export const SYNERGIES = [
+  { id: 'luftakrobat', name: 'Luftakrobat', needs: ['federstiefel', 'wurfanker'], desc: 'Wurfanker +30 % Reichweite, nach dem Zug ein Zusatzsprung mehr' },
+  { id: 'himmelsstuermer', name: 'Himmelsstürmer', needs: ['federstiefel', 'sprungplatte'], desc: 'Sprungplatten schleudern dich 25 % höher, danach ein Zusatzsprung mehr' },
+  { id: 'schattenlaeufer', name: 'Schattenläufer', needs: ['windsohlen', 'tarnumhang'], desc: 'Tarnung hält 50 % länger, getarnt +15 % Tempo' },
+  { id: 'nebelwind', name: 'Nebelwind', needs: ['windsohlen', 'rauchtopf'], desc: 'Rauchwolke 25 % größer, in deinem Rauch +15 % Tempo' },
+  { id: 'faehrtenleser', name: 'Fährtenleser', needs: ['windsohlen', 'pulsorter'], desc: 'Pulsorter +30 % Reichweite, Akku hält doppelt so lang' },
+  { id: 'feldlazarett', name: 'Feldlazarett', needs: ['sanitasche', 'heilquelle'], desc: 'Heilquelle heilt 50 % mehr pro Sekunde' },
+  { id: 'stillepflege', name: 'Stille Pflege', needs: ['sanitasche', 'tarnumhang'], desc: 'Getarnt heilst du doppelt so schnell' },
+  { id: 'feuerleitung', name: 'Feuerleitstelle', needs: ['lastenkraxe', 'glutregen'], desc: '+3 Einschläge beim Glutregen' },
+  { id: 'funkrelais', name: 'Funkrelais', needs: ['lastenkraxe', 'spaeher'], desc: 'Späherdrohne 50 % länger und 25 % weiter' },
+  { id: 'packesel', name: 'Packesel', needs: ['lastenkraxe', ['rauchtopf', 'wurfanker', 'sprungplatte']], desc: 'Verbrauchte Ladungen kommen alle 40 s zurück' },
+  { id: 'gleichklang', name: 'Gleichklang', same: true, desc: 'Alle drei Plätze in derselben Seltenheit: +6 % Tempo, Heilen 15 % schneller' },
+];
+export const SYN = Object.fromEntries(SYNERGIES.map(s => [s.id, s]));
+
+/** Aktive Synergien für belegte Plätze ({ feet, back, special } mit { g, r } oder null). */
+export function activeSynergies(slots) {
+  const items = Object.values(slots).filter(Boolean), ids = items.map(s => s.g);
+  return SYNERGIES.filter(sy => {
+    if (sy.same) return items.length === 3 && items.every(s => s.r === items[0].r);
+    return sy.needs.every(n => Array.isArray(n) ? n.some(x => ids.includes(x)) : ids.includes(n));
+  });
+}
+/** Synergien, in denen ein Gadget vorkommt (für Hinweise beim Aufheben). */
+export function synergiesWith(id) { return SYNERGIES.filter(sy => !sy.same && sy.needs.some(n => Array.isArray(n) ? n.includes(id) : n === id)); }
+
 /** Stufe eines Gegenstands (fehlende/ungültige Seltenheit → niedrigste erlaubte). */
 export function gearRarity(it) { const d = GEAR[it.g]; return d && d.rarities.includes(it.r) ? it.r : d ? d.rarities[0] : 'common'; }
 export function gearTier(it) { return GEAR[it.g].tier(gearRarity(it)); }
@@ -66,6 +95,9 @@ export const GEAR_FX = {
   padTime: 90000, padRadius: 1.0,
   springTime: 12000, springRadius: 6,
   cloakSeen: 5, // so nah sieht man Getarnte trotzdem
+  packeselTime: 40, // Sekunden bis eine Ladung zurückkommt (Synergie Packesel)
+  // Obergrenzen, die der Server annimmt (Höchstwerte inklusive Synergien)
+  max: { shells: 11, hps: 9, cloak: 18000, smoke: 11, uavRange: 330, uavTime: 38000 },
 };
 
 /** Zufälliges Gadget samt Seltenheit, gewichtet nach Seltenheit. */
