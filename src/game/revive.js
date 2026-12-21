@@ -7,16 +7,17 @@ function ensure() {
   if (els) return els;
   const css = document.createElement('style');
   css.textContent = `
-#downbanner{display:none;position:fixed;left:50%;top:26%;transform:translateX(-50%);text-align:center;background:#5c0707e0;border:2px solid #ff6b5b;border-radius:12px;padding:10px 22px;min-width:300px;pointer-events:none;color:#fff}
-#downbanner b{display:block;font-size:24px;letter-spacing:.5px}#downbanner small{display:block;font-size:13px;opacity:.85;margin-top:4px}
-#downbanner .bar,#revivebar{position:relative;height:16px;background:#0009;border-radius:8px;overflow:hidden;margin-top:8px}
-#downbanner .bar i,#revivebar i{position:absolute;left:0;top:0;bottom:0;background:#ff6b5b}
-#revivebar{display:none;position:fixed;left:50%;top:56%;transform:translateX(-50%);width:280px;height:20px;margin:0;pointer-events:none}
-#revivebar i{background:#7fd88a}#revivebar span{position:absolute;inset:0;text-align:center;font-size:12px;line-height:20px;font-weight:700;color:#fff}
-#teampanel{display:none;position:fixed;left:16px;top:90px;width:200px;background:#000a;border-radius:10px;padding:8px 10px;font-size:13px;pointer-events:none;color:#fff}
-#teampanel div{display:flex;align-items:center;gap:6px;margin:3px 0}#teampanel i{width:9px;height:9px;border-radius:50%;flex:none}
-#teampanel em{font-style:normal;margin-left:auto;font-weight:700}#teampanel .down em{color:#ff6b5b;animation:pulse 1s infinite}#teampanel .out{opacity:.45}
-#teampanel .hp{margin-left:auto;width:54px;height:6px;background:#fff3;border-radius:3px;overflow:hidden}#teampanel .hp b{display:block;height:100%;background:#e9f1e4}`;
+#downbanner,#revivebar,#teampanel{font-family:var(--tech);color:var(--hud-text);pointer-events:none;position:fixed}
+#downbanner{display:none;left:50%;top:26%;transform:translateX(-50%);box-sizing:border-box;min-width:min(320px,90vw);padding:12px 22px 14px;text-align:center;background:#3d0f0dcc;border-top:2px solid #d9534a}
+#downbanner b{display:block;font-size:clamp(17px,2.2vmin,24px);font-weight:600;letter-spacing:.1em;text-transform:uppercase}#downbanner small{display:block;font-size:var(--hud-fs-3);color:#e6cfca;margin-top:4px}
+#downbanner .bar,#revivebar{overflow:hidden;background:#0a0d10a6}#downbanner .bar{position:relative;height:3px;margin:10px 0 0}
+#downbanner .bar i,#revivebar i{position:absolute;left:0;top:0;bottom:0;background:#d9534a}
+#revivebar{display:none;left:50%;top:56%;transform:translateX(-50%);width:clamp(220px,30vmin,320px);height:24px;border:1px solid var(--linie)}
+#revivebar i{background:#6f9a72b3}#revivebar span{position:absolute;inset:0;text-align:center;font-size:var(--hud-fs-3);line-height:22px;font-weight:600}
+#teampanel{display:none;left:var(--hud-edge);top:var(--hud-edge);width:clamp(150px,20vmin,220px);font-size:var(--hud-fs-3);font-weight:500;text-shadow:var(--hud-shadow)}
+#teampanel div{display:flex;align-items:center;gap:8px;padding:4px 8px;margin-bottom:2px;background:linear-gradient(90deg,#0a0d1099,#0a0d1000)}#teampanel i{width:3px;height:14px;flex:none}
+#teampanel em{font-style:normal;margin-left:auto;font-weight:600}#teampanel .down em{color:#f0897f;animation:pulse 1s infinite}#teampanel .out{opacity:.45}
+#teampanel .hp{margin-left:auto;width:54px;height:3px;background:#ffffff33;overflow:hidden}#teampanel .hp b{display:block;height:100%;background:#e9f1e4}`;
   document.head.appendChild(css);
   const mk = (id, html) => { const d = document.createElement('div'); d.id = id; d.innerHTML = html; document.body.appendChild(d); return d; };
   els = {
@@ -51,14 +52,14 @@ export function updateReviveHud(me, now, mates, showTeam) {
   if (me.down && me.alive) {
     const left = me.down.until - now, rv = me.down.revive;
     e.banner.style.display = 'block';
-    e.title.textContent = `Niedergeschlagen – ${secs(left)} s`;
+    e.title.textContent = `Niedergeschlagen · ${secs(left)} s`;
     if (rv) {
       e.sub.textContent = `${rv.name} hilft dir auf … ${Math.max(0, (rv.until - now) / 1000).toFixed(1)} s`;
-      e.fill.style.background = '#7fd88a';
+      e.fill.style.background = '#7fb083';
       e.fill.style.width = Math.min(100, 100 * (now - rv.start) / (rv.until - rv.start)) + '%';
     } else {
       e.sub.textContent = 'Warte auf ein Teammitglied · WASD kriechen';
-      e.fill.style.background = '#ff6b5b';
+      e.fill.style.background = '#d9534a';
       e.fill.style.width = Math.max(0, Math.min(100, 100 * left / me.down.total)) + '%';
     }
   } else e.banner.style.display = 'none';

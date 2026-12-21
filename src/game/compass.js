@@ -5,10 +5,11 @@ import * as THREE from 'three';
 const SPAN = 150;   // sichtbarer Winkel in Grad
 const NAMES = { 0: 'N', 45: 'NO', 90: 'O', 135: 'SO', 180: 'S', 225: 'SW', 270: 'W', 315: 'NW' };
 const CSS = `
-#compass{position:fixed;left:50%;top:var(--hud-edge,12px);transform:translateX(-50%);width:min(46vw,560px);height:46px;pointer-events:none;
-  background:linear-gradient(90deg,transparent,#0c1e2ecc 18%,#0c1e2ecc 82%,transparent);border-radius:6px}
+#compass{position:fixed;left:50%;top:var(--hud-edge,12px);transform:translateX(-50%);width:min(40vw,520px);height:42px;pointer-events:none;
+  background:linear-gradient(90deg,transparent,#0a0d1070 22%,#0a0d1070 78%,transparent)}
 #compass canvas{width:100%;height:100%;display:block}
-#hud #topbar{top:calc(var(--hud-edge,12px) + 52px)}`;
+#hud #topbar{top:calc(var(--hud-edge,12px) + 46px)}`;
+const FONT = '"Avenir Next Condensed","Roboto Condensed",Bahnschrift,"Arial Narrow","Helvetica Neue",system-ui,sans-serif'; // wie --tech im Template
 
 const wrap = (d) => ((d % 360) + 540) % 360 - 180; // -180..180
 
@@ -41,11 +42,11 @@ export function createCompass({ hud, camera, getPos, markers = () => [] }) {
       ctx.globalAlpha = a;
       const name = NAMES[deg];
       if (name) {
-        ctx.fillStyle = deg === 0 ? '#ff6b5b' : '#fff'; ctx.font = `800 ${name.length > 1 ? 13 : 16}px system-ui,sans-serif`; ctx.fillText(name, x, 17);
+        ctx.fillStyle = deg === 0 ? '#f3c064' : '#fff'; ctx.font = `600 ${name.length > 1 ? 12 : 15}px ${FONT}`; ctx.fillText(name, x, 16);
       } else if (deg % 15 === 0) {
-        ctx.fillStyle = '#e6edf3'; ctx.font = '600 10px system-ui,sans-serif'; ctx.fillText(String(deg), x, 17);
+        ctx.fillStyle = '#c4cbcf'; ctx.font = `500 10px ${FONT}`; ctx.fillText(String(deg), x, 16);
       } else {
-        ctx.strokeStyle = '#ffffffaa'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x, 12); ctx.lineTo(x, 22); ctx.stroke();
+        ctx.strokeStyle = '#ffffff66'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, 12.5); ctx.lineTo(x, 19.5); ctx.stroke();
       }
     }
     // Markierungen
@@ -53,14 +54,14 @@ export function createCompass({ hud, camera, getPos, markers = () => [] }) {
       const dx = m.x - pos.x, dz = m.z - pos.z; if (dx * dx + dz * dz < 4) continue;
       const b = THREE.MathUtils.radToDeg(Math.atan2(dx, -dz)), rel = wrap(b - heading);
       const x = cx + Math.max(-SPAN / 2, Math.min(SPAN / 2, rel)) * px, edge = Math.abs(rel) > SPAN / 2;
-      ctx.globalAlpha = edge ? 0.6 : 1; ctx.fillStyle = m.color; ctx.strokeStyle = '#000a'; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.moveTo(x, 30); ctx.lineTo(x + 5, 36); ctx.lineTo(x, 42); ctx.lineTo(x - 5, 36); ctx.closePath(); ctx.fill(); ctx.stroke();
-      if (m.label && !edge) { ctx.font = '700 9px system-ui,sans-serif'; ctx.fillStyle = '#fff'; ctx.fillText(m.label, x + (rel > 0 ? 20 : -20), 37); }
+      ctx.globalAlpha = edge ? 0.6 : 1; ctx.fillStyle = m.color; ctx.strokeStyle = '#000a'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x, 29); ctx.lineTo(x + 4, 34); ctx.lineTo(x, 39); ctx.lineTo(x - 4, 34); ctx.closePath(); ctx.fill(); ctx.stroke();
+      if (m.label && !edge) { ctx.font = `600 9px ${FONT}`; ctx.fillStyle = '#fff'; ctx.fillText(m.label, x + (rel > 0 ? 20 : -20), 35); }
     }
     // Mitte: Zeiger und aktuelle Gradzahl
-    ctx.globalAlpha = 1; ctx.fillStyle = '#f5c542';
-    ctx.beginPath(); ctx.moveTo(cx - 6, 0); ctx.lineTo(cx + 6, 0); ctx.lineTo(cx, 7); ctx.closePath(); ctx.fill();
-    ctx.font = '800 11px system-ui,sans-serif'; ctx.fillStyle = '#f5c542'; ctx.fillText(String(Math.round(heading) % 360), cx, 29);
+    ctx.globalAlpha = 1; ctx.fillStyle = '#f3c064';
+    ctx.beginPath(); ctx.moveTo(cx - 4, 0); ctx.lineTo(cx + 4, 0); ctx.lineTo(cx, 5); ctx.closePath(); ctx.fill();
+    ctx.font = `600 11px ${FONT}`; ctx.fillStyle = '#f3c064'; ctx.fillText(String(Math.round(heading) % 360), cx, 30);
   }
   return { update, el };
 }
