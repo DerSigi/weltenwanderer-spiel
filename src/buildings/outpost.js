@@ -495,7 +495,7 @@ export function buildGate(ctx) {
 
   K.S.als('optik', () => {
     const R = requisiten(ctx, K.S);
-    for (const s of [-1, 1]) { R.sperre(s * (TX + 3.2), 2.9, 0.05 * s, 2.2); R.sandsaecke(s * TX, 1.95, 0, 2.6, 4); R.fass(s * (TX + 2.2), -1.2, s > 0 ? ROST : 0x5d6b66); R.reifen(s * (TX + 5.6), 0.9, 3); for (let i = 0; i < 3; i++) R.blech(s * (TX + 2.4 + i * 1.02), 1.1 + (i % 2) * 0.1, 0.38, [0.02, 0, (i - 1) * 0.03], 1.04, 2.1, i === 1 ? ROST : BLECH); }
+    for (const s of [-1, 1]) { R.sperre(s * (TX + 3.2), 2.9, 0.05 * s, 2.2); R.sandsaecke(s * TX, 1.95, 0, 2.6, 4); R.fass(s * (TX + 2.2), -1.2, s > 0 ? ROST : 0x4e5342); R.reifen(s * (TX + 5.6), 0.9, 3); for (let i = 0; i < 3; i++) R.blech(s * (TX + 2.4 + i * 1.02), 1.1 + (i % 2) * 0.1, 0.38, [0.02, 0, (i - 1) * 0.03], 1.04, 2.1, i === 1 ? ROST : BLECH); }
     R.kiste(TX + 3.4, -1.3, 0.2); R.kiste(TX + 3.4, -1.3, 0.1, 0.36); R.palette(-TX - 3.6, -1.4, 0.1, 3); R.kabel([-TX, 5.6, 0.9], [TX, 5.6, 0.9], 0.3);
   });
   K.finish(g);

@@ -6,7 +6,7 @@
 import { natuerlich, palette as P } from '../world/materials.js';
 import { ShaderMaterial, DoubleSide, AdditiveBlending, PlaneGeometry, Mesh, Group } from 'three';
 
-export const GLAS = 0x1d262a, PUTZ = [0xc9bfaa, 0xb5aa93, 0xa9a69b, 0xbfae88, 0x9fa394, 0xb9a08a], ZIEGELROT = 0x7a4a3a, BETON = 0x8f8c84, ROST = 0x6b4a36, SACK = 0x8c7f62, ETERNIT = 0x6d6a63, BLECH = 0x7c8285, TARN = 0x565b45, DUNKEL = 0x2b2724, GUMMI = 0x262524, LEINEN = 0x8b8370, LACK = 0x5d6b66;
+export const GLAS = 0x1d262a, PUTZ = [0xb5ab96, 0xa39882, 0x999689, 0xab9b78, 0x8d9183, 0xa48d78], ZIEGELROT = 0x7a4a3a, BETON = 0x8f8c84, ROST = 0x6b4a36, SACK = 0x73694f, ETERNIT = 0x6d6a63, BLECH = 0x7c8285, TARN = 0x4d5140, DUNKEL = 0x2b2724, GUMMI = 0x262524, LEINEN = 0x7c7563, LACK = 0x4e5342;
 /** Lackierte Bretter (Läden, Türen), gestrichener Putz (Bänder am Leuchtturm). */
 export const LADEN = [0x5c6156, 0x4f595c, 0x64493c, 0x555049], BAND = [0x7c5548, 0x5f686b];
 // Oberfläche je Farbe
@@ -17,8 +17,8 @@ const ART = new Map([
   ...[P.leaf, P.leafDark, 0x465b34, 0x748449, 0x697037, 0xa9cf74].map(c => [c, 'moos']), [P.water, 'nass'], ...[GLAS, 0x46627a, 0x34465a, 0x2c3a44].map(c => [c, 'glas']),
 ]);
 // Bunte Töne der alten Modelle → gedeckte, ausgeblichene
-const BLASS = new Map([[P.roofRed, 0x6d4a3d], [0x93402f, 0x6d4a3d], [P.roofBlue, 0x4c4e50], [0x495969, 0x4c4e50], [P.roofGreen, 0x66635a], [0x506048, 0x66635a], [P.thatch, 0x7c7058], [0xa68958, 0x7c7058], [P.cloth, 0x66503f], [P.clothBlue, 0x50574c],
-  [P.gold, 0x7d6f4e], [0xe0892f, 0x7f6038], [0xd9822b, 0x7f6038], [0xc8423a, 0x5f4030], [0xe58fb0, 0x7a705a], [0xa9cf74, 0x6f7448], [0xe0782a, 0x7a5636], [P.leaf, 0x59593a], [P.leafDark, 0x47482f], [0x748449, 0x626040], [0x46627a, GLAS], [0x34465a, GLAS], [0x2c3a44, GLAS], [P.wood, 0x625042], [P.woodDark, 0x453a31], [P.woodLight, 0x75675a], [P.stone, 0x8f897d], [P.ancientStone, 0x87816f], [0xc0b29e, 0x99917f], [0xa69682, 0x8a8071], [0x948679, 0x857b70]]);
+const BLASS = new Map([[P.roofRed, 0x6d4a3d], [0x93402f, 0x6d4a3d], [P.roofBlue, 0x424445], [0x495969, 0x424445], [P.roofGreen, 0x57544b], [0x506048, 0x57544b], [P.thatch, 0x7c7058], [0xa68958, 0x7c7058], [P.cloth, 0x66503f], [P.clothBlue, 0x50574c],
+  [P.gold, 0x7d6f4e], [0xe0892f, 0x7f6038], [0xd9822b, 0x7f6038], [0xc8423a, 0x5f4030], [0xe58fb0, 0x7a705a], [0xa9cf74, 0x6f7448], [0xe0782a, 0x7a5636], [P.plaster, 0xb0a690], [P.leaf, 0x59593a], [P.leafDark, 0x47482f], [0x748449, 0x626040], [0x46627a, GLAS], [0x34465a, GLAS], [0x2c3a44, GLAS], [P.wood, 0x5f4c3b], [P.woodDark, 0x41342a], [P.woodLight, 0x705d4a], [P.sand, 0x7f7259], [P.dirt, 0x54483a], [P.stone, 0x807a6e], [P.stoneDark, 0x625d52], [P.ancientStone, 0x7a7464], [0xc0b29e, 0x877f6f], [0xa69682, 0x7c7365], [0x948679, 0x786f63]]);
 const hell = (h) => ((h >> 16) & 255) + ((h >> 8) & 255) + (h & 255);
 /** Abgeleiteter Farbton (Abdunklung, Ziegelreihe) behält die Oberfläche und Dämpfung seiner Grundfarbe. */
 export function verwandt(hex, basis) {

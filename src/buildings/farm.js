@@ -344,7 +344,7 @@ export function buildBarn(ctx) {
     K.add(P.thatch, new T.LatheGeometry([[0, -0.53], [0.3, -0.55], [0.62, -0.54], [0.72, -0.48], [0.755, -0.3], [0.745, 0], [0.755, 0.3], [0.72, 0.48], [0.62, 0.54], [0.3, 0.55], [0, 0.53]].map(p => new T.Vector2(...p)), 28).rotateZ(Math.PI / 2).rotateY(0.4), 3.6, 0.75, bz + 2.0);
     // innen: Stroh, Paletten, Fässer, Werkbank an der Rückwand; Bleche auf dem Dach
     K.add(P.thatch, new T.SphereGeometry(1.5, 14, 6, 0, 6.283, 0, 1.57).scale(1, 0.55, 1.2), -2.4, y0, -3.9); for (let i = 0; i < 3; i++) bale(K, T, P, 3.1, y0 + 0.27 + i * 0.55, -4.6 + (i % 2) * 0.12, 1.55);
-    R.palette(3.0, -2.9, 1.55, 4, y0); R.fass(3.3, -1.5, ROST, false, y0); R.fass(3.3, -0.85, 0x5d6b66, false, y0); R.tisch(-3.2, y0, 1.6, 1.57); R.kanister(-3.2, 1.4, 0.3, y0 + 0.76); R.kiste(-3.3, 2.9, 1.5, y0); R.unrat(0, y0, 0, 6.5, 10, 26);
+    R.palette(3.0, -2.9, 1.55, 4, y0); R.fass(3.3, -1.5, ROST, false, y0); R.fass(3.3, -0.85, 0x4e5342, false, y0); R.tisch(-3.2, y0, 1.6, 1.57); R.kanister(-3.2, 1.4, 0.3, y0 + 0.76); R.kiste(-3.3, 2.9, 1.5, y0); R.unrat(0, y0, 0, 6.5, 10, 26);
     for (let i = 0; i < 6; i++) K.box(P.woodDark, W - 0.44, 0.24, 0.2, 0, eaveY - 0.26, -5 + i * 2);
     for (const [sx, u, zz, f] of [[1, 1.9, 2.4, BLECH], [1, 2.3, 1.5, ROST], [-1, 1.6, -3, ROST], [-1, 2.6, 3.6, BLECH]]) R.blech((dx * u + nx * (th + 0.1)) * sx, ridgeY + dy * u + ny * (th + 0.1), zz, [-Math.PI / 2, sx * Math.PI / 2, 0].map((v, k) => k === 0 ? v + pitch : v), 1.0, 2.0, f);
     R.sandsaecke(2.95, hd + 0.4, 0, 1.6, 4); R.reifen(-hw - 0.6, 2.6, 4); R.palette(-hw - 0.8, -2.6, 1.55, 5); R.schutt(hw + 0.8, -4.6, 1.0); R.sperre(hw + 0.9, 1.4, 1.5);
@@ -469,7 +469,7 @@ export function buildStable(ctx) {
   // Aufsteigeklotz
   K.box(P.stone, 0.9, 0.4, 0.6, 3.0, 0.2, 7.9); K.box(P.stone, 0.45, 0.4, 0.6, 2.8, 0.6, 7.9);
   K.S.als('optik', () => {
-    const R = requisiten(ctx, K.S); R.sandsaecke(-8.4, zf + 0.45, 0, 2.4, 3); R.palette(8.6, -4.6, 0.2, 5); R.fass(8.4, -6.2); R.fass(8.5, -7.0, 0x5d6b66); R.kiste(8.6, -4.6, 0.3, 0.76); R.reifen(-8.1, -5.4, 3); R.schutt(-8.2, -7.6, 0.9); R.kanister(-1.1, -8.2, 0.4, 0.1); R.sperre(9.2, 0.4, 1.57); R.unrat(0, 0.1, zc, 12, 4.5, 22);
+    const R = requisiten(ctx, K.S); R.sandsaecke(-8.4, zf + 0.45, 0, 2.4, 3); R.palette(8.6, -4.6, 0.2, 5); R.fass(8.4, -6.2); R.fass(8.5, -7.0, 0x4e5342); R.kiste(8.6, -4.6, 0.3, 0.76); R.reifen(-8.1, -5.4, 3); R.schutt(-8.2, -7.6, 0.9); R.kanister(-1.1, -8.2, 0.4, 0.1); R.sperre(9.2, 0.4, 1.57); R.unrat(0, 0.1, zc, 12, 4.5, 22);
     for (const [x, v] of [[-4.5, 1.0], [-3.4, 1.6], [3.8, 0.6]]) R.blech(x, roofY + 0.24 + Math.sin(ang) * v, zc + 0.05 + Math.cos(ang) * v, [-Math.PI / 2 - ang, 0, 0.04], 1.0, 2.1, x > 0 ? ROST : BLECH);
   });
   K.flush(g);

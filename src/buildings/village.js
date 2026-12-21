@@ -400,13 +400,13 @@ export function buildCottage(ctx) {
     });
   }
   B.S.als('optik', () => {
-    const R = requisiten(ctx, B.S), z = B.S.z, k = z();
+    const R = requisiten(ctx, B.S), z = B.S.z, k = z(), B0 = S + 0.043; // Dielenboden
     for (let i = 0; i < 7; i++) R.duerr(-side * (0.4 + i * 0.4), 0, D / 2 + 1.15, 6, 0.45, 0.2);
     // innen: Dielen, Deckenbalken, zurückgelassener Hausrat (nur an den Wänden, Mitte bleibt frei)
-    B.box(W - 0.46, 0.012, D - 0.46, P.wood, [0, S + 0.006, 0]);
+    B.box(W - 0.46, 0.012, D - 0.46, P.wood, [0, S + 0.037, 0]);
     for (let i = 0; i < 5; i++) B.box(0.14, 0.16, D - 0.46, P.woodDark, [-2.3 + i * 1.15, H - 0.2, 0]);
-    R.regal(-side * 2.55, S, -1.2, side * Math.PI / 2, 1.3); R.matratze(side * 2.2, S, -1.2, 0.06); R.tisch(-side * 1.2, S, -1.85, 0.08, k < 0.5); R.stuhl(-side * 0.3, S, -1.8, 2.2, k < 0.7); R.unrat(0, S + 0.012, 0, W - 1, D - 1, 18);
-    if (k > 0.45) R.kiste(-side * 2.3, 1.5, 0.3, S);
+    R.regal(-side * 2.55, B0, -1.2, side * Math.PI / 2, 1.3); R.matratze(side * 2.2, B0, -1.2, 0.06); R.tisch(-side * 1.2, B0, -1.85, 0.08, k < 0.5); R.stuhl(-side * 0.3, B0, -1.8, 2.2, k < 0.7); R.unrat(0, B0, 0, W - 1, D - 1, 18);
+    if (k > 0.45) R.kiste(-side * 2.3, 1.5, 0.3, B0);
     // außen: Notdach-Bleche, Schutt, Sandsäcke
     const dach = (u, v) => { const zz = Math.abs(v); R.blech(u, H + rise - zz * Math.tan(isThatch ? 0.9 : pitch) + (isThatch ? 0.78 : 0.56), v, [v > 0 ? -Math.PI / 2 + (isThatch ? 0.9 : pitch) : Math.PI / 2 - (isThatch ? 0.9 : pitch) + Math.PI, 0, (z() - 0.5) * 0.12], 1.0, 1.7, z() < 0.5 ? ROST : 0x7c8285); };
     if (k < 0.6) { dach(-side * 1.6, 1.5); if (k < 0.3) dach(-side * 0.7, 1.7); }
@@ -579,7 +579,7 @@ export function buildInn(ctx) {
     B.box(3.4, 1.05, 0.5, P.wood, [-2.6, f + 0.53, -2.9]); B.box(3.6, 0.06, 0.66, P.woodLight, [-2.6, f + 1.08, -2.9]); R.regal(-3.4, f, -3.58, 0, 1.6); R.regal(-1.7, f, -3.58, 0, 1.4);
     R.tisch(3.4, f, 2.2, 0.2); R.stuhl(4.2, f, 2.3, 4.4); R.stuhl(2.5, f, 2.6, 1.2, true); R.tisch(3.5, f, -2.6, 1.2, true); R.stuhl(2.4, f, -3.0, 0.7, true); R.matratze(-4.2, f, 1.6, 0.1); R.kiste(-4.3, 3.2, 1.5, f); R.unrat(0, f + 0.012, 0, 8.5, 6.5, 34); R.schutt(4.1, -0.4, 0.6);
     for (const s of [-1, 1]) R.sandsaecke(s * 3.1, D / 2 + 0.36, 0, 3, 3);
-    R.sperre(-W / 2 - 0.9, 2.4, Math.PI / 2 + 0.08); R.sperre(-W / 2 - 0.85, -0.2, Math.PI / 2); R.fass(W / 2 + 0.55, -2.4); R.fass(W / 2 + 0.6, -3.05, 0x5d6b66); R.palette(W / 2 + 0.9, 2.6, 1.5, 4); R.schutt(-4.2, -D / 2 - 0.8, 1.1); R.reifen(W / 2 + 0.6, -1.3, 3);
+    R.sperre(-W / 2 - 0.9, 2.4, Math.PI / 2 + 0.08); R.sperre(-W / 2 - 0.85, -0.2, Math.PI / 2); R.fass(W / 2 + 0.55, -2.4); R.fass(W / 2 + 0.6, -3.05, 0x4e5342); R.palette(W / 2 + 0.9, 2.6, 1.5, 4); R.schutt(-4.2, -D / 2 - 0.8, 1.1); R.reifen(W / 2 + 0.6, -1.3, 3);
     R.kabel([-W / 2, H - 0.3, D / 2 + J + 0.06], [W / 2, H - 0.5, D / 2 + J + 0.06], 0.18);
   });
 
@@ -597,7 +597,7 @@ export function buildMarketStall(ctx) {
   const B = builder(ctx);
   const cloth = rng() < 0.5 ? P.cloth : P.clothBlue;
   const W = 3.2, D = 2.0, hf = 2.3, hb = 3.0;
-  B.S.tausch.set(P.plaster, LEINEN); B.S.tausch.set(cloth, cloth === P.cloth ? TARN : 0x8c7f62); // verblichene Planen statt Marktstreifen
+  B.S.tausch.set(P.plaster, LEINEN); B.S.tausch.set(cloth, cloth === P.cloth ? TARN : 0x73694f); // verblichene Planen statt Marktstreifen
 
   // Pfosten
   for (const sx of [-1, 1]) {
@@ -676,7 +676,7 @@ export function buildMarketStall(ctx) {
     const R = requisiten(ctx, B.S), t = 0.98;
     crate(B, [-0.85, t, D / 2 - 0.35], 0.8, 0.25, 0.55, 0.05); R.kiste(0.3, D / 2 - 0.37, -0.08, t); R.kanister(1.1, D / 2 - 0.35, 0.3, t); R.kiste(-0.7, -D / 2 + 0.3, 0.05, 1.03);
     for (let i = 0; i < 6; i++) B.cyl(0.05, 0.05, 0.2, 0x4a4a3c, [-1.2 + i * 0.36, 1.68, -D / 2 + 0.25], [0, 0, i === 3 ? 1.57 : 0], 9);
-    crate(B, [-2.1, 0, 0.9], 0.6, 0.45, 0.45, 0.3); crate(B, [-2.05, 0.45, 0.85], 0.5, 0.35, 0.4, 0.1); R.fass(-2.2, -0.4); R.fass(2.25, -0.5, 0x5d6b66); R.sandsaecke(-2.0, 0.17, 0.2, 0.9, 3);
+    crate(B, [-2.1, 0, 0.9], 0.6, 0.45, 0.45, 0.3); crate(B, [-2.05, 0.45, 0.85], 0.5, 0.35, 0.4, 0.1); R.fass(-2.2, -0.4); R.fass(2.25, -0.5, 0x4e5342); R.sandsaecke(-2.0, 0.17, 0.2, 0.9, 3);
     R.reifen(1.95, 1.25, 2); R.kanister(2.4, 0.78, 0.8); R.kanister(1.85, 0.62, 0.2); R.sandsaecke(0, D / 2 + 0.3, 0, 2.6, 2);
   });
   // Preistafel

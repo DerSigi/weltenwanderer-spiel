@@ -312,7 +312,7 @@ export function buildCrateStack(ctx) {
   };
   crate(-0.7, 0, 0, 1.2, 0.05); crate(0.6, 0, 0.1, 1.15, -0.08); crate(-0.1, 1.2, 0.05, 1.1, 0.3);
   crate(0.2, 0, -1.2, 1.0, 0.2);
-  const tarp = rng() < 0.5 ? TARN : 0x8c7f62;
+  const tarp = rng() < 0.5 ? TARN : 0x73694f;
   K.box(tarp, 1.3, 0.06, 1.3, [-0.1, 2.33, 0.05], [0, 0.3, 0]);
   K.box(tarp, 1.3, 0.7, 0.05, [-0.1 + Math.sin(0.3) * 0.65, 2.0, 0.05 + Math.cos(0.3) * 0.65], [0, 0.3, 0]);
   barrel(K, P, 1.7, -0.6); barrel(K, P, 1.5, 0.5, 0, 0.38, 0.95);

@@ -26,23 +26,23 @@ float wn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(
 float wf(vec2 p){ return wn(p)*.52+wn(p*2.13+7.1)*.29+wn(p*4.7+3.3)*.19; }
 vec2 brett(vec2 m){ float b=floor(m.x/.165); return vec2(b,(m.x-b*.165)/.165); }`;
 const WETTER = {
-  putz: `float am=wg*.8+wk*.2+wu2*.10+(wf(wu*9.0)-.5)*.10-wi*.05-(vZus.y-.5)*.02, ab=smoothstep(.605,.620,am), rand=smoothstep(.555,.605,am)*(1.0-ab);
+  putz: `float am=wg*.8+wk*.2+wu2*.09+(wf(wu*9.0)-.5)*.10-wi*.05-.012-step(.7,abs(localN.y)), ab=smoothstep(.605,.620,am), rand=smoothstep(.555,.605,am)*(1.0-ab);
     vec2 zi=wu*vec2(3.9,12.6); zi.x+=.5*mod(floor(zi.y),2.0); vec2 zf=fract(zi); float fuge=smoothstep(.0,.05,min(zf.x,1.0-zf.x))*smoothstep(.0,.16,min(zf.y,1.0-zf.y)), zt=wh(floor(zi)+3.0);
     vec3 zc=mix(vec3(.30,.27,.235),mix(vec3(.17,.085,.060),vec3(.28,.155,.105),zt)*(.75+.5*wk),fuge);
-    float ri=abs(wf(wu*.9+21.0)-.5), riss=smoothstep(.009,.002,ri)*smoothstep(.42,.6,wk+wu2*.2);
+    float ri=abs(wf(wu*.5+21.0)-.5+(wn(wu*13.0)-.5)*.035+(wn(wu*37.0)-.5)*.012), riss=smoothstep(.0045,.001,ri)*smoothstep(.46,.62,wk+wu2*.2);
     diffuseColor.rgb*=mix(1.0,.62,wl*.75)*mix(.74,1.10,wk); diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.50,.43,.33),wu2*.8);
-    diffuseColor.rgb*=1.0+rand*.10; diffuseColor.rgb*=1.0-riss*.62; diffuseColor.rgb=mix(diffuseColor.rgb,zc*mix(1.0,.6,wu2),ab); wHub=-ab*.016-(1.0-fuge)*ab*.010-riss*.006;`,
+    diffuseColor.rgb*=1.0+rand*.10; diffuseColor.rgb*=1.0-riss*.62; diffuseColor.rgb*=mix(vec3(1.0),vec3(.80,.73,.62),wi); diffuseColor.rgb=mix(diffuseColor.rgb,zc*mix(1.0,.6,wu2),ab); wHub=-ab*.016-(1.0-fuge)*ab*.010-riss*.006;`,
   beton: `float ri=abs(wf(wu*.8+11.0)-.5); float riss=smoothstep(.008,.001,ri)*smoothstep(.5,.65,wk); diffuseColor.rgb*=mix(1.0,.55,wl*.8)*mix(.75,1.15,wg); diffuseColor.rgb*=1.0-riss*.6;
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.20,.10,.05),smoothstep(.66,.8,wn(vec2(wu.x*2.3+5.0,wu.y*.3)))*.3); diffuseColor.rgb*=mix(1.0,.62,wu2); wHub=-riss*.006;`,
   holz: `if(vZus.z>.5){ vec2 bz=brett(wu); float bh=wh(vec2(bz.x,vZus.y*91.0)), sp=smoothstep(.0,.035,bz.y)*smoothstep(1.0,.965,bz.y); diffuseColor.rgb*=mix(.68,1.18,bh)*mix(.16,1.0,sp); wHub=-(1.0-sp)*.010+bh*.002; }
     if(vZus.w>.5){ float rr=length(wu)+.012*wn(wu*18.0); diffuseColor.rgb*=.62+.30*sin(rr*300.0)*smoothstep(.0,.03,rr)*exp(-length(vViewPosition)*.25)+.2*wk; }
-    float l=dot(diffuseColor.rgb,vec3(.3,.6,.1)); diffuseColor.rgb=mix(diffuseColor.rgb,l*vec3(1.10,1.03,.94),(.28+.42*wg)*(1.0-wi*.5)); diffuseColor.rgb*=mix(1.08,.66,wl*.6)*mix(.72,1.12,wk)*mix(1.0,.55,wu2*.8);
+    float l=dot(diffuseColor.rgb,vec3(.3,.6,.1)); diffuseColor.rgb=mix(diffuseColor.rgb,l*vec3(1.10,1.02,.91),(.12+.45*wg)*(1.0-wi*.5)); diffuseColor.rgb*=mix(1.08,.66,wl*.6)*mix(.72,1.12,wk)*mix(1.0,.55,wu2*.8);
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.055,.065,.028),smoothstep(.62,.8,wg)*max(oben,wu2)*.5);`,
   stein: `diffuseColor.rgb*=mix(1.05,.62,wl*.6)*mix(.70,1.15,wk)*mix(1.0,.62,wu2); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.070,.078,.040)*(.7+.6*wk),smoothstep(.54,.76,wg+.12*(wf(wu*7.0)-.5))*(.12+.5*oben+.3*wu2));`,
   stroh: `float na=exp(-length(vViewPosition)*.12), ha=wn(vec2(wu.x*170.0,wu.y*9.0+3.0*wn(wu*3.0))), hb=wn(vec2(wu.x*60.0+wu.y*22.0,wu.y*30.0)); diffuseColor.rgb*=mix(1.0,.38+.85*ha+.35*hb,.35+.65*na)*mix(.60,1.12,wk)*mix(.8,1.1,wg)*mix(1.0,.55,wu2); wHub=(ha*.006+hb*.004)*na;`,
   dach: `diffuseColor.rgb*=mix(.66,1.22,vZus.y)*mix(.62,1.12,wk); float mo=smoothstep(.54,.70,wg+(vZus.y-.5)*.12); diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.070,.076,.040),vec3(.115,.11,.085),wk),mo*.65); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.30,.29,.25),smoothstep(.70,.78,wf(wu*5.0+4.0))*.35);`,
   stoff: `diffuseColor.rgb*=mix(.62,1.12,wg)*mix(.80,1.08,wk)*mix(1.0,.6,wu2*.8);`,
-  rost: `wRost=smoothstep(.40,.60,wk*.5+wg*.42+wu2*.12+(vZus.y-.5)*.2+wl*.06); vec3 rf=mix(vec3(.075,.036,.020),vec3(.20,.095,.045),wf(wu*17.0)); diffuseColor.rgb=mix(diffuseColor.rgb*mix(.7,1.0,wk),rf,wRost);`,
+  rost: `wRost=smoothstep(.40,.60,wk*.5+wg*.42+wu2*.12+(vZus.y-.5)*.2+wl*.06); vec3 rf=mix(vec3(.055,.028,.017),vec3(.135,.064,.032),wf(wu*17.0)); diffuseColor.rgb=mix(diffuseColor.rgb*mix(.7,1.0,wk),rf,wRost);`,
   // Scheiben: dunkler Raum dahinter (Rückwand, Boden, helle Kante), Staub, eingeschlagene Stücke
   glas: `wLoch=step(.62,vZus.y)*smoothstep(.40,.43,wn(wu*3.7+vZus.y*40.0)+.25*wn(wu*11.0));
     vec3 vr=normalize(vWelt-cameraPosition); vec2 rq=wu+vec2(dot(vr.xz,vec2(.8,-.6)),vr.y)*1.6/max(.35,abs(dot(normalize(vNormal),normalize(vViewPosition)))); float rm=.4+.6*wn(rq*1.3+vZus.y*30.0); rm*=smoothstep(-1.2,.6,rq.y-wu.y+.3);
@@ -83,7 +83,7 @@ export function finishSurface(mat, { surf = 'polymer', kachel = 1, staerke = 1, 
         { vec3 X=dFdx(vViewPosition),Y=dFdy(vViewPosition),a=cross(Y,normal),b=cross(normal,X); float d=dot(X,a); vec2 h=clamp(vec2(dFdx(wHub),dFdy(wHub)),-.02,.02); if(abs(d)>1e-12) normal=normalize(abs(d)*normal+sign(d)*(h.x*a+h.y*b)*exp(-length(vViewPosition)*.05)); }` : ''}`)
       .replace('#include <opaque_fragment>', wetter ? 'if(!(outgoingLight.r+outgoingLight.g+outgoingLight.b<400.0)) outgoingLight=diffuseColor.rgb*.3;\n#include <opaque_fragment>' : '#include <opaque_fragment>') // einzelne ungültige Bildpunkte würden im Bloom das ganze Bild verderben
       .replace('#include <aomap_fragment>', wetter ? `#include <aomap_fragment>
-        { float wo=mix(1.0,.30,vZus.x); ${wetter === 'glas' ? 'wo*=1.0-wLoch*.8;' : ''} reflectedLight.indirectDiffuse*=wo; reflectedLight.indirectSpecular*=wo; }` : '#include <aomap_fragment>');
+        { float wo=mix(1.0,.22,vZus.x); ${wetter === 'glas' ? 'wo*=1.0-wLoch*.8;' : ''} reflectedLight.indirectDiffuse*=wo; reflectedLight.indirectSpecular*=wo; }` : '#include <aomap_fragment>');
     if (spiegel) mitSpiegelung(sh, 'vWelt');
   };
 }
