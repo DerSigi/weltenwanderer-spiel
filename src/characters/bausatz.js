@@ -39,7 +39,7 @@ const OB = {
   metall: ['metall', 0.42, 0.95, 1.8, 0.45, 0.9, 0, 0], chrom: ['metall', 0.13, 1, 1.4, 0.12, 0.35, 0, 0], blech: ['metall', 0.5, 0.55, 1.6, 0.6, 1.0, 0, 0],
   messing: ['metall', 0.3, 1, 1.7, 0.35, 0.8, 0, 0], guss: ['putz', 0.6, 0.85, 3, 0.7, 0.8, 0, 0],
   haut: ['haut', 0.52, 0, 3.6, 0.5, 0.75, 0, 0], lippe: ['haut', 0.36, 0, 5, 0.4, 0.5, 0, 0], auge: ['polymer', 0.06, 0, 1, 0, 0, 0, 0], lack: ['polymer', 0.12, 0, 1, 0.05, 0.1, 0, 0],
-  haar: ['holz', 0.6, 0, 9, 0.6, 0.8, 0, 1], holz: ['holz', 0.65, 0, 2.2, 0.7, 1, 0, 0], eis: ['putz', 0.1, 0, 1.6, 0.25, 0.25, 0.05, 0],
+  haar: ['holz', 0.85, 0, 9, 0.6, 0.6, 0, 0], holz: ['holz', 0.65, 0, 2.2, 0.7, 1, 0, 0], eis: ['putz', 0.1, 0, 1.6, 0.25, 0.25, 0.05, 0],
   feder: ['stoff', 0.5, 0, 12, 0.5, 0.6, 0, 3], brot: ['sand', 0.95, 0, 5, 1.1, 1, 0, 0], teig: ['haut', 0.5, 0, 2.6, 0.5, 0.9, 0, 0],
   licht: ['polymer', 0.5, 0, 1, 0, 0, 2.6, 0], glimmen: ['polymer', 0.5, 0, 1, 0, 0, 0.9, 0],
 };
@@ -158,8 +158,8 @@ export function kissen(w, h, d, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, { e
   });
   return xf(g, x, y, z, rx, ry, rz);
 }
-export const sph = (r, x, y, z, sx = 1, sy = 1, sz = 1, ws = 14, hs_ = 9) => xf(new THREE.SphereGeometry(r, ws, hs_), x, y, z, 0, 0, 0, sx, sy, sz);
-export const sphR = (r, x, y, z, rx, ry, rz, sx = 1, sy = 1, sz = 1, ws = 14, h = 9) => xf(new THREE.SphereGeometry(r, ws, h), x, y, z, rx, ry, rz, sx, sy, sz);
+export const sph = (r, x, y, z, sx = 1, sy = 1, sz = 1, ws = 12, hs_ = 7) => xf(new THREE.SphereGeometry(r, ws, hs_), x, y, z, 0, 0, 0, sx, sy, sz);
+export const sphR = (r, x, y, z, rx, ry, rz, sx = 1, sy = 1, sz = 1, ws = 12, h = 7) => xf(new THREE.SphereGeometry(r, ws, h), x, y, z, rx, ry, rz, sx, sy, sz);
 /** Kugelausschnitt: breite von p0 über pl, höhe von t0 über tl */
 export const schale = (r, p0, pl, t0, tl, ws, hs_, ...a) => xf(new THREE.SphereGeometry(r, ws, hs_, p0, pl, t0, tl), ...a);
 export const cyl = (rT, rB, h, seg, ...a) => xf(new THREE.CylinderGeometry(rT, rB, h, seg), ...a);
@@ -167,7 +167,7 @@ export const cyl = (rT, rB, h, seg, ...a) => xf(new THREE.CylinderGeometry(rT, r
 export const mantel = (rT, rB, h, seg, a0, al, ...a) => xf(new THREE.CylinderGeometry(rT, rB, h, seg, 3, true, a0, al), ...a);
 export const cone = (r, h, seg, ...a) => xf(new THREE.ConeGeometry(r, h, seg), ...a);
 /** Ring, liegt ohne Drehung waagerecht (Achse Y). */
-export const ring = (r, t, x = 0, y = 0, z = 0, rx = Math.PI / 2, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1, seg = 24, rad = 7, arc = Math.PI * 2) => xf(new THREE.TorusGeometry(r, t, rad, seg, arc), x, y, z, rx, ry, rz, sx, sy, sz);
+export const ring = (r, t, x = 0, y = 0, z = 0, rx = Math.PI / 2, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1, seg = 20, rad = 6, arc = Math.PI * 2) => xf(new THREE.TorusGeometry(r, t, rad, seg, arc), x, y, z, rx, ry, rz, sx, sy, sz);
 export const rohr = (pts, r, seg = 20, rad = 7) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))), seg, r, rad, false);
 /** Drehkörper aus [radius, y] von unten nach oben. */
 export const dreh = (pts, seg = 28, ...a) => xf(new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(Math.max(r, 0.0002), y)), seg), ...a);
@@ -183,8 +183,8 @@ export function setze(g, pos, dir, n) {
   g.applyMatrix4(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(y, z), y, z).setPosition(...pos)); return g;
 }
 /** Feder: gewölbte Fahne mit Kiel und ausgefranstem Rand, Basis y=0, Spitze y=l. */
-export function feder(b, l, biege = 0.15, saat = 1) {
-  const g = flaeche(4, 7, (u, v) => { const x = (u - 0.5) * 2, br = b / 2 * Math.pow(Math.sin(Math.PI * Math.min(0.98, 0.12 + v * 0.86)), 0.6) * (1 + 0.18 * rausch(v * 9, x * 3 + saat * 5)), z = biege * l * (v - v * v) * 1.2 - Math.abs(x) * b * 0.16; return [x * br, v * l - Math.abs(x) * b * 0.25, z, 0.62 + 0.5 * v - (Math.abs(x) < 0.1 ? 0.14 : 0)]; }, { offen: true, dreh: false });
+export function feder(b, l, biege = 0.15, saat = 1, fein = false) {
+  const g = flaeche(fein ? 4 : 2, fein ? 10 : 5, (u, v) => { const x = (u - 0.5) * 2, br = b / 2 * Math.pow(Math.sin(Math.PI * Math.min(0.98, 0.12 + v * 0.86)), 0.6) * (1 + 0.18 * rausch(v * 9, x * 3 + saat * 5)), z = biege * l * (v - v * v) * 1.2 - Math.abs(x) * b * 0.16; return [x * br, v * l - Math.abs(x) * b * 0.25, z, 0.62 + 0.5 * v - (Math.abs(x) < 0.1 ? 0.14 : 0)]; }, { offen: true, dreh: false });
   return doppelt(g);
 }
 /** Blatt/Lappen: flach, spitz zulaufend. */
@@ -201,7 +201,7 @@ export function doppelt(g) {
 /** Eckpunkte verformen: fn(x, y, z) → [x, y, z]; danach neue Normalen (nur bei Geometrien ohne Nahtlinie sauber). */
 export function verforme(g, fn, normalen = true) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setXYZ(i, ...fn(p.getX(i), p.getY(i), p.getZ(i))); if (normalen) g.computeVertexNormals(); return g; }
 /** Fell, Haare, Fransen: n dünne Spitzen auf der Oberfläche von g. Normale = Grundfläche, dadurch weiche Schattierung. */
-export function fell(g, { n = 400, lang = 0.02, dick = 0.0022, streu = 0.35, neig = [0, -0.4, 0], filter = null, saat = 1, wurzel = 0.55, spitze = 1.15, seiten = 3, kruemm = 0.35 } = {}) {
+export function fell(g, { n = 400, lang = 0.02, dick = 0.0022, streu = 0.35, neig = [0, -0.4, 0], filter = null, saat = 1, wurzel = lang < 0.03 ? 0.82 : 0.55, spitze = lang < 0.03 ? 1.08 : 1.15, seiten = 3, kruemm = 0.35 } = {}) {
   const R = wuerfel(saat), P = g.attributes.position.array, N = g.attributes.normal.array, ix = g.index ? g.index.array : null, nt = (ix ? ix.length : P.length / 3) / 3, sum = new Float32Array(nt);
   const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), d = new THREE.Vector3(), t1 = new THREE.Vector3(), t2 = new THREE.Vector3(), nn = new THREE.Vector3(), I = (t, k) => (ix ? ix[t * 3 + k] : t * 3 + k) * 3; let S = 0;
   for (let t = 0; t < nt; t++) { a.fromArray(P, I(t, 0)); b.fromArray(P, I(t, 1)).sub(a); c.fromArray(P, I(t, 2)).sub(a); S += b.cross(c).length(); sum[t] = S; }
@@ -214,7 +214,7 @@ export function fell(g, { n = 400, lang = 0.02, dick = 0.0022, streu = 0.35, nei
     const L = lang * (0.65 + 0.7 * R()), nv = typeof neig === 'function' ? neig(a.x, a.y, a.z) : neig;
     d.copy(nn).add(t1.set(nv[0], nv[1], nv[2])).add(t1.set(R() - 0.5, R() - 0.5, R() - 0.5).multiplyScalar(streu * 2)).normalize();
     t1.crossVectors(d, Math.abs(d.y) < 0.9 ? OBEN : t2.set(1, 0, 0)).normalize(); t2.crossVectors(d, t1); const o = pos.length / 3, ton = 0.88 + 0.24 * R();
-    const knick = kruemm > 0 && lang > 0.03;
+    const knick = kruemm > 0 && lang > 0.065;
     for (let r = 0; r < (knick ? 2 : 1); r++) for (let s = 0; s < seiten; s++) { const w2 = s / seiten * 6.283, rr = dick * (r ? 0.8 : 1), f = r ? L * 0.5 : -0.001; pos.push(a.x + (t1.x * Math.cos(w2) + t2.x * Math.sin(w2)) * rr + d.x * f, a.y + (t1.y * Math.cos(w2) + t2.y * Math.sin(w2)) * rr + d.y * f, a.z + (t1.z * Math.cos(w2) + t2.z * Math.sin(w2)) * rr + d.z * f); nor.push(nn.x, nn.y, nn.z); hell.push((r ? (wurzel + spitze) / 2 : wurzel) * ton); }
     d.x += nv[0] * kruemm; d.y += nv[1] * kruemm; d.z += nv[2] * kruemm; d.normalize();
     pos.push(a.x + d.x * L, a.y + d.y * L, a.z + d.z * L); nor.push(nn.x, nn.y, nn.z); hell.push(spitze * ton);
@@ -231,7 +231,7 @@ export function ton(hex, f) { const k = (s) => Math.min(255, Math.round(((hex >>
 const _c = new THREE.Color(), _h = {};
 /** Grelle Farben auf fotografisch glaubwürdige Werte dämpfen (wie materials.js), Ergebnis sRGB 0…1. */
 function natur(hex) {
-  _c.setHex(hex).getHSL(_h, THREE.SRGBColorSpace); _c.setHSL(_h.h, _h.s > 0.3 ? 0.3 + (_h.s - 0.3) * 0.5 : _h.s, Math.min(0.03 + _h.l * 0.86, 0.74), THREE.SRGBColorSpace);
+  _c.setHex(hex).getHSL(_h, THREE.SRGBColorSpace); _c.setHSL(_h.h, (_h.s > 0.3 ? 0.3 + (_h.s - 0.3) * 0.55 : _h.s) * 0.78, Math.min(0.03 + _h.l * 0.86, 0.74), THREE.SRGBColorSpace);
   _c.convertLinearToSRGB(); return [_c.r, _c.g, _c.b];
 }
 
