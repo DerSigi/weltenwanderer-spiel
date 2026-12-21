@@ -7,7 +7,7 @@ import { sammler, requisiten } from './baukasten.js';
 // ---------------------------------------------------------------------------
 // Hilfs-Baukasten: sammelt Geometrien pro Material und fügt sie zu wenigen Meshes zusammen.
 function kit(ctx, M) {
-  const { THREE, mesh } = ctx, S = sammler(ctx);
+  const { THREE, mesh } = ctx, S = sammler(ctx); S.mauer = false;
   const block = bevel(THREE,1,1,1,.045);
   const cushion = new THREE.DodecahedronGeometry(.55,0);
   const lichen = 0x697037, leucht = [];

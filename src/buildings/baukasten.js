@@ -11,14 +11,14 @@ export const GLAS = 0x1d262a, PUTZ = [0xb5ab96, 0xa39882, 0x999689, 0xab9b78, 0x
 export const LADEN = [0x5c6156, 0x4f595c, 0x64493c, 0x555049], BAND = [0x7c5548, 0x5f686b];
 // Oberfläche je Farbe
 const ART = new Map([
-  ...[P.wood, P.woodDark, P.woodLight, 0x2e2118, 0x5a3a2a, ...LADEN].map(c => [c, 'holz']), ...[P.stone, P.stoneDark, P.ancientStone, P.rock, P.rockDark, 0x948679, 0xc0b29e, 0xa69682, 0xa29986, 0x918a7f].map(c => [c, 'stein']),
+  ...[P.wood, P.woodDark, P.woodLight, 0x2e2118, 0x5a3a2a, ...LADEN].map(c => [c, 'holz']), ...[P.rock, P.rockDark].map(c => [c, 'fels']), ...[P.stone, P.stoneDark, P.ancientStone, 0x948679, 0xc0b29e, 0xa69682, 0xa29986, 0x918a7f].map(c => [c, 'stein']),
   ...[P.plaster, ...PUTZ, ...BAND].map(c => [c, 'putz']), ...[P.roofRed, P.roofBlue, P.roofGreen, 0x93402f, 0x506048, 0x495969, ETERNIT, ZIEGELROT].map(c => [c, 'dach']), ...[P.thatch, 0xa68958].map(c => [c, 'stroh']),
   ...[P.cloth, P.clothBlue, P.sand, SACK, TARN, LEINEN].map(c => [c, 'stoff']), ...[P.dirt, 0x8f7246].map(c => [c, 'erde']), ...[P.metal, P.gold, BLECH, ROST, LACK].map(c => [c, 'metall']), [BETON, 'beton'],
   ...[P.leaf, P.leafDark, 0x465b34, 0x748449, 0x697037, 0xa9cf74].map(c => [c, 'moos']), [P.water, 'nass'], ...[GLAS, 0x46627a, 0x34465a, 0x2c3a44].map(c => [c, 'glas']),
 ]);
 // Bunte Töne der alten Modelle → gedeckte, ausgeblichene
 const BLASS = new Map([[P.roofRed, 0x6d4a3d], [0x93402f, 0x6d4a3d], [P.roofBlue, 0x424445], [0x495969, 0x424445], [P.roofGreen, 0x57544b], [0x506048, 0x57544b], [P.thatch, 0x7c7058], [0xa68958, 0x7c7058], [P.cloth, 0x66503f], [P.clothBlue, 0x50574c],
-  [P.gold, 0x7d6f4e], [0xe0892f, 0x7f6038], [0xd9822b, 0x7f6038], [0xc8423a, 0x5f4030], [0xe58fb0, 0x7a705a], [0xa9cf74, 0x6f7448], [0xe0782a, 0x7a5636], [P.plaster, 0xb0a690], [P.leaf, 0x59593a], [P.leafDark, 0x47482f], [0x748449, 0x626040], [0x46627a, GLAS], [0x34465a, GLAS], [0x2c3a44, GLAS], [P.wood, 0x5f4c3b], [P.woodDark, 0x41342a], [P.woodLight, 0x705d4a], [P.sand, 0x7f7259], [P.dirt, 0x54483a], [P.stone, 0x807a6e], [P.stoneDark, 0x625d52], [P.ancientStone, 0x7a7464], [0xc0b29e, 0x877f6f], [0xa69682, 0x7c7365], [0x948679, 0x786f63]]);
+  [P.gold, 0x7d6f4e], [0xe0892f, 0x7f6038], [0xd9822b, 0x7f6038], [0xc8423a, 0x5f4030], [0xe58fb0, 0x7a705a], [0xa9cf74, 0x6f7448], [0xe0782a, 0x7a5636], [P.plaster, 0xb0a690], [P.leaf, 0x59593a], [P.leafDark, 0x47482f], [0x748449, 0x626040], [0x46627a, GLAS], [0x34465a, GLAS], [0x2c3a44, GLAS], [P.wood, 0x685341], [P.woodDark, 0x4a3b2f], [P.woodLight, 0x7b6651], [P.sand, 0x7f7259], [P.dirt, 0x54483a], [P.stone, 0x807a6e], [P.stoneDark, 0x625d52], [P.ancientStone, 0x7a7464], [0xc0b29e, 0x877f6f], [0xa69682, 0x7c7365], [0x948679, 0x786f63]]);
 const hell = (h) => ((h >> 16) & 255) + ((h >> 8) & 255) + (h & 255);
 /** Abgeleiteter Farbton (Abdunklung, Ziegelreihe) behält die Oberfläche und Dämpfung seiner Grundfarbe. */
 export function verwandt(hex, basis) {
@@ -28,6 +28,7 @@ export function verwandt(hex, basis) {
 // Materialwerte je Oberfläche. kachel = Wiederholungen je Meter, bei Holz und Stroh [quer, längs]
 const STOFFE = {
   holz: { surf: 'holz', kachel: [1.9, 0.62], staerke: 0.8, roughness: 0.88, wetter: 'holz' }, stein: { surf: 'stein', kachel: 0.8, staerke: 1.0, farbe: 0.85, roughness: 0.92, wetter: 'stein' },
+  fels: { surf: 'fels', kachel: 0.5, staerke: 1.5, farbe: 0.9, roughness: 0.92, wetter: 'stein' },
   putz: { surf: 'putz', kachel: 0.42, staerke: 0.7, farbe: 0.55, roughness: 0.92, wetter: 'putz' }, dach: { surf: 'ziegel', kachel: 0.9, staerke: 0.9, farbe: 0.8, roughness: 0.86, wetter: 'dach' },
   stroh: { surf: 'holz', kachel: [5.5, 1.1], staerke: 1.1, farbe: 0.5, roughness: 0.96, wetter: 'stroh' }, stoff: { surf: 'stoff', kachel: 2.2, staerke: 0.8, roughness: 0.95, wetter: 'stoff' },
   erde: { surf: 'erde', kachel: 0.5, staerke: 0.8, roughness: 0.96 }, metall: { surf: 'metall', kachel: 1.6, staerke: 0.5, roughness: 0.46, metalness: 0.85, kanten: 0.3, wetter: 'rost' },
@@ -53,7 +54,7 @@ export function sammler(ctx) {
   let s = (saat * 7919 + 17) % 2147483647; const z = () => (s = (s * 48271) % 2147483647) / 2147483647; for (let i = 0; i < 4; i++) z();
   const e = new THREE.Euler(), q = new THREE.Quaternion(), v = new THREE.Vector3(), g1 = new THREE.Vector3(), m = new THREE.Matrix4();
   const S = {
-    z, tausch: new Map(), innen: null,
+    z, tausch: new Map(), innen: null, mauer: true, // mauer: hohe Steinflächen zeigen Mauerwerk mit Fugen
     get modus() { return modus; },
     /** Führt fn aus; alle Teile darin bekommen den Modus. */
     als(neu, fn) { if (neu === 'optik' && nurKollision) return; const alt = modus; modus = alt === 'nur' ? alt : neu; fn(); modus = alt; },
@@ -68,10 +69,11 @@ export function sammler(ctx) {
         const f0 = S.tausch.get(farbe) ?? farbe, art = mod === 'nur' || nurKollision ? 'kollision' : ART.get(f0) || 'glatt', g = geo.index ? geo.toNonIndexed() : geo, P0 = g.attributes.position.array, c0 = P0.length / 3;
         if (art === 'kollision') { in_(art, c0).push([P0]); continue; }
         const f = BLASS.get(f0) ?? f0, N0 = g.attributes.normal.array, L = lage(geo, geo.attributes.position.array), rund = RUND.test(geo.type), faser = art === 'holz', zf = z();
-        let mx = 0, my = 0, mz = 0; for (let i = 0; i < P0.length; i += 3) { mx += P0[i]; my += P0[i + 1]; mz += P0[i + 2]; } mx /= c0; my /= c0; mz /= c0;
-        const uv = new Float32Array(c0 * 2), zus = new Uint8Array(c0 * 4), unten = art === 'dach' && geo.type === 'BoxGeometry' && L.breit ? [] : null, o1 = faser ? zf * 9 - 4 : 0, o2 = faser ? (zf * 41) % 13 - 6 : 0, F = L.f;
+        let mx = 0, my = 0, mz = 0, y0 = 1e9, y1 = -1e9; for (let i = 0; i < P0.length; i += 3) { mx += P0[i]; my += P0[i + 1]; mz += P0[i + 2]; y0 = Math.min(y0, P0[i + 1]); y1 = Math.max(y1, P0[i + 1]); } mx /= c0; my /= c0; mz /= c0;
+        const mauer = S.mauer && art === 'stein' && y1 - y0 > 0.95 && (L.breit || rund), uv = new Float32Array(c0 * 2), zus = new Uint8Array(c0 * 4), unten = art === 'dach' && geo.type === 'BoxGeometry' && L.breit ? [] : null, o1 = faser ? zf * 9 - 4 : 0, o2 = faser ? (zf * 41) % 13 - 6 : 0, F = L.f;
         for (let i = 0; i < P0.length; i += 9) {
           let nx = (P0[i + 4] - P0[i + 1]) * (P0[i + 8] - P0[i + 2]) - (P0[i + 5] - P0[i + 2]) * (P0[i + 7] - P0[i + 1]), ny = (P0[i + 5] - P0[i + 2]) * (P0[i + 6] - P0[i]) - (P0[i + 3] - P0[i]) * (P0[i + 8] - P0[i + 2]), nz = (P0[i + 3] - P0[i]) * (P0[i + 7] - P0[i + 1]) - (P0[i + 4] - P0[i + 1]) * (P0[i + 6] - P0[i]); const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
+          if (geo.type === 'DodecahedronGeometry') for (let k = i; k < i + 9; k += 3) { const a = N0[k] * 0.4 + nx, b = N0[k + 1] * 0.4 + ny, c = N0[k + 2] * 0.4 + nz, l = Math.hypot(a, b, c) || 1; N0[k] = a / l; N0[k + 1] = b / l; N0[k + 2] = c / l; } // Brocken kantig statt eirund
           let fx = 0, fy = 1, fz = 0, hirn = false; if (faser) { fx = F[0]; fy = F[1]; fz = F[2]; }
           let d = nx * fx + ny * fy + nz * fz; if (Math.abs(d) > 0.93) { hirn = faser && !L.breit; if (Math.abs(nz) > 0.8) { fx = 1; fy = fz = 0; } else { fx = fy = 0; fz = 1; } d = nx * fx + ny * fy + nz * fz; }
           fx -= nx * d; fy -= ny * d; fz -= nz * d; const fl = Math.hypot(fx, fy, fz) || 1; fx /= fl; fy /= fl; fz /= fl;
@@ -84,7 +86,7 @@ export function sammler(ctx) {
           for (let k = 0; k < 3; k++) {
             const j = i / 3 + k, x = P0[i + k * 3], y = P0[i + k * 3 + 1], w = P0[i + k * 3 + 2];
             if (hirn) { uv[j * 2] = tx * (x - mx) + ty * (y - my) + tz * (w - mz); uv[j * 2 + 1] = fx * (x - mx) + fy * (y - my) + fz * (w - mz); } else { uv[j * 2] = tx * x + ty * y + tz * w + u0; uv[j * 2 + 1] = fx * x + fy * y + fz * w + o2; }
-            zus[j * 4] = drin ? 255 : 0; zus[j * 4 + 1] = zf * 255; zus[j * 4 + 2] = faser && L.breit ? 255 : 0; zus[j * 4 + 3] = hirn ? 255 : 0;
+            zus[j * 4] = drin ? 255 : 0; zus[j * 4 + 1] = zf * 255; zus[j * 4 + 2] = faser && L.breit || mauer && Math.abs(ny) < 0.5 ? 255 : 0; zus[j * 4 + 3] = hirn ? 255 : 0;
           }
           if (unten && ny < -0.3) unten.push(i);
         }
