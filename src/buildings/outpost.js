@@ -1,5 +1,6 @@
 import { bevel } from '../modelDetails.js';
 import { courses } from './craft.js';
+import { sammler, requisiten, flamme, feuerZeit, ROST, BLECH, LEINEN, TARN } from './baukasten.js';
 
 // Jede Dachseite verjüngt sich zum First.
 function hipRoof(T,K,cx,base,radius,h,c) {
@@ -9,11 +10,11 @@ function hipRoof(T,K,cx,base,radius,h,c) {
     const t=(i+.5)/rows;
     const length=Math.hypot(radius,h)/rows;
     const width=radius*2*t;
-    for(let k=0;k<4;k++) courses(T,width,length,.34,length,c,(x,_,w,d,color)=>{
+    for(let k=0;k<4;k++) K.S.als('fein', () => courses(T,width,length,.34,length,c,(x,_,w,d,color)=>{
       const tile=new T.BoxGeometry(w,.056,d+.025).rotateX(pitch-.08)
         .translate(x,base+(1-t)*h+.037,radius*t).rotateY(k*Math.PI/2);
       K.geo(color,tile,[cx,0,0]);
-    });
+    }));
   }
 }
 
@@ -22,22 +23,18 @@ function hipRoof(T,K,cx,base,radius,h,c) {
 
 // ---------------------------------------------------------------------------
 // Hilfs-Baukasten: sammelt Geometrien je Farbe und fügt sie am Ende zusammen.
-function makeKit(THREE, toon, mesh) {
-  const buckets = new Map(); // color -> [geometry]
+function makeKit(ctx) {
+  const { THREE } = ctx, S = sammler(ctx);
   const tmpM = new THREE.Matrix4();
   const tmpQ = new THREE.Quaternion();
   const tmpE = new THREE.Euler();
   const UP = new THREE.Vector3(0, 1, 0);
 
   function push(color, geo, pos, rot, quat) {
-    const g = geo.index ? geo.toNonIndexed() : geo;
-    g.deleteAttribute('uv');
     if (quat) tmpQ.copy(quat);
     else tmpQ.setFromEuler(tmpE.set(rot ? rot[0] : 0, rot ? rot[1] : 0, rot ? rot[2] : 0, rot && rot[3] ? rot[3] : 'XYZ'));
     tmpM.compose(new THREE.Vector3(pos[0], pos[1], pos[2]), tmpQ, new THREE.Vector3(1, 1, 1));
-    g.applyMatrix4(tmpM);
-    if (!buckets.has(color)) buckets.set(color, []);
-    buckets.get(color).push(g);
+    S.add(color, geo.applyMatrix4(tmpM));
   }
 
   const kit = {
@@ -55,31 +52,11 @@ function makeKit(THREE, toon, mesh) {
       const mid = A.add(Bv).multiplyScalar(0.5);
       push(color, geo, [mid.x, mid.y, mid.z], null, q);
     },
-    finish(group) {
-      for (const [color, geos] of buckets) {
-        let total = 0; for (const g of geos) total += g.attributes.position.count;
-        const pos = new Float32Array(total * 3), nor = new Float32Array(total * 3);
-        let o = 0;
-        for (const g of geos) {
-          pos.set(g.attributes.position.array, o * 3);
-          nor.set(g.attributes.normal.array, o * 3);
-          o += g.attributes.position.count;
-          g.dispose();
-        }
-        const merged = new THREE.BufferGeometry();
-        merged.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-        merged.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-        merged.computeBoundingSphere();
-        group.add(mesh(merged, toon(color)));
-      }
-      buckets.clear();
-      return group;
-    },
+    S, finish: (group) => S.fertig(group),
   };
   return kit;
 }
 
-const FLAME_OUT = 0xff7a26, FLAME_IN = 0xffd45a;
 function flameMat(toon, c) { return toon(c, { emissive: c, emissiveIntensity: 0.8 }); }
 
 // Fackel (Halter aus Metall, Stiel, leuchtende Flamme). Gibt Flammenmesh zurück.
@@ -92,28 +69,27 @@ function addTorch(THREE, K, toon, group, palette, x, y, z, outX, outZ) {
   // Stiel
   K.cyl(palette.woodDark, 0.05, 0.04, 0.7, 5, [x + dx * 0.3, y + 0.25, z + dz * 0.3]);
   K.cyl(palette.cloth, 0.08, 0.06, 0.16, 6, [x + dx * 0.3, y + 0.62, z + dz * 0.3]);
-  const f = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.38, 6), flameMat(toon, FLAME_OUT));
+  const f = flamme(0.13, 0.42, -0.2, new THREE.ConeGeometry(0.11, 0.38, 6));
   f.position.set(x + dx * 0.3, y + 0.86, z + dz * 0.3);
-  const fi = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.24, 5), flameMat(toon, FLAME_IN));
-  fi.position.set(0, -0.06, 0); f.add(fi);
   group.add(f);
   return f;
 }
 
 // ---------------------------------------------------------------------------
-export function buildWatchtower({ THREE, toon, palette, mesh, rng }) {
+export function buildWatchtower(ctx) {
+  const { THREE, toon, palette, rng } = ctx;
   const g = new THREE.Group();
-  const K = makeKit(THREE, toon, mesh);
+  const K = makeKit(ctx);
   const P = palette;
 
   // --- Steinfundament (achteckig, abgestuft) ---
   K.cyl(P.stoneDark, 3.3, 3.6, 1.0, 8, [0, -0.5, 0], [0, Math.PI / 8, 0]);
   K.cyl(P.stone, 3.0, 3.25, 0.9, 8, [0, 0.45, 0], [0, Math.PI / 8, 0]);
   K.cyl(P.stoneDark, 3.05, 3.05, 0.12, 8, [0, 0.95, 0], [0, Math.PI / 8, 0]);
-  for(let k=0;k<8;k++) courses(THREE,2.31,.87,.61,.29,0xa29986,(x,y,w,h,c)=>{
+  for(let k=0;k<8;k++) K.S.als('fein', () => courses(THREE,2.31,.87,.61,.29,0xa29986,(x,y,w,h,c)=>{
     const depth=(3.25-.25*y/.9)*Math.cos(Math.PI/8);
     K.geo(c,bevel(THREE,w,h,.14).translate(x,y,depth).rotateY(k*Math.PI/4),[0,0,0]);
-  });
+  }));
   // lose Steine rund ums Fundament
   for (let i = 0; i < 14; i++) {
     const a = (i / 14) * Math.PI * 2 + rng() * 0.3; const r = 3.4 + rng() * 0.5;
@@ -230,12 +206,12 @@ export function buildWatchtower({ THREE, toon, palette, mesh, rng }) {
   const flagShape = new THREE.Shape();
   flagShape.moveTo(0, 0); flagShape.lineTo(1.7, 0.08); flagShape.lineTo(1.35, -0.45); flagShape.lineTo(1.7, -0.95); flagShape.lineTo(0, -0.9);
   const flagGeo = new THREE.ShapeGeometry(flagShape);
-  const flag = new THREE.Mesh(flagGeo, toon(P.clothBlue, { side: THREE.DoubleSide }));
+  const flag = new THREE.Mesh(flagGeo, toon(0x5b5f50, { side: THREE.DoubleSide, surf: 'stoff', kachel: 2.2, roughness: 0.95 }));
   flag.castShadow = true;
   flag.position.set(0.06, poleTop - 0.1, 0);
   g.add(flag);
   // Wappenstreifen auf der Fahne
-  const stripe = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.88), toon(P.gold, { side: THREE.DoubleSide }));
+  const stripe = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.88), toon(0x857d68, { side: THREE.DoubleSide, surf: 'stoff', kachel: 2.2, roughness: 0.95 }));
   stripe.position.set(0.45, -0.44, 0.005); flag.add(stripe);
 
   // --- Fackelhalter an der Plattform ---
@@ -252,11 +228,19 @@ export function buildWatchtower({ THREE, toon, palette, mesh, rng }) {
   K.cyl(P.metal, 0.4, 0.4, 0.08, 10, [2.6, 1.7, -1.9]);
   K.cyl(P.metal, 0.4, 0.4, 0.08, 10, [2.6, 1.2, -1.9]);
 
+  K.S.als('optik', () => {
+    const R = requisiten(ctx, K.S); R.sandsaecke(-2.6, 3.4, 0.45, 2.4, 3); R.sandsaecke(3.5, 1.4, 1.35, 2.2, 3); R.kiste(-3.6, -1.2, 1.4); R.kiste(-3.6, -1.2, 1.5, 0.36); R.fass(-2.6, -3.3); R.kanister(3.7, -0.3, 1.3); R.sperre(1.2, -4.0, 0.1); R.schutt(3.2, -3.0, 0.8);
+    // Tarnnetz an zwei Seiten der Brüstung, Bleche als Splitterschutz, Kabel nach unten
+    R.plane([-half - 0.1, PY + 1.18, half + 0.1], [half + 0.1, PY + 1.18, half + 0.1], [half + 0.16, PY + 0.12, half + 0.2], [-half - 0.16, PY + 0.2, half + 0.2], 0.02); R.plane([half + 0.1, PY + 1.18, half], [half + 0.1, PY + 1.18, -half], [half + 0.2, PY + 0.1, -half], [half + 0.2, PY + 0.15, half], 0.02);
+    for (let i = 0; i < 4; i++) R.blech(-1.6 + i * 1.02, PY + 0.55, -half - 0.12, [0, Math.PI, 0], 1.05, 1.1, i % 2 ? ROST : BLECH);
+    R.kabel([1.5, PY + 2.3, 1.7], [2.35, 1.6, 2.35], 0.1);
+  });
   K.finish(g);
   g.userData = {
     name: 'Wachturm',
     footprint: 4.2,
     update: (t) => {
+      feuerZeit.value = t;
       const a = Math.sin(t * 2.3) * 0.25 + Math.sin(t * 5.1) * 0.08;
       flag.rotation.y = a; flag.scale.x = 0.92 + Math.sin(t * 3.7) * 0.08;
       flames.forEach((f, i) => { const s = 1 + Math.sin(t * 13 + i * 2) * 0.15 + Math.sin(t * 7.3 + i) * 0.1; f.scale.set(1, s, 1); });
@@ -266,9 +250,10 @@ export function buildWatchtower({ THREE, toon, palette, mesh, rng }) {
 }
 
 // ---------------------------------------------------------------------------
-export function buildBridge({ THREE, toon, palette, mesh, rng }) {
+export function buildBridge(ctx) {
+  const { THREE, toon, palette, rng } = ctx;
   const g = new THREE.Group();
-  const K = makeKit(THREE, toon, mesh);
+  const K = makeKit(ctx);
   const P = palette;
   const L = 24, HL = L / 2, W = 3, ARCH = 1.0;
   const deckY = (x) => ARCH * (1 - (x / HL) * (x / HL)) + 0.25; // Oberseite Deck
@@ -333,9 +318,9 @@ export function buildBridge({ THREE, toon, palette, mesh, rng }) {
   for (const s of [-1, 1]) {
     const x = s * (HL - 0.6);
     K.box(P.stone, 1.8, 1.6, W + 1.4, [x, -0.65, 0]);
-    for(const side of [-1,1]) courses(THREE,1.8,1.4,.51,.35,0x918a7f,(u,y,w,h,c)=>{
+    for(const side of [-1,1]) K.S.als('fein', () => courses(THREE,1.8,1.4,.51,.35,0x918a7f,(u,y,w,h,c)=>{
       K.geo(c,bevel(THREE,w,h,.095),[x+u,y-1.42,side*(W/2+.705)]);
-    });
+    }));
     K.box(P.stoneDark, 2.0, 0.25, W + 1.6, [x, 0.12, 0]);
     for (let i = 0; i < 4; i++) K.rock(P.rock, 0.35 + rng() * 0.3, [x + s * (0.6 + rng() * 0.8), -0.3 - rng() * 1.5, (rng() - 0.5) * (W + 2)], [rng(), rng(), 0]);
     for (const z of [-W / 2 - 0.4, W / 2 + 0.4]) {
@@ -371,18 +356,20 @@ export function buildBridge({ THREE, toon, palette, mesh, rng }) {
     flames.push(addTorch(THREE, K, toon, g, P, x, y + 0.7, z, 0, Math.sign(z)));
   }
 
+  K.S.als('optik', () => { const R = requisiten(ctx, K.S); for (const s of [-1, 1]) { R.sandsaecke(s * (HL + 0.1), s * (W / 2 + 1.2), 0.1, 1.8, 3); R.fass(s * (HL + 0.5), -s * (W / 2 + 1.0)); } for (const z of [-W / 2 + 0.02, W / 2 - 0.02]) R.kabel([-HL + 0.6, 1.0, z], [HL - 0.6, 1.0, z], -0.42, 0.014); });
   K.finish(g);
   g.userData = {
     name: 'Holzbrücke', footprint: 0, span: L,
-    update: (t) => flames.forEach((f, i) => f.scale.set(1, 1 + Math.sin(t * 12 + i * 3) * 0.15 + Math.sin(t * 6.1) * 0.08, 1)),
+    update: (t) => (feuerZeit.value = t, flames.forEach((f, i) => f.scale.set(1, 1 + Math.sin(t * 12 + i * 3) * 0.15 + Math.sin(t * 6.1) * 0.08, 1))),
   };
   return g;
 }
 
 // ---------------------------------------------------------------------------
-export function buildGate({ THREE, toon, palette, mesh, rng }) {
+export function buildGate(ctx) {
+  const { THREE, toon, palette, rng } = ctx;
   const g = new THREE.Group();
-  const K = makeKit(THREE, toon, mesh);
+  const K = makeKit(ctx);
   const P = palette;
 
   // Palisadenpfahl mit Spitze
@@ -456,13 +443,13 @@ export function buildGate({ THREE, toon, palette, mesh, rng }) {
   K.box(P.woodDark, 2 * gw + 0.9, 0.14, 0.12, [0, 5.5, 0.86]);
   // Schild über dem Tor (eigenes Emblem: Kreis mit Pfeilspitze)
   K.box(P.woodLight, 1.6, 0.8, 0.1, [0, 4.45, 0.33]);
-  K.cyl(P.clothBlue, 0.28, 0.28, 0.06, 12, [0, 4.45, 0.4], [Math.PI / 2, 0, 0]);
+  K.cyl(P.metal, 0.28, 0.28, 0.06, 12, [0, 4.45, 0.4], [Math.PI / 2, 0, 0]);
   K.cone(P.gold, 0.14, 0.3, 3, [0, 4.47, 0.44], [Math.PI / 2, 0, 0, 'ZXY']);
 
   // Torflügel (halb offen nach innen)
   for (const s of [-1, 1]) {
     const leaf = new THREE.Group();
-    const LK = makeKit(THREE, toon, mesh);
+    const LK = makeKit(ctx);
     const lw = gw - 0.05;
     for (let i = 0; i < 6; i++) {
       const x = s * -(i + 0.5) * (lw / 6);
@@ -506,18 +493,24 @@ export function buildGate({ THREE, toon, palette, mesh, rng }) {
   const flames = [];
   for (const s of [-1, 1]) flames.push(addTorch(THREE, K, toon, g, P, s * (gw + 0.45), 2.6, 0.4, s * 0.2, 1));
 
+  K.S.als('optik', () => {
+    const R = requisiten(ctx, K.S);
+    for (const s of [-1, 1]) { R.sperre(s * (TX + 3.2), 2.9, 0.05 * s, 2.2); R.sandsaecke(s * TX, 1.95, 0, 2.6, 4); R.fass(s * (TX + 2.2), -1.2, s > 0 ? ROST : 0x4e5342); R.reifen(s * (TX + 5.6), 0.9, 3); for (let i = 0; i < 3; i++) R.blech(s * (TX + 2.4 + i * 1.02), 1.1 + (i % 2) * 0.1, 0.38, [0.02, 0, (i - 1) * 0.03], 1.04, 2.1, i === 1 ? ROST : BLECH); }
+    R.kiste(TX + 3.4, -1.3, 0.2); R.kiste(TX + 3.4, -1.3, 0.1, 0.36); R.palette(-TX - 3.6, -1.4, 0.1, 3); R.kabel([-TX, 5.6, 0.9], [TX, 5.6, 0.9], 0.3);
+  });
   K.finish(g);
   g.userData = {
     name: 'Palisadentor', footprint: 7,
-    update: (t) => flames.forEach((f, i) => f.scale.set(1, 1 + Math.sin(t * 12 + i * 3) * 0.15 + Math.sin(t * 5.3 + i) * 0.08, 1)),
+    update: (t) => (feuerZeit.value = t, flames.forEach((f, i) => f.scale.set(1, 1 + Math.sin(t * 12 + i * 3) * 0.15 + Math.sin(t * 5.3 + i) * 0.08, 1))),
   };
   return g;
 }
 
 // ---------------------------------------------------------------------------
-export function buildCampfire({ THREE, toon, palette, mesh, rng }) {
+export function buildCampfire(ctx) {
+  const { THREE, toon, palette, rng } = ctx;
   const g = new THREE.Group();
-  const K = makeKit(THREE, toon, mesh);
+  const K = makeKit(ctx);
   const P = palette;
 
   // Asche-/Erdfläche
@@ -541,12 +534,10 @@ export function buildCampfire({ THREE, toon, palette, mesh, rng }) {
 
   // Flammen
   const flames = [];
-  const fl = [[0, 0, 0.42, 1.3, FLAME_OUT], [0.18, 0.1, 0.25, 0.9, FLAME_OUT], [-0.2, -0.05, 0.26, 0.95, FLAME_OUT], [0.02, -0.2, 0.22, 0.8, FLAME_OUT],
-    [0, 0, 0.24, 0.85, FLAME_IN], [0.12, 0.12, 0.12, 0.5, FLAME_IN], [-0.1, -0.1, 0.12, 0.55, FLAME_IN]];
-  for (const [x, z, r, h, c] of fl) {
-    const geo = new THREE.ConeGeometry(r, h, 6); geo.translate(0, h / 2, 0);
-    const f = new THREE.Mesh(geo, flameMat(toon, c));
-    f.position.set(x, 0.14, z); f.rotation.y = rng() * 3;
+  const fl = [[0, 0, 0.36, 1.05], [0.2, 0.1, 0.22, 0.65], [-0.2, -0.08, 0.22, 0.7], 0, 0, 0, 0]; // sieben Zufallszahlen wie früher ziehen
+  for (const q of fl) {
+    const dreh = rng() * 3; if (!q) continue; const [x, z, r, h] = q, f = flamme(r, h, 0, new THREE.ConeGeometry(r, h, 6).translate(0, h / 2, 0));
+    f.position.set(x, 0.14, z); f.rotation.y = dreh;
     f.userData.base = h; g.add(f); flames.push(f);
   }
 
@@ -572,7 +563,7 @@ export function buildCampfire({ THREE, toon, palette, mesh, rng }) {
   // Zelt (A-Form)
   const tx = 0.8, tz = -4.0, tw = 1.5, th = 1.7, tl = 2.6, try_ = 0.25;
   const tent = new THREE.Group(); tent.position.set(tx, 0, tz); tent.rotation.y = try_;
-  const TK = makeKit(THREE, toon, mesh);
+  const TK = makeKit(ctx); TK.S.tausch.set(P.plaster, LEINEN); TK.S.tausch.set(P.sand, TARN); // Armeezelt
   const sl = Math.hypot(tw, th);
   const ang = Math.atan2(tw, th);
   for (const s of [-1, 1]) {
@@ -620,10 +611,12 @@ export function buildCampfire({ THREE, toon, palette, mesh, rng }) {
   K.box(P.cloth, 0.5, 0.6, 0.3, [-1.95, 0.3, 2.9], [0, 0.3, 0.1]);
   K.box(P.woodDark, 0.52, 0.12, 0.32, [-1.95, 0.62, 2.9], [0, 0.3, 0.1]);
 
+  K.S.als('optik', () => { const R = requisiten(ctx, K.S); R.kiste(-2.7, -2.3, 0.4); R.kiste(-2.6, -2.35, 0.7, 0.36); R.kanister(-3.1, -1.6, 0.9); R.sandsaecke(3.7, -0.6, 1.5, 2.2, 3); R.unrat(0, 0.02, 0, 6, 6, 12); R.reifen(-3.4, 0.9, 1); });
   K.finish(g);
   g.userData = {
     name: 'Lagerplatz', footprint: 5,
     update: (t) => {
+      feuerZeit.value = t;
       flames.forEach((f, i) => {
         const s = 1 + Math.sin(t * 11 + i * 1.7) * 0.18 + Math.sin(t * 17.3 + i * 0.9) * 0.1;
         const w = 1 + Math.sin(t * 9 + i) * 0.08;

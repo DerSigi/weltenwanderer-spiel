@@ -1,4 +1,4 @@
-import { Box3, Vector3 } from 'three';
+import { Vector3 } from 'three';
 
 export const BASE_FOV = 72;
 const halfAngle = Math.tan(BASE_FOV * Math.PI / 360);
@@ -41,26 +41,51 @@ export class AimView {
   }
 }
 
-// Der Nullpunkt des Modells liegt am Griff. Die Mündung verrät weder
-// die Höhe der Optik noch die Länge des Schafts hinter dem Griff.
-export function weaponOffsets(model, zoom) {
-  const { max } = new Box3().setFromObject(model, true);
-  const reach = Math.max(.36, max.z + .16);
-  // Mindestens 3,5 % Bildhöhe zwischen Fadenkreuz und höchstem sichtbaren
-  // Punkt. Bei langem Lauf liegt das Korn deutlich weiter weg als die Kimme.
-  const slope = .07 * halfAngle / zoom;
-  let clearance = max.y;
-  const point = new Vector3();
-  model.traverse(part => {
-    if (!part.isMesh) return;
-    const vertices = part.geometry.attributes.position;
-    for (let i = 0; i < vertices.count; i++) {
-      point.fromBufferAttribute(vertices, i).applyMatrix4(part.matrixWorld);
-      clearance = Math.max(clearance, point.y + (reach - point.z) * slope);
+// ---------- Haltung der Ego-Waffe ----------
+// Beim Zielen liegt das Auge genau auf der Visierlinie: userData.sight (Punkt am hinteren Visier bzw. an der Optik)
+// sitzt mittig vor der Kamera, im Augenabstand der Waffe.
+export const HUEFTE = { lang: new Vector3(.16, -.17, -.33), kurz: new Vector3(.13, -.155, -.40) };
+const NAH = .05; // vordere Schnittebene der Kamera
+const p = new Vector3();
+/** Alle Dreiecksecken des Modells im Raum der Waffe: cb(Koordinaten, Mesh). */
+function dreiecke(model, cb) {
+  model.updateMatrixWorld(true);
+  const inv = model.matrixWorld.clone().invert(), t = [new Vector3(), new Vector3(), new Vector3()];
+  model.traverse(o => {
+    if (!o.isMesh) return;
+    const m = inv.clone().multiply(o.matrixWorld), q = o.geometry.attributes.position, ix = o.geometry.index, n = ix ? ix.count : q.count;
+    for (let i = 0; i + 2 < n; i += 3) { for (let k = 0; k < 3; k++) t[k].fromBufferAttribute(q, ix ? ix.getX(i + k) : i + k).applyMatrix4(m); cb(t, o); }
+  });
+}
+/** Visierpunkt des Modells. Ohne Angabe: knapp über dem höchsten Punkt, damit nichts die Mitte verdeckt. */
+export function visierpunkt(model) {
+  const s = model.userData.sight; if (s) return new Vector3().fromArray(s);
+  let y = -Infinity; dreiecke(model, t => { for (const v of t) y = Math.max(y, v.y); });
+  return new Vector3(0, y + .003, .02);
+}
+/** true, wenn die vordere Schnittebene die Waffe im sichtbaren Bild aufschneiden würde. */
+export function angeschnitten(model, ort, zoom, breite = 21 / 9) {
+  const h = NAH * halfAngle / zoom * 1.02, b = h * breite; let ja = false;
+  dreiecke(model, t => {
+    if (ja) return;
+    for (let i = 0; i < 3; i++) {
+      const a = t[i], c = t[(i + 1) % 3], za = a.z + ort.z + NAH, zc = c.z + ort.z + NAH;
+      if (za > 0 === zc > 0) continue;
+      p.lerpVectors(a, c, za / (za - zc)).add(ort); if (Math.abs(p.y) < h && Math.abs(p.x) < b) ja = true;
     }
   });
-  return {
-    hip: new Vector3(.24, -Math.max(.25, clearance), -Math.max(.50, reach)),
-    aim: new Vector3(0, -clearance, -reach),
-  };
+  return ja;
+}
+/** Abstand Auge – Visierpunkt in Metern: Pistolen am ausgestreckten Arm, Optiken nah, offene Visierung dazwischen. */
+export function augenabstand(model, zoom = 1) {
+  const u = model.userData, s = visierpunkt(model);
+  let d = u.auge ?? (u.hand2 === 'pistole' ? .40 : u.optik === 'fernrohr' ? .1 : u.optik ? .21 : .25);
+  for (let i = 0; i < 30 && angeschnitten(model, p2.set(-s.x, -s.y, -d - s.z), zoom); i++) d += .01;
+  return d;
+}
+const p2 = new Vector3();
+/** hip = Griffpunkt in Hüfthaltung, aim = Griffpunkt beim Zielen, sight und auge siehe oben. */
+export function weaponOffsets(model, zoom) {
+  const sight = visierpunkt(model), auge = augenabstand(model, zoom);
+  return { hip: (model.userData.hand2 === 'pistole' ? HUEFTE.kurz : HUEFTE.lang).clone(), aim: new Vector3(-sight.x, -sight.y, -auge - sight.z), sight, auge };
 }

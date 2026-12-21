@@ -4,7 +4,8 @@ Dieses Projekt wird von **mehreren KI-Assistenten parallel** bearbeitet (Claude 
 Diese Datei ist die gemeinsame Arbeitsgrundlage. **Vor jeder Arbeit lesen: `AGENTS.md` und `HANDOFF.md`.**
 
 ## Das Spiel
-Originelles Battle Royale mit realistischer Grafik (three.js, PBR-Materialien, physikalischer Himmel), läuft als EINE HTML-Datei im Browser, Mehrspieler im LAN.
+Originelles Battle Royale in der Anmutung moderner Militär-Shooter und Bodycam-Aufnahmen: realistisches Licht, nasse und spiegelnde Flächen, realistische Waffen. **Nur Ich-Perspektive** (keine Schulterkamera, keine Taste V). Läuft als EINE HTML-Datei im Browser (three.js), Mehrspieler im LAN.
+Skins dürfen lustig sein, aber mit echten Materialien (Stoff, Leder, Metall) statt Comic-Look. Kein Cel-Shading, keine Umrisslinien, keine Volltonflächen.
 Sprache im Spiel, in Kommentaren und Doku: **Deutsch**. Lizenz MIT.
 **Eigenes Design:** keine Figuren, Orte, Namen, Logos oder Assets aus existierenden Spielen nachbauen.
 
@@ -24,28 +25,39 @@ node dist/weltenwanderer-server.cjs 8080   # Server, dann http://localhost:8080 
 - Fertige Kopien liegen zusätzlich im Hauptordner: `Weltenwanderer.html`, `weltenwanderer-server.cjs`.
   Nach jedem Build aktualisieren: `cp dist/index.html Weltenwanderer.html && cp dist/weltenwanderer-server.cjs .`
 - Einzelmodell prüfen: `node tools/check.mjs <datei>` · Vorschau-PNG: `node tools/preview.mjs <datei> [export]`
-- Screenshot ohne Fenster (Linux, Chrome nötig): `tools/shot.sh "x,z,yaw,pitch,höhe" out.jpg "demo=tp"`
-  Test-Parameter in der URL: `?shot=…&demo=tp|fp|bus|glide&killdummy=1|selfdie=1&kt=Sekunden`
-- Konsolenfehler suchen: `tools/errs.sh "shot=40,402,0,-0.2,1.7&demo=tp"`
+- Screenshot ohne Fenster (Linux, Chrome nötig): `tools/shot.sh "x,z,yaw,pitch,höhe" out.jpg "demo=fp&w=grenzer&grafik=hoch"`
+  Test-Parameter in der URL: `?shot=…&demo=fp|bus|fall|glide&w=<waffe>&ads=1&karte=<id>&grafik=niedrig|mittel|hoch|ultra&killdummy=1|selfdie=1&kt=Sekunden`, Lobby: `?lobby=1|spind|fortschritt`
+- Ganzer Durchlauf mit echten Tasten (Lobby, Übungsplatz, Runde, Tod, Zuschauen, Lobby): `node tools/test-durchlauf.mjs [Bildordner] [platz|runde]`, braucht Playwright. `?test=1` stellt dafür `window.__ww` bereit
+- Konsolenfehler suchen: `tools/errs.sh "shot=40,402,0,-0.2,1.7&demo=fp"`
 
 ## Aufbau
 | Ordner/Datei | Inhalt |
 |---|---|
 | `src/main.js` | Spielschleife, Bewegung, Schießen, HUD, Netzwerk-Client, Tod/Blut-Anzeige |
+| `src/render/` | **Grafik.** `grafik.js`: einziger Zeichenweg des Spiels (`grafik.render(dt)`), Qualitätsstufen `STUFEN`, Sonne mit zwei Schattenkaskaden, Umgebungskarte. `texturen.js` + `texturDateien.js`: Texturstapel. `spiegelung.js`: Bildschirm-Spiegelungen (SSR). `himmel.js`: Himmel und Sonnenstand |
+| `texturen/` | Kachelbare PBR-Bilder (`_c` Farbe, `_n` Normale + Rauheit), erzeugt von `tools/texturen.py`, werden in die HTML-Datei eingebettet |
 | `src/net/gamelogic.js` | **Server-Logik** (läuft im Node-Server UND im Browser für Solo): Match, Zone, Truhen-Beute, Treffer, Blutung |
 | `src/net/bots.js` | Bot-Absprung, Navigation und Gegnerverhalten |
 | `src/net/spielnetz.js`, `Spielrunde/` | Tailscale-Spielnetz mit lokalem Browser-Host und eigenem tsnet-Gerät. Build und Integrationstest in `Spielrunde/README.md`. |
 | `src/net/server.js` | HTTP + WebSocket (`/ws`), Port aus argv |
-| `src/game/` | `weapons.js` (Waffen, Seltenheit, Munition), `gear.js` + `gearClient.js` (Ausrüstung/Spezialitems, Synergien `SYNERGIES`), `reloadAnim.js` (Nachlade-Animationen), `compass.js` (Kompass), `collision.js` (three-mesh-bvh), `sound.js` (WebAudio, 3D-Panner, Lautstärke-Gruppen), `soundViz.js` (Geräusch-Anzeige, F2), `blood.js`; Ton-Einstellungen `src/ui/audioSettings.js` (F3) |
+| `src/game/` | `weapons.js` (Waffen, Seltenheit, Munition), `gear.js` + `gearClient.js` (Ausrüstung/Spezialitems, Synergien `SYNERGIES`), `reloadAnim.js` (Nachlade-Animationen), `compass.js` (Kompass), `egoWaffe.js` + `haende.js` (Waffe und Hände in der Ich-Ansicht), `effekte.js` (Mündungsfeuer, Hülsen, Einschläge, Leuchtspuren), `bewegung.js` (Ducken und Sprinten mit Anlauf), `sichtfeld.js` (Bildwinkel nach Tempo), `map.js` (große Karte, Markierungen), `collision.js` (three-mesh-bvh), `sound.js` (WebAudio, 3D-Panner, Lautstärke-Gruppen), `soundViz.js` (Geräusch-Anzeige, F2), `blood.js`; Einstellungen in `src/ui/`: `audioSettings.js` (Ton, F3), `grafikSettings.js` (Grafik, F4) |
+| `src/ui/buehne.js` | 3D-Bühne der Lobby (Hangar, nasser Boden, eigenes Licht), benutzt den Renderer des Spiels. `frei()` gibt beim Schließen der Lobby den Grafikspeicher zurück |
 | `src/ui/lobby.js`, `src/game/fortschritt.js`, `src/game/kosmetik.js`, `src/characters/skins/`, `src/characters/emotes.js`, `src/vehicles/gliders.js` | Lobby mit Mitspielern und Spind (Outfits, Gleiter, Emotes; Freischaltungen in `kosmetik.js`; Emotes = Pose `emote:<id>`, Taste N, auch in der Lobby; Tailscale-Freunde in der Lobby über `setupSpielnetz(…, onFriends)` → `lobby.setFriends`), EP/Stufe/Freischaltungen (je Benutzername, siehe Profile unten), Skins: `index.js` listet alle Skins mit Freischaltbedingung, je Skin `look` (Farben für `buildPlayer`) + `dress()` (Zusatzteile an Gelenken). Neue Skin-IDs auch in `src/net/skinIds.js` eintragen. |
-| `src/world/` | Gelände (`terrain.js`, mit Kartenkatalog `MAPS` und `setMap(id)`), Weltaufbau/Platzierung (`world.js`, `buildWorld(target,{map})` → `dispose()`), Materialien/Palette |
+| `src/world/` | Gelände (`terrain.js`, mit Kartenkatalog `MAPS` und `setMap(id)`), Weltaufbau/Platzierung (`world.js`, `buildWorld(target,{map})` → `dispose()`), Materialien/Palette (`materials.js`), Oberflächen-Shader (`detail.js`), `gras.js`, `wasser.js` |
 | `src/world/extra-maps/` | Zusatzkarten Frostfjord (`fjord`), Rotfels (`mesa`), Mangrovendelta (`delta`): Höhenfunktion, Orte, Wege, Farben; `makeWorld(id)` ergänzt die Dämme. Neue Karte: Modul anlegen und in `index.mjs` eintragen, optional Pflanzenmengen in `VEGETATION` (`world.js`). Test: `node test.mjs` im Ordner |
 | `src/game/field/` | Regelmodule Schild/Versorgung (`vitals.mjs`, vom Server genutzt), Kistenbeute (`loot.mjs`), Bot-Fähigkeiten Barriere/Fokus (`tactics.mjs`, von `bots.js` genutzt), 2D-Testarena (`node src/game/field/build.mjs Inselkampf.html`). Tests: `node --test src/game/field/*.test.mjs`, Server: `node tools/test-schild.mjs` |
 | `src/buildings/`, `src/nature/`, `src/weapons/`, `src/characters/`, `src/vehicles/`, `src/items/` | Modelle als JS-Funktionen |
-| `fonts/` | Lobby-Schrift „Lilita One“ (SIL OFL), wird von `build.mjs` in die HTML-Datei eingebettet (`/*FONT*/` im Template) |
 | `desktop/`, `.github/workflows/desktop.yml` | Desktop-App (Electron) mit Auto-Update, siehe `DESKTOP-APP.md` |
 | `index.template.html` | HUD/CSS, `/*BUNDLE*/` wird beim Build ersetzt |
 | `CONTRACT.md`, `WEAPONS_CONTRACT.md` | Pflichtregeln für neue Modelle |
+
+## Grafik: so ist sie gebaut
+- **Ablauf je Bild** (`grafik.render`): Szene in ein HDR-Ziel mit MSAA → Nebel → Umgebungsverdeckung → Bloom → Bewegungsunschärfe → automatische Belichtung → Filmkurve, Farbstimmung, Kamerarauschen. Nichts anderes zeichnet auf den Bildschirm. Ausnahme ist die Lobby-Bühne, solange die Lobby offen ist.
+- **Stufen** `niedrig`, `mittel`, `hoch`, `ultra` in `STUFEN` (Auflösung, Kantenglättung, Schatten, Spiegelungen, Gras …). `auto` beginnt bei „hoch“ und geht herunter, wenn die Bildrate dauerhaft unter 45 liegt. Auswahl im Spiel mit **F4**, gespeichert in `localStorage` `ww-grafik`, Test mit `&grafik=<stufe>`. Neue Effekte müssen sich je Stufe abschalten lassen (`grafik.onStufe(fn)`).
+- **Materialien** nur über `toon(farbe, opts)` (Name historisch, liefert PBR). Optionen stehen in `CONTRACT.md`.
+- **Texturen** sind eigene, mit `python3 tools/texturen.py [name …]` gerechnete Bilder. Keine fremden Fotos oder Texturpakete. Neue Oberfläche: Funktion in `texturen.py`, dann `texturen.js` und `texturDateien.js` ergänzen. Nur `main.js` darf (über `texturDateien.js`) `.webp` importieren, sonst bricht der Node-Server.
+- **Leistung:** Geometrien je Material zusammenführen, keine weiteren Echtzeitlichter in der Welt, im Bildtakt nichts allokieren. Weggeworfene Figuren und Modelle mit `geometry.dispose()` freigeben.
+- **HUD:** dunkle, halbtransparente Flächen, feine Linien, schmale Schrift `var(--tech)`, Bernstein `var(--bern)` als einziger Akzent. Farben und Größen aus den Variablen `--hud-*` in `index.template.html`, keine Emojis, keine runden Knöpfe.
 
 ## Netzwerk-Protokoll (JSON über WebSocket)
 Client → Server: `hello {name, skin, glider, profil}, look {skin, glider}, profil {profil}, state, shot, hit, pickup, drop, open, spawnLoot, team, settings, start, returnLobby, heal, special, chat, ping, unping, revive, reviveStop`

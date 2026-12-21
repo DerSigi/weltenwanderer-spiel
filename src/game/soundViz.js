@@ -5,19 +5,19 @@
 import * as THREE from 'three';
 
 const KINDS = {
-  shot:   { color: '#ff5a3c', life: 1.6, label: 'Schuss' },
-  energy: { color: '#c86bff', life: 1.6, label: 'Energieschuss' },
-  step:   { color: '#e9eef2', life: 0.9, label: 'Schritte' },
-  chest:  { color: '#f5c542', life: 2.2, label: 'Truhe' },
-  reload: { color: '#5ab8ff', life: 1.4, label: 'Nachladen' },
-  boom:   { color: '#ff8a1f', life: 2.4, label: 'Explosion' },
-  gadget: { color: '#8ef0c0', life: 1.8, label: 'Gadget' },
+  shot:   { color: '#e8715a', life: 1.6, label: 'Schuss' },
+  energy: { color: '#b996e8', life: 1.6, label: 'Energieschuss' },
+  step:   { color: '#dfe4e6', life: 0.9, label: 'Schritte' },
+  chest:  { color: '#f3c064', life: 2.2, label: 'Truhe' },
+  reload: { color: '#8fb7d1', life: 1.4, label: 'Nachladen' },
+  boom:   { color: '#e0913f', life: 2.4, label: 'Explosion' },
+  gadget: { color: '#93c3a2', life: 1.8, label: 'Gadget' },
 };
 const CSS = `
 #soundviz{position:fixed;left:50%;top:50%;width:300px;height:300px;margin:-150px 0 0 -150px;pointer-events:none;z-index:4}
 #soundviz canvas{width:100%;height:100%;display:block}
-#soundvizHint{position:fixed;left:50%;top:calc(50% + 160px);transform:translateX(-50%);pointer-events:none;font:600 12px system-ui,sans-serif;
-  color:#fff;text-shadow:0 1px 2px #000;opacity:0;transition:opacity .3s}
+#soundvizHint{position:fixed;left:50%;top:calc(50% + 160px);transform:translateX(-50%);pointer-events:none;font:500 var(--hud-fs-3) var(--tech);letter-spacing:.06em;
+  color:var(--hud-text);text-shadow:var(--hud-shadow);opacity:0;transition:opacity .3s}
 #soundvizHint.show{opacity:1}`;
 
 const wrap = (a) => ((a + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
@@ -81,7 +81,7 @@ export function createSoundViz({ hud, camera, getPos }) {
     camera.getWorldDirection(dir);
     const heading = Math.atan2(dir.x, -dir.z), pos = getPos(), cx = w / 2, cy = h / 2, R = Math.min(w, h) / 2 - 22;
     // feiner Grundring, damit man die Anzeige als Kreis lesen kann
-    ctx.globalAlpha = 0.25; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
+    ctx.globalAlpha = 0.14; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
     // leise zuerst, laute obendrauf
     const list = [...events.values()].sort((a, b) => a.loud - b.loud);
     for (const e of list) {
@@ -90,10 +90,10 @@ export function createSoundViz({ hud, camera, getPos }) {
       const fade = Math.min(1, (k.life - e.t) / (k.life * 0.45)), alpha = Math.max(0, fade) * (0.35 + 0.65 * e.loud);
       const a = rel - Math.PI / 2, spread = 0.13 + 0.22 * e.loud, ux = Math.cos(a), uy = Math.sin(a);
       ctx.globalAlpha = alpha; ctx.strokeStyle = k.color; ctx.fillStyle = k.color; ctx.shadowColor = '#000'; ctx.shadowBlur = 4;
-      ctx.lineCap = 'round'; ctx.lineWidth = 3 + 5 * e.loud + e.pulse * 3;
+      ctx.lineCap = 'butt'; ctx.lineWidth = 1.5 + 3 * e.loud + e.pulse * 2;
       ctx.beginPath(); ctx.arc(cx, cy, R, a - spread, a + spread); ctx.stroke();
       // Symbol knapp außerhalb des Bogens
-      ctx.save(); ctx.translate(cx + ux * (R + 14), cy + uy * (R + 14)); ctx.scale(1.3, 1.3); glyph(ctx, e.kind); ctx.restore();
+      ctx.save(); ctx.translate(cx + ux * (R + 14), cy + uy * (R + 14)); ctx.scale(0.95, 0.95); glyph(ctx, e.kind); ctx.restore();
       // Höhe: Pfeil innen, wenn deutlich darüber/darunter
       const dy = e.y - pos.y;
       if (Math.abs(dy) > 3.5 && Math.abs(dy) > flat * 0.35) {

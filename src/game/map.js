@@ -4,20 +4,20 @@ import { heightAt, roadDist, WORLD_SIZE, WATER_LEVEL, extraMapColor } from '../w
 
 const CSS = `
 #minimap{pointer-events:auto;cursor:pointer}
-#bigmap{display:none;position:fixed;inset:0;z-index:6;background:#06121bf2;pointer-events:auto;
-  flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#fff;text-shadow:0 1px 3px #000c}
+#bigmap{display:none;position:fixed;inset:0;z-index:6;background:#090c0ff2;font-family:var(--tech);pointer-events:auto;
+  flex-direction:column;align-items:center;justify-content:center;gap:8px;color:var(--hud-text)}
 #bigmap.open{display:flex}
-#bigmap canvas{cursor:crosshair;border-radius:10px;border:3px solid #f4ecd8;box-shadow:0 6px 30px #000a}
-#bigmap header{font:700 18px system-ui;letter-spacing:.04em}
-#bigmap footer{font:13px system-ui;opacity:.92;display:flex;gap:16px;flex-wrap:wrap;justify-content:center;max-width:90vw}
-#bigmap kbd,#pings kbd{color:#fff;background:#fff2;border:1px solid #fff5;border-radius:4px;padding:0 5px;font:inherit}
-#bigmap .lg i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+#bigmap canvas{cursor:crosshair;border:1px solid #ffffff4d}
+#bigmap header{font-size:18px;font-weight:600;letter-spacing:.14em;text-transform:uppercase}
+#bigmap footer{font-size:14px;color:var(--hud-text-dim);display:flex;gap:16px;flex-wrap:wrap;justify-content:center;max-width:90vw}
+#bigmap .lg i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
 #pings{position:fixed;inset:0;pointer-events:none}
 #pings .pg{position:absolute;left:0;top:0;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;
-  font:700 12px system-ui;white-space:nowrap;text-shadow:0 1px 3px #000,0 0 2px #000}
-#pings .pg b{display:block;width:14px;height:14px;transform:rotate(45deg);border:2px solid #fff;background:var(--c);box-shadow:0 0 6px #000a;margin-top:3px}
+  font-size:13px;font-weight:600;letter-spacing:.03em;white-space:nowrap;text-shadow:var(--hud-outline)}
+#pings .pg b{display:block;width:9px;height:9px;transform:rotate(45deg);border:1px solid #fff;background:var(--c);box-shadow:0 0 3px #000a;margin-top:4px}
 #pings .pg.edge{opacity:.8}
 `;
+const FONT = '"Avenir Next Condensed","Roboto Condensed",Bahnschrift,"Arial Narrow","Helvetica Neue",system-ui,sans-serif'; // wie --tech im Template
 
 const css = (c) => '#' + ((c >>> 0) & 0xffffff).toString(16).padStart(6, '0');
 
@@ -40,8 +40,8 @@ export function createTeamMap(o) {
   const wrap = document.createElement('div'); wrap.id = 'bigmap';
   wrap.innerHTML = `<header>Inselkarte</header><canvas></canvas><footer>
     <span class="lg"><i style="background:#e8483b"></i>Du</span><span class="lg"><i style="background:#4aa8ff"></i>Team</span>
-    <span class="lg"><i style="background:#b07cff"></i>Zone</span><span class="lg"><i style="border:2px solid #fff;width:7px;height:7px"></i>Nächste Zone</span>
-    <span class="lg"><i style="background:#f2c14e"></i>Luftschiff</span>
+    <span class="lg"><i style="background:#b996e8"></i>Zone</span><span class="lg"><i style="border:2px solid #fff;width:7px;height:7px"></i>Nächste Zone</span>
+    <span class="lg"><i style="background:#e2a33b"></i>Luftschiff</span>
     <span><kbd>Linksklick</kbd> markieren · <kbd>Rechtsklick</kbd> Markierung löschen · <kbd>M</kbd>/<kbd>Esc</kbd> schließen</span></footer>`;
   document.body.appendChild(wrap);
   const cv = wrap.querySelector('canvas'), cx = cv.getContext('2d');
@@ -79,17 +79,18 @@ export function createTeamMap(o) {
     if (!open) return;
     resize();
     const W = cv.width, k = W / WORLD_SIZE, u = W / 800, v = o.view();
-    cx.drawImage(terrainImage(), 0, 0, W, W);
+    cx.drawImage(terrainImage(), 0, 0, W, W); // danach entsättigen und abdunkeln, damit Beschriftung und Zonen tragen
+    cx.globalCompositeOperation = 'saturation'; cx.fillStyle = 'rgba(128,128,128,.55)'; cx.fillRect(0, 0, W, W); cx.globalCompositeOperation = 'source-over'; cx.fillStyle = 'rgba(10,13,16,.24)'; cx.fillRect(0, 0, W, W);
     // Raster 200 m mit Beschriftung A–H / 1–8
-    cx.strokeStyle = '#ffffff22'; cx.lineWidth = 1; cx.font = `${11 * u}px system-ui`; cx.fillStyle = '#ffffffaa'; cx.textAlign = 'left'; cx.textBaseline = 'top';
+    cx.strokeStyle = '#ffffff22'; cx.lineWidth = 1; cx.font = `${11 * u}px ${FONT}`; cx.fillStyle = '#ffffffaa'; cx.textAlign = 'left'; cx.textBaseline = 'top';
     for (let i = 0; i < 8; i++) {
       const p = i * W / 8; cx.beginPath(); cx.moveTo(p, 0); cx.lineTo(p, W); cx.moveTo(0, p); cx.lineTo(W, p); cx.stroke();
       cx.fillText('ABCDEFGH'[i], p + 4 * u, 4 * u); if (i) cx.fillText(String(i + 1), 4 * u, p + 4 * u);
     }
     // Zone: außen abdunkeln, aktuelle Grenze lila, nächste weiß
     if (v.zone) {
-      cx.save(); cx.fillStyle = '#5a2cb055'; cx.beginPath(); cx.rect(0, 0, W, W); cx.moveTo(toMap(v.zone.x) + v.zone.r * k, toMap(v.zone.z)); cx.arc(toMap(v.zone.x), toMap(v.zone.z), v.zone.r * k, 0, Math.PI * 2, true); cx.fill('evenodd'); cx.restore();
-      cx.strokeStyle = '#b07cff'; cx.lineWidth = 3 * u; cx.beginPath(); cx.arc(toMap(v.zone.x), toMap(v.zone.z), v.zone.r * k, 0, 7); cx.stroke();
+      cx.save(); cx.fillStyle = '#4a2c7455'; cx.beginPath(); cx.rect(0, 0, W, W); cx.moveTo(toMap(v.zone.x) + v.zone.r * k, toMap(v.zone.z)); cx.arc(toMap(v.zone.x), toMap(v.zone.z), v.zone.r * k, 0, Math.PI * 2, true); cx.fill('evenodd'); cx.restore();
+      cx.strokeStyle = '#b996e8'; cx.lineWidth = 3 * u; cx.beginPath(); cx.arc(toMap(v.zone.x), toMap(v.zone.z), v.zone.r * k, 0, 7); cx.stroke();
     }
     if (v.next) {
       cx.strokeStyle = '#fff'; cx.lineWidth = 2 * u; cx.setLineDash([8 * u, 5 * u]);
@@ -98,9 +99,9 @@ export function createTeamMap(o) {
     // Flugroute des Luftschiffs mit Richtungspfeil
     if (v.bus) {
       const [ax, az] = v.bus.from.map(toMap), [bx, bz] = v.bus.to.map(toMap), ang = Math.atan2(bz - az, bx - ax);
-      cx.strokeStyle = '#f2c14ecc'; cx.lineWidth = 2.5 * u; cx.setLineDash([10 * u, 7 * u]);
+      cx.strokeStyle = '#e2a33bcc'; cx.lineWidth = 2.5 * u; cx.setLineDash([10 * u, 7 * u]);
       cx.beginPath(); cx.moveTo(ax, az); cx.lineTo(bx, bz); cx.stroke(); cx.setLineDash([]);
-      cx.fillStyle = '#f2c14e';
+      cx.fillStyle = '#e2a33b';
       for (const f of [0.3, 0.55, 0.8]) {
         cx.save(); cx.translate(ax + (bx - ax) * f, az + (bz - az) * f); cx.rotate(ang);
         cx.beginPath(); cx.moveTo(9 * u, 0); cx.lineTo(-5 * u, -6 * u); cx.lineTo(-5 * u, 6 * u); cx.fill(); cx.restore();
@@ -108,7 +109,7 @@ export function createTeamMap(o) {
       if (v.bus.x != null) { cx.strokeStyle = '#000'; cx.lineWidth = 2 * u; cx.beginPath(); cx.arc(toMap(v.bus.x), toMap(v.bus.z), 9 * u, 0, 7); cx.fill(); cx.stroke(); }
     }
     // Orte
-    cx.textAlign = 'center'; cx.textBaseline = 'bottom'; cx.font = `600 ${13 * u}px system-ui`; cx.lineJoin = 'round';
+    cx.textAlign = 'center'; cx.textBaseline = 'bottom'; cx.font = `600 ${13 * u}px ${FONT}`; cx.lineJoin = 'round';
     for (const p of o.pois()) {
       const x = toMap(p.x), z = toMap(p.z);
       cx.fillStyle = '#fff'; cx.strokeStyle = '#222'; cx.lineWidth = 1.5 * u; cx.beginPath(); cx.arc(x, z, 4 * u, 0, 7); cx.fill(); cx.stroke();
@@ -119,12 +120,12 @@ export function createTeamMap(o) {
       const x = toMap(p.x), z = toMap(p.z), w = o.who(id), c = w ? css(w.color) : '#fff';
       cx.save(); cx.translate(x, z); cx.fillStyle = c; cx.strokeStyle = '#fff'; cx.lineWidth = 2 * u;
       cx.beginPath(); cx.moveTo(0, 0); cx.lineTo(-7 * u, -11 * u); cx.arc(0, -14 * u, 8 * u, Math.PI * 0.8, Math.PI * 0.2); cx.closePath(); cx.fill(); cx.stroke();
-      cx.font = `700 ${12.5 * u}px system-ui`; cx.textBaseline = 'middle'; cx.textAlign = 'left'; cx.lineWidth = 3 * u; cx.strokeStyle = '#000b';
+      cx.font = `700 ${12.5 * u}px ${FONT}`; cx.textBaseline = 'middle'; cx.textAlign = 'left'; cx.lineWidth = 3 * u; cx.strokeStyle = '#000b';
       const label = `${w ? w.name : '?'} · ${Math.round(Math.hypot(p.x - v.me.x, p.z - v.me.z))} m`;
       cx.strokeText(label, 11 * u, -14 * u); cx.fillStyle = '#fff'; cx.fillText(label, 11 * u, -14 * u); cx.restore();
     }
     // Teammitglieder und eigene Position mit Blickrichtung
-    cx.textAlign = 'center'; cx.textBaseline = 'top'; cx.font = `700 ${11 * u}px system-ui`;
+    cx.textAlign = 'center'; cx.textBaseline = 'top'; cx.font = `700 ${11 * u}px ${FONT}`;
     for (const m of v.mates) {
       const x = toMap(m.x), z = toMap(m.z);
       cx.fillStyle = m.css; cx.strokeStyle = '#000'; cx.lineWidth = 2 * u; cx.beginPath(); cx.arc(x, z, 6 * u, 0, 7); cx.fill(); cx.stroke();

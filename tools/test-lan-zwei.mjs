@@ -94,14 +94,18 @@ const echo = A.since(i0, 'state').some(m => m.id === wa.id);
 check('5 Positionsupdates', 'jeder sieht die Position des anderen, keine Eigenspiegelung', `B sieht A bei ${sAB?.s.p}, A sieht B bei ${sBA?.s.p}, Echo=${echo}`, sAB && sBA && JSON.stringify(sAB.s.p) === JSON.stringify(stateA.p) && JSON.stringify(sBA.s.p) === JSON.stringify(stateB.p) && !echo);
 
 // Truhe öffnen und Beute
-i0 = A.mark(); j0 = B.mark();
-A.send({ t: 'open', cid: 'test-truhe-1', kind: 'chest', x: LX, z: LZ - 2, y: 30 });
-const oA = await A.wait(m => m.t === 'opened', 3000, i0), oB = await B.wait(m => m.t === 'opened', 3000, j0);
-const lA = await A.wait(m => m.t === 'items', 3000, i0), lB = await B.wait(m => m.t === 'items', 3000, j0);
-const weapon = lA?.items.find(it => it.k === 'w');
-check('6 Truhe öffnen', 'beide erhalten opened und dieselbe Beute (Waffe + Munition)', `opened A/B=${!!oA}/${!!oB}, Beute ${lA?.items.map(it => it.w || it.a || it.m).join(', ')}, gleich=${lA && lB && strip(lA) === strip(lB)}`, oA && oB && weapon && strip(lA) === strip(lB));
+// In 40 % der Truhen liegt ein Gadget statt einer Waffe: so lange weitere Truhen öffnen, bis eine Waffe dabei ist
+let truhe, oA, oB, lA, lB, weapon;
+for (let n = 1; n <= 12 && !weapon; n++) {
+  truhe = 'test-truhe-' + n; i0 = A.mark(); j0 = B.mark();
+  A.send({ t: 'open', cid: truhe, kind: 'chest', x: LX, z: LZ - 2, y: 30 });
+  oA = await A.wait(m => m.t === 'opened', 3000, i0); oB = await B.wait(m => m.t === 'opened', 3000, j0);
+  lA = await A.wait(m => m.t === 'items', 3000, i0); lB = await B.wait(m => m.t === 'items', 3000, j0);
+  weapon = lA?.items.find(it => it.k === 'w');
+}
+check('6 Truhe öffnen', 'beide erhalten opened und dieselbe Beute (Waffe + Munition)', `opened A/B=${!!oA}/${!!oB}, Beute ${lA?.items.map(it => it.w || it.a || it.m || it.g).join(', ')}, gleich=${lA && lB && strip(lA) === strip(lB)}`, oA && oB && weapon && strip(lA) === strip(lB));
 await sleep(200); const k0 = B.mark(); const k1 = A.mark();
-B.send({ t: 'open', cid: 'test-truhe-1', kind: 'chest', x: LX, z: LZ - 2, y: 30 });
+B.send({ t: 'open', cid: truhe, kind: 'chest', x: LX, z: LZ - 2, y: 30 });
 await sleep(400);
 check('7 Truhe doppelt öffnen', 'zweites Öffnen erzeugt keine neue Beute', `neue items A/B=${A.since(k1, 'items').length}/${B.since(k0, 'items').length}`, !A.since(k1, 'items').length && !B.since(k0, 'items').length);
 i0 = A.mark(); j0 = B.mark();

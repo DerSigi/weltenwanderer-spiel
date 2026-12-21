@@ -1,0 +1,241 @@
+// Ego-Ansicht: Waffe und Hände vor der Kamera. Haltung, Zielen über das Visier, Federn für Rückstoß und Nachziehen,
+// Schritt, Sprint, Landung, Waffenwechsel und Nachladen. Hängt an der Kamera und wird mit der Welt gezeichnet.
+import * as THREE from 'three';
+import { MeshBVH } from 'three-mesh-bvh';
+import { SONNE } from '../render/himmel.js';
+import { weaponModel } from './weapons.js';
+import { weaponOffsets } from './aim.js';
+import { ReloadAnimator, waffenteile } from './reloadAnim.js';
+import { Hand, haltung, mischeHaltung, richtung, greife, zeige, handKapseln, handschuhMaterial, aermelMaterial } from './haende.js';
+
+const { max, min, sin, cos, abs, exp, PI } = Math;
+const klemm = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
+const sanft = (x) => { x = klemm(x); return x * x * (3 - 2 * x); };
+
+// ---------- Material: der eigene Körper soll die Waffe nicht verschatten ----------
+const V = SONNE.clone().multiplyScalar(1.2), SCHUB = `vec4(${V.x.toFixed(4)},${V.y.toFixed(4)},${V.z.toFixed(4)},0.0)`;
+const kopien = new WeakMap();
+/** Kopie eines Materials, deren Schattenabfrage 1,2 m zur Sonne verschoben ist. */
+export function egoMaterial(mat, { okklusion = false } = {}) {
+  if (Array.isArray(mat)) return mat.map(m => egoMaterial(m)); if (!mat.isMeshStandardMaterial && !mat.isMeshPhongMaterial && !mat.isMeshLambertMaterial) return mat;
+  if (kopien.has(mat)) return kopien.get(mat);
+  const m = mat.clone(), schluessel = mat.customProgramCacheKey();
+  m.customProgramCacheKey = () => 'ego' + okklusion + schluessel;
+  m.onBeforeCompile = (sh, r) => {
+    mat.onBeforeCompile.call(m, sh, r);
+    sh.vertexShader = sh.vertexShader.replace('#include <shadowmap_vertex>', `
+      #ifdef USE_SHADOWMAP
+        worldPosition+=${SCHUB};
+      #endif
+      #include <shadowmap_vertex>
+      #ifdef USE_SHADOWMAP
+        worldPosition-=${SCHUB};
+      #endif`);
+    if (okklusion) sh.fragmentShader = sh.fragmentShader.replace('#include <aomap_fragment>', '#include <aomap_fragment>\nfloat okk=smoothstep(.1,.8,vColor.r); reflectedLight.directSpecular*=okk; reflectedLight.indirectSpecular*=okk; reflectedLight.indirectDiffuse*=mix(.4,1.0,okk);');
+  };
+  kopien.set(mat, m); return m;
+}
+
+// ---------- Federn ----------
+class Feder { // gedämpfte Feder, in festen Teilschritten gerechnet (unabhängig von der Bildrate)
+  constructor(haerte, daempfung) { this.k = haerte; this.d = daempfung; this.x = 0; this.v = 0; }
+  schritt(dt, ziel = 0) { const n = Math.ceil(dt * 240) || 1, h = dt / n; for (let i = 0; i < n; i++) { this.v += ((ziel - this.x) * this.k - this.v * this.d) * h; this.x += this.v * h; } return this.x; }
+  null() { this.x = this.v = 0; }
+}
+
+// Rückstoß je Klangart: zurück (m/s), hoch, seitlich, Rollen (rad/s)
+const STOSS = { pistol: [1.0, 4.6, 0.9, 1.6], revolver: [1.5, 7.5, 1.2, 2.4], shotgun: [2.1, 5.2, 1.2, 2.2], smg: [0.75, 1.5, 0.7, 1.2], rifle: [1.05, 1.7, 0.8, 1.4], lmg: [0.95, 1.3, 0.8, 1.3], sniper: [2.3, 5.0, 1.0, 2.0], energy: [0.5, 0.9, 0.4, 0.6] };
+
+// ---------- Griffpunkte aus dem Modell bestimmen ----------
+function netz(teile, inv) { // Dreiecke mehrerer Meshes im Raum der Waffe
+  const pos = [], m = new THREE.Matrix4(), v = new THREE.Vector3();
+  for (const o of teile) { m.multiplyMatrices(inv, o.matrixWorld); const q = o.geometry.attributes.position, ix = o.geometry.index, n = ix ? ix.count : q.count; for (let i = 0; i < n; i++) { v.fromBufferAttribute(q, ix ? ix.getX(i) : i).applyMatrix4(m); pos.push(v.x, v.y, v.z); } }
+  if (!pos.length) return null; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeBoundingBox(); const roh = g.attributes.position.array.slice(); return { roh, bvh: new MeshBVH(g), box: g.boundingBox };
+}
+const F = (...w) => { const a = new Float32Array(20); w.forEach((f, i) => a.set(f, i * 4)); return a; };
+const OFFEN = F([0.02, 0.15, 0.25, 0.15], [0, 0.15, 0.25, 0.15], [-0.02, 0.15, 0.25, 0.15], [-0.06, 0.15, 0.25, 0.15], [0, 0.05, 0.1, 0.1]);
+const ZANGE = F([0.0, 0.55, 0.75, 0.3], [0, 0.62, 0.8, 0.35], [-0.02, 0.75, 0.9, 0.4], [-0.05, 0.85, 1.0, 0.5], [0, 0.45, 0.35, 0.4]);
+const ABZUG = [0.0, 0.42, 0.62, 0.3], GESTRECKT = [0.02, 0.1, 0.12, 0.08];
+
+function analysiere(modell, def) {
+  modell.updateMatrixWorld(true); const inv = modell.matrixWorld.clone().invert(), T = waffenteile(modell), u = modell.userData;
+  const gruppen = { rest: [] }; modell.traverse(o => { if (!o.isMesh) return; let p = o, n = null; while (p && p !== modell) { if (T[p.name]?.o === p) n = n || p.name; p = p.parent; } (gruppen[n || 'rest'] ||= []).push(o); });
+  const ohneMag = netz(Object.entries(gruppen).filter(([n]) => n !== 'magazin').flatMap(([, l]) => l), inv), teil = {}; for (const n in gruppen) if (n !== 'rest') teil[n] = netz(gruppen[n], inv);
+  const alles = teil.magazin ? netz(Object.values(gruppen).flat(), inv) : ohneMag;
+  const ziel = {}, strahl = new THREE.Ray(), treffer = (n, x, y, z, dx, dy, dz) => { strahl.origin.set(x, y, z); strahl.direction.set(dx, dy, dz); return n.bvh.raycastFirst(strahl, THREE.DoubleSide)?.point ?? null; };
+  const abstand = (n, kap) => (p) => { ziel.distance = undefined; const r = n?.bvh.closestPointToPoint(p, ziel, 0, 0.06); let d = r ? r.distance : 0.06; if (kap) for (let i = 0; i < kap.length; i += 4) d = min(d, Math.hypot(p.x - kap[i], p.y - kap[i + 1], p.z - kap[i + 2]) - kap[i + 3]); return d; };
+  const Z = {}; // Griffziele: { h: Haltung, teil: Untergruppe, die die Hand mitnimmt }
+  const lege = (h, q, mitte, w) => { h.quat.copy(q); h.w.set(w); h.pos.fromArray(mitte).sub(new THREE.Vector3(0, 0, -0.055).applyQuaternion(q)); return h; };
+
+  // Rechte Hand: Griff vermessen (Tiefe bei zwei Höhen → Neigung)
+  const tiefe = (y) => { let best = null, von = null, voll = -1; for (let z = -0.07; z <= 0.1; z += 0.003) { const da = treffer(alles, 0.3, y, z, -1, 0, 0); if (da && von == null) von = z; if (von != null && (!da || z > 0.097)) { const l = [von, z]; const m = abs((von + z) / 2 - 0.02); if (z - von > 0.012 && m < 0.055 && (!best || m < voll)) { best = l; voll = m; } von = null; } } return best; };
+  const t1 = tiefe(-0.04), t2 = tiefe(-0.075), vorne = t1 ? t1[0] : -0.005, hinten = t1 ? t1[1] : 0.045, neig = klemm(t1 && t2 ? ((t2[0] + t2[1]) - (t1[0] + t1[1])) / 2 / 0.035 : 0.25, -0.1, 0.5);
+  const g = haltung(), qR = richtung([0.36, -neig * 0.55 - 0.02, -0.93], [-0.93, 0.05, -0.36]);
+  const kn = min(vorne + 0.012, 0.012); g.quat.copy(qR); g.w.set(F([0.06, 0.1, 0.1, 0.1], [0, 0.35, 0.3, 0.15], [-0.03, 0.35, 0.3, 0.15], [-0.07, 0.35, 0.3, 0.15], [-0.12, 0.25, 0.2, 0.15]));
+  // Mittelfinger-Grundgelenk knapp unter dem Abzugsbügel, seitlich rechts vorn am Griff
+  g.pos.set(0.036, -0.036, kn).sub(new THREE.Vector3(-0.0095, 0.003, -0.0955).applyQuaternion(qR));
+  greife(g, 1, abstand(ohneMag), { finger: [1, 2, 3], heran: 0.035 });
+  // Abzug suchen: erste schmale Stelle vor dem Griff
+  let ab = null; for (const y of [-0.022, -0.028, -0.016, -0.034]) { let leer = false; for (let z = vorne; z > -0.09 && ab == null; z -= 0.0015) { const da = treffer(alles, 0.3, y, z, -1, 0, 0), schmal = da && da.x < 0.012; if (!da) leer = true; else if (leer && schmal) { ab = [0, y, z - 0.004]; break; } else if (leer) break; } if (ab) break; }
+  const T0 = u.abzug || ab || [0, -0.024, vorne - 0.03]; zeige(g, 1, 0, new THREE.Vector3(0.001, T0[1], T0[2] - 0.006), ABZUG);
+  Z.griff = { h: g, teil: null }; const gerade = haltung(); mischeHaltung(gerade, g, g, 0); gerade.w.set(GESTRECKT, 0); zeige(gerade, 1, 0, new THREE.Vector3(0.022, 0.004, T0[2] - 0.05), GESTRECKT); Z.gerade = { h: gerade, teil: null };
+
+  // Linke Hand am Vorderschaft oder um die rechte Hand
+  const v = haltung(); let vornTeil = null;
+  if (u.hand2 === 'pistole') {
+    const q = richtung([0.52, -0.42, -0.74], [0.8, 0.1, 0.5]);
+    lege(v, q, [-0.05, -0.062, kn + 0.002], F([0.03, 0.45, 0.35, 0.15], [0, 0.45, 0.35, 0.15], [-0.03, 0.45, 0.35, 0.15], [-0.06, 0.45, 0.35, 0.15], [0.1, 0.0, 0.05, 0.05]));
+    greife(v, -1, abstand(ohneMag, handKapseln(g, 1)), { heran: 0.05, weg: [1, 0, -0.15] });
+  } else {
+    const h = u.hand || [0, 0.01, max(ohneMag.box.min.z * 0.55, -0.42)];
+    const unten = treffer(alles, 0, -0.5, h[2], 0, 1, 0)?.y ?? h[1] - 0.025, q = richtung([0.46, 0.20, -0.86], [0.55, 0.83, 0.05]);
+    lege(v, q, [-0.016, min(unten, h[1]) - 0.02, h[2] + 0.005], F([0.03, 0.3, 0.3, 0.15], [0, 0.3, 0.3, 0.15], [-0.03, 0.3, 0.3, 0.15], [-0.07, 0.3, 0.3, 0.15], [0.15, 0.0, 0.05, 0.05]));
+    greife(v, -1, abstand(alles), { heran: 0.03 });
+    for (const n of ['pumpe', 'laeufe']) if (teil[n] && h[2] > teil[n].box.min.z - 0.01 && h[2] < teil[n].box.max.z + 0.01) vornTeil = n;
+  }
+  Z.vorn = { h: v, teil: vornTeil };
+
+  // Magazin
+  const ohne = { mag: [0, -0.08, -0.1], pistol: [0, -0.05, 0.012], box: [0.02, -0.07, -0.13], cell: [0, -0.06, -0.12], bolt: [0, -0.045, -0.09] }[def.rl];
+  if (teil.magazin || ohne) {
+    const b = teil.magazin?.box ?? new THREE.Box3(new THREE.Vector3(ohne[0] - 0.014, ohne[1] - 0.075, ohne[2] - 0.028), new THREE.Vector3(ohne[0] + 0.014, ohne[1] + 0.075, ohne[2] + 0.028)), m = haltung(), c = b.getCenter(new THREE.Vector3());
+    const seitlich = (def.rl === 'mag' || def.rl === 'cell') && b.max.y - b.min.y > 0.07;
+    const start = F([0.02, 0.35, 0.3, 0.15], [0, 0.35, 0.3, 0.15], [-0.02, 0.35, 0.3, 0.15], [-0.05, 0.35, 0.3, 0.15], [0.1, 0.05, 0.1, 0.1]);
+    if (seitlich) lege(m, richtung([0.42, 0.30, -0.86], [0.88, 0.05, 0.46]), [b.min.x - 0.03, b.min.y + 0.035, c.z + 0.012], start);
+    else lege(m, richtung([0.62, 0.22, -0.75], [0.12, 0.98, 0.15]), [c.x - 0.004, b.min.y - 0.03, c.z + 0.01], start);
+    greife(m, -1, abstand(teil.magazin), { heran: 0.035 }); Z.magazin = { h: m, teil: 'magazin' };
+  } else Z.magazin = Z.vorn;
+
+  // Durchladen: linke Hand von oben über den Schlitten bzw. an den Ladehebel
+  const oben = haltung(), sb = teil.schlitten?.box ?? ohneMag.box;
+  lege(oben, richtung([0.86, -0.12, -0.42], [0.1, -0.98, 0.1]), [-0.012, sb.max.y + 0.03, min(sb.max.z, 0.05) - 0.035], F([0.03, 0.3, 0.3, 0.2], [0, 0.3, 0.3, 0.2], [-0.03, 0.3, 0.3, 0.2], [-0.06, 0.3, 0.3, 0.2], [0.1, 0, 0.1, 0.1]));
+  greife(oben, -1, abstand(ohneMag), { heran: 0.04 }); Z.schlitten = { h: oben, teil: 'schlitten' };
+  const griffTeil = teil.ladehebel ? 'ladehebel' : 'verschluss', vb = teil[griffTeil]?.box, rechts = vb ? vb.max.x > -vb.min.x - 0.004 : true, vp = vb ? new THREE.Vector3(rechts ? vb.max.x : vb.min.x, (vb.min.y + vb.max.y) / 2, (vb.min.z + vb.max.z) / 2) : new THREE.Vector3(0, 0.05, 0.02);
+  if (vb) { // Griffstück = seitlich am weitesten ausladende Stelle
+    const q = teil[griffTeil].roh, m = new THREE.Vector3(), rand = abs(vp.x) - 0.003; let n = 0; for (let i = 0; i < q.length; i += 3) if (q[i] * (rechts ? 1 : -1) > rand) { m.x += q[i]; m.y += q[i + 1]; m.z += q[i + 2]; n++; } if (n) vp.copy(m.divideScalar(n));
+  }
+  const zange = (seite, q) => { const h = haltung(); h.quat.copy(q); h.w.set(ZANGE); return h; }, spitze = (h, x, y, z) => { h.pos.copy(vp).sub(new THREE.Vector3(x, y, z).applyQuaternion(h.quat)); return h; };
+  Z.verschluss = { h: spitze(zange(-1, richtung(rechts ? [0.78, -0.30, -0.55] : [0.45, -0.05, -0.89], rechts ? [-0.1, -0.95, 0.3] : [0.75, -0.65, 0.1])), 0.03, -0.036, -0.125), teil: griffTeil, punkt: vp };
+  Z.verschlussR = { h: spitze(zange(1, richtung([-0.35, -0.05, -0.93], [-0.75, -0.65, 0])), -0.03, -0.036, -0.125), teil: griffTeil, punkt: vp };
+  if (teil.deckel) { const b = teil.deckel.box, h = haltung(); lege(h, richtung([0.75, -0.15, -0.6], [0.1, -0.98, 0.1]), [-0.01, b.max.y + 0.03, b.max.z - 0.03], OFFEN); greife(h, -1, abstand(teil.deckel), { heran: 0.04 }); Z.deckel = { h, teil: 'deckel' }; }
+  else { const h = haltung(); lege(h, richtung([0.75, -0.15, -0.6], [0.1, -0.98, 0.1]), [-0.01, ohneMag.box.max.y, -0.08], OFFEN); greife(h, -1, abstand(ohneMag), { heran: 0.08 }); Z.deckel = { h, teil: null }; }
+  if (teil.trommel) { const b = teil.trommel.box, h = haltung(), c = b.getCenter(new THREE.Vector3()); lege(h, richtung([0.5, 0.25, -0.83], [0.75, 0.62, 0.1]), [b.min.x - 0.028, b.min.y - 0.02, c.z + 0.02], OFFEN); greife(h, -1, abstand(teil.trommel), { heran: 0.03 }); Z.trommel = { h, teil: 'trommel' }; } else Z.trommel = Z.vorn;
+  // Einzelne Patronen: Ladeöffnung
+  const port = new THREE.Vector3(0, -0.03, -0.1);
+  if (def.rl === 'shell') { const p = u.lade ? null : treffer(ohneMag, 0, -0.4, -0.1, 0, 1, 0); if (u.lade) port.fromArray(u.lade); else if (p) port.set(0, p.y + 0.004, -0.1); }
+  else if (teil.trommel) { const b = teil.trommel.box; port.set((b.min.x + b.max.x) / 2 - 0.034, (b.min.y + b.max.y) / 2, b.max.z + 0.004); }
+  else if (teil.laeufe) { const b = teil.laeufe.box; port.set(0.011, (treffer(teil.laeufe, 0.011, b.max.y - 0.004, 0.3, 0, 0, -1)?.y ?? b.max.y) - 0.012, b.max.z); }
+  const pq = def.rl === 'shell' ? richtung([0.5, 0.55, -0.67], [0.5, 0.35, 0.6]) : richtung([0.42, 0.22, -0.88], [0.8, 0.45, 0.3]), ph = haltung(); ph.quat.copy(pq); ph.w.set(ZANGE); ph.pos.copy(port).sub(new THREE.Vector3(0.022, -0.04, -0.122).applyQuaternion(pq)); if (def.rl !== 'shell') ph.pos.z += 0.02;
+  Z.patrone = { h: ph, teil: 'patrone' };
+  return { Z, port };
+}
+
+/** z siehe update(). modell(id) liefert ein neues Waffenmodell, sound.reloadStep(art) und huelse(anzahl, art) sind optional. */
+export function createEgoWaffe({ camera, scene = null, modell = weaponModel, sound = null, huelse = null }) {
+  const gruppe = new THREE.Group(), traeger = new THREE.Group(); gruppe.name = 'egoWaffe'; gruppe.add(traeger); camera.add(gruppe); if (scene && !camera.parent) scene.add(camera);
+  const handMat = egoMaterial(handschuhMaterial()), stoffMat = egoMaterial(aermelMaterial(), { okklusion: true }), rechts = new Hand(1, handMat, stoffMat), links = new Hand(-1, handMat, stoffMat);
+  traeger.add(rechts.gruppe, links.gruppe); stoffMat.color.set(0x3f4a38); gruppe.visible = false;
+  const laden = new ReloadAnimator(sound, { huelse, material: egoMaterial }), speicher = new Map();
+  let akt = null, neu = undefined, wechsel = 1, wdef = null, munition = Infinity, schussT = 9, zufall = 0;
+  // Federn: Rückstoß (zurück, hoch, seitlich, rollen), Nachziehen (gieren, nicken), Stoß (Landung), Neigung beim Seitwärtsblick
+  const rZ = new Feder(260, 24), rX = new Feder(210, 19), rY = new Feder(170, 17), rR = new Feder(190, 14), nY = new Feder(120, 15), nX = new Feder(120, 15), stossY = new Feder(130, 15), stossR = new Feder(110, 13);
+  let yaw0 = null, pitch0 = 0, amBoden = true, luft = 0, gang = 0, spr = 0, duck = 0, wand = 0, lad = 0, finger = 0, zeit = 0, trommelW = 0;
+  const hA = haltung(), hB = haltung(), hR = haltung(), hL = haltung(), qE = new THREE.Quaternion(), eE = new THREE.Euler(), p1 = new THREE.Vector3(), p2 = new THREE.Vector3(), p3 = new THREE.Vector3(), ellR = new THREE.Vector3(), ellL = new THREE.Vector3(), m1 = new THREE.Matrix4(), m2 = new THREE.Matrix4(), einh = new THREE.Vector3(1, 1, 1);
+
+  function hole(id, def) {
+    if (speicher.has(id)) return speicher.get(id);
+    const w = modell(id), a = analysiere(w, def), T = waffenteile(w), ruhe = {};
+    for (const n in T) { T[n].o.updateMatrix(); ruhe[n] = new THREE.Matrix4(); let p = T[n].o; ruhe[n].copy(p.matrix); while ((p = p.parent) && p !== w) { p.updateMatrix(); ruhe[n].premultiply(p.matrix); } ruhe[n].invert(); }
+    w.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; o.frustumCulled = false; o.material = egoMaterial(o.material); } });
+    const e = { id, def, w, ...a, T, ruhe, off: weaponOffsets(w, def.zoom || 1) }; speicher.set(id, e); return e;
+  }
+  function einsetzen(e) {
+    if (akt) traeger.remove(akt.w); akt = e; wdef = e?.def ?? null; laden.stop(); rZ.null(); rX.null(); rY.null(); rR.null(); schussT = 9; zufall = 0;
+    if (e) { traeger.add(e.w); laden.port.copy(e.port); laden.def = e.def; }
+  }
+  // Haltung eines Griffziels, mitgenommen von seiner beweglichen Untergruppe
+  function griff(name, seite, z) {
+    const t = akt.Z[seite > 0 && name === 'verschluss' ? 'verschlussR' : name] || akt.Z.vorn; mischeHaltung(z, t.h, t.h, 0);
+    if (!t.teil) return z;
+    if (t.teil === 'patrone') { z.pos.add(laden.patrone.position).sub(akt.port); return z; }
+    const T = akt.T[t.teil]; if (!T) { if (t.teil === 'magazin' && laden.magDelta) z.pos.add(laden.magDelta); return z; }
+    let p = T.o; p.updateMatrix(); m1.copy(p.matrix); while ((p = p.parent) && p !== akt.w) m1.premultiply(p.matrix);
+    m1.multiply(akt.ruhe[t.teil]); if (t.punkt) { z.pos.sub(t.punkt).add(p3.copy(t.punkt).applyMatrix4(m1)); return z; } z.pos.applyMatrix4(m1); qE.setFromRotationMatrix(m1); if (t.teil !== 'trommel') z.quat.premultiply(qE); return z;
+  }
+  const api = {
+    gruppe, laden, haende: { rechts, links },
+    get waffe() { return neu !== undefined ? neu?.w ?? null : akt?.w ?? null; },
+    get def() { return wdef; },
+    /** Waffe wechseln (null = keine). ammo = Patronen im Magazin (offener Verschluss, wenn leer). */
+    setWaffe(id, def, ammo = Infinity) {
+      munition = ammo ?? Infinity; const jetzt = neu !== undefined ? neu : akt; if ((jetzt?.id ?? null) === (id ?? null)) return;
+      const e = id ? hole(id, def) : null; if (!akt) { einsetzen(e); neu = undefined; wechsel = 0.14; } else { if (neu === undefined) wechsel = 0; neu = e; }
+    },
+    /** Modell und Griffpunkte vorab berechnen (sonst beim ersten Aufheben, einmalig einige 10 ms). */
+    vorbereiten(id, def) { hole(id, def); },
+    /** Jackenfarbe des Skins für die Ärmel. */
+    setAermel(hex) { const c = new THREE.Color(hex), h = {}; c.getHSL(h, THREE.SRGBColorSpace); stoffMat.color.setHSL(h.h, min(h.s, 0.2 + h.s * 0.3), min(0.03 + h.l * 0.68, 0.6), THREE.SRGBColorSpace); },
+    schuss() {
+      if (!akt) return; const s = STOSS[akt.def.sound] || STOSS.rifle, r = Math.random; schussT = 0; munition--; zufall = r() * 2 - 1; laden.stop();
+      rZ.v += s[0] * (0.9 + r() * 0.2); rX.v += s[1] * (0.85 + r() * 0.3); rY.v += s[2] * (r() * 2 - 1); rR.v += s[3] * (r() * 2 - 1);
+    },
+    /** Nachladen beginnt (bei Einzelpatronen: je Patrone). */
+    nachladen(def, ammo) { munition = ammo; laden.start(def, ammo); if (!def.rl || def.rl !== 'shell') munition = def.mag ?? Infinity; api.leer = ammo <= 0; },
+    /** z = { zielen, tempo, sprint, ducken, boden, laden, yaw, pitch, phase, sichtbar, t, wand? (0..1 Wand nah), nah? } */
+    update(dt, z) {
+      dt = min(dt, 0.1); zeit += dt; gruppe.visible = z.sichtbar !== false && !!akt; schussT += dt;
+      // Waffenwechsel: 0 → 0,14 s herunter, dann die neue herauf
+      if (neu !== undefined) { wechsel += dt; if (wechsel >= 0.14) { einsetzen(neu); neu = undefined; } } else if (wechsel < 1) wechsel += dt;
+      const unten = neu !== undefined ? sanft(wechsel / 0.14) : 1 - sanft((wechsel - 0.14) / 0.34);
+      const ziel = sanft(z.zielen || 0), frei = 1 - ziel, a = (r) => 1 - exp(-dt * r); if (!akt) { yaw0 = null; return; }
+      const e = akt, art = e.def.rl, kurz = e.w.userData.hand2 === 'pistole', ruhig = 1 - 0.9 * ziel;
+      gang += (klemm((z.boden === false ? 0 : z.tempo || 0) / 6, 0, 1.25) - gang) * a(9); lad += ((z.laden != null ? 1 : 0) - lad) * a(12); spr += ((z.sprint || 0) * (1 - lad) * frei - spr) * a(11); duck += ((z.ducken || 0) - duck) * a(10); wand += ((z.wand || 0) - wand) * a(14);
+      // Nachziehen beim Umsehen
+      if (yaw0 == null) { yaw0 = z.yaw || 0; pitch0 = z.pitch || 0; }
+      let dy = (z.yaw || 0) - yaw0; dy = Math.atan2(sin(dy), cos(dy)); let dp = (z.pitch || 0) - pitch0; yaw0 = z.yaw || 0; pitch0 = z.pitch || 0; if (abs(dy) > 0.8) dy = 0; if (abs(dp) > 0.8) dp = 0;
+      const gy = dt > 0 ? klemm(dy / dt, -7, 7) : 0, gp = dt > 0 ? klemm(dp / dt, -5, 5) : 0; nY.schritt(dt, -gy * 0.016); nX.schritt(dt, -gp * 0.015);
+      // Landung und Absprung
+      const boden = z.boden !== false; if (!boden) luft += dt; if (boden && !amBoden) { const s = klemm(luft * 1.6, 0.15, 1); stossY.v -= 0.75 * s; stossR.v -= 2.2 * s; luft = 0; } else if (!boden && amBoden) { stossY.v += 0.16; stossR.v += 0.5; } if (boden) luft = 0; amBoden = boden;
+      stossY.schritt(dt); stossR.schritt(dt, boden ? 0 : 0.05); rZ.schritt(dt); rX.schritt(dt); rY.schritt(dt); rR.schritt(dt);
+      // Verschluss, Pumpe, Trommel durch Schüsse
+      const T = laden.extra, takt = min(0.09, 0.8 / (e.def.rps || 8)), lauf = schussT < takt ? sin(schussT / takt * PI) : 0; T.pumpe = 0; T.offen = art === 'bolt' ? 0 : lauf;
+      if (munition <= 0 && z.laden == null && (art === 'pistol')) T.offen = schussT < takt * 0.5 ? lauf : 1;
+      let pumpe = 0; if (art === 'shell' && z.laden == null) { const k = (schussT - 0.2) / 0.42; pumpe = T.pumpe = k > 0 && k < 1 ? sin(sanft(k) * PI) : 0; T.offen = pumpe; }
+      if (art === 'bolt') { const k = (schussT - 0.35) / 0.8; T.offen = k > 0 && k < 1 && z.laden == null ? sin(sanft(k) * PI) : 0; }
+      if (art === 'revolver' && schussT < 0.12) { trommelW += dt / 0.12 * PI / 3; } else trommelW = Math.round(trommelW / (PI / 3)) * PI / 3 % (2 * PI); T.trommel = trommelW;
+      const rp = laden.update(z.laden ?? null, e.w, dt);
+
+      // ---------- Haltung ----------
+      const ph = z.phase || 0, g = gang * ruhig, lauf2 = 1 + spr * 1.5, atem = zeit * 1.55;
+      const sx = sin(ph) * 0.0085 * g * lauf2, sy = (-abs(cos(ph)) + 0.6) * 0.0095 * g * lauf2, at = (1 - gang * 0.6) * (ziel > 0.5 ? 0.22 : 1);
+      let rx = rp.rx * 1 + sin(atem) * 0.0055 * at + cos(ph * 2) * 0.007 * g * lauf2 + stossR.x * ruhig + nX.x * (0.35 + 0.65 * frei), ry = rp.ry + sin(atem * 0.53 + 1) * 0.0045 * at + sin(ph) * 0.012 * g * lauf2 + nY.x * (0.35 + 0.65 * frei), rz = rp.rz + sin(ph + 0.6) * 0.016 * g * lauf2 + nY.x * 0.9 * frei;
+      rx += rX.x * (1 - 0.62 * ziel); ry += rY.x * (1 - 0.6 * ziel); rz += rR.x * (1 - 0.55 * ziel);
+      // Grundstellung in der Hüfte leicht zur Mitte gedreht, Ducken neigt die Waffe nach innen
+      ry += 0.045 * frei * (1 - spr); rx += 0.02 * frei; rz += (-0.03 + duck * 0.16) * frei;
+      // Sprint: Lauf nach links unten, Waffe vor den Körper
+      if (kurz) { rx += spr * 0.62; ry += spr * 0.22; rz += spr * 0.1; } else { rx -= spr * 0.34; ry += spr * 0.88; rz += spr * 0.22; }
+      rx += wand * 0.75 * (1 - 0.3 * ziel); ry += wand * 0.3; rx -= unten * 0.75; rz += unten * 0.25;
+      traeger.quaternion.setFromEuler(eE.set(rx, ry, rz, 'YXZ'));
+      // Griffpunkt: Hüfte frei, beim Zielen so, dass der Visierpunkt genau auf der Blickachse bleibt
+      p1.copy(e.off.hip); p1.x += sx + rp.x - duck * 0.03 + nY.x * 0.10 - spr * (kurz ? 0.02 : 0.075) - wand * 0.03; p1.y += sy + sin(atem) * 0.0022 * at + rp.y + duck * 0.018 - nX.x * 0.07 - spr * (kurz ? 0.03 : 0.045) + wand * 0.02; p1.z += rp.z - spr * 0.02;
+      p2.copy(e.off.sight).applyQuaternion(traeger.quaternion); p2.set(-p2.x, -p2.y, -e.off.auge - p2.z); p2.x += sx * 0.5 + nY.x * 0.03; p2.y += sy * 0.5 + sin(atem) * 0.0009 * at - nX.x * 0.03; p2.x += rp.x; p2.y += rp.y;
+      p1.lerp(p2, ziel); p1.y += stossY.x * (1 - 0.7 * ziel) - unten * 0.24; p1.z += rZ.x * (1 - 0.35 * ziel) + wand * 0.16; traeger.position.copy(p1);
+
+      // ---------- Hände ----------
+      const L = laden.links, R = laden.rechts; if (!e.T.magazin && laden.parts.length) { const p = laden.parts.find(p => p.kind === 'mag'); laden.magDelta = p ? p2.set(p.mesh.position.x - p.at[0], p.mesh.position.y - p.at[1], p.mesh.position.z - p.at[2]) : null; } else laden.magDelta = null;
+      griff(L.von, -1, hA); if (L.w > 0) { griff(L.nach, -1, hB); mischeHaltung(hL, hA, hB, L.w); const b = sin(L.w * PI); hL.pos.y -= b * 0.035; hL.pos.x -= b * 0.03; } else mischeHaltung(hL, hA, hA, 0);
+      const strecke = max(spr, sanft((lad - 0.2) * 1.4), wand > 0.3 ? 1 : 0); finger += ((strecke > 0.4 ? 1 : 0) - finger) * a(12);
+      if (R.nach !== 'griff' || R.von !== 'griff') { griff(R.von, 1, hA); griff(R.nach, 1, hB); mischeHaltung(hR, hA, hB, R.w); const b = sin(R.w * PI); hR.pos.x += b * 0.03; hR.pos.y += b * 0.01; } else mischeHaltung(hR, e.Z.griff.h, e.Z.gerade.h, finger);
+      const zug = schussT < 0.16 ? sin(schussT / 0.16 * PI) : 0; hR.w[2] += zug * 0.12; hR.w[3] += zug * 0.1;
+      // Ellbogen bleiben am Körper, die Unterarme folgen den Händen
+      traeger.updateMatrix(); m2.copy(traeger.matrix).invert();
+      ellR.set(0.27 + (kurz ? 0.05 : -0.01) * ziel - spr * 0.02, -0.42 - (kurz ? 0.08 * ziel : 0) - unten * 0.2, kurz ? 0.10 - 0.12 * ziel : 0.10).applyMatrix4(m2); ellL.set(-0.22 - (kurz ? 0.04 * ziel : 0), -0.43 - (kurz ? 0.06 * ziel : 0) - unten * 0.2, kurz ? 0.02 - 0.05 * ziel : -0.06).applyMatrix4(m2);
+      rechts.setze(hR, ellR); links.setze(hL, ellL);
+    },
+    /** Mündung im Weltraum. */
+    muendung(ziel) { if (!akt) return ziel.setFromMatrixPosition(camera.matrixWorld); traeger.updateMatrix(); akt.w.updateWorldMatrix(true, false); return ziel.fromArray(akt.w.userData.muzzle || [0, 0.02, -0.5]).applyMatrix4(akt.w.matrixWorld); },
+    /** Hülsenauswurf im Weltraum: Ort und Flugrichtung (nach rechts oben, leicht zufällig). */
+    auswurf(ziel, richt) { if (!akt) return ziel; akt.w.updateWorldMatrix(true, false); ziel.fromArray(akt.w.userData.auswurf || [0.02, 0.03, -0.04]).applyMatrix4(akt.w.matrixWorld); richt?.set(0.86 + Math.random() * 0.2, 0.42 + Math.random() * 0.25, 0.18 + Math.random() * 0.25).normalize().transformDirection(akt.w.matrixWorld); return ziel; },
+  };
+  return api;
+}

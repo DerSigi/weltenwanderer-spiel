@@ -1,6 +1,6 @@
 # Weltenwanderer
 
-Open-Source-Battle-Royale mit realistischer Grafik (three.js), solo oder im LAN spielbar. Lizenz: MIT.
+Open-Source-Battle-Royale aus der Ich-Perspektive, mit realistischer Grafik in der Anmutung von Bodycam-Aufnahmen (three.js). Solo oder im LAN spielbar. Alle Modelle, Texturen und Namen sind eigene Entwürfe. Lizenz: MIT.
 
 ## Schnellstart: Desktop-App für Windows und Mac
 1. Unter [Releases → desktop](https://github.com/DerSigi/weltenwanderer-spiel/releases/tag/desktop) für Windows **Weltenwanderer-Setup.exe** oder für Mac **Weltenwanderer-Mac.dmg** laden und installieren.
@@ -26,6 +26,17 @@ Oben in der Mitte zeigt ein **Kompass** die Blickrichtung, Team-Markierungen, Mi
 ## Solo spielen
 `Weltenwanderer.html` doppelklicken. Wähle die Bot-Anzahl (Standard 8) und klicke auf **Lobby betreten**. Starte mit **Match starten** oder **Enter**. Wenn du ausgeschieden bist, kannst du mit **Enter** direkt zur Lobby zurückkehren. Mit 0 Bots spielst du allein zum Üben.
 
+## Grafik einstellen
+**F4** oder der Bildschirm-Knopf oben in der Lobby öffnet die Grafik-Einstellungen. Dort steht auch die aktuelle Bildrate.
+
+| Stufe | Für |
+|---|---|
+| Auto (Standard) | Beginnt mit „Hoch“ und geht herunter, wenn die Bildrate dauerhaft unter 45 fällt |
+| Niedrig | Ältere Rechner: geringere Auflösung, wenig Gras, keine Spiegelungen |
+| Mittel | Volle Auflösung, Spiegelungen, mittlere Grasdichte |
+| Hoch | Aktuelle Macs und Spiele-PCs: dichtes Gras, feine Schatten, Bewegungsunschärfe |
+| Ultra | Starke Grafikkarten: höhere Auflösung als der Bildschirm, größte Sichtweite der Schatten |
+
 ## Mit Freunden spielen (LAN)
 1. Nur der LAN-Host braucht [Node.js LTS](https://nodejs.org/). Auf Windows `LAN-Server starten.cmd` oder auf Mac `LAN-Server starten.command` doppelklicken.
 2. Im Terminal erscheinen Adressen wie `http://192.168.1.23:8080`.
@@ -43,7 +54,7 @@ Mit dem eingebauten Starter kann ein eigenes temporäres Spielgerät parallel zu
 WASD laufen · Shift sprinten · Leertaste springen / klettern · C ducken (beim Sprinten: rutschen) · Y/Z hinlegen
 Linksklick schießen · Rechte Maustaste zum Zielen halten · R nachladen · E öffnen/aufheben (halten: Teammitglied wiederbeleben) · G wegwerfen · 1/2 Waffe wechseln
 H automatisch behandeln · 4 Verband · 5 Aderpresse · 6 Medkit
-F1 Hilfe · V Ego/3.-Person · Tab Spielerliste · F Erkundungsflug (nur Solo-Lobby)
+F1 Hilfe · F2 Geräusch-Anzeige · F3 Ton · F4 Grafik · N Emote · O Lobby und Spind (auf dem Übungsplatz) · Tab Spielerliste · F Erkundungsflug (nur Solo-Lobby)
 Q (im Match; im Erkundungsflug sinken) oder mittlere Maustaste: Team-Markierung am Fadenkreuz setzen (erneut auf die eigene Markierung zielen löscht sie) · auf der großen Karte Linksklick markieren, Rechtsklick löschen. Jeder hat eine Markierung, nur das eigene Team sieht sie mit Entfernung, zum Rundenwechsel verschwinden alle.
 M oder Klick auf die Minikarte: große Inselkarte mit Orten, Zone, Team und Flugroute (schließen mit M oder Esc; in der Lobby wechselt der Host mit M den Modus)
 K (Host, in der Lobby): Karte wechseln, Umschalt+K zurück. Zur Wahl stehen Lindenau-Insel, Frostfjord, Rotfels und Mangrovendelta; die Pfeile auf der Modus-Karte und in der Lobby tun dasselbe.
@@ -81,8 +92,10 @@ Seltenere Waffen sind seltener in Truhen. Werte stehen in `src/game/weapons.js`.
 npm install
 node build.mjs     # baut dist/index.html (Spiel) und dist/weltenwanderer-server.cjs (LAN-Server)
 ```
-- `src/world/` Gelände, Welt-Aufbau · `src/buildings/`, `src/nature/` Modelle
-- `src/weapons/` Waffenmodelle · `src/characters/player.js` Spielfigur mit Posen
+- `src/render/` Grafik: HDR-Bild, Schatten, Spiegelungen, Himmel, Qualitätsstufen (`grafik.js`) · `texturen/` eigene PBR-Texturen, berechnet mit `tools/texturen.py`
+- `src/ui/` Lobby mit 3D-Bühne, Ton- und Grafik-Einstellungen
+- `src/world/` Gelände, Welt-Aufbau, Materialien · `src/buildings/`, `src/nature/` Modelle
+- `src/weapons/` Waffenmodelle · `src/characters/player.js` Spielfigur mit Posen · `src/game/egoWaffe.js`, `haende.js` Waffe und Hände in der Ich-Ansicht
 - `src/vehicles/` Luftschiff und Gleiter · `src/items/` Truhen, Kisten, Munition
-- `src/game/` Kollision (three-mesh-bvh), Waffenwerte, Sound, Blut · `src/net/` Spiellogik (Server) + LAN-Server
-- `src/main.js` Bewegung, Schießen, HUD, Netzwerk · `CONTRACT.md`, `WEAPONS_CONTRACT.md` Regeln für Modelle
+- `src/game/` Kollision (three-mesh-bvh), Waffenwerte, Effekte, Sound, Blut · `src/net/` Spiellogik (Server) + LAN-Server
+- `src/main.js` Bewegung, Schießen, HUD, Netzwerk · `CONTRACT.md`, `WEAPONS_CONTRACT.md` Regeln für Modelle · `AGENTS.md` Aufbau und Regeln im Einzelnen
