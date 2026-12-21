@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {maps,makeWorld} from './index.mjs'
 assert.throws(()=>makeWorld('invalid'))
-assert.equal(new Set(maps.map(m=>m.id)).size,maps.length)
+assert.equal(new Set(maps.map(m=>m.id)).size,3)
 for(const m of maps){
   const w=makeWorld(m.id)
   assert.ok(w.pois.length>=12)

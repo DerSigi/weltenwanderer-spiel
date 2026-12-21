@@ -1,7 +1,8 @@
+import delta from './delta.mjs'
 import fjord from './fjord.mjs'
 import mesa from './mesa.mjs'
 
-export const maps = [fjord,mesa]
+export const maps = [fjord,mesa,delta]
 
 // Terrain shared by the server, movement and the terrain mesh. Causeways
 // have a 10 m driving surface, plus 5 m of bank on either side.
