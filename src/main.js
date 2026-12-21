@@ -720,7 +720,7 @@ function updateDamageNumbers(dt) {
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function hudInventory() {
   $('slots').innerHTML = me.inv.map((it, i) => {
-    if (!it) return `<div class="slot${i === me.slot ? ' active' : ''}"><span class="key">${i + 1}</span><span class="wn">leer</span></div>`;
+    if (!it) return `<div class="slot${i === me.slot ? ' active' : ''}"><span class="key">${i + 1}</span><span class="wn">–</span></div>`;
     const d = WEAPONS[it.w], r = RARITIES[d.rarity];
     return `<div class="slot${i === me.slot ? ' active' : ''}" style="--rc:${r.css}"><span class="key">${i + 1}</span><span class="wn">${esc(d.name)}</span><span class="wr">${r.name} · ${AMMO[d.ammo].name}</span><span class="am">${it.ammo}<small>/${me.ammo[d.ammo] || 0}</small></span></div>`;
   }).join('');
@@ -730,7 +730,7 @@ function hudInventory() {
 function hudHealth() { $('shbar').style.width = (me.shield || 0) + '%'; $('shwrap').style.opacity = me.shield > 0 ? 1 : .45; $('shtext').textContent = Math.ceil(me.shield || 0); $('hpbar').style.width = me.hp + '%'; $('hpbar').style.background = me.hp > 50 ? '#e9f1e4' : me.hp > 25 ? '#f2c14e' : '#e8483b'; $('hptext').textContent = Math.ceil(me.hp); }
 function addKill(killer, victim, w, zone) {
   const d = w && (WEAPONS[w] || GEAR[w]); const el = document.createElement('div');
-  el.innerHTML = zone ? `<b>${esc(victim)}</b> <span style="color:#b07cff">[Zone]</span>` : `<b>${esc(killer)}</b> <span style="color:${d ? RARITIES[d.rarity].css : '#ccc'}">[${d ? esc(d.name) : '?'}]</span> <b>${esc(victim)}</b>`;
+  el.innerHTML = zone ? `<b>${esc(victim)}</b> <span style="color:#b996e8">Zone</span>` : `<b>${esc(killer)}</b> <span style="color:${d ? RARITIES[d.rarity].css : '#ccc'}">[${d ? esc(d.name) : '?'}]</span> <b>${esc(victim)}</b>`;
   $('killfeed').prepend(el); setTimeout(() => el.remove(), 6000);
 }
 // Bots frei wählbar (0 bis maxBots vom Server). B springt durch grobe Stufen, −/+ ändern um eins.
@@ -1003,7 +1003,7 @@ function cycleSpectate(dir) {
   if (!alive.length) { me.spectate = null; $('spectating').textContent = ''; return; }
   const i = Math.max(0, alive.findIndex(r => r.id === me.spectate));
   me.spectate = alive[(i + dir + alive.length) % alive.length].id;
-  const r = remotes.get(me.spectate); $('spectating').textContent = r ? `Du schaust ${r.name} zu (Klick: nächster Spieler)` : '';
+  const r = remotes.get(me.spectate); $('spectating').textContent = r ? `Du schaust ${r.name} zu · Klick: nächster Spieler · Enter: Lobby` : '';
 }
 function bleedTrail(ent, pos, dt) {
   ent.trailT = (ent.trailT || 0) - dt; if (ent.trailT > 0) return;
@@ -1011,7 +1011,7 @@ function bleedTrail(ent, pos, dt) {
   blood.splat(pos.x + (Math.random() - 0.5) * 0.5, pos.y + 0.5, pos.z + (Math.random() - 0.5) * 0.5, heavy ? 0.1 + Math.random() * 0.12 : 0.05 + Math.random() * 0.07);
 }
 function hudBleed() {
-  $('bleedind').innerHTML = (me.alive && me.bleed.heavy ? '<span class="heavy">🩸 Starke Blutung</span>' : '') + (me.alive && me.bleed.light ? '<span>🩸 Leichte Blutung</span>' : '');
+  $('bleedind').innerHTML = (me.alive && me.bleed.heavy ? '<span class="heavy">Starke Blutung</span>' : '') + (me.alive && me.bleed.light ? '<span>Leichte Blutung</span>' : '');
 }
 let heartT = 0;
 function updateBodyFx(dt, t) {
@@ -1522,12 +1522,11 @@ function update(dt, t) {
     const z = game.zone, now = serverNow();
     const zt = !z ? '' : now < z.waitEnd ? `Zone schrumpft in ${fmtTime(z.waitEnd - now)}` : now < z.shrinkEnd ? `Zone schrumpft … ${fmtTime(z.shrinkEnd - now)}` : 'Letzte Zone';
     const bs = busState();
-    top = `<span>👤 ${alivePlayers} übrig${game.teamSize > 1 ? ` · ${teams.size} Teams` : ''}</span><span>☠ ${me.kills}</span><span>${zt}</span>` +
+    top = `<span>${alivePlayers} übrig${game.teamSize > 1 ? ` · ${teams.size} Teams` : ''}</span><span>${me.kills} Eliminierung${me.kills === 1 ? '' : 'en'}</span><span>${zt}</span>` +
       (me.air === 'bus' ? `<div class="big">${bs.started ? '<kbd>Leertaste</kbd> Abspringen' : `Abflug in ${fmtTime(game.bus.t0 - now)}`}</div>` : '') +
       (me.air === 'fall' ? `<div class="big"><kbd>Leertaste</kbd> Schirm öffnen · WASD lenken · Automatik ab 48 m</div>` : '');
   } else if (game.phase === 'lobby') top = '<span>Übungsplatz</span>';
-  if (!me.alive && me.id===game.host && ![...remotes.values()].some(r=>!r.bot && !r.dummy && r.alive && r.inMatch))
-    top+='<span>Enter · Zurück zur Lobby</span>';
+  $('hud').classList.toggle('tot', !me.alive && game.phase !== 'lobby'); $('hud').classList.toggle('schaut', !me.alive && me.spectate != null && (me.deathT < 0 || me.deathT > 6));
   if (top!==game.lastTop) { $('topbar').innerHTML=top; game.lastTop=top; }
   const poi=world.POIS.find(p=>Math.hypot(p.x-me.pos.x,p.z-me.pos.z)<48);
   $('poiName').textContent=poi?.name||'';
