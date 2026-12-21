@@ -1,60 +1,44 @@
-// Eine kachelbare Detailkarte mit getrennten Kanälen für Halme, Kies und
-// Holzmaserung. Mipmaps filtern strukturierten Boden auch in flachen Winkeln.
-import * as THREE from 'three';
-import { makeRng } from './noise.js';
+// Oberflächen-Shader: legt eine Textur-Ebene (src/render/texturen.js) dreiachsig im Raum des Objekts auf ein
+// MeshStandardMaterial. So brauchen die Modelle keine UVs und Details bleiben fest am Objekt.
+import { texUniforms, ebene } from '../render/texturen.js';
+import { mitSpiegelung } from '../render/spiegelung.js';
 
-let texture;
-export function detailTexture() {
-  if (texture) return texture;
-  const n=512, pixels=new Uint8Array(n*n*4), rand=makeRng(805);
-  const index=(x,y)=>4*((x & (n-1))+n*(y & (n-1)));
-  for (let y=0;y<n;y++) for(let x=0;x<n;x++) {
-    const j=index(x,y), phase=x*2*Math.PI/n;
-    const ring=2*Math.PI*y/n*42+2.7*Math.sin(phase*2)+1.4*Math.cos(phase*5+y*.02454);
-    const grain=Math.sin(ring)+.55*Math.cos(3*ring)+.3*Math.sin(ring*6+phase*9);
-    pixels[j]=75+rand()*74;
-    pixels[j+1]=85+rand()*80;
-    pixels[j+2]=128+grain*35+rand()*22;
-    pixels[j+3]=255;
-  }
-  for(let i=0;i<46000;i++) {
-    const x=rand()*n,y=rand()*n, a=rand()*6.28, len=3+rand()*10;
-    const dx=Math.cos(a),dy=Math.sin(a), tone=rand()*146+58;
-    for(let k=0;k<len;k++) {
-      const j=index(Math.floor(x+dx*k),Math.floor(y+dy*k));
-      pixels[j]=tone*(.78+.38*k/len);
-    }
-    if(i%4) continue;
-    const r=1+rand()**3*5;
-    for(let u=-Math.floor(r);u<=r;u++) for(let v=-Math.floor(r);v<=r;v++) {
-      if(u*u+v*v*1.6>r*r) continue;
-      pixels[index(x+u,y+v)+1]=Math.min(255,tone+30*(v-u)/r);
-    }
-  }
-  texture=new THREE.DataTexture(pixels,n,n);
-  texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
-  texture.generateMipmaps=true;
-  texture.minFilter=THREE.LinearMipmapLinearFilter;
-  texture.magFilter=THREE.LinearFilter;
-  texture.anisotropy=8;
-  texture.needsUpdate=true;
-  return texture;
-}
+export const TEX_GLSL = `
+precision highp sampler2DArray;
+uniform sampler2DArray uTexC; uniform sampler2DArray uTexN; uniform vec4 uMittel[16];
+// Dreiachsige Projektion: Farbe relativ zum Mittelwert, Rauheit relativ, Normalenversatz im Objektraum
+void dreiachs(vec3 p, vec3 n, float lay, out vec4 farbe, out vec3 dn){
+  vec3 w=pow(abs(n),vec3(5.0)); w/=w.x+w.y+w.z; farbe=vec4(0.0); dn=vec3(0.0); vec4 m=uMittel[int(lay)];
+  vec3 px=dFdx(p), py=dFdy(p);
+  if(w.x>.04){ vec4 t=textureGrad(uTexN,vec3(p.zy,lay),px.zy,py.zy); farbe+=w.x*vec4(textureGrad(uTexC,vec3(p.zy,lay),px.zy,py.zy).rgb/m.rgb,t.b/m.a); dn+=w.x*vec3(0.0,t.y*2.0-1.0,t.x*2.0-1.0); }
+  if(w.y>.04){ vec4 t=textureGrad(uTexN,vec3(p.xz,lay),px.xz,py.xz); farbe+=w.y*vec4(textureGrad(uTexC,vec3(p.xz,lay),px.xz,py.xz).rgb/m.rgb,t.b/m.a); dn+=w.y*vec3(t.x*2.0-1.0,0.0,t.y*2.0-1.0); }
+  if(w.z>.04){ vec4 t=textureGrad(uTexN,vec3(p.xy,lay),px.xy,py.xy); farbe+=w.z*vec4(textureGrad(uTexC,vec3(p.xy,lay),px.xy,py.xy).rgb/m.rgb,t.b/m.a); dn+=w.z*vec3(t.x*2.0-1.0,t.y*2.0-1.0,0.0); }
+}`;
+const ZUFALL = 'fract(sin(dot(floor((modelMatrix*vec4(0.0,0.0,0.0,1.0)).xz*3.0),vec2(12.99,78.23)))*437.58)';
 
-// Die Modell-Baukästen fassen Geometrien ohne UVs zusammen. Lokale Projektion
-// entlang der dominanten Flächennormale hält Details fest am jeweiligen Objekt.
-export function finishSurface(mat,wood) {
-  mat.customProgramCacheKey=()=>wood?'wood-v1':'stone-v1';
-  mat.onBeforeCompile=shader=>{
-    shader.uniforms.uDetail={value:detailTexture()};
-    shader.vertexShader='varying vec3 localP; varying vec3 localN;\n'+shader.vertexShader
-      .replace('#include <begin_vertex>','#include <begin_vertex>\nlocalP=position; localN=normal;');
-    shader.fragmentShader='uniform sampler2D uDetail; varying vec3 localP; varying vec3 localN;\n'+shader.fragmentShader
-      .replace('#include <color_fragment>',`#include <color_fragment>
-        vec3 orient=abs(localN);
-        vec2 faceUV=orient.y>max(orient.x,orient.z)?localP.xz:(orient.x>orient.z?localP.zy:localP.xy);
-        vec3 detail=texture2D(uDetail,faceUV*vec2(.52,.89)).rgb;
-        diffuseColor.rgb *= ${wood?'0.61+detail.b*.72':'0.68+detail.g*.64'};
-      `);
+/** surf = Ebene, kachel = Wiederholungen je Meter, staerke = Normalenstärke, farbe = Anteil der Texturfarbe,
+ *  kanten = blank geriebene Kanten (Metall), spiegel = Spiegelungen im Bildraum. */
+export function finishSurface(mat, { surf = 'polymer', kachel = 1, staerke = 1, farbe = 1, kanten = 0, spiegel = false } = {}) {
+  const lay = ebene(surf).toFixed(1), f = (v) => (+v).toFixed(4);
+  mat.customProgramCacheKey = () => ['oberfl', lay, kachel, staerke, farbe, kanten, spiegel].join();
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, texUniforms);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 localP; varying vec3 localN; varying mat3 vL2V; varying vec3 vWelt;')
+      .replace('#include <project_vertex>', `#include <project_vertex>
+        localP=position+${ZUFALL}*7.0; localN=normal;
+        #ifdef USE_INSTANCING
+          vL2V=mat3(modelViewMatrix)*mat3(instanceMatrix); vWelt=(modelMatrix*instanceMatrix*vec4(transformed,1.0)).xyz;
+        #else
+          vL2V=mat3(modelViewMatrix); vWelt=(modelMatrix*vec4(transformed,1.0)).xyz;
+        #endif`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 localP; varying vec3 localN; varying mat3 vL2V; varying vec3 vWelt; vec4 obF; vec3 obN;' + TEX_GLSL)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        dreiachs(localP*${f(kachel)},localN,${lay},obF,obN);
+        diffuseColor.rgb*=mix(vec3(1.0),obF.rgb,${f(farbe)});
+        ${kanten ? `vec3 aN=abs(normalize(localN)); float kante=smoothstep(.12,.3,1.0-max(aN.x,max(aN.y,aN.z)))*smoothstep(.75,1.25,obF.r*obF.a)*${f(kanten)}; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.41,.39),kante);` : ''}`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\nroughnessFactor=clamp(roughnessFactor*obF.a,.05,1.0);${kanten ? 'roughnessFactor=mix(roughnessFactor,.34,kante);' : ''}`)
+      .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\n${kanten ? 'metalnessFactor=max(metalnessFactor,kante);' : ''}`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\nnormal=normalize(normal+normalize(vL2V[0])*obN.x*${f(staerke)}+normalize(vL2V[1])*obN.y*${f(staerke)}+normalize(vL2V[2])*obN.z*${f(staerke)});`);
+    if (spiegel) mitSpiegelung(sh, 'vWelt');
   };
 }

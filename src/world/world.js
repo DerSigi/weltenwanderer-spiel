@@ -9,6 +9,9 @@ import * as ruins from '../buildings/ruins.js';
 import * as farm from '../buildings/farm.js';
 import * as L from '../buildings/landmarks.js';
 import * as nature from '../nature/nature.js';
+import { bodenTextur, createGras } from './gras.js';
+import { createWasser } from './wasser.js';
+import { wind } from '../nature/laub.js';
 
 // Pflanzenmenge je Karte (Faktor auf die Anzahl der Lindenau-Insel; fehlend = 1).
 const VEGETATION = {
@@ -250,22 +253,13 @@ ROADS.push(
 const terrain = createTerrain(collisionOnly ? 384 : lowDetail ? 640 : 1024, collisionOnly);
 scene.add(terrain);
 
-// Wasser: spiegelt den Himmel, bewegte Wellen über eine prozedurale Normal-Map
-const waterNormals = collisionOnly ? null : (() => {
-  const N = 256, data = new Uint8Array(N * N * 4), wn = makeNoise2D(311), hgt = (x, y) => fbm(wn, x / 24, y / 24, 4, 2, 0.5);
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-    // kachelbar: Rauschen auf einem Torus abtasten
-    const h = (xx, yy) => { const a = xx / N * Math.PI * 2, b = yy / N * Math.PI * 2; return fbm(wn, Math.cos(a) * 9 + 50, Math.sin(a) * 9 + Math.cos(b) * 9, 4) + 0.6 * wn(Math.sin(b) * 9 + 20, Math.cos(a) * 4); };
-    const dx = h(x + 1, y) - h(x - 1, y), dy = h(x, y + 1) - h(x, y - 1);
-    const n = new THREE.Vector3(-dx * 2.5, -dy * 2.5, 1).normalize(); const i = (y * N + x) * 4;
-    data[i] = (n.x * 0.5 + 0.5) * 255; data[i + 1] = (n.y * 0.5 + 0.5) * 255; data[i + 2] = (n.z * 0.5 + 0.5) * 255; data[i + 3] = 255;
-  }
-  const t = new THREE.DataTexture(data, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(260, 260); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; return t;
-})();
-const waterMat = new THREE.MeshStandardMaterial({ color: EX ? new THREE.Color(EX.colors[0]).multiplyScalar(0.6) : palette.water, roughness: 0.06, metalness: 0.15, transparent: true, opacity: 0.88, normalMap: waterNormals, normalScale: new THREE.Vector2(0.35, 0.35), envMapIntensity: 1.6 });
-const water = new THREE.Mesh(new THREE.PlaneGeometry(8000, 8000), waterMat);
+// Wasser: durchsichtig am Ufer, spiegelt Landschaft und Himmel, Wellen und Schaum (src/world/wasser.js)
+const boden = collisionOnly ? null : bodenTextur(terrain, placed, pads);
+const water = collisionOnly ? new THREE.Mesh(new THREE.PlaneGeometry(8000, 8000)) : createWasser(boden, EX ? new THREE.Color(EX.colors[0]).multiplyScalar(0.35) : new THREE.Color(palette.water));
 water.rotation.x = -Math.PI / 2; water.position.y = WATER_LEVEL; water.receiveShadow = true;
-if (!collisionOnly) animated.push((t) => { waterNormals.offset.set(t * 0.004, t * 0.0027); });
+if (!collisionOnly) animated.push((t) => { water.userData.zeit(t); });
+const gras = collisionOnly ? null : createGras(boden, VEGETATION[EX?.id]?.grass ?? 1);
+if (gras) scene.add(gras);
 scene.add(water);
 
 // ---------- Vegetation (instanziert) ----------
@@ -284,6 +278,7 @@ const lastEye = new THREE.Vector3(Infinity,0,0);
 const beforeRender = target.onBeforeRender;
 const onRender = target.onBeforeRender = function(renderer, current, camera, ...args) {
   beforeRender.call(this, renderer, current, camera, ...args);
+  if (camera.userData.umgebung) return; // Aufnahme der Umgebungskarte: Pflanzen nicht umsortieren
   const eye = camera.position;
   const moved = lastEye.distanceToSquared(eye) >= 16;
   if (!moved && lastRotation.angleTo(camera.quaternion)<.055 && Math.abs(lastFov-camera.fov)<2) return;
@@ -326,7 +321,7 @@ function scatter(fn, variants, count, accept, { tilt = 0, minS = 0.8, maxS = 1.2
   if (EX && roadGap >= 4) roadGap = Math.max(roadGap, 8); // Dämme (10 m Fahrbahn) frei halten
   if (collisionOnly && !collide) return;
   const protos = Array.from({ length: variants }, (_, i) => fn(ctxFor(1000 + seed * 7 + i)));
-  const tiny = fn === nature.buildFlowers || fn === nature.buildGrassTuft;
+  const tiny = fn === nature.buildFlowers;
   const distant = tiny ? [] : protos.map((_,i) => fn({ ...ctxFor(1000 + seed * 7 + i), far:true }));
   const mats = protos.map(() => []);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3(), p = new THREE.Vector3();
@@ -373,21 +368,8 @@ scatter(nature.buildBush, 2, veg('bush', 1300), (x, z, h) => h < 120 && slopeAt(
 scatter(nature.buildRockLarge, 3, veg('rock', 600), (x, z, h) => slopeAt(x, z) > 0.25 || h > 60 || fbm(vn2, x / 90, z / 90, 2) > 0.35, { tilt: 0.6, minS: 0.6, maxS: 2.2, roadGap: 6, collide: 'mesh' });
 scatter(nature.buildRockSmall, 2, veg('rockSmall', 1600), () => true, { tilt: 0.8, minS: 0.6, maxS: 1.8, padGap: 1, roadGap: 2.5 });
 scatter(nature.buildFlowers, 3, veg('flowers', 2500), (x, z, h) => h < 80 && slopeAt(x, z) < 0.4 && fbm(vn, x / 70, z / 70, 2) > 0.1, { padGap: 0, roadGap: 2 });
-scatter(nature.buildGrassTuft, 3, veg('grass', lowDetail ? 30000 : 60000), (x, z, h) => h < 100 && slopeAt(x, z) < 0.5, { padGap: -2, roadGap: 2, minS: 0.8, maxS: 1.6 });
 
-// Wolken
-const clouds = new THREE.Group(); const crng = makeRng(5);
-const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, fog: false, transparent: true, opacity: 0.82, emissive: 0xdfe7ee, emissiveIntensity: 0.35, depthWrite: false });
-for (let i = 0; i < 0; i++) { // Wolken kommen jetzt aus dem Himmels-Shader
-  const c = new THREE.Group();
-  for (let j = 0; j < 6; j++) {
-    const s = 14 + crng() * 22;
-    const m = new THREE.Mesh(new THREE.IcosahedronGeometry(s, 3), cloudMat);
-    m.position.set((crng() - 0.5) * 70, (crng() - 0.5) * 8, (crng() - 0.5) * 30); m.scale.y = 0.45; c.add(m);
-  }
-  c.position.set((crng() - 0.5) * 2400, 260 + crng() * 120, (crng() - 0.5) * 2400);
-  clouds.add(c);
-}
+const clouds = new THREE.Group();
 scene.add(clouds);
 
 
@@ -400,7 +382,10 @@ scene.add(clouds);
     target.remove(scene);
     if (target.onBeforeRender === onRender) target.onBeforeRender = beforeRender;
     scene.traverse(o => { if (o.geometry) o.geometry.dispose(); });
-    if (waterNormals) waterNormals.dispose();
+    boden?.dispose();
   }
-  return { POIS, animated, clouds, terrain, water, colliders, placed, map: MAP_ID, dispose };
+  animated.push((t) => { wind.value = t; });
+  // Diese Dinge erscheinen in Spiegelungen der Umgebungskarte
+  for (const g of [terrain, water, ...placed]) g.traverse(o => o.layers.enable(1));
+  return { POIS, animated, clouds, gras, terrain, water, colliders, placed, map: MAP_ID, dispose };
 }

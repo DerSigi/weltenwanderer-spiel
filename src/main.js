@@ -1,6 +1,9 @@
 // Weltenwanderer – Battle Royale (three.js, Cel-Shading, LAN-Multiplayer)
 import * as THREE from 'three';
-import { Sky } from 'three/examples/jsm/objects/Sky.js';
+import { createHimmel } from './render/himmel.js';
+import { createGrafik } from './render/grafik.js';
+import { ladeTexturen } from './render/texturen.js';
+import { TEXTUREN } from './render/texturDateien.js';
 import { toon, palette, mesh } from './world/materials.js';
 import { makeRng } from './world/noise.js';
 import { heightAt, roadDist, WORLD_SIZE, WATER_LEVEL, MAPS, cleanMap, mapName, extraMapColor } from './world/terrain.js';
@@ -36,41 +39,17 @@ const $ = (id) => document.getElementById(id);
 const ctx0 = (seed = 1, extra = {}) => ({ THREE, toon, palette, mesh, rng: makeRng(seed), ...extra });
 
 // ---------- Renderer / Szene ----------
-const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: !!SHOT });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-renderer.setSize(innerWidth, innerHeight);
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFShadowMap;
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.48;
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!SHOT });
 document.body.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
-const HORIZON = new THREE.Color(0xa9bccb);
-scene.fog = new THREE.FogExp2(HORIZON, 0.0006);
 const aimView = new AimView();
 const camera = new THREE.PerspectiveCamera(BASE_FOV, innerWidth / innerHeight, 0.05, 6000);
 scene.add(camera);
-const sunDir = new THREE.Vector3(0.55, 0.5, 0.35).normalize();
-// Physikalischer Himmel (Rayleigh-/Mie-Streuung)
-const sky = new Sky(); sky.scale.setScalar(3200);
-Object.assign(sky.material.uniforms, {});
-sky.material.uniforms.turbidity.value = 4.5; sky.material.uniforms.rayleigh.value = 1.4;
-sky.material.uniforms.mieCoefficient.value = 0.004; sky.material.uniforms.mieDirectionalG.value = 0.82;
-sky.material.uniforms.sunPosition.value.copy(sunDir).multiplyScalar(1000);
-scene.add(sky);
-// Umgebungslicht und Spiegelungen aus dem Himmel
-{
-  const pm = new THREE.PMREMGenerator(renderer); const envScene = new THREE.Scene(); const s2 = new Sky(); s2.scale.setScalar(1000);
-  for (const k in sky.material.uniforms) s2.material.uniforms[k].value = sky.material.uniforms[k].value;
-  envScene.add(s2); scene.environment = pm.fromScene(envScene, 0, 0.1, 2000).texture; scene.environmentIntensity = 0.34; pm.dispose();
-}
-scene.add(new THREE.HemisphereLight(0xbfd6ee, 0x4a4632, 0.35));
-const sun = new THREE.DirectionalLight(0xfff1dc, 3.55);
-sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.00025; sun.shadow.normalBias = 0.095; sun.shadow.radius = 1.45;
-Object.assign(sun.shadow.camera, { left: -120, right: 120, top: 120, bottom: -120, near: 1, far: 1200 });
-scene.add(sun, sun.target);
+const himmel = createHimmel(); scene.add(himmel);
+const grafik = createGrafik(renderer, scene, camera, himmel);
+if (params.get('grafik')) grafik.setStufe(params.get('grafik'), false);
+const texturenBereit = ladeTexturen(TEXTUREN, grafik.qualitaet.textur).then(() => grafik.neueWelt());
 
 // ---------- Welt ----------
 // Karte: ?karte=<id> für Testbilder, sonst die zuletzt gewählte. Der Server legt sie beim Beitreten fest.
@@ -78,6 +57,7 @@ let chosenMap = cleanMap(params.get('karte') || (() => { try { return localStora
 let world = buildWorld(scene, { lowDetail: !!SHOT, map: chosenMap });
 const col = new Collision(world.colliders, world.terrain);
 world.colliders.length = 0;
+grafik.onStufe(q => world.gras?.userData.dichte(q.gras));
 /** Kartenwechsel: Welt, Kollision, Kisten, Bodenbeute, Minikarte und Inselkarte neu aufbauen. */
 function switchWorld(id) {
   id = cleanMap(id); if (id === world.map) return false;
@@ -86,7 +66,7 @@ function switchWorld(id) {
   for (const c of containers) scene.remove(c.group); containers.length = 0; placeContainers();
   for (const iid of [...items.keys()]) removeItem(iid);
   for (const [rid, r] of remotes) if (r.dummy) removeRemote(rid);
-  drawMapImg(); teamMap.refresh(); blood.clear();
+  drawMapImg(); teamMap.refresh(); blood.clear(); grafik.neueWelt(); world.gras?.userData.dichte(grafik.qualitaet.gras);
   return true;
 }
 const _bo = new THREE.Vector3(), _bd = new THREE.Vector3(0, -1, 0);
@@ -225,7 +205,7 @@ addEventListener('mousemove', e => {
   const sens = 0.0022 / Math.max(1, aimView.factor);
   me.yaw -= e.movementX * sens; me.pitch = Math.max(-1.5, Math.min(1.45, me.pitch - e.movementY * sens));
 });
-addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
 
 function nextTeam() {
   const max = Math.max(2, Math.ceil(game.lobby.length / Math.max(1, game.teamSize)) + 1);
@@ -1481,12 +1461,9 @@ function update(dt, t) {
   $('outzone').style.display = outside ? 'block' : 'none';
 
   // Welt
-  const focusPos = me.alive ? me.pos : camera.position;
-  sun.position.copy(focusPos).addScaledVector(sunDir, 500); sun.target.position.copy(focusPos);
   for (const u of world.animated) u(t);
-  world.clouds.children.forEach((c, i) => { c.position.x += dt * (3 + (i % 3)); if (c.position.x > 1300) c.position.x = -1300; });
   gear.update(dt, t, serverNow());
-  sky.position.copy(camera.position); sky.material.uniforms.time.value = t;
+  himmel.position.copy(camera.position); himmel.material.uniforms.time.value = t;
   updateEffects(dt); updateDamageNumbers(dt);
 
   // HUD
@@ -1628,6 +1605,11 @@ document.addEventListener('pointerlockchange', () => {
   if (!isLocked()) adsHeld=false;
 });
 
+// Testmodus: auf die Texturen warten, dann mehrere Bilder zeichnen (Umgebungskarte, Spiegelungen und Belichtung brauchen Vorlauf)
+async function testBild() {
+  await texturenBereit; await new Promise(f => setTimeout(f, 60));
+  for (let i = 0; i < 3; i++) grafik.render(0.0001, i === 0);
+}
 function finishShot() {
   if (document.body.dataset.sim) { const q = document.createElement('pre'); q.id = 'simlog'; q.textContent = document.body.dataset.sim; document.body.appendChild(q); }
   const pre = document.createElement('pre'); pre.id = 'shotdata'; pre.textContent = renderer.domElement.toDataURL('image/jpeg', 0.9); document.body.appendChild(pre); document.title = 'done ' + containers.length;
@@ -1647,7 +1629,7 @@ if (SHOT) {
     setTimeout(() => {
       thirdPerson = demo !== 'fp'; $('hud').style.display = 'block';
       if (demo === 'bus' || demo === 'glide') net.send({ t: 'start' });
-      setTimeout(() => {
+      setTimeout(async () => {
         me.yaw = yw; me.pitch = pt;
         if (demo === 'bus') { game.bus.t0 = serverNow() - 15000; }
         else if (demo === 'glide') { me.air = 'glide'; me.pos.set(x, heightAt(x, z) + (hh || 40), z); me.vel.set(0, -5, -12); }
@@ -1663,7 +1645,7 @@ if (SHOT) {
             window.__audio = { sound, soundViz, audioSettings };
           }
           const gt = params.get('gear'); // Test: &gear=federstiefel,pulsorter legt Ausrüstung an und alle Teile auf den Boden
-          if (gt) { window.__gear = gear; window.__cont = containers; window.__pois = world.POIS; window.__step = (n, t0) => { for (let i = 0; i < n; i++) update(1 / 30, t0 + i / 30); drawMini(); renderer.render(scene, camera); }; gt.split(',').forEach(g => { const [id, r] = g.split(':'); if (GEAR[id]) gear.give(gearItem(id, r || 'legendary')); }); Object.keys(GEAR).forEach((g, i) => addItem({ id: 9300 + i, ...gearItem(g, GEAR[g].rarity), x: x - 5.5 + i, z: z - 6 })); }
+          if (gt) { window.__gear = gear; window.__cont = containers; window.__pois = world.POIS; window.__step = (n, t0) => { for (let i = 0; i < n; i++) update(1 / 30, t0 + i / 30); drawMini(); grafik.render(1 / 30); }; gt.split(',').forEach(g => { const [id, r] = g.split(':'); if (GEAR[id]) gear.give(gearItem(id, r || 'legendary')); }); Object.keys(GEAR).forEach((g, i) => addItem({ id: 9300 + i, ...gearItem(g, GEAR[g].rarity), x: x - 5.5 + i, z: z - 6 })); }
         }
         adsHeld = params.has('ads');
         for (let i = 0; i < (adsHeld ? 10 : 4); i++) update(0.05, 1 + i * 0.05);
@@ -1717,19 +1699,17 @@ if (SHOT) {
           }
           for (let i = 0; i < 30; i++) update(1 / 30, 3 + i / 30);
         }
-        drawMini(); renderer.render(scene, camera); finishShot();
+        drawMini(); await testBild(); finishShot();
         if (params.get('knock')) { renderer.domElement.style.opacity = 0; document.body.style.background = `url(${$('shotdata').textContent}) 0 0/100% 100%`; $('lobbypanel').style.display = 'none'; }
       }, 120);
     }, 60);
   } else {
-    updateCamera(1, 1.3); sky.position.copy(camera.position);
-    // Sonne wie im Spiel über den Blickpunkt legen, sonst fehlen Schatten und Seitenlicht.
-    sun.position.copy(camera.position).addScaledVector(sunDir, 500); sun.target.position.copy(camera.position);
-    drawMini(); renderer.render(scene, camera); finishShot();
+    updateCamera(1, 1.3); himmel.position.copy(camera.position);
+    drawMini(); testBild().then(finishShot);
   }
   // Der Testmodus zeichnet nur ein Bild. Größenänderung, Tabwechsel oder ein
   // verlorener WebGL-Kontext (Safari) leeren die Leinwand, daher neu zeichnen.
-  const redraw = () => { if (!document.hidden) requestAnimationFrame(() => renderer.render(scene, camera)); };
+  const redraw = () => { if (!document.hidden) requestAnimationFrame(() => grafik.render(0.016)); };
   addEventListener('resize', redraw); document.addEventListener('visibilitychange', redraw);
   renderer.domElement.addEventListener('webglcontextrestored', redraw);
 } else {
@@ -1743,11 +1723,9 @@ if (SHOT) {
       const t=clock.getElapsed(), ground=heightAt(150,120);
       camera.position.set(164+Math.sin(t*.046)*4,ground+12,137);
       camera.lookAt(139,ground+3,103);
-      sky.position.copy(camera.position); sky.material.uniforms.time.value=t;
-      sun.target.position.set(150,ground,120);
-      sun.position.copy(sun.target.position).addScaledVector(sunDir,420);
+      himmel.position.copy(camera.position); himmel.material.uniforms.time.value=t;
       for(const u of world.animated) u(t);
     }
-    drawMini(); renderer.render(scene, camera);
+    drawMini(); grafik.render(dt);
   });
 }
