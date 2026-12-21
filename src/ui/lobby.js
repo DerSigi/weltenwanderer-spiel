@@ -109,7 +109,7 @@ export function createLobby({ onLook, onEmote, poseOf } = {}) {
     const name = lobby.myName || $('pname')?.value.trim() || 'Du';
     myTag.innerHTML = `${esc(name)}<small>Stufe ${F.stats().level}${lobby.danceId ? ' · tanzt' : ''}</small>`;
   }
-  $('pname')?.addEventListener('input', setMyTag);
+  $('pname')?.addEventListener('input', () => { if (!lobby.connected && F.setName($('pname').value)) lobby.refreshProfil(); else setMyTag(); });
   /** Freunde aus dem Tailscale-Netz, die (noch) nicht in deiner Runde sind */
   const holoFriends = () => friends.available && friends.phase === 'online' && !friends.room && !lobby.connected ? friends.peers.filter(p => p.Online) : [];
   function buildParty() {
@@ -367,6 +367,11 @@ export function createLobby({ onLook, onEmote, poseOf } = {}) {
   if (KATEGORIEN[q.get('kat')]) { lobby.kat = q.get('kat'); rebuild(); hudSpind(); }
   if (renderer) { resize(); renderer.setAnimationLoop(frame); }
 
+  /** Profil wurde gewechselt (anderer Name) oder vom Host übernommen: Auswahl, Stufe und Spind neu zeigen */
+  lobby.refreshProfil = () => {
+    lobby.skinId = F.getAuswahl('skin'); lobby.gliderId = F.getAuswahl('gleiter'); lobby.preview = null;
+    hudLevel(); setMyTag(); rebuild(); hudSpind(); if (intro.dataset.tab === 'fortschritt') hudFortschritt();
+  };
   lobby.skin = () => lobby.skinId;
   lobby.glider = () => lobby.gliderId;
   /** Nach dem Beitreten: Formular weg, Mitspieler-Karte an */

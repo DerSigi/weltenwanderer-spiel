@@ -858,6 +858,7 @@ function onNet(m) {
       const hostPick = m.phase === 'lobby' && m.host === m.id;
       game.map = cleanMap(m.map); if (!hostPick) switchWorld(game.map);
       me.id = m.id; me.color = m.color; me.name = m.name;
+      if (m.profil) { Fortschritt.uebernehmen(m.profil); lobby.refreshProfil?.(); } // Skins/Fortschritt, die der Host unter diesem Namen kennt
       myModel = buildSkinnedPlayer(ctx0(m.id * 31 + 7), skinById(m.skin), m.color);
       myModel.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(myModel);
       me.skin = m.skin; me.glider = m.glider; myGlider = makeGliderFor(m.color, m.glider); myGlider.visible = false; myModel.add(myGlider);
@@ -1591,12 +1592,16 @@ function start(e,networkFactory) {
   e?.preventDefault();
   if (started || (!networkFactory && $('startbtn').hidden)) return;
   const name = $('pname').value.trim() || 'Spieler'; try { localStorage.setItem('ww-name', name); } catch (err) {}
+  if (Fortschritt.setName(name)) lobby.refreshProfil?.();
   document.activeElement?.blur();
   started = true; if (!lobby.active) intro.style.display = 'none'; $('hud').style.display = 'block'; sound.init();
   me.yaw=0; me.pitch=-.12;
   net = networkFactory ? networkFactory(onNet,col) : onServer ? createWsConnection(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`, onNet, () => toast('Verbindung zum Server verloren', '#e8483b')) : createLocalConnection(onNet,col);
-  net.hello(name, lobby.skin(), lobby.glider());
+  net.hello(name, lobby.skin(), lobby.glider(), Fortschritt.profil());
 }
+// Jede Änderung am Profil (EP, Freischaltung, Skinwahl) geht gebündelt an den Host, der sie unter dem Namen speichert
+let profilTimer = 0;
+Fortschritt.onChange(() => { if (!profilTimer) profilTimer = setTimeout(() => { profilTimer = 0; if (net && me.id && !net.local) net.send({ t: 'profil', profil: Fortschritt.profil() }); }, 1000); });
 $('join').addEventListener('submit',start);
 document.addEventListener('pointerlockchange', () => {
   if (isLocked()) dragMode=false;

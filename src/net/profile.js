@@ -1,0 +1,59 @@
+// Spielerprofile nach Benutzername: Fortschritt (EP, Runden, …) und gewählter Skin/Gleiter.
+// Läuft im Browser (fortschritt.js, Browser-Host) und auf dem Node-Server (gamelogic.js).
+// Ein Profil: { d: { sekunden, matches, kills, siege, ep }, skin, glider, ts } – ts = Zeitpunkt der letzten Skin-/Gleiterwahl (ms).
+import { cleanSkin, cleanGlider } from './skinIds.js';
+
+export const STAT_KEYS = ['sekunden', 'matches', 'kills', 'siege', 'ep'];
+const MAX_WERT = 1e9, MAX_PROFILE = 2000;
+
+/** Schlüssel aus dem Namen (wie der Server ihn kürzt, ohne Groß/Klein). Leer oder „Spieler“ → null (kein gemeinsames Profil). */
+export function profilKey(name) {
+  const k = String(name ?? '').trim().slice(0, 16).trim().toLowerCase();
+  return !k || /^spieler( \d+)?$/.test(k) ? null : k;
+}
+const zahl = (v, max = MAX_WERT) => { v = Math.floor(+v); return Number.isFinite(v) && v > 0 ? Math.min(v, max) : 0; };
+/** Unbekanntes von außen säubern. */
+export function cleanProfil(p) {
+  p = p && typeof p === 'object' ? p : {};
+  const d = {}; for (const k of STAT_KEYS) d[k] = zahl(p.d?.[k]);
+  return { d, skin: cleanSkin(p.skin), glider: cleanGlider(p.glider), ts: zahl(p.ts, 1e14) };
+}
+/** Zwei Stände zusammenführen: Werte können nur wachsen, die neuere Skin-/Gleiterwahl gewinnt. */
+export function mergeProfil(a, b) {
+  if (!a) return cleanProfil(b); if (!b) return cleanProfil(a);
+  a = cleanProfil(a); b = cleanProfil(b);
+  const d = {}; for (const k of STAT_KEYS) d[k] = Math.max(a.d[k], b.d[k]);
+  const neu = b.ts > a.ts ? b : a;
+  return { d, skin: neu.skin, glider: neu.glider, ts: neu.ts };
+}
+
+/**
+ * Profilspeicher des Hosts. load() → { key: profil } (oder null), write(obj) speichert alles (verzögert gebündelt).
+ * get(name) / update(name, profil) → zusammengeführtes Profil oder null (ohne gültigen Namen).
+ */
+export function createProfilStore({ load = () => null, write = () => {}, delay = 1500 } = {}) {
+  const map = new Map();
+  try { for (const [k, v] of Object.entries(load() || {})) if (profilKey(k) === k) map.set(k, cleanProfil(v)); } catch (e) {}
+  let timer = null;
+  const flush = () => { timer = null; try { write(Object.fromEntries(map)); } catch (e) {} };
+  return {
+    get(name) { const k = profilKey(name); return k ? map.get(k) || null : null; },
+    update(name, profil) {
+      const k = profilKey(name); if (!k) return null;
+      if (!map.has(k) && map.size >= MAX_PROFILE) return cleanProfil(profil);
+      const p = mergeProfil(map.get(k), profil); map.set(k, p);
+      if (!timer) timer = setTimeout(flush, delay);
+      return p;
+    },
+    flush() { if (timer) { clearTimeout(timer); flush(); } },
+    size: () => map.size,
+  };
+}
+
+/** Speicher für den Browser-Host (Tailscale-Lobby): localStorage des Gastgebers. */
+export function browserProfilStore(key = 'ww-host-profile') {
+  return createProfilStore({
+    load: () => JSON.parse(localStorage.getItem(key) || '{}'),
+    write: (obj) => localStorage.setItem(key, JSON.stringify(obj)),
+  });
+}

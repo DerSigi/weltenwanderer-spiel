@@ -2,6 +2,14 @@
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os';
 import { WebSocketServer } from 'ws';
 import { GameServer } from './gamelogic.js';
+import { createProfilStore } from './profile.js';
+
+// Profile der Spieler (Skins, Freischaltungen, Fortschritt) nach Benutzername, als JSON neben dem Server.
+const PROFIL_DATEI = process.env.WW_PROFILE || path.join(__dirname, 'weltenwanderer-profile.json');
+const profiles = createProfilStore({
+  load: () => fs.existsSync(PROFIL_DATEI) ? JSON.parse(fs.readFileSync(PROFIL_DATEI, 'utf8')) : null,
+  write: (obj) => { const tmp = PROFIL_DATEI + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(obj, null, 1)); fs.renameSync(tmp, PROFIL_DATEI); },
+});
 
 const PORT = +(process.argv[2] || process.env.PORT || 8080);
 const HTML = [path.join(__dirname, 'Weltenwanderer.html'), path.join(__dirname, 'dist', 'index.html'), path.join(__dirname, 'index.html')].find(f => fs.existsSync(f));
@@ -24,7 +32,7 @@ function botCollision(map) {
   }
   return w.col;
 }
-const game = new GameServer(botCollision('insel'), { collisionFor: botCollision });
+const game = new GameServer(botCollision('insel'), { collisionFor: botCollision, profiles });
 
 const server = http.createServer((req, res) => {
   if (req.url === '/' || req.url.startsWith('/?') || req.url.startsWith('/index.html')) {
@@ -37,7 +45,7 @@ wss.on('connection', (ws) => {
   const conn = { send: (s) => { if (ws.readyState === 1) ws.send(s); } };
   ws.on('message', (data) => {
     let msg; try { msg = JSON.parse(data); } catch { return; }
-    if (msg.t === 'hello' && !conn.player) { const p = game.join(conn, msg.name, msg.skin, msg.glider); console.log(`+ ${p.name} ist beigetreten (${game.players.size} online)`); }
+    if (msg.t === 'hello' && !conn.player) { const p = game.join(conn, msg.name, msg.skin, msg.glider, msg.profil); console.log(`+ ${p.name} ist beigetreten (${game.players.size} online)`); }
     else game.handle(conn, msg);
   });
   ws.on('close', () => { if (conn.player) console.log(`- ${conn.player.name} hat das Spiel verlassen`); game.leave(conn); });
@@ -48,5 +56,8 @@ server.listen(PORT, '0.0.0.0', () => {
   console.log(`  Auf diesem Rechner:  http://localhost:${PORT}`);
   for (const list of Object.values(os.networkInterfaces())) for (const a of list || [])
     if (a.family === 'IPv4' && !a.internal) console.log(`  Im Netzwerk (Freunde): http://${a.address}:${PORT}`);
+  console.log(`  Spielerprofile (Skins nach Name): ${PROFIL_DATEI} · ${profiles.size()} gespeichert`);
   console.log('\n  Beenden mit Ctrl+C.\n');
 });
+// Beim Beenden noch ausstehende Profiländerungen schreiben
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { profiles.flush(); process.exit(0); });
