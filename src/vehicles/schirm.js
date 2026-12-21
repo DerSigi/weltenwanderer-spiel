@@ -38,14 +38,14 @@ const naehteBild = (zellen) => bild('naehte' + zellen, 1024, 512, (c, w, h) => {
 
 /** Flächenfallschirm: Ober-/Untersegel mit gewölbten Kammern, offene Nase, Zwischenrippen.
  *  farbe(i) → Farbe der Kammer; oben/unten = fertige Gewebe (sonst Nahtbild × Kammerfarbe). */
-export function fluegel({ mesh }, { zellen = 12, H = 2.55, AR = 2.9, halb = 2.0, tiefe = 1.36, dicke = 0.19, farbe = null, oben = null, unten = null } = {}) {
+export function fluegel({ mesh }, { zellen = 12, H = 2.55, AR = 2.9, halb = 2.0, tiefe = 1.36, dicke = 0.19, vor = 0.32, farbe = null, oben = null, unten = null } = {}) {
   const AM = Math.asin(halb / AR), JE = 5, N = zellen * JE, M = 14;
-  const punkt = (s, u, ob, extra = 0) => { const a = s * AM, c = tiefe * (1 - 0.34 * s * s), b = Math.abs(Math.sin((s + 1) / 2 * zellen * Math.PI)), form = Math.sqrt(u) * (1 - u) * 2.6 + 0.02 * (1 - u), t = (ob ? 0.72 : -0.28) * dicke * form * (0.86 + 0.24 * b) * (1 - 0.35 * s * s) + (ob ? extra : -extra), r = AR + t; return [r * Math.sin(a), H + 0.35 - AR + r * Math.cos(a), -c * 0.45 + u * c - (ob ? 0 : 0.0)]; };
+  const punkt = (s, u, ob, extra = 0) => { const a = s * AM, c = tiefe * (1 - 0.34 * s * s), b = Math.abs(Math.sin((s + 1) / 2 * zellen * Math.PI)), form = Math.sqrt(u) * (1 - u) * 2.6 + 0.02 * (1 - u), t = (ob ? 0.72 : -0.28) * dicke * form * (0.86 + 0.24 * b) * (1 - 0.35 * s * s) + (ob ? extra : -extra), r = AR + t; return [r * Math.sin(a), H + 0.35 - AR + r * Math.cos(a), -c * 0.45 + u * c - vor - 0.055 * b * Math.pow(1 - u, 4)]; };
   const netze = [], c = new T.Color();
   for (const ob of [true, false]) {
     const P = [], U = [], C = [], I = []; for (let z = 0; z < zellen; z++) for (let i = 0; i <= JE; i++) for (let j = 0; j <= M; j++) { const u = Math.pow(ob ? j / M : 0.035 + 0.965 * j / M, 1.4), q = (z + i / JE) / zellen; P.push(...punkt(q * 2 - 1, u, ob)); U.push(q, 1 - u); c.set(farbe ? farbe(z, ob) : 0xffffff); C.push(c.r, c.g, c.b); if (i && j) { const o = (z * (JE + 1) + i - 1) * (M + 1) + j - 1, b = o + M + 1; if (ob) I.push(o, o + 1, b, o + 1, b + 1, b); else I.push(o, b, o + 1, o + 1, b, b + 1); } }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); g.setAttribute('color', new T.Float32BufferAttribute(C, 3)); g.setIndex(I); g.computeVertexNormals();
-    netze.push(mesh(g, (ob ? oben : unten) || gewebe('kammern' + zellen + ob, { map: naehteBild(zellen), vertexColors: true, durch: ob ? 0.5 : 0.42 })));
+    netze.push(mesh(g, (ob ? oben : unten) || gewebe('kammern' + zellen + ob, { map: naehteBild(zellen), vertexColors: true, durch: ob ? 0.5 : 0.95 })));
   }
   // Rippen (Profilwände), sichtbar durch die offene Nase und an den Enden
   const P = [], I = []; for (let z = 0; z <= zellen; z++) for (let j = 0; j <= M; j++) { const u = Math.pow(j / M, 1.4), s = z / zellen * 2 - 1; P.push(...punkt(s, u, true), ...punkt(s, u, false)); if (j) { const o = (z * (M + 1) + j - 1) * 2; I.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); } }
@@ -59,7 +59,7 @@ const LEINE = 0x2c2d2b;
 export function leinen(k, f, zellen, farben = [0x7b2a20, 0x8d8a7c, 0x33404c]) {
   const h = zellen / 2; for (const e of [-1, 1]) { const G = GURTE[e < 0 ? 0 : 1];
     [0.1, 0.4, 0.68].forEach((u, r) => { const start = [G[0], G[1], G[2] + (r - 1) * 0.022]; for (let gr = 0; gr < 3; gr++) { const ri = [gr * 2 + 0.0001, gr * 2 + 1, gr * 2 + 2].map(n => n * e / h).filter(s => Math.abs(s) <= 1.001 && !(gr && Math.abs(s) * h < gr * 2 + 0.5)); const z = ri.map(s => f.punkt(s, u, false)), m = [0, 1, 2].map(i => start[i] + (z.reduce((a, p) => a + p[i], 0) / z.length - start[i]) * 0.66); k.stab('stoff', farben[r], start, m, 0.0032, 4); for (const p of z) k.stab('stoff', farben[r], m, p, 0.0024, 3); } });
-    const griff = [e * 0.3, 0.62, -0.1], m = [e * 0.95, 1.95, 0.42]; k.stab('stoff', 0xb39a35, griff, [G[0] + e * 0.012, G[1] + 0.02, 0.03], 0.0032, 4); k.stab('stoff', 0xb39a35, [G[0] + e * 0.012, G[1] + 0.02, 0.03], m, 0.0032, 4); for (const s of [0.3, 0.5, 0.7, 0.9]) k.stab('stoff', 0xb39a35, m, f.punkt(e * s, 1, false), 0.0024, 3); }
+    const griff = [e * 0.3, 0.6, -0.2], m = [e * 0.95, 1.95, 0.15]; k.stab('stoff', 0xb39a35, griff, [G[0] + e * 0.012, G[1] + 0.02, 0.03], 0.0032, 4); k.stab('stoff', 0xb39a35, [G[0] + e * 0.012, G[1] + 0.02, 0.03], m, 0.0032, 4); for (const s of [0.3, 0.5, 0.7, 0.9]) k.stab('stoff', 0xb39a35, m, f.punkt(e * s, 1, false), 0.0024, 3); }
 }
 /** Einzelne Leine zum nächstgelegenen Tragegurt. */
 export function leine(k, p, farbe = LEINE, r = 0.0032) { for (const G of p[0] < -0.05 ? [GURTE[0]] : p[0] > 0.05 ? [GURTE[1]] : GURTE) k.stab('stoff', farbe, p, G, r, 4); }
@@ -69,7 +69,7 @@ export function tragegurte(ctx, k, farbe = 0x3f4131, schlaufe = 0xa8891f) {
     for (const d of [-0.022, 0, 0.022]) k.riemen('stoff', farbe, [[G[0], G[1] - 0.012, d], [G[0] * 0.9, 0.56, d * 0.8], [G[0] * 0.75, 0.38, d * 0.35]], 0.018, 0.003, [0.25, 0, 0.97]);
     k.riemen('stoff', farbe, [[G[0] * 0.76, 0.4, 0], [G[0] * 0.62, 0.2, 0], [G[0] * 0.5, 0.05, 0]], 0.042, 0.004, [0.25, 0, 0.97]); for (const y of [0.36, 0.12]) k.box('stoff', 0xc9c4ac, 0.0062, 0.03, 0.036, G[0] * (0.5 + (y - 0.05) * 0.75), y, 0, 0, 0, -e * 0.17, 0.001);
     for (const d of [-0.022, 0, 0.022]) { k.torus('stahl', 0xb9bcbb, 0.011, 0.0026, G[0], G[1], d, 0, 0, 0, Math.PI * 2, 12); } k.torus('stahl', 0xa7aaa9, 0.03, 0.0045, G[0] * 0.79, 0.4, 0, 0, Math.PI / 2, 0, Math.PI * 2, 20);
-    k.box('stahl', 0x8e9190, 0.007, 0.045, 0.05, G[0] * 0.56, 0.1, 0, 0, 0, -e * 0.17, 0.002); k.riemen('stoff', schlaufe, [[e * 0.3, 0.62, -0.1], [e * 0.33, 0.57, -0.1], [e * 0.335, 0.5, -0.1], [e * 0.3, 0.465, -0.1], [e * 0.265, 0.5, -0.1], [e * 0.27, 0.57, -0.1], [e * 0.3, 0.62, -0.1]], 0.024, 0.004, [0, 0, 1]);
+    k.box('stahl', 0x8e9190, 0.007, 0.045, 0.05, G[0] * 0.56, 0.1, 0, 0, 0, -e * 0.17, 0.002); k.riemen('stoff', schlaufe, [[0, 0.6], [0.03, 0.55], [0.035, 0.48], [0, 0.445], [-0.035, 0.48], [-0.03, 0.55], [0, 0.6]].map(([x, y]) => [e * (0.3 + x), y, -0.2]), 0.024, 0.004, [0, 0, 1]);
     k.cyl('stahl', 0x9a2a1c, 0.013, 0.013, 0.012, G[0] * 0.72, 0.33, -0.022, 12, Math.PI / 2); }
   k.riemen('stoff', farbe, [[-0.105, 0.06, 0], [0, 0.035, 0], [0.105, 0.06, 0]], 0.04, 0.004, [0, 0, 1]); k.torus('stahl', 0xb0b3b2, 0.03, 0.006, 0, 0.015, 0, 0, Math.PI / 2, 0, Math.PI * 2, 18);
 }

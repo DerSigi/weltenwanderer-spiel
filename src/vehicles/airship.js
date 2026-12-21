@@ -99,7 +99,7 @@ export function buildAirship(ctx) {
 
   // ---------------- Aufhängung ----------------
   { const f = (u, v) => { const a = u * Math.PI * 2, e = (x, p) => Math.sign(x) * Math.pow(Math.abs(x), p), w = 1.0 + 0.55 * v; return [w * e(Math.cos(a), 0.5), 2.6 + v * 3.75, (5.2 + v * 1.8) * e(Math.sin(a), 0.6)]; }; k.flaeche('blech', 0x626867, f, 48, 4, { um: true }); for (const v of [0.1, 0.5]) { const p = []; for (let i = 0; i <= 48; i++) p.push(f(i / 48, v)); k.rohr('blech', 0x4b5150, p, 0.03, 5, 96); } k.druck('nr', 1.6, 1.29, 4.3, -1, 0, Math.PI / 2, 0, 0x24292b); k.druck('nr', 1.6, -1.29, 4.3, -1, 0, -Math.PI / 2, 0, 0x24292b); }
-  for (let i = 0; i < 7; i++) for (const e of [-1, 1]) { const z = -5.4 + i * 1.85; k.stab('stahl', 0x3b4040, [e * (B - 0.1), H + 0.22, z], haut(-z * 1.7, e * Math.PI * 0.75, 0.05), 0.016, 5); }
+  for (let i = 0; i < 7; i++) for (const e of [-1, 1]) { const z = -5.4 + i * 1.85; k.stab('stahl', 0x3b4040, [e * (B - 0.02), H + 0.34, z], haut(-z * 1.7, e * Math.PI * 0.75, 0.05), 0.016, 5); }
 
   // ---------------- Mantelschrauben ----------------
   const props = [], blink = new T.Group(), EX = 5.9, EY = 3.5, EZ = -3.4;
@@ -126,7 +126,7 @@ export function buildAirship(ctx) {
 /** Standard-Gleitschirm: Flächenfallschirm in der Farbe des Spielers. */
 export function buildGlider(ctx) {
   const { THREE: T } = ctx, g = new T.Group(), k = bausatz(ctx), c = new T.Color(ctx.color ?? 0xc94a3a), hsl = {}; c.getHSL(hsl);
-  const haupt = new T.Color().setHSL(hsl.h, Math.min(hsl.s * 1.1, 0.72), Math.min(Math.max(hsl.l * 0.62, 0.08), 0.3)), dunkel = new T.Color(0x24282a), hell = new T.Color(0x9b988a), NC = 12;
+  const haupt = new T.Color().setHSL(hsl.h, Math.min(hsl.s * 1.1, 0.72), Math.min(Math.max(hsl.l * 0.78, 0.12), 0.34)), dunkel = new T.Color(0x24282a), hell = new T.Color(0x9b988a), NC = 12;
   const f = fluegel(ctx, { zellen: NC, farbe: (i) => i === 5 || i === 6 ? hell : i === 1 || i === 10 ? dunkel : haupt }); f.netze.forEach(m => g.add(m));
   leinen(k, f, NC); tragegurte(ctx, k); k.into(g);
   g.userData = { name: 'Gleitschirm', footprint: 0 };
