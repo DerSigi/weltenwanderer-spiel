@@ -49,7 +49,7 @@ const rt = (w, h, o = {}) => new THREE.WebGLRenderTarget(Math.max(1, w | 0), Mat
 export function createGrafik(renderer, scene, camera, himmel) {
   let wahl = geladeneStufe(), stufe = wahl === 'auto' ? 'hoch' : wahl, Q = STUFEN[stufe];
   renderer.toneMapping = THREE.NoToneMapping; renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.info.autoReset = false;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.info.autoReset = false; renderer.debug.checkShaderErrors = typeof location !== 'undefined' && /[?&](shot|test)=/.test(location.search); // Fehlerabfrage hält jedes Übersetzen an
   const sonne = new SunLight(0xffe8cf, 5.6); sonne.position.copy(SONNE); sonne.castShadow = true;
   sonne.shadow.bias = -0.00012; sonne.shadow.normalBias = 0.045; sonne.shadow.radius = 3; scene.add(sonne);
   // Schattenkaskaden unabhängig vom Sichtfeld: es ändert sich beim Sprinten und Zielen, sonst flimmern die Kanten
@@ -128,7 +128,7 @@ export function createGrafik(renderer, scene, camera, himmel) {
 
   // ---------- Umgebungskarte: die Welt um den Spieler für Spiegelungen und Umgebungslicht ----------
   const pmrem = new THREE.PMREMGenerator(renderer), umCam = new THREE.PerspectiveCamera(90, 1, 1.5, 5000); umCam.userData.umgebung = true; umCam.layers.set(EBENE_UMGEBUNG);
-  let wuerfel, umZiel = null, seite = -1; const umOrt = new THREE.Vector3(Infinity, 0, 0), umMitte = new THREE.Vector3();
+  let umBereit = false, wuerfel, umZiel = null, seite = -1; const umOrt = new THREE.Vector3(Infinity, 0, 0), umMitte = new THREE.Vector3();
   const RICHT = [[1, 0, 0, 0, -1, 0], [-1, 0, 0, 0, -1, 0], [0, 1, 0, 0, 0, 1], [0, -1, 0, 0, 0, -1], [0, 0, 1, 0, -1, 0], [0, 0, -1, 0, -1, 0]];
   function seiteZeichnen(i) {
     const [x, y, z, a, b, c] = RICHT[i]; umCam.position.copy(umMitte); umCam.up.set(a, b, c); umCam.lookAt(umMitte.x + x, umMitte.y + y, umMitte.z + z); umCam.updateMatrixWorld();
@@ -137,10 +137,13 @@ export function createGrafik(renderer, scene, camera, himmel) {
     renderer.setRenderTarget(wuerfel, i); renderer.clear(); renderer.render(scene, umCam);
     renderer.shadowMap.autoUpdate = auto; himmel.position.copy(hp); sd.value = 1; nt.value = nw; ssrUniforms.uSSR.value = ss;
   }
-  function umgebungFertig() { const neu = pmrem.fromCubemap(wuerfel.texture); umZiel?.dispose(); umZiel = neu; scene.environment = neu.texture; scene.environmentIntensity = 1.12; }
-  function umgebung(sofort) {
+  function umgebungFertig() { const neu = pmrem.fromCubemap(wuerfel.texture); umZiel?.dispose(); umZiel = neu; scene.environment = neu.texture; scene.environmentIntensity = 1.12; umBereit = true; }
+  function umgebungAnlegen() {
     if (!wuerfel || wuerfel.width !== Q.umgebung) { wuerfel?.dispose(); wuerfel = new THREE.WebGLCubeRenderTarget(Q.umgebung, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); seite = -1; umOrt.x = Infinity; }
-    if (seite < 0 && umOrt.distanceTo(camera.position) > (scene.environment ? 14 : 0)) { umOrt.copy(camera.position); umMitte.copy(camera.position); umMitte.y += 7; /* über Dach und Büschen, damit ein Raum nicht die ganze Umgebung verdunkelt */ seite = 0; }
+  }
+  function umgebung(sofort) {
+    umgebungAnlegen();
+    if (seite < 0 && umOrt.distanceTo(camera.position) > (umBereit ? 14 : 0)) { umOrt.copy(camera.position); umMitte.copy(camera.position); umMitte.y += 7; /* über Dach und Büschen, damit ein Raum nicht die ganze Umgebung verdunkelt */ seite = 0; }
     if (seite < 0) return;
     if (sofort) { for (let i = 0; i < 6; i++) seiteZeichnen(i); umgebungFertig(); seite = -1; return; }
     if (seite < 6) seiteZeichnen(seite++); else { umgebungFertig(); seite = -1; } // eine Seite je Bild: kein Ruckeln
@@ -158,10 +161,17 @@ export function createGrafik(renderer, scene, camera, himmel) {
     /** Nach Kartenwechsel: Umgebungskarte sofort neu aufnehmen. */
     neueWelt() { umOrt.x = Infinity; seite = -1; renderer.shadowMap.needsUpdate = true; },
     groesse,
+    /** Shader der Welt schon in der Lobby übersetzen (im Hintergrund, soweit der Treiber das kann): sonst steht das erste Bild lange still. */
+    async vorwaermen() {
+      if (!renderer.extensions.has('KHR_parallel_shader_compile')) return; // ohne Hintergrundübersetzung würde nur die Lobby stehen
+      if (!bild) groesse();
+      if (!scene.environment) { umgebungAnlegen(); renderer.setRenderTarget(wuerfel, 0); renderer.clear(); umgebungFertig(); umBereit = false; } // leere Umgebungskarte: gehört zum Shaderschlüssel
+      renderer.setRenderTarget(bild); const fertig = renderer.compileAsync(scene, camera); renderer.setRenderTarget(null); await fertig;
+    },
     render(dt = 0.016, sofort = false) {
       zeit += dt; renderer.info.reset(); camera.updateMatrixWorld(); if (!bild) groesse();
       messen(dt);
-      umgebung(sofort || !scene.environment);
+      umgebung(sofort || !umBereit);
       ssrUniforms.uVorbild.value = halb.texture; ssrUniforms.uSSR.value = G.uSprung.value ? 0 : Q.ssr;
       renderer.setRenderTarget(bild); renderer.clear(); renderer.render(scene, camera);
       G.uInvP.value.copy(camera.projectionMatrixInverse); G.uInvV.value.copy(camera.matrixWorld); G.uP.value.copy(camera.projectionMatrix); G.uAuge.value.setFromMatrixPosition(camera.matrixWorld);

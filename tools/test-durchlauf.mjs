@@ -7,6 +7,8 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const HTML = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../dist/index.html'), ORDNER = process.argv[2], TEIL = process.argv[3] || '', fehler = [], t0 = Date.now();
 const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const p = await b.newPage({ viewport: { width: 640, height: 360 } }); p.setDefaultTimeout(60000);
+// Die echte Mauszeigersperre lässt Chromium ohne Fenster endlos Mausereignisse erzeugen, bis der Speicher voll ist. Abgelehnt nimmt das Spiel die Ziehsteuerung.
+await p.addInitScript(() => { HTMLCanvasElement.prototype.requestPointerLock = () => Promise.reject(new Error('im Test gesperrt')); });
 p.on('console', m => { if (['error', 'warning'].includes(m.type()) && !/ReadPixels|GPU stall/.test(m.text())) fehler.push(m.text().slice(0, 600)); });
 p.on('pageerror', e => fehler.push('Ausnahme: ' + e.stack.slice(0, 600)));
 const w = (f, a) => p.evaluate(f, a), log = (...x) => console.log(((Date.now() - t0) / 1000).toFixed(0).padStart(4) + ' s', ...x);
@@ -40,12 +42,14 @@ try {
   await w(() => { const m = __ww.me; m.__x = m.pos.x; m.__z = m.pos.z; }); await p.keyboard.down('w');
   await bis(() => Math.hypot(__ww.me.pos.x - __ww.me.__x, __ww.me.pos.z - __ww.me.__z) > 1.5, 'laufen', 15000); await p.keyboard.up('w'); const geh = await halten(['w'], 600);
   const spr = await halten(['Shift', 'w'], 1800); pruef(spr.sprint && spr.v > geh.v * 1.1, 'sprinten', `${spr.v.toFixed(1)} m/s`);
+  await p.waitForFunction(() => !__ww.me.sprint && !__ww.me.moving); // aus dem Sprint heraus wäre C Rutschen statt Ducken
   await p.keyboard.press('c'); await p.waitForTimeout(700); pruef(await w(() => __ww.me.stance) === 'crouch', 'ducken'); await bild('ducken'); await p.keyboard.press('c'); await p.waitForTimeout(500);
   await p.keyboard.press('y'); await p.waitForTimeout(700); pruef(await w(() => __ww.me.stance) === 'prone', 'hinlegen'); await p.keyboard.press('y'); await p.waitForTimeout(500);
   await p.mouse.move(320, 180); await p.mouse.down({ button: 'right' }); await p.waitForTimeout(1200); pruef(await w(() => __ww.me.ads), 'zielen'); await bild('zielen');
   const m0 = (await inv())[await w(() => __ww.me.slot)]?.ammo; await p.mouse.down(); await p.waitForTimeout(900); await bild('schuss'); await p.mouse.up(); await p.mouse.up({ button: 'right' });
   const m1 = (await inv())[await w(() => __ww.me.slot)]?.ammo; pruef(m1 < m0, 'schießen', `${m0} → ${m1}`);
-  await p.keyboard.press('r'); await p.waitForTimeout(500); await bild('nachladen'); await p.waitForTimeout(6000); const m2 = (await inv())[await w(() => __ww.me.slot)]?.ammo; pruef(m2 > m1, 'nachladen', `${m1} → ${m2}`);
+  await w(() => { const m = __ww.me; for (const a of ['9mm', '12g', '556', '762', '44', '300', 'cell']) m.ammo[a] = Math.max(m.ammo[a] || 0, 60); }); // Vorrat sichern, die Übungsbeute gibt nicht immer passende Munition
+  await p.keyboard.press('r'); await p.waitForTimeout(500); await bild('nachladen'); await p.waitForFunction(() => __ww.me.reloadT <= 0, null, { timeout: 40000 }).catch(() => {}); const m2 = (await inv())[await w(() => __ww.me.slot)]?.ammo; pruef(m2 > m1, 'nachladen', `${m1} → ${m2}`);
   await p.keyboard.press('n'); await p.waitForTimeout(300); pruef(await p.isVisible('#emotewheel'), 'Emote-Rad'); await bild('rad'); await p.keyboard.press('1'); await p.waitForTimeout(1500); pruef(await w(() => !!__ww.me.emote), 'Emote'); await bild('emote'); await p.keyboard.press('n');
   await p.keyboard.press('F4'); await p.waitForTimeout(300); pruef(await p.isVisible('#grafikSet'), 'Grafikfenster mit F4'); await p.keyboard.press('Escape'); pruef(!await p.isVisible('#grafikSet'), 'Grafikfenster zu');
   // zurück in die Lobby, Speicher vergleichen
