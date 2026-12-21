@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Sky } from 'three/examples/jsm/objects/Sky.js';
 import { toon, palette, mesh } from './world/materials.js';
 import { makeRng } from './world/noise.js';
-import { heightAt, roadDist, WORLD_SIZE, WATER_LEVEL } from './world/terrain.js';
+import { heightAt, roadDist, WORLD_SIZE, WATER_LEVEL, MAPS, cleanMap, mapName, extraMapColor } from './world/terrain.js';
 import { buildWorld } from './world/world.js';
 import { Collision } from './game/collision.js';
 import { WEAPONS, RARITIES, AMMO, weaponModel } from './game/weapons.js';
@@ -71,9 +71,22 @@ Object.assign(sun.shadow.camera, { left: -120, right: 120, top: 120, bottom: -12
 scene.add(sun, sun.target);
 
 // ---------- Welt ----------
-const world = buildWorld(scene, { lowDetail: !!SHOT });
+// Karte: ?karte=<id> für Testbilder, sonst die zuletzt gewählte. Der Server legt sie beim Beitreten fest.
+let chosenMap = cleanMap(params.get('karte') || (() => { try { return localStorage.getItem('ww-map'); } catch (e) { return null; } })());
+let world = buildWorld(scene, { lowDetail: !!SHOT, map: chosenMap });
 const col = new Collision(world.colliders, world.terrain);
 world.colliders.length = 0;
+/** Kartenwechsel: Welt, Kollision, Kisten, Bodenbeute, Minikarte und Inselkarte neu aufbauen. */
+function switchWorld(id) {
+  id = cleanMap(id); if (id === world.map) return false;
+  world.dispose(); world = buildWorld(scene, { lowDetail: !!SHOT, map: id });
+  col.reset(world.colliders, world.terrain); world.colliders.length = 0;
+  for (const c of containers) scene.remove(c.group); containers.length = 0; placeContainers();
+  for (const iid of [...items.keys()]) removeItem(iid);
+  for (const [rid, r] of remotes) if (r.dummy) removeRemote(rid);
+  drawMapImg(); teamMap.refresh(); blood.clear();
+  return true;
+}
 const _bo = new THREE.Vector3(), _bd = new THREE.Vector3(0, -1, 0);
 const blood = new Blood(scene, (x, y, z) => { const h = col.raycast(_bo.set(x, Math.max(y, heightAt(x, z) + 0.5), z), _bd, 6); return Math.max(h ? h.point.y : heightAt(x, z), WATER_LEVEL); });
 
@@ -107,7 +120,7 @@ const me = {
   meds: {}, bleed: { light: false, heavy: false }, using: null, deathT: -1, trailT: 0, down: null, helping: null,
 };
 me.pos.y = heightAt(me.pos.x, me.pos.z);
-const game = { phase: 'lobby', teamSize: 2, host: 0, bus: null, zone: null, timeOffset: 0, lobby: [], endInfo: null };
+const game = { phase: 'lobby', map: world.map, teamSize: 2, host: 0, bus: null, zone: null, timeOffset: 0, lobby: [], endInfo: null };
 const serverNow = () => Date.now() + game.timeOffset;
 let thirdPerson = true, myModel = null, myGlider = null;
 
@@ -158,6 +171,7 @@ addEventListener('keydown', e => {
   }
   if (game.phase === 'lobby') {
     if (e.code === 'KeyB' && me.id === game.host) sendBots(nextBotStep(e.shiftKey ? -1 : 1));
+    if (e.code === 'KeyK' && me.id === game.host) sendMap(e.shiftKey ? -1 : 1);
     if (e.code === 'KeyT') net.send({ t: 'team', team: nextTeam() });
     if (e.code === 'KeyM' && me.id === game.host) net.send({ t: 'settings', teamSize: game.teamSize % 4 + 1 });
     if (e.code === 'Enter' && me.id === game.host) { lock(); net.send({ t: 'start' }); }
@@ -528,7 +542,7 @@ function setRemoteShadow(r, on) { r.lodShadow = on; r.root.traverse(o => { if (o
 function removeRemote(id) { const r = remotes.get(id); if (r) { scene.remove(r.root); remotes.delete(id); } }
 const isMate = (r) => !r.dummy && game.phase !== 'lobby' && r.team === me.team && me.team !== 0;
 function addDummies() {
-  [[52, 402], [28, 400], [40, 396], [60, 412], [20, 414]].forEach(([x, z], i) => {
+  [[12, -16], [-12, -18], [0, -22], [20, -6], [-20, -4]].map(([dx, dz]) => [LOBBY.x + dx, LOBBY.z + dz]).forEach(([x, z], i) => {
     const r = addRemote({ id: -(i + 1), name: 'Übungspuppe', color: 0xc9a55a, hp: 100, alive: true });
     r.dummy = true; r.tagKey = null; refreshTag(r);
     applyRemoteState(r, { p: [x, heightAt(x, z), z], y: Math.PI * 0.4 * i, pi: 0, po: 'idle', w: null });
@@ -712,6 +726,10 @@ function nextBotStep(dir) {
   return i < 0 ? (dir > 0 ? 0 : steps.at(-1)) : steps[i];
 }
 function sendBots(n) { net.send({ t: 'settings', botCount: clampBots(n) }); }
+// Karte wählen (nur Host, nur in der Lobby). Die Wahl wird für das nächste Spiel gemerkt.
+const stepMap = (id, dir) => MAPS[(MAPS.findIndex(m => m.id === cleanMap(id)) + dir + MAPS.length) % MAPS.length].id;
+function rememberMap(id) { chosenMap = id; try { localStorage.setItem('ww-map', id); } catch (e) {} showMap(); }
+function sendMap(dir) { if (me.id !== game.host || game.phase !== 'lobby') return; const id = stepMap(game.map, dir); rememberMap(id); net.send({ t: 'settings', map: id }); }
 function hudLobby() {
   const el = $('lobbypanel');
   if (game.phase !== 'lobby') { el.style.display = 'none'; return; }
@@ -721,10 +739,11 @@ function hudLobby() {
   const modeName = { 1: 'Solo', 2: 'Duos', 3: 'Trios', 4: 'Squads' }[game.teamSize];
   const own=me.id===game.host;
   el.innerHTML = `<h3>Lobby · ${modeName}</h3>
-    <p>${game.lobby.length} Spieler · ${game.botCount} Bots beim Start</p>` +
+    <p>${game.lobby.length} Spieler · ${game.botCount} Bots beim Start · Karte ${esc(mapName(game.map))}</p>` +
     Object.entries(teams).sort((a,b)=>a[0]-b[0]).map(([t,ps]) =>
       `<div class="team">${game.teamSize===1?'':`<b style="color:${teamCss(+t)}">${+t?'Team '+t:'Automatische Zuteilung'}</b>`}${ps.map(p=>`<div>${esc(p.name)}${p.id===me.id?' (du)':''}${p.id===game.host?' ★':''}</div>`).join('')}</div>`).join('') +
-    (own ? `<button data-action="mode" class="secondary">Modus wechseln <kbd>M</kbd></button>
+    (own ? `<div class="botrow"><button data-action="mapPrev" class="secondary step" title="Vorige Karte">‹</button><button data-action="mapNext" class="secondary" title="K: nächste Karte">Karte · ${esc(mapName(game.map))} <kbd>K</kbd></button><button data-action="mapNext" class="secondary step" title="Nächste Karte">›</button></div>
+    <button data-action="mode" class="secondary">Modus wechseln <kbd>M</kbd></button>
     <div class="botrow"><button data-action="botsDown" class="secondary step" title="Ein Bot weniger">−</button><button data-action="bots" class="secondary" title="B: nächste Stufe, Umschalt+B: vorige">Bots · ${game.botCount} <kbd>B</kbd></button><button data-action="botsUp" class="secondary step" title="Ein Bot mehr">+</button></div>` : `<p>Warte auf ${esc(host?.name||'den Host')} …</p>`) +
     (game.teamSize>1 ? '<button data-action="team" class="secondary">Team wechseln <kbd>T</kbd></button>' : '') +
     (own ? '<button data-action="start">Match starten <span>Enter ↵</span></button>' : '') +
@@ -741,6 +760,8 @@ $('lobbypanel').addEventListener('click',e=>{
     case 'bots': sendBots(nextBotStep(1)); break;
     case 'botsDown': sendBots(game.botCount - 1); break;
     case 'botsUp': sendBots(game.botCount + 1); break;
+    case 'mapPrev': sendMap(-1); break;
+    case 'mapNext': sendMap(1); break;
     case 'team': net.send({t:'team',team:nextTeam()}); break;
     case 'lobby': lobby.show(); hudParty(); break;
   }
@@ -750,16 +771,17 @@ function fmtTime(ms) { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Ma
 // Minikarte
 const mini = $('minimap'), mctx = mini.getContext('2d');
 const mapImg = document.createElement('canvas'); mapImg.width = mapImg.height = 200;
-{
+function drawMapImg() {
   const c = mapImg.getContext('2d'), img = c.createImageData(200, 200);
   for (let j = 0; j < 200; j++) for (let i = 0; i < 200; i++) {
     const x = (i / 200 - 0.5) * WORLD_SIZE, z = (j / 200 - 0.5) * WORLD_SIZE, h = heightAt(x, z);
-    let cc = h < 0 ? [79, 163, 199] : h < 2 ? [227, 211, 160] : h < 60 ? [143, 191, 90] : h < 130 ? [120, 140, 90] : h < 160 ? [154, 151, 143] : [244, 246, 248];
+    let cc = extraMapColor(h) || (h < 0 ? [79, 163, 199] : h < 2 ? [227, 211, 160] : h < 60 ? [143, 191, 90] : h < 130 ? [120, 140, 90] : h < 160 ? [154, 151, 143] : [244, 246, 248]);
     if (h > 0 && roadDist(x, z) < 4) cc = [180, 149, 100];
     img.data.set([...cc, 255], (j * 200 + i) * 4);
   }
   c.putImageData(img, 0, 0);
 }
+drawMapImg();
 function drawMini() {
   const W = mini.width; mctx.drawImage(mapImg, 0, 0, W, W);
   const toM = (v) => (v / WORLD_SIZE + 0.5) * W, s = W / WORLD_SIZE;
@@ -813,6 +835,9 @@ function onNet(m) {
   syncTime(m);
   switch (m.t) {
     case 'welcome': {
+      // Der Host bringt seine Kartenwahl mit (settings unten, Antwort „map“); alle anderen übernehmen die des Servers.
+      const hostPick = m.phase === 'lobby' && m.host === m.id;
+      game.map = cleanMap(m.map); if (!hostPick) switchWorld(game.map);
       me.id = m.id; me.color = m.color; me.name = m.name;
       myModel = buildSkinnedPlayer(ctx0(m.id * 31 + 7), skinById(m.skin), m.color);
       myModel.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(myModel);
@@ -826,9 +851,18 @@ function onNet(m) {
       if (m.phase === 'lobby' && me.id===game.host && !SHOT) {
         net.send({t:'settings',teamSize:+$('mode').value,botCount:clampBots(+$('bots').value)});
       }
+      if (hostPick) net.send({ t: 'settings', map: chosenMap });
       break;
     }
+    case 'map': { // Host hat in der Lobby eine andere Karte gewählt
+      game.map = cleanMap(m.map);
+      if (switchWorld(game.map)) toast(`Karte: ${mapName(game.map)}`, '#7fe0ff');
+      for (const iid of [...items.keys()]) removeItem(iid);
+      if (game.phase === 'lobby') { for (const [rid, r] of remotes) if (r.dummy) removeRemote(rid); spawnAt(m.spawn); addDummies(); }
+      hudLobby(); hudParty(); break;
+    }
     case 'lobby': {
+      if (m.map) game.map = cleanMap(m.map);
       game.botCount = m.botCount ?? 0; game.maxBots = m.maxBots; game.lobby = m.players; game.teamSize = m.teamSize; game.host = m.host;
       for (const p of m.players) {
         if (p.id === me.id) { me.team = p.team; me.kills = p.kills; continue; }
@@ -1474,7 +1508,8 @@ function hudParty() {
   const modeName = { 1: 'Solo', 2: 'Duos', 3: 'Trios', 4: 'Squads' }[game.teamSize] || '';
   const skinName = (id) => (KATEGORIEN.skin.liste.find(s => s.id === id) || KATEGORIEN.skin.liste[0]).name;
   const own = me.id === game.host, live = game.phase !== 'lobby';
-  $('lbParty').innerHTML = `<h2>Lobby</h2><p class="sub">${modeName} · ${game.lobby.length} Spieler · ${game.botCount ?? 0} Bots beim Start</p>
+  const mapRow = own && !live ? `<div class="lb-mappick"><button type="button" data-act="mapPrev" aria-label="Vorige Karte">‹</button><span>${esc(mapName(game.map))}</span><button type="button" data-act="mapNext" aria-label="Nächste Karte">›</button></div>` : `<p class="sub">Karte: ${esc(mapName(game.map))}</p>`;
+  $('lbParty').innerHTML = `<h2>Lobby</h2><p class="sub">${modeName} · ${game.lobby.length} Spieler · ${game.botCount ?? 0} Bots beim Start</p>${mapRow}
     <ul>${game.lobby.filter(p => !p.bot).map(p => `<li><span>${p.id === game.host ? '★ ' : ''}${esc(p.name)}${p.id === me.id ? ' (du)' : ''}</span><small>${esc(skinName(p.skin))}</small></li>`).join('')}</ul>
     ${live ? '<p class="sub">Match läuft – du schaust zu.</p>' : own ? '<button type="button" class="go" data-act="start">Match starten<kbd>Enter</kbd></button>' : `<p class="sub">Warte auf ${esc(game.lobby.find(p => p.id === game.host)?.name || 'den Host')} …</p>`}
     <button type="button" data-act="welt">${live ? 'Zum Spiel' : 'Zum Übungsplatz'}<kbd>O</kbd></button>`;
@@ -1482,6 +1517,7 @@ function hudParty() {
 function partyAction(act) {
   if (act === 'start' && me.id === game.host && game.phase === 'lobby') { lobby.hide(); lock(); net.send({ t: 'start' }); }
   if (act === 'welt') { lobby.hide(); lock(); }
+  if (act === 'mapPrev' || act === 'mapNext') { sendMap(act === 'mapNext' ? 1 : -1); return; }
   if (me.emote) stopEmote(); if (lobby.danceId) lobby.dance(null, true);
 }
 document.getElementById('lbParty').addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) partyAction(b.dataset.act); });
@@ -1504,10 +1540,13 @@ if (spielnetz) lobby.setTailscale?.(spielnetz);
 const modeNames = { 1: 'Solo', 2: 'Duos', 3: 'Trios', 4: 'Squads' };
 const showMode = () => { $('lbModeName').textContent = modeNames[$('mode').value] || 'Solo'; };
 $('mode').addEventListener('change', showMode); showMode();
+function showMap() { const m = MAPS.find(x => x.id === (started ? game.map : chosenMap)) || MAPS[0]; $('lbMapName').textContent = m.name; $('lbMapPick').textContent = `Karte ${MAPS.indexOf(m) + 1} / ${MAPS.length}`; $('lbMapName').title = m.description; }
+showMap();
 $('join').addEventListener('click', e => {
   const b = e.target.closest('[data-step]'); if (!b) return;
   const d = +b.dataset.dir;
   if (b.dataset.step === 'mode') { $('mode').value = String((+$('mode').value - 1 + d + 4) % 4 + 1); showMode(); }
+  else if (b.dataset.step === 'map') rememberMap(stepMap(chosenMap, d)); // gebaut wird beim Beitreten
   else $('bots').value = Math.max(0, Math.min(99, (+$('bots').value || 0) + d));
 });
 $('vpn').addEventListener('close',()=>document.activeElement?.blur());

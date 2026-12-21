@@ -1,6 +1,6 @@
 # Zusätzliche Inseln für Weltenwanderer
 
-Übergabe für Claude. Die Dateien ergänzen den Quellbaum und ändern keine vorhandene Karte. Ohne Zugriff auf den Zielbranch ist die Anbindung an das Hauptspiel offen.
+Die Dateien ergänzen den Quellbaum und ändern keine vorhandene Karte. **Eingebaut** (21.12.2026): Kartenwahl, Netz, Bots, Beute und Minikarte siehe `AGENTS.md` und `src/world/terrain.js` (`MAPS`, `setMap`). Die Schritte unten beschreiben, wie die Anbindung entstanden ist.
 
 ## Einbau im Zielbranch
 

@@ -7,14 +7,24 @@ const PORT = +(process.argv[2] || process.env.PORT || 8080);
 const HTML = [path.join(__dirname, 'Weltenwanderer.html'), path.join(__dirname, 'dist', 'index.html'), path.join(__dirname, 'index.html')].find(f => fs.existsSync(f));
 import { Scene } from 'three';
 import { buildWorld } from '../world/world.js';
+import { ROADS, pads, setMap } from '../world/terrain.js';
 import { Collision } from '../game/collision.js';
 
 // Gleiche Hindernisse wie im Browser, ohne sichtbare Vegetation und Texturen.
-function botCollision() {
-  const {colliders,terrain} = buildWorld(new Scene(), { collisionOnly:true });
-  return new Collision(colliders,terrain);
+// Je Karte einmal gebaut; Wege und Bauplätze werden beim erneuten Wechsel wiederhergestellt.
+const worlds = new Map();
+function botCollision(map) {
+  let w = worlds.get(map);
+  if (!w) {
+    const {colliders,terrain} = buildWorld(new Scene(), { collisionOnly:true, map });
+    w = { col: new Collision(colliders,terrain), roads: ROADS.slice(), pads: pads.slice() };
+    worlds.set(map, w);
+  } else {
+    setMap(map); ROADS.length = 0; ROADS.push(...w.roads); pads.length = 0; pads.push(...w.pads);
+  }
+  return w.col;
 }
-const game = new GameServer(botCollision());
+const game = new GameServer(botCollision('insel'), { collisionFor: botCollision });
 
 const server = http.createServer((req, res) => {
   if (req.url === '/' || req.url.startsWith('/?') || req.url.startsWith('/index.html')) {

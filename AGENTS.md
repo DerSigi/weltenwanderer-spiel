@@ -17,6 +17,7 @@ Jeder Merge auf `main` wird automatisch als Spiel-Update an die Desktop-App ausg
 ```
 npm install
 node tools/test-match.mjs      # Lobby, Bots, Teamgrößen und Rundenwechsel
+node tools/test-karten.mjs     # Kartenwahl, Spätbeitritt, Beute und Bots auf allen Karten
 node build.mjs                 # → dist/index.html (Spiel) + dist/weltenwanderer-server.cjs (LAN-Server)
 node dist/weltenwanderer-server.cjs 8080   # Server, dann http://localhost:8080 öffnen
 ```
@@ -37,7 +38,8 @@ node dist/weltenwanderer-server.cjs 8080   # Server, dann http://localhost:8080 
 | `src/net/server.js` | HTTP + WebSocket (`/ws`), Port aus argv |
 | `src/game/` | `weapons.js` (Waffen, Seltenheit, Munition), `gear.js` + `gearClient.js` (Ausrüstung/Spezialitems, Synergien `SYNERGIES`), `reloadAnim.js` (Nachlade-Animationen), `compass.js` (Kompass), `collision.js` (three-mesh-bvh), `sound.js`, `blood.js` |
 | `src/ui/lobby.js`, `src/game/fortschritt.js`, `src/game/kosmetik.js`, `src/characters/skins/`, `src/characters/emotes.js`, `src/vehicles/gliders.js` | Lobby mit Mitspielern und Spind (Outfits, Gleiter, Emotes; Freischaltungen in `kosmetik.js`; Emotes = Pose `emote:<id>`, Taste N, auch in der Lobby; Tailscale-Freunde in der Lobby über `setupSpielnetz(…, onFriends)` → `lobby.setFriends`), EP/Stufe/Freischaltungen (lokal gespeichert), Skins: `index.js` listet alle Skins mit Freischaltbedingung, je Skin `look` (Farben für `buildPlayer`) + `dress()` (Zusatzteile an Gelenken). Neue Skin-IDs auch in `src/net/skinIds.js` eintragen. |
-| `src/world/` | Gelände (`terrain.js`), Weltaufbau/Platzierung (`world.js`), Materialien/Palette |
+| `src/world/` | Gelände (`terrain.js`, mit Kartenkatalog `MAPS` und `setMap(id)`), Weltaufbau/Platzierung (`world.js`, `buildWorld(target,{map})` → `dispose()`), Materialien/Palette |
+| `src/world/extra-maps/` | Zusatzkarten Frostfjord (`fjord`), Rotfels (`mesa`), Mangrovendelta (`delta`): Höhenfunktion, Orte, Wege, Farben; `makeWorld(id)` ergänzt die Dämme. Neue Karte: Modul anlegen und in `index.mjs` eintragen, optional Pflanzenmengen in `VEGETATION` (`world.js`). Test: `node test.mjs` im Ordner |
 | `src/buildings/`, `src/nature/`, `src/weapons/`, `src/characters/`, `src/vehicles/`, `src/items/` | Modelle als JS-Funktionen |
 | `fonts/` | Lobby-Schrift „Lilita One“ (SIL OFL), wird von `build.mjs` in die HTML-Datei eingebettet (`/*FONT*/` im Template) |
 | `desktop/`, `.github/workflows/desktop.yml` | Desktop-App (Electron) mit Auto-Update, siehe `DESKTOP-APP.md` |
@@ -46,9 +48,10 @@ node dist/weltenwanderer-server.cjs 8080   # Server, dann http://localhost:8080 
 
 ## Netzwerk-Protokoll (JSON über WebSocket)
 Client → Server: `hello {name, skin, glider}, look {skin, glider}, state, shot, hit, pickup, drop, open, spawnLoot, team, settings, start, returnLobby, heal, special, chat, ping, unping, revive, reviveStop`
-Server → Client: `welcome, lobby, join, leave, look, state, states, shot, hp, kill, phase, zone, end, items, itemDel, opened, got, bleed, toast, uav, strike, smoke, pad, totem, cloak, ping, unping, down, reviving, revived`
+Server → Client: `welcome, lobby, map, join, leave, look, state, states, shot, hp, kill, phase, zone, end, items, itemDel, opened, got, bleed, toast, uav, strike, smoke, pad, totem, cloak, ping, unping, down, reviving, revived`
 Team-Markierungen: `ping {x,y,z}` setzt bzw. ersetzt die eigene Markierung, `unping` löscht sie (nur im Match). Der Server schickt `ping {id,x,y,z}` / `unping {id}` **nur an Menschen im eigenen Team** (`sendTeam`), Gegner erfahren nichts. Clients löschen alle Markierungen bei `phase` und `leave`. Test: `node tools/test-ping.mjs`.
 Niederschlagen (Teamrunden, Logik in `src/net/revive.js`): `down {id, by, w, until}` (auch bei verkürzter Ausblutzeit erneut), `revive {target}` startet das Helfen, `reviveStop` bricht ab, `reviving {id, by, until}` (`by: 0` = abgebrochen), `revived {id, by, hp}`. Niedergeschlagene bleiben `alive`, zählen aber nicht als handlungsfähig (`aliveTeams`); Pose `down`/`downCrawl`.
+Karten: Der Host wählt in der Lobby über `settings.map` (`insel`, `fjord`, `mesa`, `delta`; Unbekanntes → `insel`). Der Server baut dann Gelände und Bot-Kollision neu und schickt jedem Menschen `map {map, spawn}`; `welcome` und `lobby` enthalten `map`, damit Spätbeitreter dieselbe Welt bauen. Im Browser tauscht `switchWorld()` in `main.js` Welt, `Collision.reset`, Kisten, Minikarte und Inselkarte aus. Flugroute und Zonenradien skalieren mit `WORLD_SIZE` (Insel 1600 m, Zusatzkarten 1040 m). `LOBBY` (Übungsplatz) ist auf Zusatzkarten der südlichste Ort.
 Der Host wählt in der Lobby über `settings.botCount` 0 bis `MAX_BOTS` (99, aus `gamelogic.js`, steht als `maxBots` in `lobby`) Bots. Bot-Zustände eines Ticks gehen gebündelt als `states {l:[[id,state],…]}` raus. Lasttest: `node tools/test-viele-bots.mjs [Anzahl]`. `returnLobby` beendet die Zuschauerphase, sobald alle Menschen ausgeschieden sind. Bots verwenden die gleichen Zustandsmeldungen wie Spieler. Im `state` steht `rl: 1`, solange ein Spieler nachlädt.
 Neue Nachrichten in **beiden** Dateien (`gamelogic.js` und `main.js` → `onNet`) ergänzen und hier eintragen.
 
