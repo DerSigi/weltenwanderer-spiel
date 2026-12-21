@@ -122,7 +122,7 @@ export function reloadPlan(def, ammo) {
 }
 
 // ---------- Bewegliche Teile des Waffenmodells ----------
-const TEILE = ['magazin', 'schlitten', 'verschluss', 'pumpe', 'trommel', 'laeufe', 'deckel'];
+const TEILE = ['magazin', 'schlitten', 'verschluss', 'pumpe', 'trommel', 'laeufe', 'deckel', 'ladehebel'];
 const teileVon = new WeakMap();
 /** Bewegliche Untergruppen eines Modells mit ihrer Ruhelage: { name: { o, p, q } }. */
 export function waffenteile(weapon) {
@@ -154,7 +154,7 @@ function getMats() {
     glow: new THREE.MeshStandardMaterial({ color: 0x3fe0ff, emissive: 0x2ad0ff, emissiveIntensity: 1.4, roughness: 0.3 }),
     brass: new THREE.MeshStandardMaterial({ color: 0xd8a640, metalness: 0.85, roughness: 0.3 }),
     blei: new THREE.MeshStandardMaterial({ color: 0x8a6a4a, metalness: 0.6, roughness: 0.45 }),
-    red: new THREE.MeshStandardMaterial({ color: 0xb3261e, roughness: 0.6 }),
+    red: new THREE.MeshStandardMaterial({ color: 0x7a1a14, roughness: 0.6 }),
   };
   return mats;
 }
@@ -199,6 +199,7 @@ export class ReloadAnimator {
       }
       lage(T.schlitten, 0, 0, 0.036 * offen);
       if (rep) lage(T.verschluss, 0, 0, 0.085 * smooth(0.3, 1, offen), 0, 0, 1.0 * smooth(0, 0.3, offen)); else lage(T.verschluss, 0, 0, 0.05 * offen);
+      lage(T.ladehebel, 0, 0, 0.06 * (plan?.offen?.(k) ?? 0)); // optional: eigener Durchladehebel, steht beim Schießen still
       lage(T.pumpe, 0, 0, 0.075 * this.extra.pumpe);
       lage(T.trommel, -0.034 * (plan?.trommel?.(k) ?? 0), -0.012 * (plan?.trommel?.(k) ?? 0), 0.012 * (plan?.stoss?.(k) ?? 0), 0, 0, this.extra.trommel ?? 0);
       lage(T.laeufe, 0, 0, 0, -0.62 * (plan?.knick?.(k) ?? 0)); lage(T.deckel, 0, 0, 0, 1.25 * (plan?.deckel?.(k) ?? 0));
@@ -219,7 +220,7 @@ export class ReloadAnimator {
       const w = this.ladeRichtung(); this.patrone.position.set(this.port.x + w[0] * f, this.port.y + w[1] * f, this.port.z + w[2] * f);
       if (plan.kind === 'break') { const c = Math.cos(0.62), s = Math.sin(0.62), h = T?.laeufe?.p; this.patrone.rotation.x = -0.62; if (h) { const y = this.port.y - h.y, z = this.port.z - h.z; this.patrone.position.y += y * c + z * s - y; this.patrone.position.z += -y * s + z * c - z; } } else this.patrone.rotation.x = 0;
       const t = plan.kind === 'shell' ? [0.7] : plan.steps.filter(s => s.s === 'shell').map(s => s.k); // in der Hand nur auf dem Hinweg sichtbar
-      this.patronenMesh.visible = k < t[0] || t.some((v, i) => i && k < v && k > (v + t[i - 1]) / 2);
+      this.patronenMesh.visible = this.links.nach === 'patrone' && this.links.w > 0.5 && k < t[0] || this.links.nach === 'patrone' && t.some((v, i) => i && k < v && k > (v + t[i - 1]) / 2);
     }
     if (!plan) this.parts = this.parts.filter(p => { if (p.v) return true; p.mesh.parent?.remove(p.mesh); return false; });
     return this.cur;

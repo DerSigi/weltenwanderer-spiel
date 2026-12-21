@@ -50,7 +50,7 @@ const STOSS = { pistol: [1.0, 4.6, 0.9, 1.6], revolver: [1.5, 7.5, 1.2, 2.4], sh
 function netz(teile, inv) { // Dreiecke mehrerer Meshes im Raum der Waffe
   const pos = [], m = new THREE.Matrix4(), v = new THREE.Vector3();
   for (const o of teile) { m.multiplyMatrices(inv, o.matrixWorld); const q = o.geometry.attributes.position, ix = o.geometry.index, n = ix ? ix.count : q.count; for (let i = 0; i < n; i++) { v.fromBufferAttribute(q, ix ? ix.getX(i) : i).applyMatrix4(m); pos.push(v.x, v.y, v.z); } }
-  if (!pos.length) return null; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeBoundingBox(); return { bvh: new MeshBVH(g), box: g.boundingBox };
+  if (!pos.length) return null; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeBoundingBox(); const roh = g.attributes.position.array.slice(); return { roh, bvh: new MeshBVH(g), box: g.boundingBox };
 }
 const F = (...w) => { const a = new Float32Array(20); w.forEach((f, i) => a.set(f, i * 4)); return a; };
 const OFFEN = F([0.02, 0.15, 0.25, 0.15], [0, 0.15, 0.25, 0.15], [-0.02, 0.15, 0.25, 0.15], [-0.06, 0.15, 0.25, 0.15], [0, 0.05, 0.1, 0.1]);
@@ -110,10 +110,13 @@ function analysiere(modell, def) {
   const oben = haltung(), sb = teil.schlitten?.box ?? ohneMag.box;
   lege(oben, richtung([0.86, -0.12, -0.42], [0.1, -0.98, 0.1]), [-0.012, sb.max.y + 0.03, min(sb.max.z, 0.05) - 0.035], F([0.03, 0.3, 0.3, 0.2], [0, 0.3, 0.3, 0.2], [-0.03, 0.3, 0.3, 0.2], [-0.06, 0.3, 0.3, 0.2], [0.1, 0, 0.1, 0.1]));
   greife(oben, -1, abstand(ohneMag), { heran: 0.04 }); Z.schlitten = { h: oben, teil: 'schlitten' };
-  const vb = teil.verschluss?.box, rechts = vb ? vb.max.x > -vb.min.x - 0.004 : true, vp = vb ? new THREE.Vector3(rechts ? vb.max.x : vb.min.x, (vb.min.y + vb.max.y) / 2, (vb.min.z + vb.max.z) / 2) : new THREE.Vector3(0, 0.05, 0.02);
+  const griffTeil = teil.ladehebel ? 'ladehebel' : 'verschluss', vb = teil[griffTeil]?.box, rechts = vb ? vb.max.x > -vb.min.x - 0.004 : true, vp = vb ? new THREE.Vector3(rechts ? vb.max.x : vb.min.x, (vb.min.y + vb.max.y) / 2, (vb.min.z + vb.max.z) / 2) : new THREE.Vector3(0, 0.05, 0.02);
+  if (vb) { // Griffstück = seitlich am weitesten ausladende Stelle
+    const q = teil[griffTeil].roh, m = new THREE.Vector3(), rand = abs(vp.x) - 0.003; let n = 0; for (let i = 0; i < q.length; i += 3) if (q[i] * (rechts ? 1 : -1) > rand) { m.x += q[i]; m.y += q[i + 1]; m.z += q[i + 2]; n++; } if (n) vp.copy(m.divideScalar(n));
+  }
   const zange = (seite, q) => { const h = haltung(); h.quat.copy(q); h.w.set(ZANGE); return h; }, spitze = (h, x, y, z) => { h.pos.copy(vp).sub(new THREE.Vector3(x, y, z).applyQuaternion(h.quat)); return h; };
-  Z.verschluss = { h: spitze(zange(-1, richtung(rechts ? [0.78, -0.30, -0.55] : [0.45, -0.05, -0.89], rechts ? [-0.1, -0.95, 0.3] : [0.75, -0.65, 0.1])), 0.03, -0.036, -0.125), teil: 'verschluss' };
-  Z.verschlussR = { h: spitze(zange(1, richtung([-0.35, -0.05, -0.93], [-0.75, -0.65, 0])), -0.03, -0.036, -0.125), teil: 'verschluss' };
+  Z.verschluss = { h: spitze(zange(-1, richtung(rechts ? [0.78, -0.30, -0.55] : [0.45, -0.05, -0.89], rechts ? [-0.1, -0.95, 0.3] : [0.75, -0.65, 0.1])), 0.03, -0.036, -0.125), teil: griffTeil, punkt: vp };
+  Z.verschlussR = { h: spitze(zange(1, richtung([-0.35, -0.05, -0.93], [-0.75, -0.65, 0])), -0.03, -0.036, -0.125), teil: griffTeil, punkt: vp };
   if (teil.deckel) { const b = teil.deckel.box, h = haltung(); lege(h, richtung([0.75, -0.15, -0.6], [0.1, -0.98, 0.1]), [-0.01, b.max.y + 0.03, b.max.z - 0.03], OFFEN); greife(h, -1, abstand(teil.deckel), { heran: 0.04 }); Z.deckel = { h, teil: 'deckel' }; }
   else { const h = haltung(); lege(h, richtung([0.75, -0.15, -0.6], [0.1, -0.98, 0.1]), [-0.01, ohneMag.box.max.y, -0.08], OFFEN); greife(h, -1, abstand(ohneMag), { heran: 0.08 }); Z.deckel = { h, teil: null }; }
   if (teil.trommel) { const b = teil.trommel.box, h = haltung(), c = b.getCenter(new THREE.Vector3()); lege(h, richtung([0.5, 0.25, -0.83], [0.75, 0.62, 0.1]), [b.min.x - 0.028, b.min.y - 0.02, c.z + 0.02], OFFEN); greife(h, -1, abstand(teil.trommel), { heran: 0.03 }); Z.trommel = { h, teil: 'trommel' }; } else Z.trommel = Z.vorn;
@@ -122,7 +125,7 @@ function analysiere(modell, def) {
   if (def.rl === 'shell') { const p = u.lade ? null : treffer(ohneMag, 0, -0.4, -0.1, 0, 1, 0); if (u.lade) port.fromArray(u.lade); else if (p) port.set(0, p.y + 0.004, -0.1); }
   else if (teil.trommel) { const b = teil.trommel.box; port.set((b.min.x + b.max.x) / 2 - 0.034, (b.min.y + b.max.y) / 2, b.max.z + 0.004); }
   else if (teil.laeufe) { const b = teil.laeufe.box; port.set(0.011, (treffer(teil.laeufe, 0.011, b.max.y - 0.004, 0.3, 0, 0, -1)?.y ?? b.max.y) - 0.012, b.max.z); }
-  const pq = def.rl === 'shell' ? richtung([0.5, 0.55, -0.67], [0.5, 0.35, 0.6]) : richtung([0.42, -0.12, -0.9], [0.55, -0.7, 0.3]), ph = haltung(); ph.quat.copy(pq); ph.w.set(ZANGE); ph.pos.copy(port).sub(new THREE.Vector3(0.022, -0.04, -0.122).applyQuaternion(pq)); if (def.rl !== 'shell') ph.pos.z += 0.02;
+  const pq = def.rl === 'shell' ? richtung([0.5, 0.55, -0.67], [0.5, 0.35, 0.6]) : richtung([0.42, 0.22, -0.88], [0.8, 0.45, 0.3]), ph = haltung(); ph.quat.copy(pq); ph.w.set(ZANGE); ph.pos.copy(port).sub(new THREE.Vector3(0.022, -0.04, -0.122).applyQuaternion(pq)); if (def.rl !== 'shell') ph.pos.z += 0.02;
   Z.patrone = { h: ph, teil: 'patrone' };
   return { Z, port };
 }
@@ -137,7 +140,7 @@ export function createEgoWaffe({ camera, scene = null, modell = weaponModel, sou
   // Federn: Rückstoß (zurück, hoch, seitlich, rollen), Nachziehen (gieren, nicken), Stoß (Landung), Neigung beim Seitwärtsblick
   const rZ = new Feder(260, 24), rX = new Feder(210, 19), rY = new Feder(170, 17), rR = new Feder(190, 14), nY = new Feder(120, 15), nX = new Feder(120, 15), stossY = new Feder(130, 15), stossR = new Feder(110, 13);
   let yaw0 = null, pitch0 = 0, amBoden = true, luft = 0, gang = 0, spr = 0, duck = 0, wand = 0, lad = 0, finger = 0, zeit = 0, trommelW = 0;
-  const hA = haltung(), hB = haltung(), hR = haltung(), hL = haltung(), qE = new THREE.Quaternion(), eE = new THREE.Euler(), p1 = new THREE.Vector3(), p2 = new THREE.Vector3(), ellR = new THREE.Vector3(), ellL = new THREE.Vector3(), m1 = new THREE.Matrix4(), m2 = new THREE.Matrix4(), einh = new THREE.Vector3(1, 1, 1);
+  const hA = haltung(), hB = haltung(), hR = haltung(), hL = haltung(), qE = new THREE.Quaternion(), eE = new THREE.Euler(), p1 = new THREE.Vector3(), p2 = new THREE.Vector3(), p3 = new THREE.Vector3(), ellR = new THREE.Vector3(), ellL = new THREE.Vector3(), m1 = new THREE.Matrix4(), m2 = new THREE.Matrix4(), einh = new THREE.Vector3(1, 1, 1);
 
   function hole(id, def) {
     if (speicher.has(id)) return speicher.get(id);
@@ -157,7 +160,7 @@ export function createEgoWaffe({ camera, scene = null, modell = weaponModel, sou
     if (t.teil === 'patrone') { z.pos.add(laden.patrone.position).sub(akt.port); return z; }
     const T = akt.T[t.teil]; if (!T) { if (t.teil === 'magazin' && laden.magDelta) z.pos.add(laden.magDelta); return z; }
     let p = T.o; p.updateMatrix(); m1.copy(p.matrix); while ((p = p.parent) && p !== akt.w) m1.premultiply(p.matrix);
-    m1.multiply(akt.ruhe[t.teil]); z.pos.applyMatrix4(m1); qE.setFromRotationMatrix(m1); if (t.teil !== 'trommel') z.quat.premultiply(qE); return z;
+    m1.multiply(akt.ruhe[t.teil]); if (t.punkt) { z.pos.sub(t.punkt).add(p3.copy(t.punkt).applyMatrix4(m1)); return z; } z.pos.applyMatrix4(m1); qE.setFromRotationMatrix(m1); if (t.teil !== 'trommel') z.quat.premultiply(qE); return z;
   }
   const api = {
     gruppe, laden, haende: { rechts, links },
@@ -168,6 +171,8 @@ export function createEgoWaffe({ camera, scene = null, modell = weaponModel, sou
       munition = ammo ?? Infinity; const jetzt = neu !== undefined ? neu : akt; if ((jetzt?.id ?? null) === (id ?? null)) return;
       const e = id ? hole(id, def) : null; if (!akt) { einsetzen(e); neu = undefined; wechsel = 0.14; } else { if (neu === undefined) wechsel = 0; neu = e; }
     },
+    /** Modell und Griffpunkte vorab berechnen (sonst beim ersten Aufheben, einmalig einige 10 ms). */
+    vorbereiten(id, def) { hole(id, def); },
     /** Jackenfarbe des Skins für die Ärmel. */
     setAermel(hex) { const c = new THREE.Color(hex), h = {}; c.getHSL(h, THREE.SRGBColorSpace); stoffMat.color.setHSL(h.h, min(h.s, 0.2 + h.s * 0.3), min(0.03 + h.l * 0.68, 0.6), THREE.SRGBColorSpace); },
     schuss() {
