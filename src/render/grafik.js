@@ -106,7 +106,7 @@ export function createGrafik(renderer, scene, camera, himmel) {
       if(uSonneUv.z>0.){ vec2 u=vUv,s=(uSonneUv.xy-vUv)/14.; float a=0.; for(int i=0;i<14;i++){ u+=s*(.7+.6*h1(gl_FragCoord.xy)); a+=step(2000.,textureLod(tH,clamp(u,0.,1.),0.).a); } c+=vec3(1.,.74,.46)*a/14.*uSonneUv.z*.34*exp(-length((uSonneUv.xy-vUv)*vec2(uPx.y/uPx.x,1.))*2.3); }
       vec3 b=textureLod(tB,vUv,0.).rgb; c=mix(c,b,.075);
       c*=textureLod(tE,vec2(.5),0.).r*1.28; c*=1.-r2*.62;
-      c=film(c); float l=dot(c,vec3(.2126,.7152,.0722)); c=mix(vec3(l),c,.93); // etwas entsättigt, warme Lichter
+      c=film(c); float l=dot(c,vec3(.2126,.7152,.0722)); float gruen=smoothstep(.0,.22,min(c.r,c.g)-c.b)*step(c.r*.86,c.g); c=mix(vec3(l),c,.86-.26*gruen)*(1.-.17*gruen); // etwas entsättigt, warme Lichter
       c=mix(c*vec3(.99,1.0,1.012),c*vec3(1.025,1.,.965),smoothstep(.06,.7,l)); c=mix(c,c*c*(3.-2.*c),.16);
       gl_FragColor=vec4(c,1.); 
       #include <colorspace_fragment>

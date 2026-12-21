@@ -1628,7 +1628,7 @@ async function testBild() {
 }
 function finishShot() {
   if (document.body.dataset.sim) { const q = document.createElement('pre'); q.id = 'simlog'; q.textContent = document.body.dataset.sim; document.body.appendChild(q); }
-  const pre = document.createElement('pre'); pre.id = 'shotdata'; pre.textContent = renderer.domElement.toDataURL('image/jpeg', 0.9); document.body.appendChild(pre); document.title = 'done ' + containers.length;
+  const pre = document.createElement('pre'); pre.id = 'shotdata'; pre.textContent = renderer.domElement.toDataURL('image/jpeg', 0.9); document.body.appendChild(pre); document.title = `done ${containers.length} · ${renderer.info.render.calls} Aufrufe · ${(renderer.info.render.triangles / 1e6).toFixed(2)} Mio. Dreiecke`;
   if (params.has('dom')) { // Test: 3D-Bild als <img> hinter das HUD legen, damit Chrome --screenshot es mitnimmt
     const img = new Image(); img.src = pre.textContent; img.style.cssText = 'position:fixed;inset:0;width:100%;height:100%';
     document.body.prepend(img); renderer.domElement.style.visibility = 'hidden';
