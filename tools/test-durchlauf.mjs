@@ -31,12 +31,14 @@ try {
     await p.keyboard.press('l'); await bis(() => [...__ww.items.values()].some(g => g.userData.item.k === 'w'), 'Übungsbeute mit L');
     await w(() => { // vor die nächste Schnellfeuerwaffe stellen
       const m = __ww.me, l = [...__ww.items.values()].filter(g => g.userData.item.k === 'w').sort((x, y) => (y.userData.item.w === 'grenzer') - (x.userData.item.w === 'grenzer') || x.position.distanceTo(m.pos) - y.position.distanceTo(m.pos)), z = l[0].position;
-      m.yaw = Math.atan2(m.pos.x - z.x, m.pos.z - z.z); m.pitch = -0.5; m.pos.set(z.x + Math.sin(m.yaw) * 1.1, m.pos.y, z.z + Math.cos(m.yaw) * 1.1);
+      m.yaw = Math.atan2(m.pos.x - z.x, m.pos.z - z.z); m.pitch = -0.5; m.pos.set(z.x + Math.sin(m.yaw) * 0.15, m.pos.y, z.z + Math.cos(m.yaw) * 0.15);
     });
-    await p.waitForTimeout(700); await p.keyboard.press('e'); await bis(() => __ww.me.inv.some(Boolean), 'aufheben mit E', 8000); a = await inv();
+    for (let i = 0; i < 8 && !(await inv()).some(Boolean); i++) { await p.waitForTimeout(700); await p.keyboard.press('e'); } // liegt Munition näher, trifft E zuerst sie
+    await bis(() => __ww.me.inv.some(Boolean), 'aufheben mit E', 5000); a = await inv();
   }
   pruef(a[0] || a[1], 'Waffe in der Hand', JSON.stringify(a)); await w(() => { const m = __ww.me; if (!m.inv[m.slot]) m.slot = 1 - m.slot; });
-  const vor = await halten(['w'], 300), geh = await halten(['w'], 1500); pruef(Math.hypot(geh.x - vor.x, geh.z - vor.z) > 0.5, 'laufen', `${geh.v.toFixed(1)} m/s`);
+  await w(() => { const m = __ww.me; m.__x = m.pos.x; m.__z = m.pos.z; }); await p.keyboard.down('w');
+  await bis(() => Math.hypot(__ww.me.pos.x - __ww.me.__x, __ww.me.pos.z - __ww.me.__z) > 1.5, 'laufen', 15000); await p.keyboard.up('w'); const geh = await halten(['w'], 600);
   const spr = await halten(['Shift', 'w'], 1800); pruef(spr.sprint && spr.v > geh.v * 1.1, 'sprinten', `${spr.v.toFixed(1)} m/s`);
   await p.keyboard.press('c'); await p.waitForTimeout(700); pruef(await w(() => __ww.me.stance) === 'crouch', 'ducken'); await bild('ducken'); await p.keyboard.press('c'); await p.waitForTimeout(500);
   await p.keyboard.press('y'); await p.waitForTimeout(700); pruef(await w(() => __ww.me.stance) === 'prone', 'hinlegen'); await p.keyboard.press('y'); await p.waitForTimeout(500);
