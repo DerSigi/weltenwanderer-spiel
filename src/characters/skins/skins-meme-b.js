@@ -1,487 +1,147 @@
-// Meme-Skins (B): Melanzana Maestro, Formaggio Fortezza, Spaghettone Spaziale, Pantofola Pazza.
-// Absurde Gegenstand-/Essens-Figuren mit pseudo-italienischen Namen – alles eigene Erfindungen.
-// Zusatzteile hängen an den Gelenken aus player.js (Blick nach -Z, rechts = +X).
-import { buildSkinnedPlayer } from './apply.js';
+// Skins „Internet-Unsinn B“: Melanzana, Formaggio, Spaghettone, Pantofola – absurde Figuren, gebaut wie echte Maskottchen-Kostüme.
+// Eigene Entwürfe für Weltenwanderer.
+import { flaeche, setze, xf, box, kissen, sph, sphR, cyl, ring, rohr, schale, gewichte, rausch, wuerfel, dreh, stufe, misch, cone, richte, doppelt, fell, klemm, blatt, form, platte, verforme, okta } from '../bausatz.js';
+import { PI, sin, cos, SEITEN, ansicht, aufKugel, amHals, amBein, schoss, latz, kulleraugen, bommel, loch, niet, stulpe, umhang, halsbund } from './teile.js';
 
-// ---------- kleine Geometrie-Helfer (nur über den THREE-Parameter) ----------
-function helfer(THREE, toon, mesh) {
-  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3(), p = new THREE.Vector3();
-  const xf = (geo, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => {
-    q.setFromEuler(e.set(rx, ry, rz));
-    geo.applyMatrix4(m4.compose(p.set(x, y, z), q, s.set(sx, sy, sz)));
-    return geo;
-  };
-  const box = (w, h, d, ...a) => xf(new THREE.BoxGeometry(w, h, d), ...a);
-  const sph = (r, x, y, z, sx = 1, sy = 1, sz = 1, ws = 12, hs = 8) =>
-    xf(new THREE.SphereGeometry(r, ws, hs), x, y, z, 0, 0, 0, sx, sy, sz);
-  // Kugel mit Drehung (für schräg sitzende Ellipsoide)
-  const sphR = (r, x, y, z, rx, ry, rz, sx = 1, sy = 1, sz = 1, ws = 12, hs = 8) =>
-    xf(new THREE.SphereGeometry(r, ws, hs), x, y, z, rx, ry, rz, sx, sy, sz);
-  const cyl = (rT, rB, h, seg, x, y, z, rx = 0, ry = 0, rz = 0) =>
-    xf(new THREE.CylinderGeometry(rT, rB, h, seg), x, y, z, rx, ry, rz);
-  const cone = (r, h, seg, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) =>
-    xf(new THREE.ConeGeometry(r, h, seg), x, y, z, rx, ry, rz, sx, sy, sz);
-  // Ring (Torus) – standardmäßig liegend (Achse Y)
-  const ring = (r, t, x, y, z, rx = Math.PI / 2, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1, seg = 18, rad = 6, arc = Math.PI * 2) =>
-    xf(new THREE.TorusGeometry(r, t, rad, seg, arc), x, y, z, rx, ry, rz, sx, sy, sz);
-  // Drehkörper aus [radius, y]-Paaren
-  const lathe = (pts, seg = 20) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg);
-  // flache Scheibe, die entlang der Normalen (nx, ny, nz) ausgerichtet ist
-  const up = new THREE.Vector3(0, 1, 0), n = new THREE.Vector3(), qq = new THREE.Quaternion();
-  const scheibe = (r, dicke, x, y, z, nx, ny, nz, seg = 12) => {
-    const g = new THREE.CylinderGeometry(r, r, dicke, seg);
-    qq.setFromUnitVectors(up, n.set(nx, ny, nz).normalize());
-    g.applyQuaternion(qq);
-    g.translate(x, y, z);
-    return g;
-  };
-  // Mehrere Geometrien zu einer zusammenführen (Position + Normale)
-  function merge(geos) {
-    let cnt = 0;
-    const list = geos.map((g) => { const ng = g.index ? g.toNonIndexed() : g; if (!ng.attributes.normal) ng.computeVertexNormals(); cnt += ng.attributes.position.count; return ng; });
-    const pos = new Float32Array(cnt * 3), nor = new Float32Array(cnt * 3);
-    let o = 0;
-    for (const g of list) {
-      pos.set(g.attributes.position.array, o);
-      nor.set(g.attributes.normal.array, o);
-      o += g.attributes.position.count * 3;
-    }
-    const out = new THREE.BufferGeometry();
-    out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-    return out;
+// ---------- 1. Melanzana Maestro: lackierte Auberginenmaske, Frack, Taktstock ----------
+function aubergine(b, K) {
+  K.kleidung(b, { ob: 'wolle', obHose: 'wolle', falten: 0.9, knie: false, handschuhe: 'satin' });
+  // Maske: glatt lackierter Schaumstoff, leicht schief gewachsen
+  const prof = [[0.0, -0.05], [0.06, -0.045], [0.115, -0.02], [0.152, 0.03], [0.166, 0.095], [0.16, 0.165], [0.138, 0.235], [0.11, 0.3], [0.086, 0.35], [0.062, 0.385], [0.0, 0.4]], r = (y) => { for (let i = 1; i < prof.length; i++) if (y <= prof[i][1]) { const f = (y - prof[i - 1][1]) / (prof[i][1] - prof[i - 1][1]); return misch(prof[i - 1][0], prof[i][0], f); } return 0; }, sch = (y) => 0.05 * (y / 0.4) ** 2;
+  b.add('head', 'lila', 'vinyl', verforme(dreh(prof.map(([q, y]) => [q, y]).flatMap((p, i, A) => (i ? [[(A[i - 1][0] + p[0]) / 2 * (i > 1 && i < 10 ? 1.008 : 1), (A[i - 1][1] + p[1]) / 2], p] : [p])), 40), (x, y, z) => [x * (1 + 0.012 * sin(y * 20)), y, z + sch(y)]));
+  const V = (x, y, d = 0) => [x, y, -Math.sqrt(Math.max(0, r(y) ** 2 - x * x)) + sch(y) - d];
+  // Kelch aus Filz mit Stiel
+  for (let i = 0; i < 7; i++) { const a = i / 7 * PI * 2 + 0.25, L = 0.15 + 0.03 * sin(i * 2.7); b.add('head', i % 2 ? 'gruen' : 'gruen2', 'filz', doppelt(flaeche(6, 9, (u, v) => { const w = (u - 0.5) * 0.115 * Math.sqrt(Math.max(0, 1 - v ** 1.6)) * (0.55 + v), y = 0.4 - v * L * (0.7 + v * 0.35), q = r(Math.min(0.398, y)) + 0.007 + 0.03 * v ** 5 + 0.006 * (1 - v), aa = a + w / Math.max(0.04, q); return [sin(aa) * q * stufe(-0.12, 0.22, v + 0.1), y + 0.004 + 0.01 * (1 - v), cos(aa) * q * stufe(-0.12, 0.22, v + 0.1) + sch(y), 0.8 + 0.25 * v]; }, { offen: true, dreh: false }))); }
+  b.add('head', 'gruen2', 'filz', flaeche(12, 9, (u, v) => { const a = u * PI * 2, k = 0.026 - 0.012 * v + (v > 0.85 ? 0.006 : 0), e = v > 0.99 ? 0.05 : 1; return [cos(a) * k * e + 0.045 * v * v, 0.395 + v * 0.09, 0.05 + sin(a) * k * e + 0.02 * v, 0.8 + 0.3 * Math.abs(cos(a * 3))]; }));
+  // Gesicht: strenge Kulleraugen, Filzbrauen, gezwirbelter Bart aus Kunsthaar
+  kulleraugen(b, 0.056, 0.185, V(0.056, 0.185)[2] + 0.006, 0.033, { blick: [0, 0.06], dreh: 0.34, lid: 0.5, lidfarbe: 'lila', lidOb: 'vinyl' });
+  for (const s of [-1, 1]) { const br = flaeche(8, 7, (u, v) => { const a = u * PI * 2, x = s * (0.014 + v * 0.082), y = 0.222 + v * 0.032 - 0.012 * v * v * 2, q = 0.0095 * sin((v * 0.86 + 0.1) * PI) ** 0.6, p = V(x, y); return [x, y + cos(a) * q, p[2] - 0.003 + sin(a) * q * 0.8]; }); b.add('head', 'schwarz2', 'filz', br, fell(br, { n: 130, lang: 0.012, dick: 0.0011, neig: [s, 0.6, -0.2], saat: 3 }));
+    const ba = flaeche(10, 14, (u, v) => { const a = u * PI * 2, q = 0.0165 * Math.sqrt(1 - v * 0.98) * (0.7 + 0.5 * sin(v * PI)), w = v * 3.9, x = s * (0.006 + 0.075 * Math.min(1, v * 1.5) - (v > 0.67 ? (1 - cos((v - 0.67) * 7)) * 0.017 : 0)), y = 0.106 - 0.018 * sin(Math.min(1, v * 1.35) * PI) + (v > 0.6 ? sin((v - 0.6) * 5.5) * 0.045 : 0), p = V(klemm(x, -0.12, 0.12), y); return [x, y + cos(a) * q, p[2] - 0.012 + sin(a) * q * 0.8, 0.85 + 0.25 * cos(a)]; }); b.add('head', 'schwarz2', 'haar', ba, fell(ba, { n: 170, lang: 0.009, dick: 0.0009, neig: [s * 1.6, 0, 0], streu: 0.15, saat: 5 })); }
+  b.add('head', 0x2a0f14, 'latex', xf(sph(0.018, 0, 0, 0, 1.3, 0.34, 0.4), ...V(0, 0.066, -0.002)));
+  // Hemd, Weste, Fliege, Frack mit Revers und Schößen
+  const T = (x, y) => -0.124 - 0.006 * Math.exp(-((y - 0.28) ** 2) / 0.02) + x * x * 1.7 + Math.max(0, y - 0.38) * 0.4;
+  b.add('torso', 'weiss', 'satin', doppelt(flaeche(10, 10, (u, v) => { const y = misch(0.45, 0.1, v), x = (u - 0.5) * misch(0.13, 0.1, v), pl = Math.abs(((u * 10) % 2) - 1); return [x, y, T(x, y) - 0.003 - 0.0015 * pl, 0.88 + 0.14 * pl]; }, { offen: true, dreh: true }))); b.add('torso', 'weiss', 'stoff', gewichte(flaeche(28, 4, (u, v) => { const a = u * PI * 2, k = v === 0 || v === 1 ? -0.004 : 0; return [sin(a) * (0.068 + v * 0.012 + k), 0.525 - v * 0.055, 0.01 + cos(a) * (0.068 + v * 0.012 + k)]; }), amHals2));
+  b.add('torso', 'weste', 'satin', doppelt(flaeche(12, 8, (u, v) => { const x = (u - 0.5) * 0.25, y = misch(0.26 - Math.abs(0.5 - u) * -0.18, 0.0 - (0.5 - Math.abs(u - 0.5)) * 0.03, v); return [x, y, T(x, y) - 0.007]; }, { offen: true, dreh: true })));
+  for (let i = 0; i < 4; i++) b.add('torso', 'gold', 'messing', xf(schale(0.0065, 0, PI * 2, 0, PI / 2, 10, 4), 0, 0.225 - i * 0.055, T(0, 0.2) - 0.007, -PI / 2)); for (let i = 0; i < 3; i++) b.add('torso', 'schwarz2', 'lack', xf(schale(0.005, 0, PI * 2, 0, PI / 2, 9, 3), 0, 0.4 - i * 0.05, T(0, 0.4 - i * 0.05) - 0.004, -PI / 2));
+  for (const s of [-1, 1]) {
+    b.add('torso', 'schwarz2', 'satin', flaeche(12, 8, (u, v) => { const a = u * PI * 2, h = 0.008 + 0.022 * v ** 0.8 * (v > 0.98 ? 0.85 : 1), e = v > 0.99 ? 0.4 : 1; return [s * v * 0.052, 0.462 + cos(a) * h * e, -0.098 - 0.006 * v + sin(a) * 0.011 * (1 - 0.4 * v) * e - 0.004 * sin(v * 9), 0.8 + 0.3 * v]; }));
+    b.add('torso', 'revers', 'satin', doppelt(flaeche(6, 12, (u, v) => { const y = misch(0.465, 0.12, v), z0 = v > 0.24 && v < 0.33 ? 0.55 : 1, br = 0.065 * sin(Math.min(1, v * 1.08 + 0.12) * PI) ** 0.7 * z0 + 0.004, x = s * (misch(0.05, 0.048, v) + 0.012 * sin(v * PI) + u * br); return [x, y, T(x, y) - 0.008 - 0.009 * sin(u * PI) - 0.004, 0.9 + 0.2 * u]; }, { offen: true, dreh: true })));
+    schoss(b, 'jacke', 'wolle', { a0: s > 0 ? 0.03 : -1.35, a1: s > 0 ? 1.35 : -0.03, y0: 0.03, lang: 0.6, weit: 0.045, spitz: 0.55, falten: 2, nu: 10, nv: 9 });
   }
-  // je Farbe ein Mesh am Gelenk; Eintrag: [farbe, geos, leuchten?, extraMaterialOptionen?]
-  function anziehen(pivot, liste) {
-    for (const [col, geos, glow, opts] of liste) {
-      if (!geos.length) continue;
-      const o = { ...(opts || {}) };
-      if (glow) Object.assign(o, { emissive: col, emissiveIntensity: glow === true ? 0.8 : glow });
-      pivot.add(mesh(merge(geos), toon(col, o)));
-    }
+  b.add('torso', 'schwarz2', 'satin', sph(0.012, 0, 0.462, -0.1, 1, 1.1, 1)); b.add('hips', 'gold', 'messing', niet(0.009, [-0.05, 0.02, 0.146], [0, 0, 1]), niet(0.009, [0.05, 0.02, 0.146], [0, 0, 1]));
+  b.add('torso', 'gruen', 'satin', setze(blatt(0.04, 0.06, 0.2), [0.095, 0.325, T(0.095, 0.325) - 0.014], [0.2, 1, 0], [0.3, 0.2, -1]), setze(blatt(0.032, 0.05, 0.2), [0.092, 0.325, T(0.092, 0.325) - 0.016], [-0.5, 1, 0], [0.3, 0.2, -1])); // Einstecktuch: ein Salatblatt
+  // Taktstock im Futteral, Epauletten aus Blättern mit Goldfransen
+  b.add('hips', 'weiss', 'lack', cyl(0.0025, 0.0045, 0.34, 8, -0.196, -0.13, -0.05, 0.2, 0, 0.08)); b.add('hips', 'kork', 'brot', flaeche(12, 7, (u, v) => { const a = u * PI * 2, q = 0.011 * sin(v * PI * 0.9 + 0.2) ** 0.5; return [-0.183 + cos(a) * q, 0.035 + v * 0.055, -0.083 - v * 0.012 + sin(a) * q]; })); b.add('hips', 'schwarz2', 'leder', kissen(0.022, 0.13, 0.028, -0.194, -0.06, -0.066, 0.2, 0, 0.08, { e: 0.5 }), ring(0.187, 0.005, 0, 0.02, 0.004, PI / 2, 0, 0, 1, 0.76, 3, 28, 4));
+  for (const [n, s] of SEITEN) {
+    for (let i = 0; i < 5; i++) { const a = (i / 4 - 0.5) * 2; b.add('arm' + n, i % 2 ? 'gruen' : 'gruen2', 'filz', setze(blatt(0.058, 0.105, 0.35), [-s * 0.018, 0.058, sin(a) * 0.02], [s * cos(a), -0.12, sin(a) * 1.1], [s * 0.2, 1, 0])); }
+    for (let i = 0; i < 13; i++) { const a = (i / 12 - 0.5) * 2.3; b.add('arm' + n, 'gold', 'satin', rohr([[s * (0.055 * cos(a) + 0.002), 0.03, 0.066 * sin(a)], [s * (0.072 * cos(a) + 0.002), 0.008, 0.078 * sin(a)], [s * (0.074 * cos(a) + 0.002), -0.03, 0.08 * sin(a)]], 0.0032, 4, 4)); }
+    b.add('foreArm' + n, 'weiss', 'stoff', stulpe(0.045, 0.043, -0.185, -0.225)); b.add('foreArm' + n, 'gold', 'messing', niet(0.005, [s * 0.045, -0.205, 0.008], [s, 0, 0]));
+    b.add('leg' + n, 'revers', 'satin', gewichte(K.schlaufe([[s * 0.099, 0.0, 0.0], [s * 0.098, -0.12, 0], [s * 0.086, -0.26, 0], [s * 0.075, -0.4, 0]], 0.018, 0.004, 10, [0, 0, 1]), K.gewBein(s)));
   }
-  return { xf, box, sph, sphR, cyl, cone, ring, lathe, scheibe, anziehen };
+}
+const amHals2 = (x, y) => { const k = stufe(0.47, 0.54, y) * 0.5; return ['torso', 1 - k, 'head', k]; };
+// ---------- 2. Formaggio Fortezza: Käsekeil-Burg aus Schaumstoff ----------
+function kaese(b, K) {
+  K.kleidung(b, { ob: 'wolle', obHose: 'wolle', falten: 1.2, knie: false }); K.schlauchtuch(b, false);
+  // Keil: Bogen vorn, Spitze hinten
+  const R = 0.46, ZP = 0.27, W = 0.46, H = 0.34, y0 = -0.005, V = (a, k = 1) => [sin(a) * R * k, ZP - cos(a) * R * k];
+  const um = (u) => { const L1 = R, L2 = 2 * W * R, g = 2 * L1 + L2; let s = u * g; if (s < L1) { const k = s / L1; return [V(-W, k), [-cos(W), sin(W)]]; } s -= L1; if (s < L2) { const a = -W + s / R; return [V(a), [sin(a), -cos(a)]]; } s -= L2; return [V(W, 1 - s / L1), [cos(W), sin(W)]]; };
+  b.add('head', 'kaese', 'schaum', flaeche(72, 13, (u, v) => { const [[x, z], n] = um((u + 0.004) % 1), k = 0.0045 * rausch(x * 22, v * 6, z * 22), i = Math.round(v * 13), r = [-0.3, -0.3, -0.018, -0.004, 0, 0, 0, 0, 0, 0, 0, -0.004, -0.018, -0.3][i], yy = [1, 1, 1, 0.985, 0.95, 0.83, 0.69, 0.55, 0.41, 0.27, 0.14, 0.05, 0.012, 0][i], q = r < -0.1 ? (i === 0 || i === 13 ? 0.02 : 0.9) : 1; return [(x + n[0] * (r > -0.1 ? r + k : 0)) * q, y0 + yy * H, 0.02 + (z - 0.02 + n[1] * (r > -0.1 ? r + k : 0)) * q, 0.95 + k * 30]; }));
+  const W1 = wuerfel(9); for (const [a, y, r] of [[-0.36, 0.05, 0.03], [0.35, 0.27, 0.03], [0.37, 0.07, 0.02], [-0.36, 0.28, 0.022], [0.2, 0.31, 0.014], [-0.17, 0.02, 0.016], [0.24, 0.02, 0.022], [-0.41, 0.17, 0.014], [0.42, 0.18, 0.012]]) { const p = V(a); b.add('head', 'loch', 'schaum', loch(r, [p[0], y0 + y, p[1]], [sin(a), 0, -cos(a)], a * 9)); }
+  for (const s of [-1, 1]) for (const [k, y, r] of [[0.75, 0.22, 0.036], [0.52, 0.11, 0.026], [0.35, 0.25, 0.02], [0.86, 0.08, 0.018], [0.25, 0.09, 0.014], [0.6, 0.29, 0.014]]) { const p = V(s * W, k); b.add('head', 'loch', 'schaum', loch(r, [p[0], y0 + y, p[1]], [s * cos(W), 0, sin(W)], k * 20)); } for (const [x, z, r] of [[-0.06, -0.06, 0.026], [0.07, 0.0, 0.02], [0.01, 0.1, 0.015]]) b.add('head', 'loch', 'schaum', loch(r, [x, y0 + H, z], [0, 1, 0], x * 40));
+  // Rindenkante unten, Zinnen, Schießscharte mit Augen dahinter, Fahne
+  b.add('head', 'rinde', 'latex', rohr(Array.from({ length: 13 }, (_, i) => { const a = -W + i / 12 * 2 * W, p = V(a, 1.004); return [p[0], y0 + 0.012, p[1]]; }), 0.0145, 30, 8)); const zi = (x, z, r) => b.add('head', 'kaese', 'schaum', kissen(0.05, 0.062, 0.044, x, y0 + H + 0.024, z, 0, r, 0, { e: 0.22, knitter: 0.002, nu: 14, nv: 6 })); for (let i = 0; i < 6; i++) { const a = -W + 0.06 + i / 5 * (2 * W - 0.12), p = V(a, 0.94); zi(p[0], p[1], -a); } for (const s of [-1, 1]) for (const k of [0.66, 0.42]) { const p = V(s * W * 0.86, k); zi(p[0], p[1], s * (PI / 2 - W) * -1 + PI / 2); } zi(0, 0.2, 0);
+  { const zf = -0.194, bog = (r, h) => { const q = [[-r, -h], [-r, 0.0]]; for (let i = 1; i < 8; i++) q.push([-cos(i * PI / 8) * r, sin(i * PI / 8) * r]); q.push([r, 0], [r, -h]); return form(q); }; b.add('head', 0x0c0806, 'gummi', xf(platte(bog(0.062, 0.05), 0.004, 0), 0, y0 + 0.165, zf - 0.002)); for (let i = 0; i < 9; i++) { const a = i / 8 * PI, x = -cos(a) * 0.071, y = sin(a) * 0.071; b.add('head', 'stein', 'schaum', kissen(0.026, 0.024, 0.026, x, y0 + 0.165 + y, zf - 0.004, 0, 0, a + PI / 2 - PI, { e: 0.3, knitter: 0.002, nu: 10, nv: 4, saat: i })); } for (const s of [-1, 1]) for (let i = 0; i < 2; i++) b.add('head', 'stein', 'schaum', kissen(0.025, 0.026, 0.026, s * 0.071, y0 + 0.143 - i * 0.027, zf - 0.004, 0, 0, 0, { e: 0.3, knitter: 0.002, nu: 10, nv: 4, saat: i + 20 })); b.add('head', 'stein', 'schaum', kissen(0.17, 0.02, 0.036, 0, y0 + 0.107, zf - 0.008, 0, 0, 0, { e: 0.3, knitter: 0.002 })); for (const s of [-1, 1]) b.add('head', 'auge', 'glimmen', sph(0.0105, s * 0.025, y0 + 0.17, zf - 0.004, 1.15, 0.8, 0.5, 12, 7)), b.add('head', 0x090605, 'gummi', sph(0.0045, s * 0.0235, y0 + 0.169, zf - 0.0095, 1, 1, 0.5, 8, 5)); for (const x of [-0.021, 0.021]) b.add('head', 'eisen', 'guss', cyl(0.0035, 0.0035, 0.115, 6, x * 2.1 * 0 + x * 0, y0 + 0.17, zf - 0.013)); }
+  b.add('head', 'holz', 'holz', cyl(0.005, 0.006, 0.24, 8, 0, y0 + H + 0.16, 0.2)); b.add('head', 'messing', 'messing', sph(0.009, 0, y0 + H + 0.285, 0.2)); b.add('head', 'rot', 'stoff', doppelt(flaeche(8, 5, (u, v) => { const x = u * 0.15, y = (v - 0.5) * 0.085 * (1 - u * 0.96); return [0.006 + x, y0 + H + 0.235 + y, 0.2 + 0.013 * sin(u * 8) * u, 0.85 + 0.25 * cos(u * 8)]; }, { offen: true, dreh: false })));
+  // Wappenrock mit Keil, Kettenkragen
+  latz(b, 'rock', 'stoff', { breit: 0.29, breitOben: 0.25, oben: 0.43, unten: -0.12, z: 0.133, nv: 10 }); schoss(b, 'rock', 'stoff', { a0: PI - 0.72, a1: PI + 0.72, y0: 0.03, lang: 0.4, weit: 0.03, nu: 10, falten: 4 }); schoss(b, 'rock', 'stoff', { a0: -0.72, a1: 0.72, y0: 0.03, lang: 0.4, weit: 0.03, nu: 10, falten: 4 });
+  const kx = xf(platte(form([[-0.055, -0.035], [0.055, -0.035], [0.055, 0.005], [-0.055, 0.045]]), 0.004, 0.0015), 0, 0.28, -0.148); b.add('torso', 'rinde', 'filz', kx); for (const [x, y, r] of [[-0.03, 0.272, 0.01], [0.012, 0.262, 0.0085], [0.035, 0.272, 0.006], [-0.008, 0.285, 0.006]]) b.add('torso', 'rock', 'filz', xf(cyl(r, r, 0.002, 12), x, y, -0.151, PI / 2)); for (const s of [-1, 1]) b.add('torso', 'rinde', 'stoff', gewichte(K.schlaufe([[s * 0.12, 0.41, -0.11], [s * 0.13, 0.25, -0.114], [s * 0.138, 0.05, -0.106], [s * 0.142, -0.1, -0.112]], 0.012, 0.003, 10, [1, 0, 0]), K.gewTorso));
+  // Käselaib als Rückenschild mit echten Löchern
+  { const sh = form(Array.from({ length: 40 }, (_, i) => [cos(i / 40 * PI * 2) * 0.19, sin(i / 40 * PI * 2) * 0.19])); for (const [x, y, r] of [[-0.08, 0.07, 0.036], [0.09, 0.08, 0.026], [0.05, -0.08, 0.042], [-0.1, -0.06, 0.024], [0.13, -0.02, 0.016], [-0.02, 0.14, 0.016], [-0.03, -0.13, 0.018]]) { const h = sh.clone(); h.curves = []; const P = form(Array.from({ length: 14 }, (_, i) => [x + cos(-i / 14 * PI * 2) * r, y + sin(-i / 14 * PI * 2) * r * 0.92])); sh.holes.push(P); } b.add('torso', 'kaese', 'schaum', xf(platte(sh, 0.03, 0.006, 1), 0, 0.23, 0.155)); b.add('torso', 'rinde', 'latex', ring(0.194, 0.0125, 0, 0.23, 0.17, 0, 0, 0, 1, 1, 1.7, 40, 7)); b.add('torso', 'messing', 'messing', xf(dreh([[0.04, 0], [0.038, 0.01], [0.02, 0.022], [0, 0.028]], 20), 0, 0.23, 0.19, PI / 2)); b.add('torso', 'riemen', 'leder', box(0.03, 0.3, 0.02, 0, 0.23, 0.14)); }
+  for (const [n, s] of SEITEN) { b.add('arm' + n, 'rinde', 'latex', xf(schale(0.085, 0, PI * 2, 0, 1.35, 20, 6), -s * 0.004, 0.002, 0, 0, 0, -s * 0.28)); for (let i = 0; i < 6; i++) { const a = i / 6 * PI * 2; b.add('arm' + n, 'kaese', 'schaum', xf(kissen(0.024, 0.03, 0.022, sin(a) * 0.048, 0.085, cos(a) * 0.048, 0, a, 0, { e: 0.25, nu: 10, nv: 4 }), 0, 0, 0, 0, 0, -s * 0.28)); } b.add('foreArm' + n, 'kaese', 'schaum', stulpe(0.058, 0.05, -0.09, -0.21, 20, 0.004)); for (const [a, y, r] of [[0.6, -0.12, 0.011], [2.2, -0.16, 0.009], [4, -0.13, 0.012], [5.3, -0.17, 0.008]]) b.add('foreArm' + n, 'loch', 'schaum', loch(r, [sin(a) * 0.0555, y, cos(a) * 0.0555], [sin(a), 0.05, cos(a)], a)); b.add('foreArm' + n, 'rinde', 'latex', ring(0.056, 0.006, 0, -0.095, 0, PI / 2), ring(0.0495, 0.006, 0, -0.205, 0, PI / 2)); }
+}
+// ---------- 3. Spaghettone Spaziale: Raumanzug, Glashelm, Nudelschopf ----------
+function nudel(b, K) {
+  K.kleidung(b, { ob: 'cordura', obHose: 'cordura', falten: 1.9, knie: false, weit: 0.014, stiefel: false, handschuhe: 'cordura', grob: 0.8 }); K.kopf(b, { haare: 0, bart: 0.4, saat: 4 });
+  // Nudelschopf aus Silikon, Soße und Fleischbällchen im Haar
+  const W = wuerfel(21); for (let i = 0; i < 32; i++) { const a = i * 2.4 + W() * 0.3, vorn = cos(a) > 0.5, L = vorn ? 0.55 : 1.15 + W() * 0.55, pts = []; for (let k = 0; k <= 7; k++) { const t = k / 7, ph = 0.12 + (i % 5) * 0.12 + t * L, q = 1.05 + 0.1 * W() + (i % 3) * 0.05 + 0.12 * t, aa = a + 0.35 * sin(t * 8 + i); pts.push([sin(aa) * sin(ph) * 0.083 * q, 0.2 + cos(ph) * 0.092 * q, 0.014 - cos(aa) * sin(ph) * 0.105 * q]); } b.add('head', i % 4 ? 'nudel' : 'nudel2', 'latex', rohr(pts, 0.006, 10, 4)); }
+  b.add('head', 'sosse', 'vinyl', flaeche(24, 5, (u, v) => { const a = u * PI * 2, q = v * (1 + 0.4 * Math.max(0, sin(a * 4 + 1))); return [cos(a) * 0.05 * q, 0.313 - 0.03 * q * q, 0.01 + sin(a) * 0.055 * q]; })); const ball = (x, y, z, r) => { const g = verforme(sph(r, 0, 0, 0, 1, 1, 1, 14, 10), (px, py, pz) => { const k = 1 + 0.13 * rausch(px * 90, py * 90, pz * 90); return [px * k + x, py * k + y, pz * k + z]; }); b.add('head', 'fleisch', 'brot', g); }; ball(0.03, 0.325, -0.005, 0.021); ball(-0.028, 0.32, 0.025, 0.018);
+  // Helm: Glaskugel, Halsring mit Verschlüssen, Antenne mit Fleischbällchen
+  b.glas('head', xf(schale(0.2, 0, PI * 2, 0, 2.3, 30, 15), 0, 0.175, 0.0), { color: 0xcfe6f0, opacity: 0.16 }); b.add('head', 'silber', 'metall', xf(dreh([[0.12, -0.012], [0.152, -0.012], [0.163, 0.0], [0.163, 0.018], [0.155, 0.03], [0.148, 0.046], [0.142, 0.046], [0.14, 0.02]], 40), 0, 0, 0)); for (let i = 0; i < 6; i++) { const a = i / 6 * PI * 2 + 0.5; b.add('head', i % 3 ? 'silber' : 'sosse', 'metall', kissen(0.036, 0.024, 0.014, sin(a) * 0.166, 0.009, cos(a) * 0.166, 0, a, 0, { e: 0.35, nu: 10, nv: 4 })); }
+  b.add('head', 'silber', 'metall', xf(dreh([[0.032, 0], [0.03, 0.01], [0.012, 0.016], [0.005, 0.02], [0.0035, 0.13], [0, 0.13]], 14), 0.075, 0.355, 0.02, 0, 0, -0.38)); ball(0.127, 0.49, 0.02, 0.027); b.add('head', 'basilikum', 'feder', setze(blatt(0.026, 0.045, 0.3), [0.127, 0.512, 0.02], [1, 0.45, 0.3], [0, 1, 0]), setze(blatt(0.024, 0.04, 0.3), [0.127, 0.512, 0.02], [-0.7, 0.4, -0.6], [0, 1, 0]));
+  // Anzug: Halsflansch, Brustkonsole mit Schläuchen, Tomaten-Missionsabzeichen, Gurtzeug
+  b.add('torso', 'jacke', 'cordura', flaeche(32, 6, (u, v) => { const a = u * PI * 2; return [sin(a) * misch(0.13, 0.215, v ** 0.8), 0.475 - v * v * 0.075 + 0.004 * rausch(cos(a) * 4, v * 4, sin(a) * 4), 0.002 + cos(a) * misch(0.13, 0.148, v)]; })); b.add('torso', 'silber', 'metall', ring(0.138, 0.012, 0, 0.476, 0.0, PI / 2, 0, 0, 1, 1, 1.1, 34, 7));
+  b.add('torso', 'konsole', 'polymer', kissen(0.19, 0.125, 0.065, 0, 0.225, -0.165, 0, 0, 0, { e: 0.22, nu: 22, nv: 8 })); b.add('torso', 'schwarz2', 'polymer', kissen(0.08, 0.05, 0.008, -0.038, 0.245, -0.197, 0, 0, 0, { e: 0.2 })); b.add('torso', 'anzeige', 'glimmen', ...[0, 1, 2, 3].map((i) => box(0.008, 0.012 + 0.018 * Math.abs(sin(i * 2 + 1)), 0.002, -0.06 + i * 0.014, 0.24, -0.202))); for (const [x, y, f] of [[0.03, 0.26, 'sosse'], [0.055, 0.26, 'orange'], [0.03, 0.232, 'silber'], [0.055, 0.232, 'silber']]) b.add('torso', f, 'polymer', xf(cyl(0.009, 0.01, 0.014, 14), x, y, -0.2, PI / 2)); b.add('torso', 'schwarz2', 'gummi', ...[0, 1, 2, 3].map((i) => box(0.13, 0.004, 0.004, 0, 0.196 - i * 0.008, -0.197)));
+  for (const s of [-1, 1]) { b.add('torso', s < 0 ? 'orange' : 'schlauch', 'gummi', flaeche(7, 26, (u, v) => { const a = u * PI * 2, q = 0.0145 + 0.0022 * (Math.round(v * 26) % 2), t = v, x = s * (0.08 + 0.15 * sin(t * PI) * 0.75 + 0.02 * t), y = 0.19 - 0.05 * sin(t * PI) + t * 0.1, z = -0.165 + t * 0.34; return [x + cos(a) * q, y + sin(a) * q, z]; })); b.add('torso', 'silber', 'metall', xf(cyl(0.018, 0.018, 0.02, 14), s * 0.085, 0.192, -0.172, PI / 2, 0, 0)); b.add('torso', 'gurt', 'cordura', K.schlaufe([[s * 0.085, 0.28, -0.155], [s * 0.115, 0.4, -0.142], [s * 0.125, 0.437, -0.09], [s * 0.125, 0.448, 0.04], [s * 0.12, 0.4, 0.14]], 0.04, 0.007, 12, [1, 0, 0])); }
+  b.add('torso', 'weiss', 'filz', xf(cyl(0.031, 0.031, 0.003, 26), 0.1, 0.355, -0.144, PI / 2 - 0.1, 0, 0)); b.add('torso', 'sosse', 'satin', sph(0.019, 0.1, 0.352, -0.147, 1.1, 0.95, 0.25)); b.add('torso', 'basilikum', 'filz', ...[0, 1, 2, 3, 4].map((k) => setze(blatt(0.008, 0.013, 0.1), [0.1, 0.369, -0.152], [cos(k * 1.257 + 0.3), sin(k * 1.257 + 0.3) * 0.6, -0.1], [0, 0, -1]))); b.add('torso', 'silber', 'metall', xf(ring(0.031, 0.002, 0, 0, 0, -0.1, 0, 0), 0.1, 0.355, -0.1455));
+  // Lebenserhaltung als Kochtopf mit Deckel
+  b.add('torso', 'topf', 'chrom', xf(dreh([[0, 0], [0.115, 0.003], [0.125, 0.015], [0.125, 0.23], [0.131, 0.236], [0.131, 0.244], [0.12, 0.248], [0.07, 0.272], [0.018, 0.282], [0, 0.283]], 34), 0, 0.09, 0.235, 0, 0, 0, 1, 1, 0.78)); b.add('torso', 'schwarz2', 'polymer', dreh([[0.008, 0], [0.008, 0.012], [0.02, 0.02], [0.02, 0.03], [0, 0.034]], 16, 0, 0.37, 0.235), ...[-1, 1].map((s) => xf(ring(0.03, 0.008, 0, 0, 0, PI / 2, 0, 0, 1, 0.8, 1), s * 0.14, 0.27, 0.235))); b.add('torso', 'sosse', 'lack', xf(ring(1, 0.02, 0, 0, 0, PI / 2, 0, 0, 0.126, 0.0985, 0.5, 34, 4), 0, 0.2, 0.235)); b.add('torso', 'schwarz2', 'cordura', box(0.2, 0.22, 0.05, 0, 0.2, 0.14));
+  // Planetenring: Carbonreif mit Leuchtband und Monden, an Streben
+  const nei = (g) => gewichte(xf(g, 0, 0.01, 0.0, 0.2, 0, 0.12), () => ['hips', 1]), reif = (r0, r1, f, ob, h = 0.006) => b.add('hips', f, ob, nei(flaeche(44, 4, (u, v) => { const a = u * PI * 2, i = Math.round(v * 4), r = [r0, r1, r1, r0, r0][i], y = [h, h, -h, -h, h][i]; return [sin(a) * r, y, cos(a) * r]; }))); reif(0.29, 0.345, 'orange', 'lack'); reif(0.352, 0.366, 'ringlicht', 'glimmen', 0.004); reif(0.372, 0.4, 'silber', 'metall', 0.005); reif(0.408, 0.42, 'ringlicht2', 'glimmen', 0.003);
+  for (let i = 0; i < 4; i++) { const a = i * PI / 2 + PI / 4; b.add('hips', 'silber', 'metall', nei(rohr([[sin(a) * 0.17, 0, cos(a) * 0.13], [sin(a) * 0.42, 0, cos(a) * 0.42]], 0.0045, 2, 6))); } b.add('hips', 'mond', 'keramik', nei(sph(0.026, 0.33, 0.012, -0.19, 1, 1, 1, 16, 10)), nei(sph(0.017, -0.37, 0.01, -0.1, 1, 1, 1, 14, 9))); b.add('hips', 'gurt', 'cordura', ring(0.196, 0.006, 0, 0.015, 0.004, PI / 2, 0, 0, 1, 0.78, 4, 30, 5)); b.add('hips', 'silber', 'metall', kissen(0.06, 0.05, 0.014, 0, 0.015, -0.155, 0, 0, 0, { e: 0.3 }));
+  for (const [n, s] of SEITEN) {
+    for (const [t, y, r] of [['arm', -0.05, 0.075], ['arm', -0.2, 0.063]]) b.add(t + n, y < -0.1 ? 'sosse' : 'silber', y < -0.1 ? 'cordura' : 'metall', ring(r, 0.006, -s * 0.004, y, 0, PI / 2, 0, 0, 1, 1.05, 2)); b.add('foreArm' + n, 'silber', 'metall', stulpe(0.054, 0.052, -0.185, -0.215, 24)); b.add('foreArm' + n, 'sosse', 'cordura', stulpe(0.063, 0.06, -0.13, -0.155, 20)); b.add('palm' + n, 'schwarz2', 'gummi', ring(0.038, 0.004, 0, 0.0, 0, PI / 2, 0, 0, 1, 1.15, 2));
+    b.add('leg' + n, 'sosse', 'cordura', ring(0.1, 0.004, 0, -0.17, 0, PI / 2, 0, 0, 1, 1.08, 5)); for (let i = 0; i < 4; i++) b.add('shin' + n, 'jacke', 'cordura', gewichte(ring(0.083, 0.011, 0, 0.045 - i * 0.027, 0.0, PI / 2, 0, 0, 1, 1.05, 1, 20, 6), () => ['leg' + n, 1 - i / 3, 'shin' + n, i / 3]));
+    // Mondstiefel
+    b.add('shin' + n, 'weiss', 'cordura', gewichte(K.stoffrohr([[-0.2, 0.06, 0.06, 0, 0.004], [-0.205, 0.083, 0.086, 0, 0.004], [-0.25, 0.08, 0.084, 0, 0.004], [-0.31, 0.074, 0.08, 0, 0.002], [-0.38, 0.068, 0.08, 0, -0.004], [-0.43, 0.06, 0.08, 0, -0.01], [-0.45, 0.03, 0.05, 0, -0.01]], 20, 13, (y) => 0.004 + 0.005 * Math.exp(-((y + 0.36) ** 2) / 0.001), 3 + s), (x, y) => { const f = stufe(-0.33, -0.42, y); return ['shin' + n, 1 - f, 'foot' + n, f]; })); b.add('foot' + n, 'weiss', 'cordura', xf(K.schuh(1.32, 1.35), 0, 0.022, 0.0)); b.add('foot' + n, 'konsole', 'gummi', xf(K.schuh(1.42, 0.55), 0, -0.022, 0.004)); b.add('shin' + n, 'sosse', 'cordura', ring(0.083, 0.004, 0, -0.232, 0.004, PI / 2, 0, 0, 1, 1.04, 4)); b.add('foot' + n, 'schwarz2', 'cordura', K.schlaufe([[-0.066, -0.05, -0.07], [-0.05, -0.005, -0.075], [0, 0.012, -0.075], [0.05, -0.005, -0.075], [0.066, -0.05, -0.07]], 0.028, 0.005, 10, [0, 0, 1]));
+  }
+}
+// ---------- 4. Pantofola Pazza: Schlafanzug, Plüschpantoffeln, ein Pantoffel als Mütze ----------
+function pantoffel(b, K) {
+  K.kleidung(b, { ob: 'satin', obHose: 'satin', falten: 1.7, knie: false, weit: 0.012, stiefel: false, handschuhe: null, grob: 0.86 }); for (const [, s] of SEITEN) K.hand(b, s, 'haut', 'haut', { handschuh: false });
+  K.kopf(b, { haare: 1.7, bart: 1, unterHut: true, saat: 12 }); halsbund(b, 'jacke', 'satin');
+  // Schlappen-Bauplan: Sohle, Plüschkappe mit Gesicht, Öffnung mit Lammfell; M = Lage, k = Größe
+  const schlappen = (teil, M, k, augenlid) => {
+    const S = (g) => { for (const n of [0]) xf(g, 0, 0, 0, 0, 0, 0, k, k, k); return M(g); };
+    b.add(teil, 'sohle', 'filz', S(flaeche(26, 5, (u, v) => { const a = u * PI * 2, z = cos(a), x = sin(a) * (0.055 + 0.009 * -z - 0.009 * Math.exp(-((z - 0.15) ** 2) / 0.1)), r = v === 0 || v === 1 ? 0.03 : 1; return [x * r, -0.004 - v * 0.02, -0.02 + z * 0.15 * r]; }, { dreh: null })));
+    const kap = S(flaeche(18, 9, (u, v) => { const a = (u - 0.5) * PI * 1.06, z = 0.02 - v * 0.193, f = Math.sqrt(Math.max(0, 1 - Math.max(0, (v - 0.35) / 0.65) ** 2.6)), h = (0.062 + 0.018 * sin(v * 2.6)) * f + 0.004, w = (0.06 + 0.007 * sin(v * 3)) * (0.25 + 0.75 * f); return [sin(a) * w, -0.004 + Math.max(0, cos(a)) ** 0.85 * h, z, 0.95]; }, { offen: true, dreh: true })); b.add(teil, 'pluesch', 'fell', kap, fell(kap, { n: Math.round(240 * k), lang: 0.009 * k, dick: 0.0032 * k, neig: [0, 0, -0.9], wurzel: 0.93, spitze: 1.06, streu: 0.4, saat: 3 }));
+    b.add(teil, 'lamm', 'fell', S(flaeche(24, 6, (u, v) => { const a = u * PI * 2, w = v * PI * 2, q = 0.013 * (1 + 0.35 * rausch(cos(a) * 5, v * 6, sin(a) * 5)), vv = cos(a) < 0 ? 1 : 0, x = sin(a) * (0.05 + cos(w) * q), y = 0.03 + sin(w) * q + (vv ? 0.034 * cos(a) ** 2 : 0.012 * cos(a)), z = 0.045 + cos(a) * (0.07 + cos(w) * q) - (vv ? 0 : 0); return [x, y, z, 0.75 + q * 18]; }))); b.add(teil, 'lamm', 'fell', S(kissen(0.092, 0.012, 0.15, 0, 0.004, 0.045, 0, 0, 0, { e: 0.8, knitter: 0.003 })), S(flaeche(16, 4, (u, v) => { const a = (u - 0.5) * PI * 1.1; return [sin(a) * 0.054, v * 0.034, 0.05 + cos(a) * 0.074]; }, { offen: true, dreh: false })));
+    for (const s of [-1, 1]) { b.add(teil, 'pluesch', 'fell', S(xf(flaeche(12, 6, (u, v) => { const a = u * PI * 2, q = sin(Math.min(1, v * 0.9 + 0.1) * PI) ** 0.6; return [cos(a) * 0.019 * q, v * 0.052, sin(a) * 0.007 * q]; }), s * 0.032, 0.06, -0.055, -0.25, 0, -s * 0.45))); b.add(teil, 0x101012, 'lack', S(sph(0.0085, s * 0.022, 0.048, -0.144, 1, 1.1, 0.7, 12, 8))); if (augenlid) b.add(teil, 'lid', 'filz', S(sphR(0.0105, s * 0.022, 0.0505, -0.143, -0.4, 0, 0, 1.1, 0.75, 0.9, 12, 7))); }
+    b.add(teil, 'nase', 'lack', S(sph(0.008, 0, 0.033, -0.166, 1.35, 0.85, 0.8, 12, 7))); b.add(teil, 0x2a1618, 'filz', S(rohr([[-0.017, 0.02, -0.164], [-0.008, 0.0155, -0.17], [0, 0.02, -0.172], [0.008, 0.0155, -0.17], [0.017, 0.02, -0.164]], 0.0015, 12, 4)));
+  };
+  schlappen('head', (g) => xf(g, 0, 0.272, 0.0, -0.16, 0.12, 0.06), 1.45, true); bommel(b, 'head', 'gelb', 0, 0.415, -0.1, 0.034, 200);
+  b.add('head', 'pluesch', 'wolle', ring(0.0915, 0.005, 0, 0.225, 0.012, PI / 2 - 0.1, 0, 0, 0.95, 1.16, 4.2, 28, 6));
+  // Schlafanzugjacke: Paspel, Reverskragen, Knöpfe, Tasche mit Zahnbürste
+  const T = (x, y) => -0.139 - 0.005 * Math.exp(-((y - 0.25) ** 2) / 0.03) + x * x * 1.7 + Math.max(0, y - 0.35) * 0.42;
+  b.add('torso', 'weiss', 'satin', gewichte(rohr([0.36, 0.25, 0.12, 0.0, -0.09, -0.155].map((y) => [0.012, y, T(0.012, y) + (y < -0.05 ? -0.008 : 0.001)]), 0.0032, 22, 5), K.gewTorso)); for (let i = 0; i < 4; i++) b.add('torso', 'weiss', 'polymer', xf(dreh([[0, 0.002], [0.007, 0.002], [0.0095, 0.004], [0.01, 0]], 14), -0.004, 0.31 - i * 0.085, T(0, 0.31 - i * 0.085) - 0.001, -PI / 2));
+  for (const s of [-1, 1]) { b.add('torso', 'jacke', 'satin', doppelt(flaeche(6, 9, (u, v) => { const y = misch(0.485, 0.33, v), br = 0.062 * (1 - v) ** 0.6 * (v > 0.5 && v < 0.6 ? 0.8 : 1), x = s * (0.045 * (1 - v) + 0.008 + u * br); return [x, y - u * 0.012, T(x, y) + 0.028 * (1 - v) * (1 - v) - 0.006 - 0.006 * sin(u * PI)]; }, { offen: true, dreh: s > 0 }))); b.add('torso', 'weiss', 'satin', rohr(Array.from({ length: 9 }, (_, i) => { const v = i / 8, y = misch(0.485, 0.33, v), br = 0.062 * (1 - v) ** 0.6, x = s * (0.045 * (1 - v) + 0.008 + br); return [x, y - 0.012, T(x, y) + 0.028 * (1 - v) ** 2 - 0.006]; }), 0.0028, 18, 5)); }
+  b.add('torso', 'haut', 'haut', flaeche(20, 4, (u, v) => { const a = u * PI * 2; return [sin(a) * misch(0.058, 0.078, v), 0.52 - v * 0.055, 0.01 + cos(a) * misch(0.056, 0.082, v)]; }));
+  b.add('torso', 'jacke', 'satin', kissen(0.085, 0.09, 0.014, 0.09, 0.25, T(0.09, 0.25) - 0.002, 0, -0.3, 0, { e: 0.22, knitter: 0.002 })); b.add('torso', 'weiss', 'satin', box(0.086, 0.008, 0.017, 0.09, 0.292, T(0.09, 0.29) - 0.002, 0, -0.3)); b.add('torso', 'nase', 'polymer', box(0.007, 0.1, 0.004, 0.105, 0.31, T(0.105, 0.31) - 0.006, 0, -0.3, -0.15), box(0.009, 0.026, 0.005, 0.1115, 0.352, T(0.11, 0.35) - 0.006, 0, -0.3, -0.15)); b.add('torso', 'weiss', 'filz', box(0.008, 0.022, 0.009, 0.1115, 0.353, T(0.11, 0.35) - 0.013, 0, -0.3, -0.15));
+  // aufgestickte Monde und Sterne auf Jacke, Ärmeln und Hose
+  const mond = (r) => xf(platte(form([...Array.from({ length: 11 }, (_, i) => { const a = -2.2 + i * 0.44; return [cos(a) * r, sin(a) * r]; }), ...Array.from({ length: 9 }, (_, i) => { const a = 1.85 - i * 0.4625; return [r * -0.42 + cos(a) * r * 0.78, sin(a) * r * 0.86]; })]), 0.0012, 0), 0, 0, 0), stern = (r) => platte(form(Array.from({ length: 10 }, (_, i) => { const a = i * PI / 5 + PI / 2, q = i % 2 ? r * 0.44 : r; return [cos(a) * q, sin(a) * q]; })), 0.0012, 0), W = wuerfel(8);
+  for (const h of [0, 1]) for (let i = 0; i < 13; i++) { const x = ((i * 0.37 + h * 0.2) % 1 - 0.5) * 0.27, y = 0.36 - i * 0.034; if (!h && (Math.abs(x) < 0.03 || (x > 0.04 && y > 0.18 && y < 0.32))) continue; const g = i % 2 ? stern(0.014) : mond(0.017), z = h ? 0.133 - x * x * 1.9 - Math.max(0, y - 0.36) * 0.4 + 0.007 + (y < -0.04 ? 0.008 : 0) : T(x, y) - 0.0035 - (y < -0.04 ? 0.008 : 0); b.add('torso', 'gelb', 'satin', gewichte(xf(g, x, y, z, 0, h ? x * 3.4 : -x * 3.4, W() * 6, 1, 1, h ? 1 : 1), K.gewTorso)); }
+  for (const [n, s] of SEITEN) {
+    for (let i = 0; i < 5; i++) { const a = 0.5 + i * 1.1, y = -0.07 - i * 0.075, q = y < -0.28 ? 0.0635 : 0.066; b.add('arm' + n, 'gelb', 'satin', gewichte(setze(i % 2 ? stern(0.012) : mond(0.015), [s * Math.abs(sin(a)) * q, y, -cos(a) * q], [0, 1, 0], [s * Math.abs(sin(a)), 0, -cos(a)]), K.gewArm(s))); }
+    for (let i = 0; i < 8; i++) { const a = i * 1.9 + s, y = -0.12 - i * 0.06, q = misch(0.1, 0.0785, stufe(-0.12, -0.4, y)); b.add('leg' + n, 'gelb', 'satin', gewichte(setze(i % 2 ? stern(0.014) : mond(0.018), [sin(a) * q, y, -cos(a) * q * 1.05], [0.2, 1, 0], [sin(a), 0, -cos(a)]), K.gewBein(s))); }
+    b.add('foreArm' + n, 'weiss', 'satin', ring(0.05, 0.004, 0, -0.195, 0, PI / 2)); b.add('shin' + n, 'weiss', 'satin', ring(0.081, 0.004, 0, -0.235, 0.004, PI / 2)); b.add('shin' + n, 'haut', 'haut', gewichte(K.stoffrohr([[-0.2, 0.05, 0.055, 0, 0.006], [-0.28, 0.046, 0.05, 0, 0.005], [-0.36, 0.036, 0.04, 0, 0.003], [-0.42, 0.036, 0.045, 0, 0.0], [-0.445, 0.034, 0.05, 0, -0.005]], 16, 9, () => 0.0005, 2), (x, y) => { const f = stufe(-0.35, -0.41, y); return ['shin' + n, 1 - f, 'foot' + n, f]; })); b.add('foot' + n, 'haut', 'haut', xf(K.schuh(0.85, 0.85), 0, 0.012, 0.0));
+    schlappen('foot' + n, (g) => xf(g, 0, -0.056, -0.045), 1.18, false);
+  }
 }
 
-// ============================================================
-// 1) Melanzana Maestro – glänzende Aubergine als Dirigent
-// ============================================================
-const melanzanaMaestro = {
-  id: 'melanzana-maestro', name: 'Melanzana Maestro', rarity: 'rare',
-  desc: 'Dirigiert das Gemüsebeet im Viervierteltakt – und niemand wagt, aus dem Takt zu fallen.',
-  look: { jacket: 0x6b2d8f, pants: 0x2c1838, skin: 0xe8b98f, hair: 0x4a1f63, scarf: 0x1c1420, leather: 0x241a2c, leatherDark: 0x120c16, headStyle: 3 },
-  dress({ THREE, toon, mesh, parts }) {
-    const { xf, box, sph, sphR, cyl, cone, ring, lathe, anziehen } = helfer(THREE, toon, mesh);
-    const LILA = 0x5b2180, GLANZ = 0xc9a0e8, GRUEN = 0x3f9a2e, GRUEN_D = 0x2a6b1f, WEISS = 0xf7f3ec, SCHWARZ = 0x15101a, GOLD = 0xe6b83c, KORK = 0xc89a64;
-
-    // --- Auberginen-Kopf: bauchig unten, schmaler oben ---
-    const aub = lathe([[0.001, -0.06], [0.08, -0.05], [0.14, -0.01], [0.17, 0.06], [0.172, 0.13], [0.155, 0.2], [0.128, 0.27], [0.1, 0.33], [0.07, 0.38], [0.001, 0.4]], 26);
-    xf(aub, 0, 0, -0.015, 0, 0, 0, 1, 1, 0.95);
-    // Glanzlicht (heller Streifen links oben)
-    const glanz = [sphR(0.03, -0.09, 0.2, -0.115, 0.5, 0.6, 0.35, 0.5, 2.2, 0.25), sph(0.014, -0.075, 0.29, -0.075, 1, 1.3, 0.5)];
-    // Gesicht auf der Aubergine
-    const augenW = [], pupillen = [], schwarz = [];
-    for (const s of [-1, 1]) {
-      augenW.push(sphR(0.036, s * 0.058, 0.165, -0.15, 0, s * 0.35, 0, 1, 1.15, 0.5));
-      pupillen.push(sph(0.016, s * 0.054, 0.16, -0.168, 1, 1.1, 0.5));
-      // buschige Brauen, schräg (dirigentenstreng)
-      schwarz.push(box(0.06, 0.016, 0.02, s * 0.06, 0.218, -0.148, 0.2, -s * 0.35, s * 0.28));
-      // geschwungener Schnurrbart: zwei Bögen, Enden nach oben
-      schwarz.push(ring(0.042, 0.015, s * 0.045, 0.105, -0.168, 0, s * 0.3, s > 0 ? Math.PI : 0, 1, 1, 1, 12, 5, Math.PI * 0.9));
-    }
-    schwarz.push(box(0.04, 0.008, 0.01, 0, 0.06, -0.155, 0.15));          // kleiner Mund
-    // --- grüne Blattkrone + Stiel ---
-    const krone = [xf(new THREE.SphereGeometry(0.085, 18, 6, 0, Math.PI * 2, 0, Math.PI / 2), 0, 0.355, -0.01, 0, 0, 0, 1, 0.55, 1)];
-    const kroneD = [];
-    for (let i = 0; i < 7; i++) {
-      const a = i * Math.PI * 2 / 7 + 0.2;
-      // herabhängende Kelchblätter: Basis am Stielansatz, Spitze nach außen/unten
-      const g = new THREE.ConeGeometry(0.045, 0.16, 5);
-      g.scale(1, 1, 0.35);
-      g.translate(0, 0.08, 0);
-      g.applyMatrix4(new THREE.Matrix4().makeRotationX(1.9));
-      g.applyMatrix4(new THREE.Matrix4().makeRotationY(a));
-      g.translate(Math.sin(a) * 0.06, 0.35, -0.01 + Math.cos(a) * 0.06);
-      krone.push(g);
-    }
-    // aufrechte Zacken der Krone
-    for (let i = 0; i < 5; i++) {
-      const a = i * Math.PI * 2 / 5;
-      const g = new THREE.ConeGeometry(0.03, 0.11, 4);
-      g.applyMatrix4(new THREE.Matrix4().makeRotationX(-0.45));
-      g.applyMatrix4(new THREE.Matrix4().makeRotationY(a));
-      g.translate(Math.sin(a) * 0.05, 0.42, -0.01 + Math.cos(a) * 0.05);
-      kroneD.push(g);
-    }
-    kroneD.push(cyl(0.02, 0.028, 0.13, 8, 0.01, 0.46, -0.01, 0, 0, -0.25), sph(0.022, 0.028, 0.525, -0.01, 1, 0.6, 1));
-    anziehen(parts.head, [
-      [LILA, [aub], 0, { roughness: 0.22, metalness: 0.15 }], [GLANZ, glanz, 0.35],
-      [WEISS, augenW], [SCHWARZ, [...pupillen, ...schwarz]],
-      [GRUEN, krone], [GRUEN_D, kroneD],
-    ]);
-
-    // --- Frack: weiße Hemdbrust, Fliege, Revers, Knöpfe ---
-    const hemd = [box(0.13, 0.17, 0.02, 0, 0.33, -0.205), box(0.17, 0.04, 0.03, -0.0, 0.43, -0.16, 0.3)];
-    const fliege = [
-      cone(0.045, 0.08, 4, -0.045, 0.43, -0.205, 0, 0, -Math.PI / 2, 1, 1, 0.45),
-      cone(0.045, 0.08, 4, 0.045, 0.43, -0.205, 0, 0, Math.PI / 2, 1, 1, 0.45),
-      sph(0.02, 0, 0.43, -0.215, 1, 1, 0.8),
-    ];
-    const knoepfe = [0.37, 0.31, 0.25].map((y) => sph(0.011, 0, y, -0.218, 1, 1, 0.5));
-    const revers = [];
-    for (const s of [-1, 1]) revers.push(box(0.06, 0.24, 0.025, s * 0.1, 0.3, -0.21, 0, 0, s * 0.22));
-    // Schulter-Epauletten als Blätter mit Goldfransen
-    const epG = [], epGold = [];
-    for (const [arm, s] of [[parts.armL, -1], [parts.armR, 1]]) {
-      const blatt = [sphR(0.07, s * 0.02, 0.035, 0, 0, 0, s * 0.25, 1.1, 0.3, 1.0)];
-      const gold = [];
-      for (let i = 0; i < 6; i++) gold.push(cyl(0.006, 0.006, 0.05, 4, s * 0.08, 0.0, -0.05 + i * 0.02, 0, 0, s * 0.3));
-      anziehen(arm, [[GRUEN, blatt], [GOLD, gold, 0, { metalness: 0.6, roughness: 0.35 }]]);
-    }
-    // Frackschöße hängen hinten (unterhalb des Rucksacks)
-    anziehen(parts.torso, [
-      [WEISS, hemd], [SCHWARZ, [...fliege, ...knoepfe]], [0x3e1a58, revers],
-    ]);
-    const schoesse = [];
-    for (const s of [-1, 1]) {
-      const g = new THREE.BoxGeometry(0.13, 0.42, 0.025);
-      g.translate(0, -0.21, 0);
-      const pa = g.attributes.position;
-      for (let i = 0; i < pa.count; i++) if (pa.getY(i) < -0.3) pa.setX(i, pa.getX(i) * 0.5 + s * 0.02); // spitz zulaufend
-      g.computeVertexNormals();
-      xf(g, s * 0.07, 0.02, 0.165, 0.18, 0, s * 0.06);
-      schoesse.push(g);
-    }
-    // Dirigentenstab am Gürtel (links), mit Korkgriff und Goldspitze
-    const stab = [cyl(0.006, 0.008, 0.3, 6, -0.185, -0.08, -0.04, 0.25, 0, 0.12)];
-    const griff = [cyl(0.016, 0.014, 0.06, 8, -0.172, 0.06, -0.075, 0.25, 0, 0.12)];
-    const schlaufe = [ring(0.022, 0.006, -0.18, 0.0, -0.055, Math.PI / 2, 0, 0, 1, 1, 1, 12, 4)];
-    anziehen(parts.hips, [
-      [0x4e1f6e, schoesse], [WEISS, stab], [KORK, griff], [GOLD, [...schlaufe, sph(0.009, -0.2, -0.225, -0.002)], 0, { metalness: 0.6, roughness: 0.35 }],
-    ]);
-    // weiße Handschuhe
-    for (const fa of [parts.foreArmL, parts.foreArmR]) {
-      anziehen(fa, [[WEISS, [box(0.078, 0.1, 0.098, 0, -0.275, -0.008), cyl(0.056, 0.05, 0.05, 10, 0, -0.22, 0)]]]);
-    }
+export const SKINS = [
+  {
+    id: 'melanzana-maestro', name: 'Melanzana Maestro', rarity: 'rare',
+    desc: 'Dirigiert das Gemüsebeet im Viervierteltakt – und niemand wagt, aus dem Takt zu fallen.',
+    look: { jacket: 0x3b2745, pants: 0x232026, skin: 0xe8b98f, hair: 0x4a1f63, scarf: 0x1c1420, leather: 0x1a181b, leatherDark: 0xd6d1c6, headStyle: 3 },
+    farben: { lila: 0x351743, gruen: 0x4c6b34, gruen2: 0x3a5528, schwarz2: 0x161417, weiss: 0xd9d4c8, weste: 0x5a4a66, gold: 0xb8924a, revers: 0x241a2a, kork: 0xa57c50, schnuer: 0x1a181b, stiefel: 0x1c1a1d }, bau: aubergine,
   },
-};
-
-// ============================================================
-// 2) Formaggio Fortezza – Käsekeil-Burg auf zwei Beinen
-// ============================================================
-const formaggioFortezza = {
-  id: 'formaggio-fortezza', name: 'Formaggio Fortezza', rarity: 'epic',
-  desc: 'Eine uneinnehmbare Festung aus gereiftem Käse – die Löcher sind reine Schießscharten.',
-  look: { jacket: 0xf5b81e, pants: 0xe26c14, skin: 0xe8b98f, hair: 0xb8741c, scarf: 0xd2501a, leather: 0x8a4a18, leatherDark: 0x4a2810, headStyle: 3 },
-  dress({ THREE, toon, mesh, parts }) {
-    const { xf, box, sph, cyl, cone, ring, scheibe, anziehen } = helfer(THREE, toon, mesh);
-    const KAESE = 0xffcf3a, LOCH = 0xd99a12, RINDE = 0xf08a1a, DUNKEL = 0x2a1808, ROT = 0xd8322a, GOLD = 0xe6b83c, HOLZ = 0x7a4a26;
-
-    // --- Käsekeil-Helm: Draufsicht = Tortenstück, Spitze nach hinten ---
-    const R = 0.47, ZP = 0.32, W = 0.44;   // Radius des Laibs, Spitze hinten, Öffnungswinkel (rad, halb)
-    const shape = new THREE.Shape();
-    shape.moveTo(0, -ZP);
-    shape.absarc(0, -ZP, R, Math.PI / 2 - W, Math.PI / 2 + W, false);
-    shape.lineTo(0, -ZP);
-    const H = 0.4;
-    const keil = new THREE.ExtrudeGeometry(shape, { depth: H, bevelEnabled: true, bevelThickness: 0.015, bevelSize: 0.015, bevelSegments: 2, curveSegments: 14 });
-    keil.applyMatrix4(new THREE.Matrix4().makeRotationX(-Math.PI / 2)); // Form-y -> -z, Tiefe -> +y
-    // Unterseite hinten anheben (Platz für Schlafrolle des Rucksacks)
-    const kp = keil.attributes.position;
-    for (let i = 0; i < kp.count; i++) {
-      const y = kp.getY(i), z = kp.getZ(i);
-      if (y < H * 0.5) kp.setY(i, y + 0.3 * Math.max(0, z + 0.05));
-    }
-    keil.computeVertexNormals();
-    xf(keil, 0, -0.03, 0);
-    // Käselöcher: dunklere Scheiben auf Bogen, Seiten und Deckel
-    const loecher = [];
-    const vorn = (a) => [Math.sin(a) * R, -ZP + Math.cos(a) * R];
-    for (const [a, y, r] of [[-0.3, 0.05, 0.032], [0.33, 0.3, 0.026], [0.36, 0.06, 0.02], [-0.38, 0.29, 0.022], [0.12, 0.33, 0.016], [-0.1, 0.03, 0.017]]) {
-      const [x, zz] = vorn(a);
-      loecher.push(scheibe(r, 0.03, x, y, -zz - 0.012, Math.sin(a), 0, -Math.cos(a)));
-    }
-    for (const s of [-1, 1]) {
-      // Seitenwände: Normale zeigt nach außen/hinten
-      const nx = s * Math.cos(W), nz = Math.sin(W);
-      for (const [t, y, r] of [[0.35, 0.22, 0.03], [0.6, 0.12, 0.022], [0.7, 0.3, 0.018], [0.2, 0.08, 0.02]]) {
-        const x = s * Math.sin(W) * R * (1 - t), zz = -ZP + Math.cos(W) * R * (1 - t);
-        loecher.push(scheibe(r, 0.03, x + nx * 0.013, y, -zz + nz * 0.013, nx, 0, nz));
-      }
-    }
-    for (const [x, z, r] of [[-0.06, -0.02, 0.025], [0.07, 0.06, 0.018], [0.0, 0.18, 0.016]]) loecher.push(scheibe(r, 0.02, x, 0.383, z, 0, 1, 0));
-    // Zinnen entlang Vorderbogen und Seiten
-    const zinnen = [];
-    for (let i = 0; i < 7; i++) {
-      const a = -W + 0.04 + i * (2 * W - 0.08) / 6;
-      const [x, zz] = vorn(a);
-      zinnen.push(box(0.055, 0.075, 0.05, x * 0.97, 0.41, -(-ZP + (zz + ZP) * 0.97), 0, -a, 0));
-    }
-    for (const s of [-1, 1]) for (const t of [0.35, 0.65]) {
-      const x = s * Math.sin(W) * R * (1 - t), zz = -ZP + Math.cos(W) * R * (1 - t);
-      zinnen.push(box(0.05, 0.075, 0.05, x * 0.92, 0.41, -zz, 0, s * W, 0));
-    }
-    zinnen.push(box(0.05, 0.075, 0.05, 0, 0.41, 0.26));
-    // Rinde: orange Leiste unten am Bogen
-    const rinde = [ring(R + 0.012, 0.018, 0, -0.025, ZP, Math.PI / 2, 0, Math.PI / 2 - W + 0.02 + Math.PI, 1, 1, 1, 16, 5, 2 * W - 0.04)];
-    xf(rinde[0], 0, 0, 0);
-    // Burgfenster (Visier) mit leuchtenden Augen
-    const fenster = [box(0.13, 0.07, 0.02, 0, 0.165, -0.15), cyl(0.065, 0.065, 0.02, 14, 0, 0.2, -0.15, Math.PI / 2)];
-    const fensterRahmen = [ring(0.075, 0.012, 0, 0.2, -0.155, 0, 0, 0, 1, 1, 1, 14, 4, Math.PI), box(0.012, 0.085, 0.02, -0.075, 0.16, -0.155), box(0.012, 0.085, 0.02, 0.075, 0.16, -0.155), box(0.17, 0.014, 0.022, 0, 0.12, -0.155)];
-    const augen = [sph(0.016, -0.03, 0.18, -0.165, 1, 1.2, 0.5), sph(0.016, 0.03, 0.18, -0.165, 1, 1.2, 0.5)];
-    // Fähnchen oben auf dem Turm
-    const mast = [cyl(0.008, 0.008, 0.26, 6, 0.0, 0.5, 0.18)];
-    const fahne = [xf(new THREE.ConeGeometry(0.05, 0.14, 3), 0.075, 0.585, 0.18, 0, 0, -Math.PI / 2, 1, 1, 0.15)];
-    anziehen(parts.head, [
-      [KAESE, [keil], 0, { roughness: 0.6 }], [LOCH, loecher], [KAESE, zinnen], [RINDE, rinde],
-      [DUNKEL, fenster], [HOLZ, [...fensterRahmen, ...mast]], [0xfff2a8, augen, 1.2], [ROT, fahne],
-    ]);
-
-    // --- Käsescheiben-Schild auf dem Rücken (echte Löcher) ---
-    const kreis = new THREE.Shape();
-    kreis.absarc(0, 0, 0.2, 0, Math.PI * 2, false);
-    for (const [x, y, r] of [[-0.08, 0.07, 0.04], [0.09, 0.09, 0.028], [0.05, -0.08, 0.045], [-0.1, -0.07, 0.025], [0.13, -0.02, 0.018], [-0.02, 0.14, 0.018]]) {
-      const h = new THREE.Path(); h.absarc(x, y, r, 0, Math.PI * 2, true); kreis.holes.push(h);
-    }
-    const schild = new THREE.ExtrudeGeometry(kreis, { depth: 0.035, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.008, bevelSegments: 1, curveSegments: 20 });
-    xf(schild, 0, 0.24, 0.33, 0, 0, 0.3);
-    const schildRinde = [ring(0.205, 0.016, 0, 0.24, 0.35, 0, 0, 0, 1, 1, 1, 32, 5)];
-    const buckel = [xf(new THREE.SphereGeometry(0.03, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), 0.0, 0.24, 0.375, Math.PI / 2, 0, 0)];
-    // Wappenrock vorn mit Keil-Emblem
-    const rock = [box(0.27, 0.32, 0.02, 0, 0.21, -0.215)];
-    const emblem = [cyl(0.07, 0.07, 0.015, 3, 0, 0.24, -0.228, Math.PI / 2, 0, Math.PI)];
-    const rockSaum = [box(0.29, 0.03, 0.025, 0, 0.06, -0.218), box(0.29, 0.03, 0.025, 0, 0.37, -0.218)];
-    anziehen(parts.torso, [
-      [KAESE, [schild], 0, { roughness: 0.6 }], [RINDE, [...schildRinde, ...rockSaum]], [GOLD, buckel, 0, { metalness: 0.6, roughness: 0.35 }],
-      [0xffe27a, rock], [RINDE, emblem],
-    ]);
-    // Wappenrock-Latz an der Hüfte
-    anziehen(parts.hips, [
-      [0xffe27a, [box(0.2, 0.22, 0.02, 0, -0.1, -0.15)]],
-      [RINDE, [box(0.22, 0.03, 0.025, 0, -0.205, -0.152)]],
-      [GOLD, [box(0.07, 0.06, 0.02, 0, 0.02, -0.15)], 0, { metalness: 0.6, roughness: 0.35 }],
-    ]);
-    // Schultern: kleine Turm-Pauldrons mit Zinnen
-    for (const [arm, s] of [[parts.armL, -1], [parts.armR, 1]]) {
-      const kuppel = [xf(new THREE.SphereGeometry(0.085, 16, 6, 0, Math.PI * 2, 0, Math.PI / 2), s * 0.02, 0.0, 0, 0, 0, s * 0.3, 1, 0.75, 1)];
-      const z4 = [];
-      for (let i = 0; i < 5; i++) {
-        const a = i * Math.PI * 2 / 5;
-        z4.push(box(0.028, 0.035, 0.028, s * 0.02 + Math.cos(a) * 0.055, 0.065, Math.sin(a) * 0.055, 0, -a, s * 0.3));
-      }
-      anziehen(arm, [[RINDE, kuppel], [KAESE, z4]]);
-    }
+  {
+    id: 'formaggio-fortezza', name: 'Formaggio Fortezza', rarity: 'epic',
+    desc: 'Eine uneinnehmbare Festung aus gereiftem Käse – die Löcher sind reine Schießscharten.',
+    look: { jacket: 0x6a4a2a, pants: 0x5a3c26, skin: 0xe8b98f, hair: 0xb8741c, scarf: 0x7a3a22, leather: 0x5c3a22, leatherDark: 0x3f2a1b, headStyle: 3 },
+    farben: { kaese: 0xd9a636, loch: 0xa8741e, rinde: 0xb0561e, stein: 0xc08e34, auge: 0xffd98a, eisen: 0x2c2a28, holz: 0x6e4a2c, messing: 0xb08a44, rot: 0xa02c20, rock: 0xcdb074, riemen: 0x4a3020 }, bau: kaese,
   },
-};
-
-// ============================================================
-// 3) Spaghettone Spaziale – Nudel-Astronaut mit Planetenring
-// ============================================================
-const spaghettoneSpaziale = {
-  id: 'spaghettone-spaziale', name: 'Spaghettone Spaziale', rarity: 'legendary',
-  desc: 'Kam mit einer Kochtopf-Rakete aus der Tomatengalaxie – al dente bis in die Umlaufbahn.',
-  look: { jacket: 0xf4f3ee, pants: 0xecebe4, skin: 0xe8b98f, hair: 0xf0cf6a, scarf: 0xd8322a, leather: 0xcfd5dc, leatherDark: 0x7d8792, headStyle: 3 },
-  dress({ THREE, toon, mesh, parts }) {
-    const { xf, box, sph, cyl, ring, scheibe, anziehen } = helfer(THREE, toon, mesh);
-    const NUDEL = 0xf2d277, GLAS = 0xbfe9ff, SILBER = 0xc9d1da, ROT = 0xe0352a, BALL = 0x7a4226, BASILIKUM = 0x3fae3a, ORANGE = 0xff9a2e, PINK = 0xff5fa8, BLAU = 0x2f6fe0;
-
-    // --- Spaghetti-„Haare“: gewellte Röhren vom Scheitel nach unten ---
-    const nudeln = [];
-    for (let i = 0; i < 13; i++) {
-      const a = i * Math.PI * 2 / 13 + (i % 2) * 0.15;
-      const pts = [];
-      const lang = 0.85 + (i % 3) * 0.12;
-      for (let k = 0; k <= 10; k++) {
-        const t = k / 10;
-        const phi = 0.15 + t * 1.75 * lang;              // vom Scheitel nach außen/unten
-        const rr = 0.105 + 0.045 * Math.sin(t * Math.PI) + 0.01 * Math.sin(t * 13 + i);
-        const aa = a + 0.35 * Math.sin(t * 9 + i * 1.7);
-        pts.push(new THREE.Vector3(Math.cos(aa) * Math.sin(phi) * rr, 0.17 + Math.cos(phi) * rr * 1.05, Math.sin(aa) * Math.sin(phi) * rr + 0.01));
-      }
-      // vorne (Gesicht) die Nudeln kürzer halten
-      if (Math.sin(a) < -0.5) pts.length = 6;
-      nudeln.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.0085, 3, false));
-    }
-    // Locken oben auf dem Kopf
-    for (let i = 0; i < 4; i++) nudeln.push(ring(0.028, 0.008, -0.045 + i * 0.03, 0.29 + (i % 2) * 0.012, 0.01 + (i - 1.5) * 0.02, Math.PI / 2 + 0.6 * (i - 1.5), i * 0.7, 0, 1, 1, 1, 12, 4));
-    const sauce = [sph(0.035, 0.03, 0.29, 0.02, 1.4, 0.4, 1.2)];
-    // Glashelm (transparent), Halsring, Antenne mit Fleischbällchen
-    const helm = [xf(new THREE.SphereGeometry(0.205, 20, 10, 0, Math.PI * 2, 0, 2.38), 0, 0.165, -0.005)];
-    const halsring = [ring(0.145, 0.025, 0, -0.0, -0.005, Math.PI / 2, 0, 0, 1, 1, 1, 26, 6), cyl(0.15, 0.16, 0.035, 26, 0, -0.035, -0.005)];
-    const antenne = [cyl(0.006, 0.008, 0.18, 6, 0.06, 0.43, 0.02, 0, 0, -0.18)];
-    const ball = [];
-    for (let i = 0; i < 9; i++) {
-      const a = i * 2.39, h = -1 + (i + 0.5) * 2 / 9, r = Math.sqrt(1 - h * h);
-      ball.push(sph(0.019, 0.078 + Math.cos(a) * r * 0.03, 0.535 + h * 0.03, 0.02 + Math.sin(a) * r * 0.03, 1, 1, 1, 6, 4));
-    }
-    ball.push(sph(0.034, 0.078, 0.535, 0.02, 1, 1, 1, 12, 8));
-    const basil = [xf(new THREE.SphereGeometry(0.022, 8, 6), 0.09, 0.572, 0.02, 0, 0, -0.5, 1, 0.3, 0.55)];
-    const glimmer = [sph(0.012, 0.03, 0.33, 0.02)];
-    anziehen(parts.head, [
-      [NUDEL, nudeln, 0, { roughness: 0.5 }], [ROT, [...sauce]], [BALL, ball, 0, { roughness: 0.95 }], [BASILIKUM, basil],
-      [SILBER, [...halsring, ...antenne], 0, { metalness: 0.5, roughness: 0.3 }],
-      [GLAS, helm, 0, { transparent: true, opacity: 0.28, roughness: 0.05, metalness: 0.1, depthWrite: false }],
-      [ROT, glimmer, 1.0],
-    ]);
-
-    // --- Raumanzug: Brustkonsole, Tomaten-Abzeichen, Schulterpolster ---
-    const konsole = [box(0.16, 0.1, 0.04, 0.03, 0.2, -0.215)];
-    const knoepfeR = [sph(0.012, -0.02, 0.21, -0.237, 1, 1, 0.5), sph(0.012, 0.06, 0.185, -0.237, 1, 1, 0.5)];
-    const knoepfeB = [sph(0.012, 0.015, 0.21, -0.237, 1, 1, 0.5), box(0.05, 0.015, 0.01, 0.065, 0.225, -0.236)];
-    const tomate = [sph(0.042, -0.095, 0.34, -0.205, 1, 0.9, 0.45)];
-    const tomBlatt = [];
-    for (let i = 0; i < 5; i++) {
-      const a = i * Math.PI * 2 / 5;
-      tomBlatt.push(box(0.03, 0.01, 0.008, -0.095 + Math.cos(a) * 0.014, 0.37 + Math.sin(a) * 0.01, -0.225, 0, 0, a));
-    }
-    const streifen = [box(0.3, 0.025, 0.03, 0, 0.115, -0.205), box(0.04, 0.24, 0.022, 0.0, 0.27, 0.32)];
-    const schlauch = [];
-    for (const s of [-1, 1]) {
-      const kurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(s * 0.13, 0.2, 0.25), new THREE.Vector3(s * 0.2, 0.32, 0.12), new THREE.Vector3(s * 0.14, 0.48, 0.04),
-      ]);
-      schlauch.push(new THREE.TubeGeometry(kurve, 8, 0.016, 5, false));
-    }
-    anziehen(parts.torso, [
-      [SILBER, [...konsole, ...schlauch], 0, { metalness: 0.4, roughness: 0.35 }],
-      [ROT, [...knoepfeR, ...tomate, ...streifen], 0.15], [BASILIKUM, tomBlatt], [0x5fe3ff, knoepfeB, 0.9],
-    ]);
-    for (const [arm, fa, s] of [[parts.armL, parts.foreArmL, -1], [parts.armR, parts.foreArmR, 1]]) {
-      anziehen(arm, [
-        [0xffffff, [sph(0.085, s * 0.015, 0.0, 0, 1, 0.8, 1, 14, 8)]],
-      ]);
-      anziehen(fa, [
-        [ROT, [cyl(0.066, 0.06, 0.05, 14, 0, -0.205, 0)]],
-        [0xffffff, [box(0.082, 0.1, 0.1, 0, -0.275, -0.008)]],
-      ]);
-    }
-    for (const sh of [parts.shinL, parts.shinR]) {
-      anziehen(sh, [[0xffffff, [cyl(0.088, 0.082, 0.16, 14, 0, -0.33, 0), ring(0.088, 0.014, 0, -0.25, 0, Math.PI / 2, 0, 0, 1, 1, 1, 16, 4)]]]);
-    }
-    for (const ft of [parts.footL, parts.footR]) {
-      anziehen(ft, [[0xffffff, [sph(0.08, 0, -0.03, -0.07, 0.95, 0.7, 1.75, 14, 8), box(0.13, 0.025, 0.28, 0, -0.07, -0.06)]]]);
-    }
-
-    // --- leuchtender Planetenring um die Hüfte (zwei Bänder + Monde) ---
-    const neig = 0.22;
-    const band1 = [ring(0.34, 0.045, 0, 0.0, 0, Math.PI / 2 + neig, 0, 0, 1, 1, 0.22, 32, 4)];
-    const band2 = [ring(0.42, 0.025, 0, 0.0, 0, Math.PI / 2 + neig, 0, 0, 1, 1, 0.22, 32, 4)];
-    const monde = [sph(0.028, 0.39, 0.02, -0.1, 1, 1, 1, 8, 6), sph(0.02, -0.33, -0.06, -0.24, 1, 1, 1, 8, 6)];
-    xf(band1[0], 0, 0, 0); xf(band2[0], 0, 0, 0);
-    anziehen(parts.hips, [[ORANGE, band1, 1.0], [PINK, band2, 0.9], [BLAU, monde, 0.6]]);
+  {
+    id: 'spaghettone-spaziale', name: 'Spaghettone Spaziale', rarity: 'legendary',
+    desc: 'Kam mit einer Kochtopf-Rakete aus der Tomatengalaxie – al dente bis in die Umlaufbahn.',
+    look: { jacket: 0xcfccc2, pants: 0xc8c5bb, skin: 0xe8b98f, hair: 0x9a7a3a, scarf: 0xd8322a, leather: 0xcfd5dc, leatherDark: 0x9a9890, headStyle: 3 },
+    farben: { nudel: 0xd8b26a, nudel2: 0xc79a50, sosse: 0xa02a1c, fleisch: 0x5e3622, basilikum: 0x3f6b2c, silber: 0xb4b8bc, konsole: 0x9ea2a2, schwarz2: 0x1c1d1f, anzeige: 0x5fe0d0, orange: 0xb8622a, schlauch: 0x8f9290, topf: 0xc6cacd, weiss: 0xd6d3c9, gurt: 0x6a6860, mond: 0x8f9298, ringlicht: 0xff9a3c, ringlicht2: 0xff5f9a }, bau: nudel,
   },
-};
-
-// ============================================================
-// 4) Pantofola Pazza – Hausschuh-Mütze und Plüschpantoffeln
-// ============================================================
-const pantofolaPazza = {
-  id: 'pantofola-pazza', name: 'Pantofola Pazza', rarity: 'uncommon',
-  desc: 'Ist eigentlich nur kurz zum Briefkasten gegangen – und nie wieder ins Bett zurückgekehrt.',
-  look: { jacket: 0x6f8fe6, pants: 0x6f8fe6, skin: 0xe8b98f, hair: 0x6b4428, scarf: 0xf6e27a, leather: 0xf6a8cc, leatherDark: 0xe07aa8, headStyle: 3 },
-  dress({ THREE, toon, mesh, parts }) {
-    const { xf, box, sph, sphR, cyl, ring, anziehen } = helfer(THREE, toon, mesh);
-    const PINK = 0xff8ec4, FLAUSCH = 0xfff4f8, SOHLE = 0xf2d8a8, GELB = 0xffe066, SCHWARZ = 0x1c1420;
-
-    // --- Hausschuh-Mütze: ein riesiger Pantoffel balanciert auf dem Kopf, Spitze nach vorn ---
-    // alle Teile im Pantoffel-Raum gebaut und dann gemeinsam gekippt (Spitze leicht hoch)
-    const P = (g) => xf(g, 0, 0.255, -0.02, -0.12, 0, 0);
-    const sohle = [P(xf(new THREE.SphereGeometry(1, 20, 8), 0, 0.02, -0.03, 0, 0, 0, 0.115, 0.03, 0.22))];
-    // Zehenkappe (vordere Hälfte, gewölbt) und niedrige Fersenwand hinten
-    const kappe = P(xf(new THREE.SphereGeometry(1, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2), 0, 0.03, -0.1, 0, 0, 0, 0.11, 0.11, 0.15));
-    const ferse = P(ring(0.085, 0.026, 0, 0.045, 0.06, Math.PI / 2, 0, 0, 1.25, 1.25, 1.0, 16, 5, Math.PI));
-    xf(ferse, 0, 0, 0); // Bogen liegt hinten (Torus-Bogen 0..π zeigt nach +z nach der Drehung)
-    const futter = [P(xf(new THREE.SphereGeometry(1, 16, 4), 0, 0.05, 0.06, 0, 0, 0, 0.09, 0.012, 0.085))];
-    const band = [cyl(0.1, 0.098, 0.05, 20, 0, 0.235, 0.0)];
-    // flauschiger Rand um die Einstiegsöffnung
-    const flausch = [];
-    for (let i = 0; i < 12; i++) {
-      const a = -0.25 + i * (Math.PI + 0.5) / 11;
-      flausch.push(P(xf(new THREE.SphereGeometry(0.026, 7, 5), Math.cos(a) * 0.1, 0.07, 0.045 + Math.sin(a) * 0.105)));
-    }
-    // verschlafenes Gesicht vorn auf der Spitze + Bommel obendrauf
-    const augenW = [], lider = [], schwarz = [];
-    for (const s of [-1, 1]) {
-      augenW.push(P(xf(new THREE.SphereGeometry(0.03, 10, 6), s * 0.045, 0.09, -0.195, 0, 0, 0, 1, 1.1, 0.55)));
-      lider.push(P(xf(new THREE.SphereGeometry(0.032, 12, 6, 0, Math.PI * 2, 0, Math.PI * 0.42), s * 0.045, 0.092, -0.196, -0.35, 0, 0, 1, 1.1, 0.6)));
-      schwarz.push(P(xf(new THREE.SphereGeometry(0.013, 8, 6), s * 0.045, 0.082, -0.212, 0, 0, 0, 1, 0.7, 0.5)));
-    }
-    schwarz.push(P(xf(new THREE.TorusGeometry(0.022, 0.006, 4, 10, Math.PI), 0, 0.045, -0.226, 0, 0, Math.PI, 1, 0.8, 1)));
-    const bommel = [];
-    for (let i = 0; i < 9; i++) {
-      const a = i * 2.39, h = -1 + (i + 0.5) * 2 / 9, r = Math.sqrt(1 - h * h);
-      bommel.push(P(sph(0.03, Math.cos(a) * r * 0.035, 0.18 + h * 0.035, -0.12 + Math.sin(a) * r * 0.035, 1, 1, 1, 6, 5)));
-    }
-    bommel.push(P(sph(0.045, 0, 0.18, -0.12, 1, 1, 1, 12, 8)));
-    anziehen(parts.head, [
-      [PINK, [kappe, ferse, ...lider, ...band], 0, { roughness: 0.95 }], [SOHLE, sohle],
-      [FLAUSCH, [...flausch, ...futter, ...augenW], 0, { roughness: 1 }], [SCHWARZ, schwarz], [GELB, bommel, 0, { roughness: 1 }],
-    ]);
-
-    // --- Schlafanzug mit Mond- und Sternmuster ---
-    const mondGeo = (r, x, y, z, ry, rz) => ring(r, r * 0.32, x, y, z, 0, ry, rz, 1, 1, 0.5, 10, 4, Math.PI * 1.15);
-    const sternGeo = (r, x, y, z, ry) => xf(new THREE.OctahedronGeometry(r), x, y, z, 0, ry, 0.785, 1, 1, 0.35);
-    const RX = 0.262, RZ = 0.282, Y0 = 0.045;
-    // z-Koordinate auf der Außenseite der Schale (vorn) für Muster/Knöpfe
-    const aufSchale = (x, y, d = 0.004) => { const k = 1 - 0.08 * (y - Y0) / 0.38; const rx = RX * k, rz = RZ * k; return -rz * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2)) - d; };
-    const muster = [];
-    for (const [r0, x, y, rz] of [[0.028, -0.1, 0.32, 0.6], [0.022, 0.1, 0.14, 2.4], [0.025, 0.12, 0.34, -0.5], [0.024, -0.08, 0.12, 3.6], [0.02, -0.17, 0.22, 1.4], [0.02, 0.18, 0.24, -0.4]]) {
-      const ry = Math.asin(Math.max(-0.95, Math.min(0.95, x / 0.25))) * 1.0;
-      muster.push(mondGeo(r0, x, y, aufSchale(x, y), -ry, rz));
-    }
-    for (const [r0, x, y] of [[0.014, 0.04, 0.37], [0.012, -0.04, 0.21], [0.012, 0.13, 0.23], [0.011, -0.18, 0.33]]) {
-      muster.push(sternGeo(r0, x, y, aufSchale(x, y), -Math.asin(x / 0.25)));
-    }
-    muster.push(mondGeo(0.035, 0.0, 0.25, 0.32, 0, 1.0));
-    // weites Schlafanzug-Oberteil: geschlossene, dünne Schale vorn und seitlich (hinten frei für den Rucksack),
-    // nach oben leicht verjüngt
-    const schale = new THREE.Shape();
-    const N = 18, A0 = -0.3, A1 = Math.PI + 0.3;
-    for (let i = 0; i <= N; i++) { const f = A0 + (A1 - A0) * i / N; const fn = i ? 'lineTo' : 'moveTo'; schale[fn](Math.cos(f) * RX, Math.sin(f) * RZ); }
-    for (let i = N; i >= 0; i--) { const f = A0 + (A1 - A0) * i / N; schale.lineTo(Math.cos(f) * (RX - 0.016), Math.sin(f) * (RZ - 0.016)); }
-    const oberteil = new THREE.ExtrudeGeometry(schale, { depth: 0.38, bevelEnabled: false });
-    oberteil.applyMatrix4(new THREE.Matrix4().makeRotationX(-Math.PI / 2));
-    const op = oberteil.attributes.position;
-    for (let i = 0; i < op.count; i++) { const k = 1 - 0.08 * op.getY(i) / 0.38; op.setX(i, op.getX(i) * k); op.setZ(i, op.getZ(i) * k); }
-    oberteil.computeVertexNormals();
-    oberteil.translate(0, Y0, 0);
-    const kragen = [ring(0.13, 0.028, 0, 0.415, -0.02, Math.PI / 2 + 0.25, 0, 0, 1, 1.05, 1, 20, 5)];
-    const knoepfe = [0.36, 0.28, 0.2, 0.12].map((y) => cyl(0.012, 0.012, 0.012, 10, 0.03, y, aufSchale(0.03, y, 0.002), Math.PI / 2));
-    const paspel = [box(0.016, 0.38, 0.012, 0.0, 0.235, aufSchale(0, 0.235, 0.0))];
-    paspel.push(xf(new THREE.TorusGeometry(1, 0.012, 4, 24, Math.PI + 0.6), 0, Y0, 0, Math.PI / 2, 0, Math.PI + 0.3 - Math.PI - 0.6 + 0.3, RX - 0.006, RZ - 0.006, 1));
-    anziehen(parts.torso, [
-      [0x6f8fe6, [oberteil]], [GELB, muster, 0.25], [0xffffff, [...kragen, ...paspel]], [FLAUSCH, knoepfe],
-    ]);
-    // Ärmel/Hosenbeine: Monde + weiße Bündchen
-    for (const [arm, fa, s] of [[parts.armL, parts.foreArmL, -1], [parts.armR, parts.foreArmR, 1]]) {
-      anziehen(arm, [[GELB, [mondGeo(0.02, s * 0.066, -0.12, 0, s * Math.PI / 2, 0.8), sternGeo(0.011, s * 0.06, -0.05, -0.03, s * Math.PI / 2)], 0.25]]);
-      anziehen(fa, [[0xffffff, [cyl(0.06, 0.058, 0.035, 14, 0, -0.2, 0)]]]);
-    }
-    for (const [leg, sh, s] of [[parts.legL, parts.shinL, -1], [parts.legR, parts.shinR, 1]]) {
-      anziehen(leg, [[GELB, [mondGeo(0.026, s * 0.06, -0.2, -0.06, s * 0.6, 1.2), sternGeo(0.013, s * 0.03, -0.32, -0.075, 0)], 0.25]]);
-      anziehen(sh, [[0xffffff, [cyl(0.084, 0.084, 0.035, 14, 0, -0.245, 0)]]]);
-    }
-
-    // --- riesige Plüschpantoffeln mit Gesicht, Öhrchen und Bommel ---
-    for (const ft of [parts.footL, parts.footR]) {
-      const ober = [sph(0.105, 0, -0.025, -0.075, 1.0, 0.68, 1.6, 14, 8)];
-      const sohleF = [sph(0.11, 0, -0.065, -0.07, 1.05, 0.15, 1.65, 14, 4)];
-      const rand = [ring(0.088, 0.024, 0, 0.03, 0.01, Math.PI / 2, 0, 0, 1, 1.1, 1, 14, 4)];
-      const ohren = [sphR(0.03, -0.055, 0.05, -0.12, 0, 0, 0.4, 0.6, 1.3, 0.5), sphR(0.03, 0.055, 0.05, -0.12, 0, 0, -0.4, 0.6, 1.3, 0.5)];
-      const augen = [sph(0.017, -0.035, 0.015, -0.21, 1, 1, 0.5, 8, 6), sph(0.017, 0.035, 0.015, -0.21, 1, 1, 0.5, 8, 6)];
-      const nase = [sph(0.016, 0, -0.01, -0.235, 1.2, 0.8, 0.7, 8, 6)];
-      anziehen(ft, [
-        [PINK, [...ober, ...ohren], 0, { roughness: 1 }], [FLAUSCH, [...sohleF, ...rand], 0, { roughness: 1 }],
-        [SCHWARZ, [...augen, ...nase]],
-      ]);
-    }
+  {
+    id: 'pantofola-pazza', name: 'Pantofola Pazza', rarity: 'uncommon',
+    desc: 'Ist eigentlich nur kurz zum Briefkasten gegangen – und nie wieder ins Bett zurückgekehrt.',
+    look: { jacket: 0x5a6f9e, pants: 0x5a6f9e, skin: 0xe8b98f, hair: 0x5b3a24, scarf: 0xf6e27a, leather: 0xf6a8cc, leatherDark: 0xe07aa8, headStyle: 3 },
+    farben: { pluesch: 0xc87a98, lamm: 0xdcd3c6, sohle: 0x9a7f5e, gelb: 0xd8b256, weiss: 0xd9d6cc, nase: 0x8a2f44, lid: 0xb0607e }, bau: pantoffel,
   },
-};
-
-export const SKINS = [melanzanaMaestro, formaggioFortezza, spaghettoneSpaziale, pantofolaPazza];
-
-// ---------- Vorschauen (Vorderansicht) ----------
-export function vorschauMelanzanaMaestro(ctx) { const r = buildSkinnedPlayer(ctx, SKINS[0]); r.rotation.y = Math.PI; return r; }
-export function vorschauFormaggioFortezza(ctx) { const r = buildSkinnedPlayer(ctx, SKINS[1]); r.rotation.y = Math.PI; return r; }
-export function vorschauSpaghettoneSpaziale(ctx) { const r = buildSkinnedPlayer(ctx, SKINS[2]); r.rotation.y = Math.PI; return r; }
-export function vorschauPantofolaPazza(ctx) { const r = buildSkinnedPlayer(ctx, SKINS[3]); r.rotation.y = Math.PI; return r; }
+];
+export const [vorschauMelanzanaMaestro, vorschauFormaggioFortezza, vorschauSpaghettoneSpaziale, vorschauPantofolaPazza] = SKINS.map(ansicht);

@@ -1,8 +1,8 @@
-// Startbildschirm „Lobby“: eigene bunte Bühne mit Cel-Shading, große Spielfigur, Menüleiste
+// Startbildschirm „Lobby“: Hangar im Abendlicht (3D-Bühne in buehne.js), große Spielfigur, Menüleiste
 // (Spielen · Spind · Fortschritt), Stufe/EP oben rechts. Eigenes Design.
-// Die Figuren nutzen dieselben Modelle wie im Spiel, werden hier aber mit Toon-Materialien und Umrisslinien gezeichnet.
+// Die Figuren sind dieselben Modelle wie im Spiel. Gezeichnet wird mit dem Renderer des Spiels (createLobby({ renderer })).
 // Nach dem Beitreten bleibt die Lobby erreichbar (Taste O im Übungsplatz) und zeigt die Mitspieler neben dir.
-// Vor dem Beitreten stehen Freunde aus dem Tailscale-Netz als Hologramm auf den freien Sockeln (Einladen/Beitreten).
+// Vor dem Beitreten stehen Freunde aus dem Tailscale-Netz als Hologramm auf den freien Plätzen (Einladen/Beitreten).
 // Emotes gehen auch hier (Knopf unter der Figur bzw. Taste N); im Spiel laufen sie als Pose 'emote:<id>', die Mitspieler sehen.
 import * as THREE from 'three';
 import { toon, palette, mesh } from '../world/materials.js';
@@ -13,6 +13,7 @@ import { buildGlider } from '../vehicles/airship.js';
 import { KATEGORIEN, gleiterById, emoteById } from '../game/kosmetik.js';
 import { RARITIES } from '../game/weapons.js';
 import * as F from '../game/fortschritt.js';
+import { createBuehne } from './buehne.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -20,70 +21,34 @@ const ctx = (seed, extra = {}) => ({ THREE, toon, palette, mesh, rng: makeRng(se
 const JACKE = 0x3f6fa8; // Jackenfarbe der Grundfigur in der Lobby
 const LOCK_SVG = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 7V5a4 4 0 0 1 8 0v2h1v8H3V7h1Zm2 0h4V5a2 2 0 0 0-4 0v2Z" fill="currentColor"/></svg>';
 
-// ---------- Cel-Shading ----------
-function makeGradient() {
-  const d = new Uint8Array([70, 70, 70, 255, 160, 160, 160, 255, 255, 255, 255, 255]);
-  const t = new THREE.DataTexture(d, 3, 1, THREE.RGBAFormat); t.magFilter = t.minFilter = THREE.NearestFilter; t.needsUpdate = true; return t;
-}
-const outlineMat = new THREE.MeshBasicMaterial({ color: 0x14202b, side: THREE.BackSide });
-outlineMat.onBeforeCompile = (sh) => {
-  sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += normalize(normal) * 0.0075;');
-};
-function celify(root, gradientMap, cache) {
-  const list = []; root.traverse(o => { if (o.isMesh) list.push(o); });
-  for (const m of list) {
-    const src = m.material, em = src.emissive && src.emissiveIntensity > 0 && src.emissive.getHex() ? src.emissive.getHex() : 0;
-    const key = src.color.getHex() + ':' + em + ':' + (src.transparent ? src.opacity : 1) + ':' + src.side;
-    if (!cache.has(key)) cache.set(key, new THREE.MeshToonMaterial({ color: src.color.getHex(), gradientMap, emissive: em, emissiveIntensity: em ? 0.9 : 0, transparent: src.transparent, opacity: src.opacity, depthWrite: src.depthWrite, side: src.side }));
-    m.material = cache.get(key); m.castShadow = false; m.receiveShadow = false;
-    if (!src.transparent && src.side === THREE.FrontSide && m.geometry.attributes.normal) { const o = new THREE.Mesh(m.geometry, outlineMat); o.raycast = () => {}; m.add(o); }
-  }
-  return root;
-}
+/** Geometrien eines weggeworfenen Modells freigeben (Materialien sind gemeinsam und bleiben). */
+const weg = (o) => o && o.traverse(m => m.geometry && m.geometry.dispose());
 function makeGlider(id, color = JACKE) {
   const g = gleiterById(id);
   const m = g ? g.build(ctx(5)) : buildGlider(ctx(5, { color }));
   m.position.y = 1.45; return m;
 }
 
-export function createLobby({ onLook, onEmote, poseOf } = {}) {
+/** renderer = WebGLRenderer des Spiels (sein Bild liegt hinter dem Lobby-Bildschirm), grafik = Zeichenweg des Spiels (nur Qualitätsstufe),
+ *  bereit = Promise, das nach dem Laden der Texturen erfüllt wird (Umgebungskarte und Vorschaubilder entstehen dann neu). */
+export function createLobby({ onLook, onEmote, poseOf, renderer = null, grafik = null, bereit = null } = {}) {
   const intro = $('intro'), canvas = $('lobbyStage');
   const lobby = { active: true, visible: true, connected: false, skinId: F.getAuswahl('skin'), gliderId: F.getAuswahl('gleiter'), emoteId: null, kat: 'skin', preview: null, danceId: null, myName: '' };
-  let renderer = null;
-  try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true }); } catch (e) { lobby.active = false; }
-  const gradientMap = makeGradient(), matCache = new Map();
-  const scene = new THREE.Scene();
-  const hemi = new THREE.HemisphereLight(0xfff4e0, 0x6a7fb0, 1.6); scene.add(hemi);
-  const key = new THREE.DirectionalLight(0xffffff, 2.4); key.position.set(-2, 4, 3); scene.add(key);
-  const rim = new THREE.DirectionalLight(0x9fe7ff, 1.4); rim.position.set(3, 2, -3); scene.add(rim);
-  const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 80);
+  let buehne = null;
+  try { buehne = renderer && createBuehne(renderer, () => grafik?.qualitaet); } catch (e) { console.error(e); }
+  if (!buehne) lobby.active = false;
+  const camera = buehne ? buehne.camera : new THREE.PerspectiveCamera(30, 1, 0.1, 80), figuren = buehne ? buehne.figuren : new THREE.Group();
+  const sockel = (gross, parent, x = 0, z = 0) => { if (buehne) return buehne.platz(parent, x, z, gross); const g = new THREE.Group(); parent.add(g); return g; };
+  const stage = sockel(true, figuren);
 
-  // Bühne: runder Sockel mit Ring und kleinen Sternen
-  const stage = new THREE.Group(); scene.add(stage);
-  const sockel = (r, parent, x = 0, z = 0) => {
-    const g = new THREE.Group(); g.position.set(x, 0, z); parent.add(g);
-    for (const [rr, h, col, y] of [[r, 0.22, 0x3a4fb8, -0.11], [r * 0.86, 0.05, 0x5fd3ff, 0.025]]) {
-      const m = new THREE.Mesh(new THREE.CylinderGeometry(rr, rr * 1.04, h, 48), new THREE.MeshToonMaterial({ color: col, gradientMap })); m.position.y = y; m.add(new THREE.Mesh(m.geometry, outlineMat)); g.add(m);
-    }
-    return g;
-  };
-  sockel(1.05, stage);
-  const ringMat = new THREE.MeshToonMaterial({ color: 0xffd34d, gradientMap, emissive: 0xffb300, emissiveIntensity: 0.5 });
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.06, 0.03, 8, 64), ringMat); ring.rotation.x = Math.PI / 2; stage.add(ring);
-  const sparks = [];
-  for (let i = 0; i < 7; i++) {
-    const s = new THREE.Mesh(new THREE.OctahedronGeometry(0.06 + (i % 3) * 0.02), ringMat);
-    s.userData.a = i / 7 * Math.PI * 2; s.userData.h = 0.4 + (i * 0.37) % 1.4; stage.add(s); sparks.push(s);
-  }
-
-  let figure = null, glider = null, spin = 0.35, drag = null, hop = 0, emoteT0 = 0;
+  let figure = null, glider = null, spin = 0.35, drag = null, emoteT0 = 0;
   const shown = () => ({ skin: lobby.kat === 'skin' && lobby.preview ? lobby.preview : lobby.skinId, glider: lobby.kat === 'gleiter' && lobby.preview ? lobby.preview : lobby.gliderId });
   function rebuild() {
     const s = shown();
-    if (figure) stage.remove(figure);
-    figure = celify(buildSkinnedPlayer(ctx(7), skinById(s.skin), JACKE), gradientMap, matCache); stage.add(figure); hop = 0.0001;
+    if (figure) { stage.remove(figure); weg(figure); }
+    figure = buildSkinnedPlayer(ctx(7), skinById(s.skin), JACKE); stage.add(figure);
     glider = null;
-    if (lobby.kat === 'gleiter') { glider = celify(makeGlider(s.glider), gradientMap, matCache); figure.add(glider); }
+    if (lobby.kat === 'gleiter') { glider = makeGlider(s.glider); figure.add(glider); }
     // Name und Seltenheit unten links
     const kat = KATEGORIEN[lobby.kat], id = lobby.kat === 'skin' ? s.skin : lobby.kat === 'gleiter' ? s.glider : (lobby.emoteId || null);
     let item = kat.liste.find(k => k.id === id), katId = lobby.kat;
@@ -97,12 +62,14 @@ export function createLobby({ onLook, onEmote, poseOf } = {}) {
   canvas.addEventListener('pointerup', () => { drag = null; });
 
   // ---------- Mitspieler neben dir auf eigenen Sockeln, Tailscale-Freunde als Hologramm, freie Plätze ----------
-  const party = new THREE.Group(); scene.add(party);
+  const party = new THREE.Group(); figuren.add(party);
   const tags = $('lbTags');
   let partyKey = '', partyList = [], friends = { available: false }, ts = null;
   const SLOTS = [[-1.55, -0.7], [1.55, -0.7], [-2.9, -1.6], [2.9, -1.6], [-4.1, -2.6], [4.1, -2.6], [0, -3.2]];
-  const holoMat = new THREE.MeshBasicMaterial({ color: 0x7fe6ff, transparent: true, opacity: 0.42, depthWrite: false });
-  const holoMat2 = new THREE.MeshBasicMaterial({ color: 0xd8f8ff, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.BackSide });
+  // Hologramm: nur die Kanten leuchten, feine Zeilen
+  const holoMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { t: { value: 0 } },
+    vertexShader: 'varying vec3 n,v; varying float y; void main(){ vec4 p=modelViewMatrix*vec4(position,1.0); n=normalMatrix*normal; v=-p.xyz; y=(modelMatrix*vec4(position,1.0)).y; gl_Position=projectionMatrix*p; }',
+    fragmentShader: 'varying vec3 n,v; varying float y; uniform float t; void main(){ float k=pow(1.0-abs(dot(normalize(n),normalize(v))),1.8); gl_FragColor=vec4(vec3(.42,.62,.72)*(k*.75+.035)*(.8+.2*sin(y*190.0-t*3.0)),1.0); }' });
   const tag = (cls, html) => { const d = document.createElement('div'); d.className = 'lb-tag ' + cls; d.innerHTML = html; tags.appendChild(d); return d; };
   const myTag = tag('me', ''); myTag.hidden = true;
   function setMyTag() {
@@ -116,28 +83,27 @@ export function createLobby({ onLook, onEmote, poseOf } = {}) {
     const list = partyList.src || [], holos = holoFriends();
     const k = JSON.stringify([list.map(p => [p.id, p.skin, p.name, p.host]), holos.map(p => [p.ID, p.Name]), friends.available, lobby.connected]);
     if (k === partyKey) return; partyKey = k;
-    party.clear(); for (const p of partyList) p.tag.remove(); partyList = []; partyList.src = list;
+    for (const p of partyList) { p.tag.remove(); if (!p.plus) weg(p.f); } party.clear(); partyList = []; partyList.src = list;
     let i = 0;
     for (const p of list.slice(0, SLOTS.length)) {
-      const [x, z] = SLOTS[i], g = sockel(0.62, party, x, z);
-      const f = celify(buildSkinnedPlayer(ctx(Math.abs(p.id) * 31 + 7), skinById(p.skin), p.color ?? JACKE), gradientMap, matCache);
-      f.scale.setScalar(0.92); f.rotation.y = Math.PI - x * 0.12; g.add(f);
+      const [x, z] = SLOTS[i], g = sockel(false, party, x, z);
+      const f = buildSkinnedPlayer(ctx(Math.abs(p.id) * 31 + 7), skinById(p.skin), p.color ?? JACKE);
+      f.rotation.y = Math.PI - x * 0.12; g.add(f);
       partyList.push({ id: p.id, f, tag: tag('', `${p.host ? '★ ' : ''}${esc(p.name)}<small>${p.host ? 'Gastgeber' : 'Bereit'}</small>`), t: i * 1.7, emoteKey: null, emoteT0: 0 });
       i++;
     }
     for (const p of holos.slice(0, Math.max(0, SLOTS.length - i))) {
-      const [x, z] = SLOTS[i], g = sockel(0.62, party, x, z);
-      const f = buildSkinnedPlayer(ctx(7), skinById('wanderer'), JACKE);
-      const meshes = []; f.traverse(o => { if (o.isMesh) meshes.push(o); });
-      for (const o of meshes) { o.material = holoMat; o.castShadow = false; const o2 = new THREE.Mesh(o.geometry, holoMat2); o2.scale.setScalar(1.04); o2.raycast = () => {}; o.add(o2); }
-      f.scale.setScalar(0.92); f.rotation.y = Math.PI - x * 0.12; g.add(f);
+      const [x, z] = SLOTS[i], g = sockel(false, party, x, z);
+      const f = buildSkinnedPlayer(ctx(7), skinById('wanderer'), JACKE); if (g.userData.kontakt) g.userData.kontakt.visible = false;
+      f.traverse(o => { if (o.isMesh) { o.material = holoMat; o.castShadow = false; } });
+      f.rotation.y = Math.PI - x * 0.12; g.add(f);
       const el = tag('holo', `${esc(p.Name || p.IP)}<small>Tailscale · online</small><button type="button" data-invite="${esc(p.ID)}">Einladen</button>`);
       partyList.push({ f, tag: el, t: i * 1.7, holo: true });
       i++;
     }
     // freie Plätze mit „+“ (nur mit Tailscale-Spielnetz und solange du noch keiner Runde beigetreten bist)
     if (friends.available && !lobby.connected) for (; i < 2; i++) {
-      const [x, z] = SLOTS[i], g = sockel(0.62, party, x, z);
+      const [x, z] = SLOTS[i], g = sockel(false, party, x, z);
       const el = document.createElement('button'); el.type = 'button'; el.className = 'lb-plus'; el.innerHTML = '<i>+</i>Einladen'; el.dataset.invite = ''; tags.appendChild(el);
       partyList.push({ f: g, tag: el, t: 0, plus: true });
     }
@@ -151,7 +117,7 @@ export function createLobby({ onLook, onEmote, poseOf } = {}) {
   // ---------- Freundesliste (Tailscale) ----------
   const fBox = $('lbFriends'), fBtn = $('lbFriendsBtn');
   let fOpen = null; // null = automatisch: offen, solange Tailscale nicht verbunden ist (danach stehen die Freunde als Hologramm auf der Bühne)
-  const farbe = (s) => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return `hsl(${h % 360} 85% 68%)`; };
+  const farbe = (s) => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return `hsl(${h % 360} 14% ${46 + h % 18}%)`; };
   function hudFriends() {
     const offen = fOpen ?? (friends.phase !== 'online' || !holoFriends().length);
     fBtn.hidden = !friends.available; fBox.hidden = !friends.available || !offen;
@@ -191,7 +157,7 @@ export function createLobby({ onLook, onEmote, poseOf } = {}) {
     const st = F.stats(), liste = KATEGORIEN.emote.liste;
     $('lbWheel').innerHTML = liste.slice(0, 8).map((e, i) => {
       const u = F.unlockInfo(e.id, st, 'emote');
-      return `<button type="button" data-dance="${e.id}" style="--a:${i * 45}deg;--rar:${RARITIES[e.rarity].css}" ${u.frei ? '' : `disabled title="Gesperrt: ${esc(u.text)}"`}><img alt="" src="${thumb('emote', e.id)}"><kbd>${i + 1}</kbd><b>${esc(e.name)}</b></button>`;
+      return `<button type="button" data-dance="${e.id}" style="--a:${i * 45}deg;--rar:${RARITIES[e.rarity].css}" ${u.frei ? '' : `disabled title="Gesperrt: ${esc(u.text)}"`}>${bildchen('emote', e.id)}<kbd>${i + 1}</kbd><b>${esc(e.name)}</b></button>`;
     }).join('') + `<div class="mitte">Emotes<small>Klicken oder 1–8 · N/Esc schließt</small></div>` + (lobby.danceId ? '<button type="button" class="stopp" data-dance="">Stopp</button>' : '');
     emBox.hidden = false;
   }
@@ -215,27 +181,25 @@ export function createLobby({ onLook, onEmote, poseOf } = {}) {
     if (e.code === 'KeyN') { if (lobby.danceId) lobby.dance(null); else openEmotes(); }
   }, true);
 
-  let camZ = 6.3, camY = 1.1, lookY = 0.95;
-  function resize() {
-    if (!renderer) return;
-    const w = innerWidth, h = innerHeight; renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(w, h, false);
-    camera.aspect = w / h; camera.updateProjectionMatrix();
-  }
+  let camZ = 6.3, camY = 1.12, lookY = 0.98, versatz = 0.1;
+  function resize() { if (buehne && lobby.visible) buehne.groesse(); }
   function placeCamera(dt) {
-    const w = innerWidth, h = innerHeight, narrow = w < 900;
+    const w = innerWidth, h = innerHeight, narrow = w < 900 && h > 480;
     const wide = lobby.kat === 'gleiter' && intro.dataset.tab === 'spind', crowd = partyList.length > 0 && intro.dataset.tab === 'spielen';
-    const zt = wide ? 15 : crowd ? 8.4 : 6.3, yt = wide ? 3.3 : 1.1, lt = wide ? 3.0 : 0.95;
-    const k = Math.min(1, dt * 4); camZ += (zt - camZ) * k; camY += (yt - camY) * k; lookY += (lt - lookY) * k;
+    const zt = wide ? 15 : crowd ? 8.4 : 6.3, yt = wide ? 3.0 : 1.12, lt = wide ? 3.0 : 0.98;
+    const k = Math.min(1, dt * 4); camZ += (zt - camZ) * k; camY += (yt - camY) * k; lookY += (lt - lookY) * k; versatz += ((intro.dataset.tab === 'spind' ? (wide ? -0.04 : 0.01) : 0.1) - versatz) * k;
     const x = narrow ? 0 : 0.95 * camZ / 6.3;
-    camera.position.set(x, camY, camZ); camera.lookAt(x, lookY, 0);
-    camera.setViewOffset(w, h, narrow ? 0 : -w * 0.1, narrow ? h * 0.12 : 0, w, h); camera.updateProjectionMatrix();
+    const s = last * 0.001, hx = Math.sin(s * 0.31) * 0.022 + Math.sin(s * 0.83) * 0.007, hy = Math.sin(s * 0.43 + 1) * 0.013; // ruhige Handkamera
+    camera.position.set(x + hx, camY + hy, camZ); camera.lookAt(x + hx * 0.4, lookY + hy * 0.4, 0);
+    camera.setViewOffset(w, h, narrow ? 0 : -w * versatz, narrow ? h * 0.12 : 0, w, h); camera.updateProjectionMatrix();
   }
   addEventListener('resize', resize);
 
-  const t0 = performance.now(); let last = t0;
+  const t0 = performance.now(); let last = t0, laeuft = 0;
+  const weiter = () => { if (!laeuft && buehne) laeuft = requestAnimationFrame(frame); };
   function frame(now) {
-    if (!lobby.visible || !renderer) return;
-    const t = (now - t0) / 1000, dt = Math.min(0.1, (now - last) / 1000); last = now;
+    laeuft = 0; if (!lobby.visible || !buehne) return; weiter();
+    const t = (now - t0) / 1000, dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); last = now;
     placeCamera(dt);
     if (figure) {
       if (!drag) spin += Math.sin(t * 0.5) * 0.0015;
@@ -243,8 +207,8 @@ export function createLobby({ onLook, onEmote, poseOf } = {}) {
       const em = (lobby.emoteId || (intro.dataset.tab === 'spielen' && lobby.danceId)) && emoteById(lobby.emoteId || lobby.danceId);
       if (em) em.pose(figure.userData.parts, t - emoteT0);
       else { posePlayer(figure.userData.parts, 'idle', t); figure.userData.parts.armL.rotation.z -= 0.12; figure.userData.parts.armR.rotation.z += 0.12; }
-      if (hop) { hop += dt; const k = Math.min(1, hop / 0.45); figure.position.y = Math.sin(k * Math.PI) * 0.22; if (k >= 1) { hop = 0; figure.position.y = 0; } }
-      if (glider) { figure.position.y = 0.35 + Math.sin(t * 1.4) * 0.08; glider.userData.update?.(t); }
+      figure.position.y = 0;
+      if (glider) { figure.position.y = 0.35 + Math.sin(t * 1.4) * 0.05; glider.userData.update?.(t); }
     }
     const showTags = intro.dataset.tab === 'spielen';
     for (const p of partyList) {
@@ -261,9 +225,8 @@ export function createLobby({ onLook, onEmote, poseOf } = {}) {
     myTag.hidden = !showTags || !figure;
     if (figure && showTags) myTag.style.transform = screenAt(stage, -0.3) + ' translate(-50%,0)';
     party.visible = showTags;
-    ring.rotation.z = t * 0.4;
-    sparks.forEach((s, i) => { const a = s.userData.a + t * 0.5; s.position.set(Math.cos(a) * 1.25, s.userData.h + Math.sin(t * 1.3 + i) * 0.08, Math.sin(a) * 1.25); s.rotation.y = t * 2; });
-    renderer.render(scene, camera);
+    holoMat.uniforms.t.value = t; if (stage.userData.kontakt) stage.userData.kontakt.visible = !glider;
+    buehne.render(t); fotosWeiter();
   }
 
   // ---------- Kopfzeile: Stufe und EP ----------
@@ -273,26 +236,26 @@ export function createLobby({ onLook, onEmote, poseOf } = {}) {
   }
 
   // ---------- Spind: Vorschaubilder ----------
-  const thumbs = new Map();
+  // Ein Bild je Zeichentakt, damit das Öffnen des Spinds nicht stockt. Platzhalter: <img data-foto="kat:id">
+  const thumbs = new Map(), offen = [];
+  const LEER = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+  function bildchen(kat, id) {
+    const k = kat + ':' + id, da = thumbs.get(k); if (!da && !offen.includes(k)) offen.push(k);
+    return `<img alt="" data-foto="${k}" src="${da || LEER}">`;
+  }
+  function fotosWeiter() {
+    const k = offen.shift(); if (!k) return; const url = thumb(...k.split(':')); thumbs.set(k, url);
+    for (const i of intro.querySelectorAll(`img[data-foto="${k}"]`)) i.src = url;
+  }
   function thumb(kat, id) {
-    const k = kat + ':' + id;
-    if (thumbs.has(k) || !renderer) return thumbs.get(k) || '';
-    const W = 160, H = 200, rt = new THREE.WebGLRenderTarget(W, H, { samples: 4 });
-    const sc = new THREE.Scene(); sc.add(hemi.clone()); sc.add(key.clone());
-    let cam;
-    if (kat === 'gleiter') {
-      const g = celify(makeGlider(id), gradientMap, matCache); g.position.y = 0; g.rotation.y = Math.PI + 0.5; g.userData.update?.(1.3); sc.add(g);
-      cam = new THREE.PerspectiveCamera(34, W / H, 0.1, 40); cam.position.set(0, 3.4, 6.6); cam.lookAt(0, 1.7, 0);
-    } else {
-      const f = celify(buildSkinnedPlayer(ctx(7), skinById(kat === 'skin' ? id : lobby.skinId), JACKE), gradientMap, matCache); f.rotation.y = Math.PI + 0.35; sc.add(f);
-      if (kat === 'emote') emoteById(id).pose(f.userData.parts, 0.55); else posePlayer(f.userData.parts, 'idle', 0);
-      cam = new THREE.PerspectiveCamera(kat === 'emote' ? 30 : 24, W / H, 0.1, 20); cam.position.set(0, 1.35, kat === 'emote' ? 4.4 : 4.3); cam.lookAt(0, kat === 'emote' ? 1.0 : 1.05, 0);
+    let o, blick;
+    if (kat === 'gleiter') { o = makeGlider(id); o.position.y = 0; o.rotation.y = Math.PI + 0.5; o.userData.update?.(1.3); blick = { fov: 34, von: [0, 3.0, 6.9], auf: [0, 1.7, 0] }; }
+    else {
+      o = buildSkinnedPlayer(ctx(7), skinById(kat === 'skin' ? id : lobby.skinId), JACKE); o.rotation.y = Math.PI + 0.35;
+      if (kat === 'emote') emoteById(id).pose(o.userData.parts, 0.55); else posePlayer(o.userData.parts, 'idle', 0);
+      blick = kat === 'emote' ? { fov: 30, von: [0, 1.3, 4.4], auf: [0, 1.0, 0] } : { fov: 24, von: [0, 1.3, 4.6], auf: [0, 0.98, 0] };
     }
-    renderer.setRenderTarget(rt); renderer.setClearColor(0, 0); renderer.clear(); renderer.render(sc, cam); renderer.setRenderTarget(null);
-    const px = new Uint8Array(W * H * 4); renderer.readRenderTargetPixels(rt, 0, 0, W, H, px); rt.dispose();
-    const c2 = document.createElement('canvas'); c2.width = W; c2.height = H; const g = c2.getContext('2d'), img = g.createImageData(W, H);
-    for (let y = 0; y < H; y++) img.data.set(px.subarray((H - 1 - y) * W * 4, (H - y) * W * 4), y * W * 4);
-    g.putImageData(img, 0, 0); const url = c2.toDataURL(); thumbs.set(k, url); return url;
+    const url = buehne.fotografiere(o, blick); weg(o); return url;
   }
   const equipped = (kat, id) => (kat === 'skin' ? lobby.skinId === id : kat === 'gleiter' ? lobby.gliderId === id : false);
   function hudSpind() {
@@ -304,7 +267,7 @@ export function createLobby({ onLook, onEmote, poseOf } = {}) {
     $('lbSkins').innerHTML = liste.map(s => {
       const r = RARITIES[s.rarity], u = F.unlockInfo(s.id, st, lobby.kat);
       return `<button type="button" class="lb-card${u.frei ? '' : ' locked'}${s.id === sel ? ' prev' : ''}" data-item="${s.id}" style="--rar:${r.css}">
-        <img alt="" src="${thumb(lobby.kat, s.id)}"><b>${esc(s.name)}</b><small>${esc(r.name)}</small>
+        ${bildchen(lobby.kat, s.id)}<b>${esc(s.name)}</b><small>${esc(r.name)}</small>
         ${u.frei ? (equipped(lobby.kat, s.id) ? '<em>Ausgerüstet</em>' : '') : `<span class="lock">${LOCK_SVG}${esc(u.text)}</span><i class="bar"><i style="width:${(u.anteil * 100).toFixed(0)}%"></i></i>`}
       </button>`;
     }).join('');
@@ -365,7 +328,8 @@ export function createLobby({ onLook, onEmote, poseOf } = {}) {
   const q = new URLSearchParams(location.search);
   tab(['spind', 'fortschritt'].includes(q.get('lobby')) ? q.get('lobby') : 'spielen');
   if (KATEGORIEN[q.get('kat')]) { lobby.kat = q.get('kat'); rebuild(); hudSpind(); }
-  if (renderer) { resize(); renderer.setAnimationLoop(frame); }
+  document.body.classList.toggle('lobby-offen', !!buehne); weiter();
+  bereit?.then(() => { if (!buehne) return; buehne.neu(); offen.length = 0; for (const k of thumbs.keys()) offen.push(k); thumbs.clear(); if (intro.dataset.tab === 'spind') hudSpind(); });
 
   /** Profil wurde gewechselt (anderer Name) oder vom Host übernommen: Auswahl, Stufe und Spind neu zeigen */
   lobby.refreshProfil = () => {
@@ -378,10 +342,9 @@ export function createLobby({ onLook, onEmote, poseOf } = {}) {
   lobby.setConnected = (name) => { lobby.connected = true; if (name) lobby.myName = name; intro.classList.add('connected'); setMyTag(); buildParty(); };
   lobby.show = (tabName = 'spielen') => {
     if (!lobby.active) return;
-    lobby.visible = true; intro.style.display = ''; hudLevel(); setMyTag(); tab(tabName); resize(); last = performance.now();
-    renderer.setAnimationLoop(frame);
+    lobby.visible = true; intro.style.display = ''; document.body.classList.add('lobby-offen'); hudLevel(); setMyTag(); tab(tabName); last = performance.now(); weiter();
   };
-  lobby.hide = () => { lobby.visible = false; closeEmotes(); intro.style.display = 'none'; if (renderer) renderer.setAnimationLoop(null); };
+  lobby.hide = () => { lobby.visible = false; closeEmotes(); intro.style.display = 'none'; document.body.classList.remove('lobby-offen'); buehne?.frei(); };
   lobby.close = lobby.hide;
   return lobby;
 }

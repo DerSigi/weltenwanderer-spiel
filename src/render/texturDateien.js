@@ -1,0 +1,36 @@
+// Bilddateien der Oberflächen (tools/texturen.py). Nur main.js importiert dieses Modul: esbuild bettet die Bilder in die HTML-Datei ein.
+import beton_c from '../../texturen/beton_c.webp';
+import beton_n from '../../texturen/beton_n.webp';
+import erde_c from '../../texturen/erde_c.webp';
+import erde_n from '../../texturen/erde_n.webp';
+import fels_c from '../../texturen/fels_c.webp';
+import fels_n from '../../texturen/fels_n.webp';
+import gras_c from '../../texturen/gras_c.webp';
+import gras_n from '../../texturen/gras_n.webp';
+import haut_c from '../../texturen/haut_c.webp';
+import haut_n from '../../texturen/haut_n.webp';
+import holz_c from '../../texturen/holz_c.webp';
+import holz_n from '../../texturen/holz_n.webp';
+import laub from '../../texturen/laub.webp';
+import leder_c from '../../texturen/leder_c.webp';
+import leder_n from '../../texturen/leder_n.webp';
+import metall_c from '../../texturen/metall_c.webp';
+import metall_n from '../../texturen/metall_n.webp';
+import polymer_c from '../../texturen/polymer_c.webp';
+import polymer_n from '../../texturen/polymer_n.webp';
+import putz_c from '../../texturen/putz_c.webp';
+import putz_n from '../../texturen/putz_n.webp';
+import rinde_c from '../../texturen/rinde_c.webp';
+import rinde_n from '../../texturen/rinde_n.webp';
+import sand_c from '../../texturen/sand_c.webp';
+import sand_n from '../../texturen/sand_n.webp';
+import schnee_c from '../../texturen/schnee_c.webp';
+import schnee_n from '../../texturen/schnee_n.webp';
+import stein_c from '../../texturen/stein_c.webp';
+import stein_n from '../../texturen/stein_n.webp';
+import stoff_c from '../../texturen/stoff_c.webp';
+import stoff_n from '../../texturen/stoff_n.webp';
+import ziegel_c from '../../texturen/ziegel_c.webp';
+import ziegel_n from '../../texturen/ziegel_n.webp';
+
+export const TEXTUREN = { beton_c, beton_n, erde_c, erde_n, fels_c, fels_n, gras_c, gras_n, haut_c, haut_n, holz_c, holz_n, laub, leder_c, leder_n, metall_c, metall_n, polymer_c, polymer_n, putz_c, putz_n, rinde_c, rinde_n, sand_c, sand_n, schnee_c, schnee_n, stein_c, stein_n, stoff_c, stoff_n, ziegel_c, ziegel_n };

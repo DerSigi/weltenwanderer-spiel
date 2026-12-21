@@ -2,8 +2,7 @@
 import * as THREE from 'three';
 import { toon, palette, mesh } from '../world/materials.js';
 import { makeRng } from '../world/noise.js';
-import * as A from '../weapons/models-a.js';
-import * as B from '../weapons/models-b.js';
+import * as W from '../weapons/waffen.js';
 
 export const RARITIES = {
   common:    { name: 'Gewöhnlich',    color: 0xb0b0b0, css: '#b0b0b0', weight: 40 },
@@ -20,16 +19,16 @@ export const RARITIES = {
 // Seltenheit bringt Vorteile bei Reichweite/Präzision statt doppelter DPS.
 // Kopftreffer ×2 (AWR ×2,5). Scharfschütze tötet nur mit Kopftreffer sofort.
 export const WEAPONS = {
-  stechling:    { name: 'P9 Dienstpistole', type: 'Pistole', ammo: '9mm',            rarity: 'common',    build: A.buildStechling,    dmg: 22, rps: 4.5, mag: 15, reload: 1.4, spread: 1.4, pellets: 1,  auto: false, range: 110, zoom: 1.2, rl: 'pistol', sound: 'pistol' },
-  flintbuechse: { name: 'Model 87 Pumpgun', type: 'Pump-Schrotflinte', ammo: '12g',  rarity: 'common',    build: A.buildFlintbuechse, dmg: 11, rps: 1.1, mag: 5,  reload: 0.55, spread: 5.5, pellets: 9,  auto: false, range: 40,  zoom: 1.2, rl: 'shell', sound: 'shotgun' },
-  wespe:        { name: 'MPK-9', type: 'Maschinenpistole', ammo: '9mm',   rarity: 'uncommon',  build: A.buildWespe,        dmg: 15, rps: 11,  mag: 30, reload: 1.9, spread: 2.6, pellets: 1,  auto: true,  range: 75,  zoom: 1.3, rl: 'mag', sound: 'smg' },
-  grenzer:      { name: 'AR-556', type: 'Sturmgewehr', ammo: '556',        rarity: 'uncommon',  build: A.buildGrenzer,      dmg: 24, rps: 7.5, mag: 30, reload: 2.3, spread: 1.3, pellets: 1,  auto: true,  range: 300, zoom: 1.6, rl: 'mag', sound: 'rifle' },
-  dreischlag:   { name: 'BR-7 Battle Rifle', type: 'Feuerstoß-Gewehr', ammo: '762',   rarity: 'rare',      build: A.buildDreischlag,   dmg: 30, rps: 2.2, mag: 24, reload: 2.5, spread: 0.7, pellets: 1,  auto: false, burst: 3, range: 350, zoom: 2.2, rl: 'mag', sound: 'rifle' },
-  donnerhahn:   { name: '.44 Magnum', type: 'Revolver', ammo: '44',           rarity: 'rare',      build: B.buildDonnerhahn,   dmg: 52, rps: 1.5, mag: 6,  reload: 2.8, spread: 0.6, pellets: 1,  auto: false, range: 160, zoom: 1.4, rl: 'revolver', sound: 'revolver' },
-  hornisse:     { name: 'LMG-249', type: 'Leichtes MG', ammo: '556',        rarity: 'epic',      build: B.buildHornisse,     dmg: 23, rps: 9,   mag: 100, reload: 5.0, spread: 2.4, pellets: 1, auto: true,  range: 300, zoom: 1.6, rl: 'box', sound: 'lmg' },
-  falkenauge:   { name: 'AWR .300', type: 'Scharfschützengewehr', ammo: '300', rarity: 'epic',    build: B.buildFalkenauge,   dmg: 95, rps: 0.55, mag: 5, reload: 3.3, spread: 4,   pellets: 1,  auto: false, range: 900, zoom: 5, scope: true, head: 2.5, rl: 'bolt', sound: 'sniper' },
-  doppelzorn:   { name: 'SxS 12 Doppelflinte', type: 'Doppelflinte', ammo: '12g',       rarity: 'legendary', build: B.buildDoppelzorn,   dmg: 12, rps: 3,   mag: 2,  reload: 2.4, spread: 5,   pellets: 12, auto: false, range: 45,  zoom: 1.2, rl: 'break', sound: 'shotgun' },
-  sternbrecher: { name: 'XM-E1 Energiegewehr', type: 'Energiegewehr', ammo: 'cell',      rarity: 'legendary', build: B.buildSternbrecher, dmg: 27, rps: 7,   mag: 40, reload: 2.4, spread: 0.6, pellets: 1,  auto: true,  range: 600, zoom: 2.2, energy: true, rl: 'cell', sound: 'energy' },
+  stechling:    { name: 'P9 Dienstpistole', type: 'Pistole', ammo: '9mm',            rarity: 'common',    build: W.buildStechling,    dmg: 22, rps: 4.5, mag: 15, reload: 1.4, spread: 1.4, pellets: 1,  auto: false, range: 110, zoom: 1.2, rl: 'pistol', sound: 'pistol' },
+  flintbuechse: { name: 'Model 87 Pumpgun', type: 'Pump-Schrotflinte', ammo: '12g',  rarity: 'common',    build: W.buildFlintbuechse, dmg: 11, rps: 1.1, mag: 5,  reload: 0.55, spread: 5.5, pellets: 9,  auto: false, range: 40,  zoom: 1.2, rl: 'shell', sound: 'shotgun' },
+  wespe:        { name: 'MPK-9', type: 'Maschinenpistole', ammo: '9mm',   rarity: 'uncommon',  build: W.buildWespe,        dmg: 15, rps: 11,  mag: 30, reload: 1.9, spread: 2.6, pellets: 1,  auto: true,  range: 75,  zoom: 1.3, rl: 'mag', sound: 'smg' },
+  grenzer:      { name: 'AR-556', type: 'Sturmgewehr', ammo: '556',        rarity: 'uncommon',  build: W.buildGrenzer,      dmg: 24, rps: 7.5, mag: 30, reload: 2.3, spread: 1.3, pellets: 1,  auto: true,  range: 300, zoom: 1.6, rl: 'mag', sound: 'rifle' },
+  dreischlag:   { name: 'BR-7 Battle Rifle', type: 'Feuerstoß-Gewehr', ammo: '762',   rarity: 'rare',      build: W.buildDreischlag,   dmg: 30, rps: 2.2, mag: 24, reload: 2.5, spread: 0.7, pellets: 1,  auto: false, burst: 3, range: 350, zoom: 2.2, rl: 'mag', sound: 'rifle' },
+  donnerhahn:   { name: '.44 Magnum', type: 'Revolver', ammo: '44',           rarity: 'rare',      build: W.buildDonnerhahn,   dmg: 52, rps: 1.5, mag: 6,  reload: 2.8, spread: 0.6, pellets: 1,  auto: false, range: 160, zoom: 1.4, rl: 'revolver', sound: 'revolver' },
+  hornisse:     { name: 'LMG-249', type: 'Leichtes MG', ammo: '556',        rarity: 'epic',      build: W.buildHornisse,     dmg: 23, rps: 9,   mag: 100, reload: 5.0, spread: 2.4, pellets: 1, auto: true,  range: 300, zoom: 1.6, rl: 'box', sound: 'lmg' },
+  falkenauge:   { name: 'AWR .300', type: 'Scharfschützengewehr', ammo: '300', rarity: 'epic',    build: W.buildFalkenauge,   dmg: 95, rps: 0.55, mag: 5, reload: 3.3, spread: 4,   pellets: 1,  auto: false, range: 900, zoom: 5, scope: true, head: 2.5, rl: 'bolt', sound: 'sniper' },
+  doppelzorn:   { name: 'SxS 12 Doppelflinte', type: 'Doppelflinte', ammo: '12g',       rarity: 'legendary', build: W.buildDoppelzorn,   dmg: 12, rps: 3,   mag: 2,  reload: 2.4, spread: 5,   pellets: 12, auto: false, range: 45,  zoom: 1.2, rl: 'break', sound: 'shotgun' },
+  sternbrecher: { name: 'XM-E1 Energiegewehr', type: 'Energiegewehr', ammo: 'cell',      rarity: 'legendary', build: W.buildSternbrecher, dmg: 27, rps: 7,   mag: 40, reload: 2.4, spread: 0.6, pellets: 1,  auto: true,  range: 600, zoom: 2.2, energy: true, rl: 'cell', sound: 'energy' },
 };
 export const WEAPON_IDS = Object.keys(WEAPONS);
 /** Dauer eines vollen Nachladens (z. B. für Bots). Bei Patronen einzeln: Summe aller Patronen. */

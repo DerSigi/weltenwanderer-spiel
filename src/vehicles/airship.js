@@ -1,641 +1,134 @@
-// Absprung-Luftschiff ("Flickenwal") und Gleitschirm.
-// Eigenes Design: bunt geflicktes Lastluftschiff mit Holz-Gondel und Heckrampe.
-// Flugrichtung -Z, +Y oben. Nur THREE aus dem Parameter, nur toon-Materialien.
+// Absprung-Luftschiff (Militärtransporter) und Standard-Gleitschirm.
+// Flugrichtung -Z, +Y oben, Kabinenboden bei y = 0. Hinten offene Rampe, auf beiden Seiten eine offene Schiebetür.
+// userData.platz = Augpunkt des Passagiers (Schiffskoordinaten): an der rechten Tür, Blick nach vorn, außen und unten frei.
+import { bausatz, lage, rundEck, FARBEN as F } from '../items/bausatz.js';
+import { fluegel, leinen, tragegurte } from './schirm.js';
 
-const ROPE = 0xa8875a;
-const LEATHER = 0x6b4329;
-const LAMP = 0xffd27a;
-const DARK = 0x2f2a26;
+export function buildAirship(ctx) {
+  const { THREE: T, toon, mesh } = ctx, g = new T.Group(), k = bausatz(ctx), G = 0x1c1e1f, W = 0x5a5c50, WD = 0x3f4138;
+  // ---------------- Traghülle ----------------
+  const BC = 12.2, HL = 20, R = 6.4, NG = 24;
+  const prof = (s) => { const u = s / HL; return R * (u >= 0 ? Math.pow(Math.max(0, 1 - Math.pow(u, 2.4)), 0.5) : Math.pow(Math.max(0, 1 - Math.pow(-u, 1.7)), 0.62)); };
+  const haut = (s, phi, off = 0) => { const r = prof(s) + off; return [r * Math.sin(phi), BC + r * Math.cos(phi), -s]; };
+  const bausch = (phi) => Math.abs(Math.sin(phi * NG / 2)); // Stoffbahnen wölben sich zwischen den Nähten
+  const rausch = (a, b) => Math.sin(a * 1.7 + b * 3.1) * Math.sin(a * 0.6 - b * 1.3 + 2) * 0.5 + 0.25 * Math.sin(a * 5.1 + b * 7.7);
+  const sOrt = (u) => HL * -Math.cos(u * Math.PI);
+  k.flaeche('huelle', 0x7d8483, (u, v) => { const s = sOrt(u), p = v * Math.PI * 2; return haut(s, p, prof(s) > 0.3 ? 0.07 * bausch(p) - 0.03 : 0); }, 44, NG * 4, { um: true, ton: (u, v) => { const p = v * Math.PI * 2, s = sOrt(u), unten = Math.max(0, -Math.cos(p)); return (0.74 + 0.26 * Math.pow(bausch(p), 0.35)) * (1 - 0.2 * unten) * (1 + 0.07 * rausch(s, p * 3)) * (Math.abs(s % 4) < 0.35 ? 0.95 : 1); } });
+  // dunkler Kennstreifen, Quernähte, Lastgurte, Schriftzug
+  for (const s of [-13.5, -9, -4.5, 0, 4.5, 9, 13.5]) k.put('stoff', 0x59605f, new T.TorusGeometry(prof(s) + 0.045, 0.035, 4, 72), 0, BC, -s);
+  for (const e of [-1, 1]) {
+    k.flaeche('stoff', 0x3c4242, (u, v) => haut(-15 + 30 * u, e * Math.PI * (0.735 + 0.03 * v), 0.06), 30, 2, { um: e > 0 }); k.druckFlaeche('luft', (u, v) => haut(e * (12.4 * u - 6.2), e * Math.PI * (0.60 - 0.135 * v), 0.085), 24, 8, 0x2b3033);
+    k.druckFlaeche('warn', (u, v) => haut(e * (0.8 * u - 0.4) + 16, e * Math.PI * (0.5 - 0.02 * v), 0.09), 6, 2);
+  }
+  // Bugspinne mit Ankerkonus, Ventile, Wartungsleiter
+  for (let i = 0; i < 12; i++) { const p = i * Math.PI / 6, q = []; for (let j = 0; j <= 6; j++) q.push(haut(HL - 0.12 - j * 0.62, p, 0.07)); k.rohr('stahl', 0x6c7171, q, 0.055, 5, 12); }
+  k.dreh('stahl', 0x5b6060, [[0, 0], [0.95, 0.02], [1.0, 0.1], [0.55, 0.42], [0.26, 0.6], [0.2, 1.0], [0, 1.02]], 0, BC, -HL + 0.42, 24, -Math.PI / 2);
+  for (const s of [-7, 7]) for (const e of [-1, 1]) { const [x, y, z] = haut(s, e * 1.95, 0.05); k.cyl('blech', 0x4b5151, 0.42, 0.38, 0.14, x, y, z, 24, 0, 0, -e * 1.95); k.cyl('poly', G, 0.27, 0.27, 0.05, x + e * 0.07, y - 0.03, z, 20, 0, 0, -e * 1.95); }
+  // Leitwerk mit Rudern
+  { const sh = new T.Shape([[12, 4.4], [18.6, 1.2], [19.6, 1.0], [19.6, 6.6], [16.6, 6.5]].map(p => new T.Vector2(...p))), ru = new T.Shape([[19.72, 1.4], [21.5, 1.7], [21.6, 6.0], [21.1, 6.6], [19.72, 6.6]].map(p => new T.Vector2(...p)));
+    for (let f = 0; f < 4; f++) { const w = lage(0, BC, 0, 0, 0, f * Math.PI / 2 + Math.PI / 4), d = lage(0, 0, 0, 0, -Math.PI / 2); k.frame(w.clone().multiply(d)); k.platte('huelle', 0x6f7675, sh, 0.34, 0, 0, 0, 0, 0, 0, 0.13); k.platte('huelle', f % 2 ? 0x6f7675 : 0x7a3a2a, ru, 0.26, 0, 0, 0, 0, 0, 0, 0.11);
+      k.frame(w); for (const y of [2.6, 4.2, 5.8]) k.box('stahl', 0x4d5252, 0.44, 0.16, 0.34, 0, y, 19.66, 0, 0, 0, 0.04); k.stab('stahl', 0x5b6060, [0, 5.6, 16.2], [3.0, 3.2, 15.4], 0.035, 5); k.stab('stahl', 0x5b6060, [0, 5.6, 16.2], [-3.0, 3.2, 15.4], 0.035, 5); } k.frame(null); }
 
-// ---------- kleiner Baukasten: Geometrien je Farbe sammeln und zusammenführen ----------
-function mergeGeos(THREE, geos) {
-  let n = 0;
-  const flat = geos.map((g) => {
-    const ng = g.index ? g.toNonIndexed() : g;
-    if (!ng.attributes.normal) ng.computeVertexNormals();
-    n += ng.attributes.position.count;
-    return ng;
-  });
-  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3);
-  let o = 0;
-  for (const g of flat) {
-    pos.set(g.attributes.position.array, o);
-    nor.set(g.attributes.normal.array, o);
-    o += g.attributes.position.count * 3;
+  // ---------------- Kabine ----------------
+  const B = 2.3, H = 2.2, Z0 = -6.4, Z1 = 6.6, TA = 0.5, TE = 5.1, TH = 2.05; // Halbbreite, Wandhöhe, Bug/Heck, Tür von/bis, Türhöhe
+  const loch = (s, x0, x1, y0, y1, r) => { const p = rundEck(x1 - x0, y1 - y0, r).getPoints(4).map(q => new T.Vector2(q.x + (x0 + x1) / 2, q.y + (y0 + y1) / 2)); s.holes.push(new T.Path(p.reverse())); };
+  const fenster = [-4.3, -3.1, -1.9, -0.7];
+  const wandForm = () => { const s = new T.Shape(); s.moveTo(-Z1, -0.55); s.lineTo(-Z0, -0.55); s.lineTo(-Z0, H); s.lineTo(-Z1, H); s.closePath(); loch(s, -TE, -TA, 0.0, TH, 0.14); for (const z of fenster) loch(s, -z - 0.24, -z + 0.24, 1.12, 1.72, 0.14); return s; };
+  for (const e of [-1, 1]) {
+    k.platte('blech', W, wandForm(), 0.05, e * (B + 0.045), 0, 0, 0, Math.PI / 2, 0, 0.004); k.platte('blech', 0x55553f, wandForm(), 0.03, e * (B - 0.02), 0, 0, 0, Math.PI / 2, 0, 0.003);
+    // Türrahmen, Laufschienen, zurückgeschobene Tür, Schwelle mit Warnband, Haltegriffe
+    for (const z of [TA, TE]) k.box('stahl', 0x6a706e, 0.15, TH + 0.05, 0.05, e * (B + 0.01), TH / 2, z, 0, 0, 0, 0.012); k.box('stahl', 0x6a706e, 0.15, 0.05, TE - TA, e * (B + 0.01), TH + 0.01, (TA + TE) / 2, 0, 0, 0, 0.012); k.box('stahl', 0x55595a, 0.17, 0.04, TE - TA, e * (B + 0.02), -0.012, (TA + TE) / 2, 0, 0, 0, 0.01);
+    for (const y of [TH + 0.12, 0.02]) k.box('stahl', 0x3f4445, 0.07, 0.05, 9, e * (B + 0.1), y, 0.7, 0, 0, 0, 0.012);
+    const T0 = -3.95, tf = new T.Shape(); tf.moveTo(-0.4, 0.06); tf.lineTo(3.95, 0.06); tf.lineTo(3.95, TH + 0.08); tf.lineTo(-0.4, TH + 0.08); tf.closePath(); for (const z of [0.7, 1.9, 3.1]) loch(tf, z - 0.27, z + 0.27, 1.1, 1.74, 0.14); k.platte('blech', 0x62645a, tf, 0.045, e * (B + 0.13), 0, 0, 0, Math.PI / 2, 0, 0.008);
+    for (const y of [0.35, 0.75]) k.box('blech', 0x62645a, 0.03, 0.07, 4.1, e * (B + 0.155), y, -1.75, 0, 0, 0, 0.012); k.box('stahl', 0x2e3233, 0.05, 0.05, 0.3, e * (B + 0.17), 1.0, 0.1, 0, 0, 0, 0.012);
+    for (let i = 0; i < 4; i++) k.druck('warn', (TE - TA) / 4 - 0.02, e * (B - 0.16), 0.0135, TA + (i + 0.5) * (TE - TA) / 4, -Math.PI / 2, 0, Math.PI / 2);
+    for (const z of [TA - 0.09, TE + 0.09]) { k.rohr('stahl', 0xb08a1e, [[e * (B - 0.04), 0.95, z], [e * (B - 0.1), 0.98, z], [e * (B - 0.1), 1.2, z], [e * (B - 0.1), 1.5, z], [e * (B - 0.04), 1.53, z]], 0.014, 8); }
+    k.druck('notaus', 0.5, e * (B - 0.036), TH + 0.085, 2.8, 0, -e * Math.PI / 2, 0, 0xc8b13a);
+    // Bullaugen
+    for (const z of fenster) { k.frame(lage(e * (B - 0.036), 1.42, z, 0, -e * Math.PI / 2)); const r = rundEck(0.6, 0.72, 0.17); r.holes.push(new T.Path(rundEck(0.46, 0.58, 0.12).getPoints(4).reverse())); k.platte('poly', 0x2b2f2f, r, 0.03, 0, 0, 0.005, 0, 0, 0, 0.006); k.frame(null); }
+    // Spanten, Dämmmatten, Kabel und Rohre
+    for (let i = 0; i < 6; i++) { const z = -5.0 + i * 1.08; k.box('blech', 0x5b615c, 0.07, H, 0.07, e * (B - 0.065), H / 2, z, 0, 0, 0, 0.01); for (let j = 0; j < 9; j++) k.box('stahl', 0x3e4240, 0.006, 0.018, 0.018, e * (B - 0.101), 0.2 + j * 0.23, z, 0, 0, 0, 0); if (i < 5) k.kissen('stoff', 0x5b5a45, 0.05, 0.36, 0.96, e * (B - 0.05), 1.96, z + 0.54, { e: 0.25, falten: 0.006, saat: i, n: 18 }); }
+    for (const [y, r, c] of [[2.02, 0.018, 0x2a2d2d], [2.07, 0.014, 0x9a5a1c], [2.115, 0.012, 0x3b4a55]]) k.stab('poly', c, [e * (B - 0.12), y + 0.05, Z0 + 1.3], [e * (B - 0.12), y + 0.05, TA - 0.1], r, 7);
+    // Klappsitze aus Gurtband
+    const zs = e > 0 ? [-4.7, 0.2] : [-1.9, 0.2], n = Math.round((zs[1] - zs[0]) / 0.54); k.stab('stahl', 0x8a8f8d, [e * (B - 0.62), 0.45, zs[0]], [e * (B - 0.62), 0.45, zs[1]], 0.018, 8); k.stab('stahl', 0x8a8f8d, [e * (B - 0.16), 0.47, zs[0]], [e * (B - 0.16), 0.47, zs[1]], 0.018, 8); k.stab('stahl', 0x8a8f8d, [e * (B - 0.14), 1.12, zs[0]], [e * (B - 0.14), 1.12, zs[1]], 0.015, 8);
+    for (let i = 0; i <= n; i += 2) { const z = zs[0] + (zs[1] - zs[0]) * i / n; k.stab('stahl', 0x8a8f8d, [e * (B - 0.6), 0.45, z], [e * (B - 0.5), 0.02, z], 0.013, 7); }
+    for (let i = 0; i < n; i++) { const z = zs[0] + (i + 0.5) * (zs[1] - zs[0]) / n; k.riemen('stoff', 0x6e2a1e, [[e * (B - 0.64), 0.455, z], [e * (B - 0.6), 0.475, z], [e * (B - 0.4), 0.435, z], [e * (B - 0.18), 0.485, z]], 0.47, 0.01, [0, 0, 1]); for (const q of [-0.15, 0, 0.15]) k.riemen('stoff', 0x7a3022, [[e * (B - 0.165), 0.49, z + q], [e * (B - 0.2), 0.8, z + q], [e * (B - 0.15), 1.12, z + q]], 0.055, 0.005, [0, 0, 1], false); for (const y of [0.66, 0.84, 1.0]) k.box('stoff', 0x7a3022, 0.006, 0.05, 0.44, e * (B - 0.19), y, z, 0, 0, 0, 0.001);
+      k.riemen('stoff', 0x2a2c2a, [[e * (B - 0.2), 0.5, z - 0.2], [e * (B - 0.34), 0.475, z - 0.1], [e * (B - 0.45), 0.47, z + 0.06]], 0.045, 0.004, [0.4, 0, 0.9]); k.box('stahl', 0xa2a6a4, 0.05, 0.012, 0.04, e * (B - 0.46), 0.478, z + 0.08, 0, 0.5, 0, 0.003); }
   }
-  const out = new THREE.BufferGeometry();
-  out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-  out.computeBoundingSphere();
-  return out;
-}
+  // Dach: außen gewölbt mit Rippen, innen Spanten, Lichtleisten, Aufziehleinen-Kabel
+  const dach = (b, y0, h) => (u, v) => { const a = v * Math.PI; return [b * Math.cos(a), y0 + h * Math.sqrt(Math.max(0, Math.sin(a))), Z0 + (Z1 - Z0) * u]; };
+  const bogenForm = (b, h, yu) => { const s = new T.Shape(); s.moveTo(-b, yu); s.lineTo(b, yu); for (let i = 0; i <= 24; i++) { const a = Math.PI * i / 24; s.lineTo(b * Math.cos(a), H - 0.03 + h * Math.sqrt(Math.max(0, Math.sin(a)))); } s.closePath(); return s; };
+  k.flaeche('blech', W, dach(B + 0.07, H - 0.03, 0.55), 12, 20); k.flaeche('blech', 0x4a4b40, dach(B - 0.005, H - 0.03, 0.48), 12, 20, { um: true });
+  for (let i = 0; i < 12; i++) { const z = -5.0 + i * 1.02, p = []; for (let j = 0; j <= 12; j++) { const a = Math.PI * (0.03 + 0.94 * j / 12); p.push([(B - 0.05) * Math.cos(a), H - 0.06 + 0.46 * Math.sqrt(Math.sin(a)), z]); } k.riemen('blech', 0x5b615c, p, 0.07, 0.05, [0, 0, 1]); }
+  for (const x of [-0.75, 0.75]) { k.box('poly', 0x2b2f2f, 0.13, 0.05, 10.6, x, H + 0.355, 0.6, 0, 0, 0, 0.012); for (let i = 0; i < 6; i++) k.box('glut', 0xffd9a8, 0.07, 0.012, 0.62, x, H + 0.326, -4.0 + i * 1.86, 0, 0, 0, 0.003); }
+  for (const x of [-1.15, 1.15]) { k.stab('stahl', 0xa9adab, [x, H + 0.2, -4.9], [x, H + 0.2, 6.2], 0.008, 6); for (const z of [-4.9, -1.2, 2.5, 6.2]) k.box('stahl', 0x4b5050, 0.03, 0.16, 0.05, x, H + 0.27, z, 0, 0, 0, 0.006); }
+  for (let i = 0; i < 5; i++) { const z = 3.6 - i * 0.16, x = 1.15; k.torus('stahl', 0xb9bcba, 0.02, 0.005, x, H + 0.19, z, 0, 0, 0, Math.PI * 2, 10); k.riemen('stoff', 0xa8871c, [[x, H + 0.165, z], [x + 0.03, H + 0.02, z + 0.02], [x + 0.13 + i * 0.02, H - 0.1, z - 0.02], [x + 0.4, H + 0.02, z - 0.04], [x + 0.62, H - 0.05, z]], 0.024, 0.003, [0, 0, 1]); }
+  // Boden: Riffelblech, Rollenbahnen, Zurrösen
+  k.box('blech', 0x3a3a34, B * 2, 0.06, Z1 - Z0, 0, -0.03, (Z0 + Z1) / 2, 0, 0, 0, 0.01); for (const x of [-1.05, -0.35, 0.35, 1.05]) { k.box('stahl', 0x6d7271, 0.1, 0.012, 11.2, x, 0.006, 0.9, 0, 0, 0, 0.003); for (let i = 0; i < 17; i++) { k.box('stahl', 0x3d4242, 0.045, 0.012, 0.045, x, 0.012, -4.4 + i * 0.68, 0, 0, 0, 0.004); if (Math.abs(x) > 1) k.torus('stahl', 0xa3a7a5, 0.019, 0.004, x + 0.012, 0.02, -4.4 + i * 0.68, Math.PI / 2 - 0.3, 0, 0, Math.PI * 2, 8); } }
+  for (let i = 0; i < 26; i++) for (let j = 0; j < 3; j++) k.box('poly', 0x26292a, 0.5, 0.006, 0.03, (j - 1) * 0.7, 0.003, -4.7 + i * 0.435, 0, 0, 0, 0.0015);
+  k.box('blech', WD, B * 2 - 0.1, 0.6, Z1 - Z0 - 0.4, 0, -0.36, 0.1, 0, 0, 0, 0.14);
+  // Schott zum Cockpit mit offener Tür, Warnleuchten, Feuerlöscher, Sanitätstasche
+  { const s = bogenForm(B, 0.49, 0); loch(s, -0.46, 0.46, 0.06, 1.98, 0.12); k.platte('blech', 0x545443, s, 0.06, 0, 0, -5.1, 0, 0, 0, 0.004); const r = rundEck(1.04, 2.04, 0.17); r.holes.push(new T.Path(rundEck(0.9, 1.9, 0.12).getPoints(4).reverse())); k.platte('stahl', 0x6a706e, r, 0.1, 0, 1.02, -5.08, 0, 0, 0, 0.01);
+    k.box('blech', 0x55553f, 0.9, 1.88, 0.05, 1.0, 1.03, -5.0, 0, 0, 0, 0.015); k.box('poly', 0x1c1f20, 0.5, 0.2, 0.08, -0.95, 1.72, -5.03, 0, 0, 0, 0.02); k.box('glut', 0xd8331f, 0.14, 0.1, 0.03, -1.07, 1.72, -4.985, 0, 0, 0, 0.01); k.box('poly', 0x173a20, 0.14, 0.1, 0.03, -0.85, 1.72, -4.985, 0, 0, 0, 0.01); k.druck('kreuz', 0.16, 1.0, 1.55, -4.973);
+    k.dreh('blech', 0x9c2018, [[0, 0], [0.07, 0.005], [0.075, 0.03], [0.075, 0.36], [0.03, 0.43], [0.025, 0.47], [0, 0.47]], -1.55, 0.75, -4.98, 18); k.box('poly', G, 0.06, 0.05, 0.12, -1.55, 1.24, -4.97, 0, 0, 0, 0.01); }
+  // Absprungampel an der rechten Tür
+  k.box('poly', G, 0.06, 0.3, 0.16, B - 0.07, 1.78, TA - 0.28, 0, 0, 0, 0.015); k.cyl('glut', 0xd8331f, 0.045, 0.045, 0.03, B - 0.105, 1.85, TA - 0.28, 18, 0, 0, Math.PI / 2); k.cyl('poly', 0x1b4426, 0.045, 0.045, 0.03, B - 0.105, 1.71, TA - 0.28, 18, 0, 0, Math.PI / 2);
+  // Ladung links vorn: Kisten auf Palette unter Netz
+  k.box('holz', 0x7b6243, 1.1, 0.11, 2.4, -1.55, 0.07, -3.5, 0, 0, 0, 0.01); for (const [x, y, z, w, h, d, c, n] of [[-1.55, 0.13, -4.15, 1.0, 0.6, 0.95, 0x55513a, 'truhe'], [-1.55, 0.13, -3.0, 1.0, 0.52, 1.1, 0x4d4a33, 'kiste'], [-1.5, 0.74, -4.15, 0.86, 0.42, 0.8, 0x6a5f43, 'nr'], [-1.62, 0.66, -3.05, 0.72, 0.36, 0.7, 0x55513a, 'kiste']]) { k.box('blech', c, w, h, d, x, y + h / 2, z, 0, 0, 0, 0.02); for (const q of [-1, 1]) k.box('stahl', 0x6a6e69, 0.012, h + 0.01, 0.05, x + w / 2 + 0.002, y + h / 2, z + q * d * 0.3, 0, 0, 0, 0.003); k.druck(n, Math.min(0.55, d * 0.6), x + w / 2 + 0.0035, y + h * 0.5, z, 0, Math.PI / 2, 0, 0xc9bf8a); k.druck(n, 0.5, x, y + h * 0.5, z + d / 2 + 0.0035, 0, 0, 0, 0xc9bf8a); }
+  for (let i = 0; i < 9; i++) { const z = -4.6 + i * 0.27; k.riemen('stoff', 0x8a7a3a, [[-1.02, 0.12, z], [-0.99, 0.65, z], [-1.06, z < -3.65 ? 1.17 : 1.04, z], [-1.6, z < -3.65 ? 1.2 : 1.05, z], [-2.05, z < -3.65 ? 1.17 : 1.04, z]], 0.028, 0.004, [0, 0, 1], false); } for (const y of [0.35, 0.62, 0.9]) k.riemen('stoff', 0x8a7a3a, [[-0.985, y, -4.66], [-0.98, y, -3.6], [-0.985, y, -2.44]], 0.028, 0.004, [0, 1, 0]);
+  k.riemen('stoff', 0x8e5a1c, [[-1.0, 0.15, -2.4], [-0.97, 0.6, -2.4], [-1.2, 1.07, -2.75]], 0.05, 0.006, [0, 0, 1]);
 
-function makeKit(THREE, toon) {
-  const parts = new Map();
-  const tmp = new THREE.Object3D();
-  const Y = new THREE.Vector3(0, 1, 0);
-  function add(color, geo, opts) {
-    const key = String(color) + (opts ? JSON.stringify(opts) : '');
-    if (!parts.has(key)) parts.set(key, { color, opts, geos: [] });
-    parts.get(key).geos.push(geo);
-  }
-  function put(color, geo, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, opts) {
-    tmp.position.set(x, y, z); tmp.rotation.set(rx, ry, rz); tmp.scale.set(1, 1, 1);
-    tmp.updateMatrix();
-    geo.applyMatrix4(tmp.matrix);
-    add(color, geo, opts);
-  }
-  const k = {
-    add, put,
-    box(c, w, h, d, x, y, z, rx = 0, ry = 0, rz = 0, opts) {
-      put(c, new THREE.BoxGeometry(w, h, d), x, y, z, rx, ry, rz, opts);
-    },
-    // Stab/Seil zwischen zwei Punkten
-    rod(c, a, b, r = 0.05, seg = 4, opts) {
-      const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b);
-      const d = B.clone().sub(A); const len = d.length();
-      const g = new THREE.CylinderGeometry(r, r, len, seg, 1, true);
-      const q = new THREE.Quaternion().setFromUnitVectors(Y, d.normalize());
-      g.applyQuaternion(q);
-      const m = A.add(B).multiplyScalar(0.5);
-      g.translate(m.x, m.y, m.z);
-      add(c, g, opts);
-    },
-    // Polylinie als Seil
-    line(c, pts, r = 0.05, seg = 4) {
-      for (let i = 0; i < pts.length - 1; i++) k.rod(c, pts[i], pts[i + 1], r, seg);
-    },
-    build(group, mesh) {
-      for (const { color, opts, geos } of parts.values()) {
-        group.add(mesh(mergeGeos(THREE, geos), toon(color, opts)));
-      }
-      parts.clear();
-    },
-  };
-  return k;
-}
+  // ---------------- Cockpit ----------------
+  const bug = (u, v) => { // u 0 Schott … 1 Nase, v rundum (0 unten, 0.5 oben)
+    const q = Math.sqrt(1 - Math.pow(u, 2.2) * 0.985), a = v * Math.PI * 2, e = (x) => Math.sign(x) * Math.pow(Math.abs(x), 0.55), y = -e(Math.cos(a)); return [(B + 0.07) * q * e(Math.sin(a)) * (y > 0 ? 1 - 0.12 * y : 1), (y > 0 ? 0.75 + y * (1.97 * q) : 0.75 + y * 1.35 * Math.pow(q, 0.7)) - 0.12 * u * u, Z0 - 3.1 * u]; };
+  const scheibe = (u, v) => u > 0.02 && ((v > 0.285 && v < 0.43) || (v > 0.57 && v < 0.715)) && u < 0.94, NU = 20, NV = 56;
+  { const teil = (will, st, c, off) => { const P = [], I = []; for (let i = 0; i <= NU; i++) for (let j = 0; j <= NV; j++) { const p = bug(i / NU, j / NV); P.push(p[0] * (1 - off), 0.75 + (p[1] - 0.75) * (1 - off), p[2] + off * 2); if (i && j && scheibe((i - 0.5) / NU, (j - 0.5) / NV) === will) { const a = (i - 1) * (NV + 1) + j - 1, b = a + NV + 1; if (off) I.push(a, b, a + 1, a + 1, b, b + 1); else I.push(a, a + 1, b, a + 1, b + 1, b); } } const q = new T.BufferGeometry(); q.setAttribute('position', new T.Float32BufferAttribute(P, 3)); q.setIndex(I); q.computeVertexNormals(); return q; };
+    k.put('blech', W, teil(false, 0, 0, 0)); k.put('blech', 0x3c413f, teil(false, 0, 0, 0.03)); const gl = mesh(teil(true, 0, 0, 0.008), toon(0x1a2428, { surf: false, roughness: 0.06, metalness: 0, transparent: true, opacity: 0.32, depthWrite: false, side: T.DoubleSide })); gl.castShadow = false; g.add(gl);
+    for (const v of [0.285, 0.36, 0.43, 0.57, 0.64, 0.715]) { const p = []; for (let i = 0; i <= 12; i++) p.push(bug(0.02 + 0.94 * i / 12 * (v === 0.36 || v === 0.64 ? 0.96 : 1), v)); k.rohr('blech', 0x454b4a, p, 0.028, 5, 20); } for (const u of [0.3, 0.62, 0.85]) for (const [a, b] of [[0.285, 0.43], [0.57, 0.715]]) { const p = []; for (let i = 0; i <= 5; i++) p.push(bug(u, a + (b - a) * i / 5)); k.rohr('blech', 0x454b4a, p, 0.024, 5, 10); }
+    k.box('blech', 0x3a3a34, 3.4, 0.05, 2.2, 0, 0.0, -6.6, 0, 0, 0, 0.01); k.box('poly', 0x25292a, 2.7, 0.34, 0.4, 0, 0.92, -8.0, 0.25, 0, 0, 0.05); for (const x of [-0.95, -0.4, 0.4, 0.95]) k.schirm('schirmFlug', 0.46, x, 0.99, -7.785, -0.24); k.schirm('lampen', 0.5, 0, 0.8, -7.74, -0.24); k.box('poly', 0x25292a, 0.4, 0.6, 1.1, 0, 0.3, -7.3, 0, 0, 0, 0.04); k.schirm('lampen', 0.32, 0, 0.606, -7.3, -Math.PI / 2);
+    for (const e of [-1, 1]) { k.kissen('stoff', 0x33372f, 0.5, 0.14, 0.5, e * 0.68, 0.5, -7.0, { e: 0.3, saat: 3 }); k.kissen('stoff', 0x33372f, 0.48, 0.78, 0.13, e * 0.68, 0.9, -6.72, { e: 0.3, saat: 5, rx: -0.12 }); k.kissen('stoff', 0x33372f, 0.28, 0.2, 0.1, e * 0.68, 1.4, -6.66, { e: 0.35 }); k.cyl('stahl', 0x55595a, 0.06, 0.09, 0.42, e * 0.68, 0.22, -7.0, 12); k.stab('poly', G, [e * 0.68, 0.1, -7.55], [e * 0.68, 0.72, -7.45], 0.02, 7); } }
+  // Wärmebildkugel, Antennen, Landekufen, Positionslichter
+  k.cyl('blech', 0x3a3f3f, 0.2, 0.24, 0.16, 0, -0.62, -7.0, 20); k.kugel('poly', 0x2a2e2f, 0.24, 1, 1, 1, 0, -0.82, -7.0, 20); k.cyl('glas', 0x0a0c12, 0.09, 0.09, 0.03, 0.02, -0.84, -7.235, 18, Math.PI / 2); for (const [x, z] of [[0.8, -4], [-0.8, 1]]) k.box('poly', G, 0.02, 0.34, 0.2, x, -0.8, z, 0.3, 0, 0, 0.006);
+  for (const e of [-1, 1]) { k.rohr('stahl', 0x4a4f4f, [[e * 1.7, -1.25, -5.4], [e * 1.7, -1.42, -4.9], [e * 1.7, -1.45, 0], [e * 1.7, -1.45, 5.2]], 0.075, 10, 24); for (const z of [-3.6, 3.6]) { k.stab('stahl', 0x5b6060, [e * 1.7, -1.42, z], [e * 1.55, -0.6, z], 0.06, 10); k.stab('stahl', 0x5b6060, [e * 1.7, -1.42, z], [e * 1.55, -0.6, z + 0.7], 0.035, 8); } k.kugel('glut', e > 0 ? 0x2fd06a : 0xe03524, 0.06, 1, 1, 1.4, e * (B + 0.12), 2.3, -5.9, 10); }
 
-// Loft: Liste von Querschnitten (je Array von [x,y,z]) zu einer Fläche verbinden.
-function loft(THREE, sections, closed = false) {
-  const m = sections[0].length;
-  const pos = [];
-  for (const s of sections) for (const p of s) pos.push(p[0], p[1], p[2]);
-  const idx = [];
-  const cols = closed ? m : m - 1;
-  for (let i = 0; i < sections.length - 1; i++) {
-    for (let j = 0; j < cols; j++) {
-      const a = i * m + j, b = i * m + ((j + 1) % m), c = (i + 1) * m + j, d = (i + 1) * m + ((j + 1) % m);
-      idx.push(a, b, c, b, d, c);
-    }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setIndex(idx);
-  g.computeVertexNormals();
-  return g;
-}
+  // ---------------- Heckrampe (offen) ----------------
+  { const RL = 3.6, tilt = 0.22, rw = 3.5; k.frame(lage(0, -0.03, Z1, tilt)); k.box('blech', 0x3a3a34, rw, 0.1, RL, 0, -0.03, RL / 2, 0, 0, 0, 0.015); for (const x of [-1.05, -0.35, 0.35, 1.05]) k.box('stahl', 0x6d7271, 0.1, 0.012, RL - 0.3, x, 0.026, RL / 2, 0, 0, 0, 0.003); for (let i = 0; i < 9; i++) k.box('poly', 0x26292a, rw - 0.3, 0.008, 0.04, 0, 0.023, 0.2 + i * 0.38, 0, 0, 0, 0.002);
+    for (let i = 0; i < 4; i++) k.druck('warn', rw / 4 - 0.02, (i - 1.5) * rw / 4, 0.0225, RL - 0.09, -Math.PI / 2); for (const e of [-1, 1]) { k.box('blech', 0x565c5b, 0.09, 0.2, RL, e * rw / 2, 0.01, RL / 2, 0, 0, 0, 0.02); for (let i = 0; i < 6; i++) k.box('glut', 0xffc070, 0.02, 0.012, 0.06, e * (rw / 2 - 0.055), 0.07, 0.4 + i * 0.58, 0, 0, 0, 0); } k.frame(null);
+    for (const e of [-1, 1]) { const a = [e * 1.86, 1.75, Z1 - 0.1], b = [e * 1.79, -0.4, Z1 + 1.9], m = a.map((v, i) => v + (b[i] - v) * 0.5); k.stab('blech', 0x3a3f3f, a, m, 0.055, 12); k.stab('stahl', 0xc2c5c4, m, b, 0.03, 10); k.box('blech', W, 0.46, H + 0.6, 0.16, e * (B - 0.17), H / 2 - 0.3, Z1, 0, 0, 0, 0.03); k.box('glut', 0xffd9a8, 0.05, 0.3, 0.03, e * (B - 0.28), 1.2, Z1 - 0.09, 0, 0, 0, 0.005); }
+    const s = bogenForm(B + 0.07, 0.55, H - 0.1); k.platte('blech', W, s, 0.12, 0, 0, Z1, 0, 0, 0, 0.01); k.druck('warn', 1.6, 0, H + 0.08, Z1 + 0.062); k.box('blech', 0x50565a, 3.5, 0.08, 1.7, 0, H + 0.36, Z1 + 0.7, -0.16, 0, 0, 0.02); }
 
-// =====================================================================================
-export function buildAirship({ THREE, toon, palette, mesh, rng }) {
-  const g = new THREE.Group();
-  const k = makeKit(THREE, toon);
-  const P = palette;
+  // ---------------- Aufhängung ----------------
+  { const f = (u, v) => { const a = u * Math.PI * 2, e = (x, p) => Math.sign(x) * Math.pow(Math.abs(x), p), w = 1.0 + 0.55 * v; return [w * e(Math.cos(a), 0.5), 2.6 + v * 3.75, (5.2 + v * 1.8) * e(Math.sin(a), 0.6)]; }; k.flaeche('blech', 0x626867, f, 48, 4, { um: true }); for (const v of [0.1, 0.5]) { const p = []; for (let i = 0; i <= 48; i++) p.push(f(i / 48, v)); k.rohr('blech', 0x4b5150, p, 0.03, 5, 96); } k.druck('nr', 1.6, 1.29, 4.3, -1, 0, Math.PI / 2, 0, 0x24292b); k.druck('nr', 1.6, -1.29, 4.3, -1, 0, -Math.PI / 2, 0, 0x24292b); }
+  for (let i = 0; i < 7; i++) for (const e of [-1, 1]) { const z = -5.4 + i * 1.85; k.stab('stahl', 0x3b4040, [e * (B - 0.02), H + 0.34, z], haut(-z * 1.7, e * Math.PI * 0.75, 0.05), 0.016, 5); }
 
-  // ---------------- Ballon ----------------
-  const BC = 12.2;      // Höhe der Ballonachse
-  const HL = 20;        // halbe Länge
-  const R = 6.4;        // Radius
-  // Profil: s = Position entlang Achse (+ = Bug/-Z), r = Radius
-  const prof = (s) => {
-    const u = s / HL;
-    if (u >= 0) return R * Math.pow(Math.max(0, 1 - Math.pow(u, 2.4)), 0.5);
-    return R * Math.pow(Math.max(0, 1 - Math.pow(-u, 1.7)), 0.62);
-  };
-  const profPts = [];
-  const NS = 22;
-  for (let i = 0; i <= NS; i++) {
-    const s = -HL + (2 * HL * i) / NS;
-    profPts.push(new THREE.Vector2(Math.max(prof(s), i === 0 || i === NS ? 0 : 0.05), s));
+  // ---------------- Mantelschrauben ----------------
+  const props = [], blink = new T.Group(), EX = 5.9, EY = 3.5, EZ = -3.4;
+  for (const e of [-1, 1]) {
+    const x = e * EX; k.dreh('blech', 0x5d6362, [[1.5, -0.62], [1.62, -0.5], [1.66, -0.2], [1.6, 0.5], [1.52, 0.68], [1.46, 0.6], [1.47, 0.1], [1.44, -0.4], [1.5, -0.62]], x, EY, EZ, 44, Math.PI / 2); k.put('stahl', 0x8d9290, new T.TorusGeometry(1.52, 0.035, 6, 44), x, EY, EZ - 0.6);
+    k.dreh('blech', 0x4b5150, [[0, -0.95], [0.16, -0.9], [0.3, -0.65], [0.34, -0.1], [0.33, 0.12], [0, 0.12]], x, EY, EZ + 0.55, 24, Math.PI / 2); for (let i = 0; i < 5; i++) { const a = i * Math.PI * 0.4 + 0.3; k.frame(lage(x, EY, EZ + 0.42, 0, 0, a)); k.box('blech', 0x555b5a, 0.05, 1.2, 0.3, 0, 0.88, 0, 0, 0.12, 0, 0.015); } k.frame(null);
+    k.frame(lage(e * 3.0, 3.55, EZ + 0.1, 0, 0, e * -0.02)); k.box('blech', 0x5d6362, 3.0, 0.2, 0.85, 0, 0, 0, 0, 0, 0, 0.07); k.frame(null); k.stab('stahl', 0x4b5050, [e * (B - 0.1), 2.45, EZ + 0.1], [e * 4.3, 3.45, EZ + 0.1], 0.05, 8);
+    const q = bausatz(ctx), pr = new T.Group(); q.dreh('poly', 0x2a2d2e, [[0, -0.42], [0.1, -0.38], [0.2, -0.22], [0.25, 0], [0.25, 0.12], [0, 0.12]], 0, 0, 0, 20, Math.PI / 2);
+    for (let b = 0; b < 5; b++) { q.frame(lage(0, 0, 0, 0, 0, b * Math.PI * 0.4)); q.flaeche('poly', 0x1d2021, (u, v) => { const r = 0.2 + 1.2 * u, w = 1.05 - 0.62 * u, c = (0.15 + 0.1 * Math.sin(u * 2.6)) * (v < 0.5 ? v * 4 - 1 : 3 - v * 4), h = v < 0.5 ? 0.012 : -0.012; return [c * Math.cos(w), r, c * Math.sin(w) + h]; }, 8, 4); q.flaeche('blech', 0xb89a22, (u, v) => { const r = 1.33 + 0.075 * u, w = 0.44, c = 0.175 * (v < 0.5 ? v * 4 - 1 : 3 - v * 4), h = v < 0.5 ? 0.016 : -0.016; return [c * Math.cos(w), r, c * Math.sin(w) + h]; }, 1, 4); }
+    q.into(pr); pr.position.set(x, EY, EZ - 0.25); pr.userData.dir = e; g.add(pr); props.push(pr);
+    k.kugel('glut', e > 0 ? 0x2fd06a : 0xe03524, 0.05, 1, 1, 1, x + e * 1.66, EY, EZ, 8);
   }
-  // Oberflächenpunkt: s entlang Achse, phi = 0 oben, PI unten
-  const surf = (s, phi, off = 0) => {
-    const r = prof(s) + off;
-    return [r * Math.sin(phi), BC + r * Math.cos(phi), -s];
-  };
-  // Stoffbahnen (Gores) in wechselnden Farben
-  const goreCols = [P.cloth, P.plaster, P.clothBlue, P.gold, P.cloth, P.thatch, P.clothBlue, P.plaster, P.cloth, P.gold, P.clothBlue, P.thatch];
-  const NG = goreCols.length;
-  for (let i = 0; i < NG; i++) {
-    const lg = new THREE.LatheGeometry(profPts, 3, (i / NG) * Math.PI * 2, (Math.PI * 2) / NG);
-    lg.rotateX(-Math.PI / 2);
-    lg.translate(0, BC, 0);
-    k.add(goreCols[i], lg);
-  }
-  // Flicken (aufgenähte Stoffstücke)
-  const patchCols = [P.clothBlue, P.gold, P.cloth, P.roofGreen, P.woodLight, P.plaster];
-  for (let i = 0; i < 26; i++) {
-    const s = -11 + rng() * 24;
-    const phi = rng() * Math.PI * 2;
-    const r = prof(s) + 0.02;
-    const w = 1.0 + rng() * 1.3, d = 1.0 + rng() * 1.5;
-    const bg = new THREE.BoxGeometry(w, 0.1, d);
-    bg.rotateY((rng() - 0.5) * 0.8);
-    const dr = (prof(s + 0.5) - prof(s - 0.5));
-    const nrm = new THREE.Vector3(Math.sin(phi), Math.cos(phi), dr).normalize();
-    bg.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), nrm));
-    bg.translate(r * Math.sin(phi), BC + r * Math.cos(phi), -s);
-    k.add(patchCols[i % patchCols.length], bg);
-  }
-  // Gurtbänder um den Ballon
-  for (const s of [-12, -4, 4, 12]) {
-    const r = prof(s) + 0.06;
-    const tg = new THREE.TorusGeometry(r, 0.14, 4, 28);
-    tg.translate(0, BC, -s);
-    k.add(P.woodDark, tg);
-  }
-  // Nasenkappe
-  {
-    const cap = new THREE.SphereGeometry(1.3, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2);
-    cap.scale(1, 0.55, 1);
-    cap.rotateX(-Math.PI / 2);
-    cap.translate(0, BC, -HL + 0.35);
-    k.add(P.woodDark, cap);
-    const ring = new THREE.TorusGeometry(1.25, 0.12, 4, 14);
-    ring.translate(0, BC, -HL + 0.4);
-    k.add(P.gold, ring);
-  }
-  // Seilnetz (Rautenmuster auf der unteren Hälfte)
-  for (let i = 0; i < 12; i++) {
-    const phi0 = Math.PI * 0.42 + (i / 11) * Math.PI * 1.16;
-    for (const dir of [1, -1]) {
-      const pts = [];
-      for (let j = 0; j <= 14; j++) {
-        const s = -16 + (32 * j) / 14;
-        pts.push(surf(s, phi0 + dir * (s / 16) * 0.55, 0.1));
-      }
-      k.line(ROPE, pts, 0.045, 3);
-    }
-  }
-  // Tragleinen: seitliche Lastgurte am Ballon
-  const loadPhi = Math.PI * 0.72;
-  for (const sx of [-1, 1]) {
-    const pts = [];
-    for (let j = 0; j <= 16; j++) {
-      const s = -16 + (32 * j) / 16;
-      pts.push(surf(s, sx * loadPhi, 0.12));
-    }
-    k.line(P.woodDark, pts, 0.09, 4);
-  }
-
-  // Heckflossen (oben, unten, links, rechts)
-  {
-    const sh = new THREE.Shape();
-    // x = Achsposition (z, Heck positiv), y = Abstand von der Achse
-    sh.moveTo(12, 3.5); sh.lineTo(19.5, 0.6); sh.lineTo(21.8, 0.6); sh.lineTo(21.8, 4.8);
-    sh.lineTo(20.6, 5.6); sh.lineTo(16.5, 5.4); sh.lineTo(12, 3.5);
-    for (let f = 0; f < 4; f++) {
-      const eg = new THREE.ExtrudeGeometry(sh, { depth: 0.22, bevelEnabled: false });
-      eg.translate(0, 0, -0.11);
-      eg.rotateY(-Math.PI / 2); // shape-x -> z
-      eg.rotateZ((f * Math.PI) / 2);
-      eg.translate(0, BC, 0);
-      k.add(f % 2 ? P.clothBlue : P.cloth, eg);
-      // Holzrahmen-Kante + Streifen
-      const sg = new THREE.BoxGeometry(0.3, 0.6, 5.4);
-      sg.translate(0, 5.0, 18.6);
-      const sg2 = new THREE.BoxGeometry(0.28, 4.4, 0.35);
-      sg2.translate(0, 2.9, 21.65);
-      const sg3 = new THREE.BoxGeometry(0.26, 3.6, 0.7);
-      sg3.translate(0, 3.1, 19.6);
-      for (const [geo, c] of [[sg, P.woodDark], [sg2, P.woodDark], [sg3, P.gold]]) {
-        geo.rotateZ((f * Math.PI) / 2);
-        geo.translate(0, BC, 0);
-        k.add(c, geo);
-      }
-    }
-  }
-
-  // ---------------- Gondel ----------------
-  const ZB = -8.5, ZS = 7;      // Bug / Heck
-  const halfW = (z) => {
-    const u = (z - ZB) / (ZS - ZB); // 0 Bug .. 1 Heck
-    return 0.25 + 2.35 * Math.pow(Math.min(1, u / 0.45), 0.6);
-  };
-  const depth = (z) => {
-    const u = (z - ZB) / (ZS - ZB);
-    return 0.6 + 1.3 * Math.min(1, u / 0.3) - 0.35 * Math.max(0, (u - 0.85) / 0.15);
-  };
-  const hullSecs = [];
-  const NZ = 16;
-  const RIM = 0.45;
-  for (let i = 0; i <= NZ; i++) {
-    const z = ZB + ((ZS - ZB) * i) / NZ;
-    const w = halfW(z), d = depth(z);
-    const yb = (i === 0 ? 0.4 : 0); // Bug leicht hochgezogen
-    hullSecs.push([
-      [-w, RIM + yb * 1.5, z], [-w * 0.98, -d * 0.45 + yb, z], [-w * 0.75, -d * 0.88 + yb, z],
-      [0, -d + yb, z], [w * 0.75, -d * 0.88 + yb, z], [w * 0.98, -d * 0.45 + yb, z], [w, RIM + yb * 1.5, z],
-    ]);
-  }
-  k.add(P.wood, loft(THREE, hullSecs));
-  // Heckspiegel
-  {
-    const last = hullSecs[hullSecs.length - 1];
-    const sh = new THREE.Shape();
-    sh.moveTo(last[0][0], last[0][1]);
-    for (let j = 1; j < last.length; j++) sh.lineTo(last[j][0], last[j][1]);
-    const sg = new THREE.ShapeGeometry(sh);
-    sg.translate(0, 0, ZS);
-    k.add(P.woodDark, sg);
-    const sg2 = sg.clone(); sg2.rotateY(Math.PI); sg2.translate(0, 0, 2 * ZS - 0.02);
-    k.add(P.woodDark, sg2);
-  }
-  // Plankenstreifen (dunkle Leisten) entlang des Rumpfs
-  for (const t of [0.2, 0.55]) {
-    for (const sx of [-1, 1]) {
-      const pts = [];
-      for (let i = 1; i <= NZ; i++) {
-        const z = ZB + ((ZS - ZB) * i) / NZ;
-        const w = halfW(z), d = depth(z);
-        pts.push([sx * (w * (1 - t * 0.1) + 0.04), -d * t * 0.8, z]);
-      }
-      k.line(P.woodDark, pts, 0.07, 4);
-    }
-  }
-  // Deck
-  {
-    const sh = new THREE.Shape();
-    const n = 14;
-    for (let i = 0; i <= n; i++) {
-      const z = ZB + 0.6 + ((ZS - ZB - 0.6) * i) / n;
-      const w = halfW(z) - 0.1;
-      if (i === 0) sh.moveTo(-w, z); else sh.lineTo(-w, z);
-    }
-    for (let i = n; i >= 0; i--) {
-      const z = ZB + 0.6 + ((ZS - ZB - 0.6) * i) / n;
-      sh.lineTo(halfW(z) - 0.1, z);
-    }
-    const dg = new THREE.ExtrudeGeometry(sh, { depth: 0.15, bevelEnabled: false });
-    dg.rotateX(Math.PI / 2); // shape-y -> z, extrude nach -y
-    k.add(P.woodLight, dg);
-    for (let x = -2.0; x <= 2.01; x += 0.5) {
-      k.box(P.wood, 0.04, 0.02, 9.6, x, 0.01, ZS - 0.3 - 4.8);
-    }
-  }
-  // Reling: Pfosten + Handlauf (hinten offen für die Rampe)
-  const railTop = 1.15;
-  for (const sx of [-1, 1]) {
-    const top = [], mid = [];
-    for (let i = 0; i <= 12; i++) {
-      const z = ZB + 0.5 + ((ZS - 0.4 - ZB - 0.5) * i) / 12;
-      const x = sx * (halfW(z) - 0.08);
-      top.push([x, railTop, z]); mid.push([x, 0.6, z]);
-      if (i % 2 === 0) k.box(P.woodDark, 0.14, railTop, 0.14, x, railTop / 2, z);
-    }
-    k.line(P.woodDark, top, 0.07, 5);
-    k.line(P.wood, mid, 0.045, 4);
-  }
-  // Heck-Torpfosten mit goldenen Kappen
-  for (const sx of [-1, 1]) {
-    const x = sx * (halfW(ZS) - 0.1);
-    k.box(P.woodDark, 0.26, 2.4, 0.26, x, 1.2, ZS - 0.15);
-    k.box(P.gold, 0.36, 0.18, 0.36, x, 2.45, ZS - 0.15);
-  }
-  k.box(P.woodDark, 2 * halfW(ZS) - 0.2, 0.22, 0.22, 0, 2.3, ZS - 0.15);
-  // Schild über dem Tor
-  k.box(P.cloth, 2.2, 0.5, 0.08, 0, 2.0, ZS - 0.02);
-  k.box(P.gold, 2.35, 0.08, 0.1, 0, 2.27, ZS - 0.02);
-  k.box(P.gold, 2.35, 0.08, 0.1, 0, 1.73, ZS - 0.02);
-
-  // Absprungrampe hinten (offen, leicht nach unten geneigt)
-  {
-    const RL = 3.6, tilt = 0.22;
-    const rw = 2.4;
-    const cz = ZS + Math.cos(tilt) * RL / 2, cy = -0.1 - Math.sin(tilt) * RL / 2;
-    k.box(P.woodLight, rw, 0.14, RL, 0, cy, cz, tilt);
-    for (let i = 0; i < 6; i++) {
-      const t = (i + 0.5) / 6;
-      k.box(P.woodDark, rw + 0.1, 0.06, 0.1, 0, -0.03 - Math.sin(tilt) * RL * t, ZS + Math.cos(tilt) * RL * t, tilt);
-    }
-    for (const sx of [-1, 1]) {
-      k.box(P.woodDark, 0.12, 0.26, RL, sx * (rw / 2), cy - 0.02, cz, tilt);
-      // Ketten vom Torbalken zur Rampenspitze
-      k.rod(P.metal, [sx * (rw / 2), 2.2, ZS - 0.1], [sx * (rw / 2), -0.1 - Math.sin(tilt) * RL, ZS + Math.cos(tilt) * RL], 0.035, 3);
-    }
-    k.box(P.gold, rw, 0.12, 0.16, 0, -0.1 - Math.sin(tilt) * RL, ZS + Math.cos(tilt) * RL, tilt);
-  }
-
-  // Steuerhaus vorne (Fachwerk)
-  {
-    const z0 = -5.6, z1 = -2.6, w = 3.2, h = 2.4;
-    const zc = (z0 + z1) / 2;
-    k.box(P.plaster, w, h, z1 - z0, 0, h / 2, zc);
-    // Fachwerkbalken
-    for (const sx of [-1, 1]) {
-      const x = sx * (w / 2 + 0.03);
-      k.box(P.woodDark, 0.1, 0.16, z1 - z0 + 0.1, x, 0.08, zc);
-      k.box(P.woodDark, 0.1, 0.16, z1 - z0 + 0.1, x, h - 0.05, zc);
-      k.box(P.woodDark, 0.1, h, 0.16, x, h / 2, z0);
-      k.box(P.woodDark, 0.1, h, 0.16, x, h / 2, z1);
-      k.box(P.woodDark, 0.1, h * 1.15, 0.13, x, h / 2, zc + 0.85, 0.75);
-      // Fenster
-      k.box(DARK, 0.06, 0.8, 0.9, x + sx * 0.02, 1.45, zc - 0.55);
-      k.box(P.woodDark, 0.08, 0.1, 1.0, x + sx * 0.04, 1.03, zc - 0.55);
-    }
-    for (const z of [z0, z1]) {
-      const sz = z === z0 ? -1 : 1;
-      k.box(P.woodDark, w + 0.1, 0.16, 0.1, 0, h - 0.05, z + sz * 0.03);
-      k.box(P.woodDark, w + 0.1, 0.16, 0.1, 0, 0.08, z + sz * 0.03);
-    }
-    // Vorderfenster
-    k.box(DARK, 1.9, 0.75, 0.06, 0, 1.5, z0 - 0.04);
-    k.box(P.woodDark, 0.12, 0.85, 0.08, 0, 1.5, z0 - 0.07);
-    // Tür hinten
-    k.box(P.woodDark, 0.95, 1.95, 0.08, 0, 0.98, z1 + 0.05);
-    k.box(P.gold, 0.1, 0.1, 0.06, 0.3, 1.0, z1 + 0.1);
-    // Satteldach
-    const rw = w / 2 + 0.35, rh = 1.0;
-    const slope = Math.hypot(rw, rh);
-    const ang = Math.atan2(rh, rw);
-    for (const sx of [-1, 1]) {
-      k.box(P.roofRed, slope, 0.14, z1 - z0 + 0.6, sx * rw / 2, h + rh / 2, zc, 0, 0, -sx * ang);
-    }
-    k.box(P.woodDark, 0.2, 0.2, z1 - z0 + 0.7, 0, h + rh + 0.04, zc);
-    // Giebeldreiecke
-    const gs = new THREE.Shape();
-    gs.moveTo(-w / 2, 0); gs.lineTo(w / 2, 0); gs.lineTo(0, rh - 0.05); gs.lineTo(-w / 2, 0);
-    for (const z of [z0 - 0.01, z1 - 0.09]) {
-      const gg = new THREE.ExtrudeGeometry(gs, { depth: 0.1, bevelEnabled: false });
-      gg.translate(0, h, z);
-      k.add(P.plaster, gg);
-    }
-    // Schornsteinrohr
-    k.put(P.metal, new THREE.CylinderGeometry(0.16, 0.18, 1.2, 8), 0.9, h + 1.1, z1 - 0.6);
-    k.put(DARK, new THREE.CylinderGeometry(0.22, 0.22, 0.12, 8), 0.9, h + 1.72, z1 - 0.6);
-    // Steuerrad
-    const wheel = new THREE.TorusGeometry(0.45, 0.05, 4, 12);
-    k.put(P.woodDark, wheel, 0, 1.35, z1 + 0.9 - 0.0);
-    for (let i = 0; i < 4; i++) {
-      k.box(P.woodDark, 1.15, 0.06, 0.06, 0, 1.35, z1 + 0.9, 0, 0, (i * Math.PI) / 4);
-    }
-    k.box(P.woodDark, 0.18, 1.3, 0.18, 0, 0.65, z1 + 1.0);
-  }
-
-  // Ladung an Deck: Kisten, Fässer
-  for (const [x, z, s] of [[-1.5, 2.8, 0.8], [-1.6, 3.7, 0.7], [1.55, -0.8, 0.75], [-1.55, -1.2, 0.6]]) {
-    k.box(P.woodLight, s, s, s, x, s / 2, z, 0, rng() * 0.4);
-    k.box(P.woodDark, s + 0.04, 0.08, s + 0.04, x, s * 0.85, z, 0, 0);
-  }
-  for (const [x, z] of [[1.6, 2.4], [1.55, 3.3]]) {
-    k.put(P.wood, new THREE.CylinderGeometry(0.34, 0.34, 0.9, 10), x, 0.45, z);
-    k.put(P.metal, new THREE.CylinderGeometry(0.36, 0.36, 0.08, 10), x, 0.2, z);
-    k.put(P.metal, new THREE.CylinderGeometry(0.36, 0.36, 0.08, 10), x, 0.7, z);
-  }
-  // Seilrolle
-  k.put(ROPE, new THREE.TorusGeometry(0.32, 0.12, 4, 10), 1.6, 0.13, 0.5, Math.PI / 2);
-
-  // Aufhängungsseile: Gondel-Reling -> Lastgurt am Ballon
-  for (let i = 0; i < 8; i++) {
-    const zg = -6.2 + (12.4 * i) / 7;
-    const s = -(-14 + (28 * i) / 7);
-    for (const sx of [-1, 1]) {
-      const a = [sx * (halfW(zg) - 0.08), railTop, zg];
-      const b = surf(s, sx * loadPhi, 0.12);
-      k.rod(ROPE, a, b, 0.05, 4);
-    }
-  }
-  // Mittelstreben Kabinendach -> Ballon
-  k.rod(P.woodDark, [0, 3.4, -4.1], surf(4.1, Math.PI, 0), 0.08, 5);
-
-  // Ausleger + Motorgondeln (Propeller separat animiert)
-  const props = [];
-  const engZ = 0.6, engY = 0.9, engX = 5.6;
-  for (const sx of [-1, 1]) {
-    const xw = sx * halfW(engZ);
-    k.rod(P.woodDark, [xw, 0.3, engZ - 0.6], [sx * engX, engY, engZ], 0.12, 5);
-    k.rod(P.woodDark, [xw, 0.3, engZ + 0.8], [sx * engX, engY, engZ + 0.4], 0.1, 5);
-    k.rod(P.metal, [xw, railTop, engZ], [sx * engX, engY + 0.4, engZ], 0.04, 3);
-    // Motorhaus
-    const nac = new THREE.CylinderGeometry(0.55, 0.42, 2.4, 10);
-    k.put(P.metal, nac, sx * engX, engY, engZ, Math.PI / 2);
-    const nose = new THREE.ConeGeometry(0.55, 0.8, 10);
-    k.put(P.gold, nose, sx * engX, engY, engZ - 1.6, -Math.PI / 2);
-    k.put(P.woodDark, new THREE.TorusGeometry(0.56, 0.08, 4, 12), sx * engX, engY, engZ - 0.4);
-    k.put(P.woodDark, new THREE.TorusGeometry(0.5, 0.08, 4, 12), sx * engX, engY, engZ + 0.6);
-    // Auspuff
-    k.put(DARK, new THREE.CylinderGeometry(0.08, 0.08, 0.6, 6), sx * (engX + 0.35), engY + 0.55, engZ + 0.3);
-
-    // Propeller (Schubpropeller hinten)
-    const pg = [];
-    const hub = new THREE.CylinderGeometry(0.18, 0.22, 0.35, 8); hub.rotateX(Math.PI / 2); pg.push(hub);
-    const cone = new THREE.ConeGeometry(0.2, 0.35, 8); cone.rotateX(Math.PI / 2); cone.translate(0, 0, 0.33); pg.push(cone);
-    for (let b = 0; b < 3; b++) {
-      const bl = new THREE.BoxGeometry(0.34, 1.75, 0.06);
-      bl.translate(0, 1.0, 0);
-      bl.rotateY(0.35);
-      bl.rotateZ((b * Math.PI * 2) / 3);
-      pg.push(bl);
-      const tip = new THREE.BoxGeometry(0.36, 0.22, 0.08);
-      tip.translate(0, 1.78, 0); tip.rotateY(0.35); tip.rotateZ((b * Math.PI * 2) / 3);
-      pg.push(tip);
-    }
-    const wood = mergeGeos(THREE, pg.slice(0, 1).concat(pg.filter((_, i) => i >= 2 && (i - 2) % 2 === 0)));
-    const tips = mergeGeos(THREE, pg.filter((_, i) => i === 1 || (i >= 2 && (i - 2) % 2 === 1)));
-    const prop = new THREE.Group();
-    prop.add(mesh(wood, toon(P.woodLight)));
-    prop.add(mesh(tips, toon(P.cloth)));
-    prop.position.set(sx * engX, engY, engZ + 1.35);
-    prop.userData.dir = sx;
-    g.add(prop);
-    props.push(prop);
-  }
-
-  // Laternen
-  const lantern = (x, y, z, hang = 0.4) => {
-    if (hang > 0) k.rod(DARK, [x, y + hang + 0.35, z], [x, y + 0.3, z], 0.02, 3);
-    k.box(DARK, 0.34, 0.08, 0.34, x, y + 0.28, z);
-    k.put(DARK, new THREE.ConeGeometry(0.22, 0.2, 4), x, y + 0.4, z, 0, Math.PI / 4);
-    k.box(LAMP, 0.24, 0.42, 0.24, x, y, z, 0, 0, 0, { emissive: LAMP, emissiveIntensity: 0.8 });
-    k.box(DARK, 0.3, 0.06, 0.3, x, y - 0.24, z);
-  };
-  for (const sx of [-1, 1]) {
-    // an Galgen am Heck
-    const x = sx * (halfW(ZS) - 0.1);
-    k.box(P.woodDark, 0.1, 0.1, 0.6, x, 2.25, ZS + 0.15);
-    lantern(x, 1.6, ZS + 0.4, 0.3);
-    // vorne an der Reling
-    const zf = ZB + 2.2;
-    const xf = sx * (halfW(zf) - 0.08);
-    k.box(P.woodDark, 0.12, 0.8, 0.12, xf, railTop + 0.4, zf);
-    lantern(xf, railTop + 1.0, zf, 0);
-    // an den Motorgondeln
-    lantern(sx * engX, engY - 0.85, engZ - 0.3, 0.05);
-  }
-  // Laternen unter dem Ballon
-  for (const s of [-9, 9]) {
-    const p = surf(s, Math.PI, 0);
-    k.rod(DARK, p, [0, p[1] - 1.1, p[2]], 0.025, 3);
-    lantern(0, p[1] - 1.45, p[2], 0);
-  }
-  // Bugspriet
-  k.rod(P.woodDark, [0, 0.5, ZB + 0.3], [0, 1.5, ZB - 1.8], 0.12, 6);
-  k.put(P.gold, new THREE.SphereGeometry(0.2, 8, 6), 0, 1.5, ZB - 1.8);
-
-  // ---------------- Wimpelketten (separat für Animation) ----------------
-  const flagCols = [P.cloth, P.gold, P.clothBlue, P.plaster];
-  const flagData = flagCols.map(() => ({ pos: [], tips: [] }));
-  const chains = [
-    { a: surf(HL - 1.2, Math.PI, 0), b: [0, 1.5, ZB - 1.8], n: 9 },
-    { a: surf(-17.6, Math.PI, 0.2), b: [0, 2.35, ZS - 0.15], n: 10 },
-    { a: surf(12, Math.PI * 0.6, 0.1), b: surf(-12, Math.PI * 0.6, 0.1), n: 18, sag: 2.0 },
-    { a: surf(12, -Math.PI * 0.6, 0.1), b: surf(-12, -Math.PI * 0.6, 0.1), n: 18, sag: 2.0 },
-  ];
-  let flagIdx = 0;
-  for (const ch of chains) {
-    const sag = ch.sag ?? 1.0;
-    const pt = (t) => [
-      ch.a[0] + (ch.b[0] - ch.a[0]) * t,
-      ch.a[1] + (ch.b[1] - ch.a[1]) * t - sag * 4 * t * (1 - t),
-      ch.a[2] + (ch.b[2] - ch.a[2]) * t,
-    ];
-    const rp = [];
-    for (let i = 0; i <= 12; i++) rp.push(pt(i / 12));
-    k.line(ROPE, rp, 0.025, 3);
-    for (let i = 0; i < ch.n; i++) {
-      const t0 = (i + 0.15) / ch.n, t1 = (i + 0.85) / ch.n;
-      const p0 = pt(t0), p1 = pt(t1), pm = pt((t0 + t1) / 2);
-      const tip = [pm[0], pm[1] - 0.75, pm[2]];
-      const fd = flagData[flagIdx++ % flagCols.length];
-      // doppelseitig: zwei Dreiecke mit umgekehrter Reihenfolge
-      const base = fd.pos.length / 3;
-      fd.pos.push(...p0, ...p1, ...tip, ...p1, ...p0, ...tip);
-      fd.tips.push(base + 2, base + 5);
-    }
-  }
-  const flags = [];
-  flagData.forEach((fd, i) => {
-    const fg = new THREE.BufferGeometry();
-    const arr = new Float32Array(fd.pos);
-    fg.setAttribute('position', new THREE.BufferAttribute(arr, 3));
-    fg.computeVertexNormals();
-    const m = mesh(fg, toon(flagCols[i]));
-    m.castShadow = false;
-    m.userData.base = arr.slice();
-    m.userData.tips = fd.tips;
-    g.add(m);
-    flags.push(m);
-  });
-
-  k.build(g, mesh);
-
+  { const q = bausatz(ctx); for (const p of [haut(-2, 0, 0.12), haut(0, Math.PI, 0.1), [0, BC, 21.75]]) q.kugel('glut', 0xffffff, 0.1, 1, 1, 1, p[0], p[1], p[2], 8); q.into(blink); g.add(blink); }
+  k.into(g);
   g.userData = {
-    name: 'Luftschiff',
-    footprint: 0,
-    jumpPoint: new THREE.Vector3(0, 0, ZS + 3.2), // Ende der Rampe
-    update: (t) => {
-      for (const p of props) p.rotation.z = p.userData.dir * t * 14;
-      for (let fi = 0; fi < flags.length; fi++) {
-        const m = flags[fi];
-        const a = m.geometry.attributes.position;
-        const base = m.userData.base;
-        const tips = m.userData.tips;
-        for (let j = 0; j < tips.length; j += 2) {
-          const ph = t * 3.1 + j * 0.37 + fi;
-          const dx = Math.sin(ph) * 0.22, dz = 0.25 + Math.sin(ph * 0.7) * 0.12;
-          for (const v of [tips[j], tips[j + 1]]) {
-            a.array[v * 3] = base[v * 3] + dx;
-            a.array[v * 3 + 2] = base[v * 3 + 2] + dz;
-          }
-        }
-        a.needsUpdate = true;
-      }
-    },
+    name: 'Luftschiff', footprint: 0, platz: new T.Vector3(1.42, 1.66, 3.7),
+    jumpPoint: new T.Vector3(0, 0, 10.2), // Ende der Rampe
+    update: (t) => { for (const p of props) p.rotation.z = p.userData.dir * t * 14; blink.visible = t % 1.3 < 0.09; },
   };
   return g;
 }
 
 // =====================================================================================
-export function buildGlider({ THREE, toon, palette, mesh, color }) {
-  const g = new THREE.Group();
-  const k = makeKit(THREE, toon);
-  const P = palette;
-  const main = color ?? 0xc94a3a;
-  const light = P.plaster;
-
-  const H = 2.55;        // Höhe Flügelmitte über Ursprung
-  const AR = 2.9;        // Bogenradius
-  const AMAX = Math.asin(2.0 / AR); // halbe Spannweite 2 m
-  const NC = 12;         // Zellen
-  const NA = 12;         // Profilpunkte
-  // Profil (u: 0 = Nase/-Z, 1 = Hinterkante), Dicke oben/unten
-  const foil = [];
-  for (let j = 0; j < NA; j++) {
-    const a = (j / NA) * Math.PI * 2;
-    const u = (1 - Math.cos(a)) / 2;                // 0..1..0
-    const top = Math.sin(a) >= 0;
-    const th = 0.13 * Math.sqrt(Math.max(0, u)) * (1 - u) * 2.2;
-    foil.push([u, top ? th : -th * 0.35]);
-  }
-  const station = (i) => {
-    const a = -AMAX + (2 * AMAX * i) / NC;
-    const cx = AR * Math.sin(a), cy = H + 0.35 - AR * (1 - Math.cos(a));
-    const nx = Math.sin(a), ny = Math.cos(a);
-    const chord = 1.35 * (1 - 0.35 * Math.pow(Math.abs(a) / AMAX, 2));
-    const z0 = -chord * 0.45;
-    return { cx, cy, nx, ny, chord, z0, a };
-  };
-  const sec = (i) => {
-    const s = station(i);
-    return foil.map(([u, t]) => [s.cx + s.nx * t, s.cy + s.ny * t, s.z0 + u * s.chord]);
-  };
-  for (let i = 0; i < NC; i++) {
-    const c = (i === 2 || i === 9) ? light : (i === 5 || i === 6) ? P.gold : main;
-    k.add(c, loft(THREE, [sec(i), sec(i + 1)], true));
-  }
-  // Flügelenden schließen
-  for (const [i, rev] of [[0, true], [NC, false]]) {
-    const s = sec(i);
-    const pos = [];
-    for (let j = 1; j < s.length - 1; j++) {
-      const tri = rev ? [s[0], s[j + 1], s[j]] : [s[0], s[j], s[j + 1]];
-      for (const p of tri) pos.push(...p);
-    }
-    const cg = new THREE.BufferGeometry();
-    cg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    cg.computeVertexNormals();
-    k.add(P.woodDark, cg);
-  }
-  // Zellöffnungen an der Vorderkante + Rippennähte oben
-  for (let i = 0; i < NC; i++) {
-    const s0 = station(i), s1 = station(i + 1);
-    const cx = (s0.cx + s1.cx) / 2, cy = (s0.cy + s1.cy) / 2, a = (s0.a + s1.a) / 2;
-    const z = (s0.z0 + s1.z0) / 2;
-    k.box(DARK, 0.2, 0.05, 0.03, cx - Math.sin(a) * 0.01, cy - Math.cos(a) * 0.01, z + 0.02, 0, 0, -a);
-  }
-
-
-  // Leinen: Unterseite -> zwei Tragegurte -> Ursprung
-  const risers = [[-0.22, 0.75, 0.0], [0.22, 0.75, 0.0]];
-  for (let i = 0; i <= NC; i += 2) {
-    const s = station(i);
-    const r = s.cx < 0 ? risers[0] : s.cx > 0 ? risers[1] : null;
-    for (const u of [0.15, 0.6]) {
-      const p = [s.cx - s.nx * 0.03, s.cy - s.ny * 0.03, s.z0 + u * s.chord];
-      if (r) k.rod(DARK, p, r, 0.008, 3);
-      else { k.rod(DARK, p, risers[0], 0.008, 3); k.rod(DARK, p, risers[1], 0.008, 3); }
-    }
-  }
-  for (const r of risers) {
-    k.rod(LEATHER, r, [r[0] * 0.5, 0.05, 0], 0.03, 4);
-    k.put(P.metal, new THREE.TorusGeometry(0.06, 0.015, 4, 8), r[0], r[1], 0, 0, Math.PI / 2);
-  }
-  // Steuergriffe
-  for (const sx of [-1, 1]) {
-    k.box(LEATHER, 0.05, 0.14, 0.05, sx * 0.3, 0.55, 0.1);
-  }
-  k.put(P.metal, new THREE.TorusGeometry(0.07, 0.02, 4, 10), 0, 0.02, 0, 0, Math.PI / 2);
-
-  k.build(g, mesh);
+/** Standard-Gleitschirm: Flächenfallschirm in der Farbe des Spielers. */
+export function buildGlider(ctx) {
+  const { THREE: T } = ctx, g = new T.Group(), k = bausatz(ctx), c = new T.Color(ctx.color ?? 0xc94a3a), hsl = {}; c.getHSL(hsl);
+  const haupt = new T.Color().setHSL(hsl.h, Math.min(hsl.s * 1.1, 0.72), Math.min(Math.max(hsl.l * 0.78, 0.12), 0.34)), dunkel = new T.Color(0x24282a), hell = new T.Color(0x9b988a), NC = 12;
+  const f = fluegel(ctx, { zellen: NC, farbe: (i) => i === 5 || i === 6 ? hell : i === 1 || i === 10 ? dunkel : haupt }); f.netze.forEach(m => g.add(m));
+  leinen(k, f, NC); tragegurte(ctx, k); k.into(g);
   g.userData = { name: 'Gleitschirm', footprint: 0 };
   return g;
 }
