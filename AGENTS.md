@@ -36,9 +36,10 @@ node dist/weltenwanderer-server.cjs 8080   # Server, dann http://localhost:8080 
 | `src/net/spielnetz.js`, `Spielrunde/` | Tailscale-Spielnetz mit lokalem Browser-Host und eigenem tsnet-Gerät. Build und Integrationstest in `Spielrunde/README.md`. |
 | `src/net/server.js` | HTTP + WebSocket (`/ws`), Port aus argv |
 | `src/game/` | `weapons.js` (Waffen, Seltenheit, Munition), `gear.js` + `gearClient.js` (Ausrüstung/Spezialitems, Synergien `SYNERGIES`), `reloadAnim.js` (Nachlade-Animationen), `compass.js` (Kompass), `collision.js` (three-mesh-bvh), `sound.js`, `blood.js` |
-| `src/ui/lobby.js`, `src/game/fortschritt.js`, `src/game/kosmetik.js`, `src/characters/skins/`, `src/characters/emotes.js`, `src/vehicles/gliders.js` | Lobby mit Mitspielern und Spind (Outfits, Gleiter, Emotes; Freischaltungen in `kosmetik.js`; Emotes = Pose `emote:<id>`, Taste N), EP/Stufe/Freischaltungen (lokal gespeichert), Skins: `index.js` listet alle Skins mit Freischaltbedingung, je Skin `look` (Farben für `buildPlayer`) + `dress()` (Zusatzteile an Gelenken). Neue Skin-IDs auch in `src/net/skinIds.js` eintragen. |
+| `src/ui/lobby.js`, `src/game/fortschritt.js`, `src/game/kosmetik.js`, `src/characters/skins/`, `src/characters/emotes.js`, `src/vehicles/gliders.js` | Lobby mit Mitspielern und Spind (Outfits, Gleiter, Emotes; Freischaltungen in `kosmetik.js`; Emotes = Pose `emote:<id>`, Taste N, auch in der Lobby; Tailscale-Freunde in der Lobby über `setupSpielnetz(…, onFriends)` → `lobby.setFriends`), EP/Stufe/Freischaltungen (lokal gespeichert), Skins: `index.js` listet alle Skins mit Freischaltbedingung, je Skin `look` (Farben für `buildPlayer`) + `dress()` (Zusatzteile an Gelenken). Neue Skin-IDs auch in `src/net/skinIds.js` eintragen. |
 | `src/world/` | Gelände (`terrain.js`), Weltaufbau/Platzierung (`world.js`), Materialien/Palette |
 | `src/buildings/`, `src/nature/`, `src/weapons/`, `src/characters/`, `src/vehicles/`, `src/items/` | Modelle als JS-Funktionen |
+| `fonts/` | Lobby-Schrift „Lilita One“ (SIL OFL), wird von `build.mjs` in die HTML-Datei eingebettet (`/*FONT*/` im Template) |
 | `desktop/`, `.github/workflows/desktop.yml` | Desktop-App (Electron) mit Auto-Update, siehe `DESKTOP-APP.md` |
 | `index.template.html` | HUD/CSS, `/*BUNDLE*/` wird beim Build ersetzt |
 | `CONTRACT.md`, `WEAPONS_CONTRACT.md` | Pflichtregeln für neue Modelle |
