@@ -1,0 +1,136 @@
+<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Weltenwanderer · Inselkampf</title>
+<style>
+*{box-sizing:border-box}body{background:radial-gradient(at 20% 5%,#14323d,#08101c 70%);margin:0;min-height:100vh;display:grid;place-items:center;color:#f4faf9;font:16px system-ui}
+main{width:min(97vw,1180px);display:grid;grid-template-columns: minmax(305px,1fr) min(65vw,92vh,780px);gap:24px;align-items:center;padding:12px}
+aside{padding:10px}small{color:#7be6d5;font:bold 12px monospace;letter-spacing:2px}h1{font-size:clamp(34px,4vw,48px);margin:5px 0 16px;letter-spacing:-2px}
+select,button{padding:10px 12px;border-radius:8px;font:bold 16px system-ui;color:white;background:#193040;border:1px solid #416070;cursor:pointer}
+nav,.row{display:flex;justify-content:space-between;align-items:center;gap:7px}select{flex:1;min-width:0}button:hover,select:hover{border-color:#84e7cf}
+section{margin:18px 0;background:#091622bb;border:1px solid #2e4657;border-radius:14px;padding:14px;line-height:1.55}
+meter,progress{display:block;width:100%;height:10px;margin:6px 0 10px;appearance:none;border:0;border-radius:8px;overflow:hidden;background:#2c4153}
+progress::-webkit-progress-bar{background:#2c4153}progress::-webkit-progress-value{background:var(--bar,#ffce6b)}progress::-moz-progress-bar{background:var(--bar,#ffce6b)}
+#sh{--bar:#50bcff}#hp{--bar:#6ee6ac}b{font-variant-numeric:tabular-nums}#msg{color:#ffdc81;min-height:45px;font-weight:bold}
+p{line-height:1.65;color:#c6d9df;margin:8px 0}kbd{font:bold 14px monospace;display:inline-block;padding:3px 6px;background:#20384a;border:1px solid #507182;border-radius:4px;color:#fff}
+canvas{width:100%;border-radius:16px;outline:1px solid #58879b}#stats{font-size:14px;color:#95c3d3;margin:10px 0}
+@media(max-width:930px){main{grid-template-columns:1fr;max-width:680px;gap:6px}aside{padding:0}h1{font-size:24px;margin:0}p{display:inline;font-size:14px}section{margin:6px 0;padding:8px}#msg{min-height:22px}}
+</style>
+<main><aside><small>WELTENWANDERER / 2D-TEST</small><h1>Inselkampf</h1>
+<nav><select aria-label="Insel"></select><button>Neustart · R</button></nav>
+<section>
+<div class="row"><b>Schild</b><b id="sv"></b></div><progress id="sh" max="100"></progress>
+<div class="row"><b>Leben</b><b id="hv"></b></div><progress id="hp" max="100"></progress>
+<div class="row"><span id="gun"></span><span id="supply"></span></div>
+<progress id="use" max="1"></progress><div id="skill"></div></section>
+<div id="msg"></div>
+<p><kbd>WASD</kbd> Laufen &nbsp; <kbd>E</kbd> Kiste öffnen</p>
+<p><kbd>H</kbd> Leben und Schild auffüllen</p>
+<p><kbd>1</kbd> Barriere &nbsp; <kbd>2</kbd> Fokus</p>
+<p><kbd>Leertaste</kbd> Halten zum Schießen auf den nächsten Gegner in Reichweite.</p>
+<div id="stats"></div></aside>
+<canvas width="1000" height="1000" aria-label="Du bist der weiße Punkt. Gegner sind rot, Kisten gold. Bleib im hellen Kreis."></canvas></main>
+<script>
+/* MODULES */
+const $=s=>document.querySelector(s),canvas=$('canvas'),ctx=canvas.getContext('2d')
+const bg=document.createElement('canvas'),g=bg.getContext('2d')
+bg.width=bg.height=1000
+let world,game,last=0,running=false
+const keys=new Set()
+function drawGround(){
+ const c=world.colors.map(s=>s.slice(1).match(/../g).map(v=>parseInt(v,16)))
+ const img=g.createImageData(500,500), heights=new Float32Array(250000)
+ for(let i=0;i<heights.length;i++){
+   const h=heights[i]=world.heightAt(2*(i%500)-500,2*Math.floor(i/500)-500)
+   const f=h<=0?0:Math.min(3.999,1+Math.min(1,h/6)+Math.max(0,(h-6)/21)),a=Math.floor(f)
+   const light=h<=0?1+Math.max(-.25,h/60):Math.max(.5,Math.min(1.45,1+((heights[i-501]??h)-h)*.23))*(h%5<.35?.89:1)
+   for(let j=0;j<3;j++)img.data[4*i+j]=light*(c[a][j]*(1-f+a)+c[a+1][j]*(f-a))
+   img.data[4*i+3]=255
+ }
+ const tmp=document.createElement('canvas');tmp.width=tmp.height=500;tmp.getContext('2d').putImageData(img,0,0);g.drawImage(tmp,0,0,1000,1000)
+ g.lineCap='round'
+ for(const [color,width] of [['#152434aa',10],['#fff2cd',5]]){
+   g.strokeStyle=color;g.lineWidth=width;g.beginPath()
+   for(const [a,b] of world.roads){const [,u,v]=world.pois[a],[,s,t]=world.pois[b];g.moveTo(u+500,v+500);g.lineTo(s+500,t+500)}
+   g.stroke()
+ }
+ g.textAlign='center';g.font='bold 17px system-ui';g.lineWidth=5;g.strokeStyle='#102234';g.fillStyle='white'
+ for(const [name,u,v] of world.pois){
+   g.fillRect(u+494,v+494,12,12);g.strokeRect(u+494,v+494,12,12)
+   const pos=Math.max(83,Math.min(917,u+500))
+   g.strokeText(name,pos,v+473);g.fillText(name,pos,v+473)
+ }
+}
+
+function reset(){
+  running=false;keys.clear()
+  if(world?.id!==$('select').value){world=makeWorld($('select').value);drawGround()}
+  game=arena(world)
+}
+for(const m of maps)$('select').add(new Option(m.name,m.id))
+$('select').onchange=()=>{reset();$('select').blur()}
+$('button').onclick=()=>{reset();$('button').blur()}
+onkeydown=e=>{
+  if(e.target===$('select')||e.ctrlKey||e.metaKey||e.altKey)return
+  const k=e.key.toLowerCase()
+  if(!['a','s','w','d',' ','e','h','1','2','r','arrowleft','arrowup','arrowright','arrowdown'].includes(k))return
+  e.preventDefault()
+  if(k==='r'){reset();return}
+  running=true;keys.add(k)
+  if(!e.repeat)game.command(k)
+}
+onkeyup=e=>keys.delete(e.key.toLowerCase())
+onblur=()=>{keys.clear();running=false}
+function circle(x,z,r,fill,line,width=3){
+  ctx.beginPath();ctx.arc(x,z,r,0,Math.PI*2)
+  if(fill){ctx.fillStyle=fill;ctx.fill()}
+  if(line){ctx.lineWidth=width;ctx.strokeStyle=line;ctx.stroke()}
+}
+function label(text,x,z,n=18){
+  ctx.font='bold '+n+'px system-ui';ctx.textAlign='center'
+  ctx.strokeStyle='#091928';ctx.lineWidth=6;ctx.strokeText(text,x,z);ctx.fillStyle='white';ctx.fillText(text,x,z)
+}
+function render(){
+  const {now,ring,message,over,skills}=game.state,p=game.player
+  ctx.drawImage(bg,0,0)
+  ctx.save();ctx.translate(500,500)
+  ctx.beginPath();ctx.rect(-500,-500,1000,1000);ctx.arc(0,0,ring,0,Math.PI*2)
+  ctx.fillStyle='#5420879c';ctx.fill('evenodd');circle(0,0,ring,null,'#ecd5ff')
+  circle(p.x,p.z,145,'#b8ffff12','#cbffff7a',2)
+  for(const b of game.boxes)if(!b.opened){
+    ctx.fillStyle='#412919';ctx.fillRect(b.x-14,b.z-11,28,22)
+    ctx.fillStyle='#ffd560';ctx.fillRect(b.x-11,b.z-8,22,6);ctx.fillRect(b.x-11,b.z+1,22,7)
+  }
+  for(const r of game.rays){
+    ctx.beginPath();ctx.moveTo(r.x,r.z);ctx.lineTo(r.u,r.v)
+    ctx.strokeStyle=r.shield?'#69deff':'#fff190';ctx.lineWidth=5;ctx.stroke()
+  }
+  for(const a of game.actors)if(active(a)){
+    const {x,z}=a
+    circle(x,z,13,a===p?'white':'#ff5852','#0b1720',4)
+    if(a.shield)circle(x,z,18,null,'#51ccff',4)
+    if(a.focusUntil>now)circle(x,z,23,null,'#ffd56b',3)
+    ctx.fillStyle='#101825';ctx.fillRect(x-18,z+22,36,8)
+    ctx.fillStyle='#79f7a4';ctx.fillRect(x-16,z+24,.32*a.hp,4)
+    if(a===p)label('DU',x,z-35)
+    else if(a.flash>now||a.usingUntil)label(a.usingUntil?'Versorgung':a.lastSkill==='barrier'?'Barriere':'Fokus',x,z-34)
+  }
+  if(!running||over){
+    ctx.fillStyle='#081624ee';ctx.fillRect(-340,-62,680,124)
+    label(over||(!now?'Inselkampf':'Pause'),0,-5,40)
+    label(over?'R für eine neue Runde':now?'Mit Bewegung fortsetzen':'Drücke E zum Starten und öffne deine Kiste',0,35,22)
+  }else if(now<4000)label('Startschutz · '+Math.ceil((4000-now)/1000),0,-453,22)
+  ctx.restore()
+  $('#sv').textContent=p.shield+' / 100';$('#sh').value=p.shield
+  $('#hv').textContent=p.hp+' / 100';$('#hp').value=p.hp
+  $('#gun').textContent=armed(p)?p.weapon+' · '+p.ammo:'Unbewaffnet'
+  $('#supply').textContent=p.supplies+' Pakete'
+  $('#use').value=p.usingUntil?1-(p.usingUntil-now)/USE_TIME:0
+  $('#skill').textContent=now<p.focusUntil?'Fokus aktiv':now<p.skillAt?'Bereit in '+Math.ceil((p.skillAt-now)/1000)+' s':'Fähigkeiten bereit'
+  $('#msg').textContent=over||message
+  $('#stats').textContent=game.actors.filter(active).length+' übrig · '+game.boxes.filter(b=>b.openedBy>0).length+' Bot-Kisten · '+skills+' Bot-Fähigkeiten'
+}
+function frame(t){
+  if(running)game.tick(Math.min(50,t-last),keys)
+  last=t;render();requestAnimationFrame(frame)
+}
+reset();requestAnimationFrame(frame)
+</script></html>
