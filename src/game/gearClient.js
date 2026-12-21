@@ -196,7 +196,7 @@ export class GearClient {
       this.strikes.push({ by: m.by, tgt, marker, shells: m.pts.map(p => ({ x: p[0], y: p[1], z: p[2], at: p[3], done: false, trail: null })), end: Math.max(...m.pts.map(p => p[3])) + 800 });
       const d = tgt.distanceTo(this.me.pos);
       if (m.by !== this.me.id && d < 60) this.toast('⚠ Luftschlag in deiner Nähe!', '#ff6b3b');
-      this.sound.beep(700, 0.25, 'sawtooth', 0.1 / (1 + d / 60), 0.6);
+      this.sound.beep(700, 0.25, 'sawtooth', 0.1 / (1 + d / 60), 0.6, tgt); if (m.by !== this.me.id) this.sound.emit('gadget', tgt, Math.min(1, 1.5 / (1 + d / 60)), m.by);
       return true;
     }
     if (m.t === 'smoke') {
@@ -210,7 +210,7 @@ export class GearClient {
         b.userData.s = m.r * (0.3 + rnd() * 0.22); g.add(b); parts.push(b);
       }
       this.scene.add(g); this.smokes.push({ g, parts, t0: now, until: m.until, r: m.r, wind: m.by === this.me.id && this.nebelArmed });
-      this.sound.whoosh(); return true;
+      if (m.by !== this.me.id) this.sound.whoosh(g.position, 0.4, m.by); return true;
     }
     if (m.t === 'pad' || m.t === 'totem') {
       const g = gearModel(m.t === 'pad' ? 'sprungplatte' : 'heilquelle', m.r); g.position.set(m.x, m.y, m.z);
@@ -295,19 +295,12 @@ export class GearClient {
     for (let i = 0; i < 4; i++) this.puff(p.clone().add(_v.set((Math.random() - 0.5) * 3, 0.8, (Math.random() - 0.5) * 3)), 0x55504a, 2 + Math.random(), 0.6 + Math.random() * 0.4, new THREE.Vector3((Math.random() - 0.5) * 3, 1.5 + Math.random() * 1.5, (Math.random() - 0.5) * 3), 0.4, 1.8, 0.55);
     for (let i = 0; i < 8; i++) this.puff(p.clone().setY(p.y + 0.3), 0x6a5a48, 0.9, 0.1, new THREE.Vector3((Math.random() - 0.5) * 16, 6 + Math.random() * 6, (Math.random() - 0.5) * 16), -18, 0.2, 1); // Erdbrocken
     const d = p.distanceTo(this.me.pos);
-    this.boomSound(d);
+    this.sound.boom(p);
     if (d < 40) this.shake = Math.max(this.shake || 0, (1 - d / 40) * 0.6);
     // Übungspuppen (nur lokal) nehmen Schaden durch eigene Luftschläge
     if (mine && this.damageDummy) for (const r of this.remotes.values()) if (r.dummy && r.alive) {
       const dd = r.cur.distanceTo(p); if (dd < R) this.damageDummy(r, Math.round(GEAR_FX.strikeDmg * (1 - dd / R * 0.7)));
     }
-  }
-  boomSound(dist) {
-    const c = this.sound.ctx; if (!c) return; const t = c.currentTime, vol = 1.2 / (1 + dist / 40); if (vol < 0.02) return;
-    const src = c.createBufferSource(); src.buffer = this.sound.noise; const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(900, t); f.frequency.exponentialRampToValueAtTime(120, t + 0.6);
-    const g = c.createGain(); this.sound.env(g, t, 0.005, 0.6, vol); src.connect(f).connect(g).connect(this.sound.master); src.start(t); src.stop(t + 0.6);
-    const o = c.createOscillator(), og = c.createGain(); o.frequency.setValueAtTime(70, t); o.frequency.exponentialRampToValueAtTime(30, t + 0.8);
-    this.sound.env(og, t, 0.005, 0.8, vol); o.connect(og).connect(this.sound.master); o.start(t); o.stop(t + 0.85);
   }
   /** Kamera-Wackeln nach Explosionen (von main.js nach updateCamera aufrufen). */
   applyShake(dt) {
