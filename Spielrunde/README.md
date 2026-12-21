@@ -2,7 +2,7 @@
 
 [Anleitung für Gastgeber und Mitspieler](Anleitung.txt)
 
-Der Starter verwaltet ein eigenes temporäres Tailscale-Gerät über tsnet. Bis zum Klick auf „Spielnetz verbinden“ läuft nur die lokale Oberfläche. Identitätsdaten liegen im Arbeitsspeicher. Eine eingehende Freigabe erfordert die Auswahl konkreter Geräte. Verliert eine ausgewählte IP ihre Zuordnung zur Geräte-ID, endet die Freigabe bei der nächsten Statusprüfung. Der GameServer lebt im Browser des Gastgebers. Das Spielnetz bedient ausschließlich die Spielseite und den WebSocket. Das Protokoll zum lokalen Host überträgt eine serverseitig vergebene Verbindungsnummer und eine Spielnachricht. Die Verwaltungsoberfläche prüft Host und Origin und bleibt lokal.
+Der Starter verwaltet ein eigenes temporäres Tailscale-Gerät über tsnet. Bis zum Klick auf „Spielnetz verbinden“ läuft nur die lokale Oberfläche. Identitätsdaten liegen im Arbeitsspeicher, außer die Desktop-App gibt mit `SPIELRUNDE_DATEN` einen Ordner für die gemerkte Anmeldung vor (siehe `DESKTOP-APP.md`). Eine eingehende Freigabe erfordert die Auswahl konkreter Geräte oder den Start aus dem Launcher, der alle Geräte im Tailscale-Netz zulässt. Verliert eine ausgewählte IP ihre Zuordnung zur Geräte-ID, endet die Freigabe bei der nächsten Statusprüfung. Der GameServer lebt im Browser des Gastgebers. Das Spielnetz bedient ausschließlich die Spielseite und den WebSocket. Das Protokoll zum lokalen Host überträgt eine serverseitig vergebene Verbindungsnummer und eine Spielnachricht. Die Verwaltungsoberfläche prüft Host und Origin und bleibt lokal.
 
 ## Bauen
 

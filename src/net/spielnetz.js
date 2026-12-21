@@ -50,6 +50,19 @@ export function hostConnection(socket, onMessage, onClose, collision) {
   };
 }
 
+// Start aus dem Launcher der Desktop-App: #ww=host|join&geraet=<ID>&modus=1–4&name=<Rufname>.
+// Der Zusatz verschwindet sofort aus der Adresse, damit ein Neuladen nichts erneut startet.
+export function readLaunch(hash) {
+  const q = new URLSearchParams(String(hash || '').replace(/^#/, '')), art = q.get('ww');
+  return { art: art === 'host' || art === 'join' ? art : null, geraet: q.get('geraet') || '',
+    modus: /^[1-4]$/.test(q.get('modus') || '') ? q.get('modus') : null, name: (q.get('name') || '').trim().slice(0, 16) };
+}
+const launch = readLaunch(typeof location !== 'undefined' ? location.hash : '');
+if (typeof document !== 'undefined' && (launch.art || launch.modus || launch.name)) {
+  history.replaceState(null, '', location.pathname + location.search);
+  if (launch.name) try { localStorage.setItem('ww-name', launch.name); } catch {}
+}
+
 export const hasStarter = typeof document !== "undefined" && document.documentElement.hasAttribute('data-spielrunde');
 // onFriends({ available, phase, peers, room, host }) meldet der Lobby die Geräte im Tailscale-Netz.
 // Rückgabe: { open, invite(id), join(id) } für die Freundesliste der Lobby (oder null ohne Starter).
@@ -132,7 +145,7 @@ export function setupSpielnetz(enter, playing, onFriends) {
     clearTimeout(timer);
     render(state); open();
   }
-  async function call(Action) {
+  async function call(Action, extra) {
     if (busy) {
       if (Action==='disconnect' || Action==='stop') setTimeout(()=>call(Action),150);
       return;
@@ -143,7 +156,7 @@ export function setupSpielnetz(enter, playing, onFriends) {
     const finish = Action === 'disconnect' || Action === 'stop';
     if (finish) leaving = true;
     try {
-      const opts = Action === 'start' ? { Game:'ww', Mode:mode, Peers:selected() } : {};
+      const opts = Action === 'start' ? { Game:'ww', Mode:mode, Peers:selected(), Nick:document.getElementById('pname').value.trim() || 'Spieler', ...extra } : {};
       const response = await fetch('/api', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({Action,...opts})});
       if (!response.ok) throw Error(await response.text());
       const s = await response.json();
@@ -170,6 +183,8 @@ export function setupSpielnetz(enter, playing, onFriends) {
       () => prompt('Zum Kopieren markieren',value));
   }
   $('Button').onclick = $('Quick').onclick = open;
+  // Modus aus dem Launcher übernehmen (main.js setzt vorher seinen Standardwert)
+  if (launch.modus) { const m = document.getElementById('mode'); queueMicrotask(() => { m.value = launch.modus; m.dispatchEvent(new Event('change')); }); }
   $('Close').onclick = () => dialog.close();
   if (!hasStarter) {
     for (const id of ['Offline','Other','End']) show(id,false);
@@ -196,6 +211,12 @@ export function setupSpielnetz(enter, playing, onFriends) {
   }
   const api = { open, invite: id => pick('host', id), join: id => pick('join', id) };
   setInterval(()=>{if (dialog.open || state.Phase==='login' || inGame || state.Room || state.Phase==='online') call('status');},2000);
-  call('status');
+  call('status').then(() => {
+    if (!launch.art) return;
+    if (state.Phase !== 'online') { open(); return; }
+    mode = launch.art;
+    // Gastgeber aus dem Launcher: alle Geräte im eigenen Tailscale-Netz dürfen beitreten
+    return call('start', mode === 'host' ? { Open: true, Peers: [] } : { Peers: [launch.geraet] }).then(() => { if (!inGame) open(); });
+  });
   return api;
 }
