@@ -1,8 +1,10 @@
-// Gras: echte Halme rund um die Kamera, komplett auf der Grafikkarte platziert. Höhe, Dichte und Farbe kommen aus
-// einer Bodentextur, die zum Gelände-Netz passt; so kostet das Gras keine Rechenzeit im Spiel.
+// Gras: echte Halme rund um die Kamera. Die Wiese besteht aus Rasenstücken von 3 m (nah) und 9 m (fern); nur Stücke im
+// Blickfeld werden gezeichnet, je Entfernungsstufe mit einem Aufruf. Höhe, Dichte und Farbe kommen aus einer Bodentextur, die
+// zum Gelände-Netz passt. Mit der Entfernung werden Halme ausgedünnt und breiter, ohne sichtbare Stufen.
 import * as THREE from 'three';
 import { WORLD_SIZE } from './terrain.js';
 import { wind } from '../nature/laub.js';
+import { createFernwald } from '../nature/fernwald.js';
 
 // Liest das Geländenetz punktgenau (gleiche Dreiecke wie PlaneGeometry). uBoden: Höhe, Grasdichte, Farbe (gepackt), –
 export const BODEN_LESEN = `
@@ -39,56 +41,90 @@ export function bodenTextur(terrain, placed, pads) {
   const t = new THREE.DataTexture(d, n, n, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; t.userData = { welt: WORLD_SIZE }; return t;
 }
 
-function bueschel(halme, breit) { // Büschel aus gebogenen Halmen; uv.y = Höhe am Halm, uv.x = Zufall
-  const P = [], U = [], I = []; let s = 11; const r = () => (s = (s * 48271) % 2147483647) / 2147483647;
-  for (let i = 0; i < halme; i++) {
-    const a = r() * 6.283, R = Math.sqrt(r()) * 0.17 * breit, x = Math.cos(a) * R, z = Math.sin(a) * R, h = 0.5 + r() * 0.6, w = (0.0045 + r() * 0.005) * breit, b = a + (r() - 0.5) * 2.4, k = h * (0.2 + r() * 0.65), f = r() * 6.283, q = P.length / 3, z0 = r();
-    for (const [t, br] of [[0, 1], [0.4, 0.85], [0.75, 0.5]]) for (const sd of [-1, 1]) { P.push(x + Math.cos(b) * k * t * t + Math.cos(f) * w * br * sd, h * t * (1 - 0.18 * t), z + Math.sin(b) * k * t * t + Math.sin(f) * w * br * sd); U.push(z0, t); }
-    P.push(x + Math.cos(b) * k, h * 0.82, z + Math.sin(b) * k); U.push(z0, 1);
-    I.push(q, q + 1, q + 3, q, q + 3, q + 2, q + 2, q + 3, q + 5, q + 2, q + 5, q + 4, q + 4, q + 5, q + 6);
+const STUECK = 3, NAH = 7, MITTE = 24, WEIT = 96, DICHTE = 420, D0 = 3.2; // Meter; Halme je m² direkt vor der Kamera
+const dichteBei = (d) => Math.min(1, (D0 / Math.max(d, 0.01)) ** 1.55);
+/** Rasenstück(e): je Halm Wurzel (x,z in 0..1), Rang (0..1 = Reihenfolge beim Ausdünnen), 4 Zufallswerte. felder² Stücke, glieder = Abschnitte je Halm. */
+function rasen(anzahl, gesamt, felder, glieder) {
+  let s = 4711; const r = () => (s = (s * 48271) % 2147483647) / 2147483647, W = [];
+  for (let i = 0; i < anzahl; i++) { // Halme stehen in Horsten
+    const hx = r(), hz = r(), g = i % 3; W.push([g ? W[i - g][7] + (hx - 0.5) * 0.035 : hx, g ? W[i - g][8] + (hz - 0.5) * 0.035 : hz, i / gesamt, r(), r(), r(), r(), hx, hz]); if (g) { W[i][7] = W[i - g][7]; W[i][8] = W[i - g][8]; }
   }
-  const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(P.length).map((_, i) => i % 3 === 1 ? 1 : 0), 3)); g.setIndex(I); return g;
+  const nv = glieder * 2 + 1, n = anzahl * felder * felder, P = new Float32Array(n * nv * 3), U = new Float32Array(n * nv * 2), Z = new Uint8Array(n * nv * 4), F = new Uint8Array(n * nv * 4), I = new Uint32Array(n * (glieder * 2 - 1) * 3); let v = 0, k = 0;
+  for (let fz = 0; fz < felder; fz++) for (let fx = 0; fx < felder; fx++) for (const w of W) {
+    const q = v; for (let i = 0; i < nv; i++, v++) { P[v * 3] = w[0]; P[v * 3 + 1] = w[2]; P[v * 3 + 2] = w[1]; U[v * 2] = i === nv - 1 ? 0 : i & 1 ? 1 : -1; U[v * 2 + 1] = (i >> 1) / glieder; for (let j = 0; j < 4; j++) Z[v * 4 + j] = w[3 + j] * 255; F[v * 4] = fx; F[v * 4 + 1] = fz; }
+    for (let i = 0; i < glieder - 1; i++) { const b = q + i * 2; I[k++] = b; I[k++] = b + 1; I[k++] = b + 3; I[k++] = b; I[k++] = b + 3; I[k++] = b + 2; }
+    I[k++] = q + nv - 3; I[k++] = q + nv - 2; I[k++] = q + nv - 1;
+  }
+  const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.BufferAttribute(U, 2)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(n * nv * 4), 4, true)); g.setAttribute('zufall', new THREE.BufferAttribute(Z, 4, true)); g.setAttribute('feld', new THREE.BufferAttribute(F, 4)); g.setIndex(new THREE.BufferAttribute(I, 1)); g.instanceCount = 0; return g;
 }
+const MAX = 220;
+function halmMaterial(U) {
+  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.62, side: THREE.DoubleSide });
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
+      ${BODEN_LESEN} uniform vec2 uStueck[${MAX}]; uniform vec2 uMitte; uniform float uWind,uMenge; attribute vec4 zufall,feld; varying vec3 vGras; varying float vH;
+      float h1(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
+      float wn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y); }`)
+      .replace('#include <beginnormal_vertex>', `
+      vec2 eck=uStueck[gl_InstanceID]+feld.xy, wu=position.xz; float hz=h1(mod(eck,512.0)); if(hz<.5) wu.x=1.0-wu.x; if(fract(hz*2.0)<.5) wu.y=1.0-wu.y; if(fract(hz*4.0)<.5) wu=wu.yx;
+      vec2 ort=(eck+wu)*${STUECK.toFixed(1)}; float weg=distance(ort,uMitte), t=uv.y, winkel=zufall.x*6.283;
+      vec3 bf; vec3 bo=bodenAt(clamp(ort,-uWelt*.5+1.0,uWelt*.5-1.0),bf);
+      float fleck=wn(ort*.33+40.0), gross=wn(ort*.07+9.0), da=min(1.0,pow(${D0.toFixed(1)}/max(weg,.01),1.55));
+      float an=step(fract(zufall.w*7.13+zufall.y*3.7),bo.y*uMenge*(.55+.9*fleck)*1.6)*step(abs(ort.x),uWelt*.5-2.0)*step(abs(ort.y),uWelt*.5-2.0);
+      an*=smoothstep(da,da*.72,position.y)*smoothstep(${WEIT.toFixed(1)},${(WEIT * 0.72).toFixed(1)},weg);
+      float hoehe=(.05+.11*zufall.y+.24*fleck*fleck*(.5+.5*zufall.z)+.12*gross*gross)*mix(.45,1.0,bo.y)*an, aehre=step(.978,zufall.w)*step(.35,gross); hoehe*=1.0+aehre*.9;
+      vec2 ri=vec2(cos(winkel),sin(winkel)), quer=vec2(-ri.y,ri.x); float bieg=hoehe*(.25+.75*zufall.z)*(1.0-aehre*.6);
+      vec3 objectNormal=normalize(vec3(ri.x*-.38*(.4+t),1.0,ri.y*-.38*(.4+t))+vec3(quer.x,0.0,quer.y)*uv.x*.3);`)
+      .replace('#include <begin_vertex>', `
+      float br=(.0022+.0026*zufall.y)*(1.0+weg*.16)*(1.0-t*.72)*step(.001,an); if(aehre>.5) br*=t>.6?1.2:.45;
+      float bw=sin(uWind*1.7+ort.x*.35+ort.y*.27)*.5+sin(uWind*4.3+ort.x*1.7+zufall.y*6.0)*.2;
+      vec3 transformed=vec3(ort.x,bo.x-.012,ort.y); vec2 aus=ri*bieg*t*t+vec2(.8,.55)*(bw+.3)*t*t*hoehe*.45;
+      vec2 fuss=ort-uMitte; float tritt=smoothstep(.55,.12,length(fuss))*step(abs(cameraPosition.y-bo.x-1.0),1.2);
+      transformed.xz+=aus+quer*uv.x*br+normalize(fuss+.001)*tritt*t*.12; transformed.y+=hoehe*t*(1.0-.22*t*zufall.z)*(1.0-tritt*.8);
+      vec3 grund=bf*mix(vec3(1.04,1.0,.80),vec3(.80,1.0,.80),wn(ort*.045)), trocken=vec3(.33,.275,.15);
+      vGras=mix(grund*(.78+.5*zufall.y),trocken*(.7+.5*zufall.y),max(smoothstep(.84,.98,zufall.z+gross*.12-.06)*.7,aehre*.8)); vGras=mix(vGras,grund,smoothstep(12.0,45.0,weg)*.85); /* sonst glitzern einzelne Halme in der Ferne */ vGras*=mix(.92,1.18,wn(ort*.31+7.0)); vGras=mix(vec3(dot(vGras,vec3(.3,.6,.1))),vGras,.84)*.9; vH=mix(t,.72,smoothstep(8.0,45.0,weg));`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vGras; varying float vH;')
+      .replace('#include <color_fragment>', 'diffuseColor.rgb=vGras*mix(.26,1.34,vH);')
+      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal=normalize(vNormal);')
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularF90=.18*vH; material.specularColor*=vH; material.specularColorBlended*=vH; // sonst wird flach gesehenes Gras weiß')
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+      #if NUM_SUN_LIGHTS>0
+      reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.2,1.2,.55)*directLight.color*(pow(max(dot(-geometryViewDir,directLight.direction),0.0),3.0)*.6+.06)*vH;
+      #endif`);
+  };
+  return mat;
+}
+/** boden = Bodentextur, menge = Dichte der Karte. userData.dichte(k) stellt die Qualitätsstufe ein. */
 export function createGras(boden, menge) {
   const gruppe = new THREE.Group(); gruppe.name = 'Gras';
-  const ring = (reihen, abstand, halme, breit, innen) => {
-    const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.72, side: THREE.DoubleSide });
-    const U = { uBoden: { value: boden }, uWelt: { value: boden.userData.welt }, uMitte: { value: new THREE.Vector2() }, uWind: wind, uMenge: { value: menge } }; const weite = reihen * abstand;
-    mat.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, U);
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-        ${BODEN_LESEN} uniform vec2 uMitte; uniform float uWind,uMenge; varying vec3 vGras; varying float vH;
-        vec2 h2(vec2 p){ vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973)); q+=dot(q,q.yzx+33.33); return fract((q.xx+q.yz)*q.zy); }`)
-        .replace('#include <begin_vertex>', `
-        vec2 zelle=vec2(float(gl_InstanceID%${reihen}),float(gl_InstanceID/${reihen})); vec2 feld=floor(uMitte/${abstand.toFixed(3)});
-        zelle=feld+mod(zelle-feld,${reihen}.0)-${(reihen / 2).toFixed(1)}; vec2 zf=h2(mod(zelle,1024.0)), z2=h2(mod(zelle,1024.0)+71.0);
-        vec2 ort=(zelle+zf)*${abstand.toFixed(3)}; vec3 bf; vec3 bo=bodenAt(ort,bf); float weg=distance(ort,uMitte);
-        float fleck=sin(ort.x*.21+sin(ort.y*.17)*2.0)*sin(ort.y*.19+1.3)*.5+.5;
-        float gr=step(z2.x,bo.y*uMenge*(.45+.75*fleck))*step(abs(ort.x),uWelt*.5-2.0)*step(abs(ort.y),uWelt*.5-2.0);
-        gr*=smoothstep(${(weite * 0.5).toFixed(2)},${(weite * 0.36).toFixed(2)},weg)*smoothstep(${(innen * 0.72).toFixed(2)},${(innen + 0.01).toFixed(2)},weg+${innen ? '0.0' : '1.0'});
-        float hoehe=(.24+.30*zf.x+.24*fleck)*gr*mix(.55,1.0,bo.y);
-        float c1=cos(z2.y*6.283),s1=sin(z2.y*6.283); vec3 transformed=position; transformed.xz=mat2(c1,s1,-s1,c1)*transformed.xz; transformed.y*=hoehe; transformed.xz*=gr*(.6+hoehe);
-        float bw=sin(uWind*1.7+ort.x*.35+ort.y*.27)*.5+sin(uWind*4.3+ort.x*1.7+zf.y*6.0)*.22; transformed.xz+=vec2(.8,.55)*(bw+.35)*uv.y*uv.y*hoehe*.42;
-        vec2 fuss=ort+transformed.xz-cameraPosition.xz; float tritt=smoothstep(.75,.15,length(fuss))*step(abs(cameraPosition.y-bo.x-1.0),1.2); transformed.y*=1.0-tritt*.8; transformed.xz+=normalize(fuss+.001)*tritt*uv.y*.15;
-        transformed+=vec3(ort.x,bo.x-.02,ort.y);
-        vec3 trocken=vec3(.30,.245,.12), frisch=mix(vec3(.060,.088,.022),vec3(.105,.125,.038),zf.y);
-        vGras=mix(mix(frisch,bf*vec3(1.05,1.12,.9),.45),trocken,smoothstep(.62,.98,uv.x+fleck*.12-.05)*.8); vH=uv.y;`);
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vGras; varying float vH;')
-        .replace('#include <color_fragment>', 'diffuseColor.rgb=vGras*mix(.32,1.35,vH);')
-        .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal=normalize(vNormal);')
-        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-        #if NUM_SUN_LIGHTS>0
-        reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.2,1.25,.6)*directLight.color*pow(max(dot(-geometryViewDir,directLight.direction),0.0),3.0)*.55*vH;
-        #endif`);
-    };
-    mat.customProgramCacheKey = () => `gras${reihen},${abstand},${innen}`;
-    const m = new THREE.Mesh(bueschel(halme, breit), mat); m.geometry.instanceCount = reihen * reihen; m.frustumCulled = false; m.receiveShadow = true; m.castShadow = false;
-    m.onBeforeRender = (r, s, cam) => { U.uMitte.value.set(cam.position.x, cam.position.z); mat.uniformsNeedUpdate = true; };
-    return m;
+  const frustum = new THREE.Frustum(), pv = new THREE.Matrix4(), kugel = new THREE.Sphere(), zuletzt = new THREE.Matrix4(); let weite = WEIT;
+  const mitte = new THREE.Vector2(), D = boden.image.data, bn = boden.image.width, bw = boden.userData.welt;
+  let stufen = []; gruppe.add(createFernwald(boden, menge));
+  const hoehe = (x, z) => { const i = Math.max(0, Math.min(bn - 1, Math.round((x / bw + 0.5) * (bn - 1)))), j = Math.max(0, Math.min(bn - 1, Math.round((z / bw + 0.5) * (bn - 1)))); return D[(j * bn + i) * 4]; };
+  const sichtbar = (x, z, r) => { const h = hoehe(x, z); if (h < 0.4 - r) return false; kugel.center.set(x, h, z); kugel.radius = r * 1.45 + 1; return frustum.intersectsSphere(kugel); };
+  const dazu = (s, x, z) => { if (s.n < MAX) s.liste[s.n++].set(x, z); };
+  function sammeln(cam) { // Stücke im Blickfeld auf die drei Stufen verteilen
+    pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); if (pv.equals(zuletzt)) return; zuletzt.copy(pv); frustum.setFromProjectionMatrix(pv);
+    const cx = cam.matrixWorld.elements[12], cz = cam.matrixWorld.elements[14], G = STUECK * 3, n = Math.ceil(weite / G); mitte.set(cx, cz); for (const s of stufen) s.n = 0;
+    const gx = Math.floor(cx / G), gz = Math.floor(cz / G);
+    for (let ring = 0; ring <= n; ring++) for (let j = -ring; j <= ring; j++) for (let i = -ring; i <= ring; i += Math.abs(j) === ring ? 1 : Math.max(1, ring * 2)) { // von innen nach außen
+      const x = (gx + i + 0.5) * G, z = (gz + j + 0.5) * G, d = Math.hypot(x - cx, z - cz) - G * 0.71; if (d > weite || !sichtbar(x, z, G * 0.71)) continue;
+      if (d > MITTE) { dazu(stufen[2], (gx + i) * 3, (gz + j) * 3); continue; }
+      for (let b = 0; b < 3; b++) for (let a = 0; a < 3; a++) { const ex = (gx + i) * 3 + a, ez = (gz + j) * 3 + b, mx = (ex + 0.5) * STUECK, mz = (ez + 0.5) * STUECK; if (sichtbar(mx, mz, STUECK * 0.71)) dazu(stufen[Math.hypot(mx - cx, mz - cz) - STUECK * 0.71 > NAH ? 1 : 0], ex, ez); }
+    }
+    for (const s of stufen) s.mesh.geometry.instanceCount = s.n;
+  }
+  gruppe.userData.dichte = (k) => {
+    for (const s of stufen) { s.mesh.geometry.dispose(); s.mesh.material.dispose(); gruppe.remove(s.mesh); } zuletzt.elements.fill(0); weite = k < 0.4 ? 55 : k < 0.8 ? 75 : WEIT;
+    const voll = Math.round(DICHTE * k * STUECK * STUECK / 3) * 3;
+    stufen = [[1, 1, 3], [dichteBei(NAH), 1, 2], [dichteBei(MITTE), 3, 1]].map(([anteil, felder, glieder]) => {
+      const s = { n: 0, liste: Array.from({ length: MAX }, () => new THREE.Vector2()) };
+      const mat = halmMaterial({ uBoden: { value: boden }, uWelt: { value: bw }, uMitte: { value: mitte }, uWind: wind, uMenge: { value: menge }, uStueck: { value: s.liste } });
+      mat.customProgramCacheKey = () => 'halme';
+      s.mesh = new THREE.Mesh(rasen(Math.max(3, Math.round(voll * anteil)), voll, felder, glieder), mat); s.mesh.frustumCulled = false; s.mesh.receiveShadow = true; s.mesh.castShadow = false;
+      s.mesh.onBeforeRender = (r, sz, cam) => { sammeln(cam); mat.uniformsNeedUpdate = true; }; gruppe.add(s.mesh); return s;
+    });
   };
-  gruppe.userData.dichte = (k) => { for (const c of [...gruppe.children]) { c.geometry.dispose(); c.material.dispose(); gruppe.remove(c); }
-    const r = Math.round(150 * Math.sqrt(k) / 2) * 2, f = Math.round(150 * Math.sqrt(k) / 2) * 2;
-    gruppe.add(ring(r, 44 / r, 9, 1, 0), ring(f, 150 / f, 7, 3.2, 17)); };
   gruppe.userData.dichte(1); return gruppe;
 }

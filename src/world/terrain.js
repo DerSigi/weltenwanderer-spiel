@@ -154,22 +154,35 @@ export function createTerrain(segments = 400, collisionOnly = false) {
   const C = Object.fromEntries(Object.entries(palette).map(([k, v]) => [k, new THREE.Color(v)]));
   const dryGrass = new THREE.Color(0x8a8648), moss = new THREE.Color(0x4a5a2e), scree = new THREE.Color(0x8d877c), wetSand = new THREE.Color(0x8c7c5c), rockWarm = new THREE.Color(0x857462);
   // Zusatzkarten: Farben aus dem Kartenmodul (Wasser, Strand, Boden, Hochland, Gipfel)
-  const MC = extra && extra.colors.map(s => new THREE.Color(s));
+  // Für den Boden werden die plakativen Kartenfarben auf natürliche Töne gebracht (die Übersichtskarte behält sie)
+  const hsl = {}, MC = extra && extra.colors.map((s, i) => {
+    const f = new THREE.Color(s); f.getHSL(hsl, THREE.SRGBColorSpace); if (i === 0 || hsl.l > 0.82) return f;
+    const gruen = hsl.h > 0.18 && hsl.h < 0.55;
+    return f.setHSL(gruen ? hsl.h + (0.215 - hsl.h) * 0.8 : hsl.h, Math.min(hsl.s, gruen ? 0.30 : hsl.h > 0.5 ? 0.09 : 0.32), Math.min(hsl.l * 0.85, gruen ? 0.34 : 0.50), THREE.SRGBColorSpace);
+  });
   if (MC) {
     C.sand.copy(MC[1]); C.grass.copy(MC[2]); C.grassDark.copy(MC[2]).multiplyScalar(0.78);
     dryGrass.copy(MC[2]).lerp(MC[1], 0.35); moss.copy(MC[2]).lerp(MC[3], 0.3).multiplyScalar(0.85);
     wetSand.copy(MC[1]).multiplyScalar(0.72); C.rock.lerp(MC[3], 0.45); rockWarm.copy(MC[3]).lerp(MC[4], 0.3);
   }
+  const heu = new THREE.Color(0x8d8350), saat = new THREE.Color(0x556b2c), klee = new THREE.Color(0x3f5426), waldboden = new THREE.Color(0x39401f), wald = makeNoise2D(77);
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), slope = 1 - nrm.getY(i);
     const v = fbm(n2, x / 60, z / 60, 3), v2 = fbm(n5, x / 18, z / 18, 2);
     c.copy(C.grass).lerp(C.grassDark, smooth(-0.3, 0.5, v) * 0.7);
     c.lerp(dryGrass, smooth(0.15, 0.7, fbm(n1, x / 150, z / 150, 2)) * 0.55);
     c.lerp(moss, smooth(0.2, 0.6, v2) * 0.25);
+    if (!MC) { // Flur: Mähwiesen, Klee und Saat als verzogene Parzellen, dazwischen dunkle Raine; unter dem Wald dunkler Boden
+      const a = 0.42, fx = (x * Math.cos(a) + z * Math.sin(a) + n5(x / 170, z / 170) * 26) / 92, fz = (z * Math.cos(a) - x * Math.sin(a) + n6(x / 170, z / 170) * 26) / 58, ix = Math.floor(fx), iz = Math.floor(fz + (ix & 1) * 0.5);
+      const zu = Math.abs(Math.sin(ix * 12.9898 + iz * 78.233) * 43758.5453) % 1, ux = fx - ix, uz = fz + (ix & 1) * 0.5 - iz, rain = Math.min(ux, 1 - ux) * 92, rain2 = Math.min(uz, 1 - uz) * 58;
+      const flur = smooth(0.22, 0.1, slope) * smooth(-190, -90, z) * smooth(70, 50, y) * smooth(3, 6, y), dicht = smooth(-0.02, 0.22, fbm(wald, x / 260, z / 260, 3));
+      const k = flur * (1 - dicht * 0.8); c.lerp(zu < 0.3 ? heu : zu < 0.55 ? saat : klee, k * (zu < 0.3 ? 0.42 : 0.42) * (zu > 0.8 ? 0.2 : 1));
+      c.lerp(waldboden, Math.max(dicht * 0.5, k * smooth(2.6, 0.6, Math.min(rain, rain2)) * 0.55));
+    }
     if (y < 2.6) c.lerp(C.sand, smooth(2.6, 1.0, y));
     if (y < 0.6) c.lerp(wetSand, smooth(0.6, -0.5, y));
     const rd = roadDist(x, z); let weg = smooth(4.2, 1.6, rd); if (rd < 4) c.lerp(C.dirt, smooth(4, 1.5, rd));
-    for (const p of pads) { if (Math.abs(x-p.x)>p.r || Math.abs(z-p.z)>p.r) continue; const d = Math.hypot(x - p.x, z - p.z); if (d < p.r) { const k = smooth(p.r, p.r * 0.35, d); c.lerp(C.dirt, k * 0.4); weg = Math.max(weg, k * 0.72); } }
+    for (const p of pads) { if (Math.abs(x-p.x)>p.r || Math.abs(z-p.z)>p.r) continue; const d = Math.hypot(x - p.x, z - p.z); if (d < p.r) { const k = smooth(p.r, p.r * 0.35, d); c.lerp(C.dirt, k * 0.12); weg = Math.max(weg, k * 0.26); } }
     // Fels: steile Flächen, mit warmen/kalten Bändern (Gesteinsschichten)
     const strata = 0.5 + 0.5 * Math.sin(y * 0.9 + fbm(n4, x / 40, z / 40, 2) * 3);
     tmp.copy(C.rock).lerp(rockWarm, strata * 0.45).lerp(C.rockDark, smooth(0.1, 0.6, v2) * 0.4);
@@ -188,6 +201,17 @@ export function createTerrain(segments = 400, collisionOnly = false) {
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.setAttribute('boden', new THREE.BufferAttribute(boden, 4));
   const m = new THREE.Mesh(geo, terrainMaterial());
+  // In 64 Felder geteilt, die sich Punkte und Material teilen: nur Felder im Blick werden gezeichnet
+  const F = 8, ix = geo.index.array, p = new THREE.Vector3();
+  for (let fz = 0; fz < F; fz++) for (let fx = 0; fx < F; fx++) {
+    const x0 = Math.floor(fx * segments / F), x1 = Math.floor((fx + 1) * segments / F), z0 = Math.floor(fz * segments / F), z1 = Math.floor((fz + 1) * segments / F), I = new Uint32Array((x1 - x0) * (z1 - z0) * 6);
+    const box = new THREE.Box3(); let k = 0;
+    for (let z = z0; z < z1; z++) { const a = (z * segments + x0) * 6, b = (z * segments + x1) * 6; I.set(ix.subarray(a, b), k); k += b - a; }
+    for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) box.expandByPoint(p.fromBufferAttribute(pos, z * (segments + 1) + x));
+    const g = new THREE.BufferGeometry(); for (const n in geo.attributes) g.setAttribute(n, geo.attributes[n]); g.setIndex(new THREE.BufferAttribute(I, 1)); g.boundingBox = box; g.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+    const f = new THREE.Mesh(g, m.material); f.receiveShadow = true; f.castShadow = false; m.add(f);
+  }
+  m.layers.mask = 0; m.layers.enable = () => {}; // das Gesamtnetz bleibt nur für Kollision und Bodentextur, gezeichnet werden die Felder
   m.receiveShadow = true; m.castShadow = false;
   return m;
 }
@@ -202,12 +226,13 @@ float tNoise(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2
 float tFbm(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++){ s += a * tNoise(p); p = p * 2.07 + 17.1; a *= 0.5; } return s / 0.9375; }
 `;
 const BODEN_GLSL = `
-void bodenart(float lay, float g, vec2 p, float nah, vec2 dx, vec2 dy, inout vec3 f, inout float ro, inout vec2 nn, inout float ges, inout float hoch){
-  if(g<.015) return; vec4 m=uMittel[int(lay)];
-  vec3 a=textureGrad(uTexC,vec3(p,lay),dx,dy).rgb, b=textureGrad(uTexC,vec3(p.yx*.137+.3,lay),dx.yx*.137,dy.yx*.137).rgb;
-  vec3 t=textureGrad(uTexN,vec3(p,lay),dx,dy).rgb, u=textureGrad(uTexN,vec3(p.yx*.137+.3,lay),dx.yx*.137,dy.yx*.137).rgb;
-  vec3 c=mix(b,a*mix(vec3(1.0),b/m.rgb,.5),nah); float h=dot(c,vec3(.33))/dot(m.rgb,vec3(.33));
-  float w=pow(g,1.6)*(.12+h*h); f+=c*w; ro+=mix(u.b,t.b,nah)*w; nn+=((t.xy*2.0-1.0)*nah+(u.yx*2.0-1.0)*.55)*w; ges+=w; hoch+=h*w;
+// Eine Bodenart zumischen: basis = Grundfarbe, die Textur liefert nur das Relief dazu (kontrast 0..1)
+void bodenart(float lay, float g, vec2 p, float nah, vec3 basis, float kontrast, vec2 dx, vec2 dy, inout vec3 f, inout float ro, inout vec2 nn, inout float ges){
+  if(g<.015) return; vec4 m=uMittel[int(lay)]; vec2 q=p.yx*.137+.3, qx=dx.yx*.137, qy=dy.yx*.137;
+  vec3 b=textureGrad(uTexC,vec3(q,lay),qx,qy).rgb/m.rgb, u=textureGrad(uTexN,vec3(q,lay),qx,qy).rgb, a=b, t=u; vec2 n=(u.yx*2.0-1.0)*.4;
+  if(nah>.01){ a=textureGrad(uTexC,vec3(p,lay),dx,dy).rgb/m.rgb; t=textureGrad(uTexN,vec3(p,lay),dx,dy).rgb; n+=(t.xy*2.0-1.0)*nah; }
+  vec3 c=mix(mix(vec3(1.0),b,.6),a*mix(vec3(1.0),b,.35),nah); float h=dot(c,vec3(.33));
+  float w=pow(g,1.6)*(.12+h*h); f+=basis*mix(vec3(1.0),c,kontrast)*w; ro+=mix(u.b,t.b,nah)*w; nn+=n*w; ges+=w;
 }`;
 function terrainMaterial() {
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0 });
@@ -220,29 +245,34 @@ function terrainMaterial() {
       .replace('#include <common>', '#include <common>\nvarying vec3 vTerrainN; varying vec4 vBoden; varying vec3 vWPos; float bRauh, bPfuetze; vec3 bN;' + TEX_GLSL + NOISE_GLSL + BODEN_GLSL)
       .replace('#include <color_fragment>', `
         vec3 tint=vColor.rgb, gN=normalize(vTerrainN); float dist=length(vWPos-cameraPosition);
-        float gross=tFbm(vWPos.xz*.045), mittel=tFbm(vWPos.xz*.31+7.0), nah=1.0-smoothstep(12.0,70.0,dist);
-        vec4 B=vBoden; B.x=smoothstep(.16,.62,B.x+(mittel-.5)*.75); B.y=smoothstep(.25,.75,B.y+(mittel-.5)*.5); B.z=smoothstep(.3,.62,B.z+(gross-.5)*.35); B.w=smoothstep(.35,.6,B.w+(mittel-.5)*.35);
+        float gross=tFbm(vWPos.xz*.045), mittel=tFbm(vWPos.xz*.31+7.0), nah=1.0-smoothstep(10.0,60.0,dist);
+        // Wiese in der Ferne: Horste, Kräuter und Gebüsch als weiche Flecken, damit Hänge nicht glatt wirken
+        float weit=smoothstep(25.0,120.0,dist), horst=tFbm(vWPos.xz*.11+3.0), busch=tNoise(vWPos.xz*.23+tNoise(vWPos.xz*.09)*3.0), hang=smoothstep(.95,.80,gN.y);
+        vec4 B=vBoden; B.z+=hang*smoothstep(.42,.75,horst*.6+busch*.4)*.55; float wegMitte=smoothstep(.5,.95,B.x); B.x=smoothstep(.22,.66,B.x+(mittel-.5)*.6); B.y=smoothstep(.25,.75,B.y+(mittel-.5)*.5); B.z=smoothstep(.3,.62,B.z+(gross-.5)*.35); B.w=smoothstep(.35,.6,B.w+(mittel-.5)*.35);
         float wF=B.z, wS=B.w, wR=(1.0-wF); wF*=1.0-wS; wR*=1.0-wS; float wSand=B.y*wR; wR-=wSand; float wErde=B.x*wR, wGras=wR-wErde;
-        vec2 q=vWPos.xz*.42, dx=dFdx(q), dy=dFdy(q); vec3 f=vec3(0.0); float ro=0.0, ges=0.0, hoch=0.0; vec2 nn=vec2(0.0);
-        bodenart(0.0,wGras,q,nah,dx,dy,f,ro,nn,ges,hoch); bodenart(1.0,wErde,q*.8,nah,dx*.8,dy*.8,f,ro,nn,ges,hoch);
-        bodenart(3.0,wSand,q*.7,nah,dx*.7,dy*.7,f,ro,nn,ges,hoch); bodenart(4.0,wS,q*.5,nah,dx*.5,dy*.5,f,ro,nn,ges,hoch);
+        vec2 q=vWPos.xz*.42, dx=dFdx(q), dy=dFdy(q); vec3 f=vec3(0.0); float ro=0.0, ges=0.0; vec2 nn=vec2(0.0);
+        vec3 wiese=tint*mix(vec3(1.03,1.0,.80),vec3(.82,1.0,.82),gross)*mix(.80,1.22,mittel)*(1.0-weit*.5*smoothstep(.46,.70,horst))*(1.0-weit*.5*smoothstep(.55,.85,busch))*(1.0-hang*.22);
+        bodenart(0.0,wGras,q*.9,nah,wiese,.62,dx*.9,dy*.9,f,ro,nn,ges);
+        bodenart(1.0,wErde,q*.8,nah,uMittel[1].rgb*mix(vec3(1.0),tint/max(dot(tint,vec3(.333)),.02)*.9,.25)*vec3(.94,.99,1.0),.75,dx*.8,dy*.8,f,ro,nn,ges);
+        bodenart(3.0,wSand,q*.7,nah,mix(uMittel[3].rgb,tint,.55),.8,dx*.7,dy*.7,f,ro,nn,ges); bodenart(4.0,wS,q*.5,nah,uMittel[4].rgb,.8,dx*.5,dy*.5,f,ro,nn,ges);
         bN=vec3(nn.x,0.0,nn.y);
         if(wF>.01){ vec4 a,b; vec3 na,nb; float fn=1.0-smoothstep(30.0,190.0,dist); dreiachs(vWPos*.17,gN,2.0,a,na); dreiachs(vWPos.yzx*.021+.4,gN.yzx,2.0,b,nb);
-          vec3 c=uMittel[2].rgb*mix(b.rgb,a.rgb*mix(vec3(1.0),b.rgb,.6),fn); float w=pow(wF,1.4)*(.2+a.g); f+=c*w; ro+=mix(b.a,a.a,fn)*uMittel[2].a*w; bN+=(na*fn*1.3+nb.zxy*1.1)*w; ges+=w; hoch+=a.g*w; }
-        f/=ges; bRauh=ro/ges; bN/=ges; hoch/=ges;
-        // Kartenfarbe einmischen: großräumige Farbunterschiede bleiben erhalten
-        float hell=dot(f,vec3(.33)); vec3 kf=tint*(hell/max(dot(tint,vec3(.33)),.02)); f=mix(f,mix(kf,f*tint*3.6,.35),.42);
-        f*=mix(.78,1.2,gross)*mix(.9,1.08,mittel);
-        // Pfützen: nur auf flachen Wegen und Plätzen, sammeln sich in Mulden; Rand ist nass und dunkel
-        float flach=smoothstep(.975,.996,gN.y), mulde=tFbm(vWPos.xz*.16+31.0)+(.55-min(hoch,1.1))*.12;
-        float nassW=smoothstep(.42,.56,mulde)*flach*max(wErde,.25*B.x); bPfuetze=smoothstep(.555,.60,mulde)*flach*smoothstep(.35,.7,wErde);
-        float ufer=(1.0-smoothstep(.15,.75,vWPos.y))*(1.0-wF); nassW=max(nassW,ufer);
-        f*=mix(1.0,.5,nassW); bRauh=mix(bRauh,.38,nassW*.8); f=mix(f,f*vec3(.55,.52,.46),bPfuetze); bRauh=mix(bRauh,.045,bPfuetze); bN*=1.0-bPfuetze;
+          vec3 c=mix(uMittel[2].rgb,tint,.5)*.80*mix(b.rgb,a.rgb*mix(vec3(1.0),b.rgb,.6),fn); float w=pow(wF,1.4)*(.2+a.g);
+          float moos=smoothstep(.55,.8,gN.y+(horst-.5)*.5)*smoothstep(150.0,90.0,vWPos.y)*.55; c=mix(c,vec3(.075,.088,.038)*(.6+.8*a.g),moos); // Grasbänder auf Absätzen
+          f+=c*w; ro+=mix(b.a,a.a,fn)*uMittel[2].a*w; bN+=(na*fn*1.3+nb.zxy*1.1)*w; ges+=w; }
+        f/=ges; bRauh=ro/ges; bN/=ges; f*=mix(.86,1.14,gross);
+        // Pfützen: wenige, nur in Mulden flacher Wege. Ruhiges Rauschen ohne Texturanteil gibt glatte Ränder; außen nasser Saum.
+        float flach=smoothstep(.985,.997,gN.y), mulde=tFbm(vWPos.xz*vec2(.17,.20)+31.0)-(1.0-wegMitte)*.22, kw=max(fwidth(mulde)*1.2,.006);
+        bPfuetze=smoothstep(.63,.63+kw,mulde)*flach*step(.001,wegMitte); float nassW=max(smoothstep(.50,.63,mulde)*flach*wErde,bPfuetze), tief=smoothstep(.63,.70,mulde);
+        float ufer=(1.0-smoothstep(.10,.65,vWPos.y+(mittel-.5)*.35))*(1.0-wF); nassW=max(nassW,ufer);
+        f*=mix(1.0,.48,nassW); bRauh=mix(bRauh,.30,nassW*.85); f=mix(f,f*vec3(.62,.58,.50)*mix(1.0,.45,tief),bPfuetze); bRauh=mix(bRauh,.05,bPfuetze); bN*=(1.0-bPfuetze)*(1.0-nassW*.55);
         diffuseColor.rgb=f;`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-        normal=normalize(mix(normal,(viewMatrix*vec4(0.0,1.0,0.0,0.0)).xyz,bPfuetze)+(viewMatrix*vec4(bN*.95,0.0)).xyz);`)
+        normal=normalize(mix(normal,(viewMatrix*vec4(0.0,1.0,0.0,0.0)).xyz,bPfuetze)+(viewMatrix*vec4(bN*.85,0.0)).xyz);`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = bRauh;');
-    mitSpiegelung(sh, 'vWPos');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
+      material.specularF90=mix(.35,1.0,smoothstep(.75,.35,bRauh)); material.specularColor=mix(material.specularColor,vec3(.075),bPfuetze); material.specularColorBlended=mix(material.specularColorBlended,vec3(.075),bPfuetze);`);
+    mitSpiegelung(sh, 'vWPos', 0.42, 'gN');
   };
   return mat;
 }

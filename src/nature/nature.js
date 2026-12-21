@@ -151,7 +151,7 @@ function tree({ THREE: T, toon, mesh, rng, far = false }, name, base, radius, fo
       branch(start,mid,thick,thick*.69,8);
       branch(mid,end,thick*.7,.015,6);
     }
-    const r = pine ? .71*(1-t)+.29 : birch ? .48+rng()*.22 : .91+rng()*.42;
+    const r = pine ? .71*(1-t)+.29 : birch ? .42+rng()*.3 : .70+rng()*.62;
     tips.push([end,r,pine?r*.52:birch?r*1.35:r*.78]);
     if(!pine){
       const other = point(a-.69,rng()*.84-.25);
@@ -168,17 +168,20 @@ function tree({ THREE: T, toon, mesh, rng, far = false }, name, base, radius, fo
     [krone,laubMaterial(T)],
   ]);
 }
-export function buildOakTree(ctx) { return tree(ctx,'Eiche',.55,.32,4.2,8.35,0x635043,0x597539); }
-export function buildPineTree(ctx) { return tree(ctx,'Kiefer',.42,.16,3.8,12.32,0x674a38,0x315640); }
+export function buildOakTree(ctx) { return tree(ctx,'Eiche',.55,.32,4.2,8.35,0x5a5146,0x597539); }
+export function buildPineTree(ctx) { return tree(ctx,'Kiefer',.42,.16,3.8,12.32,0x5e4c3e,0x315640); }
 export function buildBirchTree(ctx) { return tree(ctx,'Birke',.24,.17,4,8.85,0xdedacc,0x849949); }
 
 export function buildBush({ THREE:T, toon, mesh, rng, far=false }) {
-  const tips=[];
-  for(let i=0;i<11;i++) {
-    const a=i*spiral, r=.58*Math.sqrt(i/11);
-    tips.push([new T.Vector3(Math.cos(a)*r,.82-r*.7,Math.sin(a)*r),.45,.43]);
+  // Mehrere ungleich hohe Triebe statt einer Kugel; unten bis zum Boden belaubt, oben lockere Spitzen
+  const tips=[], lappen=4+Math.floor(rng()*3), schief=rng()*tau;
+  for(let i=0;i<lappen;i++) {
+    const a=schief+i*tau/lappen+rng()*.7, R=.25+rng()*.55, hoch=.55+rng()*.85, x=Math.cos(a)*R, z=Math.sin(a)*R*.8;
+    tips.push([new T.Vector3(x,hoch*.32,z),.40+rng()*.12,.34],[new T.Vector3(x*.8,hoch*.78,z*.8),.30+rng()*.12,.36]);
+    if(rng()<.6) tips.push([new T.Vector3(x*1.05+.1*rng(),hoch*1.08,z),.18+rng()*.08,.24]);
   }
-  return group(T,mesh,'Busch',[[laubGeometrie(T,rng,tips,new T.Vector3(0,.25,0),'Busch',far?3:9,far?1.2:.95,1.05),laubMaterial(T)]]);
+  tips.push([new T.Vector3(0,.42,0),.5,.45]);
+  return group(T,mesh,'Busch',[[laubGeometrie(T,rng,tips,new T.Vector3(0,.3,0),'Busch',far?3:7,far?1.3:1.0,1.0),laubMaterial(T)]]);
 }
 
 // Abgerundete Bruchflächen mit schrägen Sedimentschichten. Gleiche Punkte
@@ -201,7 +204,7 @@ function stones({THREE:T,toon,mesh,rng,far=false},large) {
     const color=g.attributes.color;
     for(let i=0;i<p.count;i++) {
       const lichen=Math.sin(6*p.getX(i)/r+phase)+Math.sin(7*p.getZ(i)/r);
-      if(p.getY(i)>r*sy*(.83+.24*lichen)) color.setXYZ(i,color.getX(i)*.56,color.getY(i)*.81,color.getZ(i)*.38);
+      if(p.getY(i)>r*sy*(.83+.24*lichen)) color.setXYZ(i,color.getX(i)*.72,color.getY(i)*.78,color.getZ(i)*.50);
     }
     return g.rotateY(angle).translate(x,0,z);
   }

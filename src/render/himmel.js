@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Sky } from 'three/examples/jsm/objects/Sky.js';
 
-export const SONNE = new THREE.Vector3(0.78, 0.44, -0.36).normalize();
+export const SONNE = new THREE.Vector3(0.74, 0.60, 0.26).normalize();
 const WOLKEN = `
   if(direction.y>0.0){
     vec2 q=direction.xz/(direction.y+.09); float zeit=time*.0016;
@@ -21,12 +21,14 @@ const WOLKEN = `
     texColor=mix(texColor,vec3(.98,.95,.92)*1.15,zi);
   }
   // Dunst am Horizont, darunter gedeckter Boden
-  float hor=exp(-abs(direction.y)*9.0); vec3 dunst=mix(vec3(.60,.67,.74),vec3(1.12,.88,.64),pow(max(dot(normalize(direction.xz),normalize(vSunDirection.xz))*.5+.5,0.0),3.0))*.88;
+  float hor=exp(-abs(direction.y)*9.0); vec3 dunst=mix(vec3(.66,.70,.735),vec3(1.06,.91,.73),pow(max(dot(normalize(direction.xz),normalize(vSunDirection.xz))*.5+.5,0.0),3.0))*.88;
   texColor=mix(texColor,dunst,hor*.72); if(direction.y<0.0) texColor=mix(texColor,vec3(.13,.13,.105),smoothstep(0.0,-.12,direction.y));
+  // uNeutral: für die Umgebungskarte entfärbt, sonst werden Schatten und Metall zu blau
+  texColor=mix(texColor,vec3(dot(texColor,vec3(.2126,.7152,.0722)))*vec3(1.045,1.0,.93),uNeutral);
 `;
 export function createHimmel() {
   const s = new Sky(); s.scale.setScalar(3200); const m = s.material, u = m.uniforms;
-  m.fragmentShader = m.fragmentShader.replace('// Clouds', WOLKEN + '\n// Clouds');
+  u.uNeutral = { value: 0.16 }; m.fragmentShader = 'uniform float uNeutral;\n' + m.fragmentShader.replace('// Clouds', WOLKEN + '\n// Clouds');
   u.turbidity.value = 5; u.rayleigh.value = 1.25; u.mieCoefficient.value = 0.004; u.mieDirectionalG.value = 0.8; u.cloudCoverage.value = 0;
   u.sunPosition.value.copy(SONNE).multiplyScalar(1000);
   return s;
