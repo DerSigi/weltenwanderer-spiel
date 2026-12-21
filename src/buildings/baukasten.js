@@ -66,7 +66,7 @@ export function sammler(ctx) {
         if (art === 'kollision') { in_(art, c0).push([P0]); continue; }
         const f = BLASS.get(f0) ?? f0, N0 = g.attributes.normal.array, L = lage(geo, geo.attributes.position.array), rund = RUND.test(geo.type), faser = art === 'holz', zf = z();
         let mx = 0, my = 0, mz = 0; for (let i = 0; i < P0.length; i += 3) { mx += P0[i]; my += P0[i + 1]; mz += P0[i + 2]; } mx /= c0; my /= c0; mz /= c0;
-        const uv = new Float32Array(c0 * 2), zus = new Uint8Array(c0 * 4), unten = art === 'dach' && geo.type === 'BoxGeometry' && L.breit ? [] : null, o1 = faser ? zf * 17 : 0, o2 = faser ? zf * 41 : 0, F = L.f;
+        const uv = new Float32Array(c0 * 2), zus = new Uint8Array(c0 * 4), unten = art === 'dach' && geo.type === 'BoxGeometry' && L.breit ? [] : null, o1 = faser ? zf * 9 - 4 : 0, o2 = faser ? (zf * 41) % 13 - 6 : 0, F = L.f;
         for (let i = 0; i < P0.length; i += 9) {
           let nx = (P0[i + 4] - P0[i + 1]) * (P0[i + 8] - P0[i + 2]) - (P0[i + 5] - P0[i + 2]) * (P0[i + 7] - P0[i + 1]), ny = (P0[i + 5] - P0[i + 2]) * (P0[i + 6] - P0[i]) - (P0[i + 3] - P0[i]) * (P0[i + 8] - P0[i + 2]), nz = (P0[i + 3] - P0[i]) * (P0[i + 7] - P0[i + 1]) - (P0[i + 4] - P0[i + 1]) * (P0[i + 6] - P0[i]); const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
           let fx = 0, fy = 1, fz = 0, hirn = false; if (faser) { fx = F[0]; fy = F[1]; fz = F[2]; }
@@ -97,10 +97,10 @@ export function sammler(ctx) {
         const pos = new Float32Array(n * 3), geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); let o = 0;
         for (const [p] of l) { pos.set(p, o); o += p.length; }
         if (art === 'kollision') { const k = mesh(geo, ctx.toon(0x808080, { surf: false })); k.visible = false; k.userData.kollision = true; gruppe.add(k); continue; }
-        const nor = new Int8Array(n * 4), col = new Uint8Array(n * 4), zus = new Uint8Array(n * 4), uv = new Float32Array(n * 2); o = 0;
+        const nor = new Int8Array(n * 4), col = new Uint8Array(n * 4), zus = new Uint8Array(n * 4), uv = new Int16Array(n * 2); o = 0;
         for (const [p, N0, u, zu, f, zf] of l) {
           const c0 = p.length / 3, ton = 0.9 + 0.2 * zf; if (!_farben.has(f)) _farben.set(f, natuerlich(f)); const F = _farben.get(f), r = Math.min(255, F.r * ton * 255), g = Math.min(255, F.g * ton * 255), b = Math.min(255, F.b * ton * 255);
-          uv.set(u, o * 2); zus.set(zu, o * 4);
+          for (let i = 0; i < u.length; i++) uv[o * 2 + i] = Math.max(-32767, Math.min(32767, Math.round(u[i] * 1000))); zus.set(zu, o * 4); // Millimeter
           for (let i = 0; i < c0; i++) { const a = (o + i) * 4; for (let k = 0; k < 3; k++) nor[a + k] = Math.round(N0[i * 3 + k] * 127); col[a] = r; col[a + 1] = g; col[a + 2] = b; col[a + 3] = 255; }
           o += c0;
         }

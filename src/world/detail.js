@@ -51,7 +51,7 @@ const ZUFALL = 'fract(sin(dot(floor((modelMatrix*vec4(0.0,0.0,0.0,1.0)).xz*3.0),
 
 /** surf = Ebene, kachel = Wiederholungen je Meter, staerke = Normalenstärke, farbe = Anteil der Texturfarbe,
  *  kanten = blank geriebene Kanten (Metall), spiegel = Spiegelungen im Bildraum,
- *  wetter = Verwitterung (nur für Geometrie aus src/buildings/baukasten.js: braucht die Attribute uv in Metern und „zusatz“; kachel dort auch [quer, längs]). */
+ *  wetter = Verwitterung (nur für Geometrie aus src/buildings/baukasten.js: braucht die Attribute uv in Millimetern und „zusatz“; kachel dort auch [quer, längs]). */
 export function finishSurface(mat, { surf = 'polymer', kachel = 1, staerke = 1, farbe = 1, kanten = 0, spiegel = false, wetter = null } = {}) {
   const [KU, KV] = Array.isArray(kachel) ? kachel : [kachel, kachel];
   const lay = ebene(surf).toFixed(1), f = (v) => (+v).toFixed(4);
@@ -61,7 +61,7 @@ export function finishSurface(mat, { surf = 'polymer', kachel = 1, staerke = 1, 
     Object.assign(sh.uniforms, texUniforms);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 localP; varying vec3 localN; varying mat3 vL2V; varying vec3 vWelt;' + (wetter ? 'attribute vec4 zusatz; varying vec3 vOrt; varying vec4 vZus; varying vec2 vM; varying float vZf;' : ''))
       .replace('#include <project_vertex>', `#include <project_vertex>
-        ${wetter ? `vOrt=position; vZus=zusatz; vM=uv; vZf=${ZUFALL};` : ''}
+        ${wetter ? `vOrt=position; vZus=zusatz; vM=uv*.001; vZf=${ZUFALL};` : ''}
         localP=position+${ZUFALL}*7.0; localN=normal;
         #ifdef USE_INSTANCING
           vL2V=mat3(modelViewMatrix)*mat3(instanceMatrix); vWelt=(modelMatrix*instanceMatrix*vec4(transformed,1.0)).xyz;
@@ -78,8 +78,9 @@ export function finishSurface(mat, { surf = 'polymer', kachel = 1, staerke = 1, 
           ${WETTER[wetter]} diffuseColor.rgb*=mix(.62,1.0,smoothstep(-.02,.28,vOrt.y+wi)); }` : ''}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\nroughnessFactor=clamp(roughnessFactor*obF.a,.05,1.0);${kanten ? 'roughnessFactor=mix(roughnessFactor,.34,kante);' : ''}${wetter === 'rost' ? 'roughnessFactor=mix(roughnessFactor,.88,wRost);' : wetter === 'glas' ? 'roughnessFactor=mix(roughnessFactor+wStaub*.22,.95,wLoch);' : ''}`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\n${kanten ? 'metalnessFactor=max(metalnessFactor,kante);' : ''}${wetter === 'rost' ? 'metalnessFactor*=1.0-wRost;' : ''}`)
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${wetter ? `{ vec3 P0=dFdx(-vViewPosition),P1=dFdy(-vViewPosition); vec2 S0=dFdx(vM),S1=dFdy(vM); vec3 A=cross(P1,normal),B=cross(normal,P0), Tt=A*S0.x+B*S1.x, Bt=A*S0.y+B*S1.y; float dd=max(dot(Tt,Tt),dot(Bt,Bt)); if(dd>0.0){ dd=inversesqrt(dd); normal=normalize(normal+(Tt*obN.x+Bt*obN.y)*dd*${f(staerke)}); } }` : `normal=normalize(normal+normalize(vL2V[0])*obN.x*${f(staerke)}+normalize(vL2V[1])*obN.y*${f(staerke)}+normalize(vL2V[2])*obN.z*${f(staerke)});`}${['putz', 'beton', 'holz'].includes(wetter) ? `
-        { vec3 X=dFdx(vViewPosition),Y=dFdy(vViewPosition),a=cross(Y,normal),b=cross(normal,X); float d=dot(X,a); vec2 h=clamp(vec2(dFdx(wHub),dFdy(wHub)),-.02,.02); normal=normalize(abs(d)*normal+sign(d)*(h.x*a+h.y*b)*exp(-length(vViewPosition)*.05)); }` : ''}`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${wetter ? `{ vec3 P0=dFdx(-vViewPosition),P1=dFdy(-vViewPosition); vec2 S0=dFdx(vM),S1=dFdy(vM); vec3 A=cross(P1,normal),B=cross(normal,P0), Tt=A*S0.x+B*S1.x, Bt=A*S0.y+B*S1.y; float dd=max(dot(Tt,Tt),dot(Bt,Bt)); if(dd>1e-20){ dd=inversesqrt(dd); normal=normalize(normal+(Tt*obN.x+Bt*obN.y)*dd*${f(staerke)}); } }` : `normal=normalize(normal+normalize(vL2V[0])*obN.x*${f(staerke)}+normalize(vL2V[1])*obN.y*${f(staerke)}+normalize(vL2V[2])*obN.z*${f(staerke)});`}${['putz', 'beton', 'holz'].includes(wetter) ? `
+        { vec3 X=dFdx(vViewPosition),Y=dFdy(vViewPosition),a=cross(Y,normal),b=cross(normal,X); float d=dot(X,a); vec2 h=clamp(vec2(dFdx(wHub),dFdy(wHub)),-.02,.02); if(abs(d)>1e-12) normal=normalize(abs(d)*normal+sign(d)*(h.x*a+h.y*b)*exp(-length(vViewPosition)*.05)); }` : ''}`)
+      .replace('#include <opaque_fragment>', wetter ? 'if(!(outgoingLight.r+outgoingLight.g+outgoingLight.b<400.0)) outgoingLight=diffuseColor.rgb*.3;\n#include <opaque_fragment>' : '#include <opaque_fragment>') // einzelne ungültige Bildpunkte würden im Bloom das ganze Bild verderben
       .replace('#include <aomap_fragment>', wetter ? `#include <aomap_fragment>
         { float wo=mix(1.0,.30,vZus.x); ${wetter === 'glas' ? 'wo*=1.0-wLoch*.8;' : ''} reflectedLight.indirectDiffuse*=wo; reflectedLight.indirectSpecular*=wo; }` : '#include <aomap_fragment>');
     if (spiegel) mitSpiegelung(sh, 'vWelt');
