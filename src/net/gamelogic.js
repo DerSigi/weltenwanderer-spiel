@@ -144,7 +144,8 @@ export class GameServer {
         this.broadcast(this.lobbyInfo()); break;
       }
       case 'returnLobby':
-        if (p.id===this.host && (this.phase==='end' || (this.phase==='match' &&
+        // Jeder Mensch darf zurück, sobald die Runde vorbei ist oder kein Mensch mehr lebt (sonst nur Lobby-Bildschirm im Client)
+        if (!p.bot && (this.phase==='end' || (this.phase==='match' &&
             ![...this.players.values()].some(o=>!o.bot && o.alive && o.inMatch)))) this.backToLobby();
         break;
       case 'start': if (p.id === this.host && this.phase === 'lobby') this.startMatch(); break;
