@@ -1,5 +1,5 @@
 // Bausatz für Figuren und Kostüme: Geometrie-Helfer, gemeinsames Figurenmaterial und der „Bau“, der alles zu
-// EINER gehäuteten Geometrie zusammenführt (weiche Gelenke, ein Material, zwei Zeichenaufrufe je Figur).
+// EINER gehäuteten Geometrie zusammenführt (weiche Gelenke, ein Material, ein Zeichenaufruf je Figur).
 // Farbe und Oberfläche stecken je Eckpunkt im Attribut aFarbe (rgb = Farbe sRGB, a = Nummer der Oberfläche).
 import * as THREE from 'three';
 import { TEX_GLSL } from '../world/detail.js';
@@ -24,7 +24,9 @@ export const KNOCHEN = Object.keys(GELENKE), NR = Object.fromEntries(KNOCHEN.map
 /** Lage jedes Gelenks in der Bindehaltung (Arme hängen gerade, alles unverdreht). */
 export const LAGE = {};
 for (const n of KNOCHEN) { const [e, x, y, z] = GELENKE[n], p = e ? LAGE[e] : [0, 0, 0]; LAGE[n] = [p[0] + x, p[1] + y, p[2] + z]; }
-const EGO = new Set(['head', 'armL', 'armR', 'foreArmL', 'foreArmR', 'palmL', 'palmR']);
+const GRUPPEN = ['rumpf', 'arme', 'kopf']; // Reihenfolge der Dreiecke: so lassen sich Kopf und Arme für die Ich-Ansicht abtrennen
+const gruppeVon = (teil) => (teil === 'head' ? 'kopf' : /^(arm|foreArm|palm)/.test(teil) ? 'arme' : 'rumpf');
+const HALS_Y = LAGE.torso[1] + 0.435; // was am Oberkörper darüber liegt (Kragen, Tuch, Riemen), gehört zum Kopf
 
 // ---------- Oberflächen: [Textur-Ebene, Rauheit, Metall, Kacheln/m, Normalenstärke, Farbanteil, Leuchten, Art] ----------
 // Art: 0 normal, 1 Fell/Wolle (weicher Rand), 2 Tarnmuster, 3 Gewebe (leichter Rand)
@@ -69,7 +71,7 @@ float rz(vec3 x){ vec3 i=floor(x),f=fract(x); f=f*f*(3.0-2.0*f); return mix(mix(
       dreiachs(localP*oA.w,nL,oA.x,obF,obN);
       vec3 gf=vFarbe; if(abs(oB.w-2.0)<.1){ // eigenes Fleckenmuster, drei Töne aus der Grundfarbe
         vec3 q=localP*vec3(1.0,1.45,1.0)*15.0; float a=rz(q)*.62+rz(q*2.3+7.0)*.38, b=rz(q*.8+31.0)*.6+rz(q*2.7+3.0)*.4, c=rz(q*1.3+57.0)*.55+rz(q*3.4+11.0)*.45;
-        float g=dot(gf,vec3(.3,.6,.1)); gf=mix(gf,mix(gf,vec3(g),.45)*1.55+.012,smoothstep(.53,.56,a)); gf=mix(gf,vFarbe*vec3(.42,.44,.42),smoothstep(.54,.565,b)); gf=mix(gf,vec3(g)*vec3(.27,.24,.2),smoothstep(.64,.66,c)); }
+        float g=dot(gf,vec3(.3,.6,.1)); gf=mix(gf,mix(gf,vec3(g),.5)*1.4+.01,smoothstep(.53,.56,a)); gf=mix(gf,vFarbe*vec3(.42,.44,.42),smoothstep(.54,.565,b)); gf=mix(gf,vec3(g)*vec3(.27,.24,.2),smoothstep(.64,.66,c)); }
       diffuseColor.rgb=gf*mix(vec3(1.0),obF.rgb,oB.y);
       float staub=oB.z>0.0?0.0:smoothstep(.62,.02,localP.y+rz(localP*9.0)*.2)*.34*(1.0-oA.z*.6); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.2,.165,.12)*obF.g,staub);`)
     .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(oA.y*mix(1.0,obF.a,.8)+staub*.4,.04,1.0);')
@@ -149,6 +151,7 @@ export function box(w, h, d, x, y, z, rx, ry, rz) {
 const pot = (c, e) => Math.sign(c) * Math.pow(Math.abs(c), e);
 /** Gepolsterter Körper (Superquadrik): Außenmaße w×h×d, e = Kantigkeit (0.2 kantig … 1 rund), knitter = Unebenheit in Metern. */
 export function kissen(w, h, d, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, { e = 0.35, knitter = 0, nu = 16, nv = 8, saat = 1 } = {}) {
+  nu = Math.max(8, Math.round(nu * 0.335) * 2); nv = Math.max(3, Math.round(nv * 0.75));
   const g = flaeche(nu, nv, (u, v) => {
     const a = u * Math.PI * 2 + Math.PI / nu, b = (v - 0.5) * Math.PI, cb = pot(Math.cos(b), e), k = knitter ? knitter * rausch(Math.cos(a) * 2.2 + saat * 7, v * 5, Math.sin(a) * 2.2) : 0;
     return [(w / 2 + k) * cb * pot(Math.cos(a), e), (h / 2) * pot(Math.sin(b), e), (d / 2 + k) * cb * pot(Math.sin(a), e), 1 + k * 40];
@@ -228,13 +231,13 @@ export function ton(hex, f) { const k = (s) => Math.min(255, Math.round(((hex >>
 const _c = new THREE.Color(), _h = {};
 /** Grelle Farben auf fotografisch glaubwürdige Werte dämpfen (wie materials.js), Ergebnis sRGB 0…1. */
 function natur(hex) {
-  _c.setHex(hex).getHSL(_h, THREE.SRGBColorSpace); _c.setHSL(_h.h, _h.s > 0.3 ? 0.3 + (_h.s - 0.3) * 0.5 : _h.s, Math.min(0.03 + _h.l * 0.86, 0.8), THREE.SRGBColorSpace);
+  _c.setHex(hex).getHSL(_h, THREE.SRGBColorSpace); _c.setHSL(_h.h, _h.s > 0.3 ? 0.3 + (_h.s - 0.3) * 0.5 : _h.s, Math.min(0.03 + _h.l * 0.86, 0.74), THREE.SRGBColorSpace);
   _c.convertLinearToSRGB(); return [_c.r, _c.g, _c.b];
 }
 
 // ---------- Bau: sammelt Teile, führt sie zu einer gehäuteten Geometrie zusammen ----------
 export class Bau {
-  constructor() { this.pos = []; this.nor = []; this.hell = []; this.ob = []; this.farbe = []; this.si = []; this.sw = []; this.idx = { rumpf: [], ego: [] }; this.farben = []; this.fest = []; }
+  constructor() { this.pos = []; this.nor = []; this.hell = []; this.ob = []; this.farbe = []; this.si = []; this.sw = []; this.idx = { rumpf: [], arme: [], kopf: [] }; this.farben = []; this.fest = []; }
   /** teil = Gelenkname, farbe = Hex oder Name eines Farbplatzes ('jacke', 'hose', …), ob = Oberfläche (siehe OB). */
   add(teil, farbe, ob, ...geos) {
     const [ox, oy, oz] = LAGE[teil], nr = OB_NR[ob]; if (nr === undefined) throw new Error('Oberfläche ' + ob);
@@ -247,8 +250,8 @@ export class Bau {
         if (gew) { const l = gew(x, y, z); let q = 0, s = 0; for (let j = 0; j < l.length && q < 4; j += 2) if (l[j + 1] > 0.001) { k[q] = NR[l[j]]; w[q++] = l[j + 1]; s += l[j + 1]; } for (let j = 0; j < 4; j++) w[j] /= s; } else { k[0] = NR[teil]; w[0] = 1; }
         this.si.push(...k); this.sw.push(...w);
       }
-      const ziel = this.idx[g.userData.ego ?? EGO.has(teil) ? 'ego' : 'rumpf'];
-      if (g.index) for (const i of g.index.array) ziel.push(i + o); else for (let i = 0; i < P.count; i++) ziel.push(i + o);
+      const grp = g.userData.gruppe || gruppeVon(teil), ix = g.index ? g.index.array : null, m = ix ? ix.length : P.count, Y = (i) => this.pos[i * 3 + 1];
+      for (let i = 0; i < m; i += 3) { const [a, b, c] = ix ? [ix[i] + o, ix[i + 1] + o, ix[i + 2] + o] : [i + o, i + o + 1, i + o + 2]; this.idx[grp === 'rumpf' && Math.max(Y(a), Y(b), Y(c)) > HALS_Y ? 'kopf' : grp].push(a, b, c); }
     }
     return this;
   }
@@ -259,9 +262,10 @@ export class Bau {
     for (let i = 0; i < n; i++) { let r = 255; for (let j = 1; j < 4; j++) r -= sw[i * 4 + j] = Math.round(this.sw[i * 4 + j] * 255); sw[i * 4] = r; }
     const roh = { n, farben: this.farben, farbe: Uint8Array.from(this.farbe), hell: Float32Array.from(this.hell), ob: Uint8Array.from(this.ob), fest: this.fest,
       attr: { position: B(Float32Array, this.pos, 3), normal: B(Float32Array, this.nor, 3), skinIndex: B(Uint8Array, this.si, 4), skinWeight: new THREE.BufferAttribute(sw, 4, true) }, stufen: [] };
-    const ix = (a) => new THREE.BufferAttribute(Uint32Array.from(a), 1);
-    roh.stufen.push({ rumpf: ix(this.idx.rumpf), ego: ix(this.idx.ego) });
-    for (const zelle of [0.017, 0.036]) roh.stufen.push({ rumpf: ix(this.vergroebern(this.idx.rumpf, zelle)), ego: ix(this.vergroebern(this.idx.ego, zelle * 0.8)) });
+    for (const z of [0, 0.023, 0.05]) {
+      const l = GRUPPEN.map((n) => (z ? this.vergroebern(this.idx[n], n === 'rumpf' ? z : z * 0.8) : this.idx[n])), alle = l.flat();
+      roh.stufen.push({ index: new THREE.BufferAttribute(n < 65536 ? Uint16Array.from(alle) : Uint32Array.from(alle), 1), rumpf: l[0].length, arme: l[0].length + l[1].length, alle: alle.length });
+    }
     this.pos = this.nor = null; return roh;
   }
   // Fernstufe: Eckpunkte je Rasterzelle, Farbe und Normalenrichtung auf einen vorhandenen Punkt zusammenlegen
@@ -279,28 +283,33 @@ export function faerbe(roh, plaetze) {
   for (let i = 0; i < roh.n; i++) { const c = tab[roh.farbe[i]], h = roh.hell[i]; for (let k = 0; k < 3; k++) a[i * 4 + k] = klemm(c[k] * h) * 255; a[i * 4 + 3] = roh.ob[i]; }
   return new THREE.BufferAttribute(a, 4, true);
 }
-const _o = new THREE.Vector3();
-class FigurStufen extends THREE.LOD { // Fernstufen richten sich nach der scheinbaren Größe (Zielfernrohr zählt mit)
+const _o = new THREE.Vector3(), FERN = [0, 16, 48];
+/** Fernstufen richten sich nach der scheinbaren Größe (Zielfernrohr zählt mit). Kopf-Gelenk unsichtbar → Figur ohne Kopf. */
+class FigurStufen extends THREE.LOD {
   update(cam) {
     const d = _o.setFromMatrixPosition(this.matrixWorld).distanceTo(_p.setFromMatrixPosition(cam.matrixWorld)) * (cam.isPerspectiveCamera ? Math.tan(cam.fov * 0.00872665) / 0.7 : 1); let k = 0;
-    while (k < this.levels.length - 1 && d >= this.levels[k + 1].distance) k++;
-    if (this._k !== k) { this._k = k; this.levels.forEach((l, i) => { l.object.visible = i === k; }); }
+    while (k < 2 && d >= FERN[k + 1]) k++;
+    if (this.k !== k) { this.k = k; this.levels.forEach((l, i) => { l.object.visible = i === k; }); }
+    const s = this.roh.stufen[k]; this.levels[k].object.geometry.setDrawRange(0, this.kopf.visible ? s.alle : s.arme);
+  }
+  /** Ich-Ansicht: der ganze Körper wirft Schatten, zu sehen ist nur der Rumpf ohne Hals, Arme und Kopf. */
+  ego(an) {
+    if (an && !this.sicht) { const v = this.levels[0].object, m = this.sicht = new THREE.SkinnedMesh(teilGeometrie(this.roh, 0, v.geometry.attributes.aFarbe), figurMat); m.geometry.setDrawRange(0, this.roh.stufen[0].rumpf); m.name = 'sicht'; m.receiveShadow = true; m.raycast = () => {}; m.boundingSphere = KUGEL.clone(); m.bind(v.skeleton, v.bindMatrix); this.add(m); }
+    if (this.sicht) this.sicht.visible = an;
+    for (const l of this.levels) l.object.material = an ? nurSchatten : figurMat;
   }
 }
+const KUGEL = new THREE.Sphere(new THREE.Vector3(0, 0.95, 0), 1.75);
+function teilGeometrie(roh, k, farbe) { const g = new THREE.BufferGeometry(); for (const a in roh.attr) g.setAttribute(a, roh.attr[a]); g.setAttribute('aFarbe', farbe); g.setIndex(roh.stufen[k].index); g.boundingSphere = KUGEL; return g; }
 /** Hängt die gehäuteten Meshes unter root. teile = Gelenkgruppen nach Namen. */
 export function haeute(root, teile, roh, farbe, mesh) {
-  const knochen = KNOCHEN.map((n) => teile[n]), inv = KNOCHEN.map((n) => new THREE.Matrix4().makeTranslation(-LAGE[n][0], -LAGE[n][1], -LAGE[n][2])), sk = new THREE.Skeleton(knochen, inv), eins = new THREE.Matrix4();
-  const lod = new FigurStufen(); lod.name = 'koerper'; const kugel = new THREE.Sphere(new THREE.Vector3(0, 0.95, 0), 1.75);
+  const sk = new THREE.Skeleton(KNOCHEN.map((n) => teile[n]), KNOCHEN.map((n) => new THREE.Matrix4().makeTranslation(-LAGE[n][0], -LAGE[n][1], -LAGE[n][2]))), eins = new THREE.Matrix4();
+  const lod = new FigurStufen(); lod.name = 'koerper'; lod.roh = roh; lod.kopf = teile.head; lod.k = 0;
   roh.stufen.forEach((s, k) => {
-    const g = new THREE.Group();
-    for (const n of ['rumpf', 'ego']) {
-      if (!s[n].count) continue; const geo = new THREE.BufferGeometry(); for (const a in roh.attr) geo.setAttribute(a, roh.attr[a]); geo.setAttribute('aFarbe', farbe); geo.setIndex(s[n]); geo.boundingSphere = kugel;
-      const m = new THREE.SkinnedMesh(geo, figurMat); m.name = n; m.castShadow = m.receiveShadow = true; m.boundingSphere = kugel.clone(); m.raycast = () => {}; m.bind(sk, eins); g.add(m);
-    }
-    lod.addLevel(g, [0, 16, 48][k]);
+    const m = new THREE.SkinnedMesh(teilGeometrie(roh, k, farbe), figurMat); m.name = 'figur'; m.castShadow = m.receiveShadow = true; m.boundingSphere = KUGEL.clone(); m.raycast = () => {}; m.bind(sk, eins); lod.addLevel(m, FERN[k]); m.visible = k === 0;
   });
-  lod.levels.forEach((l, i) => { l.object.visible = i === 0; }); lod._k = 0; root.add(lod);
-  for (const [teil, geo, opt] of roh.fest) { const m = mesh(geo, glasMat(opt)); m.name = 'glas'; m.castShadow = false; m.receiveShadow = false; m.userData.ohneSchatten = true; teile[teil].add(m); }
+  root.add(lod);
+  for (const [teil, geo, opt] of roh.fest) { const m = mesh(geo, glasMat(opt)); m.name = 'glas'; m.castShadow = false; m.receiveShadow = false; teile[teil].add(m); }
   return lod;
 }
 const glasCache = new Map();

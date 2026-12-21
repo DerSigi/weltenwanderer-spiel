@@ -9,7 +9,7 @@ import { buildPlayer } from './player.js';
 const TAU = Math.PI * 2;
 // Maße wie in player.js
 const HUEFT_X = 0.09, HUEFT_Y = -0.05, OBERSCHENKEL = 0.42, SCHIENBEIN = 0.40, KNOECHEL = 0.08;
-const NAMEN = ['hips', 'torso', 'head', 'armL', 'armR', 'foreArmL', 'foreArmR', 'legL', 'legR', 'shinL', 'shinR', 'footL', 'footR', 'handR'];
+const NAMEN = ['hips', 'torso', 'head', 'armL', 'armR', 'foreArmL', 'foreArmR', 'legL', 'legR', 'shinL', 'shinR', 'footL', 'footR', 'palmL', 'palmR', 'handR'];
 
 // ---------------------------------------------------------------
 // Hilfsfunktionen
