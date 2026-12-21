@@ -8,6 +8,8 @@ test('shield and overflow, break once, fall and storm bypass',()=>{
   assert.equal(damage(p,10).hp,0)
   assert.equal(damage(p,5,'fall').hp,5)
   assert.equal(damage(p,5,'storm').hp,5)
+  assert.equal(damage(p,1,'bleed').hp,1)
+  p.hp+=1
   assert.deepEqual(damage(p,60),{hp:20,shield:40,broken:true,lethal:false})
   assert.equal(damage(p,NaN),null)
   assert.equal(damage(p,-2),null)

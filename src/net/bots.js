@@ -4,6 +4,7 @@ import { Vector3 } from 'three';
 import { heightAt, LOBBY } from '../world/terrain.js';
 import { WEAPONS, fullReloadTime } from '../game/weapons.js';
 import { startRevive, stopHelping, REVIVE_RANGE } from './revive.js';
+import { cast } from '../game/field/tactics.mjs';
 
 const names = ['Fink','Nebel','Rabe','Luchs','Kiesel','Frost','Esche','Komet',
   'Dachs','Lotse','Funke','Uhu','Farn','Birke','Milan','Stein'];
@@ -36,7 +37,7 @@ export function spawnBots(game,colors) {
     const w=weapons[i%weapons.length];
     const state={p:[x,game.bus.y,z],po:'bus',w:null,y:0,pi:0,inv:[],am:{}};
     const bot={id,bot:true,name:botName(i),color:colors[i%colors.length],skin:SKIN_IDS[(id*7+i)%SKIN_IDS.length],glider:GLIDER_IDS[(id*3+i)%GLIDER_IDS.length],
-      team:maxTeam+1+Math.floor(i/game.teamSize),hp:100,alive:true,inMatch:true,kills:0,
+      team:maxTeam+1+Math.floor(i/game.teamSize),hp:100,shield:0,alive:true,inMatch:true,kills:0,
       bleed:{},state,conn:{send(){}},ai:{dest,k,w,nextShot:0,turn:i%2?1:-1,mag:WEAPONS[w].mag}};
     game.players.set(id,bot);
     game.broadcast({t:'join',id,name:bot.name,bot:true,color:bot.color,skin:bot.skin,glider:bot.glider,team:bot.team,alive:true,state});
@@ -131,7 +132,13 @@ function hunt(game,bot,now,dt,zone) {
   const side=Math.sin(now*.0016+bot.id)>0?1:-1;
   const heading=s.y+(advance?0:side*1.67);
   s.po=walk(s.p,heading,Math.min(.31,dt*(advance?4.5:2.1)),game.collision,ai)?(advance?'run':'walk'):'idle';
-  if (!target || flee || distance>72 || now<ai.nextShot) return;
+  if (!target || flee || distance>72) return;
+  // Fähigkeiten (src/game/field/tactics.mjs, gemeinsame Abklingzeit 12 s):
+  // Barriere bei schwachem Schild im Gefecht, sonst Fokus (+35 % Schaden für 3,5 s).
+  bot.weapon=ai.w; bot.ammo=ai.mag;
+  if (bot.shield<25 && cast(bot,'barrier',now)) { game.broadcast({t:'hp',id:bot.id,hp:bot.hp,sh:bot.shield,by:0,dmg:0,heal:true}); game.skillsUsed=(game.skillsUsed||0)+1; }
+  else if (distance<45 && cast(bot,'focus',now)) game.skillsUsed=(game.skillsUsed||0)+1;
+  if (now<ai.nextShot) return;
   const w=WEAPONS[ai.w];
   const hit=Math.random()<Math.max(.1,.55-distance*.006);
   const end=target.aim.clone();
@@ -140,7 +147,7 @@ function hunt(game,bot,now,dt,zone) {
   ai.nextShot=now+640+Math.random()*730;
   if (--ai.mag===0) { ai.nextShot+=fullReloadTime(w)*1000; ai.mag=w.mag; }
   s.inv[0].m=ai.mag;
-  if(hit) game.damage(target.other,w.dmg,bot,ai.w,false);
+  if(hit) game.damage(target.other,Math.round(w.dmg*(now<(bot.focusUntil||0)?1.35:1)),bot,ai.w,false);
 }
 
 function downedMate(game,bot) {

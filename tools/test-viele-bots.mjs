@@ -41,5 +41,7 @@ console.log(`${count} Bots · ${ticks} Ticks (${(secs / 60).toFixed(1)} min Spie
 console.log(`Tick: Mittel ${avg.toFixed(2)} ms · 95 % ${times[Math.floor(times.length * .95)].toFixed(2)} ms · max ${times.at(-1).toFixed(2)} ms`);
 console.log(`An einen Client: ${(bytes / secs / 1024).toFixed(1)} KB/s · ${(msgs / secs).toFixed(1)} Nachrichten/s`);
 assert.equal(game.phase, 'end', 'Match endet mit einem Sieger');
+console.log(`Bot-Fähigkeiten (Barriere/Fokus): ${game.skillsUsed || 0}`);
+assert(game.skillsUsed > 0, 'Bots setzen Barriere oder Fokus ein');
 assert(times[Math.floor(times.length * .95)] < 50, 'Tick bleibt unter 50 ms');
 console.log('OK · viele Bots bis zum Sieg');

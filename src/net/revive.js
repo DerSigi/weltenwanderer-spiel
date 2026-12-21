@@ -25,7 +25,7 @@ const downMsg = (v) => ({ t: 'down', id: v.id, by: v.down.by, w: v.down.w, until
 export function tryKnock(game, v, by, w) {
   if (game.phase !== 'match' || !v.inMatch || v.down || !hasAbleMate(game, v)) return false;
   stopHelping(game, v);
-  v.hp = 0; v.using = null;
+  v.hp = 0; v.shield = 0; v.using = null;
   v.down = { until: game.now() + DOWN_TIME, by: by && by !== v ? by.id : 0, w: w || null, helper: 0, start: 0 };
   if (v.bot && v.state) { v.state.po = 'down'; v.state.w = null; }
   game.broadcast(downMsg(v));
@@ -98,10 +98,10 @@ export function startRevive(game, helper, targetId) {
 
 function revive(game, p, h) {
   p.down = null; h.helping = 0;
-  p.hp = REVIVE_HP; p.bleed = { light: false, heavy: false };
+  p.hp = REVIVE_HP; p.shield = 0; p.bleed = { light: false, heavy: false };
   if (p.bot && p.state) { p.state.po = 'idle'; p.state.w = p.ai?.w || null; }
   game.broadcast({ t: 'revived', id: p.id, by: h.id, hp: p.hp });
-  game.broadcast({ t: 'hp', id: p.id, hp: p.hp, by: 0, dmg: 0, heal: true });
+  game.broadcast({ t: 'hp', id: p.id, hp: p.hp, sh: 0, by: 0, dmg: 0, heal: true });
   game.broadcast({ t: 'bleed', id: p.id, light: false, heavy: false });
 }
 

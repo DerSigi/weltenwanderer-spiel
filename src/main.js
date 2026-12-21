@@ -117,7 +117,7 @@ const R = 0.35;
 const me = {
   id: 0, name: 'Spieler', color: 0x3f6fa8, team: 0, pos: new THREE.Vector3(LOBBY.x, 0, LOBBY.z), vel: new THREE.Vector3(), yaw: Math.PI, pitch: 0,
   stance: 'stand', sliding: false, slideT: 0, grounded: false, onFloor: false, swimming: false, eye: 1.65, slopeF: 1,
-  hp: 100, alive: true, inMatch: false, kills: 0, inv: [null, null], slot: 0, ammo: {}, reloadT: 0, fireCd: 0, burst: 0, ads: false, fly: false,
+  hp: 100, shield: 0, alive: true, inMatch: false, kills: 0, inv: [null, null], slot: 0, ammo: {}, reloadT: 0, fireCd: 0, burst: 0, ads: false, fly: false,
   surface: SURFACES.grass, moving: false, sprint: false, air: null, mantle: null, lastGround: 0, jumpBuf: -1, jumped: false, spectate: null,
   meds: {}, bleed: { light: false, heavy: false }, using: null, deathT: -1, trailT: 0, down: null, helping: null,
 };
@@ -197,6 +197,7 @@ addEventListener('keydown', e => {
     case 'Digit4': startMed('bandage'); break;
     case 'Digit5': startMed('tourniquet'); break;
     case 'Digit6': startMed('medkit'); break;
+    case 'Digit7': startMed('supply'); break;
     case 'KeyL': if (game.phase === 'lobby' || (net.local && !game.botCount)) spawnPracticeLoot(); break;
     case 'Digit1': switchSlot(0); break;
     case 'Digit2': switchSlot(1); break;
@@ -291,14 +292,17 @@ function spawnPracticeLoot() {
 function startMed(kind) {
   if (!me.alive || me.down || me.air || me.using || !(me.meds[kind] > 0)) { if (!(me.meds[kind] > 0)) toast(`Kein ${MEDS[kind].name} dabei`, '#e8a03b'); return; }
   if (kind === 'medkit' && me.hp >= 100 && !me.bleed.light) { toast('Du bist nicht verletzt'); return; }
+  if (kind === 'supply' && me.hp >= 100 && me.shield >= 100) { toast('Leben und Schild sind voll'); return; }
   me.using = { kind, t: 0, dur: MEDS[kind].time * gear.healMult() }; me.reloadT = 0; sound.reload();
 }
 function useSmartMed() {
   if (me.bleed.heavy && me.meds.tourniquet > 0) return startMed('tourniquet');
   if (me.bleed.light && me.meds.bandage > 0) return startMed('bandage');
+  if (me.hp < 100 && me.meds.supply > 0) return startMed('supply');
   if (me.hp < 100 && me.meds.medkit > 0) return startMed('medkit');
   if (me.bleed.light && me.meds.medkit > 0) return startMed('medkit');
-  toast(me.bleed.heavy ? 'Du brauchst eine Aderpresse!' : me.bleed.light ? 'Du brauchst einen Verband!' : 'Nichts zu behandeln');
+  if (me.shield < 100 && me.meds.supply > 0) return startMed('supply');
+  toast(me.bleed.heavy ? 'Du brauchst eine Aderpresse!' : me.bleed.light ? 'Du brauchst einen Verband!' : me.hp < 100 || me.shield < 100 ? 'Kein Versorgungspaket dabei' : 'Nichts zu behandeln');
 }
 function updateMed(dt) {
   const u = me.using; if (!u) return;
@@ -372,6 +376,10 @@ function medModel(kind) {
       const strap = mesh(new THREE.TorusGeometry(0.09, 0.018, 6, 18), toon(0x1f2224)); strap.rotation.x = Math.PI / 2; strap.position.y = 0.02; g.add(strap);
       const rod = mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.18, 6), toon(0x2b2e30)); rod.rotation.z = Math.PI / 2; rod.position.set(0, 0.04, 0.09); g.add(rod);
       const tag = mesh(new THREE.BoxGeometry(0.05, 0.005, 0.06), toon(0xe8483b)); tag.position.set(0.1, 0.03, -0.05); g.add(tag);
+    } else if (kind === 'supply') { // Versorgungspaket: blaugrüner Beutel mit Schild-Abzeichen
+      const bag = mesh(new THREE.BoxGeometry(0.24, 0.1, 0.18), toon(0x2f7fb8)); bag.position.y = 0.05; g.add(bag);
+      const band = mesh(new THREE.BoxGeometry(0.25, 0.104, 0.04), toon(0x6ee6ac)); band.position.y = 0.05; g.add(band);
+      const badge = mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.01, 6), toon(0xe6f4ff)); badge.position.set(0, 0.105, 0.05); g.add(badge);
     } else {
       const box = mesh(new THREE.BoxGeometry(0.32, 0.12, 0.22), toon(0x3f8a4a)); box.position.y = 0.06; g.add(box);
       const p1 = mesh(new THREE.BoxGeometry(0.12, 0.01, 0.04), toon(0xf4f4f0)); p1.position.y = 0.125; g.add(p1);
@@ -727,9 +735,9 @@ function hudInventory() {
     return `<div class="slot${i === me.slot ? ' active' : ''}" style="--rc:${r.css}"><span class="key">${i + 1}</span><span class="wn">${esc(d.name)}</span><span class="wr">${r.name} · ${AMMO[d.ammo].name}</span><span class="am">${it.ammo}<small>/${me.ammo[d.ammo] || 0}</small></span></div>`;
   }).join('');
   $('ammolist').innerHTML = Object.entries(me.ammo).filter(([, n]) => n > 0).map(([a, n]) => `<span>${AMMO[a].name} <b>${n}</b></span>`).join('');
-  $('medlist').innerHTML = [['bandage', 4], ['tourniquet', 5], ['medkit', 6]].map(([m, k]) => `<span class="${me.meds[m] > 0 ? '' : 'none'}"><kbd>${k}</kbd> ${MEDS[m].name} <b>${me.meds[m] || 0}</b></span>`).join('') + `<span class="hint"><kbd>H</kbd> automatisch behandeln</span>`;
+  $('medlist').innerHTML = [['bandage', 4], ['tourniquet', 5], ['medkit', 6], ['supply', 7]].map(([m, k]) => `<span class="${me.meds[m] > 0 ? '' : 'none'}"><kbd>${k}</kbd> ${MEDS[m].name} <b>${me.meds[m] || 0}</b></span>`).join('') + `<span class="hint"><kbd>H</kbd> automatisch behandeln</span>`;
 }
-function hudHealth() { $('hpbar').style.width = me.hp + '%'; $('hpbar').style.background = me.hp > 50 ? '#e9f1e4' : me.hp > 25 ? '#f2c14e' : '#e8483b'; $('hptext').textContent = Math.ceil(me.hp); }
+function hudHealth() { $('shbar').style.width = (me.shield || 0) + '%'; $('shwrap').style.opacity = me.shield > 0 ? 1 : .45; $('shtext').textContent = Math.ceil(me.shield || 0); $('hpbar').style.width = me.hp + '%'; $('hpbar').style.background = me.hp > 50 ? '#e9f1e4' : me.hp > 25 ? '#f2c14e' : '#e8483b'; $('hptext').textContent = Math.ceil(me.hp); }
 function addKill(killer, victim, w, zone) {
   const d = w && (WEAPONS[w] || GEAR[w]); const el = document.createElement('div');
   el.innerHTML = zone ? `<b>${esc(victim)}</b> <span style="color:#b07cff">[Zone]</span>` : `<b>${esc(killer)}</b> <span style="color:${d ? RARITIES[d.rarity].css : '#ccc'}">[${d ? esc(d.name) : '?'}]</span> <b>${esc(victim)}</b>`;
@@ -901,8 +909,12 @@ function onNet(m) {
       sound.shot(WEAPONS[m.w]?.sound || 'rifle', a.distanceTo(me.pos), a, m.id); break;
     }
     case 'hp': {
-      if (m.id === me.id) { me.hp = m.hp; hudHealth(); if (!m.heal && !m.bl) hurtFlash(!m.by); }
-      else { const r = remotes.get(m.id); if (r) r.hp = m.hp; }
+      if (m.id === me.id) {
+        me.hp = m.hp; if (m.sh != null) me.shield = m.sh; hudHealth();
+        if (m.br) { toast('Schild gebrochen!', '#69deff'); }
+        if (!m.heal && !m.bl && (m.hp < 100 || !m.sh)) hurtFlash(!m.by);
+      }
+      else { const r = remotes.get(m.id); if (r) { r.hp = m.hp; if (m.sh != null) r.shield = m.sh; } if (m.br && m.by === me.id) toast('Gegnerschild gebrochen', '#69deff'); }
       if (m.by && m.dmg > 0 && m.by !== me.id && !m.bl) {
         const tgt = m.id === me.id ? me.pos : remotes.get(m.id)?.cur, src = m.by === me.id ? me.pos : remotes.get(m.by)?.cur;
         if (tgt && (m.id !== me.id || thirdPerson)) { const dir = src ? tgt.clone().sub(src).setY(0).normalize() : null; blood.spray(tgt.clone().setY(tgt.y + (m.head ? 1.65 : 1.2)), dir, m.head ? 18 : 10, 0.9); }
@@ -925,14 +937,14 @@ function onNet(m) {
         me.jumpBuf=-1; me.mantle=null; me.swimming=false; me.sprint=false; me.vel.set(0,0,0);
         me.yaw=Math.atan2(m.bus.from[0]-m.bus.to[0],m.bus.from[1]-m.bus.to[1]); me.pitch=-.26;
         game.phase = 'match'; game.bus = m.bus; game.zone = m.zone; game.endInfo = null;
-        clearInventory(); me.alive = true; me.inMatch = true; me.hp = 100; hudHealth(); me.air = 'bus'; me.fly = false; me.stance = 'stand'; me.sliding = false;
+        clearInventory(); me.alive = true; me.inMatch = true; me.hp = 100; me.shield = 0; hudHealth(); me.air = 'bus'; me.fly = false; me.stance = 'stand'; me.sliding = false;
         for (const [id, r] of remotes) if (r.dummy) removeRemote(id);
         for (const id of [...items.keys()]) removeItem(id);
         containers.forEach(c => { c.opened = false; c.openT = null; if (c.lid) c.lid.rotation.x = 0; });
         $('death').style.display = 'none'; $('endscreen').style.display = 'none'; me.spectate = null;
         toast('Abflug! Leertaste zum Abspringen', '#f2c14e'); hudLobby(); fortschritt(Fortschritt.addMatch()); stopEmote(); closeWheel(); if (lobby.visible) lobby.hide();
       } else if (m.phase === 'lobby') {
-        game.phase = 'lobby'; game.bus = null; game.zone = null; me.air = null; me.alive = true; me.inMatch = false; me.hp = 100; hudHealth();
+        game.phase = 'lobby'; game.bus = null; game.zone = null; me.air = null; me.alive = true; me.inMatch = false; me.hp = 100; me.shield = 0; hudHealth();
         clearInventory(); for (const id of [...items.keys()]) removeItem(id);
         containers.forEach(c => { c.opened = false; c.openT = null; if (c.lid) c.lid.rotation.x = 0; });
         $('death').style.display = 'none'; $('endscreen').style.display = 'none'; me.spectate = null;
@@ -1298,7 +1310,7 @@ function onDownMsg(m) {
   const now = serverNow(), ent = m.id === me.id ? me : remotes.get(m.id); if (!ent) return;
   if (m.t === 'down') {
     const first = !ent.down;
-    ent.down = { ...(ent.down || {}), until: m.until, total: DOWN_TIME }; ent.hp = 0;
+    ent.down = { ...(ent.down || {}), until: m.until, total: DOWN_TIME }; ent.hp = 0; ent.shield = 0;
     if (ent === me && first) {
       hudHealth(); stopHelp(); me.using = null; me.reloadT = 0; me.burst = 0; firing = fireHeld = false;
       me.sliding = false; me.stance = 'prone';

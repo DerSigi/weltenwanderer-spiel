@@ -25,11 +25,16 @@ export function tickCare(p,now){
   const target=careTarget(p)
   if(!target)return null
   --p.supplies
-  // Spare healing goes into the shield, so a scratch never costs a whole pack.
-  const hp=Math.min(50,MAX_HP-p.hp)
-  const shield=Math.min(50-hp,MAX_SHIELD-p.shield)
+  return applyCare(p)
+}
+
+// One supply pack: up to 50 points, health first, the rest as shield.
+// Spare healing goes into the shield, so a scratch never costs a whole pack.
+export function applyCare(p){
+  const hp=Math.max(0,Math.min(50,MAX_HP-p.hp))
+  const shield=Math.max(0,Math.min(50-hp,MAX_SHIELD-(p.shield||0)))
   p.hp+=hp
-  p.shield+=shield
+  p.shield=(p.shield||0)+shield
   return {hp,shield}
 }
 
@@ -38,7 +43,8 @@ export function tickCare(p,now){
 export function damage(p,amount,source='hit'){
   if(!active(p)||!Number.isFinite(amount)||amount<=0)return null
   cancelUse(p)
-  const shield=source==='storm'||source==='fall'?0:Math.min(amount,p.shield)
+  // Storm, falls and bleeding bypass the shield.
+  const shield=source==='storm'||source==='fall'||source==='bleed'?0:Math.min(amount,p.shield)
   const hp=Math.min(p.hp,amount-shield)
   p.shield-=shield
   p.hp-=hp
