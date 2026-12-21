@@ -26,22 +26,22 @@ const OBERFLAECHE = new Map([
 ]);
 // Grelle Farben auf fotografisch glaubwürdige Werte bringen (Farbton bleibt, Sättigung und Helligkeit gedämpft)
 const _hsl = {};
-function natuerlich(color) {
+export function natuerlich(color) {
   const c = new THREE.Color(color); c.getHSL(_hsl, THREE.SRGBColorSpace);
   return c.setHSL(_hsl.h, _hsl.s > 0.3 ? 0.3 + (_hsl.s - 0.3) * 0.55 : _hsl.s, Math.min(0.03 + _hsl.l * 0.9, 0.86), THREE.SRGBColorSpace);
 }
 /** Realistisches PBR-Material (MeshStandardMaterial, gecacht). Zusätzlich zu den three-Optionen:
- *  surf (Textur-Ebene, siehe src/render/texturen.js; false = ohne Textur), kachel, staerke, farbe, kanten, spiegel, roh (Farbe nicht dämpfen). */
+ *  surf (Textur-Ebene, siehe src/render/texturen.js; false = ohne Textur), kachel, staerke, farbe, kanten, spiegel, wetter (Verwitterung an Gebäuden, siehe detail.js), roh (Farbe nicht dämpfen). */
 export function pbr(color, opts = {}) {
   const key = 'p' + String(color) + JSON.stringify(opts);
   if (cache.has(key)) return cache.get(key);
-  const { surf, kachel, staerke, farbe, kanten, spiegel, roh, ...rest } = opts;
+  const { surf, kachel, staerke, farbe, kanten, spiegel, wetter, roh, ...rest } = opts;
   const metal = (rest.metalness ?? 0) > 0.5, glow = rest.emissive != null && rest.emissiveIntensity !== 0;
   const m = new THREE.MeshStandardMaterial({ color: roh || glow || rest.vertexColors ? color : natuerlich(color), roughness: 0.85, metalness: 0, ...rest });
   if (glow) m.emissiveIntensity = (rest.emissiveIntensity ?? 1) * 1.6;
   const std = OBERFLAECHE.get(color) || (metal ? { surf: 'metall', kachel: 1.6, staerke: 0.5, kanten: 0.7 } : { surf: 'polymer', kachel: 1.6, staerke: 0.35 });
   const glas = !metal && (rest.roughness ?? 1) < 0.2;
-  if (surf !== false && !rest.map) finishSurface(m, { ...std, ...(glas ? { farbe: 0, staerke: 0.06, spiegel: true } : {}), ...Object.fromEntries(Object.entries({ surf, kachel, staerke, farbe, kanten, spiegel }).filter(([, v]) => v !== undefined)) });
+  if (surf !== false && !rest.map) finishSurface(m, { ...std, ...(glas ? { farbe: 0, staerke: 0.06, spiegel: true } : {}), ...Object.fromEntries(Object.entries({ surf, kachel, staerke, farbe, kanten, spiegel, wetter }).filter(([, v]) => v !== undefined)) });
   cache.set(key, m);
   return m;
 }

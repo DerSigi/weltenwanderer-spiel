@@ -40,6 +40,7 @@ export function createGrafik(renderer, scene, camera, himmel) {
   const sonne = new SunLight(0xffe2bd, 5.4); sonne.position.copy(SONNE); sonne.castShadow = true;
   sonne.shadow.bias = -0.00012; sonne.shadow.normalBias = 0.045; sonne.shadow.radius = 1.6; scene.add(sonne);
   const fuell = new THREE.HemisphereLight(0xb9cbe0, 0x4a4536, 0.14); scene.add(fuell);
+  for (const o of [sonne, fuell, himmel]) o.layers.enable(EBENE_UMGEBUNG); // sonst bliebe die Umgebungskarte schwarz (kein Himmel, kein Licht)
 
   // gemeinsame Uniforms (Objekte werden geteilt)
   const G = { tC: { value: null }, tD: { value: null }, tH: { value: null }, tAO: { value: null }, tB: { value: null }, tE: { value: null }, tW: { value: null },
@@ -115,7 +116,7 @@ export function createGrafik(renderer, scene, camera, himmel) {
   function umgebungFertig() { const neu = pmrem.fromCubemap(wuerfel.texture); umZiel?.dispose(); umZiel = neu; scene.environment = neu.texture; scene.environmentIntensity = 1; }
   function umgebung(sofort) {
     if (!wuerfel || wuerfel.width !== Q.umgebung) { wuerfel?.dispose(); wuerfel = new THREE.WebGLCubeRenderTarget(Q.umgebung, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); seite = -1; umOrt.x = Infinity; }
-    if (seite < 0 && umOrt.distanceTo(camera.position) > (scene.environment ? 14 : 0)) { umOrt.copy(camera.position); umMitte.copy(camera.position); umMitte.y += 0.6; seite = 0; }
+    if (seite < 0 && umOrt.distanceTo(camera.position) > (scene.environment ? 14 : 0)) { umOrt.copy(camera.position); umMitte.copy(camera.position); umMitte.y += 7; /* über Dach und Büschen, damit ein Raum nicht die ganze Umgebung verdunkelt */ seite = 0; }
     if (seite < 0) return;
     if (sofort) { for (let i = 0; i < 6; i++) seiteZeichnen(i); umgebungFertig(); seite = -1; return; }
     if (seite < 6) seiteZeichnen(seite++); else { umgebungFertig(); seite = -1; } // eine Seite je Bild: kein Ruckeln

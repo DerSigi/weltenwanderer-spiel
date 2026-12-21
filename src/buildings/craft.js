@@ -1,7 +1,8 @@
+import { verwandt } from './baukasten.js';
 // Versetzte Reihen mit halben Endsteinen und vier wiederverwendbaren Farbtönen.
 export function courses(T, width, height, pitch, step, color, add) {
   const n = Math.max(1, Math.round(height / step)), h = height/n;
-  const tones = [.72,.85,.98,1.08].map(f => new T.Color(color).multiplyScalar(f).getHex());
+  const tones = [.72,.85,.98,1.08].map(f => verwandt(new T.Color(color).multiplyScalar(f).getHex(), color));
   for (let row=0;row<n;row++) {
     const w=width/Math.max(1,Math.round(width/pitch));
     for (let j=0, x=-width/2;x<width/2-.01;j++) {
