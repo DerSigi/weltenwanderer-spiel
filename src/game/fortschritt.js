@@ -1,15 +1,43 @@
 // Fortschritt des Spielers: Spielzeit, Runden, Eliminierungen, Siege, Erfahrung (EP) und Stufe.
-// Wird nur lokal im Browser gespeichert (localStorage 'ww-fortschritt'), ebenso Skin ('ww-skin') und Gleiter ('ww-gleiter').
+// Gespeichert je Benutzername (localStorage 'ww-profil:<name>' mit Stand, Skin und Gleiter). In einer LAN-/Tailscale-Runde
+// speichert zusätzlich der Host das Profil unter dem Namen (src/net/profile.js); beim Beitritt kommt es mit 'welcome' zurück.
 import { KATEGORIEN } from './kosmetik.js';
+import { profilKey, cleanProfil, mergeProfil } from '../net/profile.js';
 
-const KEY = 'ww-fortschritt';
 // EP pro Ereignis
 export const EP = { minute: 10, match: 100, kill: 50, sieg: 250 };
 
 const leer = () => ({ sekunden: 0, matches: 0, kills: 0, siege: 0, ep: 0 });
-let data = leer();
-try { data = { ...leer(), ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch (e) {}
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {} };
+const ls = { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
+const lsKey = (name) => 'ww-profil:' + (profilKey(name) || '');
+let data = leer(), wahl = { skin: null, gleiter: null, ts: 0 }, aktiv = null;
+const listeners = new Set();
+/** fn(profil) wird nach jeder Änderung aufgerufen (main.js schickt das Profil dann an den Host). */
+export const onChange = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
+const save = () => { ls.set(aktiv, JSON.stringify(profil())); for (const fn of listeners) fn(profil()); };
+/** Aktuelles Profil im Format von profile.js */
+export const profil = () => ({ d: { ...data }, skin: wahl.skin, glider: wahl.gleiter, ts: wahl.ts });
+
+/** Profil zum Benutzernamen laden (beim Tippen des Namens und beim Beitritt). Alter Stand ohne Namen wird einmalig übernommen. */
+export function setName(name) {
+  const k = lsKey(name); if (k === aktiv) return false;
+  aktiv = k; let p = null;
+  try { p = JSON.parse(ls.get(k) || 'null'); } catch (e) {}
+  if (!p && !ls.get('ww-profil-migriert')) { // Stand von vor den Profilen (ein Profil pro Browser) dem ersten Namen geben
+    let alt = null; try { alt = JSON.parse(ls.get('ww-fortschritt') || 'null'); } catch (e) {}
+    if (alt) { p = { d: alt, skin: ls.get('ww-skin'), glider: ls.get('ww-gleiter'), ts: 1 }; ls.set('ww-profil-migriert', '1'); }
+  }
+  data = leer(); wahl = { skin: null, gleiter: null, ts: 0 };
+  if (p) { const c = cleanProfil(p); data = { ...leer(), ...c.d }; wahl = { skin: p.skin ? c.skin : null, gleiter: p.glider ? c.glider : null, ts: c.ts }; ls.set(k, JSON.stringify(profil())); }
+  return true;
+}
+/** Profil vom Host übernehmen (Werte: jeweils das Größere, Skin/Gleiter: die neuere Wahl). */
+export function uebernehmen(p) {
+  const m = mergeProfil(profil(), p);
+  data = { ...leer(), ...m.d }; wahl = { skin: m.skin, gleiter: m.glider, ts: m.ts };
+  ls.set(aktiv, JSON.stringify(profil()));
+}
+setName(ls.get('ww-name') || '');
 
 /** EP, die man für den Aufstieg von Stufe n auf n+1 braucht. */
 export const epFuerStufe = (n) => 300 + 50 * n;
@@ -41,10 +69,13 @@ export const freieIds = (kat = 'skin') => { const st = stats(); return KATEGORIE
 
 /** Gewählter Skin bzw. Gleiter (nur freigeschaltete, sonst Standard) */
 export function getAuswahl(kat) {
-  const k = KATEGORIEN[kat]; let id = null; try { id = localStorage.getItem(k.key); } catch (e) {}
-  return id && freieIds(kat).includes(id) ? id : k.standard;
+  const id = wahl[kat];
+  return id && freieIds(kat).includes(id) ? id : KATEGORIEN[kat].standard;
 }
-export function setAuswahl(kat, id) { if (freieIds(kat).includes(id)) try { localStorage.setItem(KATEGORIEN[kat].key, id); } catch (e) {} }
+export function setAuswahl(kat, id) {
+  if (!(kat in wahl) || !freieIds(kat).includes(id)) return;
+  wahl = { skin: getAuswahl('skin'), gleiter: getAuswahl('gleiter'), ts: Math.max(Date.now(), wahl.ts + 1) }; wahl[kat] = id; save();
+}
 export const getSkin = () => getAuswahl('skin');
 export const setSkin = (id) => setAuswahl('skin', id);
 
