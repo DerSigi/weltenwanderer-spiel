@@ -7,67 +7,155 @@ const PROFILES = {
 };
 export class Sound {
   init() {
-    if (this.ctx) {
-      if (this.ctx.state==='suspended') this.ctx.resume().catch(()=>{});
-      return;
-    }
+    this.unlock();
+    if (this.ctx) { this.resume(); return; }
     try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
-    const len = this.ctx.sampleRate * 0.6; this.noise = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const len = this.ctx.sampleRate * 0.8; this.noise = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
     const d = this.noise.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-    this.master = this.ctx.createGain(); this.master.gain.value = 0.5; const limit=this.ctx.createDynamicsCompressor();
+    this.master = this.ctx.createGain(); const limit=this.ctx.createDynamicsCompressor();
     limit.threshold.value=-12; limit.ratio.value=8;
     this.master.connect(limit).connect(this.ctx.destination);
+    // Lautstärke-Gruppen (Einstellungen): Waffen/Explosionen, Umgebung (andere Spieler, Truhen), Eigenes/Oberfläche
+    this.groups = {}; for (const g of ['weapons', 'world', 'ui']) { this.groups[g] = this.ctx.createGain(); this.groups[g].connect(this.master); }
+    this.applySettings();
+    this.resume();
   }
+  // Browser erlauben Ton erst nach einer Eingabe. Startet das Spiel ohne Klick (z. B. Beitritt über Tailscale)
+  // oder wird der Ton nach einem Fensterwechsel angehalten, schaltet ihn die nächste Taste bzw. der nächste Klick wieder frei.
+  unlock() {
+    if (this.unlocking || typeof window === 'undefined') return; this.unlocking = true;
+    const wake = () => { if (!this.ctx) this.init(); else this.resume(); };
+    for (const ev of ['pointerdown', 'keydown', 'touchstart']) window.addEventListener(ev, wake, { capture: true, passive: true });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) this.resume(); });
+  }
+  /** Einstellungen: { master, weapons, world, ui } je 0..1, hrtf = echter 3D-Klang (Kopfhörer). */
+  get settings() {
+    if (!this._settings) { let v = {}; try { v = JSON.parse(localStorage.getItem('ww-audio') || '{}'); } catch (e) { } this._settings = { master: 0.8, weapons: 1, world: 1, ui: 0.8, hrtf: true, ...v }; }
+    return this._settings;
+  }
+  setSettings(v) {
+    Object.assign(this.settings, v); try { localStorage.setItem('ww-audio', JSON.stringify(this.settings)); } catch (e) { }
+    this.applySettings();
+  }
+  applySettings() {
+    if (!this.ctx) return; const s = this.settings, t = this.ctx.currentTime;
+    this.master.gain.setTargetAtTime(0.78 * s.master * s.master, t, 0.02); // quadratisch: Regler wirkt gleichmäßiger
+    for (const g in this.groups) this.groups[g].gain.setTargetAtTime(s[g] * s[g], t, 0.02);
+  }
+  resume() { const c = this.ctx; if (c && c.state !== 'running' && c.state !== 'closed') c.resume().catch(() => {}); }
+  /** Hörerposition = Kamera (jedes Bild aus main.js). */
+  setListener(camera) {
+    const c = this.ctx; if (!c) return; const L = c.listener, e = camera.matrixWorld.elements, p = camera.position;
+    const fx = -e[8], fy = -e[9], fz = -e[10], ux = e[4], uy = e[5], uz = e[6];
+    this.ear = this.ear || { x: 0, y: 0, z: 0 }; this.ear.x = p.x; this.ear.y = p.y; this.ear.z = p.z;
+    this.fwd = this.fwd || { x: 0, y: 0, z: -1 }; this.fwd.x = fx; this.fwd.y = fy; this.fwd.z = fz;
+    if (L.positionX) {
+      const t = c.currentTime;
+      L.positionX.setValueAtTime(p.x, t); L.positionY.setValueAtTime(p.y, t); L.positionZ.setValueAtTime(p.z, t);
+      L.forwardX.setValueAtTime(fx, t); L.forwardY.setValueAtTime(fy, t); L.forwardZ.setValueAtTime(fz, t);
+      L.upX.setValueAtTime(ux, t); L.upY.setValueAtTime(uy, t); L.upZ.setValueAtTime(uz, t);
+    } else { L.setPosition(p.x, p.y, p.z); L.setOrientation(fx, fy, fz, ux, uy, uz); }
+  }
+  /** Ziel für einen Klang: ohne Position direkt in seine Lautstärke-Gruppe, sonst über einen 3D-Panner.
+   *  HRTF (Kopfhörer) ortet auch vorn/hinten/oben/unten; zusätzlich klingen Geräusche von hinten dumpfer.
+   *  Die Lautstärke nach Entfernung rechnen die Klänge selbst, der Panner macht nur die Richtung. */
+  out(at, dur = 1, group = null) {
+    const bus = this.groups[group || (at ? 'world' : 'ui')] || this.master;
+    if (!at || !this.ear) return bus;
+    const c = this.ctx, p = c.createPanner(), dx = at.x - this.ear.x, dy = at.y - this.ear.y, dz = at.z - this.ear.z, d = Math.hypot(dx, dy, dz);
+    p.panningModel = this.settings.hrtf && d < 120 ? 'HRTF' : 'equalpower'; p.distanceModel = 'linear'; p.rolloffFactor = 0; p.refDistance = 1; p.maxDistance = 1e4;
+    if (p.positionX) { p.positionX.value = at.x; p.positionY.value = at.y; p.positionZ.value = at.z; } else p.setPosition(at.x, at.y, at.z);
+    // hinten = dumpfer (Kopf schattet Höhen ab), deutlicher als HRTF allein, wirkt auch über Lautsprecher
+    const back = d > 0.5 ? -(dx * this.fwd.x + dz * this.fwd.z) / (Math.hypot(dx, dz) || 1) : 0;
+    let head = p;
+    if (back > 0.15) { const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 9000 - 6200 * Math.min(1, back); lp.Q.value = 0.5; lp.connect(p); head = lp; setTimeout(() => lp.disconnect(), (dur + 0.6) * 1000); }
+    p.connect(bus); setTimeout(() => p.disconnect(), (dur + 0.6) * 1000);
+    return head;
+  }
+  /** Abstand zum Hörer (Kamera), ohne Hörer 0. */
+  dist(at) { return at && this.ear ? Math.hypot(at.x - this.ear.x, at.y - this.ear.y, at.z - this.ear.z) : 0; }
+  /** Meldet ein hörbares Geräusch an den Visualizer (onEvent wird von main.js gesetzt). */
+  emit(kind, at, loud, src) { if (at && this.onEvent) this.onEvent(kind, at, loud, src); }
   env(gain, t, a, dur, v) { gain.gain.setValueAtTime(0.0001, t); gain.gain.exponentialRampToValueAtTime(v, t + a); gain.gain.exponentialRampToValueAtTime(0.0001, t + dur); }
-  shot(kind, dist = 0) {
+  shot(kind, dist = 0, at = null, who = null) {
+    if (at) { dist = this.dist(at) || dist; this.emit(kind === 'energy' ? 'energy' : 'shot', at, Math.min(1, (PROFILES[kind] || PROFILES.rifle).vol / (1 + dist / 60)), who); }
     if (!this.ctx) return; const c = this.ctx, t = c.currentTime, p = PROFILES[kind] || PROFILES.rifle;
-    const vol = p.vol / (1 + dist / 25); if (vol < 0.01) return;
+    const vol = p.vol / (1 + dist / 25); if (vol < 0.01) return; const bus = this.out(at, p.dur, 'weapons');
     const src = c.createBufferSource(); src.buffer = this.noise;
     const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = p.freq * (dist > 60 ? 0.5 : 1); f.Q.value = p.q;
     const g = c.createGain(); this.env(g, t, 0.003, p.dur, vol);
-    src.connect(f).connect(g).connect(this.master); src.start(t); src.stop(t + p.dur + 0.05);
+    src.connect(f).connect(g).connect(bus); src.start(t); src.stop(t + p.dur + 0.05);
     const o = c.createOscillator(), og = c.createGain();
     if (p.zap) { o.type = 'sawtooth'; o.frequency.setValueAtTime(1400, t); o.frequency.exponentialRampToValueAtTime(180, t + p.dur); }
     else { o.type = 'sine'; o.frequency.setValueAtTime(p.thump * 2, t); o.frequency.exponentialRampToValueAtTime(p.thump * 0.5, t + p.dur); }
-    this.env(og, t, 0.002, p.dur, vol * 0.7); o.connect(og).connect(this.master); o.start(t); o.stop(t + p.dur + 0.05);
+    this.env(og, t, 0.002, p.dur, vol * 0.7); o.connect(og).connect(bus); o.start(t); o.stop(t + p.dur + 0.05);
   }
-  beep(freq, dur, type = 'sine', vol = 0.2, slide = 1) {
-    if (!this.ctx) return; const c = this.ctx, t = c.currentTime, o = c.createOscillator(), g = c.createGain();
+  beep(freq, dur, type = 'sine', vol = 0.2, slide = 1, at = null) {
+    if (!this.ctx || !(vol > 0.0002)) return; const c = this.ctx, t = c.currentTime, o = c.createOscillator(), g = c.createGain();
     o.type = type; o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(freq * slide, t + dur);
-    this.env(g, t, 0.005, dur, vol); o.connect(g).connect(this.master); o.start(t); o.stop(t + dur + 0.05);
+    this.env(g, t, 0.005, dur, vol); o.connect(g).connect(this.out(at, dur)); o.start(t); o.stop(t + dur + 0.05);
   }
   hit() { this.beep(1800, 0.06, 'square', 0.08); }
   heartbeat(k = 0.5) { const v = 0.12 + k * 0.18; this.beep(55, 0.12, 'sine', v, 0.7); setTimeout(() => this.beep(48, 0.14, 'sine', v * 0.8, 0.7), 170); }
   hurt() { this.beep(160, 0.25, 'sawtooth', 0.15, 0.5); }
   reload() { this.beep(500, 0.05, 'square', 0.08); setTimeout(() => this.beep(700, 0.05, 'square', 0.08), 180); }
   // Einzelne Nachlade-Geräusche (Magazin raus/rein, Durchladen, Patrone …), siehe reloadAnim.js
-  click(freq, dur, vol, type = 'bandpass', q = 1.2, delay = 0) {
-    if (!this.ctx) return; const c = this.ctx, t = c.currentTime + delay, src = c.createBufferSource(); src.buffer = this.noise;
+  click(freq, dur, vol, type = 'bandpass', q = 1.2, delay = 0, at = null) {
+    if (!this.ctx || !(vol > 0.0002)) return; const c = this.ctx, t = c.currentTime + delay, src = c.createBufferSource(); src.buffer = this.noise;
     const f = c.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q; const g = c.createGain(); this.env(g, t, 0.002, dur, vol);
-    src.connect(f).connect(g).connect(this.master); src.start(t); src.stop(t + dur + 0.05);
+    src.connect(f).connect(g).connect(this.out(at, dur + delay)); src.start(t); src.stop(t + dur + 0.05);
   }
-  reloadStep(kind) {
+  reloadStep(kind, at = null, src = null) {
+    // Fremde Spieler: leiser nach Entfernung und aus ihrer Richtung
+    const k = at ? 0.9 / (1 + this.dist(at) / 6) : 1; if (at) { if (k < 0.04) return; this.emit('reload', at, k, src); }
     if (!this.ctx) return;
+    const click = (f, d, v, ty = 'bandpass', q = 1.2, de = 0) => this.click(f, d, v * k, ty, q, de, at), beep = (f, d, ty, v, sl) => this.beep(f, d, ty, v * k, sl, at);
     switch (kind) {
-      case 'out': this.click(1100, 0.07, 0.35); this.beep(180, 0.06, 'triangle', 0.08, 0.8); break;
-      case 'in': this.click(2600, 0.05, 0.45); this.click(900, 0.08, 0.3, 'bandpass', 1.2, 0.03); this.beep(320, 0.05, 'square', 0.05, 0.7); break;
-      case 'rack': this.click(2000, 0.07, 0.4); this.click(1400, 0.09, 0.45, 'bandpass', 1.2, 0.12); break;
-      case 'slide': this.click(2400, 0.05, 0.35); this.click(1700, 0.06, 0.35, 'bandpass', 1.2, 0.08); break;
-      case 'open': this.click(1500, 0.08, 0.3); this.beep(260, 0.07, 'triangle', 0.06, 1.2); break;
-      case 'close': this.click(1800, 0.05, 0.45); this.beep(220, 0.06, 'square', 0.05, 0.8); break;
-      case 'shell': this.click(3200, 0.035, 0.3); this.click(1200, 0.05, 0.22, 'bandpass', 1.2, 0.04); break;
-      case 'brass': for (let i = 0; i < 3; i++) setTimeout(() => this.beep(3800 + i * 300, 0.06, 'triangle', 0.05, 0.9), 120 + i * 70); this.click(1300, 0.06, 0.25); break;
+      case 'out': click(1100, 0.07, 0.35); beep(180, 0.06, 'triangle', 0.08, 0.8); break;
+      case 'in': click(2600, 0.05, 0.45); click(900, 0.08, 0.3, 'bandpass', 1.2, 0.03); beep(320, 0.05, 'square', 0.05, 0.7); break;
+      case 'rack': click(2000, 0.07, 0.4); click(1400, 0.09, 0.45, 'bandpass', 1.2, 0.12); break;
+      case 'slide': click(2400, 0.05, 0.35); click(1700, 0.06, 0.35, 'bandpass', 1.2, 0.08); break;
+      case 'open': click(1500, 0.08, 0.3); beep(260, 0.07, 'triangle', 0.06, 1.2); break;
+      case 'close': click(1800, 0.05, 0.45); beep(220, 0.06, 'square', 0.05, 0.8); break;
+      case 'shell': click(3200, 0.035, 0.3); click(1200, 0.05, 0.22, 'bandpass', 1.2, 0.04); break;
+      case 'brass': for (let i = 0; i < 3; i++) setTimeout(() => beep(3800 + i * 300, 0.06, 'triangle', 0.05, 0.9), 120 + i * 70); click(1300, 0.06, 0.25); break;
       case 'charge': { const c = this.ctx, t = c.currentTime, o = c.createOscillator(), g = c.createGain();
-        o.type = 'sine'; o.frequency.setValueAtTime(260, t); o.frequency.exponentialRampToValueAtTime(1500, t + 0.3); this.env(g, t, 0.02, 0.32, 0.1); o.connect(g).connect(this.master); o.start(t); o.stop(t + 0.36); break; }
+        o.type = 'sine'; o.frequency.setValueAtTime(260, t); o.frequency.exponentialRampToValueAtTime(1500, t + 0.3); this.env(g, t, 0.02, 0.32, 0.1 * k); o.connect(g).connect(this.out(at, 0.4)); o.start(t); o.stop(t + 0.36); break; }
     }
   }
   pickup() { this.beep(660, 0.08, 'triangle', 0.15, 1.5); }
   slide() {
     if (!this.ctx) return; const c = this.ctx, t = c.currentTime, src = c.createBufferSource(); src.buffer = this.noise;
     const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 700; const g = c.createGain(); this.env(g, t, 0.03, 0.55, 0.25);
-    src.connect(f).connect(g).connect(this.master); src.start(t); src.stop(t + 0.6);
+    src.connect(f).connect(g).connect(this.out(null, 0.6)); src.start(t); src.stop(t + 0.6);
   }
-  open() { this.beep(330, 0.12, 'triangle', 0.15, 1.6); setTimeout(() => this.beep(520, 0.18, 'triangle', 0.15, 1.5), 110); }
+  open(at = null, src = null) {
+    // Eigene Truhe: Klang wie bisher. Fremde Truhe: Holzknarren + Scharnier aus ihrer Richtung.
+    if (!at) { this.beep(330, 0.12, 'triangle', 0.15, 1.6); setTimeout(() => this.beep(520, 0.18, 'triangle', 0.15, 1.5), 110); return; }
+    const k = 1 / (1 + this.dist(at) / 10); if (k < 0.05) return; this.emit('chest', at, k, src);
+    this.click(420, 0.25, 0.35 * k, 'bandpass', 3, 0, at); this.beep(330, 0.12, 'triangle', 0.12 * k, 1.6, at); setTimeout(() => this.beep(520, 0.18, 'triangle', 0.12 * k, 1.5, at), 110);
+  }
+  /** Schritt eines anderen Spielers. kind: walk | run | crouch, weich = Gras/Sand. */
+  step(at, kind = 'walk', src = null) {
+    const range = kind === 'run' ? 1 : kind === 'crouch' ? 0.35 : 0.65, k = range / (1 + this.dist(at) / (8 * range));
+    if (k < 0.05) return; this.emit('step', at, Math.min(1, k * 1.6), src);
+    const v = 0.32 * k * (0.85 + Math.random() * 0.3);
+    this.click(140 + Math.random() * 60, 0.09, v, 'lowpass', 0.7, 0, at); this.click(900 + Math.random() * 500, 0.04, v * 0.45, 'bandpass', 1.5, 0.01, at);
+  }
+  /** Eigener Schritt: sehr leise, ohne Richtung. */
+  ownStep(kind = 'walk') {
+    if (!this.ctx) return; const v = kind === 'run' ? 0.1 : kind === 'crouch' ? 0.03 : 0.06;
+    this.click(150 + Math.random() * 50, 0.08, v, 'lowpass', 0.7); this.click(1100 + Math.random() * 400, 0.035, v * 0.4);
+  }
+  /** Explosion (Glutregen) an einer Stelle. */
+  boom(at, src = null) {
+    const dist = this.dist(at), vol = 1.2 / (1 + dist / 40); this.emit('boom', at, Math.min(1, vol * 1.5), src);
+    if (!this.ctx || vol < 0.02) return; const c = this.ctx, t = c.currentTime, bus = this.out(at, 0.9, 'weapons');
+    const n = c.createBufferSource(); n.buffer = this.noise; const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(900, t); f.frequency.exponentialRampToValueAtTime(120, t + 0.6);
+    const g = c.createGain(); this.env(g, t, 0.005, 0.6, vol); n.connect(f).connect(g).connect(bus); n.start(t); n.stop(t + 0.6);
+    const o = c.createOscillator(), og = c.createGain(); o.frequency.setValueAtTime(70, t); o.frequency.exponentialRampToValueAtTime(30, t + 0.8);
+    this.env(og, t, 0.005, 0.8, vol); o.connect(og).connect(bus); o.start(t); o.stop(t + 0.85);
+  }
   land() {
     if (!this.ctx || this.ctx.currentTime < (this.nextLand || 0)) return;
     this.nextLand=this.ctx.currentTime+.35;
@@ -75,9 +163,10 @@ export class Sound {
   }
   mantle() { this.beep(200, 0.1, 'triangle', 0.08, 1.4); }
   win() { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => this.beep(f, 0.3, 'triangle', 0.2), i * 160)); }
-  whoosh() {
+  whoosh(at = null, vol = 0.3, who = null) {
+    if (at) { vol = vol / (1 + this.dist(at) / 30); if (vol < 0.01) return; this.emit('gadget', at, Math.min(1, vol * 3), who); }
     if (!this.ctx) return; const c = this.ctx, t = c.currentTime, src = c.createBufferSource(); src.buffer = this.noise;
     const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.setValueAtTime(300, t); f.frequency.exponentialRampToValueAtTime(1200, t + 0.5);
-    const g = c.createGain(); this.env(g, t, 0.1, 0.6, 0.3); src.connect(f).connect(g).connect(this.master); src.start(t); src.stop(t + 0.65);
+    const g = c.createGain(); this.env(g, t, 0.1, 0.6, vol); src.connect(f).connect(g).connect(this.out(at, 0.7)); src.start(t); src.stop(t + 0.65);
   }
 }

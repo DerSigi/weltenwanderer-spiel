@@ -21,6 +21,8 @@ import { BASE_FOV, AimView, canAim, weaponOffsets } from './game/aim.js';
 import { Sound } from './game/sound.js';
 import { ReloadAnimator, reloadDuration } from './game/reloadAnim.js';
 import { createCompass } from './game/compass.js';
+import { createSoundViz } from './game/soundViz.js';
+import { createAudioSettings } from './ui/audioSettings.js';
 import { GEAR, gearModel, gearRarity, gearItem } from './game/gear.js';
 import { GearClient } from './game/gearClient.js';
 import { lootSpots } from './world/lootSpots.js';
@@ -141,6 +143,9 @@ addEventListener('keydown', e => {
     if (!e.repeat) $('help').style.display=$('help').style.display==='block'?'none':'block';
     return;
   }
+  if (started && e.code === 'F2') { e.preventDefault(); if (!e.repeat) soundViz.toggle(); return; }
+  if (e.code === 'F3') { e.preventDefault(); if (!e.repeat) audioSettings.toggle(); return; }
+  if (audioSettings.isOpen()) return;
   if (e.target.closest?.('input,select,button')) return;
   if (started && e.code === 'Tab') e.preventDefault();
   const was = keys[e.code]; keys[e.code] = true;
@@ -340,7 +345,12 @@ function placeContainers() {
   for (const spot of lootSpots(world, { roadDist, heightAt })) for (const c of spot.cands) if (put(spot.kind, c.x, c.z, c.rot)) break;
 }
 function findLid(g, proto) { let idx = 0, found = null; proto.traverse(o => { if (o === proto.userData.lid) found = idx; idx++; }); idx = 0; let res = null; g.traverse(o => { if (idx === found) res = o; idx++; }); return res; }
-function setOpened(cid) { const c = containers.find(c => c.cid === cid); if (c && !c.opened) { c.opened = true; c.openT = 0; } }
+const myOpens = new Set(); // eigene Truhen (Ton spielt schon beim Öffnen)
+function setOpened(cid) {
+  const c = containers.find(c => c.cid === cid); if (!c || c.opened) return;
+  c.opened = true; c.openT = 0;
+  if (!myOpens.delete(cid) && game.phase !== 'lobby') sound.open(new THREE.Vector3(c.x, c.y + 0.5, c.z), 'kiste' + cid);
+}
 
 // ---------- Bodenbeute ----------
 const items = new Map();
@@ -408,7 +418,7 @@ function interact() {
   if (focus.type === 'item') { if (clockT - pendingPickup > 0.4) { pendingPickup = clockT; net.send({ t: 'pickup', id: focus.obj.userData.item.id }); } }
   else if (focus.type === 'container' && !focus.obj.opened) {
     const c = focus.obj; const f = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), c.group.rotation.y);
-    net.send({ t: 'open', cid: c.cid, kind: c.kind, x: c.x + f.x * 0.9, z: c.z + f.z * 0.9, y: c.y }); sound.open();
+    net.send({ t: 'open', cid: c.cid, kind: c.kind, x: c.x + f.x * 0.9, z: c.z + f.z * 0.9, y: c.y }); sound.open(); myOpens.add(c.cid);
   }
 }
 
@@ -527,7 +537,8 @@ function poseRemote(r, pose, t) {
 }
 function applyRemoteState(r, s) {
   r.tgt.set(s.p[0], s.p[1], s.p[2]); if (!r.hasPos || r.tgt.distanceTo(r.cur) > 30) { r.cur.copy(r.tgt); r.hasPos = true; }
-  r.yaw = s.y; r.pitch = s.pi; r.pose = s.po; r.rl = !!s.rl;
+  r.yaw = s.y; r.pitch = s.pi; r.pose = s.po;
+  const rl = !!s.rl; if (rl !== !!r.rl && r.hasPos && r.alive && !r.dummy) sound.reloadStep(rl ? 'out' : 'in', r.cur, r.id); r.rl = rl;
   if (s.w !== r.wid) {
     if (r.weapon) r.weapon.parent.remove(r.weapon); r.weapon = null; r.wid = s.w;
     if (s.w && WEAPONS[s.w]) { r.weapon = weaponModel(s.w); r.parts.handR.add(r.weapon); if (r.lodShadow === false) setRemoteShadow(r, false); }
@@ -537,6 +548,14 @@ function applyRemoteState(r, s) {
 const LOD_HIDE = 450, LOD_SHADOW = 70, LOD_MID = 150; // Meter (effektiv, ohne Zoom)
 let lodFrame = 0;
 function setRemoteShadow(r, on) { r.lodShadow = on; r.root.traverse(o => { if (o.isMesh) o.castShadow = on; }); }
+// Schritte anderer Spieler: alle halbe Schrittlänge ein Geräusch, nur in Hörweite
+const STEP_KIND = { walk: 'walk', run: 'run', crouchWalk: 'crouch', downCrawl: 'crouch' }, STRIDE = { walk: 1.45, run: 2.3, crouch: 0.95 };
+function remoteSteps(r, moved) {
+  const kind = r.alive && !r.dummy && r.hasPos && STEP_KIND[r.pose];
+  if (!kind || moved > 3 || moved <= 0 || !r.shown) { r.stepAcc = 0; return; }
+  r.stepAcc = (r.stepAcc || 0) + moved; if (r.stepAcc < STRIDE[kind]) return; r.stepAcc = 0;
+  if (r.cur.distanceTo(camera.position) < 45 && !isMate(r)) sound.step(r.cur, kind, r.id);
+}
 function removeRemote(id) { const r = remotes.get(id); if (r) { scene.remove(r.root); remotes.delete(id); } }
 const isMate = (r) => !r.dummy && game.phase !== 'lobby' && r.team === me.team && me.team !== 0;
 function addDummies() {
@@ -603,7 +622,7 @@ function updateEffects(dt) {
 }
 
 // ---------- Schießen ----------
-const sound = new Sound();
+const sound = new Sound(); sound.unlock(); // Ton beim ersten Klick bzw. Tastendruck freischalten
 const reloadAnim = new ReloadAnimator(sound);
 const tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3(), rayDir = new THREE.Vector3();
 function activeWeaponObj() { return myModel?.visible ? tpWeapon : vmWeapon; }
@@ -877,7 +896,7 @@ function onNet(m) {
       const r = remotes.get(m.id); const a = new THREE.Vector3().fromArray(m.a), b = new THREE.Vector3().fromArray(m.b);
       tracer(a, b, WEAPONS[m.w]?.energy); impact(b);
       if (r && r.weapon) muzzleFlash(r.weapon, r.weapon.userData.muzzle || [0, 0, -0.5], WEAPONS[m.w]?.energy);
-      sound.shot(WEAPONS[m.w]?.sound || 'rifle', a.distanceTo(me.pos)); break;
+      sound.shot(WEAPONS[m.w]?.sound || 'rifle', a.distanceTo(me.pos), a, m.id); break;
     }
     case 'hp': {
       if (m.id === me.id) { me.hp = m.hp; hudHealth(); if (!m.heal && !m.bl) hurtFlash(!m.by); }
@@ -1351,7 +1370,9 @@ function update(dt, t) {
       if (me.grounded && me.moving) {
         const stride=me.sprint?4.6:me.stance==='crouch'?1.85:2.9;
         const direction=wish.dot(fwd)<-.5?-1:1;
+        const before=me.stepPhase||0;
         me.stepPhase=((me.stepPhase||0)+direction*distance*2*Math.PI/stride)%(2*Math.PI);
+        if (Math.floor(before/Math.PI)!==Math.floor(me.stepPhase/Math.PI) && !me.swimming) sound.ownStep(me.sprint?'run':me.stance==='crouch'?'crouch':'walk');
       }
     }
   }
@@ -1359,7 +1380,7 @@ function update(dt, t) {
   const w = currentWeapon();
   if (me.reloadT > 0) { me.reloadT -= dt; if (me.reloadT <= 0) { me.reloadT = 0; finishReload(); } }
   me.ads = canAim(me, adsHeld && !me.down, w?.def);
-  updateCamera(dt, t); gear.applyShake(dt);
+  updateCamera(dt, t); gear.applyShake(dt); camera.updateMatrixWorld(); sound.setListener(camera);
 
   // Modelle
   if (myModel) {
@@ -1384,7 +1405,9 @@ function update(dt, t) {
   updateMed(dt); blood.update(dt); updateBodyFx(dt, t); hudRevive();
   lodFrame++; const lodZoom = Math.tan(camera.fov * Math.PI / 360) / Math.tan(BASE_FOV * Math.PI / 360);
   for (const r of remotes.values()) {
-    if (r.alive) r.cur.lerp(r.tgt, Math.min(1, 12 * dt)); r.root.position.copy(r.cur); r.root.rotation.y = r.yaw; r.root.rotation.z = 0;
+    const ox = r.cur.x, oz = r.cur.z;
+    if (r.alive) r.cur.lerp(r.tgt, Math.min(1, 12 * dt)); r.root.position.copy(r.cur);
+    remoteSteps(r, Math.hypot(r.cur.x - ox, r.cur.z - oz)); r.root.rotation.y = r.yaw; r.root.rotation.z = 0;
     const pose = r.alive ? r.pose : 'dead';
     if (r.wasAlive && !r.alive && r.hasPos && game.phase !== 'end') startCollapse(r, r.parts, r.yaw, r.killerPos, r.cur);
     if (r.alive && r.collapse) r.collapse = null;
@@ -1478,7 +1501,7 @@ function update(dt, t) {
   if (top!==game.lastTop) { $('topbar').innerHTML=top; game.lastTop=top; }
   const poi=world.POIS.find(p=>Math.hypot(p.x-me.pos.x,p.z-me.pos.z)<48);
   $('poiName').textContent=poi?.name||'';
-  teamMap.update(); compass.update(!teamMap.isOpen());
+  teamMap.update(); compass.update(!teamMap.isOpen()); soundViz.update(dt, !teamMap.isOpen() && !lobby.visible);
   if (net && me.id) sendState(dt);
 }
 function hudScoreboard() {
@@ -1494,6 +1517,17 @@ const compass = createCompass({ hud: $('hud'), camera, getPos: () => camera.posi
   if (game.zone && game.phase === 'match' && game.zone.ncx != null) list.push({ x: game.zone.ncx, z: game.zone.ncz, color: '#b07cff', label: 'Zone' });
   return list;
 } });
+
+// ---------- Geräusch-Anzeige (src/game/soundViz.js) ----------
+const soundViz = createSoundViz({ hud: $('hud'), camera, getPos: () => camera.position });
+// Eigene Geräusche nicht anzeigen, Mitspieler nur bei Schüssen und Explosionen
+sound.onEvent = (kind, at, loud, src) => {
+  if (src === me.id || (me.alive && Math.hypot(at.x - me.pos.x, at.y - me.pos.y, at.z - me.pos.z) < 1.2 && kind !== 'boom')) return;
+  const r = src != null ? remotes.get(src) : null;
+  if (r && isMate(r) && kind !== 'shot' && kind !== 'energy' && kind !== 'boom') return;
+  soundViz.add(kind, at, loud, src);
+};
+const audioSettings = createAudioSettings({ sound, viz: soundViz });
 
 // ---------- Ausrüstung & Spezialitems ----------
 const gear = new GearClient({ scene, camera, me, remotes, isMate, toast, sound, col, heightAt, esc, $, get net() { return net; }, damageDummy: (r, dmg) => onHitRemote(r, dmg, false, 'glutregen') });
@@ -1605,6 +1639,12 @@ if (SHOT) {
           me.inv = [{ w: params.get('w') || 'grenzer', ammo: 30 }, { w: 'sternbrecher', ammo: 30 }]; me.ammo = { '556': 90, 'cell': 40 }; refreshHeldModels(); hudInventory();
           ['9mm', '12g', '556', '762', '44', '300', 'cell'].forEach((a, i) => addItem({ id: 9100 + i, k: 'a', a, n: AMMO[a].stack, x: x - 3 + i, z: z - 3.5 }));
           addItem({ id: 9200, k: 'w', w: 'falkenauge', x: x + 2, z: z - 5 });
+          if (params.get('sounds')) { // Test: &sounds=1 zeigt Beispielgeräusche in der Geräusch-Anzeige (Blick nach Norden)
+            const P = (dx, dy, dz) => me.pos.clone().add(new THREE.Vector3(dx, dy, dz));
+            soundViz.add('shot', P(25, 0, -30), 0.9, 1); soundViz.add('step', P(-2, 0, 7), 0.7, 2); soundViz.add('chest', P(-9, 0, -2), 0.6, 'k');
+            soundViz.add('reload', P(8, 0, 4), 0.5, 3); soundViz.add('boom', P(-60, 0, -70), 1, 'b'); soundViz.add('energy', P(5, 12, -6), 0.6, 4);
+            window.__audio = { sound, soundViz, audioSettings };
+          }
           const gt = params.get('gear'); // Test: &gear=federstiefel,pulsorter legt Ausrüstung an und alle Teile auf den Boden
           if (gt) { window.__gear = gear; window.__cont = containers; window.__pois = world.POIS; window.__step = (n, t0) => { for (let i = 0; i < n; i++) update(1 / 30, t0 + i / 30); drawMini(); renderer.render(scene, camera); }; gt.split(',').forEach(g => { const [id, r] = g.split(':'); if (GEAR[id]) gear.give(gearItem(id, r || 'legendary')); }); Object.keys(GEAR).forEach((g, i) => addItem({ id: 9300 + i, ...gearItem(g, GEAR[g].rarity), x: x - 5.5 + i, z: z - 6 })); }
         }
