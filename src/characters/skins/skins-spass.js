@@ -4,7 +4,7 @@ import { PI, sin, cos, SEITEN, ansicht, aufKugel, amHals, amBein, latz, pelzkrag
 
 // ---------- 1. Pilzpilot ----------
 function pilz(b, K) {
-  K.kleidung(b, { ob: 'wolle', obHose: 'cordura', falten: 1.2, knie: false }); K.guertel(b); K.kopf(b, { haare: 0.8, bart: 0.7, unterHut: true, saat: 3 });
+  K.kleidung(b, { ob: 'wolle', obHose: 'cordura', falten: 1.2, knie: false, grob: 0.86 }); K.guertel(b); K.kopf(b, { haare: 0.8, bart: 0.7, unterHut: true, saat: 3 });
   // Hut aus bemaltem Schaumlatex: Oberseite, Krempenrand, Lamellen, Ring
   const H = (g) => xf(g, 0, 0.215, 0.012, -0.1, 0, 0.05), R = 0.25;
   const P = (a, t) => { const w = 1 + 0.03 * sin(a * 5 + 1) * t ** 3 + 0.02 * rausch(cos(a) * 2, sin(a) * 2, t * 2), r = sin(t * PI / 2) ** 0.92; return [sin(a) * R * r * w, 0.165 * Math.sqrt(Math.max(0, 1 - (r * 0.985) ** 2)) + 0.006 * rausch(sin(a) * 4, t * 4, cos(a) * 4) + 0.012 * sin(a * 3) * t ** 4, cos(a) * R * r * w]; };
@@ -86,7 +86,7 @@ function blech(b, K) {
 }
 // ---------- 4. Pfadfinderin ----------
 function pfad(b, K) {
-  K.kleidung(b, { ob: 'stoff', obHose: 'cordura', falten: 1.3, knie: false }); K.guertel(b); K.rucksack(b); K.rolle(b, 'decke');
+  K.kleidung(b, { ob: 'stoff', obHose: 'cordura', falten: 1.3, knie: false, grob: 0.86 }); K.guertel(b); K.rucksack(b); K.rolle(b, 'decke');
   K.kopf(b, { haare: 1.6, bart: 0, unterHut: true, wimpern: true, zartesGesicht: true, saat: 7 }); K.feldkappe(b, 'cordura');
   // Mützenabzeichen und Zopf
   b.add('head', 'gold', 'messing', xf(cyl(0.015, 0.016, 0.004, 20), 0, 0.243, -0.0995, PI / 2 - 0.35)); b.add('head', 'gruen', 'lack', setze(blatt(0.012, 0.022, 0.1), [0, 0.232, -0.1045], [0.2, 1, 0.35], [0, 0.3, -1]));

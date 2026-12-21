@@ -5,7 +5,7 @@ import { PI, sin, cos, SEITEN, ansicht, aufKugel, amHals, kapuze, umhang, schoss
 
 // ---------- 1. Moosläufer: Tarnumhang aus Jute, Moos und Laub ----------
 function moos(b, K) {
-  K.kleidung(b, { ob: 'stoff', obHose: 'stoff', falten: 1.2, knie: false }); K.guertel(b);
+  K.kleidung(b, { ob: 'stoff', obHose: 'stoff', falten: 1.2, knie: false, grob: 0.86 }); K.guertel(b);
   K.kopf(b, { haare: 0, bart: 1, saat: 4 });
   kapuze(b, 'jacke', 'stoff', { zipfel: 0.09, saat: 3 });
   const R = wuerfel(5);
@@ -30,7 +30,7 @@ function moos(b, K) {
 }
 // ---------- 2. Kupferfalke: Fliegerkluft mit Federn und getriebenem Kupfer ----------
 function falke(b, K) {
-  K.kleidung(b, { ob: 'leder_alt', obHose: 'stoff', falten: 1.1, knie: false }); K.guertel(b);
+  K.kleidung(b, { ob: 'leder_alt', obHose: 'stoff', falten: 1.1, knie: false, grob: 0.86 }); K.guertel(b);
   K.kopf(b, { haare: 0, bart: 0.8, unterHut: true, saat: 6 });
   // Lederkappe mit Ohrklappen
   const kappe = K.kopfhaut((x, y, z) => y > 0.205 - 0.17 * stufe(-0.05, 0.0, z) + 0.04 * stufe(0.03, 0.09, z), 0.0075); b.add('head', 'kappe', 'leder', kappe);
@@ -60,7 +60,7 @@ function falke(b, K) {
 }
 // ---------- 3. Nebelfuchs: Fuchsmaske mit Fell, Kapuzenjacke, langer Schal ----------
 function fuchs(b, K) {
-  K.kleidung(b, { ob: 'stoff', obHose: 'stoff', falten: 1.1, knie: false }); K.guertel(b);
+  K.kleidung(b, { ob: 'stoff', obHose: 'stoff', falten: 1.1, knie: false, grob: 0.86 }); K.guertel(b);
   K.kopf(b, { haare: 0, bart: 0 }); K.weste(b, { taschen: false, funk: false });
   kapuze(b, 'jacke', 'stoff', { oeff: 0.8, zipfel: 0.05 });
   // Maske: gewölbte Form mit Schnauze, darauf Fell in Zeichnung
@@ -89,7 +89,7 @@ function fuchs(b, K) {
 const hang = (x, y) => { const h = stufe(0.05, -0.2, y); return ['torso', 1 - h, 'hips', h]; };
 // ---------- 4. Sturmkrähe: Filzhut, Federkragen, Federmantel ----------
 function kraehe(b, K) {
-  K.kleidung(b, { ob: 'leder_alt', obHose: 'stoff', falten: 1.1, knie: false }); K.guertel(b, false);
+  K.kleidung(b, { ob: 'leder_alt', obHose: 'stoff', falten: 1.1, knie: false, grob: 0.86 }); K.guertel(b, false);
   K.kopf(b, { haare: 1.7, bart: 0.9, unterHut: true, saat: 8 }); K.schlauchtuch(b, true);
   // Hut: verbeulte Krone, breite wellige Krempe
   b.add('head', 'hut', 'filz', flaeche(34, 20, (u, v) => {

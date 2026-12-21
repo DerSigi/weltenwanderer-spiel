@@ -39,6 +39,8 @@ export function latz(b, farbe, ob, { breit = 0.3, oben = 0.4, unten = 0, z = 0.1
   b.add('torso', farbe, ob, gewichte(doppelt(flaeche(nu, nv, (u, v) => { const y = misch(oben, unten, v), w = misch(breitOben, breit, stufe(0, 0.45, v)), x = (u - 0.5) * w, k = 0.0035 * rausch(x * 18, y * 12, 3), zz = kurveBrust(y); return [x, y, -(z + zz - tief) + x * x * rund - k, 0.95 + k * 20]; }, { offen: true, dreh: true })), (x, y) => { const h = stufe(0.05, -0.07, y); return ['torso', 1 - h, 'hips', h]; }));
 }
 const kurveBrust = (y) => 0.115 + 0.012 * Math.exp(-((y - 0.3) ** 2) / 0.02);
+/** Kragenbündchen: verdeckt die Kante zwischen nacktem Hals und Jacke. */
+export function halsbund(b, farbe, ob) { b.add('torso', farbe, ob, flaeche(26, 6, (u, v) => { const a = u * PI * 2, w = v * PI * 2, r = 0.0775 + cos(w) * 0.0055; return [sin(a) * r, 0.479 + 0.006 * cos(a) + sin(w) * 0.021, 0.011 + cos(a) * r, 0.9 + 0.12 * sin(w)]; })); }
 /** Dicker Pelzkragen um den Hals. */
 export function pelzkragen(b, farbe, { r = 0.105, dick = 0.036, y = 0.455, n = 520, lang = 0.02, ob = 'fell', offen = 0 } = {}) {
   b.add('torso', farbe, ob, flaeche(44, 14, (u, v) => { const a = u * PI * 2, w = v * PI * 2, k = dick * (1 + 0.22 * Math.abs(rausch(cos(a) * 7, v * 13, sin(a) * 7)) + 0.12 * rausch(cos(a) * 15, v * 25, sin(a) * 15)), rr = r + cos(w) * k; return [sin(a) * rr * 1.12, y + sin(w) * k * 1.1 + 0.02 * cos(a), 0.006 + cos(a) * rr, 0.62 + (k / dick - 1) * 2.2]; }));

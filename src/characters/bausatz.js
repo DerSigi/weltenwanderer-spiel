@@ -121,7 +121,13 @@ export function flaeche(nu, nv, fn, { offen = false, dreh = null } = {}) {
   for (let j = 0; j <= nv; j++) for (let i = 0; i < w; i++) { const p = fn(i / nu, j / nv); pos.push(p[0], p[1], p[2]); hell.push(p[3] ?? 1); }
   for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * w + i, b = j * w + (i + 1) % w, c = a + w, d = b + w; idx.push(a, c, b, b, c, d); }
   if (dreh ?? (!offen && volumen(pos, idx) < 0)) for (let i = 0; i < idx.length; i += 3) { const t = idx[i]; idx[i] = idx[i + 1]; idx[i + 1] = t; }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('hell', new THREE.Float32BufferAttribute(hell, 1)); g.setIndex(idx); g.computeVertexNormals(); return g;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('hell', new THREE.Float32BufferAttribute(hell, 1)); g.setIndex(idx); g.computeVertexNormals(); return ganzeNormalen(g, w);
+}
+/** Zusammenfallende Punkte (Blattspitzen, Pole) haben keine eigene Normale – sonst NaN im Shader und grelle Blitzer. */
+function ganzeNormalen(g, w) {
+  const N = g.attributes.normal.array, l = (i) => Math.hypot(N[i], N[i + 1], N[i + 2]);
+  for (let i = 0; i < N.length; i += 3) if (l(i) < 0.5) { let q = -1; for (const d of [-3, 3, -w * 3, w * 3]) if (N[i + d] !== undefined && l(i + d) >= 0.5) { q = i + d; break; } if (q < 0) N[i + 1] = 1; else { N[i] = N[q]; N[i + 1] = N[q + 1]; N[i + 2] = N[q + 2]; } }
+  return g;
 }
 function volumen(p, ix) {
   let cx = 0, cy = 0, cz = 0, v = 0; const n = p.length / 3; for (let i = 0; i < p.length; i += 3) { cx += p[i] / n; cy += p[i + 1] / n; cz += p[i + 2] / n; }
@@ -231,7 +237,8 @@ export function ton(hex, f) { const k = (s) => Math.min(255, Math.round(((hex >>
 const _c = new THREE.Color(), _h = {};
 /** Grelle Farben auf fotografisch glaubwürdige Werte dämpfen (wie materials.js), Ergebnis sRGB 0…1. */
 function natur(hex) {
-  _c.setHex(hex).getHSL(_h, THREE.SRGBColorSpace); _c.setHSL(_h.h, (_h.s > 0.3 ? 0.3 + (_h.s - 0.3) * 0.55 : _h.s) * 0.78, Math.min(0.03 + _h.l * 0.86, 0.74), THREE.SRGBColorSpace);
+  _c.setHex(hex).getHSL(_h, THREE.SRGBColorSpace); if (_h.h > 0.07 && _h.h < 0.18) _h.h -= 0.016; // Gelbtöne kippen im Himmelslicht sonst ins Grüne
+  _c.setHSL(_h.h, (_h.s > 0.3 ? 0.3 + (_h.s - 0.3) * 0.55 : _h.s) * 0.78, Math.min(0.03 + _h.l * 0.86, 0.74), THREE.SRGBColorSpace);
   _c.convertLinearToSRGB(); return [_c.r, _c.g, _c.b];
 }
 
