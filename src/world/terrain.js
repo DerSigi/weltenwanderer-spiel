@@ -263,7 +263,7 @@ function terrainMaterial() {
         f/=ges; bRauh=ro/ges; bN/=ges; f*=mix(.86,1.14,gross);
         // Pfützen: wenige, nur in Mulden flacher Wege. Ruhiges Rauschen ohne Texturanteil gibt glatte Ränder; außen nasser Saum.
         float flach=smoothstep(.985,.997,gN.y), mulde=tFbm(vWPos.xz*vec2(.17,.20)+31.0)-(1.0-wegMitte)*.22, kw=max(fwidth(mulde)*1.2,.006);
-        bPfuetze=smoothstep(.65,.65+kw,mulde)*flach*step(.001,wegMitte); float nassW=max(smoothstep(.54,.65,mulde)*flach*wErde,bPfuetze), tief=smoothstep(.65,.71,mulde);
+        bPfuetze=smoothstep(.63,.63+kw,mulde)*flach*step(.001,wegMitte); float nassW=max(smoothstep(.50,.63,mulde)*flach*wErde,bPfuetze), tief=smoothstep(.63,.70,mulde);
         float ufer=(1.0-smoothstep(.10,.65,vWPos.y+(mittel-.5)*.35))*(1.0-wF); nassW=max(nassW,ufer);
         f*=mix(1.0,.48,nassW); bRauh=mix(bRauh,.30,nassW*.85); f=mix(f,f*vec3(.62,.58,.50)*mix(1.0,.45,tief),bPfuetze); bRauh=mix(bRauh,.05,bPfuetze); bN*=(1.0-bPfuetze)*(1.0-nassW*.55);
         diffuseColor.rgb=f;`)

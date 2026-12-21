@@ -11,7 +11,7 @@ export const SSR_GLSL = `
 uniform sampler2D uVorbild; uniform mat4 uVorVP; uniform mat4 uVorBlick; uniform int uSSR;
 float ssrTiefe(vec2 uv){ return texelFetch(uVorbild,ivec2(uv*vec2(textureSize(uVorbild,0))),0).a; }
 vec3 ssrFarbe(vec2 uv, float rauh){ vec3 c=textureLod(uVorbild,uv,0.0).rgb; if(rauh>.06){ vec2 h=vec2(rauh*.05,rauh*.09); c=c*.32+.17*(textureLod(uVorbild,uv+h,0.0).rgb+textureLod(uVorbild,uv-h,0.0).rgb+textureLod(uVorbild,uv+vec2(h.x,-h.y),0.0).rgb+textureLod(uVorbild,uv+vec2(-h.x,h.y),0.0).rgb); } return min(c,vec3(12.0)); }
-float ssrRand(vec2 uv){ vec2 r=smoothstep(vec2(0.0),vec2(.08),uv)*smoothstep(vec2(0.0),vec2(.08,.16),1.0-uv); return r.x*r.y; }
+float ssrRand(vec2 uv){ vec2 r=smoothstep(vec2(0.0),vec2(.045),uv)*smoothstep(vec2(0.0),vec2(.045,.16),1.0-uv); return r.x*r.y; }
 // Liefert die gespiegelte Farbe, a = Vertrauen (0 = kein Treffer). Der Strahl läuft gleichmäßig über das Bild (nicht durch den Raum):
 // keine Streifen in der Nähe, keine Lücken in der Ferne. Ohne Treffer zählt, was im Bild in dieser Richtung liegt (Himmel, Berge).
 vec4 spiegelbild(vec3 p, vec3 r, vec3 n, float rauh){
