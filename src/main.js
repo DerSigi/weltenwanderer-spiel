@@ -817,7 +817,7 @@ function onNet(m) {
       myModel = buildSkinnedPlayer(ctx0(m.id * 31 + 7), skinById(m.skin), m.color);
       myModel.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(myModel);
       me.skin = m.skin; me.glider = m.glider; myGlider = makeGliderFor(m.color, m.glider); myGlider.visible = false; myModel.add(myGlider);
-      lobby.setConnected(); hudParty();
+      lobby.setConnected(m.name); hudParty();
       m.players.forEach(p => { const r = addRemote(p); if (p.down) r.down = { until: p.down }; }); m.items.forEach(addItem); m.opened.forEach(setOpened);
       game.phase = m.phase === 'match' ? 'match' : m.phase; game.teamSize = m.teamSize; game.host = m.host; game.bus = m.bus; game.zone = m.zone;
       if (m.phase === 'lobby') { me.alive = true; spawnAt(m.spawn); }
@@ -1462,7 +1462,10 @@ const gear = new GearClient({ scene, camera, me, remotes, isMate, toast, sound, 
 placeContainers();
 const intro = $('intro');
 const lobby = SHOT && !params.get('lobby') ? { active: false, visible: false, skin: () => params.get('skin') || 'wanderer', glider: () => params.get('glider') || 'standard', close() {}, show() {}, hide() {}, setConnected() {}, setParty() {} }
-  : createLobby({ onLook: (skin, glider) => { if (net && me.id) { net.send({ t: 'look', skin, glider }); restyleMe(skin, glider); } } });
+  : createLobby({ onLook: (skin, glider) => { if (net && me.id) { net.send({ t: 'look', skin, glider }); restyleMe(skin, glider); } },
+    // Emote in der Lobby: läuft als Pose 'emote:<id>' im normalen Zustand, Mitspieler sehen es auf ihrer Lobby-Bühne
+    onEmote: (id) => { if (!net || !me.id) return; if (id) startEmote(id); else stopEmote(); },
+    poseOf: (id) => remotes.get(id)?.pose });
 // Mitspieler-Karte in der Lobby (rechts) und Mitspieler auf der Bühne
 function hudParty() {
   if (!lobby.active || !me.id) return;
@@ -1479,6 +1482,7 @@ function hudParty() {
 function partyAction(act) {
   if (act === 'start' && me.id === game.host && game.phase === 'lobby') { lobby.hide(); lock(); net.send({ t: 'start' }); }
   if (act === 'welt') { lobby.hide(); lock(); }
+  if (me.emote) stopEmote(); if (lobby.danceId) lobby.dance(null, true);
 }
 document.getElementById('lbParty').addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) partyAction(b.dataset.act); });
 // Fortschritt: Meldung bei Aufstieg und neuen Skins
@@ -1492,8 +1496,20 @@ const onServer = !hasStarter && location.protocol.startsWith('http') && params.g
 $('mode').value=onServer?'2':'1';
 $('mpinfo').textContent = onServer ? 'LAN · Der erste Spieler legt Modus und Bot-Anzahl für alle fest.' : 'Lokales Spiel · Übe zuerst in der Lobby und starte die Runde, wenn du bereit bist.';
 try { $('pname').value = localStorage.getItem('ww-name') || ''; } catch (e) {}
+$('pname').dispatchEvent(new Event('input')); // Namensschild in der Lobby
 $('vpnButton').hidden=onServer;
-setupSpielnetz(factory=>start(null,factory),()=>started);
+const spielnetz = setupSpielnetz(factory=>start(null,factory),()=>started,info=>lobby.setFriends?.(info));
+if (spielnetz) lobby.setTailscale?.(spielnetz);
+// Modus und Bots im Startmenü mit Pfeilen / −+ umschalten
+const modeNames = { 1: 'Solo', 2: 'Duos', 3: 'Trios', 4: 'Squads' };
+const showMode = () => { $('lbModeName').textContent = modeNames[$('mode').value] || 'Solo'; };
+$('mode').addEventListener('change', showMode); showMode();
+$('join').addEventListener('click', e => {
+  const b = e.target.closest('[data-step]'); if (!b) return;
+  const d = +b.dataset.dir;
+  if (b.dataset.step === 'mode') { $('mode').value = String((+$('mode').value - 1 + d + 4) % 4 + 1); showMode(); }
+  else $('bots').value = Math.max(0, Math.min(99, (+$('bots').value || 0) + d));
+});
 $('vpn').addEventListener('close',()=>document.activeElement?.blur());
 $('vpn').addEventListener('toggle',()=>{
   if ($('vpn').open) {for (const k in keys) keys[k]=false; firing=fireHeld=adsHeld=dragging=false;}

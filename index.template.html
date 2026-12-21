@@ -242,6 +242,125 @@ kbd{background:#fff;color:#222;border-radius:4px;padding:0 6px;font-size:12px;te
 #emotewheel.open{display:grid}#emotewheel h4{grid-column:1/-1;margin:0 0 4px;font:900 18px system-ui;text-transform:uppercase;color:#fff}
 #emotewheel button{font:800 13px system-ui;color:#fff;background:linear-gradient(180deg,var(--rar),color-mix(in srgb,var(--rar) 50%,#16245a));border:3px solid #0d1a45;border-radius:10px;padding:10px 6px;cursor:pointer}
 #emotewheel button kbd{display:block;font:900 18px system-ui;margin-bottom:3px}#emotewheel button:disabled{filter:grayscale(1) brightness(.6);cursor:default}
+
+/* ---------- Lobby 2: kräftiger Comic-Stil (eigene Gestaltung), Schrift „Lilita One“ (OFL, fonts/) wird beim Build eingebettet ---------- */
+/*FONT*/
+#intro{--lbf:'Lilita One',system-ui,sans-serif;--navy:#0d1a45;--navy2:#16245a;--gelb:#ffd34d;--gelb2:#c98f00;--cyan:#5fd3ff}
+#intro .lb-top{padding:10px 26px;background:linear-gradient(180deg,#0e1a4ef7,#1d3a96eb);border-bottom:0;box-shadow:0 4px 0 var(--gelb),0 10px 0 #0d1a4538}
+#intro .lb-logo{font:400 30px/1 var(--lbf);letter-spacing:.01em;transform:skew(-7deg);text-shadow:3px 3px 0 var(--navy)}
+#intro .lb-tabs{gap:2px}
+#intro .lb-tabs button{position:relative;font:400 25px/1 var(--lbf);letter-spacing:.04em;color:#a9bff5;padding:10px 18px 12px;border-radius:8px;background:none;box-shadow:none;transform:skew(-7deg)}
+#intro .lb-tabs button:hover{color:#fff;background:#ffffff14}
+#intro .lb-tabs button[aria-selected=true]{color:#fff;background:linear-gradient(180deg,#ffffff26,#ffffff08);text-shadow:0 0 14px #9fe3ff,2px 2px 0 var(--navy)}
+#intro .lb-tabs button[aria-selected=true]::after{content:"";position:absolute;left:12px;right:12px;bottom:-1px;height:5px;border-radius:3px;background:var(--gelb);box-shadow:0 0 10px #ffd34d}
+#lbFriendsBtn{display:flex;align-items:center;gap:7px;border:3px solid var(--navy);border-radius:12px;background:#24409a;color:#dfe9ff;padding:6px 12px;cursor:pointer;font:400 20px var(--lbf);box-shadow:0 4px 0 var(--navy);position:relative}
+#lbFriendsBtn:hover{background:#2f50b8}#lbFriendsBtn[aria-pressed=true]{background:var(--cyan);color:var(--navy2)}
+#lbFriendsBtn.on::after{content:"";position:absolute;right:-5px;top:-5px;width:12px;height:12px;border-radius:50%;background:#7dff6a;border:3px solid var(--navy)}
+#intro #lbLevel .lvl{font:400 22px var(--lbf)}#intro #lbLevel small{font:400 13px var(--lbf);letter-spacing:.04em}
+/* Spielen: Modus-Karte und großer Spielen-Knopf unten rechts */
+#intro .lb-pane[data-pane=spielen]{width:min(380px,40vw);bottom:3.5vh}
+#intro #join{background:none;border:0;box-shadow:none;padding:0;display:flex;flex-direction:column;gap:10px}
+#intro .lb-name{display:flex;align-items:center;gap:10px;background:#0d1a45d9;border:3px solid var(--navy);border-radius:14px;padding:6px 6px 6px 14px}
+#intro .lb-name label{margin:0;font:400 17px var(--lbf);color:#9fb4ee;letter-spacing:.05em;text-transform:uppercase}
+body #intro .lb-name input{height:40px;padding:6px 12px;border:2px solid #3a55b8;background:#16245a;border-radius:10px;font:400 20px var(--lbf);letter-spacing:.02em}
+.lb-modecard{display:flex;gap:12px;background:linear-gradient(135deg,#2448b8f2,#16245af2);border:4px solid var(--navy);border-radius:18px;padding:10px;box-shadow:0 6px 0 #0d1a4570}
+.lb-modeimg{flex:0 0 112px;border-radius:12px;overflow:hidden;background:linear-gradient(#6fd2ff,#bff1ff);border:3px solid var(--navy)}.lb-modeimg svg{display:block;width:100%;height:100%}
+.lb-modeinfo{flex:1;min-width:0}.lb-modeinfo>small{display:block;font:400 14px var(--lbf);letter-spacing:.08em;text-transform:uppercase;color:var(--cyan)}
+.lb-modeinfo>b{display:block;font:400 24px/1.05 var(--lbf);margin-bottom:6px;text-shadow:2px 2px 0 var(--navy)}
+#intro .lb-pick{display:flex;align-items:center;gap:6px;margin-top:5px}
+#intro .lb-pick span,#intro .lb-pick label{flex:1;margin:0;text-align:center;font:400 19px var(--lbf);letter-spacing:.03em;color:#fff}
+#intro .lb-pick label{flex:0 0 auto;color:#9fb4ee;font-size:16px}
+#intro .lb-pick select{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+body #intro .lb-pick input{flex:1;width:auto;min-width:0;height:32px;padding:0 4px;text-align:center;border:2px solid #3a55b8;background:#0d1a45;border-radius:8px;font:400 19px var(--lbf);-moz-appearance:textfield}
+#intro .lb-pick input::-webkit-inner-spin-button{-webkit-appearance:none}
+body #intro #join .lb-pick button{flex:0 0 32px;width:32px;height:32px;padding:0;display:grid;place-items:center;border-radius:50%;background:var(--cyan);color:var(--navy2);font:400 22px/1 var(--lbf);box-shadow:0 3px 0 #2a8ab8;border:2px solid var(--navy)}
+body #intro #join .lb-pick button:hover{background:#9fe7ff}
+body #intro #join #startbtn{position:relative;overflow:hidden;justify-content:center;gap:14px;padding:14px 22px 16px;border:4px solid var(--navy);border-radius:18px;font:400 48px/1 var(--lbf);letter-spacing:.04em;text-transform:uppercase;color:var(--navy2);
+  background:repeating-linear-gradient(-55deg,#ffffff00 0 18px,#ffffff2e 18px 30px),linear-gradient(180deg,#ffe680,var(--gelb) 55%,#ffc21a);box-shadow:0 8px 0 var(--gelb2),0 12px 24px #0d1a4566;transform:skew(-5deg);transition:transform .12s,filter .12s}
+body #intro #join #startbtn:hover{filter:brightness(1.07);transform:skew(-5deg) scale(1.025)}
+body #intro #join #startbtn:active{transform:skew(-5deg) translateY(5px);box-shadow:0 3px 0 var(--gelb2)}
+#intro #startbtn::after{content:"";position:absolute;top:0;bottom:0;width:40%;left:-60%;background:linear-gradient(90deg,#fff0,#fff9,#fff0);transform:skew(-20deg);animation:lbGlanz 3.2s ease-in-out infinite}
+@keyframes lbGlanz{0%,55%{left:-60%}100%{left:130%}}
+#intro #vpnButton{margin-top:0;border:3px solid var(--navy);border-radius:14px;background:#0d1a45d9;font:400 18px var(--lbf);letter-spacing:.02em}
+#intro #vpnButton small{font:400 14px var(--lbf)}
+/* Mit verbundenem Tailscale-Spielnetz startet man über das Spielnetz: dann ist dieser Knopf der große Spielen-Knopf */
+body #intro #join #startbtn[hidden]+#vpnButton{padding:16px 20px;font-size:24px;white-space:nowrap;color:var(--navy2);border-radius:18px;transform:skew(-5deg);background:repeating-linear-gradient(-55deg,#ffffff00 0 18px,#ffffff2e 18px 30px),linear-gradient(180deg,#ffe680,var(--gelb) 55%,#ffc21a);box-shadow:0 8px 0 var(--gelb2)}
+body #intro #join #startbtn[hidden]+#vpnButton small{color:#16245a;background:#ffffff80;border-radius:8px;padding:3px 8px}
+#intro #mpinfo{margin:0;font-size:13px;color:#fff;text-shadow:0 1px 3px #0d1a45}
+/* Lobby nach dem Beitreten */
+#intro #lbParty{background:linear-gradient(160deg,#2448b8f2,#16245af2)}
+#intro #lbParty h2,#intro .lb-box h2{font:400 34px/1 var(--lbf);letter-spacing:.03em;transform:skew(-6deg);text-shadow:3px 3px 0 var(--navy)}
+#intro #lbParty li{font:400 18px var(--lbf);letter-spacing:.02em}#intro #lbParty li small{font:400 14px var(--lbf)}
+#intro #lbParty button{font:400 22px var(--lbf);letter-spacing:.04em;border:3px solid var(--navy);border-radius:14px}
+#intro #lbParty button.go{position:relative;overflow:hidden;font-size:32px;white-space:nowrap;padding:12px;color:var(--navy2);background:repeating-linear-gradient(-55deg,#ffffff00 0 18px,#ffffff2e 18px 30px),linear-gradient(180deg,#ffe680,var(--gelb) 55%,#ffc21a);box-shadow:0 7px 0 var(--gelb2);transform:skew(-5deg)}
+#intro #lbParty kbd{font:400 13px var(--lbf)}
+#intro .lb-box h3{font:400 20px var(--lbf);letter-spacing:.03em;margin:12px 0 4px}
+#intro .lb-kats button,#intro #lbEquip{font-family:var(--lbf);font-weight:400;letter-spacing:.04em}
+#intro .lb-card b{font:400 15px var(--lbf);letter-spacing:.02em}#intro #lbStats b{font:400 24px var(--lbf)}
+#intro .lb-skinname b{font-family:var(--lbf);font-weight:400;letter-spacing:.01em;-webkit-text-stroke:3px var(--navy)}
+#intro .lb-skinname small{font:400 14px var(--lbf);letter-spacing:.1em}
+/* Namensschilder unter den Figuren, freie Plätze, Tailscale-Freunde als Hologramm */
+#intro .lb-tag{font:400 19px/1.05 var(--lbf);letter-spacing:.02em;color:#fff;text-align:center;background:linear-gradient(180deg,#2a4cc0,#16245a);border:3px solid var(--navy);border-radius:10px;padding:4px 14px 5px;box-shadow:0 4px 0 #0d1a4580;transform-origin:50% 0}
+.lb-tag small{display:block;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--cyan)}
+#intro .lb-tag.me{background:linear-gradient(180deg,#ffe680,#ffc21a);color:#16245a}#intro .lb-tag.me small{color:#7a5600}
+#intro .lb-tag.holo{background:#5fd3ff40;border-color:#9fe7ff;color:#e9fbff;backdrop-filter:blur(3px);box-shadow:0 0 16px #5fd3ff80}
+#intro .lb-tag.holo small{color:#b9f2ff}
+.lb-tag button{pointer-events:auto;display:block;margin:5px auto 0;font:400 14px var(--lbf);letter-spacing:.05em;text-transform:uppercase;color:var(--navy2);background:var(--gelb);border:2px solid var(--navy);border-radius:8px;padding:3px 10px;cursor:pointer;box-shadow:0 3px 0 var(--gelb2)}
+.lb-plus{position:absolute;left:0;top:0;pointer-events:auto;display:flex;flex-direction:column;align-items:center;gap:4px;background:none;border:0;cursor:pointer;color:#fff;font:400 15px var(--lbf);letter-spacing:.05em;text-transform:uppercase;text-shadow:0 2px 0 #0d1a45}
+.lb-plus i{display:grid;place-items:center;width:62px;height:62px;border-radius:50%;border:4px dashed #ffffffd0;background:#16245a66;font:400 44px/1 var(--lbf);font-style:normal;transition:transform .15s,background .15s}
+.lb-plus:hover i{transform:scale(1.1);background:#5fd3ff99}
+/* Freundesliste (Tailscale) links */
+.lb-friends{position:absolute;z-index:3;left:24px;top:96px;width:min(300px,30vw);max-height:calc(100vh - 330px);display:flex;flex-direction:column;background:#0d1a45e6;border:4px solid var(--navy);border-radius:18px;box-shadow:0 6px 0 #0d1a4560;color:#fff;overflow:hidden}
+.lb-friends[hidden]{display:none}
+.lb-friends header{display:flex;align-items:baseline;justify-content:space-between;padding:12px 16px 8px;background:linear-gradient(90deg,#24409a,#16245a)}
+.lb-friends h3{margin:0;font:400 24px/1 var(--lbf);letter-spacing:.04em;transform:skew(-6deg)}
+.lb-friends header small{font:400 13px var(--lbf);letter-spacing:.08em;color:var(--cyan);text-transform:uppercase}
+.lb-friends ul{list-style:none;margin:0;padding:6px 8px;overflow:auto}
+.lb-friends li{display:flex;align-items:flex-start;gap:10px;padding:7px 8px;border-radius:12px}
+.lb-friends li:hover{background:#ffffff10}
+.lb-friends .av{position:relative;flex:0 0 38px;height:38px;border-radius:11px;display:grid;place-items:center;font:400 20px var(--lbf);color:#16245a;background:var(--c);border:3px solid var(--navy)}
+.lb-friends .av::after{content:"";position:absolute;right:-5px;bottom:-5px;width:11px;height:11px;border-radius:50%;border:3px solid var(--navy);background:#6b7aa8}
+.lb-friends li.on .av::after{background:#7dff6a}
+.lb-friends .who{flex:1;min-width:0}.lb-friends .who b{display:block;font:400 17px/1.1 var(--lbf);letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lb-friends .who small{display:block;font-size:11px;color:#9fb4ee;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lb-friends li.off{opacity:.6}
+.lb-friends .acts{display:flex;gap:6px;margin-top:5px}
+.lb-friends li button,.lb-friends .foot button{font:400 13px var(--lbf);letter-spacing:.05em;text-transform:uppercase;border:2px solid var(--navy);border-radius:8px;padding:5px 8px;cursor:pointer;background:var(--gelb);color:var(--navy2);box-shadow:0 3px 0 var(--gelb2)}
+.lb-friends li button.join{background:var(--cyan);box-shadow:0 3px 0 #2a8ab8}
+.lb-friends p{margin:4px 16px 10px;font-size:13px;line-height:1.45;color:#cfe0ff}
+.lb-friends .foot{padding:10px 12px 12px;border-top:2px solid #ffffff14;display:flex;gap:8px}.lb-friends .foot button{flex:1;padding:8px;font-size:15px}
+.lb-friends h4{margin:8px 16px 2px;font:400 13px var(--lbf);letter-spacing:.1em;text-transform:uppercase;color:#9fb4ee}
+/* Emotes in der Lobby: Knopf unter der Figur und Rad */
+.lb-left{position:absolute;z-index:3;left:6vw;bottom:5vh;display:flex;flex-direction:column;align-items:flex-start;gap:14px;max-width:min(380px,40vw)}
+#intro .lb-left .lb-skinname{position:static;max-width:none}
+.lb-emotebtn{transform:skew(-6deg);display:flex;align-items:center;gap:8px;padding:8px 16px 9px 12px;border:4px solid var(--navy);border-radius:16px;cursor:pointer;
+  background:linear-gradient(180deg,#b77bff,#7a3cd0);color:#fff;font:400 22px/1 var(--lbf);letter-spacing:.04em;text-transform:uppercase;box-shadow:0 6px 0 #4a1f8a;text-shadow:2px 2px 0 #3a1470}
+.lb-emotebtn:hover{filter:brightness(1.1)}.lb-emotebtn.dancing{background:linear-gradient(180deg,#ff8ad0,#d63c9a);box-shadow:0 6px 0 #8a1f5c}
+.lb-emotebtn kbd{font:400 13px var(--lbf);background:#0003;border-radius:5px;padding:2px 6px;text-shadow:none}
+#intro:not([data-tab=spielen]) .lb-emotebtn,#intro:not([data-tab=spielen]) .lb-plus,#intro:not([data-tab=spielen]) .lb-friends,#intro:not([data-tab=spielen]) #lbTags{display:none}
+.lb-emotes{position:absolute;inset:0;z-index:6;display:grid;place-items:center;background:radial-gradient(circle,#0d1a4599 0,#0d1a45d9 70%)}
+.lb-emotes[hidden]{display:none}
+.lb-wheel{position:relative;width:min(560px,92vmin);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#16245a 0 27%,#24409ae6 27.5% 70%,#16245a 70.5%);border:5px solid var(--navy);box-shadow:0 0 0 6px #5fd3ff55,0 20px 60px #0008}
+.lb-wheel>button{position:absolute;left:50%;top:50%;width:25%;aspect-ratio:1;margin:-12.5% 0 0 -12.5%;transform:rotate(var(--a)) translateY(-145%) rotate(calc(-1 * var(--a)));border-radius:50%;border:4px solid var(--navy);cursor:pointer;padding:0;overflow:hidden;
+  background:radial-gradient(circle at 50% 35%,#fff6,#fff0 60%),linear-gradient(180deg,var(--rar),color-mix(in srgb,var(--rar) 45%,#16245a));color:#fff;transition:transform .12s;box-shadow:0 4px 0 #0d1a45}
+.lb-wheel>button:hover:not(:disabled){transform:rotate(var(--a)) translateY(-145%) rotate(calc(-1 * var(--a))) scale(1.12);z-index:1}
+.lb-wheel>button img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 20%}
+.lb-wheel>button b{position:absolute;left:0;right:0;bottom:8%;font:400 13px/1 var(--lbf);letter-spacing:.02em;text-shadow:1px 1px 0 #0d1a45,0 0 4px #0d1a45}
+.lb-wheel>button kbd{position:absolute;top:6%;left:50%;transform:translateX(-50%);font:400 13px var(--lbf);background:#0d1a45cc;border-radius:5px;padding:0 5px}
+.lb-wheel>button:disabled{filter:grayscale(1) brightness(.55);cursor:default}
+.lb-wheel .mitte{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:50%;text-align:center;font:400 26px/1.1 var(--lbf);letter-spacing:.04em;color:#fff;text-transform:uppercase;pointer-events:none}
+.lb-wheel .mitte small{display:block;font-size:12px;color:#9fb4ee;letter-spacing:.06em;margin-top:6px;text-transform:none;font-family:system-ui}
+.lb-wheel .stopp{left:50%;top:auto;bottom:24%;width:auto;aspect-ratio:auto;margin:0;transform:translateX(-50%);border-radius:10px;padding:4px 12px;font:400 15px var(--lbf);background:#ff5a6e;box-shadow:0 3px 0 #a3283a}
+.lb-wheel .stopp:hover:not(:disabled){transform:translateX(-50%) scale(1.06)}
+@media(max-width:900px){.lb-friends{display:none!important}#lbFriendsBtn{padding:4px 8px;font-size:16px}#intro .lb-tabs button{font-size:17px;padding:8px 10px}#intro .lb-logo{display:none}.lb-left{left:auto;right:12px;top:76px;bottom:auto}.lb-emotebtn{font-size:16px}body #intro #join #startbtn{font-size:34px}.lb-modeimg{display:none}#intro .lb-pane[data-pane=spielen]{left:4vw;right:4vw;width:auto}}
+@media(max-height:700px){body #intro #join #startbtn{font-size:36px;padding:10px 18px 12px}.lb-modeimg{flex-basis:84px}body #intro .lb-name input{height:34px}.lb-friends{max-height:calc(100vh - 260px)}}
+/* Tailscale-Fenster im Lobby-Stil */
+#vpn{border:4px solid #0d1a45;border-radius:20px;background:linear-gradient(170deg,#24409a,#16245a 45%,#101c4a);box-shadow:0 10px 0 #0d1a4580,0 30px 80px #0009}
+#vpn h2{font:400 30px/1.1 'Lilita One',system-ui;letter-spacing:.02em;transform:skew(-5deg)}
+#vpn .tabs{background:#0d1a45}#vpn .tabs [aria-pressed=true]{background:#5fd3ff;color:#16245a}
+#vpn button,#vpn .cta{font-family:'Lilita One',system-ui;font-weight:400;letter-spacing:.03em;font-size:16px}
+#vpn .cta{background:#ffd34d;color:#16245a;border:3px solid #0d1a45;border-radius:12px;box-shadow:0 5px 0 #c98f00;font-size:20px}
+#vpnDevices label{background:#0d1a45;border:3px solid #24409a;border-radius:12px}#vpnDevices label:has(input:checked){border-color:#ffd34d}
 </style></head><body>
 <div id="hud">
   <canvas id="minimap" width="200" height="200"></canvas>
@@ -269,18 +388,23 @@ kbd{background:#fff;color:#222;border-radius:4px;padding:0 6px;font-size:12px;te
   <header class="lb-top">
     <div class="lb-logo">WELTEN<b>WANDERER</b></div>
     <nav class="lb-tabs" role="tablist"><button type="button" role="tab" data-tab="spielen">Spielen</button><button type="button" role="tab" data-tab="spind">Spind</button><button type="button" role="tab" data-tab="fortschritt">Fortschritt</button></nav>
+    <button type="button" id="lbFriendsBtn" title="Freunde über Tailscale" hidden><svg width="22" height="22" viewBox="0 0 22 22" fill="currentColor" aria-hidden="true"><circle cx="8" cy="7" r="4"/><path d="M1 19c0-4 3-6.5 7-6.5s7 2.5 7 6.5z"/><circle cx="16" cy="8" r="3" opacity=".7"/><path d="M16 12.5c3 0 5 2 5 5.5h-4.5c0-2.2-.7-4-2.2-5.3.5-.1 1.1-.2 1.7-.2z" opacity=".7"/></svg><b id="lbFriendsCount">0</b></button>
     <div id="lbLevel"></div>
   </header>
-  <div class="lb-skinname" id="lbSkinName"></div><div id="lbTags"></div>
+  <aside class="lb-friends" id="lbFriends" hidden></aside>
+  <div class="lb-left"><button type="button" class="lb-emotebtn" id="lbEmoteBtn" title="Emote in der Lobby (Taste N)"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="13" cy="13" r="10.5"/><path d="M8.5 15.5c2.4 3 6.6 3 9 0"/><path d="M9 10h.01M17 10h.01" stroke-width="3.2"/></svg><span>Emote</span><kbd>N</kbd></button><div class="lb-skinname" id="lbSkinName"></div></div><div id="lbTags"></div>
+  <div class="lb-emotes" id="lbEmotes" hidden><div class="lb-wheel" id="lbWheel"></div></div>
   <section class="lb-pane" data-pane="spielen"><div class="lb-box" id="lbParty"></div><form class="lb-box" id="join">
-  <h2>Spielen</h2><p class="sub">Battle Royale · Lindenau-Insel</p>
-  <label for="pname">Spielername</label>
-  <input id="pname" maxlength="16" placeholder="Dein Name" autocomplete="off">
-  <div class="options">
-    <div><label for="mode">Spielmodus</label><select id="mode"><option value="1">Solo</option><option value="2">Duos</option><option value="3">Trios</option><option value="4">Squads</option></select></div>
-    <div><label for="bots">Bots</label><input id="bots" type="number" min="0" max="99" step="1" value="8" inputmode="numeric" title="0 bis 99 Bots"></div>
+  <div class="lb-name"><label for="pname">Name</label><input id="pname" maxlength="16" placeholder="Dein Name" autocomplete="off"></div>
+  <div class="lb-modecard">
+    <div class="lb-modeimg" aria-hidden="true"><svg viewBox="0 0 120 80"><path d="M0 62 C20 48 34 58 52 44 S90 30 120 40 V80 H0Z" fill="#3fbf8a"/><path d="M0 70 C30 60 60 72 120 58 V80 H0Z" fill="#2f9e70"/><circle cx="92" cy="20" r="9" fill="#ffd34d"/><path d="M38 44 l10 -16 l10 16z" fill="#fff" opacity=".9"/><path d="M14 30 h22 l-4 6 h-14z" fill="#ff8a3d"/><path d="M25 30 v-10 M18 22 q7 -8 14 0" stroke="#fff" stroke-width="2" fill="none"/></svg></div>
+    <div class="lb-modeinfo"><small>Battle Royale</small><b>Lindenau-Insel</b>
+      <div class="lb-pick"><button type="button" data-step="mode" data-dir="-1" aria-label="Vorheriger Modus"><svg width="12" height="14" viewBox="0 0 12 14" fill="currentColor" aria-hidden="true"><path d="M10 1 2 7l8 6z"/></svg></button><span id="lbModeName">Solo</span><button type="button" data-step="mode" data-dir="1" aria-label="Nächster Modus"><svg width="12" height="14" viewBox="0 0 12 14" fill="currentColor" aria-hidden="true"><path d="M2 1l8 6-8 6z"/></svg></button>
+        <select id="mode" aria-label="Spielmodus" tabindex="-1"><option value="1">Solo</option><option value="2">Duos</option><option value="3">Trios</option><option value="4">Squads</option></select></div>
+      <div class="lb-pick"><button type="button" data-step="bots" data-dir="-1" aria-label="Ein Bot weniger">−</button><label for="bots">Bots</label><input id="bots" type="number" min="0" max="99" step="1" value="8" inputmode="numeric" title="0 bis 99 Bots"><button type="button" data-step="bots" data-dir="1" aria-label="Ein Bot mehr">+</button></div>
+    </div>
   </div>
-  <button id="startbtn" type="submit">Spielen <svg width="23" height="18" viewBox="0 0 23 18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 9h20m-8-7 8 7-8 7"/></svg></button>
+  <button id="startbtn" type="submit"><span>Spielen</span><svg width="30" height="26" viewBox="0 0 30 26" fill="currentColor" aria-hidden="true"><path d="M4 2 L27 13 L4 24 Z"/></svg></button>
   <button type="button" id="vpnButton" hidden><span><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10" cy="4" r="2.7"/><circle cx="4" cy="15" r="2.7"/><circle cx="16" cy="15" r="2.7"/><path d="M5 12 9 6m2 0 4 6M7 15h6"/></svg>Über Tailscale spielen</span><small id="vpnBadge">Privat</small></button>
   <p id="mpinfo"></p>
 </form></section>

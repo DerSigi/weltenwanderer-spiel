@@ -2,6 +2,8 @@
 // (Spielen · Spind · Fortschritt), Stufe/EP oben rechts. Eigenes Design.
 // Die Figuren nutzen dieselben Modelle wie im Spiel, werden hier aber mit Toon-Materialien und Umrisslinien gezeichnet.
 // Nach dem Beitreten bleibt die Lobby erreichbar (Taste O im Übungsplatz) und zeigt die Mitspieler neben dir.
+// Vor dem Beitreten stehen Freunde aus dem Tailscale-Netz als Hologramm auf den freien Sockeln (Einladen/Beitreten).
+// Emotes gehen auch hier (Knopf unter der Figur bzw. Taste N); im Spiel laufen sie als Pose 'emote:<id>', die Mitspieler sehen.
 import * as THREE from 'three';
 import { toon, palette, mesh } from '../world/materials.js';
 import { makeRng } from '../world/noise.js';
@@ -44,9 +46,9 @@ function makeGlider(id, color = JACKE) {
   m.position.y = 1.45; return m;
 }
 
-export function createLobby({ onLook } = {}) {
+export function createLobby({ onLook, onEmote, poseOf } = {}) {
   const intro = $('intro'), canvas = $('lobbyStage');
-  const lobby = { active: true, visible: true, connected: false, skinId: F.getAuswahl('skin'), gliderId: F.getAuswahl('gleiter'), emoteId: null, kat: 'skin', preview: null };
+  const lobby = { active: true, visible: true, connected: false, skinId: F.getAuswahl('skin'), gliderId: F.getAuswahl('gleiter'), emoteId: null, kat: 'skin', preview: null, danceId: null, myName: '' };
   let renderer = null;
   try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true }); } catch (e) { lobby.active = false; }
   const gradientMap = makeGradient(), matCache = new Map();
@@ -94,24 +96,124 @@ export function createLobby({ onLook } = {}) {
   canvas.addEventListener('pointermove', (e) => { if (drag) spin = drag.s + (e.clientX - drag.x) * 0.01; });
   canvas.addEventListener('pointerup', () => { drag = null; });
 
-  // ---------- Mitspieler neben dir auf eigenen Sockeln ----------
+  // ---------- Mitspieler neben dir auf eigenen Sockeln, Tailscale-Freunde als Hologramm, freie Plätze ----------
   const party = new THREE.Group(); scene.add(party);
   const tags = $('lbTags');
-  let partyKey = '', partyList = [];
+  let partyKey = '', partyList = [], friends = { available: false }, ts = null;
   const SLOTS = [[-1.55, -0.7], [1.55, -0.7], [-2.9, -1.6], [2.9, -1.6], [-4.1, -2.6], [4.1, -2.6], [0, -3.2]];
-  lobby.setParty = (list) => {
-    const k = JSON.stringify(list.map(p => [p.id, p.skin, p.name, p.host]));
+  const holoMat = new THREE.MeshBasicMaterial({ color: 0x7fe6ff, transparent: true, opacity: 0.42, depthWrite: false });
+  const holoMat2 = new THREE.MeshBasicMaterial({ color: 0xd8f8ff, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.BackSide });
+  const tag = (cls, html) => { const d = document.createElement('div'); d.className = 'lb-tag ' + cls; d.innerHTML = html; tags.appendChild(d); return d; };
+  const myTag = tag('me', ''); myTag.hidden = true;
+  function setMyTag() {
+    const name = lobby.myName || $('pname')?.value.trim() || 'Du';
+    myTag.innerHTML = `${esc(name)}<small>Stufe ${F.stats().level}${lobby.danceId ? ' · tanzt' : ''}</small>`;
+  }
+  $('pname')?.addEventListener('input', setMyTag);
+  /** Freunde aus dem Tailscale-Netz, die (noch) nicht in deiner Runde sind */
+  const holoFriends = () => friends.available && friends.phase === 'online' && !friends.room && !lobby.connected ? friends.peers.filter(p => p.Online) : [];
+  function buildParty() {
+    const list = partyList.src || [], holos = holoFriends();
+    const k = JSON.stringify([list.map(p => [p.id, p.skin, p.name, p.host]), holos.map(p => [p.ID, p.Name]), friends.available, lobby.connected]);
     if (k === partyKey) return; partyKey = k;
-    party.clear(); tags.innerHTML = ''; partyList = [];
-    list.slice(0, SLOTS.length).forEach((p, i) => {
+    party.clear(); for (const p of partyList) p.tag.remove(); partyList = []; partyList.src = list;
+    let i = 0;
+    for (const p of list.slice(0, SLOTS.length)) {
       const [x, z] = SLOTS[i], g = sockel(0.62, party, x, z);
       const f = celify(buildSkinnedPlayer(ctx(Math.abs(p.id) * 31 + 7), skinById(p.skin), p.color ?? JACKE), gradientMap, matCache);
       f.scale.setScalar(0.92); f.rotation.y = Math.PI - x * 0.12; g.add(f);
-      const tag = document.createElement('div'); tag.className = 'lb-tag'; tag.textContent = (p.host ? '★ ' : '') + p.name; tags.appendChild(tag);
-      partyList.push({ f, tag, t: i * 1.7 });
-    });
-  };
+      partyList.push({ id: p.id, f, tag: tag('', `${p.host ? '★ ' : ''}${esc(p.name)}<small>${p.host ? 'Gastgeber' : 'Bereit'}</small>`), t: i * 1.7, emoteKey: null, emoteT0: 0 });
+      i++;
+    }
+    for (const p of holos.slice(0, Math.max(0, SLOTS.length - i))) {
+      const [x, z] = SLOTS[i], g = sockel(0.62, party, x, z);
+      const f = buildSkinnedPlayer(ctx(7), skinById('wanderer'), JACKE);
+      const meshes = []; f.traverse(o => { if (o.isMesh) meshes.push(o); });
+      for (const o of meshes) { o.material = holoMat; o.castShadow = false; const o2 = new THREE.Mesh(o.geometry, holoMat2); o2.scale.setScalar(1.04); o2.raycast = () => {}; o.add(o2); }
+      f.scale.setScalar(0.92); f.rotation.y = Math.PI - x * 0.12; g.add(f);
+      const el = tag('holo', `${esc(p.Name || p.IP)}<small>Tailscale · online</small><button type="button" data-invite="${esc(p.ID)}">Einladen</button>`);
+      partyList.push({ f, tag: el, t: i * 1.7, holo: true });
+      i++;
+    }
+    // freie Plätze mit „+“ (nur mit Tailscale-Spielnetz und solange du noch keiner Runde beigetreten bist)
+    if (friends.available && !lobby.connected) for (; i < 2; i++) {
+      const [x, z] = SLOTS[i], g = sockel(0.62, party, x, z);
+      const el = document.createElement('button'); el.type = 'button'; el.className = 'lb-plus'; el.innerHTML = '<i>+</i>Einladen'; el.dataset.invite = ''; tags.appendChild(el);
+      partyList.push({ f: g, tag: el, t: 0, plus: true });
+    }
+  }
+  lobby.setParty = (list) => { partyList.src = list; buildParty(); };
+  tags.addEventListener('click', (e) => { const b = e.target.closest('[data-invite]'); if (b && ts) ts.invite(b.dataset.invite || null); });
   const _v = new THREE.Vector3();
+  // Bildschirmposition eines Punkts (Namensschild unter den Füßen)
+  const screenAt = (obj, dy) => { obj.getWorldPosition(_v); _v.y += dy; _v.project(camera); return `translate(${((_v.x + 1) / 2 * innerWidth).toFixed(0)}px,${((1 - _v.y) / 2 * innerHeight).toFixed(0)}px)`; };
+
+  // ---------- Freundesliste (Tailscale) ----------
+  const fBox = $('lbFriends'), fBtn = $('lbFriendsBtn');
+  let fOpen = null; // null = automatisch: offen, solange Tailscale nicht verbunden ist (danach stehen die Freunde als Hologramm auf der Bühne)
+  const farbe = (s) => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return `hsl(${h % 360} 85% 68%)`; };
+  function hudFriends() {
+    const offen = fOpen ?? (friends.phase !== 'online' || !holoFriends().length);
+    fBtn.hidden = !friends.available; fBox.hidden = !friends.available || !offen;
+    fBtn.setAttribute('aria-pressed', String(offen && friends.available));
+    if (!friends.available) return;
+    const peers = friends.peers || [], on = peers.filter(p => p.Online);
+    $('lbFriendsCount').textContent = on.length; fBtn.classList.toggle('on', on.length > 0);
+    const head = `<header><h3>Freunde</h3><small>Tailscale</small></header>`;
+    if (friends.phase !== 'online') {
+      fBox.innerHTML = head + `<p>${friends.phase === 'login' ? 'Tailscale wartet auf deine Anmeldung.' : 'Verbinde das Spielnetz, dann siehst du hier alle Geräte deiner Freunde und kannst sie in deine Lobby holen.'}</p><div class="foot"><button type="button" data-f="open">${friends.phase === 'login' ? 'Anmelden' : 'Tailscale verbinden'}</button></div>`;
+      return;
+    }
+    const li = (p) => `<li class="${p.Online ? 'on' : 'off'}"><span class="av" style="--c:${farbe(p.ID)}">${esc((p.Name || p.IP || '?')[0].toUpperCase())}</span><span class="who"><b>${esc(p.Name || p.IP)}</b><small>${esc([p.User, p.Online ? 'online' : 'offline'].filter(Boolean).join(' · '))}</small>${friends.room ? '' : `<span class="acts"><button type="button" data-f="invite" data-id="${esc(p.ID)}" title="In deine Lobby einladen">Einladen</button><button type="button" class="join" data-f="join" data-id="${esc(p.ID)}" title="Der Lobby dieses Geräts beitreten">Beitreten</button></span>`}</span></li>`;
+    const off = peers.filter(p => !p.Online);
+    fBox.innerHTML = head + (friends.room ? `<p>Du bist in einer Runde über Tailscale${friends.host ? ' und leitest sie' : ''}.</p>` : '') +
+      (peers.length ? `<h4>Online · ${on.length}</h4><ul>${on.map(li).join('') || '<li><span class="who"><small>Gerade niemand online.</small></span></li>'}</ul>${off.length ? `<h4>Offline · ${off.length}</h4><ul>${off.map(li).join('')}</ul>` : ''}`
+        : '<p>Noch keine Geräte sichtbar. Teile dein Spielgerät mit Freunden (Link im Tailscale-Fenster).</p>') +
+      `<div class="foot"><button type="button" data-f="open">${friends.room ? 'Runde verwalten' : 'Tailscale-Menü'} <kbd>F8</kbd></button></div>`;
+  }
+  fBox.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-f]'); if (!b || !ts) return;
+    if (b.dataset.f === 'open') ts.open(); else if (b.dataset.f === 'invite') ts.invite(b.dataset.id); else ts.join(b.dataset.id);
+  });
+  fBtn.addEventListener('click', () => { fOpen = fBox.hidden; hudFriends(); });
+  /** Zustand des Tailscale-Spielnetzes (aus spielnetz.js): { available, phase, peers, room, host } */
+  lobby.setFriends = (info) => {
+    const k = JSON.stringify(info);
+    if (k === lobby._fk) return; lobby._fk = k;
+    friends = { peers: [], ...info }; hudFriends(); buildParty(); setMyTag();
+  };
+  lobby.setTailscale = (api) => { ts = api; };
+
+  // ---------- Emotes in der Lobby ----------
+  const emBox = $('lbEmotes'), emBtn = $('lbEmoteBtn');
+  function hudEmoteBtn() { emBtn.classList.toggle('dancing', !!lobby.danceId); emBtn.querySelector('span').textContent = lobby.danceId ? 'Stopp' : 'Emote'; setMyTag(); }
+  function openEmotes() {
+    const st = F.stats(), liste = KATEGORIEN.emote.liste;
+    $('lbWheel').innerHTML = liste.slice(0, 8).map((e, i) => {
+      const u = F.unlockInfo(e.id, st, 'emote');
+      return `<button type="button" data-dance="${e.id}" style="--a:${i * 45}deg;--rar:${RARITIES[e.rarity].css}" ${u.frei ? '' : `disabled title="Gesperrt: ${esc(u.text)}"`}><img alt="" src="${thumb('emote', e.id)}"><kbd>${i + 1}</kbd><b>${esc(e.name)}</b></button>`;
+    }).join('') + `<div class="mitte">Emotes<small>Klicken oder 1–8 · N/Esc schließt</small></div>` + (lobby.danceId ? '<button type="button" class="stopp" data-dance="">Stopp</button>' : '');
+    emBox.hidden = false;
+  }
+  const closeEmotes = () => { emBox.hidden = true; };
+  lobby.dance = (id, fromGame) => {
+    if (id && !F.unlockInfo(id, F.stats(), 'emote').frei) return;
+    lobby.danceId = id || null; emoteT0 = (performance.now() - t0) / 1000;
+    closeEmotes(); hudEmoteBtn();
+    if (!fromGame) onEmote && onEmote(lobby.danceId);
+  };
+  emBtn.addEventListener('click', () => { if (lobby.danceId) lobby.dance(null); else openEmotes(); });
+  emBox.addEventListener('click', (e) => { const b = e.target.closest('[data-dance]'); if (b) { if (!b.disabled) lobby.dance(b.dataset.dance); } else closeEmotes(); });
+  addEventListener('keydown', (e) => {
+    if (!lobby.visible || intro.dataset.tab !== 'spielen' || e.repeat || e.target.closest?.('input,select,textarea') || document.querySelector('dialog[open]')) return;
+    if (!emBox.hidden) {
+      const n = /^Digit([1-8])$/.exec(e.code), liste = KATEGORIEN.emote.liste;
+      if (n && liste[+n[1] - 1]) lobby.dance(liste[+n[1] - 1].id);
+      else if (e.code === 'KeyN' || e.code === 'Escape') closeEmotes();
+      e.stopImmediatePropagation(); return;
+    }
+    if (e.code === 'KeyN') { if (lobby.danceId) lobby.dance(null); else openEmotes(); }
+  }, true);
 
   let camZ = 6.3, camY = 1.1, lookY = 0.95;
   function resize() {
@@ -138,7 +240,7 @@ export function createLobby({ onLook } = {}) {
     if (figure) {
       if (!drag) spin += Math.sin(t * 0.5) * 0.0015;
       figure.rotation.y = Math.PI + spin;
-      const em = lobby.emoteId && emoteById(lobby.emoteId);
+      const em = (lobby.emoteId || (intro.dataset.tab === 'spielen' && lobby.danceId)) && emoteById(lobby.emoteId || lobby.danceId);
       if (em) em.pose(figure.userData.parts, t - emoteT0);
       else { posePlayer(figure.userData.parts, 'idle', t); figure.userData.parts.armL.rotation.z -= 0.12; figure.userData.parts.armR.rotation.z += 0.12; }
       if (hop) { hop += dt; const k = Math.min(1, hop / 0.45); figure.position.y = Math.sin(k * Math.PI) * 0.22; if (k >= 1) { hop = 0; figure.position.y = 0; } }
@@ -146,11 +248,18 @@ export function createLobby({ onLook } = {}) {
     }
     const showTags = intro.dataset.tab === 'spielen';
     for (const p of partyList) {
-      posePlayer(p.f.userData.parts, 'idle', t + p.t); p.f.userData.parts.armL.rotation.z -= 0.12; p.f.userData.parts.armR.rotation.z += 0.12;
-      p.f.getWorldPosition(_v); _v.y += 2.0; _v.project(camera);
+      if (!p.plus) {
+        // Mitspieler tanzen mit, wenn sie im Spiel ein Emote machen (Pose 'emote:<id>' aus ihrem Zustand)
+        const po = !p.holo && poseOf ? poseOf(p.id) : null, em = po && po.startsWith('emote:') && emoteById(po.slice(6));
+        if (em) { if (p.emoteKey !== po) { p.emoteKey = po; p.emoteT0 = t; } em.pose(p.f.userData.parts, t - p.emoteT0); }
+        else { p.emoteKey = null; posePlayer(p.f.userData.parts, 'idle', t + p.t); p.f.userData.parts.armL.rotation.z -= 0.12; p.f.userData.parts.armR.rotation.z += 0.12; }
+        if (p.holo) p.f.position.y = 0.06 + Math.sin(t * 2 + p.t) * 0.04;
+      }
       p.tag.hidden = !showTags;
-      p.tag.style.transform = `translate(${((_v.x + 1) / 2 * innerWidth).toFixed(0)}px,${((1 - _v.y) / 2 * innerHeight).toFixed(0)}px) translate(-50%,-100%)`;
+      p.tag.style.transform = screenAt(p.f, p.plus ? 1.1 : -0.32) + (p.plus ? ' translate(-50%,-50%)' : ' translate(-50%,0)');
     }
+    myTag.hidden = !showTags || !figure;
+    if (figure && showTags) myTag.style.transform = screenAt(stage, -0.3) + ' translate(-50%,0)';
     party.visible = showTags;
     ring.rotation.z = t * 0.4;
     sparks.forEach((s, i) => { const a = s.userData.a + t * 0.5; s.position.set(Math.cos(a) * 1.25, s.userData.h + Math.sin(t * 1.3 + i) * 0.08, Math.sin(a) * 1.25); s.rotation.y = t * 2; });
@@ -252,7 +361,7 @@ export function createLobby({ onLook } = {}) {
   }
   intro.querySelector('.lb-tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) tab(b.dataset.tab); });
 
-  hudLevel(); rebuild();
+  hudLevel(); rebuild(); setMyTag();
   const q = new URLSearchParams(location.search);
   tab(['spind', 'fortschritt'].includes(q.get('lobby')) ? q.get('lobby') : 'spielen');
   if (KATEGORIEN[q.get('kat')]) { lobby.kat = q.get('kat'); rebuild(); hudSpind(); }
@@ -261,13 +370,13 @@ export function createLobby({ onLook } = {}) {
   lobby.skin = () => lobby.skinId;
   lobby.glider = () => lobby.gliderId;
   /** Nach dem Beitreten: Formular weg, Mitspieler-Karte an */
-  lobby.setConnected = () => { lobby.connected = true; intro.classList.add('connected'); };
+  lobby.setConnected = (name) => { lobby.connected = true; if (name) lobby.myName = name; intro.classList.add('connected'); setMyTag(); buildParty(); };
   lobby.show = (tabName = 'spielen') => {
     if (!lobby.active) return;
-    lobby.visible = true; intro.style.display = ''; hudLevel(); tab(tabName); resize(); last = performance.now();
+    lobby.visible = true; intro.style.display = ''; hudLevel(); setMyTag(); tab(tabName); resize(); last = performance.now();
     renderer.setAnimationLoop(frame);
   };
-  lobby.hide = () => { lobby.visible = false; intro.style.display = 'none'; if (renderer) renderer.setAnimationLoop(null); };
+  lobby.hide = () => { lobby.visible = false; closeEmotes(); intro.style.display = 'none'; if (renderer) renderer.setAnimationLoop(null); };
   lobby.close = lobby.hide;
   return lobby;
 }

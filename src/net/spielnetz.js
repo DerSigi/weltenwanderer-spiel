@@ -49,7 +49,9 @@ export function hostConnection(socket, onMessage, onClose, collision) {
 }
 
 export const hasStarter = typeof document !== "undefined" && document.documentElement.hasAttribute('data-spielrunde');
-export function setupSpielnetz(enter, playing) {
+// onFriends({ available, phase, peers, room, host }) meldet der Lobby die Geräte im Tailscale-Netz.
+// Rückgabe: { open, invite(id), join(id) } für die Freundesliste der Lobby (oder null ohne Starter).
+export function setupSpielnetz(enter, playing, onFriends) {
   const $ = id => document.getElementById('vpn' + id);
   const show = (id, visible) => $(id).hidden = !visible;
   const text = (id, value) => $(id).textContent = value;
@@ -86,6 +88,8 @@ export function setupSpielnetz(enter, playing) {
   }
   function render(s) {
     state = s;
+    onFriends?.({ available: true, phase: s.Phase || 'offline', room: !!(s.Room || inGame), host: s.Room?.Mode === 'host',
+      peers: (s.Peers || []).map(p => ({ ID: p.ID, Name: p.Name, IP: p.IP, User: p.User, Online: !!p.Online })) });
     const online = s.Phase === 'online', login = s.Phase === 'login', room = s.Room;
     text('Status', online ? 'Tailscale · verbunden' : login ? 'Tailscale · Anmeldung' : 'Tailscale · getrennt');
     text('Badge', online ? 'Verbunden' : login ? 'Anmeldung' : 'Privat');
@@ -168,7 +172,7 @@ export function setupSpielnetz(enter, playing) {
   if (!hasStarter) {
     for (const id of ['Offline','Other','End']) show(id,false);
     text('Identity','Für ein privates Spielnetz öffne das entpackte Paket mit Spielen.cmd (Windows) oder Spielen.command (Mac). Die einzelne HTML-Datei startet den lokalen Übungsmodus.');
-    return;
+    return null;
   }
   for (const [id,action] of Object.entries({Connect:'connect',End:'disconnect',Stop:'stop',Start:'start'}))
     $(id).onclick = () => call(action);
@@ -181,6 +185,15 @@ export function setupSpielnetz(enter, playing) {
       e.preventDefault(); if (!e.repeat) dialog.open ? dialog.close() : open();
     }
   });
+  // Aus der Lobby: Gerät vorauswählen und das Tailscale-Fenster öffnen (Start bestätigt man dort)
+  function pick(newMode, id) {
+    if (inGame || state.Room) { open(); return; }
+    mode = newMode; devices();
+    if (id) for (const input of $('Devices').querySelectorAll('input')) if (input.value === id) input.checked = true;
+    updateSelection(); open();
+  }
+  const api = { open, invite: id => pick('host', id), join: id => pick('join', id) };
   setInterval(()=>{if (dialog.open || state.Phase==='login' || inGame || state.Room || state.Phase==='online') call('status');},2000);
   call('status');
+  return api;
 }
