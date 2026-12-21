@@ -32,7 +32,6 @@ import { reloadDuration } from './game/reloadAnim.js';
 import { createCompass } from './game/compass.js';
 import { createSoundViz } from './game/soundViz.js';
 import { createAudioSettings } from './ui/audioSettings.js';
-import { createGrafikSettings } from './ui/grafikSettings.js';
 import { GEAR, gearModel, gearRarity, gearItem } from './game/gear.js';
 import { GearClient } from './game/gearClient.js';
 import { lootSpots } from './world/lootSpots.js';
