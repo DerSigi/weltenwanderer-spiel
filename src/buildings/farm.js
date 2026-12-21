@@ -1,42 +1,21 @@
-import { bevel, surface } from '../modelDetails.js';
+import { bevel } from '../modelDetails.js';
+import { sammler, requisiten, PUTZ, ROST, BLECH, LEINEN } from './baukasten.js';
 import { courses, shell } from './craft.js';
 // Bauernhof-Gebäude: Windmühle, Scheune, Pferdestall mit Koppel, Gemüsefeld.
 // Eigenes Design, nur prozedurale Geometrie. Geometrien gleicher Farbe werden
 // intern zu einem Mesh zusammengefasst (eigener kleiner Merge, kein Import).
 
-/** Sammelt Geometrien pro Farbe und fügt sie beim flush() zu je einem Mesh zusammen. */
-function kit(THREE, toon, mesh) {
-  const buckets = new Map();
-  const tmp = new THREE.Object3D();
+/** Kurzschreibweise über dem gemeinsamen Sammler (baukasten.js). */
+function kit(ctx) {
+  const { THREE } = ctx, S = sammler(ctx), tmp = new THREE.Object3D();
   function add(color, geo, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) {
     tmp.position.set(x, y, z); tmp.rotation.set(rx, ry, rz); tmp.updateMatrix();
-    const g = geo.index ? geo.toNonIndexed() : geo;
-    g.applyMatrix4(tmp.matrix);
-    if (!buckets.has(color)) buckets.set(color, []);
-    buckets.get(color).push(g);
+    S.add(color, geo.applyMatrix4(tmp.matrix));
   }
   const box = (color, w, h, d, x, y, z, rx, ry, rz) => add(color, new THREE.BoxGeometry(w, h, d), x, y, z, rx, ry, rz);
   /** Teil in lokalen Koordinaten (ox,oy,oz) einer um ry gedrehten Baugruppe bei (cx,cy,cz). */
   const loc = (color, geo, ox, oy, oz, cx, cy, cz, ry) => add(color, geo.translate(ox, oy, oz).rotateY(ry), cx, cy, cz);
-  function flush(parent) {
-    for (const [color, geos] of buckets) {
-      let n = 0; for (const g of geos) n += g.attributes.position.count;
-      const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3);
-      let o = 0;
-      for (const g of geos) {
-        pos.set(g.attributes.position.array, o);
-        nor.set(g.attributes.normal.array, o);
-        o += g.attributes.position.count * 3;
-      }
-      const bg = new THREE.BufferGeometry();
-      bg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-      bg.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-      bg.computeBoundingSphere();
-      parent.add(mesh(bg, color === 0x34465a ? surface(toon,color,.24,.14) : toon(color)));
-    }
-    buckets.clear();
-  }
-  return { add, box, loc, flush };
+  return { add, box, loc, S, flush: (parent) => S.fertig(parent) };
 }
 
 /** Holzzaun von (x1,z1) nach (x2,z2): Pfosten + Querlatten. */
@@ -60,9 +39,10 @@ function bale(K, THREE, P, x, y, z, ry) {
 }
 
 // ---------------------------------------------------------------- Windmühle
-export function buildWindmill({ THREE, toon, palette: P, mesh, rng }) {
+export function buildWindmill(ctx) {
+  const { THREE, toon, palette: P, mesh, rng } = ctx;
   const g = new THREE.Group();
-  const K = kit(THREE, toon, mesh);
+  const K = kit(ctx);
   const PI = Math.PI, oct = PI / 8, co = Math.cos(oct);
   const glass = 0x34465a, dark = 0x2e2118;
 
@@ -196,7 +176,7 @@ export function buildWindmill({ THREE, toon, palette: P, mesh, rng }) {
   const rotor = new THREE.Group();
   rotor.position.set(0, hubY, hubZ);
   rotor.rotation.x = -0.08; // leicht geneigte Welle
-  const R = kit(THREE, toon, mesh);
+  const R = kit(ctx);
   R.add(P.metal, new THREE.CylinderGeometry(0.42, 0.42, 0.45, 8).rotateX(PI / 2), 0, 0, 0);
   R.add(P.woodDark, new THREE.CylinderGeometry(0.2, 0.2, 0.3, 8).rotateX(PI / 2), 0, 0, 0.35);
   const Ls = 5.7;
@@ -221,9 +201,10 @@ export function buildWindmill({ THREE, toon, palette: P, mesh, rng }) {
 }
 
 // ---------------------------------------------------------------- Scheune
-export function buildBarn({ THREE, toon, palette: P, mesh, rng }) {
+export function buildBarn(ctx) {
+  const { THREE, toon, palette: P, mesh, rng } = ctx;
   const g = new THREE.Group();
-  const K = kit(THREE, toon, mesh);
+  const K = kit(ctx);
   const W = 8, D = 12, wallH = 4.4, rise = 3, y0 = 0.2;
   const dark = 0x2e2118, glass = 0x34465a, shingle = 0x93402f;
   const hw = W / 2, hd = D / 2;
@@ -371,9 +352,10 @@ export function buildBarn({ THREE, toon, palette: P, mesh, rng }) {
 }
 
 // ---------------------------------------------------------------- Pferdestall
-export function buildStable({ THREE, toon, palette: P, mesh, rng }) {
+export function buildStable(ctx) {
+  const { THREE, toon, palette: P, mesh, rng } = ctx;
   const g = new THREE.Group();
-  const K = kit(THREE, toon, mesh);
+  const K = kit(ctx);
   const PI = Math.PI;
   // Stall: x -7..7, z -9..-3 ; Koppel: x -10..10, z -3..9
   const zb = -9, zf = -3, xL = -7, xR = 7, hBack = 2.7, hFront = 3.6;
@@ -483,9 +465,10 @@ export function buildStable({ THREE, toon, palette: P, mesh, rng }) {
 }
 
 // ---------------------------------------------------------------- Gemüsefeld
-export function buildFieldPlot({ THREE, toon, palette: P, mesh, rng }) {
+export function buildFieldPlot(ctx) {
+  const { THREE, toon, palette: P, mesh, rng } = ctx;
   const g = new THREE.Group();
-  const K = kit(THREE, toon, mesh);
+  const K = kit(ctx);
   const PI = Math.PI;
   const soil = 0x8f7246, pumpkinC = 0xd9822b, cabbageC = 0xa9cf74, carrotC = 0xe0782a, crowC = 0x2a2a30;
   const hx = 7, hz = 5;

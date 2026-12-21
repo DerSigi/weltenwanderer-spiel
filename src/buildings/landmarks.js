@@ -2,21 +2,22 @@
 // und kleine Deckungen (Bruchsteinmauer, Holzstapel, Frachtstapel). Eigenes Design.
 // Geometrien gleicher Farbe werden zusammengefasst (wenige Meshes je Modell).
 import { bevel } from '../modelDetails.js';
+import { sammler, requisiten, PUTZ, ROST, BLECH, BETON, SACK, TARN } from './baukasten.js';
 import { courses, shell } from './craft.js';
 
 // Sammelt Geometrien je Farbe/Material und fügt sie am Ende zusammen.
-function kit(THREE, toon, mesh) {
-  const buckets = new Map();
+function kit(ctx) {
+  const { THREE, toon, mesh } = ctx, S = sammler(ctx), leucht = new Map();
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), UP = new THREE.Vector3(0, 1, 0);
   const push = (key, geo, pos = [0, 0, 0], rot = null, quat = null, scale = null) => {
-    const g = geo.index ? geo.toNonIndexed() : geo; g.deleteAttribute('uv');
     if (quat) Q.copy(quat); else Q.setFromEuler(E.set(rot ? rot[0] : 0, rot ? rot[1] : 0, rot ? rot[2] : 0));
     M.compose(new THREE.Vector3(...pos), Q, scale ? new THREE.Vector3(...scale) : new THREE.Vector3(1, 1, 1));
-    g.applyMatrix4(M);
-    if (!buckets.has(key)) buckets.set(key, []);
-    buckets.get(key).push(g);
+    geo.applyMatrix4(M);
+    if (key !== LAMP) return S.add(key, geo);
+    if (!leucht.has(key)) leucht.set(key, []); leucht.get(key).push(geo.toNonIndexed());
   };
   const K = {
+    S,
     box: (c, w, h, d, pos, rot) => push(c, bevel(THREE, w, h, d), pos, rot),
     plain: (c, w, h, d, pos, rot) => push(c, new THREE.BoxGeometry(w, h, d), pos, rot),
     cyl: (c, rt, rb, h, seg, pos, rot) => push(c, new THREE.CylinderGeometry(rt, rb, h, seg), pos, rot),
@@ -31,7 +32,7 @@ function kit(THREE, toon, mesh) {
       push(c, round ? new THREE.CylinderGeometry(t, t, len, 8) : new THREE.BoxGeometry(t, len, t), [mid.x, mid.y, mid.z], null, q);
     },
     finish(group, glow = {}) {
-      for (const [c, geos] of buckets) {
+      for (const [c, geos] of leucht) {
         let n = 0; for (const g of geos) n += g.attributes.position.count;
         const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3); let o = 0;
         for (const g of geos) { pos.set(g.attributes.position.array, o * 3); nor.set(g.attributes.normal.array, o * 3); o += g.attributes.position.count; g.dispose(); }
@@ -39,10 +40,9 @@ function kit(THREE, toon, mesh) {
         merged.setAttribute('position', new THREE.BufferAttribute(pos, 3));
         merged.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
         merged.computeBoundingSphere();
-        const mat = glow[c] ? toon(c, { emissive: c, emissiveIntensity: glow[c] }) : toon(c);
-        group.add(mesh(merged, mat));
+        group.add(mesh(merged, toon(c, { emissive: c, emissiveIntensity: glow[c] })));
       }
-      buckets.clear(); return group;
+      return S.fertig(group);
     },
   };
   return K;
@@ -59,8 +59,9 @@ function barrel(K, P, x, z, y = 0, r = 0.42, h = 1.05) {
 
 // ---------------------------------------------------------------------------
 // Leuchtturm: verjüngter, verputzter Turm mit Ringbändern, Galerie und Laterne.
-export function buildLighthouse({ THREE, toon, palette: P, mesh, rng }) {
-  const g = new THREE.Group(), K = kit(THREE, toon, mesh);
+export function buildLighthouse(ctx) {
+  const { THREE, palette: P, rng } = ctx;
+  const g = new THREE.Group(), K = kit(ctx);
   const band = rng() < 0.5 ? P.roofRed : P.roofBlue;
   // Sockel (ragt in den Boden)
   K.cyl(P.stoneDark, 3.5, 3.8, 2.2, 10, [0, 0.1, 0]);
@@ -103,8 +104,9 @@ export function buildLighthouse({ THREE, toon, palette: P, mesh, rng }) {
 
 // ---------------------------------------------------------------------------
 // Feldkapelle: Bruchsteinbau mit offenem Portal, Glockengiebel und Bänken.
-export function buildChapel({ THREE, toon, palette: P, mesh, rng }) {
-  const g = new THREE.Group(), K = kit(THREE, toon, mesh);
+export function buildChapel(ctx) {
+  const { THREE, palette: P, rng } = ctx;
+  const g = new THREE.Group(), K = kit(ctx);
   const W = 5.4, D = 8, S = 0.45, H = 4.2, roof = rng() < 0.5 ? P.roofBlue : P.stoneDark;
   K.box(P.stoneDark, W + 0.5, S + 1, D + 0.5, [0, S / 2 - 0.5, 0]);
   shell((w, h, d, c, pos) => K.box(c, w, h, d, pos), W, D, S, H, 0, 1.5, 2.6, P.stone);
@@ -152,8 +154,9 @@ export function buildChapel({ THREE, toon, palette: P, mesh, rng }) {
 
 // ---------------------------------------------------------------------------
 // Stolleneingang: Felshügel mit Holzportal, Gleisen, Lore und Abraumhalde.
-export function buildMineEntrance({ THREE, toon, palette: P, mesh, rng }) {
-  const g = new THREE.Group(), K = kit(THREE, toon, mesh);
+export function buildMineEntrance(ctx) {
+  const { THREE, palette: P, rng } = ctx;
+  const g = new THREE.Group(), K = kit(ctx);
   // Felshügel hinter und neben dem Portal (die Nische bleibt frei)
   const rocks = [[0, 1.2, -6.2, 4.3], [-5.2, 0.4, -3.6, 3.7], [5.2, 0.4, -3.6, 3.7], [0, 4.8, -4.4, 2.9],
     [-3.2, 2.8, -6.8, 3.4], [3.4, 2.6, -6.6, 3.3], [-7.4, -0.2, -0.6, 2.4], [7.2, -0.2, -0.8, 2.3]];
@@ -192,8 +195,9 @@ export function buildMineEntrance({ THREE, toon, palette: P, mesh, rng }) {
 
 // ---------------------------------------------------------------------------
 // Wasserturm: Holzbottich auf schräg gestellten Stelzen mit Leiter.
-export function buildWaterTower({ THREE, toon, palette: P, mesh, rng }) {
-  const g = new THREE.Group(), K = kit(THREE, toon, mesh);
+export function buildWaterTower(ctx) {
+  const { THREE, palette: P, rng } = ctx;
+  const g = new THREE.Group(), K = kit(ctx);
   const top = 7, roof = rng() < 0.5 ? P.thatch : P.roofGreen;
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
     K.box(P.stoneDark, 0.8, 1.2, 0.8, [sx * 1.9, -0.3, sz * 1.9]);
@@ -226,8 +230,9 @@ export function buildWaterTower({ THREE, toon, palette: P, mesh, rng }) {
 
 // ---------------------------------------------------------------------------
 // Schuppen: vorn offener Pultdachbau mit Werkbank und Vorräten.
-export function buildShed({ THREE, toon, palette: P, mesh, rng }) {
-  const g = new THREE.Group(), K = kit(THREE, toon, mesh);
+export function buildShed(ctx) {
+  const { THREE, palette: P, rng } = ctx;
+  const g = new THREE.Group(), K = kit(ctx);
   const W = 6, D = 4, HF = 3.1, HB = 2.5, roof = [P.woodDark, P.roofRed, P.thatch][Math.floor(rng() * 3)];
   K.box(P.stoneDark, W + 0.3, 1.0, D + 0.3, [0, -0.4, 0]);
   K.box(P.woodLight, W, 0.1, D, [0, 0.13, 0]);
@@ -257,8 +262,9 @@ export function buildShed({ THREE, toon, palette: P, mesh, rng }) {
 
 // ---------------------------------------------------------------------------
 // Bruchsteinmauer: niedrige Deckung aus versetzten Steinlagen.
-export function buildStoneWall({ THREE, toon, palette: P, mesh, rng }) {
-  const g = new THREE.Group(), K = kit(THREE, toon, mesh);
+export function buildStoneWall(ctx) {
+  const { THREE, palette: P, rng } = ctx;
+  const g = new THREE.Group(), K = kit(ctx);
   const L = 5 + rng() * 2, H = 1.25, T = 0.7;
   K.box(P.stoneDark, L + 0.2, 0.8, T + 0.15, [0, -0.3, 0]);
   courses(THREE, L, H - 0.1, 0.55, 0.3, P.stone, (x, y, w, h, c) => K.box(c, w, h, T - rng() * 0.06, [x, y + 0.1, (rng() - 0.5) * 0.04]));
@@ -270,8 +276,9 @@ export function buildStoneWall({ THREE, toon, palette: P, mesh, rng }) {
 }
 
 // Holzstapel: gestapelte Stämme zwischen Pflöcken.
-export function buildLogPile({ THREE, toon, palette: P, mesh, rng }) {
-  const g = new THREE.Group(), K = kit(THREE, toon, mesh);
+export function buildLogPile(ctx) {
+  const { THREE, palette: P, rng } = ctx;
+  const g = new THREE.Group(), K = kit(ctx);
   const L = 4.2, r = 0.24;
   for (let row = 0; row < 4; row++) for (let i = 0; i < 4 - row; i++) {
     const z = (i - (3 - row) / 2) * r * 2.05, y = r + row * r * 1.78, l = L - rng() * 0.4, off = (rng() - 0.5) * 0.3;
@@ -285,8 +292,9 @@ export function buildLogPile({ THREE, toon, palette: P, mesh, rng }) {
 }
 
 // Frachtstapel: Holzkisten unter Plane, daneben Fässer.
-export function buildCrateStack({ THREE, toon, palette: P, mesh, rng }) {
-  const g = new THREE.Group(), K = kit(THREE, toon, mesh);
+export function buildCrateStack(ctx) {
+  const { THREE, palette: P, rng } = ctx;
+  const g = new THREE.Group(), K = kit(ctx);
   const crate = (x, y, z, s, a) => {
     K.box(P.woodLight, s, s, s, [x, y + s / 2, z], [0, a, 0]);
     const c = Math.cos(a), sn = Math.sin(a);

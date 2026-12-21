@@ -1,16 +1,17 @@
 import { bevel } from '../modelDetails.js';
+import { sammler, requisiten } from './baukasten.js';
 // Ruinen einer vergessenen Hochkultur ("Die Erbauer der Stufen").
 // Eigenes Formvokabular: achteckige Trommelsäulen, über Eck gedrehte Stufenkapitelle,
 // Rauten-/Stufenfriese, stufenförmige Leuchtglyphen.
 
 // ---------------------------------------------------------------------------
 // Hilfs-Baukasten: sammelt Geometrien pro Material und fügt sie zu wenigen Meshes zusammen.
-function kit(THREE, mesh, M) {
+function kit(ctx, M) {
+  const { THREE, mesh } = ctx, S = sammler(ctx);
   const block = bevel(THREE,1,1,1,.045);
   const cushion = new THREE.DodecahedronGeometry(.55,0);
-  const lichen = M.moss.clone();
-  lichen.color.setHex(0x697037);
-  const buckets = new Map();
+  const lichen = 0x697037, leucht = [];
+  const ab = (g, mat) => mat === M.glow ? leucht.push(g.index ? g.toNonIndexed() : g) : S.add(mat, g);
   const o = new THREE.Object3D();
   function add(geo, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) {
     o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.scale.set(sx, sy, sz); o.updateMatrix();
@@ -24,21 +25,15 @@ function kit(THREE, mesh, M) {
       return;
     }
     if (geo.type === 'BoxGeometry' && mat!==M.glow && Math.min(sx,sy,sz)>.15) geo=block;
-    const g = (geo.index ? geo.toNonIndexed() : geo.clone());
-    g.applyMatrix4(o.matrix);
-    if (!buckets.has(mat)) buckets.set(mat, []);
-    buckets.get(mat).push(g);
-    return g;
+    ab(geo.clone().applyMatrix4(o.matrix), mat);
   }
   // Variante mit fertiger Matrix (für verschachtelte Transformationen)
   function addM(geo, mat, m) {
-    const g = (geo.index ? geo.toNonIndexed() : geo.clone());
-    g.applyMatrix4(m);
-    if (!buckets.has(mat)) buckets.set(mat, []);
-    buckets.get(mat).push(g);
+    ab(geo.clone().applyMatrix4(m), mat);
   }
   function build(group) {
-    for (const [mat, geos] of buckets) {
+    if (leucht.length) {
+      const mat = M.glow, geos = leucht;
       let n = 0; for (const g of geos) n += g.attributes.position.count;
       const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3);
       let k = 0;
@@ -53,29 +48,29 @@ function kit(THREE, mesh, M) {
       bg.computeBoundingSphere(); bg.computeBoundingBox();
       group.add(mesh(bg, mat));
     }
-    buckets.clear();
-    return group;
+    return S.fertig(group);
   }
-  return { add, addM, build };
+  return { add, addM, build, S };
 }
 
 function mats(toon, palette) {
   return {
-    stone: toon(palette.ancientStone),
-    light: toon(palette.stone),
-    dark: toon(palette.stoneDark),
-    rock: toon(palette.rockDark),
-    moss: toon(0x465b34),
-    leaf: toon(0x748449),
+    stone: palette.ancientStone,
+    light: palette.stone,
+    dark: palette.stoneDark,
+    rock: palette.rockDark,
+    moss: 0x465b34,
+    leaf: 0x748449,
     glow: toon(palette.glowCyan, { emissive: palette.glowCyan, emissiveIntensity: 0.8 }),
   };
 }
 
 // ---------------------------------------------------------------------------
 // Tempelruine
-export function buildTempleRuin({ THREE, toon, palette, mesh, rng }) {
+export function buildTempleRuin(ctx) {
+  const { THREE, toon, palette, mesh, rng } = ctx;
   const g = new THREE.Group();
-  const M = mats(toon, palette); const K = kit(THREE, mesh, M);
+  const M = mats(toon, palette); const K = kit(ctx, M);
   const box = new THREE.BoxGeometry(1, 1, 1);
   const oct = new THREE.CylinderGeometry(1, 1, 1, 8);
   const octT = new THREE.CylinderGeometry(0.9, 1, 1, 8);
@@ -336,9 +331,10 @@ export function buildTempleRuin({ THREE, toon, palette, mesh, rng }) {
 
 // ---------------------------------------------------------------------------
 // Verfallener Steinbogen
-export function buildArch({ THREE, toon, palette, mesh, rng }) {
+export function buildArch(ctx) {
+  const { THREE, toon, palette, mesh, rng } = ctx;
   const g = new THREE.Group();
-  const M = mats(toon, palette); const K = kit(THREE, mesh, M);
+  const M = mats(toon, palette); const K = kit(ctx, M);
   const box = new THREE.BoxGeometry(1, 1, 1);
   const rock = new THREE.DodecahedronGeometry(1, 0);
   const B = (mat, w, h, d, x, y, z, ry = 0, rx = 0, rz = 0) => K.add(box, mat, x, y, z, rx, ry, rz, w, h, d);
@@ -441,9 +437,10 @@ export function buildArch({ THREE, toon, palette, mesh, rng }) {
 
 // ---------------------------------------------------------------------------
 // Monolith mit schwebendem Ring
-export function buildMonolith({ THREE, toon, palette, mesh, rng }) {
+export function buildMonolith(ctx) {
+  const { THREE, toon, palette, mesh, rng } = ctx;
   const g = new THREE.Group();
-  const M = mats(toon, palette); const K = kit(THREE, mesh, M);
+  const M = mats(toon, palette); const K = kit(ctx, M);
   const box = new THREE.BoxGeometry(1, 1, 1);
   const oct = new THREE.CylinderGeometry(1, 1, 1, 8);
   const rock = new THREE.DodecahedronGeometry(1, 0);
@@ -579,9 +576,10 @@ export function buildMonolith({ THREE, toon, palette, mesh, rng }) {
 
 // ---------------------------------------------------------------------------
 // Verwitterte Wächterstatue
-export function buildStatue({ THREE, toon, palette, mesh, rng }) {
+export function buildStatue(ctx) {
+  const { THREE, toon, palette, mesh, rng } = ctx;
   const g = new THREE.Group();
-  const M = mats(toon, palette); const K = kit(THREE, mesh, M);
+  const M = mats(toon, palette); const K = kit(ctx, M);
   const box = new THREE.BoxGeometry(1, 1, 1);
   const rock = new THREE.DodecahedronGeometry(1, 0);
   const B = (mat, w, h, d, x, y, z, ry = 0, rx = 0, rz = 0) => K.add(box, mat, x, y, z, rx, ry, rz, w, h, d);

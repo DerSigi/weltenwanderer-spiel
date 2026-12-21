@@ -1,5 +1,6 @@
 import { bevel } from '../modelDetails.js';
 import { courses } from './craft.js';
+import { sammler, requisiten, ROST, BLECH, SACK, TARN } from './baukasten.js';
 
 // Jede Dachseite verjüngt sich zum First.
 function hipRoof(T,K,cx,base,radius,h,c) {
@@ -22,22 +23,18 @@ function hipRoof(T,K,cx,base,radius,h,c) {
 
 // ---------------------------------------------------------------------------
 // Hilfs-Baukasten: sammelt Geometrien je Farbe und fügt sie am Ende zusammen.
-function makeKit(THREE, toon, mesh) {
-  const buckets = new Map(); // color -> [geometry]
+function makeKit(ctx) {
+  const { THREE } = ctx, S = sammler(ctx);
   const tmpM = new THREE.Matrix4();
   const tmpQ = new THREE.Quaternion();
   const tmpE = new THREE.Euler();
   const UP = new THREE.Vector3(0, 1, 0);
 
   function push(color, geo, pos, rot, quat) {
-    const g = geo.index ? geo.toNonIndexed() : geo;
-    g.deleteAttribute('uv');
     if (quat) tmpQ.copy(quat);
     else tmpQ.setFromEuler(tmpE.set(rot ? rot[0] : 0, rot ? rot[1] : 0, rot ? rot[2] : 0, rot && rot[3] ? rot[3] : 'XYZ'));
     tmpM.compose(new THREE.Vector3(pos[0], pos[1], pos[2]), tmpQ, new THREE.Vector3(1, 1, 1));
-    g.applyMatrix4(tmpM);
-    if (!buckets.has(color)) buckets.set(color, []);
-    buckets.get(color).push(g);
+    S.add(color, geo.applyMatrix4(tmpM));
   }
 
   const kit = {
@@ -55,26 +52,7 @@ function makeKit(THREE, toon, mesh) {
       const mid = A.add(Bv).multiplyScalar(0.5);
       push(color, geo, [mid.x, mid.y, mid.z], null, q);
     },
-    finish(group) {
-      for (const [color, geos] of buckets) {
-        let total = 0; for (const g of geos) total += g.attributes.position.count;
-        const pos = new Float32Array(total * 3), nor = new Float32Array(total * 3);
-        let o = 0;
-        for (const g of geos) {
-          pos.set(g.attributes.position.array, o * 3);
-          nor.set(g.attributes.normal.array, o * 3);
-          o += g.attributes.position.count;
-          g.dispose();
-        }
-        const merged = new THREE.BufferGeometry();
-        merged.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-        merged.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-        merged.computeBoundingSphere();
-        group.add(mesh(merged, toon(color)));
-      }
-      buckets.clear();
-      return group;
-    },
+    S, finish: (group) => S.fertig(group),
   };
   return kit;
 }
@@ -101,9 +79,10 @@ function addTorch(THREE, K, toon, group, palette, x, y, z, outX, outZ) {
 }
 
 // ---------------------------------------------------------------------------
-export function buildWatchtower({ THREE, toon, palette, mesh, rng }) {
+export function buildWatchtower(ctx) {
+  const { THREE, toon, palette, rng } = ctx;
   const g = new THREE.Group();
-  const K = makeKit(THREE, toon, mesh);
+  const K = makeKit(ctx);
   const P = palette;
 
   // --- Steinfundament (achteckig, abgestuft) ---
@@ -266,9 +245,10 @@ export function buildWatchtower({ THREE, toon, palette, mesh, rng }) {
 }
 
 // ---------------------------------------------------------------------------
-export function buildBridge({ THREE, toon, palette, mesh, rng }) {
+export function buildBridge(ctx) {
+  const { THREE, toon, palette, rng } = ctx;
   const g = new THREE.Group();
-  const K = makeKit(THREE, toon, mesh);
+  const K = makeKit(ctx);
   const P = palette;
   const L = 24, HL = L / 2, W = 3, ARCH = 1.0;
   const deckY = (x) => ARCH * (1 - (x / HL) * (x / HL)) + 0.25; // Oberseite Deck
@@ -380,9 +360,10 @@ export function buildBridge({ THREE, toon, palette, mesh, rng }) {
 }
 
 // ---------------------------------------------------------------------------
-export function buildGate({ THREE, toon, palette, mesh, rng }) {
+export function buildGate(ctx) {
+  const { THREE, toon, palette, rng } = ctx;
   const g = new THREE.Group();
-  const K = makeKit(THREE, toon, mesh);
+  const K = makeKit(ctx);
   const P = palette;
 
   // Palisadenpfahl mit Spitze
@@ -462,7 +443,7 @@ export function buildGate({ THREE, toon, palette, mesh, rng }) {
   // Torflügel (halb offen nach innen)
   for (const s of [-1, 1]) {
     const leaf = new THREE.Group();
-    const LK = makeKit(THREE, toon, mesh);
+    const LK = makeKit(ctx);
     const lw = gw - 0.05;
     for (let i = 0; i < 6; i++) {
       const x = s * -(i + 0.5) * (lw / 6);
@@ -515,9 +496,10 @@ export function buildGate({ THREE, toon, palette, mesh, rng }) {
 }
 
 // ---------------------------------------------------------------------------
-export function buildCampfire({ THREE, toon, palette, mesh, rng }) {
+export function buildCampfire(ctx) {
+  const { THREE, toon, palette, rng } = ctx;
   const g = new THREE.Group();
-  const K = makeKit(THREE, toon, mesh);
+  const K = makeKit(ctx);
   const P = palette;
 
   // Asche-/Erdfläche
@@ -572,7 +554,7 @@ export function buildCampfire({ THREE, toon, palette, mesh, rng }) {
   // Zelt (A-Form)
   const tx = 0.8, tz = -4.0, tw = 1.5, th = 1.7, tl = 2.6, try_ = 0.25;
   const tent = new THREE.Group(); tent.position.set(tx, 0, tz); tent.rotation.y = try_;
-  const TK = makeKit(THREE, toon, mesh);
+  const TK = makeKit(ctx);
   const sl = Math.hypot(tw, th);
   const ang = Math.atan2(tw, th);
   for (const s of [-1, 1]) {

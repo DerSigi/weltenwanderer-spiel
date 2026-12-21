@@ -1,4 +1,5 @@
-import { bevel, surface } from '../modelDetails.js';
+import { bevel } from '../modelDetails.js';
+import { sammler, requisiten, verwandt, PUTZ, ROST, BLECH, SACK, TARN, LEINEN } from './baukasten.js';
 import { courses, shell } from './craft.js';
 // Bergdorf: Wohnhaus, Gasthaus, Marktstand, Brunnen.
 // Fachwerk/Holz auf Steinsockel, steile Dächer, eigenes Design.
@@ -13,8 +14,7 @@ const PINK = 0xe58fb0;
 // Baukasten: sammelt Teile pro Farbe und fasst sie zu wenigen Meshes zusammen.
 // ---------------------------------------------------------------------------
 function builder(ctx) {
-  const { THREE, toon, mesh, palette: P } = ctx;
-  const buckets = new Map();
+  const { THREE, toon, mesh, palette: P } = ctx, S = sammler(ctx), leucht = [];
   const stack = [new THREE.Matrix4()];
   const e = new THREE.Euler(0, 0, 0, 'YXZ');
   const q = new THREE.Quaternion();
@@ -25,15 +25,11 @@ function builder(ctx) {
   };
   const top = () => stack[stack.length - 1];
   const B = {
-    THREE, P,
-    shade: (hex, f) => new THREE.Color(hex).multiplyScalar(f).getHex(),
+    THREE, P, S,
+    shade: (hex, f) => verwandt(new THREE.Color(hex).multiplyScalar(f).getHex(), hex),
     put(geo, color, p, r, s, opts) {
-      let g = geo.index ? geo.toNonIndexed() : geo;
-      for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
-      g.applyMatrix4(top().clone().multiply(mat(p, r, s)));
-      const key = color + '|' + (opts ? JSON.stringify(opts) : '');
-      if (!buckets.has(key)) buckets.set(key, { color, opts, geos: [] });
-      buckets.get(key).geos.push(g);
+      geo.applyMatrix4(top().clone().multiply(mat(p, r, s)));
+      if (opts) leucht.push([color, opts, geo.toNonIndexed()]); else S.add(color, geo);
     },
     at(p, r, fn) { stack.push(top().clone().multiply(mat(p, r))); fn(); stack.pop(); },
     box(w, h, d, c, p, r, opts) { B.put(new THREE.BoxGeometry(w, h, d), c, p, r, undefined, opts); },
@@ -45,7 +41,8 @@ function builder(ctx) {
       B.box(len + th * 0.6, th, dep, c, [(x1 + x2) / 2, (y1 + y2) / 2, z], [0, 0, Math.atan2(dy, dx)]);
     },
     finish(group) {
-      for (const { color, opts, geos } of buckets.values()) {
+      if (leucht.length) {
+        const [color, opts] = leucht[0], geos = leucht.map(l => l[2]);
         let n = 0; for (const g of geos) n += g.attributes.position.count;
         const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3);
         let o = 0;
@@ -58,9 +55,9 @@ function builder(ctx) {
         bg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
         bg.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
         bg.computeBoundingSphere();
-        group.add(mesh(bg, color === GLASS ? surface(toon,color,.24,.14,opts) : toon(color, opts)));
+        group.add(mesh(bg, toon(color, opts)));
       }
-      return group;
+      return S.fertig(group);
     },
   };
   return B;

@@ -5,27 +5,45 @@
 // Wer Kollision ändert, ändert Server und Bots mit: neue Zierde immer als 'optik'.
 import { natuerlich, palette as P } from '../world/materials.js';
 
-export const GLAS = 0x1d262a, PUTZ = [0xc9bfaa, 0xb5aa93, 0xa9a69b, 0xbfae88, 0x9fa394, 0xb9a08a], ZIEGELROT = 0x7a4a3a, BETON = 0x8f8c84, ROST = 0x6b4a36, SACK = 0x8c7f62, ETERNIT = 0x6d6a63, BLECH = 0x7c8285, TARN = 0x565b45, DUNKEL = 0x2b2724, GUMMI = 0x262524, LACK = 0x5d6b66;
+export const GLAS = 0x1d262a, PUTZ = [0xc9bfaa, 0xb5aa93, 0xa9a69b, 0xbfae88, 0x9fa394, 0xb9a08a], ZIEGELROT = 0x7a4a3a, BETON = 0x8f8c84, ROST = 0x6b4a36, SACK = 0x8c7f62, ETERNIT = 0x6d6a63, BLECH = 0x7c8285, TARN = 0x565b45, DUNKEL = 0x2b2724, GUMMI = 0x262524, LEINEN = 0x8b8370, LACK = 0x5d6b66;
 // Oberfläche je Farbe
 const ART = new Map([
   ...[P.wood, P.woodDark, P.woodLight, 0x2e2118, 0x5a3a2a].map(c => [c, 'holz']), ...[P.stone, P.stoneDark, P.ancientStone, P.rock, P.rockDark, 0x948679, 0xc0b29e, 0xa69682, 0xa29986, 0x918a7f].map(c => [c, 'stein']),
-  ...PUTZ.map(c => [c, 'putz']), ...[P.roofRed, P.roofBlue, P.roofGreen, 0x93402f, 0x506048, 0x495969, 0xa68958, ETERNIT, ZIEGELROT].map(c => [c, 'dach']), [P.thatch, 'stroh'],
-  ...[P.cloth, P.clothBlue, P.sand, SACK, TARN].map(c => [c, 'stoff']), ...[P.dirt, 0x8f7246].map(c => [c, 'erde']), ...[P.metal, P.gold, BLECH, ROST, LACK].map(c => [c, 'metall']), [BETON, 'beton'],
+  ...PUTZ.map(c => [c, 'putz']), ...[P.roofRed, P.roofBlue, P.roofGreen, 0x93402f, 0x506048, 0x495969, ETERNIT, ZIEGELROT].map(c => [c, 'dach']), ...[P.thatch, 0xa68958].map(c => [c, 'stroh']),
+  ...[P.cloth, P.clothBlue, P.sand, SACK, TARN, LEINEN].map(c => [c, 'stoff']), ...[P.dirt, 0x8f7246].map(c => [c, 'erde']), ...[P.metal, P.gold, BLECH, ROST, LACK].map(c => [c, 'metall']), [BETON, 'beton'],
   ...[P.leaf, P.leafDark, 0x465b34, 0x748449, 0x697037, 0xa9cf74].map(c => [c, 'moos']), [P.water, 'nass'], ...[GLAS, 0x46627a, 0x34465a, 0x2c3a44].map(c => [c, 'glas']),
 ]);
-/** Abgeleiteter Farbton (Abdunklung, Ziegelreihe) behält die Oberfläche seiner Grundfarbe. */
-export function verwandt(hex, basis) { if (!ART.has(hex)) ART.set(hex, ART.get(basis) || 'glatt'); return hex; }
-// Materialwerte je Oberfläche
+// Bunte Töne der alten Modelle → gedeckte, ausgeblichene
+const BLASS = new Map([[P.roofRed, 0x6d4a3d], [0x93402f, 0x6d4a3d], [P.roofBlue, 0x4c4e50], [0x495969, 0x4c4e50], [P.roofGreen, 0x66635a], [0x506048, 0x66635a], [P.thatch, 0x7c7058], [0xa68958, 0x7c7058], [P.cloth, 0x66503f], [P.clothBlue, 0x50574c],
+  [P.gold, 0x7d6f4e], [0xe0892f, 0x7f6038], [0xd9822b, 0x7f6038], [0xc8423a, 0x5f4030], [0xe58fb0, 0x7a705a], [0xa9cf74, 0x6f7448], [0xe0782a, 0x7a5636], [P.leaf, 0x59593a], [P.leafDark, 0x47482f], [0x748449, 0x626040], [0x46627a, GLAS], [0x34465a, GLAS], [0x2c3a44, GLAS], [P.wood, 0x6b5644], [P.woodDark, 0x4b3f35], [P.woodLight, 0x857460]]);
+const hell = (h) => ((h >> 16) & 255) + ((h >> 8) & 255) + (h & 255);
+/** Abgeleiteter Farbton (Abdunklung, Ziegelreihe) behält die Oberfläche und Dämpfung seiner Grundfarbe. */
+export function verwandt(hex, basis) {
+  if (!ART.has(hex)) { ART.set(hex, ART.get(basis) || 'glatt'); if (BLASS.has(basis)) { const b = BLASS.get(basis), f = hell(hex) / Math.max(1, hell(basis)), k = (s) => Math.min(255, Math.round(((b >> s) & 255) * f)); BLASS.set(hex, k(16) << 16 | k(8) << 8 | k(0)); } }
+  return hex;
+}
+// Materialwerte je Oberfläche. kachel = Wiederholungen je Meter, bei Holz und Stroh [quer, längs]
 const STOFFE = {
-  holz: { surf: 'holz', kachel: 0.7, staerke: 0.9, roughness: 0.86, wetter: 'holz' }, stein: { surf: 'stein', kachel: 0.55, staerke: 1.1, roughness: 0.9, wetter: 'stein' },
-  putz: { surf: 'putz', kachel: 0.42, staerke: 0.8, farbe: 0.6, roughness: 0.9, wetter: 'putz' }, dach: { surf: 'ziegel', kachel: 0.9, staerke: 0.9, roughness: 0.84, wetter: 'dach' },
-  stroh: { surf: 'gras', kachel: 1.3, staerke: 1.2, roughness: 0.95, wetter: 'stein' }, stoff: { surf: 'stoff', kachel: 2.2, staerke: 0.8, roughness: 0.95, wetter: 'stoff' },
-  erde: { surf: 'erde', kachel: 0.5, staerke: 0.8, roughness: 0.96 }, metall: { surf: 'metall', kachel: 1.6, staerke: 0.5, roughness: 0.46, metalness: 0.85, kanten: 0.4, wetter: 'rost' },
+  holz: { surf: 'holz', kachel: [1.9, 0.62], staerke: 0.8, roughness: 0.88, wetter: 'holz' }, stein: { surf: 'stein', kachel: 0.8, staerke: 1.0, farbe: 0.85, roughness: 0.92, wetter: 'stein' },
+  putz: { surf: 'putz', kachel: 0.42, staerke: 0.7, farbe: 0.55, roughness: 0.92, wetter: 'putz' }, dach: { surf: 'ziegel', kachel: 0.9, staerke: 0.9, farbe: 0.8, roughness: 0.86, wetter: 'dach' },
+  stroh: { surf: 'holz', kachel: [5.5, 1.1], staerke: 1.5, roughness: 0.96, wetter: 'stein' }, stoff: { surf: 'stoff', kachel: 2.2, staerke: 0.8, roughness: 0.95, wetter: 'stoff' },
+  erde: { surf: 'erde', kachel: 0.5, staerke: 0.8, roughness: 0.96 }, metall: { surf: 'metall', kachel: 1.6, staerke: 0.5, roughness: 0.46, metalness: 0.85, kanten: 0.3, wetter: 'rost' },
   beton: { surf: 'beton', kachel: 0.5, staerke: 0.9, roughness: 0.9, wetter: 'beton' }, moos: { surf: 'gras', kachel: 0.9, staerke: 1, roughness: 0.95 },
-  nass: { surf: 'polymer', kachel: 0.5, staerke: 0.05, farbe: 0.2, roughness: 0.06, spiegel: true }, glas: { surf: 'metall', kachel: 0.8, staerke: 0.03, farbe: 0, roughness: 0.09, spiegel: true, wetter: 'glas' },
+  nass: { surf: 'polymer', kachel: 0.5, staerke: 0.05, farbe: 0.2, roughness: 0.06, spiegel: true }, glas: { surf: 'polymer', kachel: 0.8, staerke: 0.04, farbe: 0, roughness: 0.07, spiegel: true, wetter: 'glas' },
   glatt: { surf: 'polymer', kachel: 1.6, staerke: 0.4, roughness: 0.8, wetter: 'stoff' },
 };
-const _farben = new Map();
+const _farben = new Map(), RUND = /^(Cylinder|Cone|Lathe|Sphere|Torus)/;
+// Faserrichtung und Abmessungen eines Bauteils aus seinen (schon gedrehten) Eckpunkten
+function lage(geo, a) {
+  const q = geo.parameters || {}, d = (i, j) => { const x = a[i * 3] - a[j * 3], y = a[i * 3 + 1] - a[j * 3 + 1], z = a[i * 3 + 2] - a[j * 3 + 2], l = Math.hypot(x, y, z) || 1; return [x / l, y / l, z / l, l]; };
+  if (geo.type === 'BoxGeometry') {
+    const n = (q.depthSegments || 1) + 1, m = q.heightSegments || 1, r = n * (m + 1), A = [d(0, n - 1), d(0, n * m), d(0, r + n - 1)].sort((u, v) => v[3] - u[3]);
+    const hoch = A.find(v => Math.abs(v[1]) > 0.8), breit = A[1][3] > 0.42; // große Wandflächen: senkrechte Bretter
+    return { f: breit && hoch && hoch[3] > 1.2 ? hoch : A[0], breit };
+  }
+  if (/^C(ylinder|one)/.test(geo.type)) { const rs = (q.radialSegments || 8) + 1, hs = q.heightSegments || 1, k = Math.floor(rs / 2) * (q.thetaLength < 6 ? 0 : 1), A = d(0, rs * hs), B = d(k, rs * hs + k), l = [A[0] + B[0], A[1] + B[1], A[2] + B[2]], n = Math.hypot(...l) || 1; return { f: l.map(v => v / n), breit: false }; }
+  return { f: [0, 1, 0], breit: geo.type === 'ExtrudeGeometry' };
+}
 /** Sammler für ein Gebäude. innen = [halbe Breite, halbe Tiefe, Boden, Decke]: Flächen darin bekommen weniger Himmelslicht. */
 export function sammler(ctx) {
   const { THREE, mesh, nurKollision = false, saat = 7 } = ctx, teile = []; let modus = '';
@@ -36,36 +54,60 @@ export function sammler(ctx) {
     get modus() { return modus; },
     /** Führt fn aus; alle Teile darin bekommen den Modus. */
     als(neu, fn) { if (neu === 'optik' && nurKollision) return; const alt = modus; modus = alt === 'nur' ? alt : neu; fn(); modus = alt; },
-    add(farbe, geo, mod = modus) { if (mod === 'optik' && nurKollision) return; teile.push([farbe, geo.index ? geo.toNonIndexed() : geo, mod]); },
+    /** Fertig gedrehtes Teil ablegen (Box-/Zylindergeometrien nicht vorher in „nonIndexed“ umwandeln, sonst fehlt die Faserrichtung). */
+    add(farbe, geo, mod = modus) { if (mod === 'optik' && nurKollision) return; teile.push([farbe, geo, mod]); },
     /** Teil mit Lage und Drehung ablegen (YXZ). */
-    setz(farbe, geo, p, r = [0, 0, 0], k = [1, 1, 1]) { if (modus === 'optik' && nurKollision) return; const g = geo.index ? geo.toNonIndexed() : geo; g.applyMatrix4(m.compose(v.set(...p), q.setFromEuler(e.set(r[0], r[1], r[2], 'YXZ')), g1.set(...k))); S.add(farbe, g); },
+    setz(farbe, geo, p, r = [0, 0, 0], k = [1, 1, 1]) { if (modus === 'optik' && nurKollision) return; geo.applyMatrix4(m.compose(v.set(...p), q.setFromEuler(e.set(r[0], r[1], r[2], 'YXZ')), g1.set(...k))); S.add(farbe, geo); },
     fertig(gruppe) {
-      const eimer = new Map();
-      for (const [farbe, g, mod] of teile) {
-        const f = S.tausch.get(farbe) ?? farbe, art = mod === 'nur' || nurKollision ? 'kollision' : ART.get(f) || 'glatt', k = art === 'kollision' ? art : art + '|' + mod;
-        if (!eimer.has(k)) eimer.set(k, { art, mod, l: [] }); eimer.get(k).l.push([f, g]);
-      }
-      for (const { art, mod, l } of eimer.values()) {
-        let n = 0; for (const [, g] of l) n += g.attributes.position.count;
-        const pos = new Float32Array(n * 3), geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); let o = 0;
-        if (art === 'kollision') {
-          for (const [, g] of l) { pos.set(g.attributes.position.array, o * 3); o += g.attributes.position.count; }
-          const k = mesh(geo, ctx.toon(0x808080, { surf: false })); k.visible = false; k.userData.kollision = true; gruppe.add(k); continue;
-        }
-        const nor = new Int8Array(n * 4), col = new Uint8Array(n * 4), zus = new Uint8Array(n * 4), I = S.innen;
-        for (const [f, g] of l) {
-          const P0 = g.attributes.position.array, N0 = g.attributes.normal.array, c0 = g.attributes.position.count, zf = z(), ton = 0.9 + 0.2 * zf;
-          if (!_farben.has(f)) _farben.set(f, natuerlich(f)); const F = _farben.get(f), r = Math.min(255, F.r * ton * 255), gr = Math.min(255, F.g * ton * 255), b = Math.min(255, F.b * ton * 255);
-          pos.set(P0, o * 3);
-          for (let i = 0; i < c0; i++) {
-            const a = (o + i) * 4; for (let k = 0; k < 3; k++) nor[a + k] = Math.round(N0[i * 3 + k] * 127); col[a] = r; col[a + 1] = gr; col[a + 2] = b; col[a + 3] = 255; zus[a + 1] = zf * 255;
+      const eimer = new Map(), I = S.innen;
+      const in_ = (k, n) => { if (!eimer.has(k)) eimer.set(k, { art: k.split('|')[0], mod: k.split('|')[1] || '', l: [], n: 0 }); const E = eimer.get(k); E.n += n; return E.l; };
+      for (const [farbe, geo, mod] of teile) {
+        const f0 = S.tausch.get(farbe) ?? farbe, art = mod === 'nur' || nurKollision ? 'kollision' : ART.get(f0) || 'glatt', g = geo.index ? geo.toNonIndexed() : geo, P0 = g.attributes.position.array, c0 = P0.length / 3;
+        if (art === 'kollision') { in_(art, c0).push([P0]); continue; }
+        const f = BLASS.get(f0) ?? f0, N0 = g.attributes.normal.array, L = lage(geo, geo.attributes.position.array), rund = RUND.test(geo.type), faser = art === 'holz', zf = z();
+        let mx = 0, my = 0, mz = 0; for (let i = 0; i < P0.length; i += 3) { mx += P0[i]; my += P0[i + 1]; mz += P0[i + 2]; } mx /= c0; my /= c0; mz /= c0;
+        const uv = new Float32Array(c0 * 2), zus = new Uint8Array(c0 * 4), unten = art === 'dach' && geo.type === 'BoxGeometry' && L.breit ? [] : null, o1 = faser ? zf * 17 : 0, o2 = faser ? zf * 41 : 0, F = L.f;
+        for (let i = 0; i < P0.length; i += 9) {
+          let nx = (P0[i + 4] - P0[i + 1]) * (P0[i + 8] - P0[i + 2]) - (P0[i + 5] - P0[i + 2]) * (P0[i + 7] - P0[i + 1]), ny = (P0[i + 5] - P0[i + 2]) * (P0[i + 6] - P0[i]) - (P0[i + 3] - P0[i]) * (P0[i + 8] - P0[i + 2]), nz = (P0[i + 3] - P0[i]) * (P0[i + 7] - P0[i + 1]) - (P0[i + 4] - P0[i + 1]) * (P0[i + 6] - P0[i]); const nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
+          let fx = 0, fy = 1, fz = 0, hirn = false; if (faser) { fx = F[0]; fy = F[1]; fz = F[2]; }
+          let d = nx * fx + ny * fy + nz * fz; if (Math.abs(d) > 0.93) { hirn = faser && !L.breit; if (Math.abs(nz) > 0.8) { fx = 1; fy = fz = 0; } else { fx = fy = 0; fz = 1; } d = nx * fx + ny * fy + nz * fz; }
+          fx -= nx * d; fy -= ny * d; fz -= nz * d; const fl = Math.hypot(fx, fy, fz) || 1; fx /= fl; fy /= fl; fz /= fl;
+          const tx = fy * nz - fz * ny, ty = fz * nx - fx * nz, tz = fx * ny - fy * nx; let u0 = o1;
+          if (rund && !hirn) { // Mantel abwickeln: Winkel × Abstand zur Achse
+            let ax = F[0], ay = F[1], az = F[2], w; if (Math.abs(ay) > 0.6) w = Math.atan2(nx, nz); else { const h = Math.hypot(ax, az) || 1; w = Math.atan2(ny, (nx * az - nz * ax) / h); }
+            u0 += w * Math.abs(nx * (P0[i] - mx) + ny * (P0[i + 1] - my) + nz * (P0[i + 2] - mz)) - (tx * mx + ty * my + tz * mz);
           }
-          if (I) for (let i = 0; i < c0; i += 3) { let d = true; for (let k = i * 3; k < i * 3 + 9; k += 3) d &&= Math.abs(P0[k]) < I[0] && Math.abs(P0[k + 2]) < I[1] && P0[k + 1] > I[2] - 0.05 && P0[k + 1] < I[3]; if (d) for (let k = 0; k < 3; k++) zus[(o + i + k) * 4] = 255; }
+          let drin = !!I; if (I) for (let k = i; k < i + 9; k += 3) drin &&= Math.abs(P0[k]) < I[0] && Math.abs(P0[k + 2]) < I[1] && P0[k + 1] > I[2] - 0.05 && P0[k + 1] < I[3];
+          for (let k = 0; k < 3; k++) {
+            const j = i / 3 + k, x = P0[i + k * 3], y = P0[i + k * 3 + 1], w = P0[i + k * 3 + 2];
+            if (hirn) { uv[j * 2] = tx * (x - mx) + ty * (y - my) + tz * (w - mz); uv[j * 2 + 1] = fx * (x - mx) + fy * (y - my) + fz * (w - mz); } else { uv[j * 2] = tx * x + ty * y + tz * w + u0; uv[j * 2 + 1] = fx * x + fy * y + fz * w + o2; }
+            zus[j * 4] = drin ? 255 : 0; zus[j * 4 + 1] = zf * 255; zus[j * 4 + 2] = faser && L.breit ? 255 : 0; zus[j * 4 + 3] = hirn ? 255 : 0;
+          }
+          if (unten && ny < -0.3) unten.push(i);
+        }
+        if (!unten?.length) in_(art + '|' + mod, c0).push([P0, N0, uv, zus, f, zf]);
+        else { // Dachplatten: Unterseite ist Schalung aus Brettern
+          const teil = (idx) => { const nimm = (a, n) => { const r = new a.constructor(idx.length * 3 * n); idx.forEach((i, j) => r.set(a.subarray(i / 3 * n, (i / 3 + 3) * n), j * 3 * n)); return r; }; return [nimm(P0, 3), nimm(N0, 3), nimm(uv, 2), nimm(zus, 4)]; };
+          const rest = []; for (let i = 0; i < P0.length; i += 9) if (!unten.includes(i)) rest.push(i);
+          const A = teil(rest), B = teil(unten); for (let i = 0; i < B[3].length; i += 4) { B[3][i] = 150; B[3][i + 2] = 255; }
+          in_(art + '|' + mod, rest.length * 3).push([...A, f, zf]); in_('holz|' + mod, unten.length * 3).push([...B, BLASS.get(P.wood), zf]);
+        }
+      }
+      for (const { art, mod, l, n } of eimer.values()) {
+        const pos = new Float32Array(n * 3), geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); let o = 0;
+        for (const [p] of l) { pos.set(p, o); o += p.length; }
+        if (art === 'kollision') { const k = mesh(geo, ctx.toon(0x808080, { surf: false })); k.visible = false; k.userData.kollision = true; gruppe.add(k); continue; }
+        const nor = new Int8Array(n * 4), col = new Uint8Array(n * 4), zus = new Uint8Array(n * 4), uv = new Float32Array(n * 2); o = 0;
+        for (const [p, N0, u, zu, f, zf] of l) {
+          const c0 = p.length / 3, ton = 0.9 + 0.2 * zf; if (!_farben.has(f)) _farben.set(f, natuerlich(f)); const F = _farben.get(f), r = Math.min(255, F.r * ton * 255), g = Math.min(255, F.g * ton * 255), b = Math.min(255, F.b * ton * 255);
+          uv.set(u, o * 2); zus.set(zu, o * 4);
+          for (let i = 0; i < c0; i++) { const a = (o + i) * 4; for (let k = 0; k < 3; k++) nor[a + k] = Math.round(N0[i * 3 + k] * 127); col[a] = r; col[a + 1] = g; col[a + 2] = b; col[a + 3] = 255; }
           o += c0;
         }
-        geo.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true)); geo.setAttribute('color', new THREE.BufferAttribute(col, 4, true)); geo.setAttribute('zusatz', new THREE.BufferAttribute(zus, 4, true));
+        geo.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true)); geo.setAttribute('color', new THREE.BufferAttribute(col, 4, true)); geo.setAttribute('zusatz', new THREE.BufferAttribute(zus, 4, true)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
         geo.computeBoundingSphere();
-        const b = mesh(geo, ctx.toon(0xffffff, { vertexColors: true, ...STOFFE[art] })); if (mod === 'fein') b.userData.fein = true; if (mod === 'optik') b.userData.optik = true; gruppe.add(b);
+        if (mod === 'optik') { geo.boundingBox = new THREE.Box3(); geo.computeBoundingBox = () => {}; } // zählt nicht zur Gebäudegröße (Kistenplätze)
+        const b = mesh(geo, ctx.toon(0xffffff, { vertexColors: true, ...STOFFE[art] })); if (mod) b.userData[mod] = true; gruppe.add(b);
       }
       teile.length = 0; return gruppe;
     },
