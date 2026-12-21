@@ -22,7 +22,8 @@ export function laubMaterial(T, art = 'laub') {
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
       #if NUM_SUN_LIGHTS>0
       { float gegen=pow(max(dot(-geometryViewDir,directLight.direction),0.0),2.0)*.8+.14; reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.35,1.3,.45)*directLight.color*gegen*.42; }
-      #endif`);
+      #endif
+      reflectedLight.indirectSpecular*=.12; reflectedLight.directSpecular*=.5;`);
   };
   cache.set(art, m); return m;
 }

@@ -252,7 +252,7 @@ function terrainMaterial() {
         bodenart(3.0,wSand,q*.7,nah,mix(uMittel[3].rgb,tint,.55),.8,dx*.7,dy*.7,f,ro,nn,ges); bodenart(4.0,wS,q*.5,nah,uMittel[4].rgb,.8,dx*.5,dy*.5,f,ro,nn,ges);
         bN=vec3(nn.x,0.0,nn.y);
         if(wF>.01){ vec4 a,b; vec3 na,nb; float fn=1.0-smoothstep(30.0,190.0,dist); dreiachs(vWPos*.17,gN,2.0,a,na); dreiachs(vWPos.yzx*.021+.4,gN.yzx,2.0,b,nb);
-          vec3 c=mix(uMittel[2].rgb,tint,.5)*mix(b.rgb,a.rgb*mix(vec3(1.0),b.rgb,.6),fn); float w=pow(wF,1.4)*(.2+a.g);
+          vec3 c=mix(uMittel[2].rgb,tint,.5)*.80*mix(b.rgb,a.rgb*mix(vec3(1.0),b.rgb,.6),fn); float w=pow(wF,1.4)*(.2+a.g);
           float moos=smoothstep(.55,.8,gN.y+(horst-.5)*.5)*smoothstep(150.0,90.0,vWPos.y)*.55; c=mix(c,vec3(.075,.088,.038)*(.6+.8*a.g),moos); // Grasbänder auf Absätzen
           f+=c*w; ro+=mix(b.a,a.a,fn)*uMittel[2].a*w; bN+=(na*fn*1.3+nb.zxy*1.1)*w; ges+=w; }
         f/=ges; bRauh=ro/ges; bN/=ges; f*=mix(.86,1.14,gross);

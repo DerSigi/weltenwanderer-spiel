@@ -83,7 +83,7 @@ function halmMaterial(U) {
       vec2 fuss=ort-uMitte; float tritt=smoothstep(.55,.12,length(fuss))*step(abs(cameraPosition.y-bo.x-1.0),1.2);
       transformed.xz+=aus+quer*uv.x*br+normalize(fuss+.001)*tritt*t*.12; transformed.y+=hoehe*t*(1.0-.22*t*zufall.z)*(1.0-tritt*.8);
       vec3 grund=bf*mix(vec3(1.04,1.0,.80),vec3(.80,1.0,.80),wn(ort*.045)), trocken=vec3(.33,.275,.15);
-      vGras=mix(grund*(.78+.5*zufall.y),trocken*(.7+.5*zufall.y),max(smoothstep(.84,.98,zufall.z+gross*.12-.06)*.7,aehre*.8)); vGras*=mix(.92,1.18,wn(ort*.31+7.0)); vGras=mix(vec3(dot(vGras,vec3(.3,.6,.1))),vGras,.84)*.9; vH=mix(t,.72,smoothstep(8.0,45.0,weg));`);
+      vGras=mix(grund*(.78+.5*zufall.y),trocken*(.7+.5*zufall.y),max(smoothstep(.84,.98,zufall.z+gross*.12-.06)*.7,aehre*.8)); vGras=mix(vGras,grund,smoothstep(12.0,45.0,weg)*.85); /* sonst glitzern einzelne Halme in der Ferne */ vGras*=mix(.92,1.18,wn(ort*.31+7.0)); vGras=mix(vec3(dot(vGras,vec3(.3,.6,.1))),vGras,.84)*.9; vH=mix(t,.72,smoothstep(8.0,45.0,weg));`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vGras; varying float vH;')
       .replace('#include <color_fragment>', 'diffuseColor.rgb=vGras*mix(.26,1.34,vH);')
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal=normalize(vNormal);')
