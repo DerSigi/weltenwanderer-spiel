@@ -9,24 +9,26 @@ export const ssrUniforms = {
 };
 export const SSR_GLSL = `
 uniform sampler2D uVorbild; uniform mat4 uVorVP; uniform mat4 uVorBlick; uniform int uSSR;
-// Liefert die gespiegelte Farbe, a = Vertrauen (0 = kein Treffer)
+float ssrTiefe(vec2 uv){ return texelFetch(uVorbild,ivec2(uv*vec2(textureSize(uVorbild,0))),0).a; }
+vec3 ssrFarbe(vec2 uv, float rauh){ vec3 c=textureLod(uVorbild,uv,0.0).rgb; if(rauh>.06){ vec2 h=vec2(rauh*.05,rauh*.09); c=c*.32+.17*(textureLod(uVorbild,uv+h,0.0).rgb+textureLod(uVorbild,uv-h,0.0).rgb+textureLod(uVorbild,uv+vec2(h.x,-h.y),0.0).rgb+textureLod(uVorbild,uv+vec2(-h.x,h.y),0.0).rgb); } return min(c,vec3(12.0)); }
+float ssrRand(vec2 uv){ vec2 r=smoothstep(vec2(0.0),vec2(.07),uv)*smoothstep(vec2(0.0),vec2(.05),1.0-uv); return r.x*r.y; }
+// Liefert die gespiegelte Farbe, a = Vertrauen (0 = kein Treffer). Der Strahl läuft gleichmäßig über das Bild (nicht durch den Raum):
+// keine Streifen in der Nähe, keine Lücken in der Ferne. Ohne Treffer zählt, was im Bild in dieser Richtung liegt (Himmel, Berge).
 vec4 spiegelbild(vec3 p, vec3 r, float rauh){
   if(uSSR<1) return vec4(0.0);
-  float z0=-(uVorBlick*vec4(p,1.0)).z, stufe=.12+z0*.018, weg=stufe*(.6+.8*fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584)))));
-  float vorher=0.0;
-  for(int i=0;i<uSSR;i++){
-    vec3 q=p+r*weg; vec4 c=uVorVP*vec4(q,1.0); if(c.w<=0.0) break;
-    vec2 uv=c.xy/c.w*.5+.5; if(uv.x<0.0||uv.x>1.0||uv.y<0.0||uv.y>1.0) break;
-    float z=-(uVorBlick*vec4(q,1.0)).z, s=textureLod(uVorbild,uv,0.0).a, diff=z-s;
-    if(diff>0.0 && diff<stufe*2.2+z*.02 && s>.9){
-      float a=vorher,b=weg; // Treffer eingrenzen
-      for(int k=0;k<5;k++){ float m=(a+b)*.5; vec3 h=p+r*m; vec4 d=uVorVP*vec4(h,1.0); uv=d.xy/d.w*.5+.5;
-        if(-(uVorBlick*vec4(h,1.0)).z>textureLod(uVorbild,uv,0.0).a) b=m; else a=m; }
-      vec2 rand=smoothstep(vec2(0.0),vec2(.09),uv)*smoothstep(vec2(0.0),vec2(.09),1.0-uv);
-      return vec4(min(textureLod(uVorbild,uv,rauh*8.0).rgb,vec3(12.0)),rand.x*rand.y);
+  vec4 A=uVorVP*vec4(p,1.0), D=uVorVP*vec4(r,0.0); if(A.w<=0.0) return vec4(0.0);
+  float L=clamp(A.w*8.0,30.0,600.0); if(D.w<0.0) L=min(L,(A.w-.06)/-D.w);
+  vec4 B=A+D*L; vec2 u0=A.xy/A.w*.5+.5, du=B.xy/B.w*.5+.5-u0; du+=vec2(lessThan(abs(du),vec2(1e-6)))*2e-6;
+  vec2 g=(step(vec2(0.0),du)-u0)/du; float tm=clamp(min(g.x,g.y),0.0,1.0), i0=1.0/A.w, i1=1.0/B.w, zv=A.w, sv=0.0;
+  for(int i=1;i<=uSSR;i++){
+    float k=float(i)/float(uSSR), s=tm*k*sqrt(k), z=1.0/mix(i0,i1,s), d=z-ssrTiefe(min(u0+du*s,vec2(.9999)));
+    if(d>0.0 && d<abs(z-zv)*1.25+.12+z*.012){
+      float a=sv,b=s; for(int j=0;j<6;j++){ float m=(a+b)*.5; if(1.0/mix(i0,i1,m)>ssrTiefe(u0+du*m)) b=m; else a=m; }
+      vec2 uv=u0+du*b; return vec4(ssrFarbe(uv,rauh),ssrRand(uv));
     }
-    vorher=weg; weg+=stufe; stufe*=1.17;
+    zv=z; sv=s;
   }
+  if(D.w>1e-4){ vec2 uv=D.xy/D.w*.5+.5; if(uv.x>0.0&&uv.x<1.0&&uv.y>0.0&&uv.y<1.0&&ssrTiefe(uv)>A.w+L*.3) return vec4(ssrFarbe(uv,rauh),ssrRand(uv)); }
   return vec4(0.0);
 }`;
 /** Bindet die Spiegelung in ein MeshStandardMaterial ein (in onBeforeCompile aufrufen). wPos = Weltposition im Fragment-Shader. */

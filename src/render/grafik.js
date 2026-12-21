@@ -7,6 +7,19 @@ import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { ssrUniforms } from './spiegelung.js';
 import { SONNE } from './himmel.js';
 
+// Weiche Schattenkante ohne Zufallsmuster: 9 gewichtete Abfragen (5×5-Filter) statt der gedrehten Scheibe von three,
+// deren Rauschen als Punktraster auf Waffe und Holz lag. Muss vor dem ersten Übersetzen der Materialien stehen.
+{
+  const K = 'shadowmap_pars_fragment', alt = THREE.ShaderChunk[K], a = alt.indexOf('vec2 texelSize = vec2( 1.0 ) / shadowMapSize;'), e = alt.indexOf(') * 0.2;', a);
+  if (a > 0 && e > 0) THREE.ShaderChunk[K] = alt.slice(0, a) + `
+    vec2 suv=shadowCoord.xy*shadowMapSize, sb=floor(suv+.5), st=suv+.5-sb; sb=(sb-.5)/shadowMapSize; vec2 sp=1.0/shadowMapSize;
+    vec2 g0=4.0-3.0*st, g2=1.0+3.0*st, o0=((3.0-2.0*st)/g0-2.0)*sp, o1=((3.0+st)/7.0)*sp, o2=(st/g2+2.0)*sp;
+    #define SN(x,y) texture(shadowMap,vec3(sb+vec2(x,y),shadowCoord.z))
+    shadow=(g0.x*g0.y*SN(o0.x,o0.y)+7.0*g0.y*SN(o1.x,o0.y)+g2.x*g0.y*SN(o2.x,o0.y)+g0.x*7.0*SN(o0.x,o1.y)+49.0*SN(o1.x,o1.y)+g2.x*7.0*SN(o2.x,o1.y)+g0.x*g2.y*SN(o0.x,o2.y)+7.0*g2.y*SN(o1.x,o2.y)+g2.x*g2.y*SN(o2.x,o2.y))/144.0;
+    #undef SN
+    ` + alt.slice(e + 8);
+}
+
 /** Qualitätsstufen. skala = Auflösung, msaa = Kantenglättung, ssr = Strahlschritte, gras = Grasdichte, umgebung = Kantenlänge der Umgebungskarte. */
 export const STUFEN = {
   niedrig: { name: 'Niedrig', skala: 0.75, msaa: 0, schatten: 1024, weite: 90, ssr: 0, ao: 0, blur: 0, gras: 0.25, umgebung: 64, textur: 512 },
@@ -27,7 +40,7 @@ vec3 nebel(vec3 c, vec3 vp){
   vec3 w=(uInvV*vec4(vp,1.0)).xyz-uAuge; float l=length(w); vec3 r=w/l; float k=.012, y=clamp(r.y*l*k,-30.0,30.0);
   float saeule=abs(y)<1e-3?1.0:(1.0-exp(-y))/y; float od=l*uDunst*exp(-max(uAuge.y,0.0)*k)*saeule;
   float f=1.0-exp(-od-l*uDunst*.12); float s=max(dot(r,uSonne),0.0);
-  vec3 fc=mix(vec3(.46,.545,.63),vec3(1.1,.86,.62),pow(s,4.0)*.75+.12)*.9+vec3(1.0,.72,.42)*pow(s,24.0)*.6;
+  vec3 fc=mix(vec3(.56,.60,.635),vec3(1.05,.90,.72),pow(s,4.0)*.7+.12)*.9+vec3(1.0,.78,.52)*pow(s,24.0)*.45;
   return mix(c,fc,min(f,.97));
 }`;
 const pass = (frag, uniforms, defines = {}) => new FullScreenQuad(new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: 'varying vec2 vUv;\n' + frag, uniforms, defines, depthTest: false, depthWrite: false, toneMapped: false }));
@@ -37,9 +50,9 @@ export function createGrafik(renderer, scene, camera, himmel) {
   let wahl = geladeneStufe(), stufe = wahl === 'auto' ? 'hoch' : wahl, Q = STUFEN[stufe];
   renderer.toneMapping = THREE.NoToneMapping; renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.info.autoReset = false;
-  const sonne = new SunLight(0xffe2bd, 5.4); sonne.position.copy(SONNE); sonne.castShadow = true;
-  sonne.shadow.bias = -0.00012; sonne.shadow.normalBias = 0.045; sonne.shadow.radius = 1.6; scene.add(sonne);
-  const fuell = new THREE.HemisphereLight(0xb9cbe0, 0x4a4536, 0.14); scene.add(fuell);
+  const sonne = new SunLight(0xffe8cf, 5.6); sonne.position.copy(SONNE); sonne.castShadow = true;
+  sonne.shadow.bias = -0.00012; sonne.shadow.normalBias = 0.045; sonne.shadow.radius = 3; scene.add(sonne);
+  const fuell = new THREE.HemisphereLight(0xe6e2da, 0x6a5f4c, 0.32); scene.add(fuell);
   for (const o of [sonne, fuell, himmel]) o.layers.enable(EBENE_UMGEBUNG); // sonst bliebe die Umgebungskarte schwarz (kein Himmel, kein Licht)
 
   // gemeinsame Uniforms (Objekte werden geteilt)
@@ -53,9 +66,9 @@ export function createGrafik(renderer, scene, camera, himmel) {
     void main(){ vec3 p=ort(vUv); if(-p.z>400.0){ gl_FragColor=vec4(1.0); return; }
       vec3 a=ort(vUv+vec2(uPx.x,0.0))-p,b=p-ort(vUv-vec2(uPx.x,0.0)),c=ort(vUv+vec2(0.0,uPx.y))-p,d=p-ort(vUv-vec2(0.0,uPx.y));
       vec3 n=normalize(cross(abs(a.z)<abs(b.z)?a:b,abs(c.z)<abs(d.z)?c:d));
-      float R=clamp(-p.z*.09,.05,1.5), rs=R*uP[1][1]/-p.z*.5, w=fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))*6.283, s=0.0;
+      float R=clamp(-p.z*.09,.05,1.5), rs=R*uP[1][1]/-p.z*.5, s=0.0; ivec2 m4=ivec2(gl_FragCoord.xy)&3; float w=(float((m4.x*4+m4.y*5)&15)+.5)*.3927; // Muster wiederholt sich alle 4 Punkte und verschwindet im Weichzeichner
       for(int i=0;i<AO_N;i++){ float k=(float(i)+.5)/float(AO_N), t=w+float(i)*2.4; vec3 q=ort(vUv+vec2(cos(t)*uPx.x/uPx.y,sin(t))*rs*sqrt(k))-p; float l=length(q); s+=max(dot(q,n)/max(l,1e-3)-.12,0.0)*smoothstep(R*1.6,R*.3,l); }
-      gl_FragColor=vec4(pow(clamp(1.0-s*2.3/float(AO_N),0.0,1.0),1.35)); }`, G, { AO_N: 10 });
+      gl_FragColor=vec4(pow(clamp(1.0-s*2.1/float(AO_N),0.0,1.0),1.2)); }`, G, { AO_N: 10 });
   const weich = pass(`uniform sampler2D tW,tH; uniform vec2 uPx; void main(){ float z=textureLod(tH,vUv,0.0).a,s=0.0,g=0.0; for(int y=-2;y<2;y++)for(int x=-2;x<2;x++){ vec2 u=vUv+(vec2(x,y)+.5)*uPx; float w=1.0/(.02+abs(textureLod(tH,u,0.0).a-z)/z); s+=textureLod(tW,u,0.0).r*w; g+=w; } gl_FragColor=vec4(s/g); }`, G);
   const ab = pass(`uniform sampler2D tW; uniform vec2 uPx; uniform float uZiel;
     void main(){ vec2 h=uPx; vec3 c=textureLod(tW,vUv+h*vec2(-1.,-1.),0.).rgb+textureLod(tW,vUv+h*vec2(1.,-1.),0.).rgb+textureLod(tW,vUv+h*vec2(-1.,1.),0.).rgb+textureLod(tW,vUv+h,0.).rgb; c=c*.125+textureLod(tW,vUv,0.).rgb*.5;
@@ -76,18 +89,19 @@ export function createGrafik(renderer, scene, camera, himmel) {
       #endif
       if(uZiel>.01 && -v.z<.42){ float s=smoothstep(.42,.16,-v.z)*uZiel*7.; vec3 k=c; for(int i=0;i<8;i++){ float t=float(i)*2.4; k+=hol(vUv+vec2(cos(t),sin(t))*uPx*s*sqrt(float(i+1)*.125)); } c=k/9.; }
       // leichtes Nachschärfen
-      vec3 nb=(hol(vUv+vec2(uPx.x,0.))+hol(vUv-vec2(uPx.x,0.))+hol(vUv+vec2(0.,uPx.y))+hol(vUv-vec2(0.,uPx.y)))*.25; c=max(c+clamp(c-nb,-.18*c-.01,.18*c+.01)*.55,0.);
-      if(d<1.){ c*=mix(1.,textureLod(tAO,vUv,0.).r,smoothstep(300.,60.,-v.z)*.92); if(v.z<-1.2) c=nebel(c,v); }
+      vec3 nb=(hol(vUv+vec2(uPx.x,0.))+hol(vUv-vec2(uPx.x,0.))+hol(vUv+vec2(0.,uPx.y))+hol(vUv-vec2(0.,uPx.y)))*.25; c=max(c+clamp(c-nb,-.12*c,.12*c)*.4,0.);
+      if(d<1.){ c*=mix(1.,textureLod(tAO,vUv,0.).r,smoothstep(300.,60.,-v.z)*.85); if(v.z<-1.2) c=nebel(c,v); }
       if(uUnter>.5) c=mix(c*vec3(.35,.62,.62),vec3(.02,.09,.1),1.-exp(v.z*.16));
       // Lichtschein der Sonne durch Lücken
       if(uSonneUv.z>0.){ vec2 u=vUv,s=(uSonneUv.xy-vUv)/14.; float a=0.; for(int i=0;i<14;i++){ u+=s*(.7+.6*h1(gl_FragCoord.xy)); a+=step(2000.,textureLod(tH,clamp(u,0.,1.),0.).a); } c+=vec3(1.,.74,.46)*a/14.*uSonneUv.z*.34*exp(-length((uSonneUv.xy-vUv)*vec2(uPx.y/uPx.x,1.))*2.3); }
       vec3 b=textureLod(tB,vUv,0.).rgb; c=mix(c,b,.075);
       c*=textureLod(tE,vec2(.5),0.).r*1.28; c*=1.-r2*.62;
-      c=film(c); float l=dot(c,vec3(.2126,.7152,.0722)); c=mix(vec3(l),c,.90); // etwas entsättigt, kühle Schatten, warme Lichter
-      c=mix(c*vec3(.95,1.0,1.045),c*vec3(1.03,1.,.955),smoothstep(.1,.75,l)); c=mix(c,c*c*(3.-2.*c),.16);
-      c+=(h1(gl_FragCoord.xy+fract(uZeit*7.13)*311.)-.5)*.028*(1.-l*.7);
+      c=film(c); float l=dot(c,vec3(.2126,.7152,.0722)); c=mix(vec3(l),c,.93); // etwas entsättigt, warme Lichter
+      c=mix(c*vec3(.99,1.0,1.012),c*vec3(1.025,1.,.965),smoothstep(.06,.7,l)); c=mix(c,c*c*(3.-2.*c),.16);
       gl_FragColor=vec4(c,1.); 
       #include <colorspace_fragment>
+      // Filmkorn erst im fertigen Bild (vorher lag es im linearen Raum und wurde in dunklen Flächen zum Punktraster)
+      vec2 kp=gl_FragCoord.xy+floor(fract(uZeit*7.13)*311.); gl_FragColor.rgb+=(h1(kp)+h1(kp+57.3)-1.)*.011;
     }`, G, { BLUR_N: 6 });
 
   let bild, halb, aoA, aoB, kette = [], bel = [rt(1, 1), rt(1, 1)], breite = 0, hoehe = 0;
@@ -108,12 +122,12 @@ export function createGrafik(renderer, scene, camera, himmel) {
   const RICHT = [[1, 0, 0, 0, -1, 0], [-1, 0, 0, 0, -1, 0], [0, 1, 0, 0, 0, 1], [0, -1, 0, 0, 0, -1], [0, 0, 1, 0, -1, 0], [0, 0, -1, 0, -1, 0]];
   function seiteZeichnen(i) {
     const [x, y, z, a, b, c] = RICHT[i]; umCam.position.copy(umMitte); umCam.up.set(a, b, c); umCam.lookAt(umMitte.x + x, umMitte.y + y, umMitte.z + z); umCam.updateMatrixWorld();
-    const auto = renderer.shadowMap.autoUpdate, hp = himmel.position.clone(), sd = himmel.material.uniforms.showSunDisc, ss = ssrUniforms.uSSR.value;
-    renderer.shadowMap.autoUpdate = false; himmel.position.copy(umMitte); sd.value = 0; ssrUniforms.uSSR.value = 0;
+    const auto = renderer.shadowMap.autoUpdate, hp = himmel.position.clone(), sd = himmel.material.uniforms.showSunDisc, nt = himmel.material.uniforms.uNeutral, nw = nt.value, ss = ssrUniforms.uSSR.value;
+    renderer.shadowMap.autoUpdate = false; himmel.position.copy(umMitte); sd.value = 0; nt.value = 0.68; ssrUniforms.uSSR.value = 0;
     renderer.setRenderTarget(wuerfel, i); renderer.clear(); renderer.render(scene, umCam);
-    renderer.shadowMap.autoUpdate = auto; himmel.position.copy(hp); sd.value = 1; ssrUniforms.uSSR.value = ss;
+    renderer.shadowMap.autoUpdate = auto; himmel.position.copy(hp); sd.value = 1; nt.value = nw; ssrUniforms.uSSR.value = ss;
   }
-  function umgebungFertig() { const neu = pmrem.fromCubemap(wuerfel.texture); umZiel?.dispose(); umZiel = neu; scene.environment = neu.texture; scene.environmentIntensity = 1; }
+  function umgebungFertig() { const neu = pmrem.fromCubemap(wuerfel.texture); umZiel?.dispose(); umZiel = neu; scene.environment = neu.texture; scene.environmentIntensity = 1.12; }
   function umgebung(sofort) {
     if (!wuerfel || wuerfel.width !== Q.umgebung) { wuerfel?.dispose(); wuerfel = new THREE.WebGLCubeRenderTarget(Q.umgebung, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); seite = -1; umOrt.x = Infinity; }
     if (seite < 0 && umOrt.distanceTo(camera.position) > (scene.environment ? 14 : 0)) { umOrt.copy(camera.position); umMitte.copy(camera.position); umMitte.y += 7; /* über Dach und Büschen, damit ein Raum nicht die ganze Umgebung verdunkelt */ seite = 0; }
