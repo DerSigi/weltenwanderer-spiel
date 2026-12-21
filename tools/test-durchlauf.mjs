@@ -12,7 +12,7 @@ p.on('pageerror', e => fehler.push('Ausnahme: ' + e.stack.slice(0, 600)));
 const w = (f, a) => p.evaluate(f, a), log = (...x) => console.log(((Date.now() - t0) / 1000).toFixed(0).padStart(4) + ' s', ...x);
 let offen = 0; const pruef = (ok, was, info = '') => { if (!ok) offen++; log(ok ? 'ok    ' : 'FEHLER', was, info); };
 const bis = async (f, was, ms = 60000) => { try { await p.waitForFunction(f, null, { timeout: ms, polling: 100 }); pruef(true, was); } catch (e) { pruef(false, was); } };
-const bild = async (n) => { if (!ORDNER) return; await w(() => new Promise(f => { window.__bild = 1; setTimeout(f, 250); })); await p.screenshot({ path: `${ORDNER}/durchlauf-${n}.jpg`, type: 'jpeg', quality: 88 }); };
+const bild = async (n) => { if (!ORDNER) return; await w(() => new Promise(f => { window.__bild = 1; setTimeout(f, 250); })); await p.screenshot({ path: `${ORDNER}/durchlauf-${n}.jpg`, type: 'jpeg', quality: 88 }).catch(() => log('Aufnahme ' + n + ' ausgelassen (zu langsam)')); };
 const halten = async (tasten, ms) => { for (const k of tasten) await p.keyboard.down(k); await p.waitForTimeout(ms); const r = await w(() => { const m = __ww.me; return { x: m.pos.x, z: m.pos.z, v: Math.hypot(m.vel.x, m.vel.z), sprint: m.sprint, stance: m.stance }; }); for (const k of tasten) await p.keyboard.up(k); return r; };
 const speicher = () => w(() => ({ ...__ww.renderer.info.memory, programme: __ww.renderer.info.programs.length }));
 try {
