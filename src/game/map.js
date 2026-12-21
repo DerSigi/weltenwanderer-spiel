@@ -1,6 +1,6 @@
 // Große Inselkarte (Taste M / Klick auf die Minikarte) und Team-Markierungen („Pings“).
 // Orte kommen aus world.POIS, Zone/Luftschiff/Team aus dem Spielzustand von main.js.
-import { heightAt, roadDist, WORLD_SIZE, WATER_LEVEL } from '../world/terrain.js';
+import { heightAt, roadDist, WORLD_SIZE, WATER_LEVEL, extraMapColor } from '../world/terrain.js';
 
 const CSS = `
 #minimap{pointer-events:auto;cursor:pointer}
@@ -57,7 +57,7 @@ export function createTeamMap(o) {
     const c = terrain.getContext('2d'), img = c.createImageData(N, N);
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
       const x = (i / N - 0.5) * WORLD_SIZE, z = (j / N - 0.5) * WORLD_SIZE, h = heightAt(x, z);
-      let cc = h < WATER_LEVEL ? [70 + h * 0.15, 150 + h * 0.3, 192] : h < 2 ? [227, 211, 160] : h < 60 ? [143 - h * 0.3, 191 - h * 0.4, 90] : h < 130 ? [120, 140, 90] : h < 160 ? [154, 151, 143] : [244, 246, 248];
+      let cc = extraMapColor(h) || (h < WATER_LEVEL ? [70 + h * 0.15, 150 + h * 0.3, 192] : h < 2 ? [227, 211, 160] : h < 60 ? [143 - h * 0.3, 191 - h * 0.4, 90] : h < 130 ? [120, 140, 90] : h < 160 ? [154, 151, 143] : [244, 246, 248]);
       if (h > 0 && roadDist(x, z) < 3) cc = [180, 149, 100];
       // einfache Schummerung von Nordwesten
       if (h > 0) { const s = Math.max(-1, Math.min(1, (heightAt(x - 4, z - 4) - h) * 0.12)); cc = cc.map(v => v * (1 + s * 0.35)); }
@@ -230,6 +230,7 @@ export function createTeamMap(o) {
     isOpen: () => open, open: () => setOpen(true), close: () => setOpen(false), toggle: () => setOpen(!open),
     update, drawMini, pingCrosshair, setPing, delPing, clearOwn, sendPing,
     clearPings() { for (const id of [...pings.keys()]) delPing(id); },
+    refresh() { terrain = null; draw(); }, // Kartenwechsel: Geländebild neu berechnen
     hasOwn: () => pings.has(o.myId()),
     list: () => [...pings.values()].map(p => ({ x: p.x, z: p.z, color: p.css })), // für den Kompass
   };

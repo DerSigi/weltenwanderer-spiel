@@ -233,6 +233,8 @@ kbd{background:#fff;color:#222;border-radius:4px;padding:0 6px;font-size:12px;te
 .lb-kats button{flex:1;font:900 14px system-ui;text-transform:uppercase;border:3px solid #0d1a45;border-radius:10px;padding:7px;background:#243a8a;color:#cfe0ff;cursor:pointer}
 .lb-kats button[aria-selected=true]{background:#5fd3ff;color:#16245a}
 #intro.connected #join{display:none}#intro:not(.connected) #lbParty{display:none}
+#lbParty .lb-mappick{display:flex;align-items:center;gap:8px;margin:6px 0 10px}#lbParty .lb-mappick span{flex:1;text-align:center;font:400 20px var(--lbf)}
+#lbParty .lb-mappick button{flex:0 0 34px;width:34px;height:34px;padding:0;margin:0;display:grid;place-items:center;border-radius:50%;background:var(--cyan);color:var(--navy2);font:400 24px/1 var(--lbf);border:2px solid var(--navy);box-shadow:0 3px 0 #2a8ab8;cursor:pointer}
 #lbParty ul{list-style:none;padding:0;margin:10px 0}#lbParty li{background:#0d1a45;border-radius:9px;padding:8px 11px;margin-bottom:6px;display:flex;justify-content:space-between;gap:8px}
 #lbParty li small{color:#9fb4ee}
 #lbParty button{display:block;width:100%;margin-top:10px;font:900 18px system-ui;text-transform:uppercase;border:0;border-radius:12px;padding:13px;cursor:pointer;background:#5fd3ff;color:#16245a;box-shadow:0 5px 0 #2a8ab8}
@@ -398,7 +400,8 @@ body #intro #join #startbtn[hidden]+#vpnButton small{color:#16245a;background:#f
   <div class="lb-name"><label for="pname">Name</label><input id="pname" maxlength="16" placeholder="Dein Name" autocomplete="off"></div>
   <div class="lb-modecard">
     <div class="lb-modeimg" aria-hidden="true"><svg viewBox="0 0 120 80"><path d="M0 62 C20 48 34 58 52 44 S90 30 120 40 V80 H0Z" fill="#3fbf8a"/><path d="M0 70 C30 60 60 72 120 58 V80 H0Z" fill="#2f9e70"/><circle cx="92" cy="20" r="9" fill="#ffd34d"/><path d="M38 44 l10 -16 l10 16z" fill="#fff" opacity=".9"/><path d="M14 30 h22 l-4 6 h-14z" fill="#ff8a3d"/><path d="M25 30 v-10 M18 22 q7 -8 14 0" stroke="#fff" stroke-width="2" fill="none"/></svg></div>
-    <div class="lb-modeinfo"><small>Battle Royale</small><b>Lindenau-Insel</b>
+    <div class="lb-modeinfo"><small>Battle Royale</small><b id="lbMapName">Lindenau-Insel</b>
+      <div class="lb-pick"><button type="button" data-step="map" data-dir="-1" aria-label="Vorige Karte"><svg width="12" height="14" viewBox="0 0 12 14" fill="currentColor" aria-hidden="true"><path d="M10 1 2 7l8 6z"/></svg></button><span id="lbMapPick">Karte 1 / 4</span><button type="button" data-step="map" data-dir="1" aria-label="Nächste Karte"><svg width="12" height="14" viewBox="0 0 12 14" fill="currentColor" aria-hidden="true"><path d="M2 1l8 6-8 6z"/></svg></button></div>
       <div class="lb-pick"><button type="button" data-step="mode" data-dir="-1" aria-label="Vorheriger Modus"><svg width="12" height="14" viewBox="0 0 12 14" fill="currentColor" aria-hidden="true"><path d="M10 1 2 7l8 6z"/></svg></button><span id="lbModeName">Solo</span><button type="button" data-step="mode" data-dir="1" aria-label="Nächster Modus"><svg width="12" height="14" viewBox="0 0 12 14" fill="currentColor" aria-hidden="true"><path d="M2 1l8 6-8 6z"/></svg></button>
         <select id="mode" aria-label="Spielmodus" tabindex="-1"><option value="1">Solo</option><option value="2">Duos</option><option value="3">Trios</option><option value="4">Squads</option></select></div>
       <div class="lb-pick"><button type="button" data-step="bots" data-dir="-1" aria-label="Ein Bot weniger">−</button><label for="bots">Bots</label><input id="bots" type="number" min="0" max="99" step="1" value="8" inputmode="numeric" title="0 bis 99 Bots"><button type="button" data-step="bots" data-dir="1" aria-label="Ein Bot mehr">+</button></div>

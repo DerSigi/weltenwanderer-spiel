@@ -11,12 +11,17 @@ function mergePositions(geos) {
 
 export class Collision {
   constructor(colliderGeos, terrainMesh) {
-    this.geo = mergePositions(colliderGeos);
-    this.bvh = new MeshBVH(this.geo, { maxLeafSize: 12 });
-    this.terrainBvh = new MeshBVH(terrainMesh.geometry);
+    this.reset(colliderGeos, terrainMesh);
     this.seg = new THREE.Line3(); this.box = new THREE.Box3();
     this.v1 = new THREE.Vector3(); this.v2 = new THREE.Vector3();
     this.ray = new THREE.Ray();
+  }
+  /** Neue Welt (Kartenwechsel): alle Halter dieses Objekts sehen sofort die neue Geometrie. */
+  reset(colliderGeos, terrainMesh) {
+    if (this.geo) this.geo.dispose();
+    this.geo = mergePositions(colliderGeos);
+    this.bvh = new MeshBVH(this.geo, { maxLeafSize: 12 });
+    this.terrainBvh = new MeshBVH(terrainMesh.geometry);
   }
   /**
    * Schiebt eine senkrechte Kapsel (Fußpunkt feet, Höhe h, Radius r) aus der Geometrie.

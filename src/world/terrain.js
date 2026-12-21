@@ -3,9 +3,56 @@ import { detailTexture } from './detail.js';
 import * as THREE from 'three';
 import { makeNoise2D, fbm } from './noise.js';
 import { palette } from './materials.js';
+import { maps as EXTRA_MAPS, makeWorld } from './extra-maps/index.mjs';
 
-export const WORLD_SIZE = 1600;
 export const WATER_LEVEL = 0;
+
+// ---------- Kartenkatalog ----------
+// „insel“ ist die bisherige Lindenau-Insel (1600 m). Die Zusatzkarten aus extra-maps/
+// reichen von −500 bis 500 m; ihr Gelände kommt aus makeWorld(id).heightAt (mit Dämmen).
+export const DEFAULT_MAP = 'insel';
+export const MAPS = [
+  { id: DEFAULT_MAP, name: 'Lindenau-Insel', description: 'Dorf, Gebirge im Norden, Fluss und See. Die bewährte Insel.' },
+  ...EXTRA_MAPS.map(({ id, name, description }) => ({ id, name, description })),
+];
+export const cleanMap = (id) => MAPS.some(m => m.id === id) ? id : DEFAULT_MAP;
+export const mapName = (id) => (MAPS.find(m => m.id === id) || MAPS[0]).name;
+const EXTRA_SIZE = 1040;
+/** Seitenlänge der aktiven Karte (live, ändert sich mit setMap). */
+export let WORLD_SIZE = 1600;
+export let MAP_ID = DEFAULT_MAP;
+let extra = null;
+/** Übungsplatz/Lobby-Treffpunkt der aktiven Karte (wird von setMap angepasst). */
+export const LOBBY = { x: 40, z: 418, r: 14 };
+/** Aktive Zusatzkarte ({ pois, roads, colors, heightAt, … }) oder null für die Lindenau-Insel. */
+export const extraMap = () => extra;
+/** Index des Orts, der auf Zusatzkarten als Übungsplatz dient: der südlichste. */
+export function lobbyPoiIndex(w) { let best = 0; w.pois.forEach((p, i) => { if (p[2] > w.pois[best][2]) best = i; }); return best; }
+/** Wechselt das Gelände. Gebäude, Wege und Bauplätze baut erst buildWorld neu auf. */
+export function setMap(id) {
+  id = cleanMap(id); MAP_ID = id;
+  extra = id === DEFAULT_MAP ? null : makeWorld(id);
+  WORLD_SIZE = extra ? EXTRA_SIZE : 1600;
+  if (extra) { const [, x, z] = extra.pois[lobbyPoiIndex(extra)]; Object.assign(LOBBY, { x, z }); }
+  else Object.assign(LOBBY, { x: 40, z: 418 });
+  return id;
+}
+function extraHeight(x, z) {
+  const m = Math.max(Math.abs(x), Math.abs(z));
+  if (m <= 500) return extra.heightAt(x, z);
+  const cx = Math.max(-500, Math.min(500, x)), cz = Math.max(-500, Math.min(500, z));
+  return Math.min(extra.heightAt(cx, cz), 0) - Math.min(15, (m - 500) * 0.1);
+}
+const hex = (s) => s.slice(1).match(/../g).map(v => parseInt(v, 16));
+/** Kartenfarbe (Minikarte/Inselkarte) einer Zusatzkarte, sonst null. */
+export function extraMapColor(h) {
+  if (!extra) return null;
+  const c = extra.colors.map(hex), mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * Math.max(0, Math.min(1, t)));
+  if (h < WATER_LEVEL) return mix(c[0], c[0].map(v => v * 0.6), -h / 15);
+  if (h < 2) return c[1];
+  if (h < 18) return mix(c[2], c[3], (h - 8) / 10);
+  return mix(c[3], c[4], (h - 26) / 14);
+}
 
 const n1 = makeNoise2D(7), n2 = makeNoise2D(13), n3 = makeNoise2D(29), n4 = makeNoise2D(51), n5 = makeNoise2D(63), n6 = makeNoise2D(87);
 // Ridged-Multifraktal: scharfe Grate, nach oben feiner werdend (wirkt wie Erosion)
@@ -40,6 +87,7 @@ function distToPolyline(x, z, pts) {
 
 /** Rohhöhe ohne Bauplätze. */
 export function rawHeight(x, z) {
+  if (extra) return extraHeight(x, z);
   let h = 20 + fbm(n1, x / 420, z / 420, 4) * 22 + fbm(n2, x / 110, z / 110, 3) * 5;
   // Gebirge im Norden (z negativ)
   const m = smooth(-150, -560, z + fbm(n3, x / 300, 0, 2) * 120);
@@ -102,6 +150,13 @@ export function createTerrain(segments = 400, collisionOnly = false) {
   const c = new THREE.Color(), tmp = new THREE.Color();
   const C = Object.fromEntries(Object.entries(palette).map(([k, v]) => [k, new THREE.Color(v)]));
   const dryGrass = new THREE.Color(0x8a8648), moss = new THREE.Color(0x4a5a2e), scree = new THREE.Color(0x8d877c), wetSand = new THREE.Color(0x8c7c5c), rockWarm = new THREE.Color(0x857462);
+  // Zusatzkarten: Farben aus dem Kartenmodul (Wasser, Strand, Boden, Hochland, Gipfel)
+  const MC = extra && extra.colors.map(s => new THREE.Color(s));
+  if (MC) {
+    C.sand.copy(MC[1]); C.grass.copy(MC[2]); C.grassDark.copy(MC[2]).multiplyScalar(0.78);
+    dryGrass.copy(MC[2]).lerp(MC[1], 0.35); moss.copy(MC[2]).lerp(MC[3], 0.3).multiplyScalar(0.85);
+    wetSand.copy(MC[1]).multiplyScalar(0.72); C.rock.lerp(MC[3], 0.45); rockWarm.copy(MC[3]).lerp(MC[4], 0.3);
+  }
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), slope = 1 - nrm.getY(i);
     const v = fbm(n2, x / 60, z / 60, 3), v2 = fbm(n5, x / 18, z / 18, 2);
@@ -121,6 +176,7 @@ export function createTerrain(segments = 400, collisionOnly = false) {
     if (y > 60 && slope > 0.18 && slope < 0.4) c.lerp(scree, smooth(60, 90, y) * 0.5);
     // Schnee: oben, in flachen Mulden länger, auf steilen Wänden nicht
     if (y > 150) c.lerp(C.snow, smooth(150, 185, y + v * 22) * smooth(0.62, 0.38, slope));
+    if (MC) { c.lerp(MC[3], smooth(14, 30, y + v * 6) * 0.75); c.lerp(MC[4], smooth(32, 46, y + v * 5) * smooth(0.7, 0.4, slope) * 0.85); }
     if (y < -1) c.lerp(tmp.set(0x5e5640), 0.7);
     colors.set([c.r, c.g, c.b], i * 3); rocky[i] = rk;
   }

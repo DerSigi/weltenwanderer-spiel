@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { toon, palette, mesh } from './materials.js';
 import { makeRng, makeNoise2D, fbm } from './noise.js';
-import { createTerrain, heightAt, addPad, ROADS, roadDist, pads, WORLD_SIZE, WATER_LEVEL } from './terrain.js';
+import { createTerrain, heightAt, addPad, ROADS, roadDist, pads, WORLD_SIZE, WATER_LEVEL, setMap, extraMap, lobbyPoiIndex, MAP_ID } from './terrain.js';
 import * as village from '../buildings/village.js';
 import * as outpost from '../buildings/outpost.js';
 import * as ruins from '../buildings/ruins.js';
@@ -10,7 +10,21 @@ import * as farm from '../buildings/farm.js';
 import * as L from '../buildings/landmarks.js';
 import * as nature from '../nature/nature.js';
 
-export function buildWorld(scene, { lowDetail = false, collisionOnly = false } = {}) {
+// Pflanzenmenge je Karte (Faktor auf die Anzahl der Lindenau-Insel; fehlend = 1).
+const VEGETATION = {
+  fjord: { oak: 0.2, birch: 0.7, pine: 1.7, pineMin: 6, bush: 0.7, rock: 1.5, flowers: 0.35, grass: 0.6 },
+  mesa: { oak: 0.04, birch: 0, pine: 0.04, bush: 0.45, rock: 2.2, rockSmall: 1.6, flowers: 0.12, grass: 0.22 },
+  delta: { oak: 1.5, birch: 0.5, pine: 0.08, bush: 1.7, rock: 0.5, flowers: 1.1, grass: 1.1 },
+};
+
+/**
+ * Baut die Welt der Karte `map` (Standard: Lindenau-Insel) in eine eigene Gruppe unter `target`.
+ * dispose() entfernt sie wieder, damit eine andere Karte gebaut werden kann.
+ */
+export function buildWorld(target, { lowDetail = false, collisionOnly = false, map } = {}) {
+setMap(map);
+const EX = extraMap();
+const scene = new THREE.Group(); scene.name = 'Welt ' + MAP_ID; target.add(scene);
 // ---------- Orte & Gebäude ----------
 ROADS.length=0; pads.length=0;
 const ctxFor = (seed) => ({ THREE, toon, palette, mesh, rng: makeRng(seed) });
@@ -32,6 +46,7 @@ function place(fn, x, z, { rot = 0, face = null, y = null, pad = true, scale = 1
   return g;
 }
 
+if (!EX) {
 // Wege (vor dem Gelände, damit sie eingefärbt werden)
 ROADS.push(
   [[40, 430], [70, 330], [120, 220], [150, 150]],
@@ -196,6 +211,40 @@ ROADS.push(
   [[130,500],[80,455],[40,418]],
   [[-80,330],[-70,280],[-60,250]]
 );
+} else {
+  // Zusatzkarte: Wege aus world.roads, Gebäude auf den 25-m-Bauplätzen der Orte.
+  // Gebäude stehen außen (Tür zur Ortsmitte), Deckungen innen; Wegrichtungen bleiben frei.
+  const lobbyIdx = lobbyPoiIndex(EX);
+  for (const [a, b] of EX.roads) ROADS.push([[EX.pois[a][1], EX.pois[a][2]], [EX.pois[b][1], EX.pois[b][2]]]);
+  const H = village.buildCottage, S = L.buildShed, M = village.buildMarketStall, T = outpost.buildWatchtower;
+  const BIG = [
+    [village.buildInn, H, S], [H, H, T, M], [farm.buildBarn, H, L.buildWaterTower], [S, S, H, M],
+    [L.buildChapel, H, H], [L.buildMineEntrance, T, S], [L.buildLighthouse, S, H], [farm.buildWindmill, H, S],
+  ];
+  const SMALL = [[L.buildCrateStack, L.buildLogPile], [L.buildStoneWall, L.buildCrateStack], [L.buildLogPile, L.buildStoneWall], [L.buildCrateStack, L.buildLogPile, L.buildStoneWall]];
+  const THEME = { fjord: [6, 2, 0, 5, 3, 1, 7, 4], mesa: [5, 1, 2, 3, 0, 4, 7, 6], delta: [3, 7, 0, 4, 1, 2, 6, 5] }[EX.id] || [0, 1, 2, 3, 4, 5, 6, 7];
+  const angDist = (a, b) => Math.abs(((a - b) % 360 + 540) % 360 - 180);
+  EX.pois.forEach(([name, x, z], i) => {
+    const y = addPad(x, z, 24), lobby = i === lobbyIdx;
+    // Richtungen der Wege, die hier beginnen (Grad, 0 = +z/Süden, 90 = +x/Osten)
+    const blocked = EX.roads.flatMap(([a, b]) => a === i ? [b] : b === i ? [a] : [])
+      .map(j => [Math.atan2(EX.pois[j][1] - x, EX.pois[j][2] - z) * 180 / Math.PI, 28]);
+    if (lobby) blocked.push([180, 62]); // Norden frei für die Übungspuppen
+    const big = lobby ? [T, H, M] : BIG[THEME[i % THEME.length]], small = lobby ? [] : SMALL[i % SMALL.length];
+    const put = (models, r, sep, start) => {
+      const used = [];
+      for (const model of models) for (let k = 0; k < 24; k++) {
+        const d = start + k * 15;
+        if (blocked.some(([b, g]) => angDist(d, b) < g) || used.some(u => angDist(u, d) < sep)) continue;
+        used.push(d); const a = d * Math.PI / 180;
+        place(model, x + Math.sin(a) * r, z + Math.cos(a) * r, { y, pad: false, face: [x, z] }); break;
+      }
+    };
+    put(big, lobby ? 20 : 16, 62, (i * 67) % 360);
+    put(small, 8.5, 70, (i * 67 + 40) % 360);
+    POIS.push({ name, x, z, kind: lobby ? 'Übungsplatz' : 'Siedlung' });
+  });
+}
 
 // ---------- Gelände & Wasser ----------
 const terrain = createTerrain(collisionOnly ? 384 : lowDetail ? 640 : 1024, collisionOnly);
@@ -213,7 +262,7 @@ const waterNormals = collisionOnly ? null : (() => {
   }
   const t = new THREE.DataTexture(data, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(260, 260); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; return t;
 })();
-const waterMat = new THREE.MeshStandardMaterial({ color: palette.water, roughness: 0.06, metalness: 0.15, transparent: true, opacity: 0.88, normalMap: waterNormals, normalScale: new THREE.Vector2(0.35, 0.35), envMapIntensity: 1.6 });
+const waterMat = new THREE.MeshStandardMaterial({ color: EX ? new THREE.Color(EX.colors[0]).multiplyScalar(0.6) : palette.water, roughness: 0.06, metalness: 0.15, transparent: true, opacity: 0.88, normalMap: waterNormals, normalScale: new THREE.Vector2(0.35, 0.35), envMapIntensity: 1.6 });
 const water = new THREE.Mesh(new THREE.PlaneGeometry(8000, 8000), waterMat);
 water.rotation.x = -Math.PI / 2; water.position.y = WATER_LEVEL; water.receiveShadow = true;
 if (!collisionOnly) animated.push((t) => { waterNormals.offset.set(t * 0.004, t * 0.0027); });
@@ -232,8 +281,8 @@ const bounds = new THREE.Sphere(), lastRotation = new THREE.Quaternion();
 let lastFov = 0;
 const vegetation = [];
 const lastEye = new THREE.Vector3(Infinity,0,0);
-const beforeRender = scene.onBeforeRender;
-scene.onBeforeRender = function(renderer, current, camera, ...args) {
+const beforeRender = target.onBeforeRender;
+const onRender = target.onBeforeRender = function(renderer, current, camera, ...args) {
   beforeRender.call(this, renderer, current, camera, ...args);
   const eye = camera.position;
   const moved = lastEye.distanceToSquared(eye) >= 16;
@@ -270,8 +319,11 @@ scene.onBeforeRender = function(renderer, current, camera, ...args) {
   }
 };
 
+const VEG = (EX && VEGETATION[EX.id]) || {}, AREA = (WORLD_SIZE / 1600) ** 2;
+const veg = (key, n) => Math.round(n * (VEG[key] ?? 1) * AREA);
 function scatter(fn, variants, count, accept, { tilt = 0, minS = 0.8, maxS = 1.25, padGap = 4, roadGap = 4, collide = null, trunkR = 0.3, trunkH = 4 } = {}) {
   const rng = makeRng(seed++);
+  if (EX && roadGap >= 4) roadGap = Math.max(roadGap, 8); // Dämme (10 m Fahrbahn) frei halten
   if (collisionOnly && !collide) return;
   const protos = Array.from({ length: variants }, (_, i) => fn(ctxFor(1000 + seed * 7 + i)));
   const tiny = fn === nature.buildFlowers || fn === nature.buildGrassTuft;
@@ -313,14 +365,15 @@ function scatter(fn, variants, count, accept, { tilt = 0, minS = 0.8, maxS = 1.2
   });
 }
 const forest = (x, z) => fbm(vn, x / 260, z / 260, 3);
-scatter(nature.buildOakTree, 3, 1400, (x, z, h, r) => h < 110 && slopeAt(x, z) < 0.6 && (forest(x, z) > 0.12 || r() < 0.08), { padGap: 12, collide: 'trunk', trunkR: 0.32, trunkH: 4 });
-scatter(nature.buildBirchTree, 2, 600, (x, z, h, r) => h < 90 && slopeAt(x, z) < 0.6 && forest(x, z) > 0.0 && forest(x, z) < 0.25, { padGap: 12, collide: 'trunk', trunkR: 0.17, trunkH: 5 });
-scatter(nature.buildPineTree, 3, 2600, (x, z, h, r) => h > 35 && h < 150 && slopeAt(x, z) < 0.85 && (fbm(vn2, x / 200, z / 200, 3) > -0.05 || h > 70), { padGap: 16, maxS: 1.4, collide: 'trunk', trunkR: 0.3, trunkH: 4 });
-scatter(nature.buildBush, 2, 1300, (x, z, h) => h < 120 && slopeAt(x, z) < 0.7, { padGap: 2 });
-scatter(nature.buildRockLarge, 3, 600, (x, z, h) => slopeAt(x, z) > 0.25 || h > 60 || fbm(vn2, x / 90, z / 90, 2) > 0.35, { tilt: 0.6, minS: 0.6, maxS: 2.2, roadGap: 6, collide: 'mesh' });
-scatter(nature.buildRockSmall, 2, 1600, () => true, { tilt: 0.8, minS: 0.6, maxS: 1.8, padGap: 1, roadGap: 2.5 });
-scatter(nature.buildFlowers, 3, 2500, (x, z, h) => h < 80 && slopeAt(x, z) < 0.4 && fbm(vn, x / 70, z / 70, 2) > 0.1, { padGap: 0, roadGap: 2 });
-scatter(nature.buildGrassTuft, 3, lowDetail ? 30000 : 60000, (x, z, h) => h < 100 && slopeAt(x, z) < 0.5, { padGap: -2, roadGap: 2, minS: 0.8, maxS: 1.6 });
+const pineMin = VEG.pineMin ?? 35;
+scatter(nature.buildOakTree, 3, veg('oak', 1400), (x, z, h, r) => h < 110 && slopeAt(x, z) < 0.6 && (forest(x, z) > 0.12 || r() < 0.08), { padGap: 12, collide: 'trunk', trunkR: 0.32, trunkH: 4 });
+scatter(nature.buildBirchTree, 2, veg('birch', 600), (x, z, h, r) => h < 90 && slopeAt(x, z) < 0.6 && forest(x, z) > 0.0 && forest(x, z) < 0.25, { padGap: 12, collide: 'trunk', trunkR: 0.17, trunkH: 5 });
+scatter(nature.buildPineTree, 3, veg('pine', 2600), (x, z, h, r) => h > pineMin && h < 150 && slopeAt(x, z) < 0.85 && (fbm(vn2, x / 200, z / 200, 3) > -0.05 || h > 70), { padGap: 16, maxS: 1.4, collide: 'trunk', trunkR: 0.3, trunkH: 4 });
+scatter(nature.buildBush, 2, veg('bush', 1300), (x, z, h) => h < 120 && slopeAt(x, z) < 0.7, { padGap: 2 });
+scatter(nature.buildRockLarge, 3, veg('rock', 600), (x, z, h) => slopeAt(x, z) > 0.25 || h > 60 || fbm(vn2, x / 90, z / 90, 2) > 0.35, { tilt: 0.6, minS: 0.6, maxS: 2.2, roadGap: 6, collide: 'mesh' });
+scatter(nature.buildRockSmall, 2, veg('rockSmall', 1600), () => true, { tilt: 0.8, minS: 0.6, maxS: 1.8, padGap: 1, roadGap: 2.5 });
+scatter(nature.buildFlowers, 3, veg('flowers', 2500), (x, z, h) => h < 80 && slopeAt(x, z) < 0.4 && fbm(vn, x / 70, z / 70, 2) > 0.1, { padGap: 0, roadGap: 2 });
+scatter(nature.buildGrassTuft, 3, veg('grass', lowDetail ? 30000 : 60000), (x, z, h) => h < 100 && slopeAt(x, z) < 0.5, { padGap: -2, roadGap: 2, minS: 0.8, maxS: 1.6 });
 
 // Wolken
 const clouds = new THREE.Group(); const crng = makeRng(5);
@@ -343,5 +396,11 @@ scene.add(clouds);
     g.updateMatrixWorld(true);
     g.traverse(o => { if (o.isMesh && !(o.material && o.material.emissive && o.material.emissive.getHex() !== 0)) colliders.push(o.geometry.clone().applyMatrix4(o.matrixWorld)); });
   }
-  return { POIS, animated, clouds, terrain, water, colliders, placed };
+  function dispose() {
+    target.remove(scene);
+    if (target.onBeforeRender === onRender) target.onBeforeRender = beforeRender;
+    scene.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+    if (waterNormals) waterNormals.dispose();
+  }
+  return { POIS, animated, clouds, terrain, water, colliders, placed, map: MAP_ID, dispose };
 }

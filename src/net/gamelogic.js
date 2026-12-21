@@ -2,11 +2,12 @@ import { spawnBots, updateBots, clearBots } from './bots.js';
 import { cleanSkin, cleanGlider } from './skinIds.js';
 import { able, tryKnock, hurtDowned, teamWipe, clearDown, startRevive, stopHelping, tickDowned } from './revive.js';
 // Spiel-Logik des Servers (Battle Royale). Läuft im LAN-Server (Node) und im Solo-Modus im Browser.
-import { rawHeight, heightAt } from '../world/terrain.js';
+import { rawHeight, heightAt, LOBBY, WORLD_SIZE, DEFAULT_MAP, cleanMap, setMap as setTerrainMap } from '../world/terrain.js';
 import { randomWeaponId, WEAPONS, AMMO, AMMO_IDS } from '../game/weapons.js';
 import { GEAR, GEAR_FX, randomGear, gearItem, gearTier } from '../game/gear.js';
 
-export const LOBBY = { x: 40, z: 418, r: 14 };
+// Treffpunkt/Übungsplatz der aktiven Karte (aus terrain.js, ändert sich beim Kartenwechsel).
+export { LOBBY };
 // Bots frei wählbar; die Obergrenze schützt Server und Browser (Issue #15: bis zu 100 Teilnehmer).
 export const MAX_BOTS = 99;
 const COLORS = [0x3f6fa8, 0xb5533c, 0x5f8f3e, 0xc9a55a, 0x8a4fb0, 0x2f9c9c, 0xd07a2a, 0x555a66, 0xc94a7a, 0x4a8fd6, 0x7a9a2a, 0xa83f3f];
@@ -18,8 +19,13 @@ export const MEDS = { bandage: { name: 'Verband', max: 8, time: 2.5 }, tournique
 function randomMed() { const r = Math.random(); return r < 0.55 ? 'bandage' : r < 0.8 ? 'tourniquet' : 'medkit'; }
 
 export class GameServer {
-  constructor(collision = null) {
-    this.collision = collision; this.botCount = collision ? 8 : 0;
+  /**
+   * collision: Hinderniswelt für Bots. collisionFor(mapId) (nur Node-Server) baut sie bei einem
+   * Kartenwechsel neu; im Browser tauscht main.js die Welt selbst aus (Collision.reset).
+   */
+  constructor(collision = null, { collisionFor = null } = {}) {
+    this.collision = collision; this.collisionFor = collisionFor; this.botCount = collision ? 8 : 0;
+    this.map = DEFAULT_MAP;
     this.players = new Map(); this.items = new Map(); this.opened = new Set();
     this.nextId = 1; this.nextItem = 1; this.timers = [];
     this.phase = 'lobby'; this.teamSize = 2; this.host = null; this.bus = null; this.zone = null; this.startTeams = 0; this.lastZoneTick = 0;
@@ -31,7 +37,7 @@ export class GameServer {
   sendTeam(p, msg) { msg.now = this.now(); const s = JSON.stringify(msg); for (const o of this.players.values()) if (!o.bot && o.inMatch && o.team === p.team) o.conn.send(s); }
   lobbySpot() { const a = Math.random() * Math.PI * 2, r = 3 + Math.random() * LOBBY.r; return { x: LOBBY.x + Math.cos(a) * r, z: LOBBY.z + Math.sin(a) * r }; }
   lobbyInfo() {
-    return { t: 'lobby', botCount: this.botCount, maxBots: MAX_BOTS, teamSize: this.teamSize, host: this.host, phase: this.phase,
+    return { t: 'lobby', map: this.map, botCount: this.botCount, maxBots: MAX_BOTS, teamSize: this.teamSize, host: this.host, phase: this.phase,
       players: [...this.players.values()].map(p => ({ id: p.id, bot: !!p.bot, name: p.name, color: p.color, skin: p.skin, glider: p.glider, team: p.team, alive: p.alive, inMatch: p.inMatch, kills: p.kills })) };
   }
 
@@ -40,7 +46,7 @@ export class GameServer {
     const p = { id, conn, name: String(name || 'Spieler ' + id).slice(0, 16), color: COLORS[(id - 1) % COLORS.length], skin: cleanSkin(skin), glider: cleanGlider(glider), team: 0, hp: 100, alive: this.phase === 'lobby', inMatch: false, kills: 0, state: null, bleed: { light: false, heavy: false } };
     this.players.set(id, p); conn.player = p;
     if (!this.host || !this.players.has(this.host)) this.host = id;
-    this.sendTo(p, { t: 'welcome', id, color: p.color, skin: p.skin, glider: p.glider, name: p.name, spawn: this.lobbySpot(), phase: this.phase, teamSize: this.teamSize, host: this.host,
+    this.sendTo(p, { t: 'welcome', map: this.map, id, color: p.color, skin: p.skin, glider: p.glider, name: p.name, spawn: this.lobbySpot(), phase: this.phase, teamSize: this.teamSize, host: this.host,
       items: [...this.items.values()], opened: [...this.opened], bus: this.bus, zone: this.zone,
       players: [...this.players.values()].filter(o => o !== p).map(o => ({ id: o.id, bot: !!o.bot, name: o.name, color: o.color, skin: o.skin, glider: o.glider, team: o.team, hp: o.hp, alive: o.alive, inMatch: o.inMatch, kills: o.kills, state: o.state, down: o.down ? o.down.until : 0 })) });
     this.broadcast({ t: 'join', id, name: p.name, color: p.color, skin: p.skin, glider: p.glider, team: p.team, alive: p.alive }, p);
@@ -129,6 +135,7 @@ export class GameServer {
         if (p.id !== this.host || this.phase !== 'lobby') break;
         if (msg.teamSize != null) this.teamSize = Math.max(1, Math.min(4, msg.teamSize | 0));
         if (this.collision && Number.isInteger(msg.botCount) && msg.botCount >= 0 && msg.botCount <= MAX_BOTS) this.botCount = msg.botCount;
+        if (msg.map != null) this.setMap(msg.map);
         this.broadcast(this.lobbyInfo()); break;
       }
       case 'returnLobby':
@@ -161,6 +168,15 @@ export class GameServer {
         this.broadcast({ t: 'look', id: p.id, skin: p.skin, glider: p.glider }, p); this.broadcast(this.lobbyInfo()); break;
       case 'chat': this.broadcast({ t: 'chat', id: p.id, text: String(msg.text).slice(0, 120) }); break;
     }
+  }
+
+  /** Kartenwechsel (nur in der Lobby): Gelände tauschen, alle auf den neuen Übungsplatz setzen. */
+  setMap(id) {
+    id = cleanMap(id); if (id === this.map) return;
+    this.map = id;
+    if (this.collisionFor) this.collision = this.collisionFor(id); else setTerrainMap(id);
+    this.items.clear(); this.opened.clear();
+    for (const p of this.players.values()) { p.state = null; if (!p.bot) this.sendTo(p, { t: 'map', map: id, spawn: this.lobbySpot() }); }
   }
 
   /** Spezialitems: Späherdrohne (Team sieht Gegner) und Glutregen-Luftschlag. */
@@ -268,10 +284,11 @@ export class GameServer {
     list.forEach(p => { p.inMatch = true; p.alive = true; p.hp = 100; p.kills = 0; p.ping = null; p.bleed = { light: false, heavy: false }; p.down = null; p.helping = 0; });
     for (const p of list) p.state = null;
     this.items.clear(); this.opened.clear();
-    // Flugroute quer über die Insel
-    const a = Math.random() * Math.PI * 2, off = (Math.random() - 0.5) * 300;
+    // Flugroute quer über die Insel (Länge und Versatz passen sich der Kartengröße an)
+    const sc = WORLD_SIZE / 1600, L = WORLD_SIZE / 2 + 20;
+    const a = Math.random() * Math.PI * 2, off = (Math.random() - 0.5) * 300 * sc;
     const nx = -Math.sin(a), nz = Math.cos(a);
-    const from = [Math.cos(a) * -820 + nx * off, Math.sin(a) * -820 + nz * off], to = [Math.cos(a) * 820 + nx * off, Math.sin(a) * 820 + nz * off];
+    const from = [Math.cos(a) * -L + nx * off, Math.sin(a) * -L + nz * off], to = [Math.cos(a) * L + nx * off, Math.sin(a) * L + nz * off];
     const dur = Math.hypot(to[0] - from[0], to[1] - from[1]) / BUS_SPEED * 1000;
     const t0 = this.now() + 4000;
     // Auch über dem Nordmassiv bleibt genügend Höhe für den freien Fall.
@@ -281,7 +298,8 @@ export class GameServer {
       y=Math.max(y,110+heightAt(from[0]+(to[0]-from[0])*k,from[1]+(to[1]-from[1])*k));
     }
     this.bus = { from, to, y: Math.ceil(y), t0, dur };
-    this.zone = { idx: -1, cx: 0, cz: 0, r: 900, ncx: 0, ncz: 0, nr: 900, waitEnd: t0, shrinkEnd: t0, dmg: 1 };
+    this.zoneScale = sc;
+    this.zone = { idx: -1, cx: 0, cz: 0, r: Math.round(900 * sc), ncx: 0, ncz: 0, nr: Math.round(900 * sc), waitEnd: t0, shrinkEnd: t0, dmg: 1 };
     this.nextZone();
     this.phase = 'match';
     this.lastBotTick = this.now();
@@ -293,7 +311,7 @@ export class GameServer {
   nextZone() {
     const z = this.zone; z.idx++;
     if (z.idx >= ZONE_PHASES.length) { z.cx = z.ncx; z.cz = z.ncz; z.r = z.nr; z.waitEnd = z.shrinkEnd = Infinity; return; }
-    const [wait, shrink, nr, dmg] = ZONE_PHASES[z.idx];
+    const [wait, shrink, nr0, dmg] = ZONE_PHASES[z.idx], nr = Math.round(nr0 * (this.zoneScale || 1));
     z.cx = z.ncx; z.cz = z.ncz; z.r = z.nr;
     // neuer Mittelpunkt innerhalb der aktuellen Zone, bevorzugt auf Land
     let best = null;

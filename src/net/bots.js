@@ -1,7 +1,7 @@
 import { SKIN_IDS, GLIDER_IDS } from './skinIds.js';
 // Gegner werden genau einmal auf dem Server simuliert, auch im lokalen Spiel.
 import { Vector3 } from 'three';
-import { heightAt } from '../world/terrain.js';
+import { heightAt, LOBBY } from '../world/terrain.js';
 import { WEAPONS, fullReloadTime } from '../game/weapons.js';
 import { startRevive, stopHelping, REVIVE_RANGE } from './revive.js';
 
@@ -23,7 +23,7 @@ function landing(x,z,col) {
     const res=col.capsule(new Vector3(px,h,pz),1.8,.4);
     if (Math.hypot(res.dx,res.dy,res.dz)<.01) return [px,h,pz];
   }
-  return [40,heightAt(40,418),418];
+  return [LOBBY.x,heightAt(LOBBY.x,LOBBY.z),LOBBY.z];
 }
 
 export function spawnBots(game,colors) {

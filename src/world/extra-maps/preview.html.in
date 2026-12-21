@@ -1,0 +1,104 @@
+<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Weltenwanderer · Inseltest</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#081823;color:#f4faf8;font:16px system-ui;display:grid;place-items:center;min-height:100vh}
+main{width:min(1120px,96vw);display:grid;grid-template-columns: minmax(270px,1fr) min(66vw,90vh,760px);gap:22px;align-items:center}
+aside{padding:10px}small{font:bold 12px monospace;letter-spacing:2px;color:#84e7cf}
+h1{font-size:clamp(28px,3vw,46px);margin:10px 0;letter-spacing:-1.5px}
+button{color:white;cursor:pointer;background:#142f40;border:1px solid #335062;padding:12px 14px;font:bold 16px system-ui;border-radius:10px;text-align:left}
+nav{display:grid;gap:6px}button:hover{border-color:white}button[aria-pressed=true]{color:#102431;background:#97efd5}
+p{color:#c3d6e0;line-height:1.55}section{margin:18px 0;padding:16px;background:#102e3d;border-radius:12px}
+strong{font: bold 22px monospace;display:block;margin:6px 0;color:#ffde75}canvas{width:100%;border-radius:18px;touch-action:none;cursor:crosshair;outline:1px solid #527184}
+@media(max-width:850px){main{grid-template-columns:1fr;gap:0;max-width:660px}nav{display:flex;flex-wrap:wrap}button{padding:8px;font-size:14px}section{margin:7px 0;padding:8px}p{margin:6px 0;font-size:14px}h1{font-size:24px}strong{display:inline-block;margin:0 10px}}
+</style>
+<main><aside><small>WELTENWANDERER / 2D-TEST</small><h1>Inselrennen</h1><nav></nav>
+<p id="desc"></p><section><small id="score"></small><strong id="clock"></strong><div id="target"></div></section>
+<p>Erreiche alle gelben Ziele der Reihe nach. Nutze die hellen Straßen für mehr Tempo. Im Wasser kommst du nur über die Dämme weiter.</p>
+<p>WASD, Pfeiltasten oder gedrückt halten und ziehen. Die Zeit läuft ab der ersten Bewegung.</p><button id="restart">Neu starten · R</button></aside>
+<canvas width="1000" height="1000" aria-label="Rennkarte"></canvas></main>
+<script>
+/* WORLDS */
+const $=s=>document.querySelector(s), canvas=$('canvas'),ctx=canvas.getContext('2d')
+const bg=document.createElement('canvas'),g=bg.getContext('2d')
+bg.width=bg.height=1000
+let world,x,z,start,finish,route,next,pointer,last=0
+const keys=new Set()
+function drawGround(){
+ const c=world.colors.map(s=>s.slice(1).match(/../g).map(v=>parseInt(v,16)))
+ const img=g.createImageData(500,500), heights=new Float32Array(250000)
+ for(let i=0;i<heights.length;i++){
+   const h=heights[i]=world.heightAt(2*(i%500)-500,2*Math.floor(i/500)-500)
+   const f=h<=0?0:Math.min(3.999,1+Math.min(1,h/6)+Math.max(0,(h-6)/21)),a=Math.floor(f)
+   const light=h<=0?1+Math.max(-.25,h/60):Math.max(.5,Math.min(1.45,1+((heights[i-501]??h)-h)*.23))*(h%5<.35?.89:1)
+   for(let j=0;j<3;j++)img.data[4*i+j]=light*(c[a][j]*(1-f+a)+c[a+1][j]*(f-a))
+   img.data[4*i+3]=255
+ }
+ const tmp=document.createElement('canvas');tmp.width=tmp.height=500;tmp.getContext('2d').putImageData(img,0,0);g.drawImage(tmp,0,0,1000,1000)
+ g.lineCap='round'
+ for(const [color,width] of [['#152434aa',10],['#fff2cd',5]]){
+   g.strokeStyle=color;g.lineWidth=width;g.beginPath()
+   for(const [a,b] of world.roads){const [,u,v]=world.pois[a],[,s,t]=world.pois[b];g.moveTo(u+500,v+500);g.lineTo(s+500,t+500)}
+   g.stroke()
+ }
+ g.textAlign='center';g.font='bold 17px system-ui';g.lineWidth=5;g.strokeStyle='#102234';g.fillStyle='white'
+ for(const [name,u,v] of world.pois){
+   g.fillRect(u+494,v+494,12,12);g.strokeRect(u+494,v+494,12,12)
+   const pos=Math.max(83,Math.min(917,u+500))
+   g.strokeText(name,pos,v+473);g.fillText(name,pos,v+473)
+ }
+}
+function select(m){
+ world=makeWorld(m.id);drawGround()
+ document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',String(b.textContent===m.name)))
+ $('#desc').textContent=m.description
+ route=[...world.pois].sort((a,b)=>Math.atan2(a[2],a[1])-Math.atan2(b[2],b[1]))
+ reset()
+}
+function reset(){
+ keys.clear();pointer=null;start=finish=0;next=1;[,x,z]=route[0];update()
+}
+function update(){
+ $('#score').textContent='ZIELE  '+(next-1)+' / '+(route.length-1)
+ $('#target').textContent=next===route.length?'Geschafft! Alle Orte erreicht.':'Nächstes Ziel · '+route[next][0]
+}
+function road(){
+ return world.roads.some(([a,b])=>{
+   const [,u,v]=world.pois[a],[,s,t]=world.pois[b],dx=s-u,dz=t-v
+   const k=Math.max(0,Math.min(1,((x-u)*dx+(z-v)*dz)/(dx*dx+dz*dz)))
+   return Math.hypot(x-u-k*dx,z-v-k*dz)<10
+ })
+}
+function frame(now){
+ const dt=Math.min(.04,(now-last)/1000);last=now
+ const pressed=(a,b)=>Number(keys.has(a)||keys.has(b))
+ let dx=pressed('d','arrowright')-pressed('a','arrowleft'),dz=pressed('s','arrowdown')-pressed('w','arrowup')
+ if(pointer){dx=pointer[0]-x;dz=pointer[1]-z;if(Math.hypot(dx,dz)<3)dx=dz=0}
+ const len=Math.hypot(dx,dz)
+ if(len&&!finish){
+   const step=dt*(road()?108:68)/len,ox=x,oz=z
+   if(world.heightAt(x+dx*step,z)>0)x+=dx*step
+   if(world.heightAt(x,z+dz*step)>0)z+=dz*step
+   if(!start&&(ox!==x||oz!==z))start=now
+   if(Math.hypot(x-route[next][1],z-route[next][2])<21){
+     if(++next===route.length)finish=now
+     update()
+   }
+ }
+ $('#clock').textContent=(start?((finish||now)-start)/1000:0).toFixed(2)+' s'
+ ctx.drawImage(bg,0,0)
+ function dot(u,v,r,color){ctx.beginPath();ctx.arc(500+u,500+v,r,0,7);ctx.lineWidth=4;ctx.strokeStyle='#0c2433';ctx.fillStyle=color;ctx.fill();ctx.stroke()}
+ route.forEach(([,u,v],i)=>{if(i<next)dot(u,v,8,'#75ffc3');if(i===next)dot(u,v,16+3*Math.sin(now/180),'#ffcf39')})
+ dot(x,z,12,'white');dot(x,z,6,'#2786ff')
+ requestAnimationFrame(frame)
+}
+for(const m of maps){const b=document.createElement('button');b.textContent=m.name;b.onclick=()=>select(m);$('nav').append(b)}
+$('#restart').onclick=reset
+onkeydown=e=>{const k=e.key.toLowerCase();if(k==='r')reset();if(k.startsWith('arrow'))e.preventDefault();keys.add(k)}
+onkeyup=e=>keys.delete(e.key.toLowerCase())
+onblur=()=>{keys.clear();pointer=null}
+function aim(e){const r=canvas.getBoundingClientRect();pointer=[(e.clientX-r.left)*1000/r.width-500,(e.clientY-r.top)*1000/r.height-500]}
+canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);aim(e)}
+canvas.onpointermove=e=>{if(pointer)aim(e)}
+canvas.onlostpointercapture=canvas.onpointercancel=canvas.onpointerup=()=>pointer=null
+select(maps[0]);requestAnimationFrame(frame)
+</script></html>
