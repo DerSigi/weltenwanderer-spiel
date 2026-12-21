@@ -26,6 +26,7 @@ import { ReloadAnimator, reloadDuration } from './game/reloadAnim.js';
 import { createCompass } from './game/compass.js';
 import { createSoundViz } from './game/soundViz.js';
 import { createAudioSettings } from './ui/audioSettings.js';
+import { createGrafikSettings } from './ui/grafikSettings.js';
 import { GEAR, gearModel, gearRarity, gearItem } from './game/gear.js';
 import { GearClient } from './game/gearClient.js';
 import { lootSpots } from './world/lootSpots.js';
@@ -125,7 +126,8 @@ addEventListener('keydown', e => {
   }
   if (started && e.code === 'F2') { e.preventDefault(); if (!e.repeat) soundViz.toggle(); return; }
   if (e.code === 'F3') { e.preventDefault(); if (!e.repeat) audioSettings.toggle(); return; }
-  if (audioSettings.isOpen()) return;
+  if (e.code === 'F4') { e.preventDefault(); if (!e.repeat) grafikSettings.toggle(); return; }
+  if (audioSettings.isOpen() || grafikSettings.isOpen()) return;
   if (e.target.closest?.('input,select,button')) return;
   if (started && e.code === 'Tab') e.preventDefault();
   const was = keys[e.code]; keys[e.code] = true;
@@ -1518,6 +1520,7 @@ sound.onEvent = (kind, at, loud, src) => {
   soundViz.add(kind, at, loud, src);
 };
 const audioSettings = createAudioSettings({ sound, viz: soundViz });
+const grafikSettings = createGrafikSettings({ grafik });
 
 // ---------- Ausrüstung & Spezialitems ----------
 const gear = new GearClient({ scene, camera, me, remotes, isMate, toast, sound, col, heightAt, esc, $, get net() { return net; }, damageDummy: (r, dmg) => onHitRemote(r, dmg, false, 'glutregen') });
@@ -1526,7 +1529,7 @@ const gear = new GearClient({ scene, camera, me, remotes, isMate, toast, sound, 
 placeContainers();
 const intro = $('intro');
 const lobby = SHOT && !params.get('lobby') ? { active: false, visible: false, skin: () => params.get('skin') || 'wanderer', glider: () => params.get('glider') || 'standard', close() {}, show() {}, hide() {}, setConnected() {}, setParty() {} }
-  : createLobby({ onLook: (skin, glider) => { if (net && me.id) { net.send({ t: 'look', skin, glider }); restyleMe(skin, glider); } },
+  : createLobby({ renderer, grafik, bereit: texturenBereit, onLook: (skin, glider) => { if (net && me.id) { net.send({ t: 'look', skin, glider }); restyleMe(skin, glider); } },
     // Emote in der Lobby: läuft als Pose 'emote:<id>' im normalen Zustand, Mitspieler sehen es auf ihrer Lobby-Bühne
     onEmote: (id) => { if (!net || !me.id) return; if (id) startEmote(id); else stopEmote(); },
     poseOf: (id) => remotes.get(id)?.pose });
