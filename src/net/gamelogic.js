@@ -6,6 +6,7 @@ import { able, tryKnock, hurtDowned, teamWipe, clearDown, startRevive, stopHelpi
 import { rawHeight, heightAt, LOBBY, WORLD_SIZE, DEFAULT_MAP, cleanMap, setMap as setTerrainMap } from '../world/terrain.js';
 import { randomWeaponId, WEAPONS, AMMO, AMMO_IDS } from '../game/weapons.js';
 import { GEAR, GEAR_FX, randomGear, gearItem, gearTier } from '../game/gear.js';
+import { damage as hitVitals, applyCare, MAX_SUPPLIES } from '../game/field/vitals.mjs';
 
 // Treffpunkt/Übungsplatz der aktiven Karte (aus terrain.js, ändert sich beim Kartenwechsel).
 export { LOBBY };
@@ -16,7 +17,9 @@ export const TEAM_COLORS = ['#4aa8ff', '#f2c14e', '#5fd35f', '#e8483b', '#b15ef0
 // Zonenphasen: Warten (s), Schrumpfen (s), Zielradius, Schaden pro Sekunde
 const ZONE_PHASES = [[75, 50, 430, 1], [50, 40, 240, 2], [45, 35, 130, 4], [40, 30, 65, 6], [30, 25, 25, 8], [20, 20, 0, 12]];
 const BUS_SPEED = 34, BUS_HEIGHT = 240;
-export const MEDS = { bandage: { name: 'Verband', max: 8, time: 2.5 }, tourniquet: { name: 'Aderpresse', max: 4, time: 3.5 }, medkit: { name: 'Medkit', max: 3, time: 6 } };
+export const MEDS = { bandage: { name: 'Verband', max: 8, time: 2.5 }, tourniquet: { name: 'Aderpresse', max: 4, time: 3.5 }, medkit: { name: 'Medkit', max: 3, time: 6 },
+  // Versorgungspaket (src/game/field/vitals.mjs): bis zu 50 Punkte, zuerst Leben, der Rest wird Schild.
+  supply: { name: 'Versorgungspaket', max: MAX_SUPPLIES, time: 1.8 } };
 function randomMed() { const r = Math.random(); return r < 0.55 ? 'bandage' : r < 0.8 ? 'tourniquet' : 'medkit'; }
 
 export class GameServer {
@@ -45,7 +48,7 @@ export class GameServer {
 
   join(conn, name, skin, glider, profil) {
     const id = this.nextId++;
-    const p = { id, conn, name: String(name || 'Spieler ' + id).slice(0, 16), color: COLORS[(id - 1) % COLORS.length], skin: cleanSkin(skin), glider: cleanGlider(glider), team: 0, hp: 100, alive: this.phase === 'lobby', inMatch: false, kills: 0, state: null, bleed: { light: false, heavy: false } };
+    const p = { id, conn, name: String(name || 'Spieler ' + id).slice(0, 16), color: COLORS[(id - 1) % COLORS.length], skin: cleanSkin(skin), glider: cleanGlider(glider), team: 0, hp: 100, shield: 0, alive: this.phase === 'lobby', inMatch: false, kills: 0, state: null, bleed: { light: false, heavy: false } };
     // Gespeichertes Profil zum Namen: mit dem Stand des Clients zusammenführen, Skin/Gleiter daraus übernehmen
     const saved = this.profiles && this.profiles.update(p.name, { ...cleanProfil(profil), skin: p.skin, glider: p.glider, ts: profil?.ts });
     if (saved) { p.skin = saved.skin; p.glider = saved.glider; }
@@ -53,7 +56,7 @@ export class GameServer {
     if (!this.host || !this.players.has(this.host)) this.host = id;
     this.sendTo(p, { t: 'welcome', map: this.map, id, color: p.color, skin: p.skin, glider: p.glider, name: p.name, profil: saved || undefined, spawn: this.lobbySpot(), phase: this.phase, teamSize: this.teamSize, host: this.host,
       items: [...this.items.values()], opened: [...this.opened], bus: this.bus, zone: this.zone,
-      players: [...this.players.values()].filter(o => o !== p).map(o => ({ id: o.id, bot: !!o.bot, name: o.name, color: o.color, skin: o.skin, glider: o.glider, team: o.team, hp: o.hp, alive: o.alive, inMatch: o.inMatch, kills: o.kills, state: o.state, down: o.down ? o.down.until : 0 })) });
+      players: [...this.players.values()].filter(o => o !== p).map(o => ({ id: o.id, bot: !!o.bot, name: o.name, color: o.color, skin: o.skin, glider: o.glider, team: o.team, hp: o.hp, sh: o.shield || 0, alive: o.alive, inMatch: o.inMatch, kills: o.kills, state: o.state, down: o.down ? o.down.until : 0 })) });
     this.broadcast({ t: 'join', id, name: p.name, color: p.color, skin: p.skin, glider: p.glider, team: p.team, alive: p.alive }, p);
     this.broadcast(this.lobbyInfo());
     return p;
@@ -82,8 +85,8 @@ export class GameServer {
         if (!v || !v.alive || !able(p) || this.phase !== 'match' || !v.inMatch) break;
         if (v.team === p.team && v !== p) break; // kein Teambeschuss
         const dmg = Math.max(0, Math.min(400, +msg.dmg || 0));
-        this.damage(v, dmg, p, msg.w, !!msg.head);
-        if (v.alive && !v.down) { // Blutungen wie in Tarkov
+        const res = this.damage(v, dmg, p, msg.w, !!msg.head);
+        if (v.alive && !v.down && res && res.hp > 0) { // Schild fängt den Treffer ab: keine Blutung // Blutungen wie in Tarkov
           const r = Math.random(); let changed = false;
           if (r < 0.12 + dmg / 400) { if (!v.bleed.heavy) changed = true; v.bleed.heavy = true; }
           else if (r < 0.45) { if (!v.bleed.light) changed = true; v.bleed.light = true; }
@@ -115,10 +118,12 @@ export class GameServer {
             if (Math.random() < 0.35) { const a2 = AMMO_IDS[Math.floor(Math.random() * AMMO_IDS.length)]; out.push({ k: 'a', a: a2, n: AMMO[a2].stack }); }
           }
           if (Math.random() < 0.6) out.push({ k: 'm', m: randomMed(), n: 1 });
+          if (Math.random() < 0.55) out.push({ k: 'm', m: 'supply', n: 1 + (Math.random() < 0.4 ? 1 : 0) });
         } else {
           const n = 2 + (Math.random() < 0.5 ? 1 : 0);
           for (let i = 0; i < n; i++) { const a = randomAmmo(); out.push({ k: 'a', a, n: AMMO[a].stack }); }
           if (Math.random() < 0.35) out.push({ k: 'm', m: 'bandage', n: 2 });
+          if (Math.random() < 0.2) out.push({ k: 'm', m: 'supply', n: 1 });
           if (Math.random() < 0.08) out.push(randomGear());
         }
         const items = out.map((it, i) => this.addItem({ ...it, ...this.ring(x, z, i, out.length, 1.0), y }));
@@ -127,7 +132,7 @@ export class GameServer {
       case 'spawnLoot': {
         if (this.phase !== 'lobby' && (!conn.local || this.botCount)) break;
         const w = randomWeaponId(); const a = WEAPONS[w].ammo;
-        const items = [{ k: 'w', w, mag: WEAPONS[w].mag }, { k: 'a', a, n: AMMO[a].stack * 2 }, { k: 'm', m: randomMed(), n: 1 }, randomGear()].map((it, i) => this.addItem({ ...it, ...this.ring(+msg.x, +msg.z, i, 4, 0.9), y: msg.y }));
+        const items = [{ k: 'w', w, mag: WEAPONS[w].mag }, { k: 'a', a, n: AMMO[a].stack * 2 }, { k: 'm', m: randomMed(), n: 1 }, { k: 'm', m: 'supply', n: 2 }, randomGear()].map((it, i) => this.addItem({ ...it, ...this.ring(+msg.x, +msg.z, i, 5, 0.9), y: msg.y }));
         this.broadcast({ t: 'items', items }); break;
       }
       case 'team': {
@@ -153,9 +158,10 @@ export class GameServer {
         if (!p.alive || p.down || !MEDS[msg.kind]) break;
         if (msg.kind === 'bandage') p.bleed.light = false;
         if (msg.kind === 'tourniquet') p.bleed.heavy = false;
-        if (msg.kind === 'medkit') { p.bleed.light = false; p.hp = Math.min(100, p.hp + 50); }
+        if (msg.kind === 'supply') applyCare(p);
+        else if (msg.kind === 'medkit') { p.bleed.light = false; p.hp = Math.min(100, p.hp + 50); }
         else p.hp = Math.min(100, p.hp + 5);
-        this.broadcast({ t: 'hp', id: p.id, hp: p.hp, by: 0, dmg: 0, heal: true });
+        this.broadcast({ t: 'hp', id: p.id, hp: p.hp, sh: p.shield, by: 0, dmg: 0, heal: true });
         this.broadcast({ t: 'bleed', id: p.id, light: p.bleed.light, heavy: p.bleed.heavy }); break;
       }
       case 'special': this.special(p, msg); break;
@@ -234,9 +240,11 @@ export class GameServer {
   damage(v, dmg, by, w, head) {
     if (v.down) { hurtDowned(this, v, dmg, by, w); return; }
     if (v.helping && by && by !== v && !v.bleedTick) stopHelping(this, v); // eigener Treffer bricht die Hilfe ab
-    v.hp = Math.max(0, v.hp - dmg);
-    this.broadcast({ t: 'hp', id: v.id, hp: v.hp, by: by ? by.id : 0, dmg, head, bl: v.bledOut != null && v.bleedTick ? 1 : 0 });
+    // Schild zuerst (src/game/field/vitals.mjs); Zone und Blutung gehen direkt aufs Leben.
+    const res = hitVitals(v, dmg, v.bleedTick ? 'bleed' : !by && !w ? 'storm' : 'hit') || { hp: 0, shield: 0, broken: false };
+    this.broadcast({ t: 'hp', id: v.id, hp: v.hp, sh: v.shield, by: by ? by.id : 0, dmg, head, br: res.broken ? 1 : 0, bl: v.bledOut != null && v.bleedTick ? 1 : 0 });
     if (v.hp <= 0 && !tryKnock(this, v, by, w)) this.eliminate(v, by, w);
+    return res;
   }
   eliminate(v, by, w) {
     clearDown(this, v);
@@ -273,7 +281,7 @@ export class GameServer {
     this.timers.length = 0;
     clearBots(this);
     this.phase = 'lobby'; this.items.clear(); this.opened.clear(); this.bus = null; this.zone = null;
-    for (const p of this.players.values()) { p.alive = true; p.hp = 100; p.state = null; p.kills = 0; p.inMatch = false; p.ping = null; p.bleed = { light: false, heavy: false }; p.down = null; p.helping = 0; }
+    for (const p of this.players.values()) { p.alive = true; p.hp = 100; p.shield = 0; p.state = null; p.kills = 0; p.inMatch = false; p.ping = null; p.bleed = { light: false, heavy: false }; p.down = null; p.helping = 0; }
     for (const p of this.players.values()) this.sendTo(p, { t: 'phase', phase: 'lobby', spawn: this.lobbySpot() });
     this.broadcast(this.lobbyInfo());
   }
@@ -289,7 +297,7 @@ export class GameServer {
         p.team = 0; let t = 1; while (count(t) >= this.teamSize) t++; p.team = t;
       }
     }
-    list.forEach(p => { p.inMatch = true; p.alive = true; p.hp = 100; p.kills = 0; p.ping = null; p.bleed = { light: false, heavy: false }; p.down = null; p.helping = 0; });
+    list.forEach(p => { p.inMatch = true; p.alive = true; p.hp = 100; p.shield = 0; p.kills = 0; p.ping = null; p.bleed = { light: false, heavy: false }; p.down = null; p.helping = 0; });
     for (const p of list) p.state = null;
     this.items.clear(); this.opened.clear();
     // Flugroute quer über die Insel (Länge und Versatz passen sich der Kartengröße an)
