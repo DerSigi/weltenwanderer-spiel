@@ -4,7 +4,7 @@
 //                 'nur'   nur Kollision, unsichtbar  'optik' nur sichtbar, keine Kollision (fehlt im Server)
 // Wer Kollision ändert, ändert Server und Bots mit: neue Zierde immer als 'optik'.
 import { natuerlich, palette as P } from '../world/materials.js';
-import { ShaderMaterial, DoubleSide, AdditiveBlending, PlaneGeometry, Mesh, Group } from 'three';
+import { Box3, ShaderMaterial, DoubleSide, AdditiveBlending, PlaneGeometry, Mesh, Group } from 'three';
 
 export const GLAS = 0x1d262a, PUTZ = [0xb5ab96, 0xa39882, 0x999689, 0xab9b78, 0x8d9183, 0xa48d78], ZIEGELROT = 0x7a4a3a, BETON = 0x8f8c84, ROST = 0x6b4a36, SACK = 0x73694f, ETERNIT = 0x6d6a63, BLECH = 0x7c8285, TARN = 0x4d5140, DUNKEL = 0x2b2724, GUMMI = 0x262524, LEINEN = 0x7c7563, LACK = 0x4e5342;
 /** Lackierte Bretter (Läden, Türen), gestrichener Putz (Bänder am Leuchtturm). */
@@ -183,12 +183,12 @@ export function requisiten(ctx, S) {
 // ---------- Feuer: gekreuzte Flächen mit wabernder Flamme statt Kegeln ----------
 export const feuerZeit = { value: 0 };
 let _feuer;
-/** Flamme mit Breite r und Höhe h, Fuß bei y = fuss. Leuchtet, hat keine Kollision. */
-export function flamme(r, h, fuss = 0) {
+/** Flamme mit Breite r und Höhe h, Fuß bei y = fuss. Leuchtet, hat keine Kollision. mass = Geometrie, deren Ausmaß für die Gebäudegröße (Kistenplätze) zählt. */
+export function flamme(r, h, fuss = 0, mass = null) {
   _feuer ??= new ShaderMaterial({ transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending, uniforms: { uT: feuerZeit },
     vertexShader: 'varying vec2 vU; varying float vS; void main(){ vU=uv; vec4 w=modelMatrix*vec4(position,1.0); vS=fract(sin(dot(floor(w.xz*2.0),vec2(12.9,78.2)))*437.5); gl_Position=projectionMatrix*viewMatrix*w; }',
     fragmentShader: `uniform float uT; varying vec2 vU; varying float vS; float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5); } float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
       void main(){ float t=uT*2.6+vS*9.0, y=vU.y; float w=n(vec2(vU.x*3.0+vS*7.0,y*2.6-t))*.65+n(vec2(vU.x*8.0,y*6.0-t*1.9))*.35; float x=abs(vU.x-.5+(w-.5)*.55*y)*2.0; float k=(1.0-y)*1.25-x*x*(1.0+y*2.2)-(1.0-w)*.55*(.35+y); k=smoothstep(.0,.55,k)*smoothstep(.0,.08,y);
         vec3 c=mix(vec3(1.6,.22,.03),vec3(4.2,1.9,.55),smoothstep(.25,1.0,k)); gl_FragColor=vec4(c*k,k); }` });
-  const g = new Group(); for (const a of [0, 1.05, 2.1]) { const m = new Mesh(new PlaneGeometry(r * 2.6, h * 1.25).translate(0, h * 0.62 + fuss, 0), _feuer); m.rotation.y = a; m.userData.optik = true; m.geometry.computeBoundingBox(); g.add(m); } return g;
+  const g = new Group(); for (const a of [0, 1.05, 2.1]) { const m = new Mesh(new PlaneGeometry(r * 2.6, h * 1.25).translate(0, h * 0.62 + fuss, 0), _feuer); m.rotation.y = a; m.userData.optik = true; if (a || !mass) m.geometry.boundingBox = new Box3(); else { mass.computeBoundingBox(); m.geometry.boundingBox = mass.boundingBox; } m.geometry.computeBoundingBox = () => {}; g.add(m); } return g;
 }

@@ -69,7 +69,7 @@ function addTorch(THREE, K, toon, group, palette, x, y, z, outX, outZ) {
   // Stiel
   K.cyl(palette.woodDark, 0.05, 0.04, 0.7, 5, [x + dx * 0.3, y + 0.25, z + dz * 0.3]);
   K.cyl(palette.cloth, 0.08, 0.06, 0.16, 6, [x + dx * 0.3, y + 0.62, z + dz * 0.3]);
-  const f = flamme(0.13, 0.42, -0.2);
+  const f = flamme(0.13, 0.42, -0.2, new THREE.ConeGeometry(0.11, 0.38, 6));
   f.position.set(x + dx * 0.3, y + 0.86, z + dz * 0.3);
   group.add(f);
   return f;
@@ -536,7 +536,7 @@ export function buildCampfire(ctx) {
   const flames = [];
   const fl = [[0, 0, 0.36, 1.05], [0.2, 0.1, 0.22, 0.65], [-0.2, -0.08, 0.22, 0.7], 0, 0, 0, 0]; // sieben Zufallszahlen wie früher ziehen
   for (const q of fl) {
-    const dreh = rng() * 3; if (!q) continue; const [x, z, r, h] = q, f = flamme(r, h);
+    const dreh = rng() * 3; if (!q) continue; const [x, z, r, h] = q, f = flamme(r, h, 0, new THREE.ConeGeometry(r, h, 6).translate(0, h / 2, 0));
     f.position.set(x, 0.14, z); f.rotation.y = dreh;
     f.userData.base = h; g.add(f); flames.push(f);
   }
