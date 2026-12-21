@@ -154,7 +154,12 @@ export function createTerrain(segments = 400, collisionOnly = false) {
   const C = Object.fromEntries(Object.entries(palette).map(([k, v]) => [k, new THREE.Color(v)]));
   const dryGrass = new THREE.Color(0x8a8648), moss = new THREE.Color(0x4a5a2e), scree = new THREE.Color(0x8d877c), wetSand = new THREE.Color(0x8c7c5c), rockWarm = new THREE.Color(0x857462);
   // Zusatzkarten: Farben aus dem Kartenmodul (Wasser, Strand, Boden, Hochland, Gipfel)
-  const MC = extra && extra.colors.map(s => new THREE.Color(s));
+  // Für den Boden werden die plakativen Kartenfarben auf natürliche Töne gebracht (die Übersichtskarte behält sie)
+  const hsl = {}, MC = extra && extra.colors.map((s, i) => {
+    const f = new THREE.Color(s); f.getHSL(hsl, THREE.SRGBColorSpace); if (i === 0 || hsl.l > 0.82) return f;
+    const gruen = hsl.h > 0.18 && hsl.h < 0.55;
+    return f.setHSL(gruen ? hsl.h + (0.215 - hsl.h) * 0.8 : hsl.h, Math.min(hsl.s, gruen ? 0.30 : hsl.h > 0.5 ? 0.09 : 0.32), Math.min(hsl.l * 0.85, gruen ? 0.34 : 0.50), THREE.SRGBColorSpace);
+  });
   if (MC) {
     C.sand.copy(MC[1]); C.grass.copy(MC[2]); C.grassDark.copy(MC[2]).multiplyScalar(0.78);
     dryGrass.copy(MC[2]).lerp(MC[1], 0.35); moss.copy(MC[2]).lerp(MC[3], 0.3).multiplyScalar(0.85);
