@@ -126,7 +126,7 @@ export function buildAirship(ctx) {
 /** Standard-Gleitschirm: Flächenfallschirm in der Farbe des Spielers. */
 export function buildGlider(ctx) {
   const { THREE: T } = ctx, g = new T.Group(), k = bausatz(ctx), c = new T.Color(ctx.color ?? 0xc94a3a), hsl = {}; c.getHSL(hsl);
-  const haupt = new T.Color().setHSL(hsl.h, Math.min(hsl.s, 0.62), Math.min(Math.max(hsl.l, 0.1), 0.42)), dunkel = new T.Color(0x24282a), hell = new T.Color(0xb9b6a8), NC = 12;
+  const haupt = new T.Color().setHSL(hsl.h, Math.min(hsl.s * 1.1, 0.72), Math.min(Math.max(hsl.l * 0.62, 0.08), 0.3)), dunkel = new T.Color(0x24282a), hell = new T.Color(0x9b988a), NC = 12;
   const f = fluegel(ctx, { zellen: NC, farbe: (i) => i === 5 || i === 6 ? hell : i === 1 || i === 10 ? dunkel : haupt }); f.netze.forEach(m => g.add(m));
   leinen(k, f, NC); tragegurte(ctx, k); k.into(g);
   g.userData = { name: 'Gleitschirm', footprint: 0 };
