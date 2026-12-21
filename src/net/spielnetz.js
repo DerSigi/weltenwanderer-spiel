@@ -1,9 +1,11 @@
 import { GameServer, createWsConnection } from './gamelogic.js';
+import { browserProfilStore } from './profile.js';
 
 // Die Spielleitung bleibt im Browser des Hosts. Die Verbindungsnummer
 // stammt ausschließlich vom lokalen Starter, niemals vom Gast.
 export function hostConnection(socket, onMessage, onClose, collision) {
-  const server = new GameServer(collision), guests = new Map();
+  // Profile (Skins, Fortschritt) der Mitspieler speichert der Gastgeber nach Benutzername in seinem Browser.
+  const server = new GameServer(collision, { profiles: browserProfilStore() }), guests = new Map();
   const host = { send: data => queueMicrotask(() => onMessage(JSON.parse(data))) };
   let timer;
   const send = (id, data) => {
@@ -23,7 +25,7 @@ export function hostConnection(socket, onMessage, onClose, collision) {
       if (!guest && msg.t === 'hello') {
         guest = { send: payload => send(id, payload) };
         guests.set(id, guest);
-        server.join(guest, msg.name, msg.skin, msg.glider);
+        server.join(guest, msg.name, msg.skin, msg.glider, msg.profil);
       } else if (guest) {
         if (msg.t === 'state') {
           const s = msg.s;
@@ -38,9 +40,9 @@ export function hostConnection(socket, onMessage, onClose, collision) {
   socket.onclose = () => { clearInterval(timer); onClose(); };
   return {
     local:false,
-    hello(name, skin, glider) {
+    hello(name, skin, glider, profil) {
       socket.onopen = () => {
-        server.join(host, name, skin, glider);
+        server.join(host, name, skin, glider, profil);
         timer = setInterval(() => server.tick(), 100);
       };
     },

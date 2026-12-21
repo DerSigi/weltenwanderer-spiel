@@ -62,5 +62,17 @@ try {
   assert.equal(game.phase,'match');
   game.leave(host);
   assert.equal(game.phase,'lobby');
-  console.log('OK · Lobby, Flug, Bot-Treffer, Teams, Sieg und Neustart ohne Bots');
+  // Nach dem Tod mit Enter zurück in die Lobby: auch ein Gast darf das, aber erst wenn kein Mensch mehr lebt
+  const h2 = { send() {} }, g2 = { send() {} };
+  const a = game.join(h2, 'Host'), b = game.join(g2, 'Gast');
+  game.handle(h2, { t:'settings', teamSize:1, botCount:2 });
+  game.handle(h2, { t:'start' });
+  const bot = [...game.players.values()].find(p=>p.bot);
+  game.eliminate(b, bot, 'p9');
+  game.handle(g2, { t:'returnLobby' });
+  assert.equal(game.phase,'match');
+  game.eliminate(a, bot, 'p9');
+  game.handle(g2, { t:'returnLobby' });
+  assert.equal(game.phase,'lobby');
+  console.log('OK · Lobby, Flug, Bot-Treffer, Teams, Sieg, Neustart ohne Bots und Enter nach dem Tod');
 } finally { Math.random=random; }

@@ -152,7 +152,7 @@ addEventListener('keydown', e => {
   if (!started || !me.id || was || e.repeat || document.activeElement === $('pname')) return;
   if (lobby.visible) { // Lobby-Bildschirm über dem Spiel
     if (e.code === 'KeyO') partyAction('welt');
-    if (e.code === 'Enter') partyAction('start');
+    if (e.code === 'Enter') { if (!me.alive && game.phase !== 'lobby') zurLobby(); else partyAction('start'); }
     return;
   }
   if (e.code === 'KeyO' && (game.phase === 'lobby' || !me.alive)) { if (isLocked()) document.exitPointerLock(); stopEmote(); closeWheel(); lobby.show(); hudParty(); return; }
@@ -171,9 +171,7 @@ addEventListener('keydown', e => {
     if (me.air === 'fall') { deployGlider(); return; }
     if (!me.air && me.alive && !me.down) me.jumpBuf = clockT;
   }
-  if (e.code === 'Enter' && me.id === game.host && (!me.alive || game.phase==='end')) {
-    net.send({t:'returnLobby'}); return;
-  }
+  if (e.code === 'Enter' && game.phase !== 'lobby' && (!me.alive || game.phase === 'end')) { zurLobby(); return; }
   if (game.phase === 'lobby') {
     if (e.code === 'KeyB' && me.id === game.host) sendBots(nextBotStep(e.shiftKey ? -1 : 1));
     if (e.code === 'KeyK' && me.id === game.host) sendMap(e.shiftKey ? -1 : 1);
@@ -866,6 +864,7 @@ function onNet(m) {
       const hostPick = m.phase === 'lobby' && m.host === m.id;
       game.map = cleanMap(m.map); if (!hostPick) switchWorld(game.map);
       me.id = m.id; me.color = m.color; me.name = m.name;
+      if (m.profil) { Fortschritt.uebernehmen(m.profil); lobby.refreshProfil?.(); } // Skins/Fortschritt, die der Host unter diesem Namen kennt
       myModel = buildSkinnedPlayer(ctx0(m.id * 31 + 7), skinById(m.skin), m.color);
       myModel.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(myModel);
       me.skin = m.skin; me.glider = m.glider; myGlider = makeGliderFor(m.color, m.glider); myGlider.visible = false; myModel.add(myGlider);
@@ -996,6 +995,14 @@ function die(by, w, place, killerPos, bleedOut) {
   $('deathtitle').textContent = place ? `Platz ${place}` : 'Du wurdest eliminiert';
   $('deathtext').textContent = bleedOut ? `Verblutet · Wunde von ${by}` : `Eliminiert von ${by}${w && (WEAPONS[w] || GEAR[w]) ? ' mit ' + (WEAPONS[w] || GEAR[w]).name : ''}`;
   if (!me.collapse) { me.wantSpectate = false; cycleSpectate(1); }
+}
+// Nach dem Tod (oder am Rundenende) mit Enter zurück in die Lobby. Der Server beendet die Runde sofort,
+// wenn kein Mensch mehr lebt; sonst wartet man im Lobby-Bildschirm, bis die anderen fertig sind.
+function zurLobby() {
+  net.send({ t: 'returnLobby' });
+  if (game.phase === 'end' || SHOT) return;
+  if (isLocked()) document.exitPointerLock();
+  stopEmote(); closeWheel(); if (!lobby.visible) lobby.show(); hudParty();
 }
 function cycleSpectate(dir) {
   const alive = [...remotes.values()].filter(r => !r.dummy && r.alive && r.inMatch !== false && r.pose !== 'bus');
@@ -1557,7 +1564,7 @@ function hudParty() {
   const mapRow = own && !live ? `<div class="lb-mappick"><button type="button" data-act="mapPrev" aria-label="Vorige Karte">‹</button><span>${esc(mapName(game.map))}</span><button type="button" data-act="mapNext" aria-label="Nächste Karte">›</button></div>` : `<p class="sub">Karte: ${esc(mapName(game.map))}</p>`;
   $('lbParty').innerHTML = `<h2>Lobby</h2><p class="sub">${modeName} · ${game.lobby.length} Spieler · ${game.botCount ?? 0} Bots beim Start</p>${mapRow}
     <ul>${game.lobby.filter(p => !p.bot).map(p => `<li><span>${p.id === game.host ? '★ ' : ''}${esc(p.name)}${p.id === me.id ? ' (du)' : ''}</span><small>${esc(skinName(p.skin))}</small></li>`).join('')}</ul>
-    ${live ? '<p class="sub">Match läuft – du schaust zu.</p>' : own ? '<button type="button" class="go" data-act="start">Match starten<kbd>Enter</kbd></button>' : `<p class="sub">Warte auf ${esc(game.lobby.find(p => p.id === game.host)?.name || 'den Host')} …</p>`}
+    ${live ? `<p class="sub">${me.alive ? 'Match läuft – du schaust zu.' : 'Match läuft noch – du kommst nach der Runde automatisch mit allen zurück.'}</p>` : own ? '<button type="button" class="go" data-act="start">Match starten<kbd>Enter</kbd></button>' : `<p class="sub">Warte auf ${esc(game.lobby.find(p => p.id === game.host)?.name || 'den Host')} …</p>`}
     <button type="button" data-act="welt">${live ? 'Zum Spiel' : 'Zum Übungsplatz'}<kbd>O</kbd></button>`;
 }
 function partyAction(act) {
@@ -1603,12 +1610,16 @@ function start(e,networkFactory) {
   e?.preventDefault();
   if (started || (!networkFactory && $('startbtn').hidden)) return;
   const name = $('pname').value.trim() || 'Spieler'; try { localStorage.setItem('ww-name', name); } catch (err) {}
+  if (Fortschritt.setName(name)) lobby.refreshProfil?.();
   document.activeElement?.blur();
   started = true; if (!lobby.active) intro.style.display = 'none'; $('hud').style.display = 'block'; sound.init();
   me.yaw=0; me.pitch=-.12;
   net = networkFactory ? networkFactory(onNet,col) : onServer ? createWsConnection(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`, onNet, () => toast('Verbindung zum Server verloren', '#e8483b')) : createLocalConnection(onNet,col);
-  net.hello(name, lobby.skin(), lobby.glider());
+  net.hello(name, lobby.skin(), lobby.glider(), Fortschritt.profil());
 }
+// Jede Änderung am Profil (EP, Freischaltung, Skinwahl) geht gebündelt an den Host, der sie unter dem Namen speichert
+let profilTimer = 0;
+Fortschritt.onChange(() => { if (!profilTimer) profilTimer = setTimeout(() => { profilTimer = 0; if (net && me.id && !net.local) net.send({ t: 'profil', profil: Fortschritt.profil() }); }, 1000); });
 $('join').addEventListener('submit',start);
 document.addEventListener('pointerlockchange', () => {
   if (isLocked()) dragMode=false;

@@ -1,5 +1,6 @@
 import { spawnBots, updateBots, clearBots } from './bots.js';
 import { cleanSkin, cleanGlider } from './skinIds.js';
+import { cleanProfil } from './profile.js';
 import { able, tryKnock, hurtDowned, teamWipe, clearDown, startRevive, stopHelping, tickDowned } from './revive.js';
 // Spiel-Logik des Servers (Battle Royale). Läuft im LAN-Server (Node) und im Solo-Modus im Browser.
 import { rawHeight, heightAt, LOBBY, WORLD_SIZE, DEFAULT_MAP, cleanMap, setMap as setTerrainMap } from '../world/terrain.js';
@@ -25,9 +26,10 @@ export class GameServer {
   /**
    * collision: Hinderniswelt für Bots. collisionFor(mapId) (nur Node-Server) baut sie bei einem
    * Kartenwechsel neu; im Browser tauscht main.js die Welt selbst aus (Collision.reset).
+   * profiles: Profilspeicher nach Benutzername (createProfilStore aus profile.js), nur beim Host einer LAN-/Tailscale-Runde.
    */
-  constructor(collision = null, { collisionFor = null } = {}) {
-    this.collision = collision; this.collisionFor = collisionFor; this.botCount = collision ? 8 : 0;
+  constructor(collision = null, { collisionFor = null, profiles = null } = {}) {
+    this.collision = collision; this.collisionFor = collisionFor; this.profiles = profiles; this.botCount = collision ? 8 : 0;
     this.map = DEFAULT_MAP;
     this.players = new Map(); this.items = new Map(); this.opened = new Set();
     this.nextId = 1; this.nextItem = 1; this.timers = [];
@@ -44,12 +46,15 @@ export class GameServer {
       players: [...this.players.values()].map(p => ({ id: p.id, bot: !!p.bot, name: p.name, color: p.color, skin: p.skin, glider: p.glider, team: p.team, alive: p.alive, inMatch: p.inMatch, kills: p.kills })) };
   }
 
-  join(conn, name, skin, glider) {
+  join(conn, name, skin, glider, profil) {
     const id = this.nextId++;
     const p = { id, conn, name: String(name || 'Spieler ' + id).slice(0, 16), color: COLORS[(id - 1) % COLORS.length], skin: cleanSkin(skin), glider: cleanGlider(glider), team: 0, hp: 100, shield: 0, alive: this.phase === 'lobby', inMatch: false, kills: 0, state: null, bleed: { light: false, heavy: false } };
+    // Gespeichertes Profil zum Namen: mit dem Stand des Clients zusammenführen, Skin/Gleiter daraus übernehmen
+    const saved = this.profiles && this.profiles.update(p.name, { ...cleanProfil(profil), skin: p.skin, glider: p.glider, ts: profil?.ts });
+    if (saved) { p.skin = saved.skin; p.glider = saved.glider; }
     this.players.set(id, p); conn.player = p;
     if (!this.host || !this.players.has(this.host)) this.host = id;
-    this.sendTo(p, { t: 'welcome', map: this.map, id, color: p.color, skin: p.skin, glider: p.glider, name: p.name, spawn: this.lobbySpot(), phase: this.phase, teamSize: this.teamSize, host: this.host,
+    this.sendTo(p, { t: 'welcome', map: this.map, id, color: p.color, skin: p.skin, glider: p.glider, name: p.name, profil: saved || undefined, spawn: this.lobbySpot(), phase: this.phase, teamSize: this.teamSize, host: this.host,
       items: [...this.items.values()], opened: [...this.opened], bus: this.bus, zone: this.zone,
       players: [...this.players.values()].filter(o => o !== p).map(o => ({ id: o.id, bot: !!o.bot, name: o.name, color: o.color, skin: o.skin, glider: o.glider, team: o.team, hp: o.hp, sh: o.shield || 0, alive: o.alive, inMatch: o.inMatch, kills: o.kills, state: o.state, down: o.down ? o.down.until : 0 })) });
     this.broadcast({ t: 'join', id, name: p.name, color: p.color, skin: p.skin, glider: p.glider, team: p.team, alive: p.alive }, p);
@@ -144,7 +149,8 @@ export class GameServer {
         this.broadcast(this.lobbyInfo()); break;
       }
       case 'returnLobby':
-        if (p.id===this.host && (this.phase==='end' || (this.phase==='match' &&
+        // Jeder Mensch darf zurück, sobald die Runde vorbei ist oder kein Mensch mehr lebt (sonst nur Lobby-Bildschirm im Client)
+        if (!p.bot && (this.phase==='end' || (this.phase==='match' &&
             ![...this.players.values()].some(o=>!o.bot && o.alive && o.inMatch)))) this.backToLobby();
         break;
       case 'start': if (p.id === this.host && this.phase === 'lobby') this.startMatch(); break;
@@ -172,6 +178,8 @@ export class GameServer {
       case 'look': // Skin/Gleiter wechseln (Spind in der Lobby)
         p.skin = cleanSkin(msg.skin); p.glider = cleanGlider(msg.glider);
         this.broadcast({ t: 'look', id: p.id, skin: p.skin, glider: p.glider }, p); this.broadcast(this.lobbyInfo()); break;
+      case 'profil': // Fortschritt/Auswahl des Spielers unter seinem Namen speichern (Werte können nur wachsen)
+        if (this.profiles && msg.profil) this.profiles.update(p.name, msg.profil); break;
       case 'chat': this.broadcast({ t: 'chat', id: p.id, text: String(msg.text).slice(0, 120) }); break;
     }
   }
@@ -375,7 +383,7 @@ export function createLocalConnection(onMessage, collision) {
   const server = new GameServer(collision); server.teamSize = 1;
   const conn = { local: true, send: (s) => setTimeout(() => onMessage(JSON.parse(s)), 0) };
   setInterval(() => server.tick(), 100);
-  return { local: true, hello(name, skin, glider) { server.join(conn, name, skin, glider); }, send(msg) { server.handle(conn, msg); } };
+  return { local: true, hello(name, skin, glider, profil) { server.join(conn, name, skin, glider, profil); }, send(msg) { server.handle(conn, msg); } };
 }
 
 export function createWsConnection(url, onMessage, onClose) {
@@ -384,5 +392,5 @@ export function createWsConnection(url, onMessage, onClose) {
   ws.onclose = () => onClose && onClose();
   ws.onopen = () => { queue.forEach(m => ws.send(m)); queue.length = 0; };
   const send = (msg) => { const s = JSON.stringify(msg); ws.readyState === 1 ? ws.send(s) : queue.push(s); };
-  return { local: false, hello(name, skin, glider) { send({ t: 'hello', name, skin, glider }); }, send };
+  return { local: false, hello(name, skin, glider, profil) { send({ t: 'hello', name, skin, glider, profil }); }, send };
 }

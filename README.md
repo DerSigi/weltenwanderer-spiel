@@ -17,7 +17,7 @@ Ohne App geht es weiter wie bisher: `Weltenwanderer.html` doppelklicken (Solo) o
 3. Drücke die **Leertaste** zum Abspringen. Im freien Fall lenkst du mit **WASD** und der Maus. Schau nach unten, um schneller zu fallen. Drücke die **Leertaste erneut**, um den Schirm zu öffnen. Bei 48 Metern über dem Boden öffnet er sich automatisch.
 4. **Truhen** (Waffe + passende Munition, oft Medizin) und **Munitionskisten** öffnen. Waffen liegen nicht mehr einfach herum.
 5. Die **Zone** zieht sich in 6 Phasen zusammen. Draußen verliert man Leben.
-6. Das letzte überlebende Team gewinnt. Nach 12 Sekunden geht es zurück in die **Lobby** (Startbildschirm mit Spind und Fortschritt). **Spielen** bringt dich wieder auf den Übungsplatz, dort startet der Host die nächste Runde.
+6. Das letzte überlebende Team gewinnt. Nach 12 Sekunden geht es zurück in die **Lobby** (Startbildschirm mit Spind und Fortschritt). **Spielen** bringt dich wieder auf den Übungsplatz, dort startet der Host die nächste Runde. Wer ausgeschieden ist, kommt mit **Enter** sofort in die Lobby: Lebt kein Mensch mehr, endet die Runde für alle, sonst wartet man dort bis zum Rundenende.
 
 Oben in der Mitte zeigt ein **Kompass** die Blickrichtung, Team-Markierungen, Mitspieler und die Mitte der nächsten Zone (lila).
 
