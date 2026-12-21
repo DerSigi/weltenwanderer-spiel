@@ -12,6 +12,8 @@ const STOFFE = {
   stoff: { surf: 'stoff', kachel: 7, staerke: 0.85, farbe: 0.8, roughness: 0.93 },                                   // Cordura, Gurtband
   karton: { surf: 'putz', kachel: 5, staerke: 0.12, farbe: 0.5, roughness: 0.92 },
   holz: { surf: 'holz', kachel: 1.4, staerke: 0.7, farbe: 0.9, roughness: 0.8 },
+  blech: { surf: 'metall', kachel: 0.45, staerke: 0.18, farbe: 0.5, roughness: 0.6, metalness: 0.1 },                 // große lackierte Flächen
+  huelle: { surf: 'stoff', kachel: 0.7, staerke: 0.22, farbe: 0.12, roughness: 0.6 },                                 // beschichtete Ballonhülle
   glas: { surf: false, roughness: 0.07, metalness: 0 },
 };
 const F = {
@@ -144,7 +146,7 @@ export function bausatz({ toon, mesh }) {
     dreh(st, c, p, x = 0, y = 0, z = 0, seg = 20, rx = 0, ry = 0, rz = 0, w = 0.6) { put(st, c, weich(new T.LatheGeometry(p.map(q => new T.Vector2(Math.max(q[0], 0), q[1])), seg), w), x, y, z, rx, ry, rz); },
     /** Form in XY, um d in +Z ausgezogen (mittig), Fase f. */
     platte(st, c, form, d, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, f = 0.002, ks = 5) { const g = new T.ExtrudeGeometry(form, { depth: Math.max(d - 2 * f, 1e-4), bevelEnabled: f > 0, bevelThickness: f, bevelSize: f, bevelOffset: -f, bevelSegments: 1, curveSegments: ks }); g.translate(0, 0, -d / 2 + f); put(st, c, weich(g, 0.7), x, y, z, rx, ry, rz); },
-    torus(st, c, r, t, x, y, z, rx = 0, ry = 0, rz = 0, bogen = Math.PI * 2, seg = 20) { put(st, c, new T.TorusGeometry(r, t, 7, seg, bogen), x, y, z, rx, ry, rz); },
+    torus(st, c, r, t, x, y, z, rx = 0, ry = 0, rz = 0, bogen = Math.PI * 2, seg = 20) { put(st, c, new T.TorusGeometry(r, t, r < 0.03 ? 5 : 7, seg, bogen), x, y, z, rx, ry, rz); },
     kugel(st, c, r, sx, sy, sz, x, y, z, seg = 14) { const g = new T.SphereGeometry(r, seg, Math.max(6, seg * 0.6 | 0)); g.scale(sx, sy, sz); g.computeVertexNormals(); put(st, c, g, x, y, z); },
     /** Rohr oder Seil entlang der Punkte. */
     rohr(st, c, pts, r, seg = 6, n = pts.length * 5) { put(st, c, new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(p => new T.Vector3(...p))), n, r, seg, false)); },
@@ -172,6 +174,8 @@ export function bausatz({ toon, mesh }) {
     schirm(name, w, x, y, z, rx = 0, ry = 0, rz = 0) { k.druck(name, w, x, y, z, rx, ry, rz, 0xffffff, 'schirm'); },
     /** Aufdruck auf einem stehenden Zylinder (Radius r), Mitte zeigt nach ry. */
     druckRund(name, r, w, x, y, z, ry = 0, farbe = 0xffffff) { const [u0, v0, u1, v1, q] = druckbogen().feld[name], a = w / r, g = new T.CylinderGeometry(r, r, w * q, 14, 1, true, -a / 2, a), u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u0 + (u1 - u0) * u.getX(i), v0 + (v1 - v0) * u.getY(i)); put('druck', farbe, g, x, y, z, 0, ry, 0); },
+    /** Freie Fläche f(u,v) → [x,y,z]; ton(u,v) → Helligkeit oder [r,g,b]. um = Blickseite tauschen. */
+    flaeche(st, c, f, nu, nv, { um = false, ton = null } = {}) { const P = [], C = [], I = []; _c.set(c); const b = _c.toArray(); for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) { P.push(...f(i / nu, j / nv)); if (ton) { const t = ton(i / nu, j / nv); C.push(b[0] * t, b[1] * t, b[2] * t); } if (i && j) { const a = (i - 1) * (nv + 1) + j - 1, q = a + nv + 1; if (um) I.push(a, a + 1, q, a + 1, q + 1, q); else I.push(a, q, a + 1, a + 1, q, q + 1); } } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); if (ton) g.setAttribute('color', new T.Float32BufferAttribute(C, 3)); g.setIndex(I); g.computeVertexNormals(); put(st, c, g); },
     /** Druckbild auf einer freien Fläche f(u,v) → [x,y,z]. */
     druckFlaeche(name, f, nu, nv, farbe = 0xffffff) { const [u0, v0, u1, v1] = druckbogen().feld[name], P = [], U = [], I = []; for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) { P.push(...f(i / nu, j / nv)); U.push(u0 + (u1 - u0) * i / nu, v0 + (v1 - v0) * j / nv); if (i && j) { const a = (i - 1) * (nv + 1) + j - 1, b = a + nv + 1; I.push(a, b, a + 1, a + 1, b, b + 1); } } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals(); put('druck', farbe, g); },
     /** Patrone; Boden im Ursprung, Spitze nach +Y (vor der Drehung). */
