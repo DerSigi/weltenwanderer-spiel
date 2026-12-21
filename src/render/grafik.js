@@ -123,7 +123,7 @@ export function createGrafik(renderer, scene, camera, himmel) {
   function seiteZeichnen(i) {
     const [x, y, z, a, b, c] = RICHT[i]; umCam.position.copy(umMitte); umCam.up.set(a, b, c); umCam.lookAt(umMitte.x + x, umMitte.y + y, umMitte.z + z); umCam.updateMatrixWorld();
     const auto = renderer.shadowMap.autoUpdate, hp = himmel.position.clone(), sd = himmel.material.uniforms.showSunDisc, nt = himmel.material.uniforms.uNeutral, nw = nt.value, ss = ssrUniforms.uSSR.value;
-    renderer.shadowMap.autoUpdate = false; himmel.position.copy(umMitte); sd.value = 0; nt.value = 0.68; ssrUniforms.uSSR.value = 0;
+    renderer.shadowMap.autoUpdate = false; himmel.position.copy(umMitte); sd.value = 0; nt.value = 0.8; ssrUniforms.uSSR.value = 0;
     renderer.setRenderTarget(wuerfel, i); renderer.clear(); renderer.render(scene, umCam);
     renderer.shadowMap.autoUpdate = auto; himmel.position.copy(hp); sd.value = 1; nt.value = nw; ssrUniforms.uSSR.value = ss;
   }

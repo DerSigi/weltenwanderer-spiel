@@ -168,8 +168,8 @@ function tree({ THREE: T, toon, mesh, rng, far = false }, name, base, radius, fo
     [krone,laubMaterial(T)],
   ]);
 }
-export function buildOakTree(ctx) { return tree(ctx,'Eiche',.55,.32,4.2,8.35,0x635043,0x597539); }
-export function buildPineTree(ctx) { return tree(ctx,'Kiefer',.42,.16,3.8,12.32,0x674a38,0x315640); }
+export function buildOakTree(ctx) { return tree(ctx,'Eiche',.55,.32,4.2,8.35,0x5a5146,0x597539); }
+export function buildPineTree(ctx) { return tree(ctx,'Kiefer',.42,.16,3.8,12.32,0x5e4c3e,0x315640); }
 export function buildBirchTree(ctx) { return tree(ctx,'Birke',.24,.17,4,8.85,0xdedacc,0x849949); }
 
 export function buildBush({ THREE:T, toon, mesh, rng, far=false }) {

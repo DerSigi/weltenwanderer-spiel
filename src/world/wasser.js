@@ -28,7 +28,7 @@ export function createWasser(boden, farbe) {
       .replace('#include <color_fragment>', `
         vec2 p=vW.xz; float d=length(vW-cameraPosition), fern=smoothstep(20.0,500.0,d);
         vec3 a=wl(p*.043+uZ*vec2(.010,.007)), b=wl(p.yx*.117+uZ*vec2(-.021,.016)), c=wl(p*.39+uZ*vec2(.045,-.05)), g=wl(p.yx*.0091+uZ*.0022);
-        wn=normalize(vec3((a.xy*.75+b.yx*.6+c.xy*.4*(1.0-fern)+g.yx*.8)*mix(.36,.17,fern),1.0));
+        wn=normalize(vec3((a.xy*.7+b.yx*.5*(1.0-smoothstep(60.0,300.0,d))+c.xy*.3*(1.0-smoothstep(8.0,60.0,d))+g.yx*.8)*mix(.17,.085,smoothstep(5.0,120.0,d)),1.0));
         float h=bodenHoehe(p); tiefe=max(-h,0.0); float rand=tiefe+(b.z*.10+a.z*.12)*.8;
         schaum=smoothstep(.16,.02,rand)*.75+smoothstep(.12,.0,abs(rand-.34-.09*sin(uZ*.9+a.z*4.0)))*smoothstep(.0,.35,c.z+b.z)*.4;
         schaum*=1.0-smoothstep(120.0,260.0,d); vec3 V=normalize(cameraPosition-vW);
@@ -39,7 +39,7 @@ export function createWasser(boden, farbe) {
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(mix(.07,.24,smoothstep(40.0,700.0,length(vW-cameraPosition))),.8,schaum);')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=normalize((viewMatrix*vec4(wn.x,wn.z,wn.y,0.0)).xyz);')
       .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.rgb=min(gl_FragColor.rgb,vec3(40.0));');
-    mitSpiegelung(sh, 'vW', 0.4);
+    mitSpiegelung(sh, 'vW', 0.4, 'vec3(0.0,1.0,0.0)');
   };
   const w = new THREE.Mesh(new THREE.PlaneGeometry(8000, 8000), mat); w.renderOrder = -5; w.userData.zeit = (t) => { U.uZ.value = t; };
   return w;

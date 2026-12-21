@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { WORLD_SIZE } from './terrain.js';
 import { wind } from '../nature/laub.js';
+import { createFernwald } from '../nature/fernwald.js';
 
 // Liest das Geländenetz punktgenau (gleiche Dreiecke wie PlaneGeometry). uBoden: Höhe, Grasdichte, Farbe (gepackt), –
 export const BODEN_LESEN = `
@@ -72,7 +73,7 @@ function halmMaterial(U) {
       float fleck=wn(ort*.33+40.0), gross=wn(ort*.07+9.0), da=min(1.0,pow(${D0.toFixed(1)}/max(weg,.01),1.55));
       float an=step(fract(zufall.w*7.13+zufall.y*3.7),bo.y*uMenge*(.55+.9*fleck)*1.6)*step(abs(ort.x),uWelt*.5-2.0)*step(abs(ort.y),uWelt*.5-2.0);
       an*=smoothstep(da,da*.72,position.y)*smoothstep(${WEIT.toFixed(1)},${(WEIT * 0.72).toFixed(1)},weg);
-      float hoehe=(.055+.10*zufall.y+.16*fleck*fleck+.10*gross*zufall.z)*mix(.45,1.0,bo.y)*an, aehre=step(.965,zufall.w)*step(.35,gross); hoehe*=1.0+aehre*.9;
+      float hoehe=(.05+.11*zufall.y+.24*fleck*fleck*(.5+.5*zufall.z)+.12*gross*gross)*mix(.45,1.0,bo.y)*an, aehre=step(.965,zufall.w)*step(.35,gross); hoehe*=1.0+aehre*.9;
       vec2 ri=vec2(cos(winkel),sin(winkel)), quer=vec2(-ri.y,ri.x); float bieg=hoehe*(.25+.75*zufall.z)*(1.0-aehre*.6);
       vec3 objectNormal=normalize(vec3(ri.x*-.38*(.4+t),1.0,ri.y*-.38*(.4+t))+vec3(quer.x,0.0,quer.y)*uv.x*.3);`)
       .replace('#include <begin_vertex>', `
@@ -81,10 +82,10 @@ function halmMaterial(U) {
       vec3 transformed=vec3(ort.x,bo.x-.012,ort.y); vec2 aus=ri*bieg*t*t+vec2(.8,.55)*(bw+.3)*t*t*hoehe*.45;
       vec2 fuss=ort-uMitte; float tritt=smoothstep(.55,.12,length(fuss))*step(abs(cameraPosition.y-bo.x-1.0),1.2);
       transformed.xz+=aus+quer*uv.x*br+normalize(fuss+.001)*tritt*t*.12; transformed.y+=hoehe*t*(1.0-.22*t*zufall.z)*(1.0-tritt*.8);
-      vec3 grund=bf*mix(vec3(1.12,.98,.78),vec3(.82,1.0,.84),wn(ort*.045)), trocken=vec3(.33,.275,.15);
-      vGras=mix(grund*(.78+.5*zufall.y),trocken*(.7+.5*zufall.y),max(smoothstep(.80,.97,zufall.z+fleck*.10-.05)*.75,aehre*.8)); vGras*=mix(.92,1.18,wn(ort*.31+7.0)); vH=mix(t,.72,smoothstep(8.0,45.0,weg));`);
+      vec3 grund=bf*mix(vec3(1.04,1.0,.80),vec3(.80,1.0,.80),wn(ort*.045)), trocken=vec3(.33,.275,.15);
+      vGras=mix(grund*(.78+.5*zufall.y),trocken*(.7+.5*zufall.y),max(smoothstep(.84,.98,zufall.z+gross*.12-.06)*.7,aehre*.8)); vGras*=mix(.92,1.18,wn(ort*.31+7.0)); vGras=mix(vec3(dot(vGras,vec3(.3,.6,.1))),vGras,.84)*.9; vH=mix(t,.72,smoothstep(8.0,45.0,weg));`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vGras; varying float vH;')
-      .replace('#include <color_fragment>', 'diffuseColor.rgb=vGras*mix(.38,1.32,vH);')
+      .replace('#include <color_fragment>', 'diffuseColor.rgb=vGras*mix(.26,1.34,vH);')
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal=normalize(vNormal);')
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularF90=.18*vH; material.specularColor*=vH; material.specularColorBlended*=vH; // sonst wird flach gesehenes Gras weiß')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
@@ -99,7 +100,7 @@ export function createGras(boden, menge) {
   const gruppe = new THREE.Group(); gruppe.name = 'Gras';
   const frustum = new THREE.Frustum(), pv = new THREE.Matrix4(), kugel = new THREE.Sphere(), zuletzt = new THREE.Matrix4(); let weite = WEIT;
   const mitte = new THREE.Vector2(), D = boden.image.data, bn = boden.image.width, bw = boden.userData.welt;
-  let stufen = [];
+  let stufen = []; gruppe.add(createFernwald(boden, menge));
   const hoehe = (x, z) => { const i = Math.max(0, Math.min(bn - 1, Math.round((x / bw + 0.5) * (bn - 1)))), j = Math.max(0, Math.min(bn - 1, Math.round((z / bw + 0.5) * (bn - 1)))); return D[(j * bn + i) * 4]; };
   const sichtbar = (x, z, r) => { const h = hoehe(x, z); if (h < 0.4 - r) return false; kugel.center.set(x, h, z); kugel.radius = r * 1.45 + 1; return frustum.intersectsSphere(kugel); };
   const dazu = (s, x, z) => { if (s.n < MAX) s.liste[s.n++].set(x, z); };

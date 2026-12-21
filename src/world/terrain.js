@@ -171,7 +171,7 @@ export function createTerrain(segments = 400, collisionOnly = false) {
       const a = 0.42, fx = (x * Math.cos(a) + z * Math.sin(a) + n5(x / 170, z / 170) * 26) / 92, fz = (z * Math.cos(a) - x * Math.sin(a) + n6(x / 170, z / 170) * 26) / 58, ix = Math.floor(fx), iz = Math.floor(fz + (ix & 1) * 0.5);
       const zu = Math.abs(Math.sin(ix * 12.9898 + iz * 78.233) * 43758.5453) % 1, ux = fx - ix, uz = fz + (ix & 1) * 0.5 - iz, rain = Math.min(ux, 1 - ux) * 92, rain2 = Math.min(uz, 1 - uz) * 58;
       const flur = smooth(0.22, 0.1, slope) * smooth(-190, -90, z) * smooth(70, 50, y) * smooth(3, 6, y), dicht = smooth(-0.02, 0.22, fbm(wald, x / 260, z / 260, 3));
-      const k = flur * (1 - dicht * 0.8); c.lerp(zu < 0.3 ? heu : zu < 0.55 ? saat : klee, k * (zu < 0.3 ? 0.62 : 0.5) * (zu > 0.8 ? 0.2 : 1));
+      const k = flur * (1 - dicht * 0.8); c.lerp(zu < 0.3 ? heu : zu < 0.55 ? saat : klee, k * (zu < 0.3 ? 0.42 : 0.42) * (zu > 0.8 ? 0.2 : 1));
       c.lerp(waldboden, Math.max(dicht * 0.5, k * smooth(2.6, 0.6, Math.min(rain, rain2)) * 0.55));
     }
     if (y < 2.6) c.lerp(C.sand, smooth(2.6, 1.0, y));
@@ -235,9 +235,9 @@ function terrainMaterial() {
         vec2 q=vWPos.xz*.42, dx=dFdx(q), dy=dFdy(q); vec3 f=vec3(0.0); float ro=0.0, ges=0.0; vec2 nn=vec2(0.0);
         // Wiese in der Ferne: Horste, Kräuter und Gebüsch als weiche Flecken, damit Hänge nicht glatt wirken
         float weit=smoothstep(25.0,120.0,dist), horst=tFbm(vWPos.xz*.11+3.0), busch=tNoise(vWPos.xz*.23+tNoise(vWPos.xz*.09)*3.0);
-        vec3 wiese=tint*mix(vec3(1.10,.98,.80),vec3(.84,1.0,.86),gross)*mix(.80,1.22,mittel)*(1.0-weit*.5*smoothstep(.50,.72,horst))*(1.0-weit*.45*smoothstep(.62,.86,busch));
+        vec3 wiese=tint*mix(vec3(1.03,1.0,.80),vec3(.82,1.0,.82),gross)*mix(.80,1.22,mittel)*(1.0-weit*.5*smoothstep(.50,.72,horst))*(1.0-weit*.45*smoothstep(.62,.86,busch));
         bodenart(0.0,wGras,q*.9,nah,wiese,.62,dx*.9,dy*.9,f,ro,nn,ges);
-        bodenart(1.0,wErde,q*.8,nah,uMittel[1].rgb*mix(vec3(1.0),tint/max(dot(tint,vec3(.333)),.02)*.9,.35)*1.05,.75,dx*.8,dy*.8,f,ro,nn,ges);
+        bodenart(1.0,wErde,q*.8,nah,uMittel[1].rgb*mix(vec3(1.0),tint/max(dot(tint,vec3(.333)),.02)*.9,.25)*vec3(.94,.99,1.0),.75,dx*.8,dy*.8,f,ro,nn,ges);
         bodenart(3.0,wSand,q*.7,nah,mix(uMittel[3].rgb,tint,.55),.8,dx*.7,dy*.7,f,ro,nn,ges); bodenart(4.0,wS,q*.5,nah,uMittel[4].rgb,.8,dx*.5,dy*.5,f,ro,nn,ges);
         bN=vec3(nn.x,0.0,nn.y);
         if(wF>.01){ vec4 a,b; vec3 na,nb; float fn=1.0-smoothstep(30.0,190.0,dist); dreiachs(vWPos*.17,gN,2.0,a,na); dreiachs(vWPos.yzx*.021+.4,gN.yzx,2.0,b,nb);
@@ -256,7 +256,7 @@ function terrainMaterial() {
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = bRauh;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
       material.specularF90=mix(.35,1.0,smoothstep(.75,.35,bRauh)); material.specularColor=mix(material.specularColor,vec3(.075),bPfuetze); material.specularColorBlended=mix(material.specularColorBlended,vec3(.075),bPfuetze);`);
-    mitSpiegelung(sh, 'vWPos', 0.42);
+    mitSpiegelung(sh, 'vWPos', 0.42, 'gN');
   };
   return mat;
 }
