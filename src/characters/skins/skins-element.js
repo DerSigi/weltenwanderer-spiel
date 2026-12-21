@@ -21,7 +21,7 @@ function schmied(b, K) {
   b.add('head', 'messing', 'messing', box(0.02, 0.008, 0.01, 0, 0.24, -0.117, 0.45));
   // Lederschürze: Latz, Nackenriemen, Rock mit Tasche, Brandflecken
   latz(b, 'schuerze', 'leder_alt', { breit: 0.33, breitOben: 0.22, oben: 0.41, unten: -0.1, z: 0.14, nv: 10 });
-  schoss(b, 'schuerze', 'leder_alt', { a0: PI - 1.12, a1: PI + 1.12, y0: 0.05, lang: 0.52, rx: 0.19, rz: 0.142, weit: 0.045, nu: 16, falten: 3 });
+  schoss(b, 'schuerze', 'leder_alt', { a0: PI - 1.12, a1: PI + 1.12, y0: 0.05, lang: 0.52, rx: 0.196, rz: 0.148, weit: 0.045, nu: 16, falten: 3 });
   for (const s of [-1, 1]) { b.add('torso', 'dunkel', 'leder', K.schlaufe([[s * 0.095, 0.4, -0.128], [s * 0.1, 0.45, -0.08], [s * 0.085, 0.478, 0.01], [s * 0.03, 0.47, 0.085], [0, 0.462, 0.095]], 0.03, 0.005, 10, [1, 0, 0])); nieten(b, 'torso', 'messing', 'messing', 0.009, [[s * 0.093, 0.385, -0.139], [0, 0.1, -1]], [[s * 0.15, 0.02, -0.112], [s * 0.4, 0, -1]]); }
   b.add('hips', 'schuerze', 'leder_alt', kissen(0.14, 0.11, 0.018, 0.045, -0.13, -0.158, 0.06, -0.15, 0, { e: 0.25, knitter: 0.002 })); b.add('hips', 'eisen', 'metall', cyl(0.006, 0.006, 0.16, 8, 0.03, -0.06, -0.168, 0.06, 0, 0.1), box(0.014, 0.12, 0.006, 0.075, -0.07, -0.166, 0.06, 0, -0.12));
   b.add('hips', 'dunkel', 'leder', ring(0.187, 0.005, 0, 0.012, 0.004, PI / 2, 0, 0, 1, 0.76, 4, 28, 4));

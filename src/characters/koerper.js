@@ -17,6 +17,7 @@ export const gewBein = (s) => (x, y, z) => {
 };
 export const gewTorso = (x, y, z) => {
   const h = stufe(0.05, -0.07, y), k = stufe(0.455, 0.53, y) * 0.8, a = stufe(0.12, 0.215, Math.abs(x)) * stufe(0.27, 0.40, y) * 0.55;
+  if (y < -0.09) { const b = stufe(-0.1, -0.17, y) * 0.6, r = stufe(-0.07, 0.07, x); return ['hips', 1 - b, 'legL', b * (1 - r), 'legR', b * r]; }
   return ['hips', h, 'head', k, x < 0 ? 'armL' : 'armR', a, 'torso', Math.max(0, 1 - h - k - a)];
 };
 
@@ -117,20 +118,24 @@ function teilnetz(g, test) { // Dreiecke nach Schwerpunkt auswählen, Eckpunkte 
 }
 const aufdicken = (g, d) => { const P = g.attributes.position, N = g.attributes.normal; for (let i = 0; i < P.count; i++) { const k = typeof d === 'function' ? d(P.getX(i), P.getY(i), P.getZ(i)) : d; P.setXYZ(i, P.getX(i) + N.getX(i) * k, P.getY(i) + N.getY(i) * k, P.getZ(i) + N.getZ(i) * k); } return g; };
 /** Haut des Kopfes (Kopie), dicke = Abstand über der Haut, test = Ausschnitt. Für Sturmhauben, Kapuzen, Masken. */
-export const kopfhaut = (test, dicke = 0) => aufdicken(teilnetz(kopfNetz(), test), dicke);
+export const kopfhaut = (test, dicke = 0) => aufdicken(weich ? glaetten(verforme(teilnetz(kopfNetz(), test), zart, false)) : teilnetz(kopfNetz(), test), dicke);
+// Zarteres Gesicht: schmalerer Kiefer und Hals, kleinere Nase, flachere Brauen (nur Formänderung unterhalb der Augen)
+let weich = false;
+const glaetten = (g) => { const p = g.attributes.position, n = g.attributes.normal, h = g.attributes.hell; for (let i = 0; i < p.count; i++) { const x = p.getX(i) / 0.0058, y = (p.getY(i) - 0.16) / 0.0095, z = (p.getZ(i) - 0.0) / 0.0095, l = len(x, y, z) || 1, k = p.getY(i) > 0.05 ? 0.38 : 0, a = [n.getX(i) * (1 - k) + x / l * k, n.getY(i) * (1 - k) + y / l * k, n.getZ(i) * (1 - k) + z / l * k], q = len(...a); n.setXYZ(i, a[0] / q, a[1] / q, a[2] / q); h.setX(i, 0.5 + h.getX(i) * 0.5); } return g; };
+const zart = (x, y, z) => { const k = 1 - 0.13 * stufe(0.145, 0.085, y) - 0.05 * stufe(0.05, 0.0, y), n = Math.exp(-(x * x) / 0.00016) * stufe(0.105, 0.12, y) * stufe(0.18, 0.165, y); return [x * k, y + 0.004 * stufe(0.09, 0.05, y) * (z < -0.02 ? 1 : 0), z + n * Math.max(0, -z - 0.094) * 0.42 + 0.0035 * stufe(0.17, 0.182, y) * stufe(0.2, 0.19, y) * (z < -0.05 ? 1 : 0) + (y < 0.05 ? -(z - 0.012) * 0.12 * stufe(0.05, 0.0, y) : 0)]; };
 const gewHals = (x, y, z) => { const k = stufe(-0.04, 0.035, y); return ['torso', 1 - k, 'head', k]; };
 
 const istLippe = (x, y, z) => z < -0.07 && Math.abs(x) < 0.0235 - Math.abs(y - 0.1018) * 0.9 && y > 0.0918 && y < 0.1112 - Math.abs(Math.abs(x) - 0.005) * 0.12;
 /** haaransatz: true, wenn Kopfhaut mit Haar bedeckt ist */
 export const imHaar = (x, y, z) => y > 0.222 - 0.03 * stufe(0.03, 0.07, Math.abs(x)) - stufe(-0.05, 0.02, z) * 0.1 + (z < -0.02 && z > -0.05 && Math.abs(x) > 0.055 ? -0.02 : 0);
-export function kopf(bau, { haare = 1, bart = 0.5, sturmhaube = false, saat = 1, wimpern = false, unterHut = false } = {}) {
-  const haut = kopfhaut(unterHut ? (x, y, z) => y < 0.232 : () => true); gewichte(haut, gewHals); const P = haut.attributes.position, H = haut.attributes.hell;
+export function kopf(bau, { haare = 1, bart = 0.5, sturmhaube = false, saat = 1, wimpern = false, unterHut = false, zartesGesicht = false } = {}) {
+  weich = zartesGesicht;
   if (sturmhaube) { // Haut nur um die Augen, darüber Strick
     bau.add('head', 'haut', 'haut', kopfhaut((x, y, z) => z < -0.02 && y > 0.138 && y < 0.2));
     const offen = (x, y, z) => z < -0.03 && ((y - 0.167) / 0.0215) ** 2 + (Math.max(0, Math.abs(x) - 0.028) / 0.028) ** 2 < 1;
     const h = gewichte(kopfhaut((x, y, z) => !offen(x, y, z), (x, y, z) => 0.0035 + 0.0022 * rausch(x * 60, y * 95, z * 60) + (offen(x * 0.93, 0.167 + (y - 0.167) * 0.82, z) ? 0.003 : 0)), gewHals); bau.add('head', 'haube', 'wolle', h);
   } else {
-    bau.add('head', 'haut', 'haut', gewichte(teilnetz(haut, (x, y, z) => !istLippe(x, y, z)), gewHals)); bau.add('head', 'lippe', 'lippe', kopfhaut(istLippe, 0.0001));
+    bau.add('head', 'haut', 'haut', gewichte(kopfhaut((x, y, z) => !istLippe(x, y, z) && !(unterHut && y > 0.232)), gewHals)); bau.add('head', 'lippe', 'lippe', kopfhaut(istLippe, 0.0001));
     if (bart > 0) bau.add('head', 'haar', 'haar', fell(kopfhaut((x, y, z) => z < 0.0 && y < 0.122 - 0.0 && y > 0.035 && !istLippe(x, y, z) && !(z < -0.075 && Math.abs(x) < 0.03 && y > 0.113) && y < 0.075 + stufe(0.028, 0.06, Math.abs(x)) * 0.07 + (z < -0.075 && Math.abs(x) < 0.03 ? 0.05 : 0)), { n: Math.round(260 * bart), lang: 0.0035 + 0.008 * Math.max(0, bart - 0.6), dick: 0.0008, neig: [0, -0.9, 0], saat: 3 + saat, wurzel: 0.75, spitze: 1.05 }));
   }
   // Augen: Lederhaut, Iris, Pupille als Ringe einer Kugel; Lider als Kugelstreifen darüber
@@ -153,6 +158,7 @@ export function kopf(bau, { haare = 1, bart = 0.5, sturmhaube = false, saat = 1,
     }
   }
   if (haare && !sturmhaube) haarschnitt(bau, haare, saat, unterHut ? (x, y, z) => imHaar(x, y, z) && y < 0.2 : imHaar);
+  weich = false;
 }
 /** Kurzhaar: Kappe über der Kopfhaut plus Haarspitzen. lang 1 = Kurzhaar, 0.4 = geschoren, 2 = voll. */
 export function haarschnitt(bau, lang = 1, saat = 1, test = imHaar) {
@@ -211,7 +217,7 @@ export function schlauchtuch(bau, hoch, farbe = 'tuch') {
 export function kleidung(bau, { ob = 'tarn', obHose = 'tarn', aermel = true, falten = 1, handschuhe = 'leder', stiefel = true, knie = true, weit = 0, grob = 1 } = {}) {
   const w = weit, N = (n) => Math.round(n * grob);
   // Jacke
-  bau.add('torso', 'jacke', ob, gewichte(stoffrohr([[0.505, 0.066, 0.064, 0, 0.012], [0.478, 0.074, 0.07, 0, 0.012], [0.452, 0.112, 0.08, 0, 0.012], [0.42, 0.17, 0.097, 0, 0.01], [0.36, 0.186, 0.114, 0, 0.004], [0.27, 0.18 + w, 0.121 + w, 0, -0.003], [0.15, 0.167 + w, 0.115 + w, 0, -0.002], [0.05, 0.16 + w, 0.11 + w, 0, 0], [-0.03, 0.166 + w, 0.115 + w, 0, 0.002], [-0.11, 0.177 + w, 0.127 + w, 0, 0.004], [-0.145, 0.176 + w, 0.127 + w, 0, 0.004]], N(26), N(21), (y) => falten * (0.004 + 0.007 * glocke(y, 0.02, 0.1) + 0.004 * glocke(y, 0.33, 0.08)) * (y > 0.44 ? 0.3 : 1), 3), gewTorso));
+  bau.add('torso', 'jacke', ob, gewichte(stoffrohr([[0.505, 0.066, 0.064, 0, 0.012], [0.478, 0.074, 0.07, 0, 0.012], [0.452, 0.112, 0.08, 0, 0.012], [0.42, 0.17, 0.097, 0, 0.01], [0.36, 0.186, 0.114, 0, 0.004], [0.27, 0.18 + w, 0.121 + w, 0, -0.003], [0.15, 0.167 + w, 0.115 + w, 0, -0.002], [0.05, 0.16 + w, 0.11 + w, 0, 0], [-0.03, 0.166 + w, 0.115 + w, 0, 0.002], [-0.09, 0.176 + w, 0.126 + w, 0, 0.004], [-0.16, 0.194 + w, 0.14 + w, 0, 0.004]], N(26), N(21), (y) => falten * (0.004 + 0.007 * glocke(y, 0.02, 0.1) + 0.004 * glocke(y, 0.33, 0.08)) * (y > 0.44 ? 0.3 : 1), 3), gewTorso));
   // Hosenbund und Schritt
   bau.add('hips', 'hose', obHose, gewichte(stoffrohr([[0.03, 0.158, 0.108, 0, 0.002], [-0.03, 0.164, 0.112, 0, 0.004], [-0.07, 0.15, 0.104, 0, 0.004], [-0.1, 0.09, 0.084, 0, 0.004], [-0.122, 0.04, 0.056, 0, 0.004], [-0.128, 0.002, 0.004, 0, 0.004]], N(28), N(10), () => 0.003, 8), (x, y, z) => { const b = stufe(0.04, 0.16, Math.abs(x)) * stufe(0.0, -0.12, y) * 0.5; return ['hips', 1 - b, x < 0 ? 'legL' : 'legR', b]; }));
   for (const s of [-1, 1]) {

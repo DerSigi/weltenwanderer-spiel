@@ -28,7 +28,7 @@ export function umhang(b, farbe, ob, { lang = 0.95, weit = 1.25, oben = 0.445, s
   }, { offen: true, dreh: false })), (x, y) => { const h = stufe(0.12, -0.12, y); return h > 0 ? ['torso', 1 - h, ...amBein(x, y + 0.08, h)] : ['torso', 1]; }));
 }
 /** Stoffbahn um die Hüfte von Winkel a0 bis a1 (0 = hinten, ±π = vorn), Koordinaten der Hüfte. */
-export function schoss(b, farbe, ob, { a0, a1, y0 = 0.0, lang = 0.4, rx = 0.185, rz = 0.135, weit = 0.05, spitz = 0, falten = 0, nu = 12, nv = 8, dick = 0 } = {}) {
+export function schoss(b, farbe, ob, { a0, a1, y0 = 0.0, lang = 0.4, rx = 0.194, rz = 0.143, weit = 0.05, spitz = 0, falten = 0, nu = 12, nv = 8, dick = 0 } = {}) {
   b.add('hips', farbe, ob, gewichte(doppelt(flaeche(nu, nv, (u, v) => {
     const m = (a0 + a1) / 2, a = m + (misch(a0, a1, u) - m) * (1 - spitz * v * v), f = falten ? sin(u * PI * falten) * 0.012 * v : 0.005 * rausch(u * 5, v * 5, a0), w = weit * v + f + dick;
     return [sin(a) * (rx + w), y0 - v * lang, 0.004 + cos(a) * (rz + w), klemm(0.95 + f * 16, 0.6, 1.1)];
