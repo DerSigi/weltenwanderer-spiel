@@ -19,6 +19,9 @@ export class Collision {
   /** Neue Welt (Kartenwechsel): alle Halter dieses Objekts sehen sofort die neue Geometrie. */
   reset(colliderGeos, terrainMesh) {
     if (this.geo) this.geo.dispose();
+    // Oberfläche je Dreieck (userData.oberflaeche der Teile) für passende Einschläge
+    this.teile = []; let n = 0;
+    for (const g of colliderGeos) { n += g.index ? g.index.count : g.attributes.position.count; this.teile.push(n, g.userData.oberflaeche || null); }
     this.geo = mergePositions(colliderGeos);
     this.bvh = new MeshBVH(this.geo, { maxLeafSize: 12 });
     this.terrainBvh = new MeshBVH(terrainMesh.geometry);
@@ -55,10 +58,15 @@ export class Collision {
     this.ray.origin.copy(origin); this.ray.direction.copy(dir);
     let best = null;
     const a = this.bvh.raycastFirst(this.ray, THREE.DoubleSide, 0, far);
-    if (a) best = a;
+    if (a) { best = a; best.oberflaeche = this.oberflaeche(a.face.a); }
     const b = this.terrainBvh.raycastFirst(this.ray, THREE.DoubleSide, 0, far);
-    if (b && (!best || b.distance < best.distance)) best = b;
+    if (b && (!best || b.distance < best.distance)) { best = b; best.gelaende = true; }
     return best;
+  }
+  oberflaeche(ecke) {
+    const T = this.teile; let lo = 0, hi = T.length / 2 - 1;
+    while (lo < hi) { const m = (lo + hi) >> 1; if (ecke < T[m * 2]) hi = m; else lo = m + 1; }
+    return T[lo * 2 + 1];
   }
   /** Höchster Boden (Gebäudeboden) unter einem Punkt, sonst null. */
   floorBelow(x, y, z, maxDrop = 30) {

@@ -20,6 +20,7 @@ const ZUFALL = 'fract(sin(dot(floor((modelMatrix*vec4(0.0,0.0,0.0,1.0)).xz*3.0),
  *  kanten = blank geriebene Kanten (Metall), spiegel = Spiegelungen im Bildraum. */
 export function finishSurface(mat, { surf = 'polymer', kachel = 1, staerke = 1, farbe = 1, kanten = 0, spiegel = false } = {}) {
   const lay = ebene(surf).toFixed(1), f = (v) => (+v).toFixed(4);
+  mat.userData.surf = surf; // auch für Einschläge und Geräusche
   mat.customProgramCacheKey = () => ['oberfl', lay, kachel, staerke, farbe, kanten, spiegel].join();
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, texUniforms);

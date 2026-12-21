@@ -337,7 +337,7 @@ function scatter(fn, variants, count, accept, { tilt = 0, minS = 0.8, maxS = 1.2
     e.set((rng() - 0.5) * tilt, rng() * Math.PI * 2, (rng() - 0.5) * tilt);
     m4.compose(p.set(x, h, z), q.setFromEuler(e), s.set(sc, sc, sc));
     const vi = Math.floor(rng() * variants); mats[vi].push(m4.clone());
-    if (collide === 'trunk') { const c = new THREE.CylinderGeometry(trunkR * sc, trunkR * sc * 1.2, trunkH * sc, 7, 1, true); c.translate(x, h + trunkH * sc / 2 - 0.3, z); colliders.push(c); }
+    if (collide === 'trunk') { const c = new THREE.CylinderGeometry(trunkR * sc, trunkR * sc * 1.2, trunkH * sc, 7, 1, true); c.translate(x, h + trunkH * sc / 2 - 0.3, z); c.userData.oberflaeche = 'rinde'; colliders.push(c); }
     else if (collide === 'mesh') distant[vi].children.forEach(ch => { if (ch.isMesh) colliders.push(ch.geometry.clone().applyMatrix4(m4)); });
   }
   if (collisionOnly) return;
@@ -376,7 +376,7 @@ scene.add(clouds);
   // Kollisionsgeometrie der Gebäude sammeln
   for (const g of placed) {
     g.updateMatrixWorld(true);
-    g.traverse(o => { if (o.isMesh && !(o.material && o.material.emissive && o.material.emissive.getHex() !== 0)) colliders.push(o.geometry.clone().applyMatrix4(o.matrixWorld)); });
+    g.traverse(o => { if (o.isMesh && !(o.material && o.material.emissive && o.material.emissive.getHex() !== 0)) { const c = o.geometry.clone().applyMatrix4(o.matrixWorld); c.userData = { oberflaeche: o.material?.userData?.surf }; colliders.push(c); } });
   }
   function dispose() {
     target.remove(scene);
