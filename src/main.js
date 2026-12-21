@@ -368,36 +368,20 @@ function setOpened(cid) {
 
 // ---------- Bodenbeute ----------
 const items = new Map();
-const beamGeo = new THREE.CylinderGeometry(0.12, 0.3, 1, 10, 1, true); beamGeo.translate(0, 0.5, 0);
-const ringGeo = new THREE.RingGeometry(0.45, 0.6, 24); ringGeo.rotateX(-Math.PI / 2);
+// Fundmarke: Knicklicht neben der Beute, weicher Lichtschein am Boden, ab „episch“ ein kaum sichtbarer Dunstfaden
+const knickGeo = new THREE.CapsuleGeometry(0.008, 0.13, 3, 8).rotateZ(Math.PI / 2), scheinGeo = new THREE.PlaneGeometry(1.7, 1.7).rotateX(-Math.PI / 2), fadenGeo = new THREE.CylinderGeometry(0.05, 0.03, 1, 8, 1, true).translate(0, 0.5, 0), markenMat = new Map();
+function fundmarke(g, stufe) {
+  const f = RARITIES[stufe].color; let m = markenMat.get(stufe);
+  if (!m) { const leucht = (form, k) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, uniforms: { f: { value: new THREE.Color(f) } },
+      vertexShader: 'varying vec2 q; void main(){ q=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }', fragmentShader: `uniform vec3 f; varying vec2 q; void main(){ gl_FragColor=vec4(f*(${form})*${k.toFixed(2)},1.0); }` });
+    markenMat.set(stufe, m = { stab: new THREE.MeshBasicMaterial({ color: new THREE.Color(f).multiplyScalar(2.2) }), schein: leucht('pow(max(1.0-length(q-.5)*2.0,0.0),2.2)', 0.3), faden: leucht('pow(1.0-q.y,1.6)*smoothstep(0.0,.08,q.y)', 0.12) }); }
+  const stab = new THREE.Mesh(knickGeo, m.stab); stab.position.set(0.3, 0.02, 0.16); stab.rotation.y = 0.7; const schein = new THREE.Mesh(scheinGeo, m.schein); schein.position.y = 0.03; g.add(stab, schein);
+  const h = { epic: 1.8, legendary: 2.6 }[stufe]; if (h) { const o = new THREE.Mesh(fadenGeo, m.faden); o.scale.y = h; g.add(o); }
+}
 const ammoProtos = {};
 function ammoModel(a) { if (!ammoProtos[a]) ammoProtos[a] = C[AMMO[a].build](ctx0(3)); return ammoProtos[a].clone(true); }
 const medProtos = {};
-function medModel(kind) {
-  if (!medProtos[kind]) {
-    const g = new THREE.Group();
-    if (kind === 'bandage') {
-      const roll = mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.09, 14), toon(0xf2efe6)); roll.rotation.z = Math.PI / 2; roll.position.y = 0.07; g.add(roll);
-      const tail = mesh(new THREE.BoxGeometry(0.09, 0.005, 0.16), toon(0xf2efe6)); tail.position.set(0, 0.003, 0.1); g.add(tail);
-      const pack = mesh(new THREE.BoxGeometry(0.12, 0.03, 0.08), toon(0x8fb6d8)); pack.position.set(0.13, 0.015, -0.04); g.add(pack);
-    } else if (kind === 'tourniquet') {
-      const strap = mesh(new THREE.TorusGeometry(0.09, 0.018, 6, 18), toon(0x1f2224)); strap.rotation.x = Math.PI / 2; strap.position.y = 0.02; g.add(strap);
-      const rod = mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.18, 6), toon(0x2b2e30)); rod.rotation.z = Math.PI / 2; rod.position.set(0, 0.04, 0.09); g.add(rod);
-      const tag = mesh(new THREE.BoxGeometry(0.05, 0.005, 0.06), toon(0xe8483b)); tag.position.set(0.1, 0.03, -0.05); g.add(tag);
-    } else if (kind === 'supply') { // Versorgungspaket: blaugrüner Beutel mit Schild-Abzeichen
-      const bag = mesh(new THREE.BoxGeometry(0.24, 0.1, 0.18), toon(0x2f7fb8)); bag.position.y = 0.05; g.add(bag);
-      const band = mesh(new THREE.BoxGeometry(0.25, 0.104, 0.04), toon(0x6ee6ac)); band.position.y = 0.05; g.add(band);
-      const badge = mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.01, 6), toon(0xe6f4ff)); badge.position.set(0, 0.105, 0.05); g.add(badge);
-    } else {
-      const box = mesh(new THREE.BoxGeometry(0.32, 0.12, 0.22), toon(0x3f8a4a)); box.position.y = 0.06; g.add(box);
-      const p1 = mesh(new THREE.BoxGeometry(0.12, 0.01, 0.04), toon(0xf4f4f0)); p1.position.y = 0.125; g.add(p1);
-      const p2 = mesh(new THREE.BoxGeometry(0.04, 0.01, 0.12), toon(0xf4f4f0)); p2.position.y = 0.125; g.add(p2);
-      const h = mesh(new THREE.TorusGeometry(0.04, 0.01, 4, 10, Math.PI), toon(0x2b2e30)); h.position.set(0, 0.12, 0); g.add(h);
-    }
-    medProtos[kind] = g;
-  }
-  const m = medProtos[kind].clone(true); m.scale.setScalar(1.6); return m;
-}
+function medModel(kind) { const m = (medProtos[kind] ??= C.buildMed(ctx0(4), kind)).clone(true); m.scale.setScalar(1.25); return m; }
 function itemGroundY(x, z, hint) {
   const g = heightAt(x, z);
   if (hint != null) { const f = col.floorBelow(x, hint + 1.2, z, 3); return Math.max(f != null ? f : g, g, WATER_LEVEL); }
@@ -410,21 +394,15 @@ function addItem(item) {
   let model;
   if (item.k === 'w') {
     const def = WEAPONS[item.w]; if (!def) return; const rar = RARITIES[def.rarity];
-    model = weaponModel(item.w); model.scale.setScalar(1.5); model.position.y = 0.6; model.rotation.z = 0.3;
-    const beam = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({ color: rar.color, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
-    beam.scale.y = { common: 2.5, uncommon: 3.5, rare: 5, epic: 7, legendary: 10 }[def.rarity]; g.add(beam);
-    const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: rar.color, transparent: true, opacity: 0.8, side: THREE.DoubleSide })); ring.position.y = 0.05; g.add(ring);
+    model = weaponModel(item.w); model.scale.setScalar(1.15); model.position.y = 0.05; model.rotation.set(0, item.id * 2.4, Math.PI / 2 - 0.06, 'YXZ'); fundmarke(g, def.rarity); // liegt auf der Seite
   } else if (item.k === 'g') {
     const def = GEAR[item.g]; if (!def) return; const rk = gearRarity(item), rar = RARITIES[rk];
-    model = gearModel(item.g, rk); model.scale.setScalar(1.4); model.position.y = 0.3;
-    const beam = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({ color: rar.color, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
-    beam.scale.y = { common: 2.5, uncommon: 3.5, rare: 5, epic: 7, legendary: 10 }[rk]; g.add(beam);
-    const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: rar.color, transparent: true, opacity: 0.8, side: THREE.DoubleSide })); ring.position.y = 0.05; g.add(ring);
+    model = gearModel(item.g, rk); model.scale.setScalar(1.2); model.position.y = 0.02; model.rotation.y = item.id * 2.4; fundmarke(g, rk);
   } else if (item.k === 'm') {
-    if (!MEDS[item.m]) return; model = medModel(item.m); model.position.y = 0.05;
+    if (!MEDS[item.m]) return; model = medModel(item.m); model.position.y = 0.015; model.rotation.y = item.id * 2.4;
   } else {
     if (!AMMO[item.a]) return;
-    model = ammoModel(item.a); model.scale.setScalar(1.4); model.position.y = 0.05;
+    model = ammoModel(item.a); model.scale.setScalar(1.2); model.position.y = 0.015; model.rotation.y = item.id * 2.4;
   }
   g.add(model); g.userData = { item, model, phase: Math.random() * 6 };
   scene.add(g); items.set(item.id, g);
@@ -1474,8 +1452,6 @@ function update(dt, t) {
   }
   for (const g of items.values()) {
     const it = g.userData.item;
-    if (it.k === 'w') { g.userData.model.rotation.y = t * 0.8 + g.userData.phase; g.userData.model.position.y = 0.6 + Math.sin(t * 2 + g.userData.phase) * 0.08; }
-    else g.userData.model.rotation.y = t * 0.5 + g.userData.phase;
     const d = Math.hypot(g.position.x - me.pos.x, g.position.z - me.pos.z) + Math.abs(g.position.y - me.pos.y) * 0.5;
     if (!me.alive || me.down || me.air) continue;
     if (it.k === 'a' && d < 1.3 && (me.ammo[it.a] || 0) < AMMO[it.a].max * gear.capMult() && !autoPicked.has(it.id)) { autoPicked.add(it.id); net.send({ t: 'pickup', id: it.id }); }
@@ -1678,7 +1654,7 @@ if (SHOT) {
           me.pos.set(x, heightAt(x, z), z); me.fly = false;
           me.inv = [{ w: params.get('w') || 'grenzer', ammo: 30 }, { w: 'sternbrecher', ammo: 30 }]; me.ammo = { '556': 90, 'cell': 40 }; refreshHeldModels(); hudInventory();
           ['9mm', '12g', '556', '762', '44', '300', 'cell'].forEach((a, i) => addItem({ id: 9100 + i, k: 'a', a, n: AMMO[a].stack, x: x - 3 + i, z: z - 3.5 }));
-          addItem({ id: 9200, k: 'w', w: 'falkenauge', x: x + 2, z: z - 5 });
+          ['bandage', 'tourniquet', 'medkit', 'supply'].forEach((m, i) => addItem({ id: 9150 + i, k: 'm', m, n: 1, x: x - 1.5 + i, z: z - 2.6 })); addItem({ id: 9200, k: 'w', w: 'falkenauge', x: x + 2, z: z - 5 });
           if (params.get('sounds')) { // Test: &sounds=1 zeigt Beispielgeräusche in der Geräusch-Anzeige (Blick nach Norden)
             const P = (dx, dy, dz) => me.pos.clone().add(new THREE.Vector3(dx, dy, dz));
             soundViz.add('shot', P(25, 0, -30), 0.9, 1); soundViz.add('step', P(-2, 0, 7), 0.7, 2); soundViz.add('chest', P(-9, 0, -2), 0.6, 'k');
