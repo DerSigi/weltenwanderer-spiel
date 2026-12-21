@@ -1,5 +1,5 @@
 import { bevel } from '../modelDetails.js';
-import { sammler, requisiten, verwandt, PUTZ, ROST, BLECH, SACK, TARN, LEINEN } from './baukasten.js';
+import { sammler, requisiten, verwandt, PUTZ, LADEN, ROST, ETERNIT, LEINEN, TARN } from './baukasten.js';
 import { courses, shell } from './craft.js';
 // Bergdorf: Wohnhaus, Gasthaus, Marktstand, Brunnen.
 // Fachwerk/Holz auf Steinsockel, steile Dächer, eigenes Design.
@@ -77,9 +77,9 @@ function gableRoof(B, { W, D, H, pitch, ohS = 0.6, ohG = 0.45, t = 0.22, color, 
   for (const side of [0, Math.PI]) {
     B.at([0, H + rise, 0], [pitch, side, 0], () => {
       B.box(Wr, t, L + 0.12, color, [0, t / 2, L / 2 - 0.06]);
-      courses(THREE, Wr, L, rows ? .36 : .23, rows ? .38 : .55, color, (x,z,w,h,c) => {
+      B.S.als('fein', () => courses(THREE, Wr, L, rows ? .36 : .23, rows ? .38 : .55, color, (x,z,w,h,c) => {
         B.box(w,.052,h+.02,c,[x,t+.023,z],[-.074,0,0]);
-      });
+      }));
       for (const sx of [-1, 1]) B.box(0.12, t + 0.2, L + 0.14, P.woodDark, [sx * (Wr / 2 + 0.05), t / 2 - 0.08, L / 2 - 0.05]);
       B.box(Wr + 0.2, t + 0.12, 0.12, P.woodDark, [0, t / 2 - 0.04, L + 0.04]);
     });
@@ -114,6 +114,8 @@ function gableRoof(B, { W, D, H, pitch, ohS = 0.6, ohG = 0.45, t = 0.22, color, 
 // Fensterladen-Fenster mit optionalem Blumenkasten (lokal, Wand bei z=0).
 function windowUnit(B, rng, { x, y, w = 0.9, h = 1.1, shutter, flowers = false }) {
   const P = B.P, fz = 0.06;
+  // ein Teil der Fenster ist mit Brettern vernagelt
+  B.S.als('optik', () => { if (B.S.z() < 0.28) for (let i = 0; i < 4; i++) if (B.S.z() < 0.85) B.box(w + 0.3 + B.S.z() * 0.15, h * 0.17, 0.026, i % 2 ? P.woodLight : P.wood, [x + (B.S.z() - 0.5) * 0.08, y - h * 0.36 + i * h * 0.24, 0.15 + i * 0.004], [0, 0, (B.S.z() - 0.5) * 0.2]); });
   B.box(w, h, 0.08, GLASS, [x, y, 0.02]);
   B.box(w + 0.2, 0.12, 0.14, P.woodLight, [x, y + h / 2 + 0.03, fz]);
   B.box(w + 0.3, 0.1, 0.22, P.woodLight, [x, y - h / 2 - 0.03, 0.09]);
@@ -139,6 +141,8 @@ function windowUnit(B, rng, { x, y, w = 0.9, h = 1.1, shutter, flowers = false }
     B.box(w + 0.3, 0.28, 0.3, P.woodDark, [x, by, 0.2]);
     B.box(0.08, 0.25, 0.08, P.woodDark, [x - w / 2 + 0.05, by - 0.25, 0.1], [0.6, 0, 0]);
     B.box(0.08, 0.25, 0.08, P.woodDark, [x + w / 2 - 0.05, by - 0.25, 0.1], [0.6, 0, 0]);
+    // verdorrte Kästen: die alten Blüten bleiben nur als Kollision
+    B.S.als('nur', () => {
     const n = Math.round((w + 0.2) / 0.2);
     const cols = [P.cloth, P.gold, PINK, P.plaster, P.cloth];
     for (let i = 0; i < n; i++) {
@@ -146,6 +150,8 @@ function windowUnit(B, rng, { x, y, w = 0.9, h = 1.1, shutter, flowers = false }
       B.sph(0.13, i % 2 ? P.leafDark : P.leaf, [fx, by + 0.17, 0.2 + (i % 2) * 0.05], [1, 0.8, 1], 4);
       if (i % 2 === 0 || rng() < 0.5) B.sph(0.075, cols[Math.floor(rng() * cols.length)], [fx + 0.03, by + 0.3, 0.27], undefined, 4);
     }
+    });
+    B.S.als('optik', () => { B.box(w + 0.22, 0.02, 0.24, P.dirt, [x, by + 0.145, 0.2]); for (let i = 0; i < 4; i++) B.at([x + (i - 1.5) * w * 0.25, by + 0.15, 0.2], [0, 0, 0], () => { for (let k = 0; k < 4; k++) B.put(new B.THREE.ConeGeometry(0.009, 0.2 + B.S.z() * 0.22, 3).translate(0, 0.12, 0), 0x59503a, [(B.S.z() - 0.5) * 0.1, 0, 0], [(B.S.z() - 0.5) * 1.3, 0, (B.S.z() - 0.5) * 1.3]); }); });
   }
 }
 
@@ -221,11 +227,11 @@ function stonePlinth(B, rng, { W, D, h, y = -1 }) {
   B.box(W + 0.08, 0.1, D + 0.08, P.stoneDark, [0, h - 0.02, 0]);
   for (const [len, face] of [[W, 'z'], [D, 'x']]) {
     for (const s of [-1, 1]) {
-      courses(B.THREE,len,h+.08,.54,.24,0x948679,(x,dy,w,bh,c)=>{
+      B.S.als('fein', () => courses(B.THREE,len,h+.08,.54,.24,0x948679,(x,dy,w,bh,c)=>{
         const shift=(rng()-.5)*.02;
         const at=face==='z' ? [x,dy-.08,s*(D/2+.014)] : [s*(W/2+.014),dy-.08,x];
         B.put(bevel(B.THREE,w,bh,.08,.019),c,at,[0,face==='z'?0:Math.PI/2,shift]);
-      });
+      }));
     }
   }
 }
@@ -295,12 +301,13 @@ export function buildCottage(ctx) {
   const roofCols = [P.roofRed, P.roofBlue, P.roofGreen, P.thatch];
   const roofColor = roofCols[Math.floor(rng() * roofCols.length)];
   const isThatch = roofColor === P.thatch;
-  const shutterCols = [P.roofGreen, P.clothBlue, P.cloth, P.roofBlue];
+  const shutterCols = LADEN;
   const shutter = shutterCols[Math.floor(rng() * shutterCols.length)];
   const side = rng() < 0.5 ? 1 : -1; // Spiegelung
   const annex = rng() < 0.6;
 
   const W = 6, D = 5, S = 0.75, H = 4.0;
+  B.S.innen = [W / 2 - 0.2, D / 2 - 0.2, S, H]; B.S.tausch.set(P.plaster, PUTZ[Math.floor(B.S.z() * PUTZ.length)]);
   stonePlinth(B, rng, { W: W + 0.3, D: D + 0.3, h: S });
 
 
@@ -387,9 +394,26 @@ export function buildCottage(ctx) {
   for (const y of [0.3, 0.62]) B.box(2.85, 0.07, 0.05, P.wood, [-side * (0.1 + 1.35), y, fz]);
   for (let i = 0; i < 6; i++) {
     const x = -side * (0.5 + i * 0.4 + rng() * 0.1), z = D / 2 + 1.05 + rng() * 0.2;
+    B.S.als('nur', () => {
     B.sph(0.22, P.leaf, [x, 0.15, z], [1, 0.8, 1], 4);
     B.sph(0.08, [P.cloth, P.gold, PINK][i % 3], [x, 0.36, z + 0.05], undefined, 4);
+    });
   }
+  B.S.als('optik', () => {
+    const R = requisiten(ctx, B.S), z = B.S.z, k = z();
+    for (let i = 0; i < 7; i++) R.duerr(-side * (0.4 + i * 0.4), 0, D / 2 + 1.15, 6, 0.45, 0.2);
+    // innen: Dielen, Deckenbalken, zurückgelassener Hausrat (nur an den Wänden, Mitte bleibt frei)
+    B.box(W - 0.46, 0.012, D - 0.46, P.wood, [0, S + 0.006, 0]);
+    for (let i = 0; i < 5; i++) B.box(0.14, 0.16, D - 0.46, P.woodDark, [-2.3 + i * 1.15, H - 0.2, 0]);
+    R.regal(-side * 2.55, S, -1.2, side * Math.PI / 2, 1.3); R.matratze(side * 2.2, S, -1.2, 0.06); R.tisch(-side * 1.2, S, -1.85, 0.08, k < 0.5); R.stuhl(-side * 0.3, S, -1.8, 2.2, k < 0.7); R.unrat(0, S + 0.012, 0, W - 1, D - 1, 18);
+    if (k > 0.45) R.kiste(-side * 2.3, 1.5, 0.3, S);
+    // außen: Notdach-Bleche, Schutt, Sandsäcke
+    const dach = (u, v) => { const zz = Math.abs(v); R.blech(u, H + rise - zz * Math.tan(isThatch ? 0.9 : pitch) + (isThatch ? 0.78 : 0.56), v, [v > 0 ? -Math.PI / 2 + (isThatch ? 0.9 : pitch) : Math.PI / 2 - (isThatch ? 0.9 : pitch) + Math.PI, 0, (z() - 0.5) * 0.12], 1.0, 1.7, z() < 0.5 ? ROST : 0x7c8285); };
+    if (k < 0.6) { dach(-side * 1.6, 1.5); if (k < 0.3) dach(-side * 0.7, 1.7); }
+    R.schutt(-side * (W / 2 + 0.75), -D / 2 + 0.4, 0.8);
+    if (k > 0.35) R.sandsaecke(-side * 2.35, D / 2 + 0.42, 0, 1.2, 4);
+    k < 0.5 ? R.fass(-side * (W / 2 + 0.5), 1.2) : (R.palette(-side * (W / 2 + 0.7), 1.0, 1.5, 3), R.kanister(-side * (W / 2 + 0.45), 0.2, 1.4));
+  });
 
   B.finish(g);
   g.userData = { name: 'Wohnhaus', footprint: annex ? 6.5 : 5.5 };
@@ -405,16 +429,17 @@ export function buildInn(ctx) {
   const B = builder(ctx);
   const W = 10, D = 8, G = 3.4, J = 0.35, H = 6.5;
   const roofColor = rng() < 0.5 ? P.roofRed : P.roofBlue;
-  const shutter = P.roofGreen;
+  const shutter = LADEN[0];
 
   // Erdgeschoss aus Stein
   B.box(W + 0.3, 1.3, D + 0.3, P.stoneDark, [0, -0.35, 0]);
+  B.S.innen = [W / 2 - 0.2, D / 2 - 0.2, 0.3, G]; B.S.tausch.set(P.plaster, PUTZ[Math.floor(B.S.z() * PUTZ.length)]);
   shell(B.box,W,D,.3,G,0,1.5,2.2,P.stone);
-  for (const side of [-1,1]) courses(THREE,W-.9,2.88,.62,.32,0xc0b29e,(x,y,w,h,c)=>{
+  for (const side of [-1,1]) B.S.als('fein', () => courses(THREE,W-.9,2.88,.62,.32,0xc0b29e,(x,y,w,h,c)=>{
     if (side===1 && Math.abs(x)<.87+w/2) return;
     if (y<2 && y>.55 && (side>0 ? Math.abs(Math.abs(x)-3.1)<1.45 : [-3,0,3].some(a=>Math.abs(a-x)<.8))) return;
     B.put(bevel(THREE,w,h,.073),c,[x,.3+y,side*(D/2+.009)]);
-  });
+  }));
   // Ecksteine (Quader)
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (let i = 0; i < 6; i++) {
     const big = i % 2 === 0;
@@ -507,10 +532,10 @@ export function buildInn(ctx) {
     // Blumenkästen am Geländer
     for (const x of [-1.4, 1.4]) {
       B.box(1.1, 0.22, 0.26, P.woodDark, [x, by + 0.95, bd + 0.12]);
-      for (let i = 0; i < 5; i++) {
+      for (let i = 0; i < 5; i++) B.S.als('nur', () => {
         B.sph(0.12, P.leaf, [x - 0.44 + i * 0.22, by + 1.1, bd + 0.15], [1, 0.8, 1], 4);
         B.sph(0.065, [P.cloth, PINK, P.gold][i % 3], [x - 0.44 + i * 0.22, by + 1.2, bd + 0.22], undefined, 4);
-      }
+      });
     }
   });
   B.at([0, 0, -D / 2 - J], [0, Math.PI, 0], () => {
@@ -547,6 +572,17 @@ export function buildInn(ctx) {
     B.box(0.5, 0.25, 0.5, P.rockDark, [cx, top + 0.18, cz]);
   }
 
+  B.S.als('optik', () => {
+    const R = requisiten(ctx, B.S), f = 0.3;
+    B.box(W - 0.46, 0.012, D - 0.46, P.wood, [0, f + 0.006, 0]);
+    for (let i = 0; i < 8; i++) B.box(0.18, 0.2, D - 0.46, P.woodDark, [-4.2 + i * 1.2, G - 0.22, 0]);
+    B.box(3.4, 1.05, 0.5, P.wood, [-2.6, f + 0.53, -2.9]); B.box(3.6, 0.06, 0.66, P.woodLight, [-2.6, f + 1.08, -2.9]); R.regal(-3.4, f, -3.58, 0, 1.6); R.regal(-1.7, f, -3.58, 0, 1.4);
+    R.tisch(3.4, f, 2.2, 0.2); R.stuhl(4.2, f, 2.3, 4.4); R.stuhl(2.5, f, 2.6, 1.2, true); R.tisch(3.5, f, -2.6, 1.2, true); R.stuhl(2.4, f, -3.0, 0.7, true); R.matratze(-4.2, f, 1.6, 0.1); R.kiste(-4.3, 3.2, 1.5, f); R.unrat(0, f + 0.012, 0, 8.5, 6.5, 34); R.schutt(4.1, -0.4, 0.6);
+    for (const s of [-1, 1]) R.sandsaecke(s * 3.1, D / 2 + 0.36, 0, 3, 3);
+    R.sperre(-W / 2 - 0.9, 2.4, Math.PI / 2 + 0.08); R.sperre(-W / 2 - 0.85, -0.2, Math.PI / 2); R.fass(W / 2 + 0.55, -2.4); R.fass(W / 2 + 0.6, -3.05, 0x5d6b66); R.palette(W / 2 + 0.9, 2.6, 1.5, 4); R.schutt(-4.2, -D / 2 - 0.8, 1.1); R.reifen(W / 2 + 0.6, -1.3, 3);
+    R.kabel([-W / 2, H - 0.3, D / 2 + J + 0.06], [W / 2, H - 0.5, D / 2 + J + 0.06], 0.18);
+  });
+
   B.finish(g);
   g.userData = { name: 'Gasthaus „Zum Goldenen Krug“', footprint: 8 };
   return g;
@@ -561,6 +597,7 @@ export function buildMarketStall(ctx) {
   const B = builder(ctx);
   const cloth = rng() < 0.5 ? P.cloth : P.clothBlue;
   const W = 3.2, D = 2.0, hf = 2.3, hb = 3.0;
+  B.S.tausch.set(P.plaster, LEINEN); B.S.tausch.set(cloth, cloth === P.cloth ? TARN : 0x8c7f62); // verblichene Planen statt Marktstreifen
 
   // Pfosten
   for (const sx of [-1, 1]) {
@@ -602,6 +639,7 @@ export function buildMarketStall(ctx) {
   // Seitenbahnen
   for (const sx of [-1, 1]) B.box(0.04, 0.3, D + 0.5, cloth, [sx * (W / 2 + 0.26), (hb + hf) / 2 - 0.05, 0.1], [slope, 0, 0]);
 
+  B.S.als('nur', () => { // alte Auslage nur noch als Kollision
   // Waren: Apfelkiste und Kürbisse auf der Theke
   crate(B, [-0.85, 0.98, D / 2 - 0.35], 0.8, 0.25, 0.55, 0.05);
   for (let i = 0; i < 12; i++) B.sph(0.1, i % 4 === 0 ? P.leaf : APPLE, [-1.15 + (i % 4) * 0.2, 1.25 + Math.floor(i / 4) * 0.04, D / 2 - 0.5 + Math.floor(i / 4) * 0.15], undefined, 5);
@@ -633,6 +671,14 @@ export function buildMarketStall(ctx) {
   B.cyl(0.2, 0.2, 0.05, P.woodDark, [2.25, 0.79, -0.5], undefined, 8);
   B.sph(0.35, P.sand, [-2.0, 0.3, 0.15], [0.9, 1.1, 0.8], 6);
   B.cyl(0.07, 0.12, 0.1, P.sand, [-2.0, 0.7, 0.15], undefined, 6);
+  });
+  B.S.als('optik', () => {
+    const R = requisiten(ctx, B.S), t = 0.98;
+    crate(B, [-0.85, t, D / 2 - 0.35], 0.8, 0.25, 0.55, 0.05); R.kiste(0.3, D / 2 - 0.37, -0.08, t); R.kanister(1.1, D / 2 - 0.35, 0.3, t); R.kiste(-0.7, -D / 2 + 0.3, 0.05, 1.03);
+    for (let i = 0; i < 6; i++) B.cyl(0.05, 0.05, 0.2, 0x4a4a3c, [-1.2 + i * 0.36, 1.68, -D / 2 + 0.25], [0, 0, i === 3 ? 1.57 : 0], 9);
+    crate(B, [-2.1, 0, 0.9], 0.6, 0.45, 0.45, 0.3); crate(B, [-2.05, 0.45, 0.85], 0.5, 0.35, 0.4, 0.1); R.fass(-2.2, -0.4); R.fass(2.25, -0.5, 0x5d6b66); R.sandsaecke(-2.0, 0.17, 0.2, 0.9, 3);
+    R.reifen(1.95, 1.25, 2); R.kanister(2.4, 0.78, 0.8); R.kanister(1.85, 0.62, 0.2); R.sandsaecke(0, D / 2 + 0.3, 0, 2.6, 2);
+  });
   // Preistafel
   B.box(0.5, 0.35, 0.04, P.rockDark, [0.9, 0.62, D / 2 + 0.06], [0, 0, 0.06]);
   B.box(0.42, 0.27, 0.05, 0x3a3a38, [0.9, 0.62, D / 2 + 0.06], [0, 0, 0.06]);
@@ -682,6 +728,7 @@ export function buildWell(ctx) {
   // Welle mit Seil
   B.cyl(0.08, 0.08, 2 * Ro + 0.6, P.woodLight, [0.1, 1.85, 0], [0, 0, Math.PI / 2], 8);
   B.cyl(0.14, 0.14, 0.6, P.sand, [0, 1.85, 0], [0, 0, Math.PI / 2], 8);
+  B.S.als('optik', () => { for (let i = 0; i < 15; i++) B.put(new THREE.TorusGeometry(0.141, 0.021, 5, 14), P.sand, [-0.29 + i * 0.041, 1.85, 0], [0, Math.PI / 2, 0]); });
   // Kurbel
   B.box(0.06, 0.5, 0.08, P.metal, [Ro + 0.42, 1.65, 0]);
   B.cyl(0.035, 0.035, 0.3, P.metal, [Ro + 0.55, 1.42, 0], [0, 0, Math.PI / 2], 6);
@@ -708,8 +755,11 @@ export function buildWell(ctx) {
   });
   // Blumentopf am Rand
   B.cyl(0.16, 0.12, 0.25, P.roofRed, [-0.75, h + 0.28, 0.6], undefined, 7);
+  B.S.als('nur', () => {
   B.sph(0.18, P.leaf, [-0.75, h + 0.48, 0.6], [1, 0.8, 1], 4);
   B.sph(0.07, PINK, [-0.7, h + 0.58, 0.66], undefined, 4);
+  });
+  B.S.als('optik', () => { const R = requisiten(ctx, B.S); R.duerr(-0.75, h + 0.36, 0.6, 7, 0.3, 0.08); R.kanister(-1.45, 0.9, 0.5, 0.05); R.kanister(-1.62, 0.5, 0.9, 0.05); });
 
   B.finish(g);
   g.userData = { name: 'Dorfbrunnen', footprint: 2.2 };

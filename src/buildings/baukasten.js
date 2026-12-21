@@ -4,18 +4,21 @@
 //                 'nur'   nur Kollision, unsichtbar  'optik' nur sichtbar, keine Kollision (fehlt im Server)
 // Wer Kollision ändert, ändert Server und Bots mit: neue Zierde immer als 'optik'.
 import { natuerlich, palette as P } from '../world/materials.js';
+import { ShaderMaterial, DoubleSide, AdditiveBlending, PlaneGeometry, Mesh, Group } from 'three';
 
 export const GLAS = 0x1d262a, PUTZ = [0xc9bfaa, 0xb5aa93, 0xa9a69b, 0xbfae88, 0x9fa394, 0xb9a08a], ZIEGELROT = 0x7a4a3a, BETON = 0x8f8c84, ROST = 0x6b4a36, SACK = 0x8c7f62, ETERNIT = 0x6d6a63, BLECH = 0x7c8285, TARN = 0x565b45, DUNKEL = 0x2b2724, GUMMI = 0x262524, LEINEN = 0x8b8370, LACK = 0x5d6b66;
+/** Lackierte Bretter (Läden, Türen), gestrichener Putz (Bänder am Leuchtturm). */
+export const LADEN = [0x5c6156, 0x4f595c, 0x64493c, 0x555049], BAND = [0x7c5548, 0x5f686b];
 // Oberfläche je Farbe
 const ART = new Map([
-  ...[P.wood, P.woodDark, P.woodLight, 0x2e2118, 0x5a3a2a].map(c => [c, 'holz']), ...[P.stone, P.stoneDark, P.ancientStone, P.rock, P.rockDark, 0x948679, 0xc0b29e, 0xa69682, 0xa29986, 0x918a7f].map(c => [c, 'stein']),
-  ...PUTZ.map(c => [c, 'putz']), ...[P.roofRed, P.roofBlue, P.roofGreen, 0x93402f, 0x506048, 0x495969, ETERNIT, ZIEGELROT].map(c => [c, 'dach']), ...[P.thatch, 0xa68958].map(c => [c, 'stroh']),
+  ...[P.wood, P.woodDark, P.woodLight, 0x2e2118, 0x5a3a2a, ...LADEN].map(c => [c, 'holz']), ...[P.stone, P.stoneDark, P.ancientStone, P.rock, P.rockDark, 0x948679, 0xc0b29e, 0xa69682, 0xa29986, 0x918a7f].map(c => [c, 'stein']),
+  ...[P.plaster, ...PUTZ, ...BAND].map(c => [c, 'putz']), ...[P.roofRed, P.roofBlue, P.roofGreen, 0x93402f, 0x506048, 0x495969, ETERNIT, ZIEGELROT].map(c => [c, 'dach']), ...[P.thatch, 0xa68958].map(c => [c, 'stroh']),
   ...[P.cloth, P.clothBlue, P.sand, SACK, TARN, LEINEN].map(c => [c, 'stoff']), ...[P.dirt, 0x8f7246].map(c => [c, 'erde']), ...[P.metal, P.gold, BLECH, ROST, LACK].map(c => [c, 'metall']), [BETON, 'beton'],
   ...[P.leaf, P.leafDark, 0x465b34, 0x748449, 0x697037, 0xa9cf74].map(c => [c, 'moos']), [P.water, 'nass'], ...[GLAS, 0x46627a, 0x34465a, 0x2c3a44].map(c => [c, 'glas']),
 ]);
 // Bunte Töne der alten Modelle → gedeckte, ausgeblichene
 const BLASS = new Map([[P.roofRed, 0x6d4a3d], [0x93402f, 0x6d4a3d], [P.roofBlue, 0x4c4e50], [0x495969, 0x4c4e50], [P.roofGreen, 0x66635a], [0x506048, 0x66635a], [P.thatch, 0x7c7058], [0xa68958, 0x7c7058], [P.cloth, 0x66503f], [P.clothBlue, 0x50574c],
-  [P.gold, 0x7d6f4e], [0xe0892f, 0x7f6038], [0xd9822b, 0x7f6038], [0xc8423a, 0x5f4030], [0xe58fb0, 0x7a705a], [0xa9cf74, 0x6f7448], [0xe0782a, 0x7a5636], [P.leaf, 0x59593a], [P.leafDark, 0x47482f], [0x748449, 0x626040], [0x46627a, GLAS], [0x34465a, GLAS], [0x2c3a44, GLAS], [P.wood, 0x6b5644], [P.woodDark, 0x4b3f35], [P.woodLight, 0x857460]]);
+  [P.gold, 0x7d6f4e], [0xe0892f, 0x7f6038], [0xd9822b, 0x7f6038], [0xc8423a, 0x5f4030], [0xe58fb0, 0x7a705a], [0xa9cf74, 0x6f7448], [0xe0782a, 0x7a5636], [P.leaf, 0x59593a], [P.leafDark, 0x47482f], [0x748449, 0x626040], [0x46627a, GLAS], [0x34465a, GLAS], [0x2c3a44, GLAS], [P.wood, 0x625042], [P.woodDark, 0x453a31], [P.woodLight, 0x75675a], [P.stone, 0x8f897d], [P.ancientStone, 0x87816f], [0xc0b29e, 0x99917f], [0xa69682, 0x8a8071], [0x948679, 0x857b70]]);
 const hell = (h) => ((h >> 16) & 255) + ((h >> 8) & 255) + (h & 255);
 /** Abgeleiteter Farbton (Abdunklung, Ziegelreihe) behält die Oberfläche und Dämpfung seiner Grundfarbe. */
 export function verwandt(hex, basis) {
@@ -26,7 +29,7 @@ export function verwandt(hex, basis) {
 const STOFFE = {
   holz: { surf: 'holz', kachel: [1.9, 0.62], staerke: 0.8, roughness: 0.88, wetter: 'holz' }, stein: { surf: 'stein', kachel: 0.8, staerke: 1.0, farbe: 0.85, roughness: 0.92, wetter: 'stein' },
   putz: { surf: 'putz', kachel: 0.42, staerke: 0.7, farbe: 0.55, roughness: 0.92, wetter: 'putz' }, dach: { surf: 'ziegel', kachel: 0.9, staerke: 0.9, farbe: 0.8, roughness: 0.86, wetter: 'dach' },
-  stroh: { surf: 'holz', kachel: [5.5, 1.1], staerke: 1.5, roughness: 0.96, wetter: 'stein' }, stoff: { surf: 'stoff', kachel: 2.2, staerke: 0.8, roughness: 0.95, wetter: 'stoff' },
+  stroh: { surf: 'holz', kachel: [5.5, 1.1], staerke: 1.1, farbe: 0.5, roughness: 0.96, wetter: 'stroh' }, stoff: { surf: 'stoff', kachel: 2.2, staerke: 0.8, roughness: 0.95, wetter: 'stoff' },
   erde: { surf: 'erde', kachel: 0.5, staerke: 0.8, roughness: 0.96 }, metall: { surf: 'metall', kachel: 1.6, staerke: 0.5, roughness: 0.46, metalness: 0.85, kanten: 0.3, wetter: 'rost' },
   beton: { surf: 'beton', kachel: 0.5, staerke: 0.9, roughness: 0.9, wetter: 'beton' }, moos: { surf: 'gras', kachel: 0.9, staerke: 1, roughness: 0.95 },
   nass: { surf: 'polymer', kachel: 0.5, staerke: 0.05, farbe: 0.2, roughness: 0.06, spiegel: true }, glas: { surf: 'polymer', kachel: 0.8, staerke: 0.04, farbe: 0, roughness: 0.07, spiegel: true, wetter: 'glas' },
@@ -154,8 +157,36 @@ export function requisiten(ctx, S) {
     blech(x, y, zz, rot, w = 0.9, h = 1.9, farbe = BLECH) { const g = new T.PlaneGeometry(w, h, 36, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(p.getX(i) / 0.076 * 6.283) * 0.016); g.computeVertexNormals(); const b = g.clone().toNonIndexed(), a = b.attributes.position.array, n = b.attributes.normal.array; for (let i = 0; i < a.length; i += 9) for (let k = 0; k < 3; k++) { const t = a[i + k]; a[i + k] = a[i + 6 + k]; a[i + 6 + k] = t; const u = n[i + k]; n[i + k] = -n[i + 6 + k]; n[i + 6 + k] = -u; n[i + 3 + k] *= -1; } S.setz(farbe, g, [x, y, zz], rot); S.setz(farbe, b, [x, y, zz], rot); },
     reifen(x, zz, n = 1) { for (let i = 0; i < n; i++) S.setz(GUMMI, new T.TorusGeometry(0.27, 0.1, 7, 18), [x + (z() - 0.5) * 0.06, 0.1 + i * 0.19, zz + (z() - 0.5) * 0.06], [Math.PI / 2, 0, 0]); },
     kiste(x, zz, ry, y = 0, farbe = TARN) { S.setz(farbe === TARN ? LACK : farbe, box(T, 0.82, 0.3, 0.38), [x, y + 0.17, zz], [0, ry, 0]); S.setz(LACK, box(T, 0.84, 0.05, 0.4), [x, y + 0.33, zz], [0, ry, 0]); for (const u of [-0.25, 0.25]) S.setz(P.woodDark, box(T, 0.06, 0.03, 0.42), [x + Math.cos(ry) * u, y + 0.015, zz - Math.sin(ry) * u], [0, ry, 0]); },
+    /** Zeltbahn/Tarnnetz als durchhängende Fläche zwischen vier Punkten */
+    plane(a, b, c, d, tief = 0.25, farbe = TARN) {
+      const n = 7, p = [], idx = []; for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const u = i / n, w = j / n; for (let k = 0; k < 3; k++) p.push((a[k] * (1 - u) + b[k] * u) * (1 - w) + (d[k] * (1 - u) + c[k] * u) * w - (k === 1 ? tief * 16 * u * (1 - u) * w * (1 - w) + 0.03 * Math.sin(i * 2.3 + j * 1.7) : 0)); if (i < n && j < n) { const q = j * (n + 1) + i; idx.push(q, q + n + 1, q + 1, q + 1, q + n + 1, q + n + 2); } }
+      for (const r of [0, 1]) { const g = new T.BufferGeometry(), ix = r ? idx.slice().reverse() : idx; g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals(); S.add(farbe, g); }
+    },
+    /** Trockene Halme/Stauden */
+    duerr(x, y, zz, n = 5, h = 0.35, r = 0.12) { for (let i = 0; i < n; i++) { const a = z() * 6.28, d = z() * r, l = h * (0.6 + z() * 0.7); S.setz(i % 2 ? 0x59503a : 0x6d6246, new T.ConeGeometry(0.007 + h * 0.012, l, 3), [x + Math.cos(a) * d, y + l / 2, zz + Math.sin(a) * d], [(z() - 0.5) * 0.7, a, (z() - 0.5) * 0.7]); } },
+    kanister(x, zz, ry = 0, y = 0) { const c = Math.cos(ry), s = Math.sin(ry); S.setz(LACK, box(T, 0.34, 0.42, 0.15), [x, y + 0.21, zz], [0, ry, 0]); for (const v of [-0.04, 0, 0.04]) S.setz(LACK, box(T, 0.2, 0.025, 0.02), [x + v * s, y + 0.46, zz + v * c], [0, ry, 0]); S.setz(LACK, new T.CylinderGeometry(0.03, 0.03, 0.07, 8), [x + 0.13 * c, y + 0.45, zz - 0.13 * s], [0, ry, -0.5]); },
+    /** Tisch, stehend oder umgeworfen */
+    tisch(x, y, zz, ry, um = false, w = 1.3, d = 0.7) { const g = (f, W, H, D, u, v, t) => { const X = u, Y = um ? t + d / 2 : v, Z = um ? 0.74 - v : t; const c = Math.cos(ry), s = Math.sin(ry); S.setz(f, um ? box(T, W, D, H) : box(T, W, H, D), [x + X * c + Z * s, y + Y, zz - X * s + Z * c], [0, ry, 0]); }; g(P.wood, w, 0.04, d, 0, 0.74, 0); for (const a of [-1, 1]) { for (const b of [-1, 1]) g(P.woodDark, 0.06, 0.72, 0.06, a * (w / 2 - 0.07), 0.36, b * (d / 2 - 0.07)); g(P.woodDark, 0.03, 0.09, d - 0.2, a * (w / 2 - 0.07), 0.67, 0); } },
+    stuhl(x, y, zz, ry, um = false) { const M4 = new T.Matrix4().compose(new T.Vector3(x, y + (um ? 0.2 : 0), zz), new T.Quaternion().setFromEuler(new T.Euler(um ? -Math.PI / 2 : 0, ry, 0, 'YXZ')), new T.Vector3(1, 1, 1)), t = (w, h, d, a, b, c) => S.add(P.woodDark, box(T, w, h, d).translate(a, b, c).applyMatrix4(M4)); t(0.4, 0.035, 0.4, 0, 0.45, 0); for (const a of [-0.17, 0.17]) { t(0.04, 0.45, 0.04, a, 0.22, 0.17); t(0.04, 0.95, 0.04, a, 0.47, -0.18); } t(0.36, 0.1, 0.02, 0, 0.86, -0.18); t(0.36, 0.08, 0.02, 0, 0.68, -0.18); },
+    regal(x, y, zz, ry, w = 1.2) { const c = Math.cos(ry), s = Math.sin(ry), t = (f, W, H, D, u, v, k = 0, r = 0) => S.setz(f, box(T, W, H, D), [x + u * c + k * s, y + v, zz - u * s + k * c], [0, ry, r]); for (const u of [-w / 2, w / 2]) t(P.wood, 0.03, 1.8, 0.3, u, 0.9); for (const v of [0.12, 0.62, 1.12, 1.6]) t(P.wood, w, 0.025, 0.3, 0, v, 0, v > 1 && v < 1.2 ? 0.05 : 0); for (let i = 0; i < 7; i++) { const u = (z() - 0.5) * (w - 0.2), v = [0.14, 0.64, 1.62][i % 3]; i % 2 ? t(LACK, 0.14, 0.16, 0.14, u, v + 0.09) : S.setz(0x4a4a3c, new T.CylinderGeometry(0.045, 0.045, 0.2, 9), [x + u * c, y + v + 0.1, zz - u * s]); } },
+    matratze(x, y, zz, ry) { const c = Math.cos(ry), s = Math.sin(ry); S.setz(LEINEN, box(T, 0.9, 0.16, 1.9), [x, y + 0.09, zz], [0, ry, 0]); S.setz(TARN, box(T, 0.94, 0.05, 1.1), [x + 0.3 * s, y + 0.19, zz + 0.3 * c], [0.02, ry, 0]); S.setz(LEINEN, box(T, 0.5, 0.1, 0.3), [x - 0.75 * s, y + 0.21, zz - 0.75 * c], [0.1, ry + 0.2, 0]); },
+    /** Lose Bretter, Papier und Putzbrocken auf dem Boden */
+    unrat(x, y, zz, w, d, n = 14) { for (let i = 0; i < n; i++) { const a = x + (z() - 0.5) * w, b = zz + (z() - 0.5) * d, k = i % 4; k === 0 ? S.setz(P.wood, box(T, 0.1, 0.02, 0.5 + z() * 0.7), [a, y + 0.014, b], [0, z() * 6, 0]) : k === 1 ? S.setz(LEINEN, box(T, 0.2, 0.003, 0.28), [a, y + 0.006, b], [0, z() * 6, 0]) : S.setz(k === 2 ? PUTZ[2] : ZIEGELROT, new T.DodecahedronGeometry(0.03 + z() * 0.05, 0), [a, y + 0.02, b], [z() * 3, z() * 6, 0], [1.4, 0.6, 1]); } },
     /** Kabel mit Durchhang */
     kabel(a, b, tief = 0.4, r = 0.012) { const A = new T.Vector3(...a), B = new T.Vector3(...b), M = A.clone().add(B).multiplyScalar(0.5); M.y -= tief * 2; S.add(GUMMI, new T.TubeGeometry(new T.QuadraticBezierCurve3(A, M, B), 10, r, 4)); },
   };
   return R;
+}
+
+// ---------- Feuer: gekreuzte Flächen mit wabernder Flamme statt Kegeln ----------
+export const feuerZeit = { value: 0 };
+let _feuer;
+/** Flamme mit Breite r und Höhe h, Fuß bei y = fuss. Leuchtet, hat keine Kollision. */
+export function flamme(r, h, fuss = 0) {
+  _feuer ??= new ShaderMaterial({ transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending, uniforms: { uT: feuerZeit },
+    vertexShader: 'varying vec2 vU; varying float vS; void main(){ vU=uv; vec4 w=modelMatrix*vec4(position,1.0); vS=fract(sin(dot(floor(w.xz*2.0),vec2(12.9,78.2)))*437.5); gl_Position=projectionMatrix*viewMatrix*w; }',
+    fragmentShader: `uniform float uT; varying vec2 vU; varying float vS; float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5); } float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
+      void main(){ float t=uT*2.6+vS*9.0, y=vU.y; float w=n(vec2(vU.x*3.0+vS*7.0,y*2.6-t))*.65+n(vec2(vU.x*8.0,y*6.0-t*1.9))*.35; float x=abs(vU.x-.5+(w-.5)*.55*y)*2.0; float k=(1.0-y)*1.25-x*x*(1.0+y*2.2)-(1.0-w)*.55*(.35+y); k=smoothstep(.0,.55,k)*smoothstep(.0,.08,y);
+        vec3 c=mix(vec3(1.6,.22,.03),vec3(4.2,1.9,.55),smoothstep(.25,1.0,k)); gl_FragColor=vec4(c*k,k); }` });
+  const g = new Group(); for (const a of [0, 1.05, 2.1]) { const m = new Mesh(new PlaneGeometry(r * 2.6, h * 1.25).translate(0, h * 0.62 + fuss, 0), _feuer); m.rotation.y = a; m.userData.optik = true; m.geometry.computeBoundingBox(); g.add(m); } return g;
 }

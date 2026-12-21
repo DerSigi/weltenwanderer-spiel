@@ -275,6 +275,8 @@ const bounds = new THREE.Sphere(), lastRotation = new THREE.Quaternion();
 let lastFov = 0;
 const vegetation = [];
 const lastEye = new THREE.Vector3(Infinity,0,0);
+// Zierde und Ziegel-/Steinlagen der Gebäude nur in der Nähe zeichnen (dahinter liegen glatte Flächen gleicher Farbe).
+const nahTeile = collisionOnly ? [] : placed.map(g => { const l = []; g.traverse(o => { if (o.userData.fein || o.userData.optik && o.geometry.attributes.zusatz) l.push(o); }); return { x: g.position.x, z: g.position.z, l }; }).filter(b => b.l.length);
 const beforeRender = target.onBeforeRender;
 const onRender = target.onBeforeRender = function(renderer, current, camera, ...args) {
   beforeRender.call(this, renderer, current, camera, ...args);
@@ -282,7 +284,7 @@ const onRender = target.onBeforeRender = function(renderer, current, camera, ...
   const eye = camera.position;
   const moved = lastEye.distanceToSquared(eye) >= 16;
   if (!moved && lastRotation.angleTo(camera.quaternion)<.055 && Math.abs(lastFov-camera.fov)<2) return;
-  if (moved) lastEye.copy(eye);
+  if (moved) { lastEye.copy(eye); for (const b of nahTeile) { const d = Math.hypot(b.x - eye.x, b.z - eye.z); for (const o of b.l) o.visible = d < (o.userData.fein ? 125 : 95); } }
   lastRotation.copy(camera.quaternion);
   lastFov=camera.fov;
   viewFrustum.setFromProjectionMatrix(viewProj.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));

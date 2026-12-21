@@ -324,6 +324,7 @@ export function buildTempleRuin(ctx) {
     B(M.stone, 1.1, 0.55, 0.75, x, 0.25, z, rng() * 3, 0, (rng() - 0.5) * 0.3);
   }
 
+  K.S.als('optik', () => { const R = requisiten(ctx, K.S); for (const s of [-1, 1]) R.sandsaecke(s * 5.4, 8.6, 0, 2.6, 3); R.kiste(-5.4, 9.3, 0.2); R.fass(6.6, 9.2); R.schutt(-10.4, 8.6, 1.0, [0x948d7d, 0x77705f]); R.sperre(10.9, 8.9, 0.4); });
   K.build(g);
   g.userData = { name: 'Tempelruine der Stufenerbauer', footprint: 14 };
   return g;

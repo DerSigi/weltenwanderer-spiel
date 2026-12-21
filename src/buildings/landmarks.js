@@ -2,7 +2,7 @@
 // und kleine Deckungen (Bruchsteinmauer, Holzstapel, Frachtstapel). Eigenes Design.
 // Geometrien gleicher Farbe werden zusammengefasst (wenige Meshes je Modell).
 import { bevel } from '../modelDetails.js';
-import { sammler, requisiten, PUTZ, ROST, BLECH, BETON, SACK, TARN } from './baukasten.js';
+import { sammler, requisiten, BAND, ROST, BLECH, TARN } from './baukasten.js';
 import { courses, shell } from './craft.js';
 
 // Sammelt Geometrien je Farbe/Material und fügt sie am Ende zusammen.
@@ -62,7 +62,7 @@ function barrel(K, P, x, z, y = 0, r = 0.42, h = 1.05) {
 export function buildLighthouse(ctx) {
   const { THREE, palette: P, rng } = ctx;
   const g = new THREE.Group(), K = kit(ctx);
-  const band = rng() < 0.5 ? P.roofRed : P.roofBlue;
+  const dach = rng() < 0.5 ? P.roofRed : P.roofBlue, band = BAND[dach === P.roofRed ? 0 : 1];
   // Sockel (ragt in den Boden)
   K.cyl(P.stoneDark, 3.5, 3.8, 2.2, 10, [0, 0.1, 0]);
   K.cyl(P.stone, 3.25, 3.4, 0.3, 10, [0, 1.35, 0]);
@@ -95,8 +95,9 @@ export function buildLighthouse(ctx) {
   K.cyl(LAMP, 1.35, 1.35, 1.9, 12, [0, H1 + 1.95, 0]);
   for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; K.box(P.metal, 0.1, 2.0, 0.1, [Math.sin(a) * 1.42, H1 + 1.95, Math.cos(a) * 1.42]); }
   K.cyl(P.metal, 1.6, 1.6, 0.15, 16, [0, H1 + 2.95, 0]);
-  K.cone(band, 1.75, 1.7, 16, [0, H1 + 3.85, 0]);
+  K.cone(dach, 1.75, 1.7, 16, [0, H1 + 3.85, 0]);
   K.geo(P.gold, new THREE.SphereGeometry(0.2, 10, 8), [0, H1 + 4.8, 0]);
+  K.S.als('optik', () => { const R = requisiten(ctx, K.S); R.sandsaecke(-2.6, 3.6, -0.5, 2, 3); R.sperre(3.9, 2.2, 1.1); R.schutt(-3.9, -1.6, 1.1); R.fass(3.6, -2.2); R.fass(4.1, -1.7, ROST, true); R.kiste(-3.4, 2.2, 0.9); R.palette(1.6, -4.3, 0.2, 4); R.kabel([0.4, H1 + 0.1, 2.3], [2.6, 1.5, 2.7], -0.15); for (let i = 0; i < 9; i++) K.plain(ROST, 0.5, 0.03, 0.03, [-1.2 - 0.02 * i, 2.2 + i * 1.35, 2.72 - i * 0.085], [0, -0.42, 0]); });
   K.finish(g, { [LAMP]: 0.9 });
   g.userData = { name: 'Leuchtturm', footprint: 5 };
   return g;
@@ -108,6 +109,7 @@ export function buildChapel(ctx) {
   const { THREE, palette: P, rng } = ctx;
   const g = new THREE.Group(), K = kit(ctx);
   const W = 5.4, D = 8, S = 0.45, H = 4.2, roof = rng() < 0.5 ? P.roofBlue : P.stoneDark;
+  K.S.innen = [W / 2 - 0.2, D / 2 - 0.2, S, H]; K.S.tausch.set(P.stoneDark, P.stoneDark);
   K.box(P.stoneDark, W + 0.5, S + 1, D + 0.5, [0, S / 2 - 0.5, 0]);
   shell((w, h, d, c, pos) => K.box(c, w, h, d, pos), W, D, S, H, 0, 1.5, 2.6, P.stone);
   // Ecksteine
@@ -147,6 +149,7 @@ export function buildChapel(ctx) {
   K.box(P.ancientStone, 1.6, 1.0, 0.8, [0, S + 0.5, -D / 2 + 0.9]);
   K.cyl(LAMP, 0.05, 0.05, 0.25, 6, [-0.5, S + 1.13, -D / 2 + 0.9]);
   K.cyl(LAMP, 0.05, 0.05, 0.25, 6, [0.5, S + 1.13, -D / 2 + 0.9]);
+  K.S.als('optik', () => { const R = requisiten(ctx, K.S); K.plain(P.wood, W - 0.46, 0.012, D - 0.46, [0, S + 0.006, 0]); for (let i = 0; i < 5; i++) K.plain(P.woodDark, W - 0.44, 0.2, 0.18, [0, H - 0.22, -3.2 + i * 1.6]); R.schutt(1.9, -3.1, 0.7); R.unrat(0, S + 0.012, 0, 4.4, 6.6, 26); R.matratze(-2.0, S, -2.9, 0.05); R.kiste(2.1, 2.9, 1.5, S); R.sandsaecke(-1.95, D / 2 + 0.38, 0, 1.4, 4); R.sandsaecke(1.95, D / 2 + 0.38, 0, 1.4, 3); R.schutt(W / 2 + 0.7, -2.6, 1.0); R.fass(-W / 2 - 0.55, -1.2); R.kabel([-W / 2, 3.9, D / 2 + 0.1], [W / 2, 3.7, D / 2 + 0.1], 0.2); for (const [s, u, z, f] of [[1, 1.5, 1.6, ROST], [-1, 1.7, -1.4, BLECH]]) R.blech(s * u, H + Math.tan(pitch) * (half - u) + 0.17, z, [-Math.PI / 2 + pitch, s * Math.PI / 2, 0], 1.1, 2.0, f); });
   K.finish(g, { [LAMP]: 0.8 });
   g.userData = { name: 'Feldkapelle', footprint: 5.5 };
   return g;
@@ -188,6 +191,7 @@ export function buildMineEntrance(ctx) {
   K.beam(P.woodLight, [2.4, 0, 1.2], [2.6, 1.4, 1.0], 0.05, true);
   K.box(P.metal, 0.5, 0.06, 0.18, [2.62, 1.4, 1.0], [0, 0, 0.2]);
   barrel(K, P, 3.0, 2.4);
+  K.S.als('optik', () => { const R = requisiten(ctx, K.S); R.palette(-2.9, 1.2, 0.3, 3); R.kiste(-2.9, 1.2, 0.2, 0.46); R.fass(3.9, 2.0); R.fass(3.6, 3.0, ROST, true); R.sandsaecke(2.6, 0.7, 0, 1.0, 3); R.schutt(3.4, 4.6, 0.9); R.kabel([-1.75, 3.2, 0.6], [1.75, 3.2, 0.6], 0.25); R.kabel([1.75, 3.2, 0.6], [4.2, 2.2, -1.2], 0.3); R.kanister(2.4, 1.6, 0.6); });
   K.finish(g, { [LAMP]: 0.9 });
   g.userData = { name: 'Stolleneingang', footprint: 8 };
   return g;
@@ -223,6 +227,7 @@ export function buildWaterTower(ctx) {
   for (let y = 0.4; y < top; y += 0.4) K.box(P.woodLight, 0.56, 0.05, 0.06, [0, y, 2.05]);
   K.cyl(P.metal, 0.09, 0.09, top, 8, [-1.0, top / 2, -1.0]);
   barrel(K, P, 1.9, -2.6); barrel(K, P, 2.7, -2.0, 0, 0.36, 0.9);
+  K.S.als('optik', () => { const R = requisiten(ctx, K.S); R.sperre(-2.7, 1.2, 1.5); R.sandsaecke(1.6, 2.7, 0, 1.8, 3); R.fass(-1.9, -2.7); R.reifen(2.8, 0.4, 3); R.palette(0, -2.9, 0.1, 3); R.kanister(-2.6, -0.5, 1.4); R.schutt(-2.9, 2.9, 0.7); R.kabel([-1.1, top, -1.1], [-2.5, 0.8, 1.2], 0.1); });
   K.finish(g);
   g.userData = { name: 'Wasserturm', footprint: 3 };
   return g;
@@ -255,6 +260,7 @@ export function buildShed(ctx) {
   K.box(P.metal, 0.5, 0.25, 0.3, [-1.6, 1.18, -D / 2 + 0.55]);
   barrel(K, P, 1.8, -1.2, 0.18); barrel(K, P, 2.4, -0.4, 0.18, 0.36, 0.9);
   for (let i = 0; i < 3; i++) K.geo(P.sand, new THREE.SphereGeometry(0.4, 8, 6), [0.6 + i * 0.5, 0.45, -D / 2 + 0.5], null, [1, 0.6, 0.75]);
+  K.S.als('optik', () => { const R = requisiten(ctx, K.S); R.kanister(-0.5, -D / 2 + 0.6, 0.2, 1.05); R.kiste(-2.2, 0.6, 1.5, 0.18); R.kiste(-2.2, 0.6, 1.45, 0.54); R.reifen(2.5, 0.9, 4); R.palette(-3.9, 0.3, 1.55, 5); R.fass(3.6, -0.8); R.unrat(0, 0.18, 0, 5, 3, 16); R.schutt(3.7, 0.9, 0.7); R.blech(-1.2, (HF + HB) / 2 + 0.29, 0.1, [-Math.PI / 2 - pitch, 0, 0.05], 1.0, 2.2, ROST); R.blech(1.9, (HF + HB) / 2 + 0.29, -0.2, [-Math.PI / 2 - pitch, 0, -0.03], 1.0, 2.2, BLECH); });
   K.finish(g);
   g.userData = { name: 'Schuppen', footprint: 4 };
   return g;
@@ -267,9 +273,10 @@ export function buildStoneWall(ctx) {
   const g = new THREE.Group(), K = kit(ctx);
   const L = 5 + rng() * 2, H = 1.25, T = 0.7;
   K.box(P.stoneDark, L + 0.2, 0.8, T + 0.15, [0, -0.3, 0]);
-  courses(THREE, L, H - 0.1, 0.55, 0.3, P.stone, (x, y, w, h, c) => K.box(c, w, h, T - rng() * 0.06, [x, y + 0.1, (rng() - 0.5) * 0.04]));
-  courses(THREE, L + 0.1, 0.16, 0.7, 0.16, P.stoneDark, (x, y, w, h, c) => K.box(c, w, h, T + 0.1, [x, H + y - 0.02, 0]));
+  K.S.als('fein', () => courses(THREE, L, H - 0.1, 0.55, 0.3, P.stone, (x, y, w, h, c) => K.box(c, w, h, T - rng() * 0.06, [x, y + 0.1, (rng() - 0.5) * 0.04])));
+  K.S.als('fein', () => courses(THREE, L + 0.1, 0.16, 0.7, 0.16, P.stoneDark, (x, y, w, h, c) => K.box(c, w, h, T + 0.1, [x, H + y - 0.02, 0])));
   for (let i = 0; i < 3; i++) K.rock(P.stoneDark, 0.22 + rng() * 0.15, [(rng() < 0.5 ? -1 : 1) * (L / 2 + 0.3 + rng() * 0.4), 0.05, (rng() - 0.5) * 1.2], [1, 0.6, 1]);
+  K.S.als('optik', () => { const R = requisiten(ctx, K.S); R.sandsaecke(-L / 2 + 0.9, 0.62, 0.04, 1.6, 3); R.unrat(0, 0.02, 0, L, 2.4, 10); R.kanister(L / 2 - 0.4, -0.6, 0.3); });
   K.finish(g);
   g.userData = { name: 'Bruchsteinmauer', footprint: 1.5 };
   return g;
@@ -305,10 +312,11 @@ export function buildCrateStack(ctx) {
   };
   crate(-0.7, 0, 0, 1.2, 0.05); crate(0.6, 0, 0.1, 1.15, -0.08); crate(-0.1, 1.2, 0.05, 1.1, 0.3);
   crate(0.2, 0, -1.2, 1.0, 0.2);
-  const tarp = rng() < 0.5 ? P.clothBlue : P.roofGreen;
+  const tarp = rng() < 0.5 ? TARN : 0x8c7f62;
   K.box(tarp, 1.3, 0.06, 1.3, [-0.1, 2.33, 0.05], [0, 0.3, 0]);
   K.box(tarp, 1.3, 0.7, 0.05, [-0.1 + Math.sin(0.3) * 0.65, 2.0, 0.05 + Math.cos(0.3) * 0.65], [0, 0.3, 0]);
   barrel(K, P, 1.7, -0.6); barrel(K, P, 1.5, 0.5, 0, 0.38, 0.95);
+  K.S.als('optik', () => { const R = requisiten(ctx, K.S); R.palette(-2.0, 0.6, 1.4, 2); R.kiste(-2.0, 0.6, 1.3, 0.3); R.kanister(1.0, -1.2, 0.5); R.reifen(-1.4, -1.2, 2); });
   K.finish(g);
   g.userData = { name: 'Frachtstapel', footprint: 1.8 };
   return g;
