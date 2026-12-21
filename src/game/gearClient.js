@@ -19,6 +19,28 @@ const CSS = `
 #gearbanner{display:none;position:fixed;left:50%;top:96px;transform:translateX(-50%);background:#0008;padding:4px 12px;border-radius:8px;font-size:13px;font-weight:700}`;
 
 const _v = new THREE.Vector3();
+// Weiche Rauchballen als Bildtafeln: vier Varianten auf Leinwand gemalt, oben heller (Himmel), unten dunkler
+let ballen = null;
+function rauchBild(i) {
+  if (!ballen) ballen = [0, 1, 2, 3].map(n => {
+    const N = 128, cv = document.createElement('canvas'); cv.width = cv.height = N; const c = cv.getContext('2d'), d = c.createImageData(N, N);
+    const h = (x, y) => { const q = Math.sin(x * 127.1 + y * 311.7 + n * 74.7) * 43758.5453; return q - Math.floor(q); }, g = (x, y) => { const a = Math.floor(x), b = Math.floor(y), u = x - a, v = y - b, s = u * u * (3 - 2 * u), t = v * v * (3 - 2 * v); return (h(a, b) * (1 - s) + h(a + 1, b) * s) * (1 - t) + (h(a, b + 1) * (1 - s) + h(a + 1, b + 1) * s) * t; };
+    const w = (x, y) => g(x * 4, y * 4) * 0.5 + g(x * 9 + 3, y * 9) * 0.28 + g(x * 19, y * 19 + 7) * 0.22, f = (x, y) => g(x * 4, y * 4) * 0.65 + g(x * 9 + 3, y * 9) * 0.35; // f: grob, nur fürs Licht
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const u = x / N, v = y / N, k = w(u, v), rr = Math.hypot(u - 0.5, v - 0.5) * 2, a = Math.max(0, Math.min(1, (1 - rr - (0.62 - k) * 0.9) * 2.4)), l = 255 * Math.min(1, 0.78 + 0.55 * (f(u, v) - f(u - 0.06, v - 0.09)) + 0.18 * (0.5 - v)), o = (y * N + x) * 4; d.data[o] = d.data[o + 1] = d.data[o + 2] = l; d.data[o + 3] = 255 * a * a * (3 - 2 * a); }
+    c.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
+  });
+  return ballen[i % 4];
+}
+const rauchMat = (i, farbe, hell = 1.5, o = {}) => new THREE.SpriteMaterial({ map: rauchBild(i), color: new THREE.Color(farbe).multiplyScalar(hell), transparent: true, depthWrite: false, rotation: i * 2.4, ...o });
+// Nebel am Boden: läuft über dem Gelände weich aus (keine Schnittkante) und ist oben heller als unten
+function bodenNebel(mat, y) {
+  mat.onBeforeCompile = (s) => {
+    s.uniforms.uGrund = { value: y };
+    s.vertexShader = 'varying float vHoch;\n' + s.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\nvHoch = dot(mvPosition.xyz - viewMatrix[3].xyz, viewMatrix[1].xyz);');
+    s.fragmentShader = 'uniform float uGrund; varying float vHoch;\n' + s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\nfloat hoch = vHoch - uGrund; diffuseColor.a *= smoothstep(-0.05, 0.7, hoch); diffuseColor.rgb *= mix(0.62, 1.12, smoothstep(0.0, 5.0, hoch));');
+  };
+  mat.customProgramCacheKey = () => 'bodenNebel'; return mat;
+}
 
 export class GearClient {
   /** ctx: { scene, camera, me, net, remotes, isMate, toast, sound, col, heightAt, esc, $, damageDummy } */
@@ -188,11 +210,11 @@ export class GearClient {
       const tgt = new THREE.Vector3(m.x, m.y, m.z);
       // Markierung: rote Rauchsäule und Ring am Boden, für alle sichtbar
       const marker = new THREE.Group(); marker.position.copy(tgt);
-      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.7, 30, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0xff3a1a, transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide, fog: false }));
-      col.position.y = 15; marker.add(col);
-      const ring = new THREE.Mesh(new THREE.RingGeometry(GEAR_FX.strikeSpread - 0.4, GEAR_FX.strikeSpread, 40), new THREE.MeshBasicMaterial({ color: 0xff3a1a, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false }));
+      const rot = rauchMat(1, 0xb81e12, 1.6, { opacity: 0.6 }); // Signalrauch: steigt auf, wird breiter und zieht mit dem Wind ab
+      for (let i = 0; i < 22; i++) { const k = i / 21, b = new THREE.Sprite(rot); b.position.set(k * k * 7 + Math.sin(i * 2.1) * 0.35 * (1 + k * 2), 0.4 + 24 * Math.pow(k, 1.25), Math.cos(i * 1.7) * 0.4 * (1 + k * 2)); b.scale.setScalar(1.3 + k * 5.5); marker.add(b); }
+      const ring = new THREE.Mesh(new THREE.RingGeometry(GEAR_FX.strikeSpread - 0.15, GEAR_FX.strikeSpread, 64), new THREE.MeshBasicMaterial({ color: 0xff3a1a, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false }));
       ring.rotation.x = -Math.PI / 2; ring.position.y = 0.15; marker.add(ring);
-      marker.userData.mats = [col.material, ring.material]; this.scene.add(marker);
+      marker.userData.mats = [rot, ring.material]; this.scene.add(marker);
       this.strikes.push({ by: m.by, tgt, marker, shells: m.pts.map(p => ({ x: p[0], y: p[1], z: p[2], at: p[3], done: false, trail: null })), end: Math.max(...m.pts.map(p => p[3])) + 800 });
       const d = tgt.distanceTo(this.me.pos);
       if (m.by !== this.me.id && d < 60) this.toast('⚠ Luftschlag in deiner Nähe!', '#ff6b3b');
@@ -202,12 +224,11 @@ export class GearClient {
     if (m.t === 'smoke') {
       const g = new THREE.Group(); g.position.set(m.x, m.y, m.z); const parts = [];
       let seed = Math.abs(Math.floor(m.x * 73 + m.z * 37)) % 233280; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280; // gleiches Bild bei allen
-      this.smokeGeo = this.smokeGeo || new THREE.IcosahedronGeometry(1, 0);
       for (let i = 0; i < 26; i++) {
         const a = rnd() * Math.PI * 2, rr = Math.sqrt(rnd()) * m.r * 0.75, shade = 0xb8 + Math.floor(rnd() * 0x30);
-        const b = new THREE.Mesh(this.smokeGeo, new THREE.MeshLambertMaterial({ color: (shade << 16) | (shade << 8) | (shade - 6), transparent: true, opacity: 0, depthWrite: false, flatShading: true }));
-        b.position.set(Math.cos(a) * rr, 0.6 + rnd() * 3.4, Math.sin(a) * rr); b.rotation.set(rnd() * 6, rnd() * 6, 0);
-        b.userData.s = m.r * (0.3 + rnd() * 0.22); g.add(b); parts.push(b);
+        const b = new THREE.Sprite(bodenNebel(rauchMat(i, (shade << 16) | (shade << 8) | (shade - 4), 1.5, { opacity: 0 }), m.y));
+        b.position.set(Math.cos(a) * rr, 0.6 + rnd() * 3.4, Math.sin(a) * rr); b.material.rotation = rnd() * 6;
+        b.userData.s = m.r * (0.3 + rnd() * 0.22) * 2.9; g.add(b); parts.push(b);
       }
       this.scene.add(g); this.smokes.push({ g, parts, t0: now, until: m.until, r: m.r, wind: m.by === this.me.id && this.nebelArmed });
       if (m.by !== this.me.id) this.sound.whoosh(g.position, 0.4, m.by); return true;
@@ -219,7 +240,7 @@ export class GearClient {
       this.scene.add(g);
       if (m.t === 'pad') this.pads.set(m.id, { g, x: m.x, y: m.y, z: m.z, v: m.v, until: m.until });
       else {
-        const ring = new THREE.Mesh(new THREE.RingGeometry(GEAR_FX.springRadius - 0.25, GEAR_FX.springRadius, 48), new THREE.MeshBasicMaterial({ color: 0x7af0a0, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false }));
+        const ring = new THREE.Mesh(new THREE.RingGeometry(GEAR_FX.springRadius - 0.07, GEAR_FX.springRadius, 72), new THREE.MeshBasicMaterial({ color: 0x7af0a0, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false }));
         ring.rotation.x = -Math.PI / 2; ring.position.set(m.x, m.y + 0.12, m.z); this.scene.add(ring);
         this.totems.push({ g, ring, until: m.until, team: m.team });
       }
@@ -264,7 +285,7 @@ export class GearClient {
     // Luftschläge
     for (let i = this.strikes.length - 1; i >= 0; i--) {
       const st = this.strikes[i];
-      st.marker.userData.mats.forEach((m, j) => m.opacity = (j ? 0.5 : 0.25) + 0.2 * Math.sin(t * 10));
+      st.marker.userData.mats.forEach((m, j) => m.opacity = j ? 0.3 + 0.15 * Math.sin(t * 6) : 0.6 + 0.06 * Math.sin(t * 3));
       for (const sh of st.shells) {
         const left = sh.at - now;
         if (!sh.done && left < 700 && left > 0) { // fallende Granate als Leuchtstreifen
@@ -273,7 +294,7 @@ export class GearClient {
         }
         if (!sh.done && left <= 0) { sh.done = true; if (sh.trail) { this.scene.remove(sh.trail); sh.trail.geometry.dispose(); } this.explode(new THREE.Vector3(sh.x, sh.y, sh.z), st.by === me.id); }
       }
-      if (now > st.end) { this.scene.remove(st.marker); st.marker.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); this.strikes.splice(i, 1); }
+      if (now > st.end) { this.scene.remove(st.marker); st.marker.userData.mats[0].dispose(); st.marker.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); this.strikes.splice(i, 1); }
     }
     // Rauch/Feuer-Partikel
     for (let i = this.fx.length - 1; i >= 0; i--) {
@@ -284,7 +305,7 @@ export class GearClient {
     }
   }
   puff(p, color, life, size, vel, rise = 0, grow = 2, o0 = 0.9) {
-    const m = new THREE.Mesh(this.puffGeo || (this.puffGeo = new THREE.IcosahedronGeometry(1, 1)), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: o0, depthWrite: false }));
+    const glut = (color >> 16) === 0xff, m = new THREE.Sprite(rauchMat(this.fxNr = ((this.fxNr || 0) + 1) % 97, color, glut ? 5 : 1.4, { opacity: o0, ...(glut ? { blending: THREE.AdditiveBlending } : {}) })); size *= 2.6; // Feuer leuchtet, Rauch nicht
     m.position.copy(p); m.scale.setScalar(size); this.scene.add(m);
     this.fx.push({ obj: m, t: 0, life, s0: size, grow: size * grow, vel: vel || new THREE.Vector3((Math.random() - 0.5) * 2, 1 + Math.random(), (Math.random() - 0.5) * 2), rise, o0 });
   }
@@ -334,7 +355,7 @@ export class GearClient {
     for (let i = this.smokes.length - 1; i >= 0; i--) {
       const sm = this.smokes[i], age = (now - sm.t0) / 1000, left = (sm.until - now) / 1000;
       const k = Math.min(1, age / 1.5) * Math.min(1, left / 3);
-      sm.parts.forEach((b, j) => { b.scale.setScalar(b.userData.s * (0.5 + 0.5 * Math.min(1, age / 2)) * (1 + 0.06 * Math.sin(t * 0.7 + j))); b.material.opacity = 0.9 * k; b.rotation.y += dt * 0.08; b.position.y += dt * 0.05; });
+      sm.parts.forEach((b, j) => { b.scale.setScalar(b.userData.s * (0.5 + 0.5 * Math.min(1, age / 2)) * (1 + 0.06 * Math.sin(t * 0.7 + j))); b.material.opacity = 0.9 * k; b.material.rotation += dt * (j % 2 ? 0.05 : -0.05); b.position.y += dt * 0.05; });
       if (left <= 0) { this.scene.remove(sm.g); sm.parts.forEach(b => b.material.dispose()); this.smokes.splice(i, 1); }
     }
     this.padCd -= dt;
@@ -347,7 +368,7 @@ export class GearClient {
       }
     }
     for (let i = this.totems.length - 1; i >= 0; i--) {
-      const to = this.totems[i]; to.ring.material.opacity = 0.35 + 0.2 * Math.sin(t * 4);
+      const to = this.totems[i]; to.ring.material.opacity = 0.22 + 0.08 * Math.sin(t * 3);
       if (now > to.until) { this.scene.remove(to.g); this.scene.remove(to.ring); to.ring.geometry.dispose(); to.ring.material.dispose(); this.totems.splice(i, 1); }
     }
     for (const r of this.remotes.values()) {
