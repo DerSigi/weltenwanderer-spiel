@@ -181,17 +181,17 @@ export function createLobby({ onLook, onEmote, poseOf, renderer = null, grafik =
     if (e.code === 'KeyN') { if (lobby.danceId) lobby.dance(null); else openEmotes(); }
   }, true);
 
-  let camZ = 6.3, camY = 1.12, lookY = 0.98;
+  let camZ = 6.3, camY = 1.12, lookY = 0.98, versatz = 0.1;
   function resize() { if (buehne && lobby.visible) buehne.groesse(); }
   function placeCamera(dt) {
     const w = innerWidth, h = innerHeight, narrow = w < 900;
     const wide = lobby.kat === 'gleiter' && intro.dataset.tab === 'spind', crowd = partyList.length > 0 && intro.dataset.tab === 'spielen';
     const zt = wide ? 15 : crowd ? 8.4 : 6.3, yt = wide ? 3.0 : 1.12, lt = wide ? 3.0 : 0.98;
-    const k = Math.min(1, dt * 4); camZ += (zt - camZ) * k; camY += (yt - camY) * k; lookY += (lt - lookY) * k;
+    const k = Math.min(1, dt * 4); camZ += (zt - camZ) * k; camY += (yt - camY) * k; lookY += (lt - lookY) * k; versatz += ((intro.dataset.tab === 'spind' ? 0.19 : 0.1) - versatz) * k;
     const x = narrow ? 0 : 0.95 * camZ / 6.3;
     const s = last * 0.001, hx = Math.sin(s * 0.31) * 0.022 + Math.sin(s * 0.83) * 0.007, hy = Math.sin(s * 0.43 + 1) * 0.013; // ruhige Handkamera
     camera.position.set(x + hx, camY + hy, camZ); camera.lookAt(x + hx * 0.4, lookY + hy * 0.4, 0);
-    camera.setViewOffset(w, h, narrow ? 0 : -w * 0.1, narrow ? h * 0.12 : 0, w, h); camera.updateProjectionMatrix();
+    camera.setViewOffset(w, h, narrow ? 0 : -w * versatz, narrow ? h * 0.12 : 0, w, h); camera.updateProjectionMatrix();
   }
   addEventListener('resize', resize);
 

@@ -452,7 +452,7 @@ function makeNameTag(text, color) {
 function teamCss(team) { return team ? TEAM_COLORS[(team - 1) % TEAM_COLORS.length] : '#ffffff'; }
 function refreshTag(r) {
   const key = r.name + '|' + r.team; if (r.tagKey === key) return; r.tagKey = key;
-  if (r.tag) r.root.remove(r.tag);
+  if (r.tag) { r.root.remove(r.tag); r.tag.material.map?.dispose(); r.tag.material.dispose(); }
   r.tag = makeNameTag(r.name, r.dummy ? '#e9dcb0' : teamCss(r.team)); r.tag.position.y = 2.15; r.root.add(r.tag);
 }
 // ---------- Realistischer Tod: Zusammensacken ----------
@@ -519,12 +519,12 @@ function restyleRemote(r, skin, glider) {
   scene.remove(old); scene.add(root); r.root = root; r.parts = root.userData.parts;
   if (r.tag) { old.remove(r.tag); root.add(r.tag); }
   if (r.weapon) { r.weapon.parent?.remove(r.weapon); r.parts.handR.add(r.weapon); }
-  r.glider = null;
+  r.glider = null; figurWeg(old);
 }
 function restyleMe(skin, glider) {
   me.skin = skin; me.glider = glider; if (!myModel) return;
   const old = myModel; myModel = buildSkinnedPlayer(ctx0(me.id * 31 + 7), skinById(skin), me.color);
-  myModel.traverse(o => { if (o.isMesh) o.castShadow = true; }); myModel.visible = old.visible; scene.remove(old); scene.add(myModel);
+  myModel.traverse(o => { if (o.isMesh) o.castShadow = true; }); myModel.visible = old.visible; bodyWeapon?.parent?.remove(bodyWeapon); figurWeg(old); scene.add(myModel);
   setMyGlider(me.color, glider); refreshHeldModels();
 }
 // ---------- Emotes (Taste N) ----------
@@ -572,7 +572,9 @@ function remoteSteps(r, moved) {
   r.stepAcc = (r.stepAcc || 0) + moved; if (r.stepAcc < STRIDE[kind]) return; r.stepAcc = 0;
   if (r.cur.distanceTo(camera.position) < 45 && !isMate(r)) sound.step(r.cur, kind, r.id);
 }
-function removeRemote(id) { const r = remotes.get(id); if (r) { scene.remove(r.root); remotes.delete(id); } }
+/** Grafikspeicher einer Figur freigeben (Materialien und Waffenmodelle sind gemeinsam und bleiben). */
+function figurWeg(root, waffe) { waffe?.parent?.remove(waffe); root.removeFromParent(); root.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); }
+function removeRemote(id) { const r = remotes.get(id); if (r) { r.tag?.material.map?.dispose(); r.tag?.material.dispose(); figurWeg(r.root, r.weapon); remotes.delete(id); } }
 const isMate = (r) => !r.dummy && game.phase !== 'lobby' && r.team === me.team && me.team !== 0;
 function addDummies() {
   [[12, -16], [-12, -18], [0, -22], [20, -6], [-20, -4]].map(([dx, dz]) => [LOBBY.x + dx, LOBBY.z + dz]).forEach(([x, z], i) => {
@@ -1657,6 +1659,7 @@ function finishShot() {
     document.body.prepend(img); renderer.domElement.style.visibility = 'hidden';
   }
 }
+if (params.has('test')) window.__ww = { me, game, remotes, grafik, renderer, scene, lobby, items, containers, heightAt, get net() { return net; }, get col() { return col; } }; // für tools/test-durchlauf.mjs
 if (SHOT) {
   // Testmodus: ?shot=x,z,yaw,pitch,höhe[&demo=fp|bus|fall|glide][&sim=Tasten:Frames:yaw]
   const [x, z, yw, pt, hh] = SHOT.split(',').map(Number);

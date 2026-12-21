@@ -171,12 +171,12 @@ body.lobby-offen #intro{background:linear-gradient(#07090bd9 0,#07090b66 9%,#070
 /* Spind */
 .lb-pane[data-pane=spind]{width:min(520px,46vw);justify-content:flex-start}.lb-pane[data-pane=spind] .lb-box{display:flex;flex-direction:column;min-height:0;flex:1}
 .lb-kats{display:flex;gap:20px;margin:8px 0 12px;border-bottom:1px solid var(--linie)}.lb-kats button{border:0;background:none;color:var(--matt);font-size:14px;font-weight:500;letter-spacing:.12em;text-transform:uppercase;padding:7px 0;margin-bottom:-1px;border-bottom:2px solid #0000;cursor:pointer}.lb-kats button:hover{color:#fff}.lb-kats button[aria-selected=true]{color:#fff;border-color:var(--bern)}
-.lb-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(106px,1fr));gap:8px;overflow:auto;padding:2px 6px 8px 2px;flex:1;min-height:0;scrollbar-width:thin;scrollbar-color:#ffffff40 #0000;align-content:start}
+.lb-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(106px,1fr));gap:8px;overflow:auto;padding:2px 6px 8px 2px;flex:1;min-height:0;scrollbar-width:thin;scrollbar-color:#ffffff40 #0000;align-content:start;grid-auto-rows:max-content}
 .lb-card{position:relative;border:1px solid #ffffff1a;border-bottom:2px solid var(--rar);border-radius:2px;padding:0 0 8px;cursor:pointer;color:#eef1f2;text-align:center;overflow:hidden;background:radial-gradient(ellipse 80% 60% at 50% 42%,color-mix(in srgb,var(--rar) 16%,#2a3036) 0,#14181b 100%)}
 .lb-card:hover{border-color:var(--linie2) var(--linie2) var(--rar)}.lb-card.prev{outline:1px solid var(--bern2);outline-offset:0}
 .lb-card img{display:block;width:100%;aspect-ratio:4/5;object-fit:cover}.lb-card b{display:block;font-size:14px;font-weight:600;line-height:1.15;padding:0 4px}.lb-card small{display:block;font-size:11px;letter-spacing:.08em;color:var(--matt);margin-top:2px}
 .lb-card em{position:absolute;top:0;left:0;font-size:10px;font-weight:600;font-style:normal;letter-spacing:.1em;text-transform:uppercase;background:var(--bern);color:#14110a;padding:2px 6px}
-.lb-card.locked img{filter:grayscale(.9) brightness(.42)}.lb-card.locked b{color:#b4bcc1}.lb-card .lock{position:absolute;left:0;right:0;top:36%;display:flex;flex-direction:column;align-items:center;gap:5px;font-size:12px;font-weight:500;line-height:1.25;padding:0 8px;text-shadow:0 0 4px #000}
+.lb-card.locked img{filter:grayscale(.85) brightness(.6)}.lb-card.locked b{color:#b4bcc1}.lb-card .lock{position:absolute;left:0;right:0;top:36%;display:flex;flex-direction:column;align-items:center;gap:5px;font-size:12px;font-weight:500;line-height:1.25;padding:0 8px;text-shadow:0 0 4px #000}
 .bar{display:block;height:2px;margin:6px 10px 0;background:#ffffff26}.bar i{display:block;height:100%;background:var(--bern)}
 #lbEquip{margin:14px 0 0;font-size:16px;letter-spacing:.14em;padding:13px}#lbEquip:disabled{background:#ffffff12;color:var(--matt);cursor:default;font-size:14px;font-weight:500;letter-spacing:.05em;text-transform:none}
 /* Fortschritt */
