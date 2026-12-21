@@ -52,6 +52,16 @@ export function createGrafik(renderer, scene, camera, himmel) {
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.info.autoReset = false;
   const sonne = new SunLight(0xffe8cf, 5.6); sonne.position.copy(SONNE); sonne.castShadow = true;
   sonne.shadow.bias = -0.00012; sonne.shadow.normalBias = 0.045; sonne.shadow.radius = 3; scene.add(sonne);
+  // Schattenkaskaden unabhängig vom Sichtfeld: es ändert sich beim Sprinten und Zielen, sonst flimmern die Kanten
+  const schattenCam = new THREE.PerspectiveCamera(), kaskaden = sonne.shadow.updateMatrices.bind(sonne.shadow);
+  sonne.shadow.updateMatrices = (licht, cam) => {
+    if (!cam?.isPerspectiveCamera) return kaskaden(licht, cam);
+    const fov = Math.min(120, Math.ceil(cam.fov / cam.zoom / 20) * 20), s = schattenCam; if (s.fov !== fov || s.aspect !== cam.aspect) { s.fov = fov; s.aspect = cam.aspect; s.near = 0.5; s.far = cam.far; s.updateProjectionMatrix(); }
+    s.matrixWorld.copy(cam.matrixWorld); s.matrixWorldInverse.copy(cam.matrixWorldInverse); kaskaden(licht, s);
+  };
+  // Kleinteile (Griffe, Latten, Töpfe) werfen in der fernen Kaskade keinen sichtbaren Schatten: weglassen spart tausende Aufrufe
+  [0.05, 0.55].forEach((klein, i) => { const f = sonne.shadow.getFrustum(i), pruefen = THREE.Frustum.prototype.intersectsObject;
+    f.intersectsObject = (o) => { if (!o.isInstancedMesh && !o.isSkinnedMesh) { const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); const e = o.matrixWorld.elements; if (g.boundingSphere.radius * Math.hypot(e[0], e[1], e[2]) < klein) return false; } return pruefen.call(f, o); }; });
   const fuell = new THREE.HemisphereLight(0xe6e2da, 0x6a5f4c, 0.32); scene.add(fuell);
   for (const o of [sonne, fuell, himmel]) o.layers.enable(EBENE_UMGEBUNG); // sonst bliebe die Umgebungskarte schwarz (kein Himmel, kein Licht)
 
@@ -76,7 +86,7 @@ export function createGrafik(renderer, scene, camera, himmel) {
   const auf = pass(`uniform sampler2D tW; uniform vec2 uPx; void main(){ vec3 c=vec3(0.); for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++) c+=textureLod(tW,vUv+vec2(x,y)*uPx,0.).rgb*float((2-abs(x))*(2-abs(y))); gl_FragColor=vec4(c/16.*.72,1.0); }`, G);
   auf.material.blending = THREE.CustomBlending; auf.material.blendSrc = auf.material.blendDst = THREE.OneFactor; auf.material.transparent = true;
   const mess = pass(`uniform sampler2D tW,tE; uniform float uDt,uSprung; void main(){ float s=0.,g=0.; for(int y=0;y<8;y++)for(int x=0;x<12;x++){ vec2 u=(vec2(x,y)+.5)/vec2(12.,8.); float w=1.-.7*length(u-.5); s+=log(max(dot(textureLod(tW,u,0.).rgb,vec3(.21,.72,.07)),.004))*w; g+=w; }
-      float z=clamp(.30/exp(s/g),.42,2.6); float a=textureLod(tE,vec2(.5),0.).r; gl_FragColor=vec4(uSprung>.5?z:mix(a,z,1.-exp(-uDt*(z<a?2.6:1.3))),0.,0.,1.); }`, G);
+      float z=clamp(.30/exp(s/g),.42,1.9); float a=textureLod(tE,vec2(.5),0.).r; gl_FragColor=vec4(uSprung>.5?z:mix(a,z,1.-exp(-uDt*(z<a?2.6:1.3))),0.,0.,1.); }`, G);
   const ende = pass(`uniform sampler2D tC,tD,tH,tAO,tB,tE; uniform mat4 uVor; uniform vec3 uSonneUv; uniform float uZeit,uZiel,uUnter; uniform vec2 uPx; ${NEBEL}
     vec3 film(vec3 v){ v=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777)*v; v=(v*(v+.0245786)-.000090537)/(v*(.983729*v+.4329510)+.238081);
       return clamp(mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602)*v,0.,1.); }

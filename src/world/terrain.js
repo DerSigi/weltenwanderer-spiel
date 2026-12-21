@@ -196,6 +196,17 @@ export function createTerrain(segments = 400, collisionOnly = false) {
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.setAttribute('boden', new THREE.BufferAttribute(boden, 4));
   const m = new THREE.Mesh(geo, terrainMaterial());
+  // In 64 Felder geteilt, die sich Punkte und Material teilen: nur Felder im Blick werden gezeichnet
+  const F = 8, ix = geo.index.array, p = new THREE.Vector3();
+  for (let fz = 0; fz < F; fz++) for (let fx = 0; fx < F; fx++) {
+    const x0 = Math.floor(fx * segments / F), x1 = Math.floor((fx + 1) * segments / F), z0 = Math.floor(fz * segments / F), z1 = Math.floor((fz + 1) * segments / F), I = new Uint32Array((x1 - x0) * (z1 - z0) * 6);
+    const box = new THREE.Box3(); let k = 0;
+    for (let z = z0; z < z1; z++) { const a = (z * segments + x0) * 6, b = (z * segments + x1) * 6; I.set(ix.subarray(a, b), k); k += b - a; }
+    for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) box.expandByPoint(p.fromBufferAttribute(pos, z * (segments + 1) + x));
+    const g = new THREE.BufferGeometry(); for (const n in geo.attributes) g.setAttribute(n, geo.attributes[n]); g.setIndex(new THREE.BufferAttribute(I, 1)); g.boundingBox = box; g.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+    const f = new THREE.Mesh(g, m.material); f.receiveShadow = true; f.castShadow = false; m.add(f);
+  }
+  m.layers.mask = 0; m.layers.enable = () => {}; // das Gesamtnetz bleibt nur für Kollision und Bodentextur, gezeichnet werden die Felder
   m.receiveShadow = true; m.castShadow = false;
   return m;
 }
@@ -230,12 +241,12 @@ function terrainMaterial() {
       .replace('#include <color_fragment>', `
         vec3 tint=vColor.rgb, gN=normalize(vTerrainN); float dist=length(vWPos-cameraPosition);
         float gross=tFbm(vWPos.xz*.045), mittel=tFbm(vWPos.xz*.31+7.0), nah=1.0-smoothstep(10.0,60.0,dist);
-        vec4 B=vBoden; float wegMitte=smoothstep(.5,.95,B.x); B.x=smoothstep(.22,.66,B.x+(mittel-.5)*.6); B.y=smoothstep(.25,.75,B.y+(mittel-.5)*.5); B.z=smoothstep(.3,.62,B.z+(gross-.5)*.35); B.w=smoothstep(.35,.6,B.w+(mittel-.5)*.35);
+        // Wiese in der Ferne: Horste, Kräuter und Gebüsch als weiche Flecken, damit Hänge nicht glatt wirken
+        float weit=smoothstep(25.0,120.0,dist), horst=tFbm(vWPos.xz*.11+3.0), busch=tNoise(vWPos.xz*.23+tNoise(vWPos.xz*.09)*3.0), hang=smoothstep(.95,.80,gN.y);
+        vec4 B=vBoden; B.z+=hang*smoothstep(.42,.75,horst*.6+busch*.4)*.55; float wegMitte=smoothstep(.5,.95,B.x); B.x=smoothstep(.22,.66,B.x+(mittel-.5)*.6); B.y=smoothstep(.25,.75,B.y+(mittel-.5)*.5); B.z=smoothstep(.3,.62,B.z+(gross-.5)*.35); B.w=smoothstep(.35,.6,B.w+(mittel-.5)*.35);
         float wF=B.z, wS=B.w, wR=(1.0-wF); wF*=1.0-wS; wR*=1.0-wS; float wSand=B.y*wR; wR-=wSand; float wErde=B.x*wR, wGras=wR-wErde;
         vec2 q=vWPos.xz*.42, dx=dFdx(q), dy=dFdy(q); vec3 f=vec3(0.0); float ro=0.0, ges=0.0; vec2 nn=vec2(0.0);
-        // Wiese in der Ferne: Horste, Kräuter und Gebüsch als weiche Flecken, damit Hänge nicht glatt wirken
-        float weit=smoothstep(25.0,120.0,dist), horst=tFbm(vWPos.xz*.11+3.0), busch=tNoise(vWPos.xz*.23+tNoise(vWPos.xz*.09)*3.0);
-        vec3 wiese=tint*mix(vec3(1.03,1.0,.80),vec3(.82,1.0,.82),gross)*mix(.80,1.22,mittel)*(1.0-weit*.5*smoothstep(.50,.72,horst))*(1.0-weit*.45*smoothstep(.62,.86,busch));
+        vec3 wiese=tint*mix(vec3(1.03,1.0,.80),vec3(.82,1.0,.82),gross)*mix(.80,1.22,mittel)*(1.0-weit*.5*smoothstep(.46,.70,horst))*(1.0-weit*.5*smoothstep(.55,.85,busch))*(1.0-hang*.22);
         bodenart(0.0,wGras,q*.9,nah,wiese,.62,dx*.9,dy*.9,f,ro,nn,ges);
         bodenart(1.0,wErde,q*.8,nah,uMittel[1].rgb*mix(vec3(1.0),tint/max(dot(tint,vec3(.333)),.02)*.9,.25)*vec3(.94,.99,1.0),.75,dx*.8,dy*.8,f,ro,nn,ges);
         bodenart(3.0,wSand,q*.7,nah,mix(uMittel[3].rgb,tint,.55),.8,dx*.7,dy*.7,f,ro,nn,ges); bodenart(4.0,wS,q*.5,nah,uMittel[4].rgb,.8,dx*.5,dy*.5,f,ro,nn,ges);
@@ -246,8 +257,8 @@ function terrainMaterial() {
           f+=c*w; ro+=mix(b.a,a.a,fn)*uMittel[2].a*w; bN+=(na*fn*1.3+nb.zxy*1.1)*w; ges+=w; }
         f/=ges; bRauh=ro/ges; bN/=ges; f*=mix(.86,1.14,gross);
         // Pfützen: wenige, nur in Mulden flacher Wege. Ruhiges Rauschen ohne Texturanteil gibt glatte Ränder; außen nasser Saum.
-        float flach=smoothstep(.985,.997,gN.y), mulde=tFbm(vWPos.xz*vec2(.105,.12)+31.0)-(1.0-wegMitte)*.22, kw=max(fwidth(mulde)*1.2,.006);
-        bPfuetze=smoothstep(.612,.612+kw,mulde)*flach*step(.001,wegMitte); float nassW=max(smoothstep(.50,.612,mulde)*flach*wErde,bPfuetze), tief=smoothstep(.612,.68,mulde);
+        float flach=smoothstep(.985,.997,gN.y), mulde=tFbm(vWPos.xz*vec2(.17,.20)+31.0)-(1.0-wegMitte)*.22, kw=max(fwidth(mulde)*1.2,.006);
+        bPfuetze=smoothstep(.65,.65+kw,mulde)*flach*step(.001,wegMitte); float nassW=max(smoothstep(.54,.65,mulde)*flach*wErde,bPfuetze), tief=smoothstep(.65,.71,mulde);
         float ufer=(1.0-smoothstep(.10,.65,vWPos.y+(mittel-.5)*.35))*(1.0-wF); nassW=max(nassW,ufer);
         f*=mix(1.0,.48,nassW); bRauh=mix(bRauh,.30,nassW*.85); f=mix(f,f*vec3(.62,.58,.50)*mix(1.0,.45,tief),bPfuetze); bRauh=mix(bRauh,.05,bPfuetze); bN*=(1.0-bPfuetze)*(1.0-nassW*.55);
         diffuseColor.rgb=f;`)

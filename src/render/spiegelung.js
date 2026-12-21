@@ -20,18 +20,20 @@ vec4 spiegelbild(vec3 p, vec3 r, vec3 n, float rauh){
   float L=clamp(A.w*8.0,30.0,600.0); if(D.w<0.0) L=min(L,(A.w-.06)/-D.w);
   vec4 B=A+D*L; vec2 u0=A.xy/A.w*.5+.5, du=B.xy/B.w*.5+.5-u0; du+=vec2(lessThan(abs(du),vec2(1e-6)))*2e-6;
   vec2 g=(step(vec2(0.0),du)-u0)/du; float tm=clamp(min(g.x,g.y),0.0,1.0), i0=1.0/A.w, i1=1.0/B.w, zv=A.w, sv=0.0;
+  vec4 fern=vec4(0.0); if(D.w>1e-4){ vec2 uv=D.xy/D.w*.5+.5; if(uv.x>0.0&&uv.x<1.0&&uv.y>0.0&&uv.y<1.0&&ssrTiefe(uv)>A.w+L*.3) fern=vec4(ssrFarbe(uv,rauh),ssrRand(uv)); }
   for(int i=1;i<=uSSR;i++){
     float k=float(i)/float(uSSR), s=tm*k*sqrt(k), z=1.0/mix(i0,i1,s), o=ssrTiefe(min(u0+du*s,vec2(.9999))), d=z-o;
     // Treffer müssen vor der spiegelnden Fläche liegen, sonst spiegelt sich das Wasser streifig selbst
     vec3 h=cameraPosition+(p+r*(L*s*i1*z)-cameraPosition)*(o/z)-p;
     if(d>0.0 && d<abs(z-zv)*1.25+.12+z*.012 && dot(h,n)>.03+o*.006){
       float a=sv,b=s; for(int j=0;j<6;j++){ float m=(a+b)*.5; if(1.0/mix(i0,i1,m)>ssrTiefe(u0+du*m)) b=m; else a=m; }
-      vec2 uv=u0+du*b; return vec4(ssrFarbe(uv,rauh),ssrRand(uv));
+      vec2 uv=u0+du*b, e=1.5/vec2(textureSize(uVorbild,0)); float g=.25+z*.03; // einzelne Halme ergäben schwarze Punkte: nur zusammenhängende Flächen spiegeln voll
+      float v=step(abs(ssrTiefe(uv+vec2(e.x,0.0))-o),g)+step(abs(ssrTiefe(uv-vec2(e.x,0.0))-o),g)+step(abs(ssrTiefe(uv+vec2(0.0,e.y))-o),g)+step(abs(ssrTiefe(uv-vec2(0.0,e.y))-o),g);
+      return mix(fern,vec4(ssrFarbe(uv,rauh),ssrRand(uv)),smoothstep(.9,3.0,v));
     }
     zv=z; sv=s;
   }
-  if(D.w>1e-4){ vec2 uv=D.xy/D.w*.5+.5; if(uv.x>0.0&&uv.x<1.0&&uv.y>0.0&&uv.y<1.0&&ssrTiefe(uv)>A.w+L*.3) return vec4(ssrFarbe(uv,rauh),ssrRand(uv)); }
-  return vec4(0.0);
+  return fern;
 }`;
 /** Bindet die Spiegelung in ein MeshStandardMaterial ein (in onBeforeCompile aufrufen). wPos = Weltposition im Fragment-Shader,
  *  flaeche = Weltnormale der glatten Grundfläche (ohne Wellen). */
@@ -42,6 +44,7 @@ export function mitSpiegelung(sh, wPos, grenze = 0.32, flaeche = 'normalize(rW-n
     if(material.roughness<${grenze.toFixed(3)}){
       vec3 rV=reflect(-geometryViewDir,normal), rW=normalize((vec4(rV,0.0)*viewMatrix).xyz);
       vec4 sb=spiegelbild(${wPos}+rW*.02,rW,${flaeche},material.roughness);
+      radiance*=mix(vec3(1.0),vec3(.88,1.0,1.13),smoothstep(.3,.1,material.roughness)); // Himmel in glatten Flächen wieder blau (Umgebungskarte ist entfärbt)
       radiance=mix(radiance,sb.rgb,sb.a*smoothstep(${grenze.toFixed(3)},${(grenze * 0.6).toFixed(3)},material.roughness));
     }`);
 }

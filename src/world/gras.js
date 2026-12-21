@@ -73,11 +73,11 @@ function halmMaterial(U) {
       float fleck=wn(ort*.33+40.0), gross=wn(ort*.07+9.0), da=min(1.0,pow(${D0.toFixed(1)}/max(weg,.01),1.55));
       float an=step(fract(zufall.w*7.13+zufall.y*3.7),bo.y*uMenge*(.55+.9*fleck)*1.6)*step(abs(ort.x),uWelt*.5-2.0)*step(abs(ort.y),uWelt*.5-2.0);
       an*=smoothstep(da,da*.72,position.y)*smoothstep(${WEIT.toFixed(1)},${(WEIT * 0.72).toFixed(1)},weg);
-      float hoehe=(.05+.11*zufall.y+.24*fleck*fleck*(.5+.5*zufall.z)+.12*gross*gross)*mix(.45,1.0,bo.y)*an, aehre=step(.965,zufall.w)*step(.35,gross); hoehe*=1.0+aehre*.9;
+      float hoehe=(.05+.11*zufall.y+.24*fleck*fleck*(.5+.5*zufall.z)+.12*gross*gross)*mix(.45,1.0,bo.y)*an, aehre=step(.978,zufall.w)*step(.35,gross); hoehe*=1.0+aehre*.9;
       vec2 ri=vec2(cos(winkel),sin(winkel)), quer=vec2(-ri.y,ri.x); float bieg=hoehe*(.25+.75*zufall.z)*(1.0-aehre*.6);
       vec3 objectNormal=normalize(vec3(ri.x*-.38*(.4+t),1.0,ri.y*-.38*(.4+t))+vec3(quer.x,0.0,quer.y)*uv.x*.3);`)
       .replace('#include <begin_vertex>', `
-      float br=(.0022+.0026*zufall.y)*(1.0+weg*.16)*(1.0-t*.72)*step(.001,an); if(aehre>.5) br*=t>.6?1.7:.5;
+      float br=(.0022+.0026*zufall.y)*(1.0+weg*.16)*(1.0-t*.72)*step(.001,an); if(aehre>.5) br*=t>.6?1.2:.45;
       float bw=sin(uWind*1.7+ort.x*.35+ort.y*.27)*.5+sin(uWind*4.3+ort.x*1.7+zufall.y*6.0)*.2;
       vec3 transformed=vec3(ort.x,bo.x-.012,ort.y); vec2 aus=ri*bieg*t*t+vec2(.8,.55)*(bw+.3)*t*t*hoehe*.45;
       vec2 fuss=ort-uMitte; float tritt=smoothstep(.55,.12,length(fuss))*step(abs(cameraPosition.y-bo.x-1.0),1.2);
