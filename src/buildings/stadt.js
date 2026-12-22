@@ -260,12 +260,12 @@ export function haus(ctx, o) {
   function gesims() {
     if (skelett) return; const y = dachY;
     if (stil === 'klinker' || stil === 'kalk') optik(() => { // Kranzgesims mit Konsolen, Band über dem Erdgeschoss
-      const F = stil === 'klinker' && (o.plan ?? 0) % 2 ? alsStoff(0x3e4a42, 'glatt') : ZIER; kasten(-X, X, y + 0.25, y + 0.75, ZT, ZT + 0.22, F); kasten(-X, X, y + 0.75, y + 0.97, ZT - 0.05, ZT + 0.5, F);
+      const F = stil === 'klinker' && (o.plan ?? 0) % 2 ? alsStoff(0x3e4a42, 'glatt') : ZIER; S.als('', () => { kasten(-X, X, y + 0.25, y + 0.75, ZT, ZT + 0.22, F); kasten(-X, X, y + 0.75, y + 0.97, ZT - 0.05, ZT + 0.5, F); }); // fest: man steht darauf
       if (!fern) for (let x = -X + 0.3; x < X; x += 0.9) kasten(x - 0.07, x + 0.07, y + 0.05, y + 0.75, ZT, ZT + 0.4, F);
       kasten(-X, X, Y(1) - 0.32, Y(1) - 0.05, ZT, ZT + (erd === 'laden' ? 0.16 : 0.07), F);
     });
     if (erd === 'laden') optik(() => { const L = BUNT[(o.plan ?? 0) % BUNT.length]; kasten(-X + 0.15, X - 0.15, Y(1) - 0.42, Y(1) + 0.22, ZT, ZT + 0.12, L); // Ladenschild und Markise
-      if (!fern) { const q = new T.PlaneGeometry(b - 0.8, 1.35); for (const r of [0, Math.PI]) S.setz(L === BUNT[0] ? 0x73694f : POLSTER[1], q.clone().rotateY(r), [0, Y(1) - 0.62, ZT + 0.62], [-1.12, 0, 0]); } });
+      if (!fern) { const q = new T.PlaneGeometry(b - 0.8, 1.35); S.als('', () => { for (const r of [0, Math.PI]) S.setz(L === BUNT[0] ? 0x73694f : POLSTER[1], q.clone().rotateY(r), [0, Y(1) - 0.62, ZT + 0.62], [-1.12, 0, 0]); }); } });
   }
   function aufbau() {
     let y = dachY; for (const [tb, tt, ts, tz = 0, tx = 0] of turm) { const hoch = ts * 3.4; const y1 = Math.round((y + hoch) / 3.4) * 3.4; kasten(tx - tb / 2, tx + tb / 2, y, y1, tz - tt / 2, tz + tt / 2, FASSADE); optik(() => { for (const s of [-1, 1]) kasten(tx - tb / 2 - 0.12, tx + tb / 2 + 0.12, y1 - 0.5, y1 + 0.9, tz + s * (tt / 2) - 0.2, tz + s * (tt / 2) + 0.2, KALK); for (const s of [-1, 1]) kasten(tx + s * (tb / 2) - 0.2, tx + s * (tb / 2) + 0.2, y1 - 0.5, y1 + 0.9, tz - tt / 2, tz + tt / 2, KALK); }); y = y1; }
