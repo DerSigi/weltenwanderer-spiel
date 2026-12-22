@@ -47,7 +47,7 @@ try {
   { const { game } = runde('dm', 0), t = performance.now(), n = arenaNetz(game, arena), fertig = n.bauen(), ms = performance.now() - t, oben = n.y.filter(y => y > Y + 3).length;
     assert(oben > 200, 'Obergeschoss fehlt im Wegenetz: ' + oben); const w = n.weg(n.naechster([-30, Y, -30]), n.naechster([8, Y + 3.3, 2])); assert(w?.length > 20, 'kein Weg ins Obergeschoss');
     console.log(`Wegenetz: ${n.anzahl} Punkte, ${oben} oben, ${ms.toFixed(0)} ms`); }
-  for (const m of MODI.filter(m => m.arena && m.id !== 'bombe' && (!nur || m.id === nur))) {
+  for (const m of MODI.filter(m => m.arena && m.id !== 'bombe' && !m.gross && (!nur || m.id === nur))) {
     const { game, post, mensch, tick } = runde(m.id, 11), t = performance.now(); let n = 0, langsam = 0;
     const alt = new Map(); let steht = 0, laeuft = 0;
     while (game.phase === 'match' && n < 8000) { const a = performance.now(); tick(); langsam = Math.max(langsam, performance.now() - a); n++;

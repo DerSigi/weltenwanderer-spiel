@@ -3,7 +3,7 @@ import { cleanSkin, cleanGlider, cleanSiegpose } from './skinIds.js';
 import { siegerehrung, beenden, willZurueck } from './siegerehrung.js';
 import { cleanProfil } from './profile.js';
 import { arenaNetz } from './botsArena.js';
-import { modusById, KLASSEN } from './modi.js';
+import { modusById, kleineKarte, KLASSEN } from './modi.js';
 import { neuerModus } from './bombe.js';
 import { botNachricht, botListe } from './botsVerwalten.js';
 import { createAnmeldung } from './konto.js';
@@ -55,7 +55,7 @@ export class GameServer {
   sendTeam(p, msg) { msg.now = this.now(); const s = JSON.stringify(msg); for (const o of this.players.values()) if (!o.bot && o.inMatch && o.team === p.team) o.conn.send(s); }
   lobbySpot() { const a = Math.random() * Math.PI * 2, r = 3 + Math.random() * LOBBY.r; return { x: LOBBY.x + Math.cos(a) * r, z: LOBBY.z + Math.sin(a) * r }; }
   /** So viele Bots spielen mit: die gewählte Zahl, bei festen Plätzen (Sprengsatz) füllen sie nur auf. */
-  arenaBots() { const n = modusById(this.spielart).plaetze; return n ? Math.max(0, n - [...this.players.values()].filter(p => !p.bot).length) : this.botCount; }
+  arenaBots() { const { plaetze: n, ohneBots } = modusById(this.spielart); return ohneBots ? 0 : n ? Math.max(0, n - [...this.players.values()].filter(p => !p.bot).length) : this.botCount; }
   lobbyInfo() {
     return { t: 'lobby', map: this.map, zufall: this.zufall, spielart: this.spielart, botCount: this.botCount, maxBots: MAX_BOTS, teamSize: this.teamSize, host: this.host, phase: this.phase,
       players: [...this.players.values()].map(p => ({ id: p.id, bot: !!p.bot, name: p.name, color: p.color, skin: p.skin, glider: p.glider, siegpose: p.siegpose, team: p.team, alive: p.alive, inMatch: p.inMatch, kills: p.kills })) };
@@ -187,7 +187,7 @@ export class GameServer {
         this.broadcast(this.lobbyInfo()); break;
       }
       case 'klasse': if (KLASSEN.some(k => k.id === msg.k)) p.klasse = msg.k; break; // Ausrüstung ab dem nächsten Einstieg
-      case 'kauf': case 'aktion': case 'ablegen': case 'weiter': this.modus?.nachricht?.(p, msg); break; // Bombenmodus (bombe.js)
+      case 'kauf': case 'aktion': case 'ablegen': case 'weiter': case 'surf': this.modus?.nachricht?.(p, msg); break; // Bombenmodus (bombe.js), Surf (surf.js)
       case 'bot': botNachricht(this, p, msg, MAX_BOTS); break; // Bots während der Runde (botsVerwalten.js)
       case 'wieder': if (this.modus && p.aus) { p.aus = false; p.wieder = Math.max(this.now() + 1000, Number.isFinite(p.wieder) ? p.wieder : 0); } break; // aus dem Lobby-Bildschirm zurück ins Spiel
       case 'returnLobby':
@@ -239,7 +239,7 @@ export class GameServer {
     const m = modusById(id), l = kartenFuer(m); if (!l.length) return;
     if (m.id !== this.spielart) for (const p of this.players.values()) p.team = p.teamWunsch = 0; // Teamwahl gilt nur für die Spielart, in der sie getroffen wurde
     this.spielart = m.id;
-    if (!l.some(k => k.id === this.map)) this.setMap((l.find(k => k.id === (m.arena ? this.arenaMap : this.royaleMap)) || l[0]).id);
+    if (!l.some(k => k.id === this.map)) this.setMap((l.find(k => k.id === (kleineKarte(m) ? this.arenaMap : this.royaleMap)) || l[0]).id);
   }
   istArena(id) { return !!MAPS.find(k => k.id === id)?.arena; }
   merkeKarte(id) { id = cleanMap(id); if (this.istArena(id)) this.arenaMap = id; else this.royaleMap = id; return id; }
@@ -395,7 +395,7 @@ export class GameServer {
     this.botTakt = null; this.gespielt = this.map;
     if (modusById(this.spielart).arena) {
       this.items.clear(); this.opened.clear(); tuerenZu(this); this.bus = null; this.zone = null; this.phase = 'match'; this.lastBotTick = this.now();
-      this.modus = neuerModus(this, this.spielart, extraMap().arena); this.modus.start(); return;
+      this.modus = neuerModus(this, this.spielart, extraMap()?.arena); this.modus.start(); return;
     }
     this.teamsBilden(list);
     list.forEach(p => { p.inMatch = true; p.alive = true; p.hp = 100; p.shield = 0; p.kills = 0; p.ping = null; p.bleed = { light: false, heavy: false }; p.down = null; p.helping = 0; });
