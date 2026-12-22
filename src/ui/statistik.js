@@ -18,6 +18,10 @@ const SPALTEN = [
   ['k', 'Eliminierungen', (w) => ganz(w.k), (w) => w.k], ['h', 'Spieler-Kills', (w) => ganz(w.h), (w) => w.h], ['bots', 'Bot-Kills', (w) => ganz(botKills(w)), botKills], ['kd', 'K/D', kd, kdWert], ['b', 'Beste Runde', (w) => ganz(w.b), (w) => w.b],
 ];
 
+const meter = (w) => (w.w ? ganz(w.w) + ' m' : '–');
+// Im Surf gibt es weder Siege noch Gegner, dort zählt nur die weiteste Strecke ohne Sturz
+const SURF = [['w', 'Ohne Sturz am weitesten', meter, (w) => w.w], SPALTEN[0]];
+
 export function createStatistik({ el, esc }) {
   let ansicht = 'eigene', art = null, nach = 's', liste = null, holen = () => false;
   /** Zahlen eines Spielers für eine Spielart. Insgesamt zählen auch Runden von vor der Statistik mit. */
@@ -30,19 +34,19 @@ export function createStatistik({ el, esc }) {
     const zeilen = MODI.map(m => ({ m, w: summe(z, m.id) })).sort((a, b) => b.w.n - a.w.n);
     return `<div class="st-zahlen">${zahl(ganz(alle.n), 'Runden')}${zahl(ganz(alle.s), 'Siege')}${zahl(quote(alle), 'Siegquote')}${zahl(ganz(alle.k), 'Eliminierungen')}${zahl(ganz(gezaehlt.h), 'Spieler-Kills')}${zahl(ganz(botKills(gezaehlt)), 'Bot-Kills')}${zahl(kd(gezaehlt), 'K/D')}${zahl(ganz(alle.b), 'Beste Runde')}</div>
       <div class="st-rolle"><table class="st-tab"><tr><th class="l">Spielart</th><th>Runden</th><th>Siege</th><th>Siegquote</th><th>Spieler-Kills</th><th>Bot-Kills</th><th>Tode</th><th>K/D</th><th>Beste Runde</th></tr>
-      ${zeilen.map(({ m, w }) => `<tr${w.n || w.k ? '' : ' class="leer"'}><td class="l">${esc(m.name)}</td><td>${ganz(w.n)}</td><td>${ganz(w.s)}</td><td>${quote(w)}</td><td>${ganz(w.h)}</td><td>${ganz(botKills(w))}</td><td>${ganz(w.t)}</td><td>${kd(w)}</td><td>${ganz(w.b)}</td></tr>`).join('')}</table>
+      ${zeilen.map(({ m, w }) => `<tr${w.n || w.k ? '' : ' class="leer"'}><td class="l">${esc(m.name)}</td><td>${ganz(w.n)}</td><td>${ganz(w.s)}</td><td>${quote(w)}</td><td>${ganz(w.h)}</td><td>${ganz(botKills(w))}</td><td>${ganz(w.t)}</td><td>${kd(w)}</td><td>${m.id === 'surf' ? meter(w) : ganz(w.b)}</td></tr>`).join('')}</table>
       ${frueher ? `<p class="klein">${frueher === 1 ? 'Eine frühere Runde zählt' : `${ganz(frueher)} frühere Runden zählen`} oben mit, aber keiner Spielart. Damals wurden Spielart, Tode und die Art der Gegner noch nicht gespeichert.</p>` : ''}
       <h2>Häufigste Partner</h2>${st.stat.p.length ? `<table class="st-tab"><tr><th class="l">Name</th><th>Gemeinsame Runden</th><th>Gemeinsame Siege</th><th>Siegquote</th></tr>${st.stat.p.slice(0, PARTNER_ANZEIGE).map(([name, n, s]) => `<tr><td class="l">${esc(name)}</td><td>${ganz(n)}</td><td>${ganz(s)}</td><td>${quote({ n, s })}</td></tr>`).join('')}</table>`
         : '<p>Noch keine. Hier steht, mit wem du am häufigsten im selben Team spielst, Bots zählen nicht.</p>'}</div>`;
   }
   function rangliste() {
     if (!liste) return '<p>Die Rangliste gibt es auf einem Server, wenn du mit einem Konto angemeldet und beigetreten bist. Sie vergleicht dich mit deinen Freunden.</p>';
-    const wert = SPALTEN.find(s => s[0] === nach)[3], plaetze = liste.map(z => ({ z, w: werte(z.ich ? { ...z, ...ich() } : z, art) }));
+    const spalten = art === 'surf' ? SURF : SPALTEN, spalte = spalten.find(s => s[0] === nach) || spalten[0], wert = spalte[3], plaetze = liste.map(z => ({ z, w: werte(z.ich ? { ...z, ...ich() } : z, art) }));
     plaetze.sort((a, b) => wert(b.w) - wert(a.w) || b.w.k - a.w.k || a.z.name.localeCompare(b.z.name));
     const chip = (id, name) => `<button type="button" data-st-art="${id || ''}" aria-pressed="${art === id}">${esc(name)}</button>`;
     return `<div class="st-arten">${chip(null, 'Alle')}${MODI.map(m => chip(m.id, m.name)).join('')}</div><div class="st-rolle"><table class="st-tab">
-      <tr><th></th><th class="l">Name</th>${SPALTEN.map(([id, name]) => `<th${id === nach ? ' aria-sort="descending"' : ''}><button type="button" data-st-nach="${id}">${name}</button></th>`).join('')}</tr>
-      ${plaetze.map(({ z, w }, i) => `<tr class="${z.ich ? 'ich' : w.n || w.k ? '' : 'leer'}"><td class="platz">${i + 1}</td><td class="l">${esc(z.name)}</td>${SPALTEN.map(s => `<td>${s[2](w)}</td>`).join('')}</tr>`).join('')}</table>
+      <tr><th></th><th class="l">Name</th>${spalten.map(([id, name]) => `<th${id === spalte[0] ? ' aria-sort="descending"' : ''}><button type="button" data-st-nach="${id}">${name}</button></th>`).join('')}</tr>
+      ${plaetze.map(({ z, w }, i) => `<tr class="${z.ich ? 'ich' : w.n || w.k ? '' : 'leer'}"><td class="platz">${i + 1}</td><td class="l">${esc(z.name)}</td>${spalten.map(s => `<td>${s[2](w)}</td>`).join('')}</tr>`).join('')}</table>
       ${liste.length < 2 ? '<p>Noch keine Freunde. Füge sie im Reiter „Spielen“ unter „Freunde“ hinzu, dann erscheinen sie hier.</p>' : ''}</div>`;
   }
   function zeichnen() {
@@ -52,7 +56,7 @@ export function createStatistik({ el, esc }) {
   }
   el.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return; const { st, stArt, stNach } = b.dataset;
-    if (st) { ansicht = st; el.querySelector('.st-rolle')?.scrollTo(0, 0); if (st === 'freunde') anfragen(); } else if (stArt != null) art = stArt || null; else if (stNach) nach = stNach;
+    if (st) { ansicht = st; el.querySelector('.st-rolle')?.scrollTo(0, 0); if (st === 'freunde') anfragen(); } else if (stArt != null) { art = stArt || null; nach = art === 'surf' ? 'w' : nach === 'w' ? 's' : nach; } else if (stNach) nach = stNach;
     zeichnen();
   });
   const anfragen = () => { if (!holen()) liste = null; };

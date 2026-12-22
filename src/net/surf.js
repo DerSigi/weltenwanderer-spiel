@@ -9,7 +9,8 @@ const VORLAUF = 3000, TEMPO_MAX = 80, TAKT_STAND = 700; // m/s über Grund, die 
 export class Surfmodus extends Modus {
   constructor(game) {
     super(game, 'surf', {}); this.t0 = game.now() + VORLAUF; this.bis = this.t0 + this.def.minuten * 60000;
-    this.seed = 1 + Math.floor(Math.random() * 0x7ffffffe); this.strecke = new Strecke(this.seed); this.platzNr = 0;
+    this.seed = game.surfSeed || 1 + Math.floor(Math.random() * 0x7ffffffe); // surfSeed: der Anführer hat seine Rekordstrecke gewählt
+    this.strecke = new Strecke(this.seed); this.platzNr = 0;
   }
   info() { return { ...super.info(), seed: this.seed }; }
   /** Je Spieler [id, weiteste Meter, längste Strecke ohne Sturz, Stürze, Etappe, Team] */
