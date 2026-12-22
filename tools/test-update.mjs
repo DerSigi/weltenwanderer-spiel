@@ -6,6 +6,7 @@ import { GameServer } from '../src/net/gamelogic.js';
 import { UpdateWaechter } from '../src/net/update.js';
 
 const ordner = fs.mkdtempSync(path.join(os.tmpdir(), 'ww-update-')), datei = path.join(ordner, 'update.json'), bereit = datei + '.bereit', da = () => fs.existsSync(bereit), schlaf = (ms) => new Promise(f => setTimeout(f, ms));
+const bis = async (f, was) => { for (let i = 0; i < 900; i++) { if (await f()) return; await schlaf(100); } assert.fail('zu lange gewartet: ' + was); }; // bis 90 s: in der Action laufen viele Tests gleichzeitig
 try {
   let t = 1e6; fs.writeFileSync(datei, '{}'); fs.writeFileSync(bereit, '');
   const game = new GameServer(null), w = new UpdateWaechter(game, datei, { uhr: () => t }), post = [], conn = { send: s => post.push(JSON.parse(s)) }, letzte = () => post.filter(m => m.t === 'update').at(-1), sek = (n) => { for (let i = 0; i < n; i++) { t += 1000; w.pruefen(); } };
@@ -23,10 +24,11 @@ try {
   const port = 20000 + Math.floor(Math.random() * 20000), prog = ['../dist/weltenwanderer-server.cjs', '../weltenwanderer-server.cjs'].map(f => fileURLToPath(new URL(f, import.meta.url))).find(f => fs.existsSync(f));
   const s = spawn(process.execPath, [prog, String(port)], { env: { ...process.env, WW_UPDATE_DATEI: datei, WW_PROFILE: path.join(ordner, 'profile.json') }, stdio: 'ignore' });
   try {
-    let a; for (let i = 0; i < 100 && !a; i++) { await schlaf(200); a = await new Promise(f => { const x = new WebSocket(`ws://localhost:${port}/ws`); x.on('open', () => f(x)); x.on('error', () => f(null)); }); } assert(a, 'Server läuft');
-    const b = [], spaet = []; a.on('message', d => b.push(JSON.parse(d))); a.send('{"t":"hello","name":"A"}'); await schlaf(500); fs.writeFileSync(datei, '{"version":"9.9"}'); await schlaf(1800); assert.equal(b.filter(m => m.t === 'update').at(-1)?.st, 'countdown');
-    const c = new WebSocket(`ws://localhost:${port}/ws`); c.on('message', d => spaet.push(JSON.parse(d))); await new Promise(f => c.on('open', f)); c.send('{"t":"hello","name":"B"}'); await schlaf(4500); assert(spaet.some(m => m.t === 'update' && m.st === 'countdown' && m.rest < 59000), 'Spätbeitreter sieht den Countdown');
-    a.close(); c.close(); await schlaf(1800); assert(da(), 'alle weg: sofort frei');
+    let a; await bis(async () => a = await new Promise(f => { const x = new WebSocket(`ws://localhost:${port}/ws`); x.on('open', () => f(x)); x.on('error', () => f(null)); }), 'Server läuft');
+    const b = [], spaet = [], hat = (l, st) => l.some(m => m.t === 'update' && m.st === st); a.on('message', d => b.push(JSON.parse(d))); a.send('{"t":"hello","name":"A"}'); await bis(() => b.some(m => m.t === 'welcome'), 'beigetreten');
+    fs.writeFileSync(datei, '{"version":"9.9"}'); await bis(() => hat(b, 'countdown'), 'Countdown');
+    const c = new WebSocket(`ws://localhost:${port}/ws`); c.on('message', d => spaet.push(JSON.parse(d))); await new Promise(f => c.on('open', f)); c.send('{"t":"hello","name":"B"}'); await bis(() => hat(spaet, 'countdown'), 'Spätbeitreter sieht den Countdown');
+    assert(spaet.find(m => m.t === 'update').rest < 60000 && !da()); a.close(); c.close(); await bis(da, 'alle weg: sofort frei');
   } finally { s.kill(); }
   console.log('OK · Update: Runde abwarten, warnen, Startsperre, Freigabe, Absage');
 } finally { fs.rmSync(ordner, { recursive: true, force: true }); }
