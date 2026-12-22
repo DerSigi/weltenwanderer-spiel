@@ -37,6 +37,6 @@ export default () => ({
     flaggen: { 1: [12, G, 31], 2: [12, G, -34] },
     huegel: [[12, E1, 6.5, 5], [-29, E0, 8, 5], [28, E1, 0, 6], [12, E1, -7, 6], [-38, E0, 7, 5.5]],
     punkte: [[-29, E0, 8, 5], [12, E1, 6.5, 5], [28, E1, 0, 6]],
-    bombe: { plaetze: [{ name: 'A', p: [-29, E0, 9, 4.5] }, { name: 'B', p: [12, E1, 5.5, 4.5] }], angreifer: gruppe(-6, G, 53, SUED), verteidiger: gruppe(12, E0, -7.4, NORD, 4, 3, 1.7) },
+    bombe: { plaetze: [{ name: 'A', p: [-29, E0, 9, 4.5] }, { name: 'B', p: [28.5, E1, -5, 4.5] }], angreifer: gruppe(3, G, 54.6, SUED), verteidiger: gruppe(10.5, E0, -7.4, NORD, 4, 3, 1.7) },
   },
 });
