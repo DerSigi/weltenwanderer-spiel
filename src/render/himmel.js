@@ -22,13 +22,13 @@ const WOLKEN = `
   }
   // Dunst am Horizont, darunter gedeckter Boden
   float hor=exp(-abs(direction.y)*9.0); vec3 dunst=mix(vec3(.66,.70,.735),vec3(1.06,.91,.73),pow(max(dot(normalize(direction.xz),normalize(vSunDirection.xz))*.5+.5,0.0),3.0))*.88;
-  texColor=mix(texColor,dunst,hor*.72); if(direction.y<0.0) texColor=mix(texColor,vec3(.13,.13,.105),smoothstep(0.0,-.12,direction.y));
+  texColor=mix(texColor,dunst,hor*.72); if(direction.y<0.0) texColor=mix(texColor,vec3(.13,.13,.105),smoothstep(0.0,-.12,direction.y)*(1.0-uHoch)); if(direction.y<0.0) texColor=mix(texColor,mix(dunst*vec3(1.3,1.36,1.42),vec3(.26,.31,.36),smoothstep(0.0,-.13,direction.y)),uHoch); // uHoch: hoch über dem Meer endet die See im Dunst statt an dunklem Boden
   // uNeutral: für die Umgebungskarte entfärbt, sonst werden Schatten und Metall zu blau
   texColor=mix(texColor,vec3(dot(texColor,vec3(.2126,.7152,.0722)))*vec3(1.045,1.0,.93),uNeutral);
 `;
 export function createHimmel() {
   const s = new Sky(); s.scale.setScalar(3200); const m = s.material, u = m.uniforms;
-  u.uNeutral = { value: 0.16 }; m.fragmentShader = 'uniform float uNeutral;\n' + m.fragmentShader.replace('// Clouds', WOLKEN + '\n// Clouds');
+  u.uNeutral = { value: 0.16 }; u.uHoch = { value: 0 }; m.fragmentShader = 'uniform float uNeutral, uHoch;\n' + m.fragmentShader.replace('// Clouds', WOLKEN + '\n// Clouds');
   u.turbidity.value = 5; u.rayleigh.value = 1.25; u.mieCoefficient.value = 0.004; u.mieDirectionalG.value = 0.8; u.cloudCoverage.value = 0;
   u.sunPosition.value.copy(SONNE).multiplyScalar(1000);
   return s;
