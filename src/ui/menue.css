@@ -148,6 +148,11 @@ body.lobby-offen #intro:not([data-tab=spielen]){background:linear-gradient(270de
 #help section>div{display:flex;justify-content:space-between;align-items:baseline;gap:1em;padding:.32em 0;border-top:1px solid var(--linie)}#help section>div>span:last-child{flex:none;white-space:nowrap}
 #menue kbd,#intro kbd,#endscreen kbd{font:600 .88em/1.45 var(--tech);padding:0 .5em;background:var(--flaeche2);border:0;border-radius:0;color:var(--weiss)}
 #menue #help .synhelp{column-span:all;margin:0;padding:.8em 0 0;border-top:1px solid var(--linie);font-size:.95em;line-height:1.5;color:#d3d2ca}#help .synhelp b{color:var(--weiss)!important;font-weight:600}
+/* Tasten umbelegen (src/ui/steuerung.js) */
+#tastenKopf{position:sticky;top:0;z-index:1;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0 1em;margin-top:2em;padding:.6em 0;background:#07090b}#tastenKopf h3{margin:0;font-size:1.5em}
+#tastenKopf p{flex:1 0 100%;min-height:1.3em;margin:.4em 0 0;color:#d3d2ca}#tastenKopf p.warnung{color:var(--bern)}#tastenKopf .sicher{color:var(--rot)}
+#tastenKopf+#help{margin-top:.8em}#help section>div>span:last-child{display:flex;gap:4px}
+#menue .taste{min-width:5.4em;padding:.2em .5em;text-align:center;font-weight:600;background:var(--flaeche2);transition:background .12s,color .12s}#menue .taste:hover{background:#ece7db38}#menue .taste.leer{color:var(--leise)}#menue .taste.offen{background:var(--bern);color:var(--tinte)}
 /* Runde: Karte, Zahlen, Spielerliste */
 #rundeSet .karte{height:12.5em}
 .zahlen{display:flex;flex-wrap:wrap;gap:1em 2.6em;margin:1.3em 0 1.6em}.zahlen b{display:block;font-size:2.7em;line-height:.95;font-weight:700;font-variant-numeric:tabular-nums}.zahlen small{font-size:1em;color:var(--leise)}

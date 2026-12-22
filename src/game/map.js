@@ -1,5 +1,6 @@
 // Große Inselkarte (Taste M / Klick auf die Minikarte) und Team-Markierungen („Pings“).
 // Orte kommen aus world.POIS, Zone/Luftschiff/Team aus dem Spielzustand von main.js.
+import { kbd } from './tasten.js';
 import { heightAt, WORLD_SIZE, WATER_LEVEL } from '../world/terrain.js';
 import { gasKachel, GAS_FARBE } from './minimap.js';
 
@@ -44,7 +45,7 @@ export function createTeamMap(o) {
     <span class="lg"><i style="background:#e8483b"></i>Du</span><span class="lg"><i style="background:#4aa8ff"></i>Team</span>
     <span class="lg"><i style="background:${GAS_FARBE}"></i>Giftgas</span><span class="lg"><i style="border:2px solid #fff;width:7px;height:7px"></i>Nächster sicherer Bereich</span>
     <span class="lg"><i style="background:#e2a33b"></i>Luftschiff</span>
-    <span><kbd>Linksklick</kbd> markieren · <kbd>Rechtsklick</kbd> Markierung löschen · <kbd>M</kbd>/<kbd>Esc</kbd> schließen</span></footer>`;
+    <span><kbd>Linksklick</kbd> markieren · <kbd>Rechtsklick</kbd> Markierung löschen · ${kbd('KeyM')}/<kbd>Esc</kbd> schließen</span></footer>`;
   document.body.appendChild(wrap);
   const cv = wrap.querySelector('canvas'), cx = cv.getContext('2d');
   const pingLayer = document.createElement('div'); pingLayer.id = 'pings'; o.hud.appendChild(pingLayer);

@@ -1,4 +1,5 @@
 // Shop des Bombenmodus: Fenster in der Kaufphase (Taste B). Waren und Preise stehen in src/net/shop.js, gebucht wird auf dem Server.
+import { kbd } from '../game/tasten.js';
 import { SHOP, hindernis, hatSchon } from '../net/shop.js';
 import { SHOP_BILD } from './shopBilder.js';
 
@@ -25,7 +26,7 @@ export function createShop({ esc, kaufen, zu }) {
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   const el = document.createElement('section'); el.id = 'shop'; el.hidden = true; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Einkaufen');
   el.innerHTML = `<div><header><h2>Einkaufen</h2><p></p><div class="uhr zeit"><b></b>bis zum Start</div><div class="uhr geld"><b></b>Sold</div></header><div class="gruppen">${SHOP.map(g => `<div><h3>${g.name}</h3>${g.waren.map(w => `<button type="button" class="ware" data-id="${w.id}">${SHOP_BILD[w.id] ? `<img alt="" src="${SHOP_BILD[w.id]}">` : ''}<b>${esc(w.name)}</b><small>${esc(w.text)}</small><span class="preis"></span></button>`).join('')}</div>`).join('')}</div>
-    <footer><ul></ul><button type="button" data-id="zurueck">Alles zurückgeben</button><button type="button" class="fertig" data-zu>Fertig <kbd>B</kbd></button></footer></div>`;
+    <footer><ul></ul><button type="button" data-id="zurueck">Alles zurückgeben</button><button type="button" class="fertig" data-zu>Fertig ${kbd('KeyB')}</button></footer></div>`;
   document.body.appendChild(el);
   const q = (s) => el.querySelector(s), waren = SHOP.flatMap(g => g.waren).map(w => ({ w, el: q(`[data-id=${w.id}]`) })); let sek = -1;
   el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; b.blur(); if (b.dataset.id) kaufen(b.dataset.id); else zu(); });
