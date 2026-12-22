@@ -1,4 +1,4 @@
-// Nimmt die Kartenbilder für Lobby, Pause und Rundenstart im Spiel selbst auf: node build.mjs && node tools/kartenbilder.mjs [karte …]
+// Nimmt die Kartenbilder für Lobby, Pause und Rundenstart im Spiel selbst auf: node build.mjs && node tools/kartenbilder.mjs [karte …|zufall|zufall-klein]
 // Ergebnis: texturen/karten/<id>.webp (960 × 420). Nach größeren Änderungen an Welt oder Licht neu ausführen, dann neu bauen.
 // Braucht Playwright (NODE_PATH darf darauf zeigen).
 import { createRequire } from 'node:module'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
@@ -27,5 +27,19 @@ for (const [id, standard] of Object.entries(BLICK)) {
   await p.waitForSelector('#shotdata', { state: 'attached' });
   const url = await p.evaluate(async ([W, H]) => { const i = new Image(); i.src = document.getElementById('shotdata').textContent; await i.decode(); const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(i, 0, 0, W, H); return c.toDataURL('image/webp', 0.82); }, [W, H]);
   fs.writeFileSync(path.join(ZIEL, id + '.webp'), Buffer.from(url.split(',')[1], 'base64')); console.log(id, (url.length * 0.75 / 1024).toFixed(0), 'KB'); await p.close();
+}
+// „Zufällige Karte“: schräge Streifen aus den fertigen Kartenbildern, je Kartengruppe eines (große Karten, kleine Karten)
+for (const [name, ids] of Object.entries({ zufall: ['insel', 'fjord', 'mesa', 'delta', 'stadt'], 'zufall-klein': ['viertel', 'weisseshaus', 'bank', 'alcatraz', 'louvre'] })) {
+  if (wahl.length && !wahl.includes(name)) continue;
+  const p = await b.newPage(), quellen = ids.map(id => 'data:image/webp;base64,' + fs.readFileSync(path.join(ZIEL, id + '.webp')).toString('base64'));
+  const url = await p.evaluate(async ([quellen, W, H]) => {
+    const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), n = quellen.length, schraeg = 90, b = (W + schraeg) / n;
+    for (let k = 0; k < n; k++) {
+      const i = new Image(); i.src = quellen[k]; await i.decode(); const x = k * b, mitte = x + (b - schraeg) / 2;
+      g.save(); g.beginPath(); g.moveTo(x + 2, 0); g.lineTo(x + b - 2, 0); g.lineTo(x + b - 2 - schraeg, H); g.lineTo(x + 2 - schraeg, H); g.clip(); g.drawImage(i, mitte - W / 2, 0, W, H); g.restore();
+    }
+    return c.toDataURL('image/webp', 0.82);
+  }, [quellen, W, H]);
+  fs.writeFileSync(path.join(ZIEL, name + '.webp'), Buffer.from(url.split(',')[1], 'base64')); console.log(name, (url.length * 0.75 / 1024).toFixed(0), 'KB'); await p.close();
 }
 await b.close();
