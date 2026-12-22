@@ -1,5 +1,6 @@
 // Ausrüstung der Bots im Battle Royale: Truhen suchen und öffnen, Beute aufheben, tauschen, nachladen, heilen.
 // Was ein Bot trägt, steht wie beim Menschen im Zustand (inv, am, md, gr) und fällt beim Ausscheiden zu Boden.
+import { kistenBei } from '../world/kistenRaster.js';
 import { WEAPONS, AMMO, fullReloadTime } from '../game/weapons.js';
 import { GEAR, RANKS, gearRarity, gearTier, activeSynergies } from '../game/gear.js';
 import { MEDS } from './heilmittel.js';
@@ -96,7 +97,7 @@ export function sucheBeute(game, bot, now, weit, um = null) {
   const { ai, state: s } = bot, p = um || s.p, leer = !bewaffnet(bot), Zo = game.zone, sicher = (x, z) => Math.hypot(x - Zo.ncx, z - Zo.ncz) < Zo.nr || now < Zo.waitEnd - 25000 && Math.hypot(x - Zo.cx, z - Zo.cz) < Zo.r - 15; let best = null, bw = 0;
   const reserviert = (game.vergeben ||= new Map()), frei = (id) => { const r = reserviert.get(id); return !r || r.bis < now || r.id === bot.id || r.team !== bot.team && ai.typ.gier + ai.typ.mut > 1.5; };
   for (const it of game.items.values()) { if (Math.abs(it.x - p[0]) > weit || Math.abs(it.z - p[2]) > weit || ai.nicht?.has(it.id) || ai.pech?.get(it.id) > now) continue; const r = reiz(bot, it); if (!r || leer && it.k !== 'w' && r < 2) continue; const L = Math.hypot(it.x - s.p[0], it.z - s.p[2]) + Math.abs((it.y ?? s.p[1]) - s.p[1]) * 2, w = r * (leer && it.k === 'w' ? 3 : 1) / (6 + L); if (L < Math.min(weit, leer && it.k === 'w' ? 150 : 12 + r * 9) && w > bw && frei(it.id) && sicher(it.x, it.z)) { bw = w; best = { art: 'ding', id: it.id, p: [it.x, it.y ?? s.p[1], it.z] }; } }
-  const m = mangel(bot); if (m > 0.12) for (const k of game.collision.kisten) {
+  const m = mangel(bot); if (m > 0.12) for (const k of kistenBei(game.collision.kisten, p[0], p[2], weit)) {
     if (Math.abs(k.x - p[0]) > weit || Math.abs(k.z - p[2]) > weit || game.opened.has(k.cid) || ai.pech?.get(k.cid) > now) continue; const L = Math.hypot(k.x - s.p[0], k.z - s.p[2]) + Math.abs(k.y - s.p[1]) * 3; if (L > weit * 1.3) continue;
     const w = (k.kind === 'chest' ? 4 + 5 * m : leer ? 0.6 : 2.2 * m) / (9 + L); if (w > bw && frei(k.cid) && sicher(k.x, k.z)) { bw = w; best = { art: 'kiste', id: k.cid, k, p: vorn(k) }; }
   }
