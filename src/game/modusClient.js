@@ -3,7 +3,7 @@
 import { createModusHud, WIR, GEGNER, NIEMAND } from '../ui/modusHud.js';
 import { createModusWelt } from './modusWelt.js';
 import { KLASSEN, LEITER, modusById } from '../net/modi.js';
-import { WEAPONS } from './weapons.js';
+import { waffenDef } from './weapons.js';
 import { createBombeClient } from './bombeClient.js';
 
 const FLAG_TEXT = {
@@ -70,7 +70,7 @@ export function createModusClient({ scene, camera, hud, esc, toast, sound, me, r
       if (istBombe()) bombe.update(t);
       anzeige.update({ m, bombe: istBombe() ? bombe : null, lebt: (id) => id === me.id ? me.alive : !!remotes.get(id)?.alive, ich: me, now: serverNow(), phase: game.phase, namen: name, team, klasse, wieder: C.wieder, tab, marken: C.ziele(), pos: me.pos });
     },
-    titel: () => modusById(C.aktiv?.id).name, waffenname: (w) => WEAPONS[w]?.name,
+    titel: () => modusById(C.aktiv?.id).name, waffenname: (w) => waffenDef(w)?.name,
   };
   return C;
 }

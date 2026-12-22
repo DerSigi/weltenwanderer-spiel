@@ -2,7 +2,7 @@
 // verfolgen das Ziel der jeweiligen Spielart und kämpfen mit Reaktionszeit statt sofort zu treffen.
 import { Vector3 } from 'three';
 import { WEAPONS, fullReloadTime } from '../game/weapons.js';
-import { SKIN_IDS, GLIDER_IDS } from './skinIds.js';
+import { SKIN_IDS, GLIDER_IDS, SIEGPOSE_IDS } from './skinIds.js';
 import { Rasternetz } from './rasternetz.js';
 import { botTuer } from './interaktiv.js';
 import { melde } from './bots.js';
@@ -35,11 +35,11 @@ export function spawnArenaBots(game, modus) {
 /** Ein Bot tritt der Runde bei; team legt sein Team fest (sonst teilt der Modus zu). */
 export function neuerBot(game, modus, i, team = 0) {
   const id = game.nextId++, ai = new Kopf(i);
-  const bot = { id, bot: true, name: NAMEN[i % NAMEN.length] + (i < NAMEN.length ? '' : ' ' + (Math.floor(i / NAMEN.length) + 1)) + ' · Bot', color: [0x3f6fa8, 0xb5533c, 0x5f8f3e, 0xc9a55a, 0x8a4fb0, 0x2f9c9c][i % 6], skin: SKIN_IDS[(id * 7 + i) % SKIN_IDS.length], glider: GLIDER_IDS[(id * 3 + i) % GLIDER_IDS.length],
+  const bot = { id, bot: true, name: NAMEN[i % NAMEN.length] + (i < NAMEN.length ? '' : ' ' + (Math.floor(i / NAMEN.length) + 1)) + ' · Bot', color: [0x3f6fa8, 0xb5533c, 0x5f8f3e, 0xc9a55a, 0x8a4fb0, 0x2f9c9c][i % 6], skin: SKIN_IDS[(id * 7 + i) % SKIN_IDS.length], glider: GLIDER_IDS[(id * 3 + i) % GLIDER_IDS.length], siegpose: SIEGPOSE_IDS[(id * 7 + i) % SIEGPOSE_IDS.length],
     team: 0, hp: 100, shield: 0, klasse: zufall(KLASSEN_FOLGE), conn: { send() {} }, ai };
   modus.aufnehmen(bot); if (team) bot.team = team; ai.angriff = modus.zahl(bot.team) % 3 !== 0; // zwei von drei greifen an
   game.players.set(id, bot);
-  game.broadcast({ t: 'join', id, name: bot.name, bot: true, color: bot.color, skin: bot.skin, glider: bot.glider, team: bot.team, alive: true, state: null }); return bot;
+  game.broadcast({ t: 'join', id, name: bot.name, bot: true, color: bot.color, skin: bot.skin, glider: bot.glider, siegpose: bot.siegpose, team: bot.team, alive: true, state: null }); return bot;
 }
 
 const augen = (p, s) => _a.set(p[0], p[1] + (String(s).startsWith('crouch') ? 0.9 : 1.45), p[2]);

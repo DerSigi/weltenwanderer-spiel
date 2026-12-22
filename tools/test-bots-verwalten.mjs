@@ -5,6 +5,7 @@ import { GameServer } from '../src/net/gamelogic.js';
 import { Collision } from '../src/game/collision.js';
 import { buildWorld } from '../src/world/world.js';
 import { RESPAWN_MS } from '../src/net/modi.js';
+import { EHRUNG_MS, TABELLE_MS } from '../src/net/siegerehrung.js';
 import { arenaNetz } from '../src/net/botsArena.js';
 import { extraMap } from '../src/world/terrain.js';
 
@@ -41,7 +42,7 @@ function runde(art, bots) {
 { // Toter Bot gekickt: steigt nicht wieder ein. Rundenende räumt alle weg
   const { g, post, host, ich, bots, tick } = runde('tdm', 6); tick(90); const t = bots().find(b => b.team !== ich.team); t.schutz = 0; if (t.alive) g.damage(t, 500, ich, 'grenzer');
   g.handle(host, { t: 'bot', was: 'weg', id: t.id }); const n = post.length; tick(RESPAWN_MS / 100 + 20); assert(!post.slice(n).some(m => m.id === t.id || m.victim === t.id));
-  g.modus.ende(1); g.handle(host, { t: 'bot', was: 'dazu' }); assert.equal(bots().length, 5, 'nach dem Ende nicht mehr'); tick(125); assert.equal(g.phase, 'lobby'); assert.equal(bots().length, 0);
+  g.modus.ende(1); g.handle(host, { t: 'bot', was: 'dazu' }); assert.equal(bots().length, 5, 'nach dem Ende nicht mehr'); tick(Math.ceil((EHRUNG_MS + TABELLE_MS) / 100) + 5); assert.equal(g.phase, 'lobby'); assert.equal(bots().length, 0);
   g.handle(host, { t: 'bot', was: 'dazu' }); assert.equal(bots().length, 0, 'nicht in der Lobby');
 }
 { // Sprengsatz: feste Plätze

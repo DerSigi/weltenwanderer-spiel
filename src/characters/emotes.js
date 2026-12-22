@@ -40,7 +40,7 @@ function quat(obj, schritte) {
   }
   return q;
 }
-function dreh(obj, ...schritte) { obj.quaternion.copy(quat(obj, schritte)); }
+export function dreh(obj, ...schritte) { obj.quaternion.copy(quat(obj, schritte)); }
 // Mischt zwei Armhaltungen (Listen wie bei dreh) per Slerp
 function drehMisch(obj, a, b, f) {
   const qa = quat(obj, a);
@@ -49,7 +49,7 @@ function drehMisch(obj, a, b, f) {
 
 // Bein per IK: Fuß (Sohle) an Position fx (seitlich), fz (vorne = −), Höhe h über Boden.
 // Koordinaten im Raum der Hüfte (Drehung um y wird mitgenommen). zehen: − = Zehen nach unten.
-function bein(p, s, fx, fz, h = 0, zehen = 0) {
+export function bein(p, s, fx, fz, h = 0, zehen = 0) {
   const leg = s < 0 ? p.legL : p.legR, shin = s < 0 ? p.shinL : p.shinR, foot = s < 0 ? p.footL : p.footR;
   const hp = p.hips.position;
   const dx = fx - s * HUEFT_X; // seitlicher Versatz relativ zum Hüftgelenk
@@ -75,7 +75,7 @@ function beineFest(p, breite = 0.12, vorR = 0, vorL = 0) {
   bein(p, 1, breite - x, vorR);
 }
 // Kopf hält den Blick grob waagerecht, plus Zusatz
-function kopf(p, ex = 0, ey = 0, ez = 0) {
+export function kopf(p, ex = 0, ey = 0, ez = 0) {
   const { hips, torso, head } = p;
   head.rotation.set(-(hips.rotation.x + torso.rotation.x) * 0.8 + ex, ey, -(hips.rotation.z + torso.rotation.z) * 0.6 + ez);
 }
@@ -300,6 +300,125 @@ function erntestampfer(p, t) {
   kopf(p, n >= 4 && n < 6 ? -0.25 : 0.05, 0, n < 4 ? 0.12 * (n % 2 ? 1 : -1) * sin(Math.PI * tau) : 0);
 }
 
+// ---------- Shop-Emotes ----------
+const zyklus = (t, P) => (((t / P) % 1) + 1) % 1;
+const huelle = (u, a, b, r = 0.06) => glatt((u - a) / r) * (1 - glatt((u - b + r) / r)); // 0 → 1 → 0 zwischen a und b
+
+// 9. Langsamer Applaus – klatscht betont träge und nickt anerkennend
+function applaus(p, t) {
+  grundhaltung(p);
+  const P = 0.95, u = zyklus(t, P), zu = u < 0.2 ? glatt(u / 0.2) : 1 - glatt((u - 0.3) / 0.6), w = TAU * t / (P * 4);
+  p.hips.position.set(0.035 * sin(w), 0.915, 0); p.torso.rotation.set(0.05 - 0.03 * zu, 0.06 * sin(w), -0.04 * sin(w));
+  beineFest(p, 0.13, -0.05, 0.05);
+  const y = 0.32 + 0.6 * zu;
+  dreh(p.armR, ['y', y], ['x', 0.62]); dreh(p.armL, ['y', -y], ['x', 0.7]);
+  p.foreArmR.rotation.x = 1.25; p.foreArmL.rotation.x = 1.15;
+  kopf(p, 0.05 - 0.1 * glatt(1 - Math.abs(u - 0.4) * 3), 0.1 * sin(w), 0.08 * sin(w));
+}
+
+// 10. Bizepsschau – Doppelbizeps, dann Seitpose mit angezogenem Arm, im Wechsel
+function bizepsschau(p, t) {
+  grundhaltung(p);
+  const u = zyklus(t, 5.2), f = huelle(u, 0.5, 1, 0.09), puls = 0.09 * Math.max(0, sin(TAU * t / 0.65));
+  p.hips.position.y = 0.91 - 0.03 * f; p.hips.rotation.y = -0.65 * f;
+  p.torso.rotation.set(0.05 - 0.09 * f, -0.12 * f, 0);
+  bein(p, -1, -0.17, 0.05); bein(p, 1, 0.17, -0.04 - 0.12 * f, 0.05 * f, -0.35 * f);
+  drehMisch(p.armR, [['y', -Math.PI / 2], ['z', 1.62], ['x', -0.05]], [['y', 1.25], ['x', 0.28]], f);
+  drehMisch(p.armL, [['y', Math.PI / 2], ['z', -1.62], ['x', -0.05]], [['y', -1.15], ['x', 0.3]], f);
+  p.foreArmR.rotation.x = 2.0 + puls - 0.45 * f; p.foreArmL.rotation.x = 2.0 + puls - 0.6 * f;
+  kopf(p, 0.02, 0.55 * f + 0.45 * sin(TAU * t / 2.6) * (1 - f), 0);
+}
+
+// 11. Hüftkreisel – Knie federn, Hüfte kreist, ein Finger zeigt zur Decke
+function hueftkreisel(p, t) {
+  grundhaltung(p);
+  const P = 0.86, w = TAU * t / P, u = zyklus(t, P * 8), re = 1 - glatt((u - 0.46) / 0.05) + glatt((u - 0.95) / 0.05);
+  p.hips.position.set(0.075 * sin(w), 0.865 + 0.02 * cos(2 * w), 0.05 * cos(w));
+  p.hips.rotation.set(0.1 * cos(w), 0.28 * sin(w), 0.1 * sin(w)); p.torso.rotation.set(-0.12 * cos(w), -0.3 * sin(w), -0.16 * sin(w));
+  const x = p.hips.position.x, z = p.hips.position.z;
+  bein(p, -1, -0.2 - x, 0.1 - z, 0.045 * Math.max(0, sin(w)), -0.4 * Math.max(0, sin(w))); bein(p, 1, 0.2 - x, -0.08 - z, 0.045 * Math.max(0, -sin(w)), -0.4 * Math.max(0, -sin(w)));
+  for (const [arm, fore, s, k] of [[p.armR, p.foreArmR, 1, re], [p.armL, p.foreArmL, -1, 1 - re]]) {
+    drehMisch(arm, [['z', s * (0.45 + 0.1 * sin(w))], ['x', 0.25 + 0.2 * sin(w)]], [['z', s * 2.55], ['x', 0.25 + 0.08 * sin(2 * w)]], k); fore.rotation.x = 1.05 - 0.9 * k;
+  }
+  kopf(p, 0.1 * k01(sin(w)), 0.35 * (2 * re - 1), 0.12 * sin(w));
+}
+const k01 = (x) => (x + 1) / 2;
+
+// 12. Luftgitarre – breite Beine, wilder Anschlag, Kopf nickt, am Ende die große Windmühle
+function luftgitarre(p, t) {
+  grundhaltung(p);
+  const B = 0.42, w = TAU * t / B, u = zyklus(t, B * 12), gross = huelle(u, 0.68, 1, 0.05), W = TAU * 2 * klemm((u - 0.7) / 0.27);
+  p.hips.position.set(0.03 * sin(w / 4), 0.84 + 0.025 * cos(w), 0); p.torso.rotation.set(0.16 - 0.28 * gross + 0.05 * cos(w), -0.2, 0.05 * sin(w / 4));
+  beineFest(p, 0.26, -0.12, 0.12);
+  p.armL.rotation.set(0.72 + 0.12 * gross, 0, -0.75 - 0.06 * sin(w / 2)); p.foreArmL.rotation.x = 1.15 + 0.18 * sin(w / 2);
+  const schlag = 0.22 * sin(w * 2);
+  drehMisch(p.armR, [['y', 0.95], ['x', 0.12 + schlag * 0.35]], [['x', 0.2 + W], ['z', 0.18]], gross); p.foreArmR.rotation.x = 1.42 + schlag - 1.25 * gross;
+  kopf(p, -0.2 + 0.28 * cos(w) * (1 - gross) + 0.3 * gross, 0.3 * (1 - gross), 0.1 * sin(w / 2));
+}
+
+// 13. Torjubel – Anlauf, Sprung mit halber Drehung, breite Landung mit Armen nach unten außen
+function torjubel(p, t) {
+  grundhaltung(p);
+  const T = 3.6, s = zyklus(t, T) * T, hoch = klemm((s - 0.45) / 0.62), luft = sin(Math.PI * hoch), ab = glatt((s - 0.1) / 0.3) * (1 - glatt((s - 0.42) / 0.12)), land = glatt((s - 0.98) / 0.1) * (1 - glatt((s - 3.1) / 0.45)), auf = glatt((s - 0.45) / 0.2) * (1 - glatt((s - 0.92) / 0.14));
+  const sack = land * Math.exp(-Math.max(0, s - 1.07) * 5) * 0.1, h = 0.42 * luft;
+  p.hips.position.y = 0.92 - 0.2 * ab + h - 0.075 * land - sack;
+  p.hips.rotation.y = TAU * glatt((s - 0.5) / 0.52);
+  p.torso.rotation.set(-0.3 * ab + 0.1 * auf + 0.13 * land, 0, 0);
+  const b = 0.11 + 0.22 * land + 0.05 * auf;
+  bein(p, -1, -b, 0.02 + 0.12 * auf, Math.max(0, h - 0.06 * auf), -0.6 * auf); bein(p, 1, b, -0.02 - 0.05 * auf, h + 0.1 * auf, -0.6 * auf);
+  for (const [arm, fore, q] of [[p.armR, p.foreArmR, 1], [p.armL, p.foreArmL, -1]]) {
+    arm.rotation.set(-0.7 * ab + 0.35 * auf - 0.38 * land, 0, q * (0.15 + 2.55 * auf + 0.5 * land)); fore.rotation.x = 0.2 + 0.7 * ab + 0.1 * auf - 0.12 * land;
+  }
+  kopf(p, 0.12 * land + 0.2 * auf, 0, 0);
+}
+
+// 14. Rundtritt – Ausholen, eingesprungene Drehung auf dem Standbein, Fuß auf Kopfhöhe, ruhige Kampfstellung
+function rundtritt(p, t) {
+  grundhaltung(p);
+  const T = 2.6, s = zyklus(t, T) * T, hol = glatt((s - 0.35) / 0.3) * (1 - glatt((s - 0.62) / 0.15)), tritt = glatt((s - 0.66) / 0.2) * (1 - glatt((s - 1.12) / 0.26)), wipp = 0.012 * sin(TAU * s / 0.65);
+  p.hips.position.y = 0.885 + wipp - 0.05 * hol + 0.035 * tritt; p.hips.rotation.y = -0.6 - 0.45 * hol + (TAU + 0.45 * hol) * glatt((s - 0.62) / 0.88);
+  p.hips.rotation.z = 0.42 * tritt; p.torso.rotation.set(-0.08 * (1 - tritt), -0.3 * hol + 0.3 * tritt, 0.32 * tritt);
+  bein(p, -1, -0.13 + 0.05 * tritt, 0.14 * (1 - tritt), 0.0); p.legL.rotation.z -= 0.42 * tritt;
+  bein(p, 1, 0.13, -0.16 * (1 - tritt), 0.02 * hol, -0.2 * hol);
+  const streck = glatt((s - 0.76) / 0.12) * (1 - glatt((s - 1.05) / 0.16));
+  p.legR.rotation.x += (0.35 - p.legR.rotation.x) * tritt; p.legR.rotation.z += (1.55 - p.legR.rotation.z) * tritt; p.shinR.rotation.x += (-1.5 * (1 - streck) - p.shinR.rotation.x) * tritt; p.footR.rotation.x += (-0.5 - p.footR.rotation.x) * tritt; p.footR.rotation.z *= 1 - tritt;
+  // Fäuste oben, beim Tritt fliegt der rechte Arm als Gegengewicht nach hinten
+  drehMisch(p.armR, [['y', 0.5], ['x', 0.75]], [['z', 0.95], ['x', -0.45]], tritt); p.foreArmR.rotation.x = 1.95 - 1.2 * tritt;
+  dreh(p.armL, ['y', -0.45], ['x', 0.95 - 0.1 * tritt]); p.foreArmL.rotation.x = 1.75 + wipp * 4;
+  kopf(p, 0, 0.45 * hol - 0.25 * tritt, -0.3 * tritt);
+}
+
+// 15. Rückwärtsgleiter – eine Ferse hoch, das andere Bein rutscht flach nach hinten, im Kreis
+function rueckwaertsgleiter(p, t) {
+  grundhaltung(p);
+  const P = 1.3, u = zyklus(t, P), w = TAU * u, halb = u < 0.5, v = glatt((u % 0.5) * 2);
+  // gleitender Fuß flach von vorn nach hinten, der andere steht hinten auf der Spitze und senkt sich nach vorn
+  const zGleit = -0.17 + 0.36 * v, hStand = 0.085 * (1 - glatt((v - 0.72) / 0.28)), zStand = 0.19 - 0.36 * v;
+  p.hips.position.set(0.02 * sin(w), 0.885 + 0.012 * cos(2 * w), 0); p.hips.rotation.y = TAU * zyklus(t, P * 6) ; p.torso.rotation.set(0.07, 0.12 * sin(w), 0.03 * sin(w));
+  const a = halb ? -1 : 1; bein(p, a, a * 0.09 - p.hips.position.x, zGleit, 0, 0); bein(p, -a, -a * 0.09 - p.hips.position.x, zStand, hStand, -hStand * 9);
+  p.armR.rotation.set(0.42 * sin(w), 0, 0.2); p.armL.rotation.set(-0.42 * sin(w), 0, -0.2); p.foreArmR.rotation.x = 0.55 + 0.25 * sin(w); p.foreArmL.rotation.x = 0.55 - 0.25 * sin(w);
+  // zwischendurch eine Hand an die Hutkrempe
+  const hut = huelle(zyklus(t, P * 6), 0.55, 0.9, 0.06);
+  if (hut > 0) { p.armR.quaternion.slerp(quat(p.armR, [['y', 0.95], ['x', 1.75]]), hut); p.foreArmR.rotation.x += (2.0 - p.foreArmR.rotation.x) * hut; }
+  kopf(p, -0.12 - 0.14 * hut + 0.05 * cos(2 * w), 0, 0.1 * sin(w));
+}
+
+// 16. Liegestütze – flach am Boden, zwischendurch einarmig
+const LIEGE = Math.PI / 2 - 0.2;
+function liegestuetze(p, t) {
+  grundhaltung(p);
+  const P = 1.25, u = zyklus(t, P), tief = (1 - cos(TAU * u)) / 2, ein = huelle(zyklus(t, P * 6), 0.5, 1, 0.05), w = LIEGE + 0.17 * tief;
+  // Körper als Brett um die Fußspitzen: Hüfte 0,92 m davon entfernt
+  p.hips.rotation.x = -w; p.hips.position.set(0, 0.1 + 0.93 * cos(w), -0.93 * sin(w) + 0.75); p.torso.rotation.x = 0;
+  for (const [leg, shin, foot, s] of [[p.legL, p.shinL, p.footL, -1], [p.legR, p.shinR, p.footR, 1]]) { leg.rotation.set(0, 0, s * (0.05 + 0.13 * ein)); shin.rotation.x = -0.02; foot.rotation.x = 0.35; }
+  // Schulterhöhe über dem Boden bestimmt die Ellbogenbeugung (Oberarm 0,28, Unterarm 0,27 bis zum Handteller)
+  const schulter = p.hips.position.y + 0.48 * cos(w), d = klemm(schulter - 0.03, 0.2, 0.545), g = Math.acos(klemm((0.28 ** 2 + d * d - 0.27 ** 2) / (0.56 * d), -1, 1)), e = Math.acos(klemm((0.27 ** 2 + d * d - 0.28 ** 2) / (0.54 * d), -1, 1));
+  p.armR.rotation.set(w - g, 0, 0.12); p.foreArmR.rotation.x = g + e;
+  p.armL.rotation.set(w - g, 0, -0.12); p.foreArmL.rotation.x = g + e;
+  if (ein > 0) { p.armL.quaternion.slerp(quat(p.armL, [['y', -1.9], ['x', -0.55], ['z', -0.25]]), ein); p.foreArmL.rotation.x += (1.6 - p.foreArmL.rotation.x) * ein; p.torso.rotation.y = -0.06 * ein; }
+  p.head.rotation.set(0.75 - 0.2 * tief, 0.25 * sin(TAU * t / (P * 3)), 0);
+}
+
 export const EMOTES = [
   { id: 'winken', name: 'Hallo!', rarity: 'common', desc: 'Freundliches Winken mit leichtem Wippen.', pose: winken },
   { id: 'wackelpudding', name: 'Wackelpudding', rarity: 'common', desc: 'Der ganze Körper wabbelt wie Götterspeise.', pose: wackelpudding },
@@ -309,6 +428,14 @@ export const EMOTES = [
   { id: 'pizzabaecker', name: 'Pizzabäcker', rarity: 'rare', desc: 'Teig hoch, drehen, fangen – mit Ausfallschritt.', pose: pizzabaecker },
   { id: 'windmuehle', name: 'Windmühle', rarity: 'epic', desc: 'Arme kreisen wie Mühlenflügel im Sturm.', pose: windmuehle },
   { id: 'erntestampfer', name: 'Erntestampfer', rarity: 'epic', desc: 'Stampfen, klatschen, drehen – Volkstanz zum Erntefest.', pose: erntestampfer },
+  { id: 'applaus', name: 'Langsamer Applaus', rarity: 'uncommon', desc: 'Ganz großes Kino. Wirklich. Bravo.', pose: applaus },
+  { id: 'liegestuetze', tief: true, name: 'Liegestütze', rarity: 'uncommon', desc: 'Während die anderen nachladen, wird hier trainiert.', pose: liegestuetze },
+  { id: 'bizepsschau', name: 'Bizepsschau', rarity: 'rare', desc: 'Links der Berg, rechts der Berg, dazwischen viel Selbstvertrauen.', pose: bizepsschau },
+  { id: 'hueftkreisel', name: 'Hüftkreisel', rarity: 'rare', desc: 'Die Hüfte macht, was sie will, der Finger zeigt zur Decke.', pose: hueftkreisel },
+  { id: 'luftgitarre', name: 'Luftgitarre', rarity: 'rare', desc: 'Kein Instrument, kein Verstärker, trotzdem viel zu laut.', pose: luftgitarre },
+  { id: 'rueckwaertsgleiter', name: 'Rückwärtsgleiter', rarity: 'epic', desc: 'Geht vorwärts und kommt trotzdem hinten an.', pose: rueckwaertsgleiter },
+  { id: 'rundtritt', name: 'Rundtritt', rarity: 'epic', desc: 'Der Luftzug allein reicht schon für eine Verwarnung.', pose: rundtritt },
+  { id: 'torjubel', name: 'Torjubel', rarity: 'legendary', desc: 'Anlauf, Drehung, Landung. Das Tor davor ist Nebensache.', pose: torjubel },
 ];
 
 // ---------------------------------------------------------------
@@ -328,6 +455,7 @@ function vorschau(ctx, id, zeiten = ZEITEN, dreh = Math.PI) {
   g.userData.name = 'Emote ' + e.name;
   return g;
 }
+export const vorschauEmote = (id, zeiten) => (ctx) => vorschau(ctx, id, zeiten);
 export function vorschauWinken(ctx) { return vorschau(ctx, 'winken'); }
 export function vorschauWackelpudding(ctx) { return vorschau(ctx, 'wackelpudding'); }
 export function vorschauHampelmann(ctx) { return vorschau(ctx, 'hampelmann'); }

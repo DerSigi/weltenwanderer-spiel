@@ -145,7 +145,7 @@ export function createBuehne(renderer, qualitaet = () => ({ msaa: 4, ssr: 24 }))
   const sonne = new THREE.DirectionalLight(0xff9d58, 8.5); sonne.position.copy(SONNE).multiplyScalar(34); sonne.target.position.set(0, 0, 0); sonne.castShadow = true; scene.add(sonne, sonne.target);
   Object.assign(sonne.shadow.camera, { left: -11, right: 11, bottom: -4, top: 10, near: 1, far: 56 }); sonne.shadow.mapSize.set(2048, 2048); sonne.shadow.bias = -0.0006; sonne.shadow.normalBias = 0.03; sonne.shadow.radius = 2.2;
   // Führungslicht von vorn (großer Strahler neben der Kamera), zeichnet das Gesicht
-  const fuehrung = new THREE.SpotLight(0xfff0e0, 185, 30, 0.42, 0.9, 1.8); const FP = new THREE.Vector3(4.6, 4.2, 4.6), FZ = new THREE.Vector3(0, 0.9, -0.6);
+  const fuehrung = new THREE.SpotLight(0xfff0e0, 185, 30, 0.42, 0.9, 1.8); let FW = 0.42; const FP = new THREE.Vector3(4.6, 4.2, 4.6), FZ = new THREE.Vector3(0, 0.9, -0.6);
   fuehrung.position.copy(FP); fuehrung.target.position.copy(FZ); fuehrung.castShadow = true; fuehrung.shadow.mapSize.set(1024, 1024); fuehrung.shadow.bias = -0.0008; fuehrung.shadow.normalBias = 0.02; fuehrung.shadow.radius = 2; Object.assign(fuehrung.shadow.camera, { near: 1, far: 22 }); scene.add(fuehrung, fuehrung.target);
   // Kantenlicht von schräg hinten (ohne Schatten), löst Schultern und Kopf vom Hintergrund
   const kante = new THREE.SpotLight(0xffb070, 210, 14, 0.5, 0.8, 1.8); kante.position.set(-3.4, 3.9, -3.6); kante.target.position.set(0, 1.35, 0); scene.add(kante, kante.target);
@@ -283,14 +283,19 @@ export function createBuehne(renderer, qualitaet = () => ({ msaa: 4, ssr: 24 }))
       const a = ziel(W, H, { depthBuffer: true, samples: 4 }), b = new THREE.WebGLRenderTarget(W, H, { depthBuffer: false });
       renderer.setRenderTarget(a); renderer.render(scene, fotoKam); G.tW.value = a.texture; zeichne(foto, b);
       const px = new Uint8Array(W * H * 4); renderer.readRenderTargetPixels(b, 0, 0, W, H, px); a.dispose(); b.dispose();
-      scene.remove(obj); obj.position.x = x0; boden.visible = staub.visible = himmel.visible = halle.visible = true; fuehrung.position.copy(FP); fuehrung.target.position.copy(FZ); fuehrung.angle = 0.42;
+      scene.remove(obj); obj.position.x = x0; boden.visible = staub.visible = himmel.visible = halle.visible = true; fuehrung.position.copy(FP); fuehrung.target.position.copy(FZ); fuehrung.angle = FW;
       const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), img = g.createImageData(W, H);
       for (let y = 0; y < H; y++) img.data.set(px.subarray((H - 1 - y) * W * 4, (H - y) * W * 4), y * W * 4);
       g.putImageData(img, 0, 0); return c.toDataURL();
     });
   }
   return {
-    scene, camera, figuren, platz, render, groesse, fotografiere,
+    scene, camera, figuren, platz, render, groesse, fotografiere, material: M,
+    /** Führungs- und Kantenlicht für eine Gruppe aufziehen (breit = halbe Breite in m, tief = Mitte der Gruppe auf z); ohne Angabe wieder auf eine Figur */
+    licht(breit = 0, tief = 0) {
+      const w = Math.max(0.42, Math.atan((breit + 0.9) / 7.6)); fuehrung.angle = FW = w; FZ.z = -0.6 + tief; fuehrung.target.position.copy(FZ); fuehrung.intensity = 185 * (breit ? 1.9 : 1);
+      kante.angle = breit ? 0.95 : 0.5; kante.intensity = breit ? 330 : 210; kante.position.set(breit ? -4.6 : -3.4, breit ? 4.6 : 3.9, breit ? -5.2 : -3.6); kante.distance = breit ? 18 : 14; kante.target.position.set(0, 1.35, tief);
+    },
     /** Texturen sind da: Umgebungskarte neu aufnehmen */
     neu() { umgebungAlt = true; },
     /** Grafikspeicher der Bühne freigeben (beim Schließen der Lobby), render() legt ihn wieder an */

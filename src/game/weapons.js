@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { toon, palette, mesh } from '../world/materials.js';
 import { makeRng } from '../world/noise.js';
 import * as W from '../weapons/waffen.js';
+import { messerModell } from '../weapons/messer.js';
 
 export const RARITIES = {
   common:    { name: 'Gewöhnlich',    color: 0xb0b0b0, css: '#b0b0b0', weight: 40 },
@@ -31,6 +32,10 @@ export const WEAPONS = {
   doppelzorn:   { name: 'SxS 12 Doppelflinte', type: 'Doppelflinte', ammo: '12g',       rarity: 'legendary', build: W.buildDoppelzorn,   dmg: 12, rps: 3,   mag: 2,  reload: 2.4, spread: 5,   pellets: 12, auto: false, range: 45,  zoom: 1.2, rl: 'break', sound: 'shotgun', klang: 'doppel' },
   sternbrecher: { name: 'XM-E1 Energiegewehr', type: 'Energiegewehr', ammo: 'cell',      rarity: 'legendary', build: W.buildSternbrecher, dmg: 27, rps: 7,   mag: 40, reload: 2.4, spread: 0.6, pellets: 1,  auto: true,  range: 600, zoom: 2.2, energy: true, rl: 'cell', sound: 'energy' },
 };
+/** Das Messer hat man immer dabei, es steht nicht in WEAPONS (keine Beute, keine Munition). Kennung: 'messer' oder 'messer:<skin>'. */
+export const MESSER_DEF = { name: 'Messer', type: 'Messer', rarity: 'common', nah: true, zoom: 1, rps: 2 };
+export const istMesser = (id) => typeof id === 'string' && id.startsWith('messer');
+export const waffenDef = (id) => WEAPONS[id] || (istMesser(id) ? MESSER_DEF : undefined);
 export const WEAPON_IDS = Object.keys(WEAPONS);
 /** Dauer eines vollen Nachladens (z. B. für Bots). Bei Patronen einzeln: Summe aller Patronen. */
 export function fullReloadTime(def) { return def.rl === 'shell' ? def.reload * def.mag : def.reload; }
@@ -59,6 +64,7 @@ function countOf(rarity) { return WEAPON_IDS.filter(id => WEAPONS[id].rarity ===
 const modelCache = new Map();
 /** Neues 3D-Modell einer Waffe (geteilte Geometrien, eigene Gruppe). */
 export function weaponModel(id) {
+  if (istMesser(id)) return messerModell(id.slice(7));
   const def = WEAPONS[id];
   if (!modelCache.has(id)) modelCache.set(id, def.build({ THREE, toon, palette, mesh, rng: makeRng(7), rarityColor: RARITIES[def.rarity].color }));
   const src = modelCache.get(id); const g = src.clone(true); g.userData = { ...src.userData };

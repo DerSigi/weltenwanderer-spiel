@@ -1,5 +1,6 @@
 import { spawnBots, updateBots, clearBots } from './bots.js';
-import { cleanSkin, cleanGlider } from './skinIds.js';
+import { cleanSkin, cleanGlider, cleanSiegpose } from './skinIds.js';
+import { siegerehrung, beenden, willZurueck } from './siegerehrung.js';
 import { cleanProfil } from './profile.js';
 import { arenaNetz } from './botsArena.js';
 import { modusById, KLASSEN } from './modi.js';
@@ -47,7 +48,7 @@ export class GameServer {
     this.fz = new Map(); this.plaetze = null; if (collision) aufstellen(this, true); // Fahrzeuge (fahrbetrieb.js)
   }
   now() { return Date.now(); }
-  broadcast(msg, except = null) { msg.now = this.now(); const s = JSON.stringify(msg); for (const p of this.players.values()) if (!p.bot && p !== except) p.conn.send(s); }
+  broadcast(msg, except = null) { msg.now = this.now(); this.modus?.mitschneiden?.(msg); const s = JSON.stringify(msg); for (const p of this.players.values()) if (!p.bot && p !== except) p.conn.send(s); }
   sendTo(p, msg) { msg.now = this.now(); p.conn.send(JSON.stringify(msg)); }
   // Nur an menschliche Mitspieler im selben Team (inkl. Absender) – Gegner erfahren nichts.
   sendTeam(p, msg) { msg.now = this.now(); const s = JSON.stringify(msg); for (const o of this.players.values()) if (!o.bot && o.inMatch && o.team === p.team) o.conn.send(s); }
@@ -56,7 +57,7 @@ export class GameServer {
   arenaBots() { const n = modusById(this.spielart).plaetze; return n ? Math.max(0, n - [...this.players.values()].filter(p => !p.bot).length) : this.botCount; }
   lobbyInfo() {
     return { t: 'lobby', map: this.map, zufall: this.zufall, spielart: this.spielart, botCount: this.botCount, maxBots: MAX_BOTS, teamSize: this.teamSize, host: this.host, phase: this.phase,
-      players: [...this.players.values()].map(p => ({ id: p.id, bot: !!p.bot, name: p.name, color: p.color, skin: p.skin, glider: p.glider, team: p.team, alive: p.alive, inMatch: p.inMatch, kills: p.kills })) };
+      players: [...this.players.values()].map(p => ({ id: p.id, bot: !!p.bot, name: p.name, color: p.color, skin: p.skin, glider: p.glider, siegpose: p.siegpose, team: p.team, alive: p.alive, inMatch: p.inMatch, kills: p.kills })) };
   }
 
   /**
@@ -75,17 +76,17 @@ export class GameServer {
   /** konto: { neu } bei geprüfter Anmeldung (nur aus hello), sonst Gast ohne gespeicherten Fortschritt */
   join(conn, name, skin, glider, profil, konto = null) {
     const id = this.nextId++;
-    const p = { id, conn, name: String(name || 'Spieler ' + id).slice(0, 16), color: COLORS[(id - 1) % COLORS.length], skin: cleanSkin(skin), glider: cleanGlider(glider), team: 0, hp: 100, shield: 0, alive: this.phase === 'lobby', inMatch: false, kills: 0, state: null, bleed: { light: false, heavy: false } };
+    const p = { id, conn, name: String(name || 'Spieler ' + id).slice(0, 16), color: COLORS[(id - 1) % COLORS.length], skin: cleanSkin(skin), glider: cleanGlider(glider), siegpose: cleanSiegpose(profil?.siegpose), team: 0, hp: 100, shield: 0, alive: this.phase === 'lobby', inMatch: false, kills: 0, state: null, bleed: { light: false, heavy: false } };
     p.konto = !!(konto && this.profiles);
     // Gespeichertes Profil des Kontos: mit dem Stand des Clients zusammenführen, Skin/Gleiter daraus übernehmen
-    const saved = p.konto && this.profiles.update(p.name, { ...cleanProfil(profil), skin: p.skin, glider: p.glider, ts: profil?.ts });
-    if (saved) { p.skin = saved.skin; p.glider = saved.glider; }
+    const saved = p.konto && this.profiles.update(p.name, { ...cleanProfil(profil), skin: p.skin, glider: p.glider, siegpose: p.siegpose, ts: profil?.ts });
+    if (saved) { p.skin = saved.skin; p.glider = saved.glider; p.siegpose = saved.siegpose; }
     this.players.set(id, p); conn.player = p;
     if (!this.host || !this.players.has(this.host)) this.host = id;
-    this.sendTo(p, { t: 'welcome', map: this.map, id, color: p.color, skin: p.skin, glider: p.glider, name: p.name, profil: saved || undefined, konto: p.konto ? (konto.neu ? 'neu' : 'ok') : undefined, spawn: this.lobbySpot(), phase: this.phase, teamSize: this.teamSize, host: this.host,
+    this.sendTo(p, { t: 'welcome', map: this.map, id, color: p.color, skin: p.skin, glider: p.glider, siegpose: p.siegpose, name: p.name, profil: saved || undefined, konto: p.konto ? (konto.neu ? 'neu' : 'ok') : undefined, spawn: this.lobbySpot(), phase: this.phase, teamSize: this.teamSize, host: this.host,
       items: [...this.items.values()], opened: [...this.opened], tueren: this.collision?.tueren?.offene() || [], bus: this.bus, zone: this.zone, fahrzeuge: fahrzeugListe(this), spielart: this.spielart, modus: this.modus ? this.modus.info() : undefined,
-      players: [...this.players.values()].filter(o => o !== p).map(o => ({ id: o.id, bot: !!o.bot, name: o.name, color: o.color, skin: o.skin, glider: o.glider, team: o.team, hp: o.hp, sh: o.shield || 0, alive: o.alive, inMatch: o.inMatch, kills: o.kills, state: o.state, down: o.down ? o.down.until : 0 })) });
-    this.broadcast({ t: 'join', id, name: p.name, color: p.color, skin: p.skin, glider: p.glider, team: p.team, alive: p.alive }, p);
+      players: [...this.players.values()].filter(o => o !== p).map(o => ({ id: o.id, bot: !!o.bot, name: o.name, color: o.color, skin: o.skin, glider: o.glider, siegpose: o.siegpose, team: o.team, hp: o.hp, sh: o.shield || 0, alive: o.alive, inMatch: o.inMatch, kills: o.kills, state: o.state, down: o.down ? o.down.until : 0 })) });
+    this.broadcast({ t: 'join', id, name: p.name, color: p.color, skin: p.skin, glider: p.glider, siegpose: p.siegpose, team: p.team, alive: p.alive }, p);
     if (this.modus && this.phase === 'match') this.modus.beitreten(p); // in den Spielarten steigt man mitten in der Runde ein
     this.broadcast(this.lobbyInfo());
     return p;
@@ -109,13 +110,14 @@ export class GameServer {
     const p = conn.player; if (!p || fahrNachricht(this, p, msg)) return;
     switch (msg.t) {
       case 'state': if (this.modus && (!p.alive || msg.s?.po === 'dead')) break; p.state = msg.s; this.broadcast({ t: 'state', id: p.id, s: msg.s }, p); break;
-      case 'shot': p.schutz = 0; p.schussT = this.now(); laerm(this, p.state?.p, p); this.broadcast({ t: 'shot', id: p.id, a: msg.a, b: msg.b, w: msg.w }, p); break;
+      case 'shot': p.schutz = 0; if (msg.w !== 'messer') { p.schussT = this.now(); laerm(this, p.state?.p, p); } this.broadcast({ t: 'shot', id: p.id, a: msg.a, b: msg.b, w: msg.w, ...(msg.h && { h: 1 }) }, p); break;
       case 'hit': {
         const v = this.players.get(msg.target);
         if (!v || !v.alive || !able(p) || this.phase !== 'match' || !v.inMatch) break;
         if (v.team === p.team && v !== p) break; // kein Teambeschuss
         if (this.modus?.geschuetzt(v, p)) break;
-        const dmg = Math.max(0, Math.min(400, +msg.dmg || 0));
+        if (msg.w === 'messer' && p.state?.p && v.state?.p && Math.hypot(...p.state.p.map((c, i) => c - v.state.p[i])) > 4.5) break; // Messer reicht nur auf Armlänge (mit Spielraum für Laufwege)
+        const dmg = Math.max(0, Math.min(msg.w === 'messer' ? 200 : 400, +msg.dmg || 0));
         const res = this.damage(v, dmg, p, msg.w, !!msg.head);
         if (!this.modus && v.alive && !v.down && res && res.hp > 0) { // Schild fängt den Treffer ab: keine Blutung // Blutungen wie in Tarkov
           const r = Math.random(); let changed = false;
@@ -170,7 +172,7 @@ export class GameServer {
         if (this.phase !== 'lobby') break;
         const klein = modusById(this.spielart).arena, t = Math.max(0, Math.min(klein ? 2 : 12, msg.team | 0));
         if (t && [...this.players.values()].filter(o => o.team === t && o !== p).length >= (klein ? 12 : this.teamSize)) { this.sendTo(p, { t: 'toast', text: `Team ${t} ist voll` }); break; }
-        p.team = t; this.broadcast(this.lobbyInfo()); break;
+        p.team = p.teamWunsch = t; this.broadcast(this.lobbyInfo()); break;
       }
       case 'settings': {
         if (p.id !== this.host || this.phase !== 'lobby') break;
@@ -184,7 +186,7 @@ export class GameServer {
         this.broadcast(this.lobbyInfo()); break;
       }
       case 'klasse': if (KLASSEN.some(k => k.id === msg.k)) p.klasse = msg.k; break; // Ausrüstung ab dem nächsten Einstieg
-      case 'kauf': case 'aktion': case 'ablegen': this.modus?.nachricht?.(p, msg); break; // Bombenmodus (bombe.js)
+      case 'kauf': case 'aktion': case 'ablegen': case 'weiter': this.modus?.nachricht?.(p, msg); break; // Bombenmodus (bombe.js)
       case 'bot': botNachricht(this, p, msg, MAX_BOTS); break; // Bots während der Runde (botsVerwalten.js)
       case 'wieder': if (this.modus && p.aus) { p.aus = false; p.wieder = Math.max(this.now() + 1000, Number.isFinite(p.wieder) ? p.wieder : 0); } break; // aus dem Lobby-Bildschirm zurück ins Spiel
       case 'returnLobby':
@@ -192,7 +194,7 @@ export class GameServer {
         // aufgeben: Runde lebend verlassen (Pausemenü), man scheidet aus
         if (msg.aufgeben && !p.bot && p.alive && p.inMatch && this.phase === 'match') this.eliminate(p, p, 'aufgabe');
         // Jeder Mensch darf zurück, sobald die Runde vorbei ist oder kein Mensch mehr lebt (sonst nur Lobby-Bildschirm im Client)
-        if (!p.bot && (this.phase==='end' || (this.phase==='match' &&
+        if (!p.bot && ((this.phase==='end' && willZurueck(this, p)) || (this.phase==='match' &&
             ![...this.players.values()].some(o=>!o.bot && o.alive && o.inMatch)))) this.backToLobby();
         break;
       case 'start': if (p.id !== this.host || this.phase !== 'lobby' || this.startWarten) break;
@@ -223,8 +225,8 @@ export class GameServer {
       case 'revive': startRevive(this, p, msg.target | 0); break;
       case 'reviveStop': stopHelping(this, p); break;
       case 'look': // Skin/Gleiter wechseln (Spind in der Lobby)
-        p.skin = cleanSkin(msg.skin); p.glider = cleanGlider(msg.glider);
-        this.broadcast({ t: 'look', id: p.id, skin: p.skin, glider: p.glider }, p); this.broadcast(this.lobbyInfo()); break;
+        p.skin = cleanSkin(msg.skin); p.glider = cleanGlider(msg.glider); p.siegpose = cleanSiegpose(msg.siegpose);
+        this.broadcast({ t: 'look', id: p.id, skin: p.skin, glider: p.glider, siegpose: p.siegpose }, p); this.broadcast(this.lobbyInfo()); break;
       case 'profil': // Fortschritt/Auswahl des Spielers in seinem Konto speichern (Werte können nur wachsen)
         if (p.konto && msg.profil) this.profiles.update(p.name, msg.profil); break;
       case 'chat': { // in einer laufenden Runde mit Teams nur ans eigene Team, sonst an alle
@@ -238,6 +240,7 @@ export class GameServer {
   /** Spielart wählen: die Modi laufen auf der zuletzt gewählten kleinen Karte, Battle Royale auf der zuletzt gewählten großen. */
   setSpielart(id) {
     const m = modusById(id), l = kartenFuer(m); if (!l.length) return;
+    if (m.id !== this.spielart) for (const p of this.players.values()) p.team = p.teamWunsch = 0; // Teamwahl gilt nur für die Spielart, in der sie getroffen wurde
     this.spielart = m.id;
     if (!l.some(k => k.id === this.map)) this.setMap((l.find(k => k.id === (m.arena ? this.arenaMap : this.royaleMap)) || l[0]).id);
   }
@@ -362,19 +365,32 @@ export class GameServer {
     if ((this.startTeams >= 2 && teams.size <= 1) || teams.size === 0) {
       const team = teams.size ? [...teams][0] : null;
       const winners = [...this.players.values()].filter(p => p.inMatch && p.team === team).map(p => p.name);
-      this.phase = 'end'; this.broadcast({ t: 'end', team, winners });
-      this.timers.push({ at: this.now() + 12000, fn: () => this.backToLobby() });
+      beenden(this, { team, winners }, team != null && this.teamSize > 1 ? siegerehrung([...this.players.values()].filter(p => p.inMatch && p.team === team)) : null);
     }
   }
   backToLobby() {
     this.timers.length = 0; this.modus = null; this.startWarten = null;
     clearBots(this);
     this.phase = 'lobby'; this.items.clear(); this.opened.clear(); tuerenZu(this); this.bus = null; this.zone = null;
-    for (const p of this.players.values()) { p.alive = true; p.hp = 100; p.shield = 0; p.state = null; p.kills = 0; p.inMatch = false; p.ping = null; p.bleed = { light: false, heavy: false }; p.down = null; p.helping = 0; p.aus = false; p.getarnt = 0; }
+    for (const p of this.players.values()) { p.alive = true; p.hp = 100; p.shield = 0; p.state = null; p.kills = 0; p.inMatch = false; p.ping = null; p.bleed = { light: false, heavy: false }; p.down = null; p.helping = 0; p.aus = false; p.getarnt = 0; p.team = p.teamWunsch || 0; }
     for (const p of this.players.values()) this.sendTo(p, { t: 'phase', phase: 'lobby', spawn: this.lobbySpot() });
     aufstellen(this); this.broadcast(this.lobbyInfo());
   }
 
+  /**
+   * Battle Royale: Menschen aus einer Lobby spielen zusammen. Es zählt nur die eigene Teamwahl aus der Lobby, nie das Team der letzten Runde.
+   * Wer nichts gewählt hat, kommt in das vollste Team mit freiem Platz; passen nicht alle in eines, füllt sich in Beitrittsreihenfolge das nächste.
+   */
+  teamsBilden(list) {
+    if (this.teamSize === 1) { list.forEach(p => p.team = p.id); return; }
+    const zahl = new Map(), rein = (p, t) => { p.team = t; zahl.set(t, (zahl.get(t) || 0) + 1); }, offen = [];
+    for (const p of list) if (p.teamWunsch && (zahl.get(p.teamWunsch) || 0) < this.teamSize) rein(p, p.teamWunsch); else offen.push(p);
+    for (const p of offen) {
+      let t = [...zahl].filter(([, n]) => n < this.teamSize).sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]?.[0];
+      if (!t) for (t = 1; zahl.has(t);) t++;
+      rein(p, t);
+    }
+  }
   startMatch() {
     const list = [...this.players.values()];
     if (!list.length) return;
@@ -383,14 +399,7 @@ export class GameServer {
       this.items.clear(); this.opened.clear(); tuerenZu(this); this.bus = null; this.zone = null; this.phase = 'match'; this.lastBotTick = this.now();
       this.modus = neuerModus(this, this.spielart, extraMap().arena); this.modus.start(); return;
     }
-    // Teams auffüllen
-    if (this.teamSize === 1) list.forEach(p => p.team = p.id);
-    else {
-      const count = (t) => list.filter(p => p.team === t).length;
-      for (const p of list) if (!p.team || count(p.team) > this.teamSize) {
-        p.team = 0; let t = 1; while (count(t) >= this.teamSize) t++; p.team = t;
-      }
-    }
+    this.teamsBilden(list);
     list.forEach(p => { p.inMatch = true; p.alive = true; p.hp = 100; p.shield = 0; p.kills = 0; p.ping = null; p.bleed = { light: false, heavy: false }; p.down = null; p.helping = 0; });
     for (const p of list) p.state = null;
     this.items.clear(); this.opened.clear(); tuerenZu(this);
@@ -445,7 +454,7 @@ export class GameServer {
   tick(teil = 0, teile = 1) {
     const now = this.now();
     if (teil) { if (this.phase === 'match') { if (this.modus) this.modus.tick(now, teil, teile); else updateBots(this, now, teil, teile); } return; }
-    this.timers = this.timers.filter(t => { if (t.at <= now) { t.fn(); return false; } return true; });
+    for (let i; (i = this.timers.findIndex(t => t.at <= now)) >= 0;) this.timers.splice(i, 1)[0].fn(); // fn darf selbst Timer anlegen oder alle löschen
     if ((this.phase === 'lobby' || this.modus && !botListe(this).length) && this.istArena(this.map) && this.collision) arenaNetz(this, extraMap().arena).bauen(12); // Wege der Bots vorbereiten, auch ohne Bots: sie können mitten in der Runde dazukommen
     if (this.modus) { if (this.phase === 'match') this.modus.tick(now, teil, teile); return; }
     if (this.phase === 'match' && this.botCount) updateBots(this,now,teil,teile);
