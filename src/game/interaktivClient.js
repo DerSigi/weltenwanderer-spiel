@@ -14,7 +14,7 @@ const OBEN = new THREE.Vector3(0, 1, 0), _m = new THREE.Matrix4(), _p = new THRE
 const sanft = (k) => k * k * (3 - 2 * k);
 
 export class InteraktivClient {
-  /** ctx: { scene, camera, me, remotes, sound, col, effekte, grafik, toast, bauCtx, get net(), get world(), get frei() } */
+  /** ctx: { scene, camera, me, remotes, sound, tuerklang, col, effekte, grafik, toast, bauCtx, get net(), get world(), get frei() } */
   constructor(ctx) {
     Object.defineProperties(this, Object.getOwnPropertyDescriptors(ctx));
     this.anim = new Map(); this.schmutzig = true; this.auge = new THREE.Vector3(1e9, 0, 0); this.leben = true;
@@ -143,12 +143,7 @@ export class InteraktivClient {
     this.anim.set(id, { von, nach: z, jetzt: von, t: 0, dauer: TUER_ZEIT[t.typ] }); this.schmutzig = true;
     const at = { x: t.x, y: t.y + 1.2, z: t.z }, S = this.sound, k = 1 / (1 + S.dist(at) / 9); if (k < 0.05) return;
     if (by !== this.me.id) S.emit('door', at, k, 'tuer' + id);
-    if (t.typ === 'tor') for (let i = 0; i < 13; i++) { S.click(1500 + (i % 3) * 500, 0.05, 0.3 * k, 'bandpass', 3, i * 0.18, at); if (i % 4 === 0) S.click(240, 0.3, 0.35 * k, 'lowpass', 1, i * 0.18, at); }
-    else {
-      S.click(z ? 2100 : 1500, 0.05, 0.3 * k, 'bandpass', 2, 0, at); const gross = t.typ === 'scheune';
-      S.beep(gross ? 95 : 210 + (id * 37) % 90, gross ? 0.8 : 0.32, 'sawtooth', 0.05 * k, z ? 1.35 : 0.75, at); S.click(gross ? 260 : 420, gross ? 0.6 : 0.3, 0.16 * k, 'bandpass', 2.5, 0.04, at);
-      if (!z) { S.click(160, 0.16, 0.8 * k, 'lowpass', 0.8, t.typ === 'haus' ? 0.36 : 0.85, at); S.click(1900, 0.04, 0.25 * k, 'bandpass', 2, t.typ === 'haus' ? 0.4 : 0.9, at); }
-    }
+    this.tuerklang.spiele(t, id, !!z, at);
   }
   glocke(id, by) {
     const g = this.world.interaktiv?.glocken[id]; if (!g) return; const at = { x: g[0], y: g[1] + 6, z: g[2] }, S = this.sound, k = 1 / (1 + S.dist(at) / 70);
