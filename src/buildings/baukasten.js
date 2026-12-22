@@ -19,6 +19,8 @@ const ART = new Map([
 // Bunte Töne der alten Modelle → gedeckte, ausgeblichene
 const BLASS = new Map([[P.roofRed, 0x6d4a3d], [0x93402f, 0x6d4a3d], [P.roofBlue, 0x424445], [0x495969, 0x424445], [P.roofGreen, 0x57544b], [0x506048, 0x57544b], [P.thatch, 0x7c7058], [0xa68958, 0x7c7058], [P.cloth, 0x66503f], [P.clothBlue, 0x50574c],
   [P.gold, 0x7d6f4e], [0xe0892f, 0x7f6038], [0xd9822b, 0x7f6038], [0xc8423a, 0x5f4030], [0xe58fb0, 0x7a705a], [0xa9cf74, 0x6f7448], [0xe0782a, 0x7a5636], [P.plaster, 0xb0a690], [P.leaf, 0x59593a], [P.leafDark, 0x47482f], [0x748449, 0x626040], [0x46627a, GLAS], [0x34465a, GLAS], [0x2c3a44, GLAS], [P.wood, 0x685341], [P.woodDark, 0x4a3b2f], [P.woodLight, 0x7b6651], [P.sand, 0x7f7259], [P.dirt, 0x54483a], [P.stone, 0x807a6e], [P.stoneDark, 0x625d52], [P.ancientStone, 0x7a7464], [0xc0b29e, 0x877f6f], [0xa69682, 0x7c7365], [0x948679, 0x786f63]]);
+/** Neue Farbe einer Oberfläche zuordnen (Schlüssel aus STOFFE), z. B. für src/buildings/stadt.js. */
+export const alsStoff = (hex, art) => { ART.set(hex, art); return hex; };
 const hell = (h) => ((h >> 16) & 255) + ((h >> 8) & 255) + (h & 255);
 /** Abgeleiteter Farbton (Abdunklung, Ziegelreihe) behält die Oberfläche und Dämpfung seiner Grundfarbe. */
 export function verwandt(hex, basis) {
@@ -34,6 +36,9 @@ const STOFFE = {
   erde: { surf: 'erde', kachel: 0.5, staerke: 0.8, roughness: 0.96 }, metall: { surf: 'metall', kachel: 1.6, staerke: 0.5, roughness: 0.46, metalness: 0.85, kanten: 0.3, wetter: 'rost' },
   beton: { surf: 'beton', kachel: 0.5, staerke: 0.9, roughness: 0.9, wetter: 'beton' }, moos: { surf: 'gras', kachel: 0.9, staerke: 1, roughness: 0.95 },
   nass: { surf: 'polymer', kachel: 0.5, staerke: 0.05, farbe: 0.2, roughness: 0.06, spiegel: true }, glas: { surf: 'polymer', kachel: 0.8, staerke: 0.04, farbe: 0, roughness: 0.07, spiegel: true, wetter: 'glas' },
+  klinker: { surf: 'putz', kachel: 0.7, staerke: 0.5, farbe: 0.35, roughness: 0.93, wetter: 'klinker' }, fassade: { surf: 'beton', kachel: 0.4, staerke: 0.35, farbe: 0.4, roughness: 0.85, spiegel: true, wetter: 'fassade' },
+  kalk: { surf: 'putz', kachel: 0.5, staerke: 0.5, farbe: 0.45, roughness: 0.9, wetter: 'beton' }, fliese: { surf: 'beton', kachel: 0.7, staerke: 0.3, farbe: 0.5, roughness: 0.5, wetter: 'stoff' },
+  lack: { surf: 'metall', kachel: 1.2, staerke: 0.3, farbe: 0.35, roughness: 0.42, metalness: 0.25, spiegel: true, wetter: 'stoff' }, stahl: { surf: 'metall', kachel: 1.6, staerke: 0.4, roughness: 0.55, metalness: 0.55, kanten: 0.25, wetter: 'rost' },
   glatt: { surf: 'polymer', kachel: 1.6, staerke: 0.4, roughness: 0.8, wetter: 'stoff' },
 };
 const _farben = new Map(), RUND = /^(Cylinder|Cone|Lathe|Sphere|Torus)/;
