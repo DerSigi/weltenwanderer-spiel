@@ -6,7 +6,7 @@ import { ladeTexturen } from './render/texturen.js';
 import { TEXTUREN } from './render/texturDateien.js';
 import { toon, palette, mesh } from './world/materials.js';
 import { makeRng } from './world/noise.js';
-import { heightAt, roadDist, WORLD_SIZE, WATER_LEVEL, MAPS, cleanMap, mapName, extraMapColor } from './world/terrain.js';
+import { heightAt, roadDist, WORLD_SIZE, WATER_LEVEL, MAPS, cleanMap, mapName, extraMapColor, extraMap } from './world/terrain.js';
 import { buildWorld } from './world/world.js';
 import { Collision } from './game/collision.js';
 import { WEAPONS, RARITIES, AMMO, weaponModel } from './game/weapons.js';
@@ -61,14 +61,14 @@ const texturenBereit = ladeTexturen(TEXTUREN, grafik.qualitaet.textur).then(() =
 // Karte: ?karte=<id> für Testbilder, sonst die zuletzt gewählte. Der Server legt sie beim Beitreten fest.
 let chosenMap = cleanMap(params.get('karte') || (() => { try { return localStorage.getItem('ww-map'); } catch (e) { return null; } })());
 let world = buildWorld(scene, { lowDetail: !!SHOT, map: chosenMap });
-const col = new Collision(world.colliders, world.terrain);
+const col = new Collision(world.colliders, world.terrain, world.instanzen);
 world.colliders.length = 0;
 grafik.onStufe(q => world.gras?.userData.dichte(q.gras));
 /** Kartenwechsel: Welt, Kollision, Kisten, Bodenbeute, Minikarte und Inselkarte neu aufbauen. */
 function switchWorld(id) {
   id = cleanMap(id); if (id === world.map) return false;
   world.dispose(); world = buildWorld(scene, { lowDetail: !!SHOT, map: id });
-  col.reset(world.colliders, world.terrain); world.colliders.length = 0;
+  col.reset(world.colliders, world.terrain, world.instanzen); world.colliders.length = 0;
   for (const c of containers) scene.remove(c.group); containers.length = 0; placeContainers();
   for (const iid of [...items.keys()]) removeItem(iid);
   for (const [rid, r] of remotes) if (r.dummy) removeRemote(rid);
@@ -82,12 +82,13 @@ const blood = new Blood(scene, (x, y, z) => { const h = col.raycast(_bo.set(x, M
 const SURFACES = {
   road: { name: 'Weg', mult: 1.1, fric: 1 }, grass: { name: 'Wiese', mult: 1.0, fric: 1 }, sand: { name: 'Sand', mult: 0.82, fric: 1.3 },
   rock: { name: 'Fels', mult: 0.94, fric: 1 }, snow: { name: 'Schnee', mult: 0.7, fric: 0.7 }, shallow: { name: 'Seichtes Wasser', mult: 0.55, fric: 1.6 },
-  water: { name: 'Wasser', mult: 0.45, fric: 1 }, floor: { name: 'Holzboden', mult: 1.05, fric: 1 },
+  water: { name: 'Wasser', mult: 0.45, fric: 1 }, floor: { name: 'Holzboden', mult: 1.05, fric: 1 }, asphalt: { name: 'Straße', mult: 1.05, fric: 1 },
 };
 function terrainGrad(x, z) { const e = 0.8; return [(heightAt(x + e, z) - heightAt(x - e, z)) / (2 * e), (heightAt(x, z + e) - heightAt(x, z - e)) / (2 * e)]; }
 function surfaceAt(x, y, z, onFloor) {
   const h = heightAt(x, z);
   if (onFloor && y > h + 0.2) return SURFACES.floor;
+  const S = extraMap(); if (S?.stadt && h > 2.85 && !S.wiese(x, z)) return SURFACES.asphalt;
   if (h < -1.2) return SURFACES.water;
   if (h < 0.2) return SURFACES.shallow;
   if (roadDist(x, z) < 3) return SURFACES.road;
@@ -338,17 +339,17 @@ function setMyGlider(farbe, gid) { myGlider = makeGliderFor(farbe, gid); myGlide
 const containers = []; // { cid, kind, group, lid, x, y, z, opened }
 function placeContainers() {
   const rng = makeRng(4242); const chestProto = C.buildChest(ctx0(1)), crateProto = C.buildAmmoCrate(ctx0(2));
-  const free = (x, z) => {
-    let y = heightAt(x, z); if (y < 1.5) return null;
-    const f = col.floorBelow(x, y + 3, z, 3.5); if (f != null && f > y && f - y < 1.2) y = f; // Holzboden in Gebäuden
+  const free = (x, z, hoehe) => { // hoehe: Stockwerk (Stadtkarten)
+    let y = hoehe ?? heightAt(x, z); if (y < 1.5) return null;
+    const f = hoehe != null ? null : col.floorBelow(x, y + 3, z, 3.5); if (f != null && f > y && f - y < 1.2) y = f; // Holzboden in Gebäuden
     const g = terrainGrad(x, z); if (y === heightAt(x, z) && Math.hypot(g[0], g[1]) > 0.45) return null;
     const p = new THREE.Vector3(x, y + 0.02, z); const r = col.capsule(p, 1.0, 0.7);
     if (Math.abs(r.dx) + Math.abs(r.dz) + Math.abs(r.dy) > 1e-3) return null;
     return y;
   };
-  const put = (kind, x, z, rot) => {
-    if (containers.some(c => Math.hypot(c.x - x, c.z - z) < 1.8)) return false;
-    const y = free(x, z); if (y == null) return false;
+  const put = (kind, x, z, rot, hoehe) => {
+    if (containers.some(c => Math.hypot(c.x - x, c.z - z) < 1.8 && (hoehe == null || Math.abs(c.y - hoehe) < 2))) return false;
+    const y = free(x, z, hoehe); if (y == null) return false;
     const g = (kind === 'chest' ? chestProto : crateProto).clone(true); g.position.set(x, y, z); g.rotation.y = rot;
     const lid = g.getObjectByName(kind === 'chest' ? chestProto.userData.lid.name : crateProto.userData.lid.name) || findLid(g, kind === 'chest' ? chestProto : crateProto);
     g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
@@ -356,7 +357,7 @@ function placeContainers() {
     return true;
   };
   // feste, sinnvolle Plätze (siehe world/lootSpots.js)
-  for (const spot of lootSpots(world, { roadDist, heightAt })) for (const c of spot.cands) if (put(spot.kind, c.x, c.z, c.rot)) break;
+  for (const spot of lootSpots(world, { roadDist, heightAt })) for (const c of spot.cands) if (put(spot.kind, c.x, c.z, c.rot, c.y)) break;
 }
 function findLid(g, proto) { let idx = 0, found = null; proto.traverse(o => { if (o === proto.userData.lid) found = idx; idx++; }); idx = 0; let res = null; g.traverse(o => { if (idx === found) res = o; idx++; }); return res; }
 const myOpens = new Set(); // eigene Truhen (Ton spielt schon beim Öffnen)
@@ -589,7 +590,7 @@ function zoneNow(t = serverNow()) {
 // ---------- Effekte (src/game/effekte.js) ----------
 const effekte = createEffekte({ scene, camera, col });
 const UNTERGRUND = { holz: 'holz', rinde: 'holz', metall: 'metall', stoff: 'holz', leder: 'holz', erde: 'erde', gras: 'gras', sand: 'sand', schnee: 'schnee' };
-const BODEN = new Map([[SURFACES.road, 'erde'], [SURFACES.grass, 'gras'], [SURFACES.sand, 'sand'], [SURFACES.rock, 'stein'], [SURFACES.snow, 'schnee'], [SURFACES.shallow, 'wasser'], [SURFACES.water, 'wasser'], [SURFACES.floor, 'holz']]);
+const BODEN = new Map([[SURFACES.asphalt, 'beton'], [SURFACES.road, 'erde'], [SURFACES.grass, 'gras'], [SURFACES.sand, 'sand'], [SURFACES.rock, 'stein'], [SURFACES.snow, 'schnee'], [SURFACES.shallow, 'wasser'], [SURFACES.water, 'wasser'], [SURFACES.floor, 'holz']]);
 /** Einschlag an einem Strahltreffer: Material aus der Kollisionswelt, sonst aus dem Gelände. */
 function einschlag(h) {
   const p = h.point, wasser = p.y < WATER_LEVEL && heightAt(p.x, p.z) < WATER_LEVEL;

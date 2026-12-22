@@ -24,8 +24,8 @@ const worlds = new Map();
 function botCollision(map) {
   let w = worlds.get(map);
   if (!w) {
-    const {colliders,terrain} = buildWorld(new Scene(), { collisionOnly:true, map });
-    w = { col: new Collision(colliders,terrain), roads: ROADS.slice(), pads: pads.slice() };
+    const {colliders,terrain,instanzen} = buildWorld(new Scene(), { collisionOnly:true, map });
+    w = { col: new Collision(colliders,terrain,instanzen), roads: ROADS.slice(), pads: pads.slice() };
     worlds.set(map, w);
   } else {
     setMap(map); ROADS.length = 0; ROADS.push(...w.roads); pads.length = 0; pads.push(...w.pads);
