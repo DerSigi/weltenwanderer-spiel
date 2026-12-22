@@ -10,10 +10,14 @@ import { able, tryKnock, hurtDowned, teamWipe, clearDown, startRevive, stopHelpi
 import { aufstellen, kartenwechsel, tickFahrzeuge, fahrNachricht, fahrzeugListe, schaden } from './fahrbetrieb.js';
 // Spiel-Logik des Servers (Battle Royale). Läuft im LAN-Server (Node) und im Solo-Modus im Browser.
 import { nutze, tuerenZu } from './interaktiv.js';
+import { laerm } from './botKampf.js';
+import { hoertPing, hoertChat } from './botTeam.js';
 import { rawHeight, heightAt, LOBBY, WORLD_SIZE, DEFAULT_MAP, cleanMap, setMap as setTerrainMap, MAPS, ZUFALL, kartenFuer, extraMap } from '../world/terrain.js';
 import { randomWeaponId, WEAPONS, AMMO, AMMO_IDS } from '../game/weapons.js';
 import { GEAR, GEAR_FX, randomGear, gearItem, gearTier } from '../game/gear.js';
-import { damage as hitVitals, applyCare, MAX_SUPPLIES } from '../game/field/vitals.mjs';
+import { damage as hitVitals, applyCare } from '../game/field/vitals.mjs';
+import { MEDS } from './heilmittel.js';
+export { MEDS };
 
 // Treffpunkt/Übungsplatz der aktiven Karte (aus terrain.js, ändert sich beim Kartenwechsel).
 export { LOBBY };
@@ -24,9 +28,6 @@ export const TEAM_COLORS = ['#4aa8ff', '#f2c14e', '#5fd35f', '#e8483b', '#b15ef0
 // Zonenphasen: Warten (s), Schrumpfen (s), Zielradius, Schaden pro Sekunde
 const ZONE_PHASES = [[75, 50, 430, 1], [50, 40, 240, 2], [45, 35, 130, 4], [40, 30, 65, 6], [30, 25, 25, 8], [20, 20, 0, 12]];
 const BUS_SPEED = 34, BUS_HEIGHT = 240;
-export const MEDS = { bandage: { name: 'Verband', max: 8, time: 2.5 }, tourniquet: { name: 'Aderpresse', max: 4, time: 3.5 }, medkit: { name: 'Medkit', max: 3, time: 6 },
-  // Versorgungspaket (src/game/field/vitals.mjs): bis zu 50 Punkte, zuerst Leben, der Rest wird Schild.
-  supply: { name: 'Versorgungspaket', max: MAX_SUPPLIES, time: 1.8 } };
 function randomMed() { const r = Math.random(); return r < 0.55 ? 'bandage' : r < 0.8 ? 'tourniquet' : 'medkit'; }
 
 const KARTE_WARTEN = 20000; // ms, so lange wartet der Start höchstens auf Spieler, die die ausgeloste Karte noch bauen
@@ -108,7 +109,7 @@ export class GameServer {
     const p = conn.player; if (!p || fahrNachricht(this, p, msg)) return;
     switch (msg.t) {
       case 'state': if (this.modus && (!p.alive || msg.s?.po === 'dead')) break; p.state = msg.s; this.broadcast({ t: 'state', id: p.id, s: msg.s }, p); break;
-      case 'shot': p.schutz = 0; this.broadcast({ t: 'shot', id: p.id, a: msg.a, b: msg.b, w: msg.w, ...(msg.h && { h: 1 }) }, p); break;
+      case 'shot': p.schutz = 0; if (msg.w !== 'messer') { p.schussT = this.now(); laerm(this, p.state?.p, p); } this.broadcast({ t: 'shot', id: p.id, a: msg.a, b: msg.b, w: msg.w, ...(msg.h && { h: 1 }) }, p); break;
       case 'hit': {
         const v = this.players.get(msg.target);
         if (!v || !v.alive || !able(p) || this.phase !== 'match' || !v.inMatch) break;
@@ -216,9 +217,9 @@ export class GameServer {
         const x = +msg.x, y = +msg.y, z = +msg.z;
         if (![x, y, z].every(Number.isFinite) || Math.abs(x) > 1200 || Math.abs(z) > 1200 || Math.abs(y) > 2000) break;
         p.ping = { x: +x.toFixed(1), y: +y.toFixed(1), z: +z.toFixed(1) };
-        this.sendTeam(p, { t: 'ping', id: p.id, ...p.ping }); break;
+        this.sendTeam(p, { t: 'ping', id: p.id, ...p.ping }); hoertPing(this, p, p.ping); break;
       }
-      case 'unping': if (p.ping) { p.ping = null; this.sendTeam(p, { t: 'unping', id: p.id }); } break;
+      case 'unping': if (p.ping) { p.ping = null; this.sendTeam(p, { t: 'unping', id: p.id }); hoertPing(this, p, null); } break;
       case 'revive': startRevive(this, p, msg.target | 0); break;
       case 'reviveStop': stopHelping(this, p); break;
       case 'look': // Skin/Gleiter wechseln (Spind in der Lobby)
@@ -226,7 +227,11 @@ export class GameServer {
         this.broadcast({ t: 'look', id: p.id, skin: p.skin, glider: p.glider, siegpose: p.siegpose }, p); this.broadcast(this.lobbyInfo()); break;
       case 'profil': // Fortschritt/Auswahl des Spielers in seinem Konto speichern (Werte können nur wachsen)
         if (p.konto && msg.profil) this.profiles.update(p.name, msg.profil); break;
-      case 'chat': this.broadcast({ t: 'chat', id: p.id, text: String(msg.text).slice(0, 120) }); break;
+      case 'chat': { // in einer laufenden Runde mit Teams nur ans eigene Team, sonst an alle
+        const text = String(msg.text ?? '').replace(/\s+/g, ' ').trim().slice(0, 120), now = this.now(); if (!text || !p.bot && now - (p.chatT || 0) < 400) break; p.chatT = now;
+        const team = this.phase === 'match' && p.inMatch && (this.modus ? this.modus.teams > 0 : this.teamSize > 1), m = { t: 'chat', id: p.id, text, team: team ? 1 : 0 };
+        if (team) { this.sendTeam(p, m); hoertChat(this, p, text); } else this.broadcast(m); break;
+      }
     }
   }
 
@@ -290,9 +295,10 @@ export class GameServer {
       for (const pt of pts) this.timers.push({ at: pt[3], fn: () => this.strikeHit(p, pt) });
     }
     const x = +msg.x, y = +msg.y, z = +msg.z, ok = [x, y, z].every(Number.isFinite), F = GEAR_FX;
+    if (msg.s === 'rauch' && ok) { const jetzt = this.now(); this.rauch = [...(this.rauch || []).filter(r => r.bis > jetzt), { x, y, z, r: Math.max(3, Math.min(F.max.smoke, +msg.r || 6)), ab: jetzt + 900, bis: jetzt + F.smokeTime - 1500 }]; } // Bots sehen nicht hindurch
     if (msg.s === 'rauch' && ok) this.broadcast({ t: 'smoke', by: p.id, x, y, z, r: Math.max(3, Math.min(F.max.smoke, +msg.r || 6)), until: this.now() + F.smokeTime });
     if (msg.s === 'platte' && ok) this.broadcast({ t: 'pad', id: this.nextItem++, by: p.id, x, y, z, r: msg.r, v: Math.max(10, Math.min(26, +msg.v || 16)), until: this.now() + F.padTime });
-    if (msg.s === 'tarn') this.broadcast({ t: 'cloak', id: p.id, until: this.now() + Math.max(1000, Math.min(F.max.cloak, +msg.time || 6000)) });
+    if (msg.s === 'tarn') { p.getarnt = this.now() + Math.max(1000, Math.min(F.max.cloak, +msg.time || 6000)); this.broadcast({ t: 'cloak', id: p.id, until: p.getarnt }); }
     if (msg.s === 'quelle' && ok) {
       const hps = Math.max(1, Math.min(F.max.hps, +msg.hps || 3)), until = this.now() + F.springTime, team = p.team;
       this.broadcast({ t: 'totem', by: p.id, team, x, y, z, r: msg.r, until });
@@ -318,6 +324,7 @@ export class GameServer {
   }
   damage(v, dmg, by, w, head) {
     if (this.modus) { if (!v.alive || this.modus.geschuetzt(v, by)) return; v.treffT = this.now(); }
+    if (by && by !== v && !v.bleedTick) { v.treffT = this.now(); v.vonId = by.id; } // Bots merken, wer sie trifft
     if (v.down) { hurtDowned(this, v, dmg, by, w); return; }
     if (v.helping && by && by !== v && !v.bleedTick) stopHelping(this, v); // eigener Treffer bricht die Hilfe ab
     // Schild zuerst (src/game/field/vitals.mjs); Zone und Blutung gehen direkt aufs Leben.
@@ -363,7 +370,7 @@ export class GameServer {
     this.timers.length = 0; this.modus = null; this.startWarten = null;
     clearBots(this);
     this.phase = 'lobby'; this.items.clear(); this.opened.clear(); tuerenZu(this); this.bus = null; this.zone = null;
-    for (const p of this.players.values()) { p.alive = true; p.hp = 100; p.shield = 0; p.state = null; p.kills = 0; p.inMatch = false; p.ping = null; p.bleed = { light: false, heavy: false }; p.down = null; p.helping = 0; p.aus = false; p.team = p.teamWunsch || 0; }
+    for (const p of this.players.values()) { p.alive = true; p.hp = 100; p.shield = 0; p.state = null; p.kills = 0; p.inMatch = false; p.ping = null; p.bleed = { light: false, heavy: false }; p.down = null; p.helping = 0; p.aus = false; p.getarnt = 0; p.team = p.teamWunsch || 0; }
     for (const p of this.players.values()) this.sendTo(p, { t: 'phase', phase: 'lobby', spawn: this.lobbySpot() });
     aufstellen(this); this.broadcast(this.lobbyInfo());
   }
@@ -413,6 +420,7 @@ export class GameServer {
     this.nextZone();
     this.phase = 'match';
     this.lastBotTick = this.now();
+    this.trupps = null; this.vergeben = null; this.laerm = null; this.rauch = null; this.gadgets = null; this.collision?.kisten; // Kistenplätze festlegen, solange alle Türen zu sind
     aufstellen(this); spawnBots(this,COLORS);
     this.startTeams = this.aliveTeams().size;
     this.broadcast({ t: 'phase', phase: 'bus', bus: this.bus, zone: this.zone, teamSize: this.teamSize });
@@ -487,7 +495,7 @@ export function taktgeber(server) {
   return setInterval(() => {
     const t = performance.now(), pause = t - zuletzt > 300; zuletzt = t;
     if (pause) { n = 0; server.tick(); return; } // Tab im Hintergrund: der Browser weckt nur noch selten, dann alle auf einmal
-    const k = n++ % 4; if (!k) teile = server.arenaBots() > 40 ? 4 : 1; if (k < teile) server.tick(k, teile);
+    const k = n++ % 4; if (!k) teile = server.arenaBots() > (server.modus ? 40 : 8) ? 4 : 1; if (k < teile) server.tick(k, teile);
   }, 25);
 }
 
