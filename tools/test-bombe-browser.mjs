@@ -16,6 +16,8 @@ try {
   await p.goto(`file://${HTML}?grafik=${ORDNER ? 'mittel' : 'niedrig'}&test=1`); await p.fill('#pname', 'Kai'); await p.waitForTimeout(1200); await p.click('#startbtn'); await bis(() => __ww.me.id && document.querySelector('#intro.connected'), 'beigetreten');
   await w(() => { const g = __ww.grafik, r = g.render; let n = 0; g.render = (dt, s) => { if (n++ % 120 === 0 || window.__bild) { r(dt, s); const f = window.__bild; window.__bild = 0; if (f) requestAnimationFrame(() => f()); } }; });
   if (ORDNER) { await p.waitForTimeout(800); await p.screenshot({ path: `${ORDNER}/lobby.jpg`, type: 'jpeg', quality: 90 }); }
+  // Das erste Bild einer Karte dauert in Software oft länger als die 20 s Kaufzeit: für Runde 1 zwei Minuten dazugeben
+  await w(() => { const S = __ww.net.server, senden = S.broadcast; S.broadcast = function (m, ...r) { if (m.phase === 'arena') { S.broadcast = senden; S.modus.t0 += 120000; S.modus.bis += 120000; m = { ...m, modus: S.modus.info() }; } return senden.call(this, m, ...r); }; });
   await w(() => document.activeElement?.blur()); await p.keyboard.press('Enter'); await bis(() => __ww.modus?.bombe && __ww.modus.bombe.offen, 'Runde beginnt mit offenem Shop');
   await server('M.t0 += 60000; M.bis += 60000; S.broadcast({ t: "runde", r: M.rundeInfo() }); for (const q of M.spieler()) if (q.bot) { q.ai.kaufT = Infinity; }'); await p.waitForTimeout(300);
   pruef(await p.locator('#shop .ware').count() === 17, 'Waren im Shop', String(await p.locator('#shop .ware').count())); await server('ich.geld = 5200; M.geldMelden(ich)'); await p.waitForTimeout(200); await bild('shop');
