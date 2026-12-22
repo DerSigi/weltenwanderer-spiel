@@ -32,7 +32,7 @@ import { hasStarter, setupSpielnetz } from './net/spielnetz.js';
 import { Blood } from './game/blood.js';
 import { BASE_FOV, AimView, canAim } from './game/aim.js';
 import { steige, setzeAuf } from './game/stufen.js';
-import { HALTUNG as STANCE, Haltung, Anlauf, tempoBei, rutschTempo, KRIECHEN } from './game/bewegung.js';
+import { HALTUNG as STANCE, Haltung, Anlauf, tempoBei, rutschTempo, KRIECHEN, MESSER_TEMPO } from './game/bewegung.js';
 import { Sichtfeld } from './game/sichtfeld.js';
 import { createEgoWaffe } from './game/egoWaffe.js';
 import { createEffekte } from './game/effekte.js';
@@ -187,7 +187,7 @@ function tasteRunter(e) {
   if (started && e.code === 'F2') { e.preventDefault(); if (!e.repeat) soundViz.toggle(); return; }
   if (e.code === 'F3') { e.preventDefault(); if (!e.repeat) audioSettings.toggle(); return; }
   if (e.code === 'F4') { e.preventDefault(); if (!e.repeat) grafikSettings.toggle(); return; }
-  if (e.target.closest?.('input,select,button')) return;
+  if (e.target.closest?.(e.code === 'KeyT' ? 'input,select' : 'input,select,button')) return; // T öffnet den Chat auch, wenn zuletzt ein Knopf der Lobby geklickt wurde
   if (started && (e.roh === 'Tab' || (!lobby.visible && (/^(Space|Alt|Arrow|Quote|Slash|Backspace)/.test(e.roh) || (e.ctrlKey && isLocked()))))) e.preventDefault(); // sonst öffnet der Browser Menüs oder lädt neu
   if (!e.code) return;
   const was = keys[e.code]; keys[e.code] = true;
@@ -1409,7 +1409,7 @@ function updateMovement(dt) {
 
   // Sprung: Puffer (kurz vor der Landung gedrückt) und Coyote-Zeit (kurz nach Verlassen der Kante)
   const wantJump = me.alive && me.jumpBuf > 0 && clockT - me.jumpBuf < 0.15;
-  const umgebung = me.surface.mult * (me.ads ? 0.6 : 1) * (me.using ? 0.45 : 1) * (me.hp < 30 && !me.down ? 0.75 : 1) * gear.speedMult();
+  const umgebung = me.surface.mult * (me.ads ? 0.6 : 1) * (me.using ? 0.45 : 1) * (me.hp < 30 && !me.down ? 0.75 : 1) * (haltMesser() && !me.down ? MESSER_TEMPO : 1) * gear.speedMult();
   if (!me.grounded || me.sliding) anlauf.halten(Math.hypot(me.vel.x, me.vel.z), me.sprint || me.sliding);
   const canGroundJump = me.grounded || (clockT - me.lastGround < 0.1 && !me.jumped);
   let jumpedNow = false;

@@ -36,5 +36,8 @@ Object.assign(a, { team: 1, inMatch: true, alive: true, state: { p: [0, 0, 0] } 
 g.handle(ca, { t: 'hit', target: b.id, dmg: 40, w: 'messer' }); assert.equal(b.hp + b.shield, 200, 'kein Messertreffer über 30 m');
 b.state.p = [0, 0, 1.6]; g.handle(ca, { t: 'hit', target: b.id, dmg: 40, w: 'messer' }); assert.equal(b.hp + b.shield, 160);
 g.handle(ca, { t: 'shot', w: 'messer', h: 1, a: [0, 1, 0], b: [0, 1, 1] }); const s = post.map(m => typeof m === 'string' ? JSON.parse(m) : m).find(m => m.t === 'shot'); assert.equal(s?.h, 1);
-g.handle(ca, { t: 'hit', target: b.id, dmg: 200, w: 'messer' }); assert.equal(b.alive && !b.down, false, 'Stich in den Rücken schaltet aus');
+for (const art of ['hieb', 'stich']) { // von hinten reicht ein Treffer, auch gegen volles Leben und vollen Schild
+  Object.assign(b, { alive: true, down: null, hp: 100, shield: 100 }); g.phase = 'match'; g.handle(ca, { t: 'hit', target: b.id, dmg: HIEBE[art].ruecken, w: 'messer' });
+  assert.equal(b.alive && !b.down, false, `${art} in den Rücken schaltet aus`);
+}
 console.log(`test-messer ok: ${MESSER.length} Messer`); process.exit(0);
