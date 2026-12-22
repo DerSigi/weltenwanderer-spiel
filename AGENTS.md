@@ -28,6 +28,7 @@ node tools/test-schiessstand.mjs [Bildordner] [Karte] # Schießstand: alle Waffe
 node tools/test-lobby-karten.mjs # Kartenwahl in der Lobby (Browser)
 node tools/test-lobby-auswahl.mjs [Bildordner] # Lobby (Browser, nach node build.mjs): Teams, nächste Runde vormerken, keine Kampfgeräusche, Freundemenü
 node tools/test-bombe.mjs [Karte…|alle] [spiele=3] # Bombenmodus: Regeln, Wege und Sicht der Karte, ganze Spiele nur mit Bots (Quote der Angreifer, Ziel 40 bis 65 %)
+node tools/test-bombenklang.mjs # Klänge beim Entschärfen: Start, Abbruch, Erfolg, Entfernung
 node tools/test-bombe-browser.mjs [Bildordner] [Breite] # Bombenmodus im Browser (Playwright, nach node build.mjs): Shop, Legen, Entschärfen, Rundenwechsel, Zuschauen
 node tools/test-siegerehrung.mjs # Siegerteam in `end`, Rückkehr in die Lobby, alle Siegesposen; im Browser: tools/test-siegerehrung-browser.mjs [Bildordner|-] [Breite] [Spielart] [Bots] [sieg|niederlage]
 node tools/test-shop.mjs     # Shop: jede Ware hat Modell und ID, Käufe, Kisten, Chancen; im Browser: tools/test-shop-browser.mjs [Bildordner] [Siege=30]
@@ -66,6 +67,7 @@ node dist/weltenwanderer-server.cjs 8080   # Server, dann http://localhost:8080 
 | `src/render/` | **Grafik.** `grafik.js`: einziger Zeichenweg des Spiels (`grafik.render(dt)`), Qualitätsstufen `STUFEN`, Sonne mit zwei Schattenkaskaden, Umgebungskarte. `texturen.js` + `texturDateien.js`: Texturstapel. `spiegelung.js`: Bildschirm-Spiegelungen (SSR). `gas.js`: Giftgas der Zone (Gasbank im Raum, `grafik.setGas({x,z,r})`, Schritte je Stufe in `STUFEN.gas`). `himmel.js`: Himmel und Sonnenstand |
 | `klaenge/` | Aufnahmen echter Schüsse (CC0, Herkunft in `klaenge/README.md`), geschnitten von `tools/klaenge.py`, eingebettet über `src/game/klangDateien.js` |
 | `src/game/tuerklang.js` | **Türgeräusche** je Bauart (`tuerBauart`: holz, stahl, gitter, scheune, tor) aus Aufnahmen echter Türen, `klaenge/tuer_*`, gemischt von `tools/tuerklaenge.py`, eingebettet über `tuerklangDateien.js`. Der Aufprall liegt in der Datei am Ende der Bewegung: Wer `TUER_ZEIT` ändert, mischt neu |
+| `src/game/bombenklang.js` | **Geräusche beim Entschärfen** (`klaenge/bombe_*`, gemischt von `tools/bombenklaenge.py`), auch in der Wiederholung. `hand` und `zange` dauern genau `ENTSCHAERFEN_MS` und `ZANGE_MS`: Wer die Zeiten ändert, mischt neu |
 | `texturen/` | Kachelbare PBR-Bilder (`_c` Farbe, `_n` Normale + Rauheit), erzeugt von `tools/texturen.py`, werden in die HTML-Datei eingebettet |
 | `src/net/gamelogic.js` | **Server-Logik** (läuft im Node-Server UND im Browser für Solo): Match, Zone, Truhen-Beute, Treffer, Blutung |
 | `src/net/bots.js` | Bots anlegen (auch als Mitspieler im Team eines Menschen), Absprung, Landung an Truhen, Takt (`updateBots`) |
@@ -103,7 +105,7 @@ node dist/weltenwanderer-server.cjs 8080   # Server, dann http://localhost:8080 
 | `CONTRACT.md`, `WEAPONS_CONTRACT.md` | Pflichtregeln für neue Modelle |
 
 ## Grafik: so ist sie gebaut
-- **Ablauf je Bild** (`grafik.render`): Szene in ein HDR-Ziel mit MSAA → Nebel → Umgebungsverdeckung → Giftgas → Bloom → Bewegungsunschärfe → automatische Belichtung → Filmkurve, Farbstimmung, Kamerarauschen. Nichts anderes zeichnet auf den Bildschirm. Ausnahme ist die Lobby-Bühne, solange die Lobby offen ist.
+- **Ablauf je Bild** (`grafik.render`): Szene in ein HDR-Ziel mit MSAA → Nebel → Umgebungsverdeckung → Giftgas → Bloom → automatische Belichtung → Filmkurve, Farbstimmung, Kamerarauschen. Nichts anderes zeichnet auf den Bildschirm. Ausnahme ist die Lobby-Bühne, solange die Lobby offen ist.
 - **Stufen** `niedrig`, `mittel`, `hoch`, `ultra` in `STUFEN` (Auflösung, Kantenglättung, Schatten, Spiegelungen, Gras …). `auto` beginnt bei „hoch“ und geht herunter, wenn die Bildrate dauerhaft unter 45 liegt. Auswahl im Spiel mit **F4**, gespeichert in `localStorage` `ww-grafik`, Test mit `&grafik=<stufe>`. Neue Effekte müssen sich je Stufe abschalten lassen (`grafik.onStufe(fn)`).
 - **Materialien** nur über `toon(farbe, opts)` (Name historisch, liefert PBR). Optionen stehen in `CONTRACT.md`.
 - **Texturen** sind eigene, mit `python3 tools/texturen.py [name …]` gerechnete Bilder. Keine fremden Fotos oder Texturpakete. Neue Oberfläche: Funktion in `texturen.py`, dann `texturen.js` und `texturDateien.js` ergänzen. Nur `main.js` darf (über `texturDateien.js` und `kartenBilder.js`) `.webp` importieren, sonst bricht der Node-Server.

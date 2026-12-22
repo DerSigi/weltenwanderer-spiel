@@ -30,9 +30,9 @@ body.wiederholung.killcam #hud>#killfeed{opacity:0!important}body.wiederholung.k
 const TAT = ['', 'Abschuss', 'Doppelabschuss', 'Dreifachabschuss', 'Vierfachabschuss', 'Fünffachabschuss'];
 const winkel = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 
-/** o: { me, remotes, game, modus(), col, sound, esc, serverNow, send, addRemote, removeRemote, applyRemoteState, empfangen(m), tueren(liste), aufraeumen(), knall(p), loslassen(), verdeckt() } */
+/** o: { bombenklang, me, remotes, game, modus(), col, sound, esc, serverNow, send, addRemote, removeRemote, applyRemoteState, empfangen(m), tueren(liste), aufraeumen(), knall(p), loslassen(), verdeckt() } */
 export function createWiederholung(o) {
-  const { me, remotes, sound } = o, st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+  const { me, remotes, sound, bombenklang: klang } = o, st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   const el = document.createElement('div'); el.id = 'potg'; document.body.appendChild(el);
   el.innerHTML = '<div class="titel"><h2>Play of<br>the Game</h2><b></b><span></span></div><div class="leiste"><b></b><span></span></div><div class="punkt"></div><div class="hand"><span></span><i><i></i></i></div><div class="tat"><b></b><span></span></div><div class="du">Du</div><div class="schwarz"></div><div class="marke">Killcam</div><div class="weiter"></div>';
   const q = (s) => el.querySelector(s), von = new THREE.Vector3(), zu = new THREE.Vector3(), seite = new THREE.Vector3();
@@ -47,7 +47,7 @@ export function createWiederholung(o) {
 
   /** Alle Figuren an ihren Platz zu Beginn eines Abschnitts. */
   function aufstellen(a) {
-    aufraeumen(); o.tueren(a.stand.tueren); h.beginn?.(); hand = null; zeiger = 0; jetzt = 0; const da = new Set(a.stand.p.map(p => p[0][0]));
+    klang.stopp(); aufraeumen(); o.tueren(a.stand.tueren); h.beginn?.(); hand = null; zeiger = 0; jetzt = 0; const da = new Set(a.stand.p.map(p => p[0][0]));
     for (const p of h.spieler) { const r = remotes.get(p.id + VERSATZ); if (r && !da.has(p.id)) r.inMatch = false; }
     spuren = new Map(a.stand.p.map(([z]) => [z[0], { l: [[0, z]], i: 0 }])); for (const [t, e] of a.log) if (Array.isArray(e)) spuren.get(e[0])?.l.push([t, e]);
     for (const [z, lebt, hp, sh] of a.stand.p) {
@@ -60,10 +60,13 @@ export function createWiederholung(o) {
   function bombe(b) { const m = o.modus().aktiv; if (m && b) { m.bombe = { ...b, by: id(b.by), bis: uhr(b.bis) }; if (b.st === 'gelegt') m.bis = m.bombe.bis; } }
   function empfangen(m) {
     if (m.t === 'bombe') {
-      bombe(m.b); if (m.was === 'explodiert') o.knall(new THREE.Vector3(...m.b.p));
+      bombe(m.b); if (m.was === 'entschaerft') klang.fertig(m.id === h.id ? null : new THREE.Vector3(...m.b.p)); if (m.was === 'explodiert') { klang.stopp(); o.knall(new THREE.Vector3(...m.b.p)); }
       if (m.id === h.id && m.was === 'gelegt') meldung('Sprengsatz gelegt', `Platz ${m.b.platz}`); if (m.id === h.id && m.was === 'entschaerft') meldung('Entschärft', m.b.bis - jetzt < 5000 ? `noch ${Math.max(0.1, (m.b.bis - jetzt) / 1000).toFixed(1).replace('.', ',')} Sekunden` : ''); return;
     }
-    if (m.t === 'aktion') { if (m.id === h.id) hand = m.art ? m : null; return; }
+    if (m.t === 'aktion') {
+      if (!m.art) klang.ende(m.id); else if (m.art === 'entschaerfen') { const p = o.modus().aktiv?.bombe?.p; klang.start(m.id, m.bis - m.start, jetzt - m.start, m.id === h.id || !p ? null : new THREE.Vector3(...p)); }
+      if (m.id === h.id) hand = m.art ? m : null; return;
+    }
     if (m.t === 'leave') { const r = remotes.get(m.id + VERSATZ); if (r) r.inMatch = false; return; }
     if (h.killcam) {
       if (m.t === 'fz' || m.t === 'sitz') { h.fahrzeug(m); return; }
@@ -121,7 +124,7 @@ export function createWiederholung(o) {
       hinweis(0, h.menschen || 1); document.body.classList.add('wiederholung'); el.className = 'an'; sound.beep(392, 0.5, 'triangle', 0.14, 1.5); setTimeout(() => h && sound.beep(588, 0.7, 'triangle', 0.14, 1), 260);
     },
     ende() {
-      if (!h) return; for (const p of h.spieler) o.removeRemote(p.id + VERSATZ); for (const r of remotes.values()) r.versteckt = false;
+      if (!h) return; klang.stopp(); klang.tempo = 1; for (const p of h.spieler) o.removeRemote(p.id + VERSATZ); for (const r of remotes.values()) r.versteckt = false;
       aufraeumen(); const alt = h; h = null; el.className = ''; document.body.classList.remove('wiederholung', 'killcam'); q('.du').style.display = 'none'; o.tueren(vorher.tueren); q('.hand').style.display = 'none'; q('.tat').classList.remove('an');
       const v = vorher; if (v.m && !alt.killcam) Object.assign(v.m, { bombe: v.bombe, runde: v.runde, bis: v.bis }); me.pos.copy(v.pos); for (const k of ['alive', 'deathT', 'wantSpectate', 'spectate', 'collapse', 'hp']) me[k] = v[k]; vorher = null;
       if (alt.killcam) { me.deathT = Math.max(me.deathT, 3.3); alt.ende(); } // der eigene Sturz ist vorbei, weiter mit Zuschauen
@@ -150,7 +153,7 @@ export function createWiederholung(o) {
       const a = h.abschnitte[i]; if (nr < 0) { me.spectate = s.id; el.classList.add('szene'); }
       if (i !== nr) { nr = i; ab = performance.now(); aufstellen(a); }
       el.classList.toggle('dunkel', performance.now() - ab < 110 || (h.killcam || i + 1 < h.abschnitte.length) && spielDauer(a) - t < 170);
-      jetzt = aufnahmeZeit(a, t); tempo = aufnahmeZeit(a, t + 1) - jetzt < 0.9 && jetzt < a.dauer - 1 ? LUPE_TEMPO : 1;
+      jetzt = aufnahmeZeit(a, t); tempo = aufnahmeZeit(a, t + 1) - jetzt < 0.9 && jetzt < a.dauer - 1 ? LUPE_TEMPO : 1; klang.tempo = tempo;
       for (; zeiger < a.log.length && a.log[zeiger][0] <= jetzt; zeiger++) if (!Array.isArray(a.log[zeiger][1])) empfangen(a.log[zeiger][1]);
       fuehren(jetzt); me.pos.copy(s.cur);
       const e = q('.hand'); e.style.display = hand ? 'block' : 'none'; if (hand) { e.firstChild.textContent = hand.art === 'legen' ? 'Legt den Sprengsatz' : 'Entschärft'; e.lastChild.firstChild.style.width = Math.min(100, 100 * (jetzt - hand.start) / (hand.bis - hand.start)) + '%'; }

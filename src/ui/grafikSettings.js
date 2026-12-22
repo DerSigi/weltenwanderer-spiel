@@ -8,7 +8,7 @@ const TEXT = {
   auto: 'Beginnt mit „Hoch“ und geht eine Stufe herunter, sobald die Bildrate dauerhaft unter 45 fällt.',
   niedrig: 'Geringere Auflösung, wenig Gras, einfache Schatten, keine Spiegelungen. Für ältere Rechner.',
   mittel: 'Volle Auflösung mit Spiegelungen, Umgebungsschatten und mittlerer Grasdichte.',
-  hoch: 'Feinere Schatten und Spiegelungen, dichtes Gras, Bewegungsunschärfe. Empfohlen für aktuelle Rechner.',
+  hoch: 'Feinere Schatten und Spiegelungen, dichtes Gras. Empfohlen für aktuelle Rechner.',
   ultra: 'Höhere Auflösung als der Bildschirm, größte Schattenweite, dichtestes Gras. Braucht eine starke Grafikkarte.',
 };
 

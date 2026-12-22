@@ -34,3 +34,15 @@ Neu erzeugen: Archiv entpacken, dann `python3 -I tools/klaenge.py "<Ordner>/Prep
 | [Portail du cimetière du Mas Rillier](https://commons.wikimedia.org/wiki/File:Son_de_l%27ouverture_et_fermeture_du_portail_du_cimeti%C3%A8re_du_Mas_Rillier.ogg) (CC0, als `Portail.ogg` speichern) | Scheune, Tor, Scheppern |
 
 Neu erzeugen: Aufnahmen in einen Ordner laden, dann `python3 -I tools/tuerklaenge.py <Ordner>`.
+
+# Sprengsatz entschärfen
+`bombe_hand` (7 s), `bombe_zange` (4 s, mit Entschärfzange), `bombe_abbruch` und `bombe_fertig` sind aus Aufnahmen von Wikimedia Commons gemischt, gemeinfrei bzw. CC0. Tastenfeld, Brummen und das Auslaufen der Elektronik sind gerechnet.
+
+| Aufnahme | Verwendet für |
+|---|---|
+| [Tools Ratchet](https://commons.wikimedia.org/wiki/File:Tools_Ratchet.ogg) (CC0) | Schrauben, Tasten, Zange |
+| [Springlocked cellar door](https://commons.wikimedia.org/wiki/File:Springlocked_cellar_door.ogg) | Verschlüsse, Zange, Stecker, Abschalten |
+| [Rusty metal door clasp](https://commons.wikimedia.org/wiki/File:Rusty_metal_door_clasp.ogg) | Verschlüsse, fallendes Werkzeug |
+| [Metal cabinet door jarring](https://commons.wikimedia.org/wiki/File:Metal_cabinet_door_jarring.ogg) | Deckel |
+
+Neu erzeugen: `python3 -I tools/bombenklaenge.py <Ordner>`.

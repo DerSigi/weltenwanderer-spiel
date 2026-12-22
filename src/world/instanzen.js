@@ -1,6 +1,7 @@
 // Viele gleiche Modelle (Häuser, Autos, Laternen) als Instanzen: je Typ drei Detailstufen und EINE Kollisionsgeometrie.
 // Drehungen nur in 90°-Schritten, damit Kollision und Suche exakt und billig bleiben. Läuft auch im Server (nurKollision).
 import * as THREE from 'three';
+import { ausserhalb } from '../game/kapselTest.js';
 import { MeshBVH } from 'three-mesh-bvh';
 
 export const COS = [1, 0, -1, 0], SIN = [0, 1, 0, -1]; // rot 0–3 = Drehung um y in Vierteldrehungen (wie rotation.y = rot·π/2)
@@ -81,6 +82,7 @@ export class InstanzKollision {
       const L = this.seg, { o, c, s } = e, rein = (v, w) => { const x = w.x - o.x, z = w.z - o.z; v.set(x * c - z * s, w.y - o.y, x * s + z * c); }; rein(L.start, seg.start); rein(L.end, seg.end);
       const lb = LB.makeEmpty().expandByPoint(L.start).expandByPoint(L.end).expandByScalar(r); let hier = false;
       for (const { bvh } of e.k.glas ? [e.k, e.k.glas] : [e.k]) bvh.shapecast({ intersectsBounds: b => b.intersectsBox(lb), intersectsTriangle: tri => {
+        if (ausserhalb(tri, L, r)) return;
         const d = tri.closestPointToSegment(L, this.a, this.b); if (d >= r) return; const dir = this.b.sub(this.a).normalize(); if (!isFinite(dir.x)) return;
         L.start.addScaledVector(dir, r - d); L.end.addScaledVector(dir, r - d); hier = true; } });
       if (hier) { bewegt = true; for (const [w, v] of [[seg.start, L.start], [seg.end, L.end]]) w.set(o.x + v.x * c + v.z * s, o.y + v.y, o.z - v.x * s + v.z * c); }
