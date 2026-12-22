@@ -140,6 +140,9 @@ export const addSieg = (art) => add(() => { data.siege++; data.ep += EP.sieg; za
 export const addTod = (art) => { zaehle(data.stat, art, { t: 1 }); save(); };
 /** Mitten in eine laufende Runde eingestiegen: zählt als Runde der Spielart, EP gibt es dafür wie bisher keine. */
 export const addSpaet = (art) => { zaehle(data.stat, art, { n: 1 }); save(); };
+/** Surf: weiteste Strecke ohne Sturz in m. Gespeichert wird nur, wenn sie wächst. */
+export const addWeite = (art, m) => { if (Math.floor(m) > weite(art)) { zaehle(data.stat, art, { w: Math.floor(m) }); save(); } };
+export const weite = (art) => data.stat.m[art]?.w || 0;
 export const addPartner = (namen, sieg) => { if (namen.length) { zaehlePartner(data.stat, namen, sieg); save(); } };
 
 // ---------- Tägliche Aufgaben ----------
