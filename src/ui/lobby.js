@@ -1,4 +1,4 @@
-// Startbildschirm „Lobby“: Hangar im Abendlicht (3D-Bühne in buehne.js), große Spielfigur, Menüleiste
+// Startbildschirm „Lobby“: 3D-Bühne in buehne.js mit einer Kulisse je Karte (kulissen.js, sonst Hangar im Abendlicht), große Spielfigur, Menüleiste
 // (Spielen, Spind, Shop, Fortschritt, Einstellungen), Stufe/EP oben rechts. Spind und Shop teilen sich einen Bereich:
 // der Spind zeigt, was man hat oder erspielt, der Shop die Ware für Siegpunkte (Einträge mit preis in kosmetik.js). Aussehen: src/ui/menue.css.
 // Die Figuren sind dieselben Modelle wie im Spiel. Gezeichnet wird mit dem Renderer des Spiels (createLobby({ renderer })).
@@ -50,12 +50,13 @@ function messerSchau(id, gross = 5.2) {
 }
 
 /** renderer = WebGLRenderer des Spiels (sein Bild liegt hinter dem Lobby-Bildschirm), grafik = Zeichenweg des Spiels (nur Qualitätsstufe),
+ *  karte = Funktion, die sagt, zu welcher Karte die Kulisse gehört,
  *  bereit = Promise, das nach dem Laden der Texturen erfüllt wird (Umgebungskarte und Vorschaubilder entstehen dann neu). */
-export function createLobby({ onLook, onEmote, poseOf, sound = null, renderer = null, grafik = null, bereit = null } = {}) {
+export function createLobby({ onLook, onEmote, poseOf, sound = null, renderer = null, grafik = null, bereit = null, karte = undefined } = {}) {
   const intro = $('intro'), canvas = $('lobbyStage');
   const lobby = { active: true, visible: true, connected: false, skinId: F.getAuswahl('skin'), gliderId: F.getAuswahl('gleiter'), poseId: F.getAuswahl('pose'), messerId: F.getAuswahl('messer'), emoteId: null, kat: 'skin', kiste: null, preview: null, danceId: null, myName: '' };
   let buehne = null;
-  try { buehne = lobby.buehne = renderer && createBuehne(renderer, () => grafik?.qualitaet); } catch (e) { console.error(e); }
+  try { buehne = lobby.buehne = renderer && createBuehne(renderer, () => grafik?.qualitaet, karte); } catch (e) { console.error(e); }
   if (!buehne) lobby.active = false;
   const camera = buehne ? buehne.camera : new THREE.PerspectiveCamera(30, 1, 0.1, 80), figuren = buehne ? buehne.figuren : new THREE.Group();
   const sockel = (gross, parent, x = 0, z = 0) => { if (buehne) return buehne.platz(parent, x, z, gross); const g = new THREE.Group(); parent.add(g); return g; };
