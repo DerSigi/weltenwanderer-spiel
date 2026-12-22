@@ -1,8 +1,8 @@
 // Kartenwahl im Browser: je Spielart die passenden Karten, getrennt gemerkt, Vor und Zurück, Taste K, neu geladen, Runde starten.
-// Braucht Playwright und einen fertigen Build: node build.mjs && node tools/test-lobby-karten.mjs [Bildordner|-] [1|2|3] (Teil 1: wählen, Teil 2: neu laden und starten, Teil 3: zufällige Karte, einzeln gleichzeitig startbar)
+// Braucht Playwright und einen fertigen Build: node build.mjs && node tools/test-lobby-karten.mjs [Bildordner|-] [1|2|3|4] (Teil 1: wählen, Teil 2: neu laden und starten, Teil 3: zufällige Karte, Teil 4: Moduswechsel, einzeln gleichzeitig startbar)
 import { createRequire } from 'node:module'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 const { chromium } = createRequire(import.meta.url)('playwright');
-const HTML = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../dist/index.html'), ORDNER = process.argv[2] === '-' ? '' : process.argv[2], TEIL = process.argv[3] || '123', t0 = Date.now(), fehler = []; let offen = 0;
+const HTML = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../dist/index.html'), ORDNER = process.argv[2] === '-' ? '' : process.argv[2], TEIL = process.argv[3] || '1234', t0 = Date.now(), fehler = []; let offen = 0;
 const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 1280, height: 720 } }); p.setDefaultTimeout(90000);
 await p.addInitScript(() => { HTMLCanvasElement.prototype.requestPointerLock = () => Promise.reject(new Error('im Test gesperrt')); });
 p.on('pageerror', e => fehler.push('Ausnahme: ' + e.stack.slice(0, 600)));
@@ -25,7 +25,10 @@ try {
   await p.locator('#lbParty [data-act=mapPrev]').click(); pruef(await p.waitForFunction(() => __ww.net.server.zufall, null, { polling: 100 }).then(() => true, () => false) && await text('#lbParty .karte b') === 'Zufällige Karte', 'zurück über den Anfang: Zufällige Karte'); await bild('lobby-zufall');
   await p.locator('#lbParty [data-act=mapPrev]').click(); pruef(await karte('louvre') && !await w(() => __ww.net.server.zufall), 'weiter zurück: Louvre');
   const art = async (id) => { await w(i => document.querySelector(`#lbParty [data-act="art-${i}"], #lbParty [data-art="${i}"], #lbParty [data-act="art${i}"]`).click(), id); };
-  await art('royale'); pruef(await karte('insel'), 'Battle Royale: zurück auf die Insel'); await art('ctf'); pruef(await karte('louvre'), 'Capture the Flag: Louvre gemerkt');
+  await art('royale'); await p.waitForFunction(() => __ww.game.spielart === 'royale');
+  pruef(await text('#lbParty .karte b') === 'Lindenau-Insel' && await w(() => __ww.world.map === 'louvre'), 'Insel in der Vorschau, Louvre bleibt geladen');
+  await art('ctf'); await p.waitForFunction(() => __ww.game.spielart === 'ctf');
+  pruef(await text('#lbParty .karte b') === 'Louvre', 'Capture the Flag: Louvre gemerkt');
   pruef(await w(() => localStorage.getItem('ww-map') !== 'louvre' && localStorage.getItem('ww-arena-map') === 'louvre'), 'getrennt gemerkt');
   }
   if (TEIL.includes('2')) {
@@ -41,6 +44,30 @@ try {
   await w(() => { window.__fest = 0; }); await p.keyboard.press('Enter'); await w(() => { delete window.__fest; });
   await p.waitForFunction(() => __ww.net.server.phase === 'match', null, { polling: 100 }); await p.waitForTimeout(500);
   pruef(await w(() => __ww.net.server.map === 'fjord' && !__ww.net.server.startWarten), 'Runde läuft auf der ausgelosten Karte', await w(() => __ww.net.server.map)); pruef(await text('#einsatz b') === 'Frostfjord', 'Einblendung nennt die Karte'); await bild('runde-zufall');
+  }
+  if (TEIL.includes('4')) {
+    await p.addInitScript(() => {
+      localStorage.setItem('ww-spielart', 'royale'); localStorage.setItem('ww-map', 'insel'); localStorage.setItem('ww-arena-map', 'viertel');
+    });
+    await laden(); await w(() => {
+      __ww.renderer.render = __ww.grafik.render = () => {};
+      window.__bau = []; const neu = __ww.grafik.neueWelt;
+      __ww.grafik.neueWelt = t => { __bau.push(__ww.world.map); neu(t); };
+      document.querySelector('#startbtn').click();
+    });
+    await p.waitForSelector('#lbParty [data-art=dm]');
+    const wechsel = async id => {
+      await w(i => document.querySelector('#lbParty [data-art=' + i + ']').click(), id);
+      await p.waitForFunction(i => __ww.game.spielart === i, id);
+    };
+    await w(() => document.querySelector('#lbParty [data-act=mapNext]').click());
+    await wechsel('dm'); await wechsel('ctf'); await wechsel('royale'); await wechsel('dm');
+    await p.waitForTimeout(800); // die alte Kartenwahl per Pfeil darf nicht nachlaufen
+    pruef(await w(() => !__bau.length && __ww.world.map === 'insel' && __ww.net.server.map === 'insel' && document.querySelector('#laden').hidden), 'kein Weltwechsel im Menü');
+    pruef(await text('#lbParty .karte b') === 'Speicherviertel', 'Vorschau der letzten Wahl');
+    await w(() => document.querySelector('#lbParty [data-act=start]').click());
+    await p.waitForFunction(() => __ww.game.phase === 'match');
+    pruef(await w(() => __bau.join() === 'viertel' && __ww.game.spielart === 'dm'), 'Rundenstart baut genau einmal die gewählte Karte');
   }
 } catch (e) { offen++; console.log('FEHLER', e.message.slice(0, 500)); await bild('fehler'); }
 await b.close(); if (fehler.length) console.log(fehler.join('\n')); console.log(offen || fehler.length ? 'NICHT OK' : 'OK · Kartenwahl in der Lobby'); process.exit(offen || fehler.length ? 1 : 0);

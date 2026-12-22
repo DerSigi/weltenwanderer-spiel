@@ -19,6 +19,7 @@ tools/test-ansehen.mjs
 tools/test-revive.mjs
 tools/test-ping.mjs
 tools/test-karten.mjs
+tools/test-moduswechsel.mjs
 tools/test-kisten-raster.mjs
 tools/test-kapsel.mjs
 tools/test-stadt.mjs allein
