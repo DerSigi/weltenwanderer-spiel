@@ -1,0 +1,27 @@
+// Alle Stadtkarten. Neue Karte: Datenmodul im Format von stadt.mjs anlegen und hier eintragen (Plan wird erst beim Wählen berechnet).
+import stadt, { EBENE, GEHWEG } from './stadt.mjs';
+
+export const STADTKARTEN = [
+  { id: 'stadt', name: 'Eisenhafen', description: 'Riesige Hafenstadt mit Hochhäusern und Hochbahn. Fast jedes Haus ist begehbar, gekämpft wird Zimmer für Zimmer.', plan: stadt },
+];
+const fertig = new Map();
+const glatt = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
+
+/** Plan mit Höhenfunktionen: heightAt (begehbare Höhe), gelaende (Netz darunter), wiese (0..1), kartenfarbe. */
+export function stadtWelt(id) {
+  if (fertig.has(id)) return fertig.get(id);
+  const p = STADTKARTEN.find(m => m.id === id).plan(), ebene = p.ebene ?? EBENE, R = 40, raster = new Map(), UFER = 62;
+  const rein = (art, b, rand) => { for (let i = Math.floor((b.x - b.w / 2 - rand) / R); i <= Math.floor((b.x + b.w / 2 + rand) / R); i++) for (let j = Math.floor((b.z - b.d / 2 - rand) / R); j <= Math.floor((b.z + b.d / 2 + rand) / R); j++) { const k = i * 1000 + j; if (!raster.has(k)) raster.set(k, { z: [], b: [], w: [] }); raster.get(k)[art].push(b); } };
+  for (const c of p.zellen) rein('z', c, UFER); for (const b of p.bloecke) rein('b', b, 0); for (const w of p.wege || []) rein('w', w, 0);
+  const feld = (x, z) => raster.get(Math.floor(x / R) * 1000 + Math.floor(z / R)), drin = (b, x, z, r = 0) => Math.abs(x - b.x) <= b.w / 2 - r && Math.abs(z - b.z) <= b.d / 2 - r;
+  const block = (x, z) => feld(x, z)?.b.find(b => drin(b, x, z)) || null;
+  function stadtrand(x, z) { const f = feld(x, z); if (!f) return UFER; let d = UFER; for (const c of f.z) { d = Math.min(d, Math.hypot(Math.max(0, Math.abs(x - c.x) - c.w / 2), Math.max(0, Math.abs(z - c.z) - c.d / 2))); if (d === 0) break; } return d; }
+  const kueste = (d) => ebene - 0.12 - glatt((d - 5) / (UFER - 6)) * 13;
+  const welt = { ...p, id, ebene, stadt: true, block,
+    heightAt(x, z) { const d = stadtrand(x, z); if (d > 0) return kueste(d); return block(x, z) ? ebene + GEHWEG : ebene; },
+    gelaende(x, z) { const d = stadtrand(x, z); if (d > 0) return kueste(d); const b = block(x, z); return b?.art === 'park' && drin(b, x, z, 2.2) ? ebene + GEHWEG : ebene - 0.12; },
+    wiese(x, z) { const d = stadtrand(x, z); if (d > 0) return glatt((d - 1) / 4); const b = block(x, z); return b?.art === 'park' && drin(b, x, z, 3.6) && !feld(x, z).w.some(w => drin(w, x, z, -0.6)) ? 1 : 0; },
+    kartenfarbe(x, z) { if (stadtrand(x, z) > 0) return null; const b = block(x, z); if (!b) return [74, 76, 78]; if (b.art === 'park') return feld(x, z).w.some(w => drin(w, x, z)) ? [150, 144, 128] : [86, 104, 62]; if (welt.grundriss?.(x, z)) return [168, 150, 134]; return [118, 117, 112]; },
+  };
+  fertig.set(id, welt); return welt;
+}

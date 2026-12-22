@@ -6,6 +6,7 @@ import { mitSpiegelung } from '../render/spiegelung.js';
 import { makeNoise2D, fbm } from './noise.js';
 import { palette } from './materials.js';
 import { maps as EXTRA_MAPS, makeWorld } from './extra-maps/index.mjs';
+import { STADTKARTEN, stadtWelt } from './extra-maps/staedte.mjs';
 
 export const WATER_LEVEL = 0;
 
@@ -16,6 +17,7 @@ export const DEFAULT_MAP = 'insel';
 export const MAPS = [
   { id: DEFAULT_MAP, name: 'Lindenau-Insel', description: 'Dorf, Gebirge im Norden, Fluss und See. Die bewährte Insel.' },
   ...EXTRA_MAPS.map(({ id, name, description }) => ({ id, name, description })),
+  ...STADTKARTEN.map(({ id, name, description, arena }) => ({ id, name, description, arena: !!arena })), // Stadtkarten (Format: extra-maps/stadt.mjs)
 ];
 export const cleanMap = (id) => MAPS.some(m => m.id === id) ? id : DEFAULT_MAP;
 export const mapName = (id) => (MAPS.find(m => m.id === id) || MAPS[0]).name;
@@ -33,22 +35,25 @@ export function lobbyPoiIndex(w) { let best = 0; w.pois.forEach((p, i) => { if (
 /** Wechselt das Gelände. Gebäude, Wege und Bauplätze baut erst buildWorld neu auf. */
 export function setMap(id) {
   id = cleanMap(id); MAP_ID = id;
-  extra = id === DEFAULT_MAP ? null : makeWorld(id);
-  WORLD_SIZE = extra ? EXTRA_SIZE : 1600;
-  if (extra) { const [, x, z] = extra.pois[lobbyPoiIndex(extra)]; Object.assign(LOBBY, { x, z }); }
+  extra = id === DEFAULT_MAP ? null : STADTKARTEN.some(m => m.id === id) ? stadtWelt(id) : makeWorld(id);
+  WORLD_SIZE = extra ? extra.size || EXTRA_SIZE : 1600;
+  if (extra?.lobby) Object.assign(LOBBY, extra.lobby);
+  else if (extra) { const [, x, z] = extra.pois[lobbyPoiIndex(extra)]; Object.assign(LOBBY, { x, z }); }
   else Object.assign(LOBBY, { x: 40, z: 418 });
   return id;
 }
 function extraHeight(x, z) {
+  if (extra.stadt) return extra.heightAt(x, z);
   const m = Math.max(Math.abs(x), Math.abs(z));
   if (m <= 500) return extra.heightAt(x, z);
   const cx = Math.max(-500, Math.min(500, x)), cz = Math.max(-500, Math.min(500, z));
   return Math.min(extra.heightAt(cx, cz), 0) - Math.min(15, (m - 500) * 0.1);
 }
 const hex = (s) => s.slice(1).match(/../g).map(v => parseInt(v, 16));
-/** Kartenfarbe (Minikarte/Inselkarte) einer Zusatzkarte, sonst null. */
-export function extraMapColor(h) {
+/** Kartenfarbe (Minikarte/Inselkarte) einer Zusatzkarte, sonst null. Auf Stadtkarten mit x, z: Straße, Gehweg, Haus, Park. */
+export function extraMapColor(h, x, z) {
   if (!extra) return null;
+  if (extra.stadt && x != null) { const f = extra.kartenfarbe(x, z); if (f) return f; }
   const c = extra.colors.map(hex), mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * Math.max(0, Math.min(1, t)));
   if (h < WATER_LEVEL) return mix(c[0], c[0].map(v => v * 0.6), -h / 15);
   if (h < 2) return c[1];
@@ -144,7 +149,8 @@ export function createTerrain(segments = 400, collisionOnly = false) {
   const geo = new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE, segments, segments);
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position;
-  for (let i = 0; i < pos.count; i++) pos.setY(i, heightAt(pos.getX(i), pos.getZ(i)));
+  const hoehe = extra?.gelaende || heightAt; // Stadt: das Gelände liegt knapp unter Straßen und Gehwegen (die baut stadt.js)
+  for (let i = 0; i < pos.count; i++) pos.setY(i, hoehe(pos.getX(i), pos.getZ(i)));
   if (collisionOnly) return new THREE.Mesh(geo);
   geo.computeVertexNormals();
   const nrm = geo.attributes.normal; const colors = new Float32Array(pos.count * 3);
@@ -183,6 +189,7 @@ export function createTerrain(segments = 400, collisionOnly = false) {
     if (y < 0.6) c.lerp(wetSand, smooth(0.6, -0.5, y));
     const rd = roadDist(x, z); let weg = smooth(4.2, 1.6, rd); if (rd < 4) c.lerp(C.dirt, smooth(4, 1.5, rd));
     for (const p of pads) { if (Math.abs(x-p.x)>p.r || Math.abs(z-p.z)>p.r) continue; const d = Math.hypot(x - p.x, z - p.z); if (d < p.r) { const k = smooth(p.r, p.r * 0.35, d); c.lerp(C.dirt, k * 0.12); weg = Math.max(weg, k * 0.26); } }
+    if (extra?.stadt) weg = Math.max(weg, 1 - extra.wiese(x, z));
     // Fels: steile Flächen, mit warmen/kalten Bändern (Gesteinsschichten)
     const strata = 0.5 + 0.5 * Math.sin(y * 0.9 + fbm(n4, x / 40, z / 40, 2) * 3);
     tmp.copy(C.rock).lerp(rockWarm, strata * 0.45).lerp(C.rockDark, smooth(0.1, 0.6, v2) * 0.4);

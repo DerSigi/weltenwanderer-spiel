@@ -1,6 +1,7 @@
 // Kollision: Kapsel gegen statische Welt (BVH) + Strahltests für Schüsse.
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
+import { InstanzKollision } from '../world/instanzen.js';
 
 function mergePositions(geos) {
   let total = 0; const parts = geos.map(g => { const n = g.index ? g.toNonIndexed() : g; total += n.attributes.position.array.length; return n.attributes.position.array; });
@@ -10,14 +11,16 @@ function mergePositions(geos) {
 }
 
 export class Collision {
-  constructor(colliderGeos, terrainMesh) {
-    this.reset(colliderGeos, terrainMesh);
+  /** instanzen: Liste aus world.instanzen (Häuser und Straßenobjekte der Stadtkarten), sonst weglassen. */
+  constructor(colliderGeos, terrainMesh, instanzen = null) {
+    this.reset(colliderGeos, terrainMesh, instanzen);
     this.seg = new THREE.Line3(); this.box = new THREE.Box3();
     this.v1 = new THREE.Vector3(); this.v2 = new THREE.Vector3();
     this.ray = new THREE.Ray();
   }
   /** Neue Welt (Kartenwechsel): alle Halter dieses Objekts sehen sofort die neue Geometrie. */
-  reset(colliderGeos, terrainMesh) {
+  reset(colliderGeos, terrainMesh, instanzen = null) {
+    this.instanzen = instanzen?.length ? new InstanzKollision(instanzen) : null;
     if (this.geo) this.geo.dispose();
     // Oberfläche je Dreieck (userData.oberflaeche der Teile) für passende Einschläge
     this.teile = []; let n = 0;
@@ -48,6 +51,7 @@ export class Collision {
           }
         },
       });
+      if (this.instanzen?.kapsel(seg, r)) moved = true;
       if (!moved) break;
     }
     const dx = seg.start.x - sx, dy = seg.start.y - sy, dz = seg.start.z - sz;
@@ -59,6 +63,7 @@ export class Collision {
     let best = null;
     const a = this.bvh.raycastFirst(this.ray, THREE.DoubleSide, 0, far);
     if (a) { best = a; best.oberflaeche = this.oberflaeche(a.face.a); }
+    const c = this.instanzen?.strahl(this.ray, best ? best.distance : far); if (c) best = c;
     const b = this.terrainBvh.raycastFirst(this.ray, THREE.DoubleSide, 0, far);
     if (b && (!best || b.distance < best.distance)) { best = b; best.gelaende = true; }
     return best;
@@ -72,6 +77,7 @@ export class Collision {
   floorBelow(x, y, z, maxDrop = 30) {
     this.ray.origin.set(x, y, z); this.ray.direction.set(0, -1, 0);
     const a = this.bvh.raycastFirst(this.ray, THREE.DoubleSide, 0, maxDrop);
-    return a ? a.point.y : null;
+    const b = this.instanzen?.strahl(this.ray, a ? a.distance : maxDrop);
+    return b ? b.point.y : a ? a.point.y : null;
   }
 }

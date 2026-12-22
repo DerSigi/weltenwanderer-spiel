@@ -21,6 +21,7 @@ function localBox(obj) {
 }
 
 export function lootSpots(world, { roadDist, heightAt }) {
+  if (world.beute) return world.beute; // Stadtkarten: Plätze in den Häusern, cands mit Höhe y
   const out = [];
   const toWorld = (b, lx, lz) => { const c = Math.cos(b.rotation.y), s = Math.sin(b.rotation.y); return { x: b.position.x + lx * c + lz * s, z: b.position.z - lx * s + lz * c }; };
   world.placed.forEach((b, idx) => {

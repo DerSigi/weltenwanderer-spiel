@@ -12,11 +12,13 @@ import * as nature from '../nature/nature.js';
 import { bodenTextur, createGras } from './gras.js';
 import { createWasser } from './wasser.js';
 import { wind } from '../nature/laub.js';
+import { baueStadt } from './stadt.js';
 
 // Pflanzenmenge je Karte (Faktor auf die Anzahl der Lindenau-Insel; fehlend = 1).
 const VEGETATION = {
   fjord: { oak: 0.2, birch: 0.7, pine: 1.7, pineMin: 6, bush: 0.7, rock: 1.5, flowers: 0.35, grass: 0.6 },
   mesa: { oak: 0.04, birch: 0, pine: 0.04, bush: 0.45, rock: 2.2, rockSmall: 1.6, flowers: 0.12, grass: 0.22 },
+  stadt: { oak: 0.34, birch: 0.25, pine: 0.02, bush: 0.3, rock: 0.02, rockSmall: 0.05, flowers: 0.12, grass: 0.8 },
   delta: { oak: 1.5, birch: 0.5, pine: 0.08, bush: 1.7, rock: 0.5, flowers: 1.1, grass: 1.1 },
 };
 
@@ -33,7 +35,7 @@ ROADS.length=0; pads.length=0;
 const ctxFor = (seed) => ({ THREE, toon, palette, mesh, rng: makeRng(seed), saat: seed, nurKollision: collisionOnly }); // nurKollision: Server baut ohne Zierde
 const animated = [];
 const POIS = []; const placed = []; const colliders = []; // Geometrien in Weltkoordinaten
-let seed = 100;
+let seed = 100, stadt = null;
 
 function place(fn, x, z, { rot = 0, face = null, y = null, pad = true, scale = 1, poi = null } = {}) {
   const g = fn(ctxFor(seed++));
@@ -214,6 +216,10 @@ ROADS.push(
   [[130,500],[80,455],[40,418]],
   [[-80,330],[-70,280],[-60,250]]
 );
+} else if (EX.stadt) {
+  // Stadtkarte: Straßen, Häuser und Objekte aus dem Plan (src/world/stadt.js)
+  stadt = baueStadt(scene, EX, { ctxFor, collisionOnly }); colliders.push(...stadt.colliders);
+  for (const [name, x, z] of EX.pois) POIS.push({ name, x, z, kind: 'Viertel' });
 } else {
   // Zusatzkarte: Wege aus world.roads, Gebäude auf den 25-m-Bauplätzen der Orte.
   // Gebäude stehen außen (Tür zur Ortsmitte), Deckungen innen; Wegrichtungen bleiben frei.
@@ -288,6 +294,7 @@ const onRender = target.onBeforeRender = function(renderer, current, camera, ...
   lastRotation.copy(camera.quaternion);
   lastFov=camera.fov;
   viewFrustum.setFromProjectionMatrix(viewProj.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+  stadt?.inst.aktualisieren(eye, viewFrustum, Math.min(1, Math.tan(camera.fov * Math.PI / 360) / 0.7));
   for (const { matrices, near, far, cutoff, limit } of vegetation) {
     if (!moved && limit<=48**2) continue;
     let n=0, f=0;
@@ -332,7 +339,7 @@ function scatter(fn, variants, count, accept, { tilt = 0, minS = 0.8, maxS = 1.2
     const x = (rng() - 0.5) * WORLD_SIZE * 0.95, z = (rng() - 0.5) * WORLD_SIZE * 0.95;
     const h = heightAt(x, z);
     if (h < 1.8) continue;
-    if (!accept(x, z, h, rng)) continue;
+    if (EX?.frei ? !EX.frei(x, z, padGap > 8 ? 2 : 0.5) : !accept(x, z, h, rng)) continue; // Stadt: nur auf der Wiese im Park
     if (roadGap && roadDist(x, z) < roadGap) continue;
     if (nearPad(x, z, padGap)) continue;
     const sc = minS + rng() * (maxS - minS);
@@ -389,5 +396,7 @@ scene.add(clouds);
   animated.push((t) => { wind.value = t; });
   // Diese Dinge erscheinen in Spiegelungen der Umgebungskarte
   for (const g of [terrain, water, ...placed]) g.traverse(o => o.layers.enable(1));
-  return { POIS, animated, clouds, gras, terrain, water, colliders, placed, map: MAP_ID, dispose };
+  return { POIS, animated, clouds, gras, terrain, water, colliders, placed, map: MAP_ID, dispose,
+    // nur Stadtkarten: Instanzen (für Collision), Türöffnungen, Kistenplätze, Hausgrundrisse, Plan
+    instanzen: stadt?.inst.liste, tueren: stadt?.tueren || [], beute: stadt?.beute, grundrisse: stadt?.grundrisse, plan: stadt ? EX : null };
 }
