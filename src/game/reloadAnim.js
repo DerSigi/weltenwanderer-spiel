@@ -170,7 +170,7 @@ const cyl = (r, h) => { const key = 'c' + r + ',' + h; if (!geoCache.has(key)) {
 export class ReloadAnimator {
   constructor(sound, { huelse = null, material = (m) => m } = {}) {
     this.sound = sound; this.huelse = huelse; this.material = material; this.cur = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 }; this.parts = []; this.plan = null; this.weapon = null; this.k = null;
-    this.extra = { offen: 0, pumpe: 0 };                        // Bewegung durch Schüsse (egoWaffe.js), wird mit dem Nachladen verrechnet
+    this.extra = { offen: 0, pumpe: 0, trommel: 0, mag: 0, auf: 0, knick: 0, deckel: 0 }; // Bewegung durch Schüsse und Ansehen (egoWaffe.js), wird mit dem Nachladen verrechnet
     this.links = { von: 'vorn', nach: 'vorn', w: 0 }; this.rechts = { von: 'griff', nach: 'griff', w: 0 }; // Handwege
     this.patrone = new THREE.Group(); this.port = new THREE.Vector3(0.0, -0.03, -0.1); this.patronenWeg = 1;
   }
@@ -185,7 +185,7 @@ export class ReloadAnimator {
     if (plan && weapon) {
       while (plan.done < plan.steps.length && k >= plan.steps[plan.done].k) this.step(plan.steps[plan.done++], weapon, T);
     }
-    if (!plan) this.warLaden = false;
+    if (!plan) this.warLaden = false; const X = this.extra;
     const target = plan ? plan.pose(k) : null, a = 1 - Math.exp(-dt * 22);
     for (const key in this.cur) this.cur[key] += ((target ? target[key] : 0) - this.cur[key]) * a;
     // Handwege
@@ -194,15 +194,15 @@ export class ReloadAnimator {
     if (T) {
       const offen = Math.max(this.extra.offen, plan?.offen?.(k) ?? 0), rep = this.def?.rl === 'bolt';
       if (T.magazin) {
-        let f = 0; if (plan?.mag) { const neu = plan.steps.find(s => s.show === 'mag').k; f = k < neu ? plan.raus(k) : plan.mag(k); T.magazin.o.visible = !(plan.abgeworfen && k < neu); } else T.magazin.o.visible = true;
+        let f = X.mag; if (plan?.mag) { const neu = plan.steps.find(s => s.show === 'mag').k; f = k < neu ? plan.raus(k) : plan.mag(k); T.magazin.o.visible = !(plan.abgeworfen && k < neu); } else T.magazin.o.visible = true;
         magazinWeg(f, weg); lage(T.magazin, weg[0], weg[1], weg[2], weg[3], 0, weg[4]);
       }
       lage(T.schlitten, 0, 0, 0.036 * offen);
       if (rep) lage(T.verschluss, 0, 0, 0.085 * smooth(0.3, 1, offen), 0, 0, 1.0 * smooth(0, 0.3, offen)); else lage(T.verschluss, 0, 0, 0.05 * offen);
       lage(T.ladehebel, 0, 0, 0.06 * (plan?.offen?.(k) ?? 0)); // optional: eigener Durchladehebel, steht beim Schießen still
       lage(T.pumpe, 0, 0, 0.075 * this.extra.pumpe);
-      lage(T.trommel, -0.034 * (plan?.trommel?.(k) ?? 0), -0.012 * (plan?.trommel?.(k) ?? 0), 0.012 * (plan?.stoss?.(k) ?? 0), 0, 0, this.extra.trommel ?? 0);
-      lage(T.laeufe, 0, 0, 0, -0.62 * (plan?.knick?.(k) ?? 0)); lage(T.deckel, 0, 0, 0, 1.25 * (plan?.deckel?.(k) ?? 0));
+      const tr = plan?.trommel?.(k) ?? X.auf; lage(T.trommel, -0.034 * tr, -0.012 * tr, 0.012 * (plan?.stoss?.(k) ?? 0), 0, 0, this.extra.trommel ?? 0);
+      lage(T.laeufe, 0, 0, 0, -0.62 * (plan?.knick?.(k) ?? X.knick)); lage(T.deckel, 0, 0, 0, 1.25 * (plan?.deckel?.(k) ?? X.deckel));
     }
     // Lose Teile bewegen
     for (let i = this.parts.length - 1; i >= 0; i--) {
@@ -257,7 +257,7 @@ export class ReloadAnimator {
 }
 const RICHT_UNTEN = [-0.12, -0.2, 0.08], RICHT_HINTEN = [-0.09, -0.16, 0.13];
 // Sucht im Handweg das vorige und das nächste Ziel
-function spur(liste, k, ruhe, z, folge) {
+export function spur(liste, k, ruhe, z, folge) {
   z.von = z.nach = ruhe; z.w = 0; if (!liste) return; let vorher = ruhe;
   for (const [a, b, ziel] of liste) { if (folge) { z.von = z.nach = ziel; return; } if (k < a) break; z.von = vorher; z.nach = ziel; z.w = smooth(a, b, k); vorher = ziel; }
 }

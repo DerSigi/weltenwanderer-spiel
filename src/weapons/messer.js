@@ -33,18 +33,20 @@ const MUSTER = {
   witwe: { g: 'netz', f: [0xa80f16, 0x0c0a0b] }, tiger: { g: 'tiger', f: [0xe0941c, 0x3a1c08, 0xffc84a] }, gold: { g: 'blank', f: [0xf0b83c, 0xb87a1c, 0xffe08a] },
   haerte: { g: 'anlass', f: [0x1d49b0, 0x2a86e0, 0xd2a040, 0x7a3aa0] }, eis: { g: 'eis', f: [0x9fd0ea, 0x4a86b8, 0xf2fbff] },
 };
-const GLSL = `varying vec4 vK; float mR,mM; uniform vec3 uF[4];
+const GLSL = `varying vec4 vK; float mR,mM; uniform vec3 uF[4],uLF,uLW;
 vec2 h2(vec2 p){ vec3 a=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973)); a+=dot(a,a.yzx+33.33); return fract((a.xx+a.yz)*a.zy); }
 float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i).x,h2(i+vec2(1,0)).x,f.x),mix(h2(i+vec2(0,1)).x,h2(i+vec2(1,1)).x,f.x),f.y); }
 float fb(vec2 p){ return .54*vn(p)+.28*vn(p*2.1+5.)+.18*vn(p*4.3+9.); }`;
-const stoffe = new Map();
+const stoffe = new Map(), lichter = new WeakMap();
+/** Licht auf der Klinge beim Ansehen, je Material: farbe (linear), wert = (Ort des Streifens 0…1, dessen Stärke, Glut im Muster). */
+export function klingenLicht(mat) { let l = lichter.get(mat); if (!l) lichter.set(mat, l = { farbe: { value: new THREE.Color(0) }, wert: { value: new THREE.Vector3() } }); return l; }
 function klingenStoff(id) {
   if (stoffe.has(id)) return stoffe.get(id);
   const d = MUSTER[id], farben = [0, 1, 2, 3].map(i => new THREE.Color(d.f[i] ?? d.f[d.f.length - 1]));
   const m = new THREE.MeshStandardMaterial({ color: farben[1], metalness: 1, roughness: 0.3 }); m.name = 'klinge-' + id;
   m.customProgramCacheKey = () => 'klinge-' + d.g;
-  m.onBeforeCompile = (sh) => {
-    sh.uniforms.uF = { value: farben };
+  m.onBeforeCompile = function (sh) { // this = Material oder seine Kopie in der Ich-Ansicht
+    const l = klingenLicht(this); sh.uniforms.uF = { value: farben }; sh.uniforms.uLF = l.farbe; sh.uniforms.uLW = l.wert;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aK; varying vec4 vK;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvK=aK;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + GLSL)
       .replace('#include <color_fragment>', `{ vec2 q=vK.xy; float l=vK.z, kante=fract(vK.w), r=.3, m=1.; vec3 c, A=uF[0],B=uF[1],C=uF[2],D=uF[3];
@@ -52,6 +54,7 @@ function klingenStoff(id) {
         if(vK.w>1.5){ float s=.5+.5*vn(vec2(q.x*4.,1.)); c=vec3(.78,.79,.8)*(.85+.15*s); r=.16+.1*s; m=1.; } // geschliffene Schneide bleibt blank
         diffuseColor.rgb=c; mR=r; mM=m; }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(mR,.08,1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=mM*.92;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{ float s=(vK.z-uLW.x)*8.; totalEmissiveRadiance+=uLF*uLW.y*exp(-s*s)*(.35+diffuseColor.rgb)+uLF*uLW.z*diffuseColor.rgb*(.12+1.4*dot(diffuseColor.rgb,vec3(.4))); }')
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectSpecular*=1.35; reflectedLight.indirectDiffuse*=1.2;');
   };
   stoffe.set(id, m); return m;
