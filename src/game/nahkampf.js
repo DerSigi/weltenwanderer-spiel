@@ -4,10 +4,11 @@
 import * as THREE from 'three';
 
 export const MESSERPLATZ = 2;
+// ruecken = 200: Von hinten schaltet jeder Treffer aus, auch bei vollem Schild (100 Leben + 100 Schild).
 // takt = Sekunden bis zum nächsten Angriff, treff = Zeitpunkt des Treffers, weit = Reichweite ab dem Auge, faecher = Strahlen in Grad zur Seite
 export const HIEBE = {
-  hieb:  { dmg: 40, ruecken: 90,  takt: 0.5, treff: 0.13, weit: 1.95, faecher: [0, 9, -9, 18, -18, 27, -27] },
-  stich: { dmg: 65, ruecken: 200, takt: 1.1, treff: 0.26, weit: 1.8,  faecher: [0, 7, -7] },
+  hieb:  { dmg: 55, ruecken: 200, takt: 0.5, treff: 0.13, weit: 1.95, faecher: [0, 9, -9, 18, -18, 27, -27] },
+  stich: { dmg: 100, ruecken: 200, takt: 1.1, treff: 0.26, weit: 1.8,  faecher: [0, 7, -7] },
 };
 /** Steht der Angreifer im Rücken des Opfers? yaw = Blickrichtung des Opfers. */
 export function vonHinten(ax, az, ox, oz, yaw) {
