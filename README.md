@@ -1,6 +1,6 @@
 # Weltenwanderer
 
-Open-Source-Battle-Royale aus der Ich-Perspektive, mit realistischer Grafik in der Anmutung von Bodycam-Aufnahmen (three.js). Solo oder im LAN spielbar. Alle Modelle, Texturen und Namen sind eigene Entwürfe. Lizenz: MIT.
+Open-Source-Battle-Royale aus der Ich-Perspektive, mit realistischer Grafik in der Anmutung von Bodycam-Aufnahmen (three.js). Solo oder im LAN spielbar. Alle Modelle, Texturen und Namen sind eigene Entwürfe, die Schüsse sind gemeinfreie Aufnahmen echter Waffen (`klaenge/README.md`). Lizenz: MIT.
 
 ## Schnellstart: Desktop-App für Windows und Mac
 1. Unter [Releases → desktop](https://github.com/DerSigi/weltenwanderer-spiel/releases/tag/desktop) für Windows **Weltenwanderer-Setup.exe** oder für Mac **Weltenwanderer-Mac.dmg** laden und installieren.

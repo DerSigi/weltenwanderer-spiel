@@ -1,11 +1,16 @@
-// Synthetische Klänge (WebAudio, keine Dateien).
+// Klänge über WebAudio. Schüsse kommen aus Dateien (klangDateien.js), alles andere und das Energiegewehr wird live erzeugt.
+// PROFILES: vol = Lautstärke; die übrigen Werte beschreiben den einfachen Ersatzklang, solange eine Datei noch nicht geladen ist.
+const SCHALL = 343;        // m/s: ferne Schüsse kommen später an
+const MAX_SCHUESSE = 28;   // gleichzeitig klingende Schüsse, darüber werden die ältesten ausgeblendet
 const PROFILES = {
   pistol: { dur: 0.12, freq: 1800, q: 0.8, vol: 0.5, thump: 140 }, revolver: { dur: 0.25, freq: 1200, q: 0.7, vol: 0.8, thump: 90 },
   shotgun: { dur: 0.35, freq: 900, q: 0.5, vol: 0.9, thump: 70 }, smg: { dur: 0.08, freq: 2200, q: 0.9, vol: 0.35, thump: 160 },
   rifle: { dur: 0.14, freq: 1500, q: 0.8, vol: 0.55, thump: 110 }, lmg: { dur: 0.13, freq: 1300, q: 0.8, vol: 0.55, thump: 100 },
+  battle: { dur: 0.16, freq: 1300, q: 0.8, vol: 0.62, thump: 95 }, doppel: { dur: 0.38, freq: 850, q: 0.5, vol: 0.95, thump: 65 },
   sniper: { dur: 0.5, freq: 1000, q: 0.6, vol: 1.0, thump: 60 }, energy: { dur: 0.16, freq: 600, q: 6, vol: 0.4, zap: true },
 };
 export class Sound {
+  constructor(klaenge = {}) { this.klaenge = klaenge; this.puffer = {}; this.stimmen = []; }
   init() {
     this.unlock();
     if (this.ctx) { this.resume(); return; }
@@ -18,7 +23,37 @@ export class Sound {
     // Lautstärke-Gruppen (Einstellungen): Waffen/Explosionen, Umgebung (andere Spieler, Truhen), Eigenes/Oberfläche
     this.groups = {}; for (const g of ['weapons', 'world', 'ui']) { this.groups[g] = this.ctx.createGain(); this.groups[g].connect(this.master); }
     this.applySettings();
-    this.resume();
+    this.resume(); this.ladeKlaenge();
+  }
+  /** Schussdateien entpacken (läuft im Hintergrund). */
+  ladeKlaenge() {
+    const lade = url => {
+      const roh = atob(url.slice(url.indexOf(',') + 1)), b = new Uint8Array(roh.length); for (let i = 0; i < b.length; i++) b[i] = roh.charCodeAt(i);
+      return new Promise((ok, fehler) => { const p = this.ctx.decodeAudioData(b.buffer, ok, fehler); if (p) p.then(ok, fehler); }).then(buffer => {
+        // MP3 beginnt je nach Browser mit etwas Stille: Einsatz suchen, damit der Knall sofort kommt
+        const d = buffer.getChannelData(0); let spitze = 0, i = 0; for (const v of d) spitze = Math.max(spitze, Math.abs(v));
+        while (i < d.length && Math.abs(d[i]) < spitze * 0.05) i++;
+        return { buffer, start: Math.max(0, i / buffer.sampleRate - 0.001) };
+      });
+    };
+    for (const [art, k] of Object.entries(this.klaenge)) Promise.all([...k.nah, k.fern].map(lade))
+      .then(p => { this.puffer[art] = { fern: p.pop(), nah: p, zuletzt: -1 }; }).catch(e => console.warn('Klang nicht ladbar:', art, e));
+  }
+  /** Schuss aus Dateien. Nah und fern werden nach Entfernung überblendet, die Luft schluckt zusätzlich Höhen. */
+  schussDatei(k, p, dist, at) {
+    const c = this.ctx, t = c.currentTime + Math.min(dist / SCHALL, 2.5), vol = p.vol / (1 + dist / 25);
+    const fern = Math.min(1, Math.max(0, (dist - 40) / 80)), rate = 0.97 + Math.random() * 0.06;
+    let i = Math.floor(Math.random() * k.nah.length); if (i === k.zuletzt) i = (i + 1) % k.nah.length; k.zuletzt = i;
+    const summe = c.createGain(); summe.gain.value = 1;
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.3; lp.frequency.value = Math.max(1400, 20000 / (1 + dist / 45)); summe.connect(lp);
+    const spiele = (s, g) => {
+      if (g < 0.01) return 0; const q = c.createBufferSource(), a = c.createGain(); q.buffer = s.buffer; q.playbackRate.value = rate; a.gain.value = g * vol;
+      q.connect(a).connect(summe); q.start(t, s.start); return s.buffer.duration / rate;
+    };
+    const dauer = Math.max(spiele(k.nah[i], Math.cos(fern * Math.PI / 2)), spiele(k.fern, Math.sin(fern * Math.PI / 2)));
+    const wartet = t - c.currentTime + dauer; lp.connect(this.out(at, wartet, 'weapons'));
+    const stimme = { summe, ende: c.currentTime + wartet }; this.stimmen = this.stimmen.filter(s => s.ende > c.currentTime); this.stimmen.push(stimme);
+    if (this.stimmen.length > MAX_SCHUESSE) this.stimmen.shift().summe.gain.setTargetAtTime(0, c.currentTime, 0.03);
   }
   // Browser erlauben Ton erst nach einer Eingabe. Startet das Spiel ohne Klick (z. B. Beitritt über Tailscale)
   // oder wird der Ton nach einem Fensterwechsel angehalten, schaltet ihn die nächste Taste bzw. der nächste Klick wieder frei.
@@ -80,7 +115,9 @@ export class Sound {
   shot(kind, dist = 0, at = null, who = null) {
     if (at) { dist = this.dist(at) || dist; this.emit(kind === 'energy' ? 'energy' : 'shot', at, Math.min(1, (PROFILES[kind] || PROFILES.rifle).vol / (1 + dist / 60)), who); }
     if (!this.ctx) return; const c = this.ctx, t = c.currentTime, p = PROFILES[kind] || PROFILES.rifle;
-    const vol = p.vol / (1 + dist / 25); if (vol < 0.01) return; const bus = this.out(at, p.dur, 'weapons');
+    const vol = p.vol / (1 + dist / 25); if (vol < 0.01) return;
+    if (this.puffer[kind]) { this.schussDatei(this.puffer[kind], p, dist, at); return; }
+    const bus = this.out(at, p.dur, 'weapons');
     const src = c.createBufferSource(); src.buffer = this.noise;
     const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = p.freq * (dist > 60 ? 0.5 : 1); f.Q.value = p.q;
     const g = c.createGain(); this.env(g, t, 0.003, p.dur, vol);

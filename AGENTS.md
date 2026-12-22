@@ -37,6 +37,7 @@ node dist/weltenwanderer-server.cjs 8080   # Server, dann http://localhost:8080 
 |---|---|
 | `src/main.js` | Spielschleife, Bewegung, Schießen, HUD, Netzwerk-Client, Tod/Blut-Anzeige |
 | `src/render/` | **Grafik.** `grafik.js`: einziger Zeichenweg des Spiels (`grafik.render(dt)`), Qualitätsstufen `STUFEN`, Sonne mit zwei Schattenkaskaden, Umgebungskarte. `texturen.js` + `texturDateien.js`: Texturstapel. `spiegelung.js`: Bildschirm-Spiegelungen (SSR). `himmel.js`: Himmel und Sonnenstand |
+| `klaenge/` | Aufnahmen echter Schüsse (CC0, Herkunft in `klaenge/README.md`), geschnitten von `tools/klaenge.py`, eingebettet über `src/game/klangDateien.js` |
 | `texturen/` | Kachelbare PBR-Bilder (`_c` Farbe, `_n` Normale + Rauheit), erzeugt von `tools/texturen.py`, werden in die HTML-Datei eingebettet |
 | `src/net/gamelogic.js` | **Server-Logik** (läuft im Node-Server UND im Browser für Solo): Match, Zone, Truhen-Beute, Treffer, Blutung |
 | `src/net/bots.js` | Bot-Absprung, Navigation und Gegnerverhalten; auf Stadtkarten `haeuserkampf()` |

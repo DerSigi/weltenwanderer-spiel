@@ -28,6 +28,7 @@ import { createEffekte } from './game/effekte.js';
 import { egoKoerper, jackenFarbe } from './characters/skins/apply.js';
 import { createGrafikSettings } from './ui/grafikSettings.js';
 import { Sound } from './game/sound.js';
+import { KLAENGE } from './game/klangDateien.js';
 import { reloadDuration } from './game/reloadAnim.js';
 import { createCompass } from './game/compass.js';
 import { createSoundViz } from './game/soundViz.js';
@@ -613,7 +614,7 @@ function einschlag(h) {
 }
 
 // ---------- Schießen ----------
-const sound = new Sound(); sound.unlock(); // Ton beim ersten Klick bzw. Tastendruck freischalten
+const sound = new Sound(KLAENGE); sound.unlock(); // Ton beim ersten Klick bzw. Tastendruck freischalten
 const egoWaffe = createEgoWaffe({ camera, scene, sound });
 const tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3(), rayDir = new THREE.Vector3();
 const mP = new THREE.Vector3(), mR = new THREE.Vector3(); // Mündung/Auswurf und Richtung
@@ -677,7 +678,7 @@ function fire() {
   }
   egoWaffe.schuss(); effekte.feuer(muzzle, camDir, { energie: d.energy, art: d.sound, ego: true });
   if (!d.energy && !['revolver', 'break'].includes(d.rl)) { egoWaffe.auswurf(mP, mR); effekte.huelse(mP, mR, d.ammo); }
-  sound.shot(d.sound, 0);
+  sound.shot(d.klang || d.sound, 0);
   me.pitch = Math.min(1.45, me.pitch + (RECOIL[d.sound] || 0.01) * (haltung.jetzt === 'prone' ? 0.5 : haltung.jetzt === 'crouch' ? 0.75 : 1));
   if (anyHit) showHitmarker(); hudInventory();
   return true;
@@ -904,7 +905,7 @@ function onNet(m) {
       const def = WEAPONS[m.w], dir = tmpV.subVectors(b, a), weit = dir.length(); dir.divideScalar(weit || 1);
       effekte.leuchtspur(a, b, def?.energy); if (r) fernFeuer(r, def, dir);
       if (b.distanceTo(camera.position) < 140) { const h = col.raycast(tmpV2.copy(b).addScaledVector(dir, -0.4), dir, 0.8); if (h) einschlag(h); }
-      sound.shot(WEAPONS[m.w]?.sound || 'rifle', a.distanceTo(me.pos), a, m.id); break;
+      sound.shot(def?.klang || def?.sound || 'rifle', a.distanceTo(me.pos), a, m.id); break;
     }
     case 'hp': {
       if (m.id === me.id) {
