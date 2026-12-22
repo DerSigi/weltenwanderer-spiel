@@ -23,6 +23,7 @@ node tools/test-modi.mjs [Art] [Karte] # Spielarten: jede läuft mit Bots bis zu
 node tools/test-orte.mjs [Karte] # kleine Karten: jeder Raum, Startplatz und jedes Ziel erreichbar, Möbel nicht vor Türen
 node tools/test-daecher.mjs [Karte] # kleine Karten: sichtbare Dächer und Flächen haben Kollision, Glaspyramide hält Spieler auf
 node tools/test-lobby-karten.mjs # Kartenwahl in der Lobby (Browser)
+node tools/test-lobby-auswahl.mjs [Bildordner] # Lobby (Browser, nach node build.mjs): Teams, nächste Runde vormerken, keine Kampfgeräusche, Freundemenü
 node tools/test-bombe.mjs [Karte…|alle] [spiele=3] # Bombenmodus: Regeln, Wege und Sicht der Karte, ganze Spiele nur mit Bots (Quote der Angreifer, Ziel 40 bis 65 %)
 node tools/test-bombe-browser.mjs [Bildordner] [Breite] # Bombenmodus im Browser (Playwright, nach node build.mjs): Shop, Legen, Entschärfen, Rundenwechsel, Zuschauen
 node tools/test-fahrzeuge.mjs  # Fahrzeuge: Sitze, Schaden, Überfahren, fahrende und fliegende Bots (Browser: test-fahrzeuge-browser.mjs <art>, LAN: test-fahrzeuge-lan.mjs)

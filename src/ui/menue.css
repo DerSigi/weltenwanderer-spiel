@@ -53,13 +53,16 @@ body.lobby-offen #intro:not([data-tab=spielen]){background:linear-gradient(270de
 .karte .schritt{left:auto;right:.7em;top:.7em;bottom:auto}.karte .schritt span{min-width:2.6em;text-align:center;font-weight:600;font-variant-numeric:tabular-nums;text-shadow:0 0 6px #000}
 #intro .karte .schritt button{background:#07090bb3}#intro .karte .schritt button:hover{background:var(--weiss)}.karte svg{width:.6em;height:.75em}
 .lb-wahl{display:flex;justify-content:space-between;align-items:center;gap:1em;margin:.75em 0 .7em}
-/* Spielarten: zwei Spalten, Auswahl wie bei den Reitern */
-.arten{display:grid;grid-template-columns:repeat(2,max-content);gap:.1em 2em;margin:.8em 0 0}
+/* Spielarten: drei Spalten, Auswahl wie bei den Reitern */
+.arten{display:grid;grid-template-columns:repeat(3,max-content);justify-content:space-between;gap:.1em 1em;margin:.8em 0 0}
 #intro .arten button{justify-self:start;font-size:1.17em;font-weight:600;line-height:1.2;color:var(--leise);padding:.16em 0;border-bottom:2px solid #0000;transition:color .12s}
 #intro .arten button:hover{color:var(--weiss)}#intro .arten [aria-checked=true]{color:var(--weiss);border-color:var(--bern)}.lb-wahl .sub{color:var(--leise)}
 .lb-wahl .schritt label{color:var(--leise);margin-right:.35em}
 #intro .lb-wahl input{width:2.5em;text-align:center;font-size:1.17em;font-weight:600;background:none;border:0;border-bottom:1px solid var(--linie);border-radius:0;padding:0;-moz-appearance:textfield;color-scheme:dark;user-select:text}#intro input::-webkit-inner-spin-button{-webkit-appearance:none}#intro .lb-wahl input:focus{outline:0;border-color:var(--bern)}.botwarnung{margin:-.2em 0 .7em;text-align:right;color:var(--bern)}.botwarnung:empty{display:none}
 .lb-wahl .schritt>b{min-width:1.8em;text-align:center;font-size:1.17em;font-weight:600}.lb-wahl select{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+/* Eigenes Team, Strich in der Teamfarbe */
+.lb-team{display:flex;align-items:baseline;justify-content:space-between;gap:.3em 1.2em;margin:0 0 .8em}.lb-team>span{flex:none;color:var(--leise)}.lb-team .reiter{flex-wrap:wrap;gap:.1em 1.15em}
+#intro .lb-team [aria-checked=true]{border-color:var(--t,var(--bern))}#intro .lb-team button:disabled{opacity:.4;cursor:default;color:var(--leise)}#lbParty li small i{font-style:normal;font-weight:600}
 #join,.lb-pane form{margin:0}
 #intro #vpnButton{display:flex;align-items:baseline;gap:.8em;width:100%;margin-top:1em;padding:.25em 0;transition:transform .15s,color .15s}
 #vpnButton b{font-size:1.45em;font-weight:600}#vpnButton small{font-size:.9em;color:var(--leise)}#vpnButton.connected small{color:var(--gruen)}
@@ -70,7 +73,9 @@ body.lobby-offen #intro:not([data-tab=spielen]){background:linear-gradient(270de
 #mpinfo{margin:.55em 0 0;font-size:.9em;color:var(--leise)}
 /* nach dem Beitreten */
 #intro.connected :is(#join,.rufname){display:none}#intro:not(.connected) #lbParty{display:none}
-#lbParty ul{list-style:none;padding:0;margin:.2em 0 1em;max-height:30vh;overflow:auto;scrollbar-width:thin;scrollbar-color:#ece7db40 #0000}
+/* viele Mitspieler: nur ihre Liste rollt, der Rest bleibt unter der Kopfzeile */
+#lbParty{display:flex;flex-direction:column;max-height:calc(100vh - 8.4em)}#lbParty>*{flex:none}#lbParty>p.sub+.karte{margin-top:.6em}
+#lbParty ul{flex:0 1 auto!important;min-height:4.6em;list-style:none;padding:0;margin:.2em 0 1em;max-height:30vh;overflow:auto;scrollbar-width:thin;scrollbar-color:#ece7db40 #0000}
 #lbParty li{display:flex;align-items:baseline;gap:.6em;padding:.42em 0;border-top:1px solid var(--linie)}#lbParty li b{font-size:1.17em;font-weight:600}#lbParty li small{color:var(--leise);margin-left:auto}#lbParty li em{font-style:normal;font-size:.9em;color:var(--bern)}
 #lbParty .warten{margin:0 0 .2em;font-size:1.17em;font-weight:600}#lbParty p.sub{margin:.2em 0;color:var(--leise)}
 #intro #lbParty .zeile{display:flex;align-items:baseline;gap:.7em;width:100%;margin-top:.8em;padding:.25em 0;font-size:1.45em;font-weight:600;transition:transform .15s,color .15s}#intro #lbParty .zeile:hover{color:var(--bern);transform:translateX(.25em)}#lbParty .zeile kbd{font-size:.62em}
