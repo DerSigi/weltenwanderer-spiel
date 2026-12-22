@@ -11,13 +11,13 @@ Stand 2026-12-20 · Claude · gilt für Claude und ChatGPT. Zuerst `AGENTS.md` u
   - Windows: `Weltenwanderer-Setup.exe`
   - Mac (Apple-Chip und Intel): `Weltenwanderer-Mac.dmg`
   - Download immer unter `https://github.com/DerSigi/weltenwanderer-spiel/releases/tag/desktop`
-- **Jeder Merge auf `main` ist automatisch ein Spiel-Update.** Die GitHub Action baut das Spiel und legt es ins Release `desktop`. Beim nächsten Start der App ist es da. Niemand muss etwas von Hand hochladen.
+- **Jeder Merge auf `main` ist automatisch ein Spiel-Update.** Die GitHub Action baut das Spiel und legt es ins Release `desktop`. Beim nächsten Start der App ist es da. Niemand muss etwas von Hand hochladen. Auf `main` kommt alles über den Merge Train (`AGENTS.md`), er startet die Auslieferung selbst.
 
 ## Wie es funktioniert
 ```
 main  ──push──▶  GitHub Action (.github/workflows/desktop.yml)
-                   ├─ Tests (test-match, test-revive, test-ping, desktop/test-updater)
                    ├─ node build.mjs  → Weltenwanderer.html + weltenwanderer-server.cjs
+                   ├─ node tools/test-alle.mjs  → alle Tests ohne Browser
                    ├─ node tools/spiel-manifest.mjs  → spiel-manifest.json (Version, SHA-256)
                    ├─ Upload ins Release "desktop" (Spieldateien zuerst, Manifest zuletzt)
                    └─ nur wenn desktop/ geändert: App-Hülle für Windows + Mac bauen und hochladen

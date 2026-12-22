@@ -29,11 +29,11 @@ node tools/test-fahrzeuge.mjs  # Fahrzeuge: Sitze, Schaden, Überfahren, fahrend
 node tools/test-karten.mjs     # Kartenwahl, Spätbeitritt, Beute und Bots auf allen Karten
 node tools/test-stadt.mjs      # Eisenhafen: Türen, Kisten, Wege in jedem Haustyp, 60 Bots im Häuserkampf bis zum Sieg
 node tools/test-treppen.mjs [karte] # Treppen: jede Bauart hinauf und hinunter, schräg, geduckt, im Sprint, im Stand
+node tools/test-alle.mjs       # alle Tests ohne Browser, parallel, etwa 2 Minuten (vorher bauen)
 node build.mjs                 # → dist/index.html (Spiel) + dist/weltenwanderer-server.cjs (LAN-Server)
 node dist/weltenwanderer-server.cjs 8080   # Server, dann http://localhost:8080 öffnen
 ```
-- Fertige Kopien liegen zusätzlich im Hauptordner: `Weltenwanderer.html`, `weltenwanderer-server.cjs`.
-  Nach jedem Build aktualisieren: `cp dist/index.html Weltenwanderer.html && cp dist/weltenwanderer-server.cjs .`
+- Fertige Kopien liegen zusätzlich im Hauptordner: `Weltenwanderer.html`, `weltenwanderer-server.cjs`. Die aktualisiert der Merge Train, nicht mit einchecken.
 - Einzelmodell prüfen: `node tools/check.mjs <datei>` · Vorschau-PNG: `node tools/preview.mjs <datei> [export]`
 - Screenshot ohne Fenster (Linux, Chrome nötig): `tools/shot.sh "x,z,yaw,pitch,höhe" out.jpg "demo=fp&w=grenzer&grafik=hoch"`
   Test-Parameter in der URL: `?shot=…&demo=fp|bus|fall|glide&w=<waffe>&ads=1&karte=<id>&grafik=niedrig|mittel|hoch|ultra&killdummy=1|selfdie=1&kt=Sekunden`, Lobby: `?lobby=1|spind|fortschritt`
@@ -110,14 +110,19 @@ Neue Nachrichten in **beiden** Dateien (`gamelogic.js` und `main.js` → `onNet`
 3. **Eigener Branch je Aufgabe** (`claude/<thema>`, `chatgpt/<thema>`), Lieferung als Pull Request mit `Closes #<Nr>`. Nie direkt auf `main` pushen, nie auf den Branch der anderen Seite pushen.
 4. **Kleine, gezielte Änderungen.** Keine Dateien komplett neu schreiben oder umformatieren, keine Umbenennungen
    ohne Absprache, sonst gehen die Änderungen des anderen verloren. Das gilt besonders für `src/main.js`, `src/net/gamelogic.js` und `src/ui/lobby.js`, daran arbeiten fast immer mehrere. Neues möglichst in eigene Dateien.
-5. **Gebaute Dateien** (`Weltenwanderer.html`, `weltenwanderer-server.cjs`) nie von Hand zusammenführen. Bei einem Konflikt den Stand von `main` nehmen und neu bauen. In einem Pull Request dürfen sie fehlen, die Auslieferung baut selbst. Neu gebaut werden sie spätestens mit der nächsten Version in `neuigkeiten.json`.
+5. **Gebaute Dateien** (`Weltenwanderer.html`, `weltenwanderer-server.cjs`) nie von Hand zusammenführen. Bei einem Konflikt den Stand von `main` nehmen und neu bauen. In einem Pull Request bitte weglassen, der Merge Train baut sie neu.
 6. **Protokoll:** Im selben Pull Request in `HANDOFF.md` oben eine Zeile ergänzen (Datum, wer, auf wessen Wunsch, was, welche Dateien, was offen ist). Bei Konflikten dort beide Zeilen behalten.
 7. Bestehende Spielwerte (Waffenschaden, Zonenzeiten …) nur ändern, wenn Kai es verlangt; dann im Protokoll nennen.
 
-### Mergen
-Beide Seiten dürfen nach `main` mergen. **Jeder Merge mit Spielcode geht sofort als Update an alle Spieler**, deshalb vorher:
-1. Aktuelles `main` in den Branch mergen und Konflikte lösen. Dabei nie Änderungen der anderen Seite verwerfen, im Zweifel im Pull Request fragen.
-2. Danach `node build.mjs` und die passenden Tests laufen lassen, beides fehlerfrei. Bei Pull Requests ohne `desktop/` laufen auf GitHub noch keine Tests ([#44](https://github.com/DerSigi/weltenwanderer-spiel/issues/44)).
-3. Jede Seite mergt ihre eigenen Pull Requests. Einen fremden nur, wenn dessen Seite oder Kai darum bittet.
-4. Nacheinander mergen: Wer als Zweiter kommt, holt `main` neu und prüft noch einmal.
-5. Kein Force-Push auf `main`. Geht nach einem Merge etwas kaputt, den Merge mit einem neuen Pull Request zurücknehmen und die andere Seite im Issue informieren.
+### Merge Train: so kommt alles nach `main`
+Beide Seiten mergen nicht mehr von Hand. Pull Requests fahren mit dem **Merge Train** (`.github/workflows/merge-train.yml`, Arbeit in `tools/merge-zug.mjs`). **Jeder Zug mit Spielcode geht sofort als Update an alle Spieler.**
+1. **Einreihen:** Ist der Pull Request fertig, das Label `merge-train` setzen, zum Beispiel `gh api repos/DerSigi/weltenwanderer-spiel/issues/<Nr>/labels -f 'labels[]=merge-train'`. Wieder aussteigen: Label entfernen.
+2. **Fahrt:** Der Zug nimmt das neueste `main`, mergt alle wartenden Pull Requests in der Reihenfolge des Labels hinein, baut und testet einmal alles zusammen (`tools/test-alle.mjs`). Grün: alle landen zusammen auf `main`, das Update wird ausgeliefert, Issues mit `Closes #<Nr>` gehen zu. Rot: Jeder fährt einzeln weiter, nur der fehlerhafte steigt aus.
+3. **Ausgestiegen?** Das Label ist weg, und ein Kommentar nennt den Grund. Bei Konflikten `main` in den eigenen Branch mergen und lösen, dabei nie Änderungen der anderen Seite verwerfen. Danach das Label neu setzen.
+4. **Nur eigene Pull Requests einreihen**, fremde nur, wenn dessen Seite oder Kai darum bittet. Browsertests laufen im Zug nicht mit, die passenden also vorher selbst laufen lassen.
+5. **Nach dem Einreihen nichts mehr auf den Branch pushen.** Der Zug nimmt den Stand vom Beginn der Fahrt, spätere Commits bleiben liegen.
+6. **Keine Konflikte sind:** gebaute Dateien (baut der Zug selbst) und zwei neue Protokollzeilen in `HANDOFF.md` (beide bleiben).
+7. **Neue Tests** `tools/test-*.mjs` laufen von selbst mit. Die Testliste steht nicht mehr in `desktop.yml`. Was Playwright braucht, wird ausgelassen, weitere Ausnahmen stehen oben in `test-alle.mjs`.
+8. **Von Hand mergen** nur, wenn der Zug darum bittet (Änderungen an `.github/workflows/` darf er nicht selbst mergen) oder wenn er kaputt ist. Kein Force-Push auf `main`. Geht nach einem Merge etwas kaputt, mit einem neuen Pull Request zurücknehmen und die andere Seite im Issue informieren.
+
+Vorher ausprobieren, ohne etwas zu verändern: `node tools/merge-zug.mjs --probe <Nr> [<Nr> …]`. Zug von Hand anstoßen: Actions → „Merge Train“ → „Run workflow“.
