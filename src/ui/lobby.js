@@ -21,7 +21,7 @@ import { kisteById, chancen } from '../game/kisten.js';
 import { createSpinner } from './kisten.js';
 import { RARITIES } from '../game/weapons.js';
 import * as F from '../game/fortschritt.js';
-import { aufgabenListe, offeneAufgaben } from './aufgaben.js';
+import { aufgabenListe, aufgabenKurz, offeneAufgaben } from './aufgaben.js';
 import { kontoName } from '../game/konto.js';
 import { createBuehne } from './buehne.js';
 import { klappe, klappKopf } from './freunde.js';
@@ -383,7 +383,8 @@ export function createLobby({ onLook, onEmote, poseOf, sound = null, renderer = 
     sicher = null; if (F.kaufen(lobby.kat, id)) { rebuild(); hudPunkte(); } hudSpind();
   }
   $('lbEquip').addEventListener('click', () => { if (lobby.kiste) { lobby.preview = lobby.emoteId = null; rebuild(); spinner.start(F.kistenInhalt(lobby.kiste).alle, kisteById(lobby.kiste)); return; } const id = gewaehlt(); if (!id) return; const u = F.unlockInfo(id, F.stats(), lobby.kat); if (u.preis && !u.frei) kaufe(id); else equip(id); });
-  function hudPunkte() { $('lbShopTab').textContent = F.punkte() || ''; $('lbAufTab').textContent = offeneAufgaben(); }
+  function hudPunkte() { $('lbShopTab').textContent = F.punkte() || ''; hudAufgaben(); }
+  function hudAufgaben() { $('lbAufTab').textContent = offeneAufgaben(); $('lbHeute').innerHTML = aufgabenKurz(); }
 
   // ---------- Fortschritt ----------
   function hudFortschritt() {
@@ -406,6 +407,7 @@ export function createLobby({ onLook, onEmote, poseOf, sound = null, renderer = 
     intro.dataset.tab = name;
     if (lobby.preview || lobby.emoteId || lobby.kat !== 'skin' || lobby.kiste || name === 'shop') { lobby.kiste = null; lobby.preview = null; lobby.emoteId = null; lobby.kat = 'skin'; vorwahl(); rebuild(); }
     sicher = null; if (auswahl()) hudSpind();
+    if (name === 'spielen') hudAufgaben();
     if (name === 'fortschritt') hudFortschritt();
     if (name === 'statistik') statistik.zeigen();
     if (name === 'neues') zeigeNeues($('lbNeues'), esc);

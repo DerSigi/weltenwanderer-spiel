@@ -1,4 +1,4 @@
-// Tägliche Aufgaben: Liste (Lobby-Reiter „Fortschritt“ und Pausemenü), Zahl am Reiter und Meldung, wenn eine geschafft ist.
+// Tägliche Aufgaben: Liste (Lobby-Reiter „Fortschritt“ und Pausemenü), kurz am rechten Rand des Startbildschirms, Zahl am Reiter und Meldung, wenn eine geschafft ist.
 // Regeln und Aufgaben stehen in src/net/aufgaben.js, der Stand in fortschritt.js. Aussehen: src/ui/menue.css.
 import * as F from '../game/fortschritt.js';
 
@@ -13,6 +13,13 @@ export function aufgabenListe() {
     const t = a.teiler || 1;
     return `<li class="${a.fertig ? 'fertig' : ''}"><div><b>${a.text}</b>${a.wo ? `<small>${a.wo}</small>` : ''}<i class="bar"><i style="width:${(a.stand / a.ziel * 100).toFixed(0)}%"></i></i></div><span class="stand"><em>+${F.punkteText(a.punkte)}</em><br>${a.fertig ? 'Geschafft' : `${ganz(Math.floor(a.stand / t))} von ${ganz(a.ziel / t)}`}</span></li>`;
   }).join('')}</ul><p class="aufgaben-info">Neue Aufgaben in ${restZeit()} Sie zählen in jeder Runde, auch gegen Bots, aber nicht am Übungsplatz.</p>`;
+}
+/** Kurzfassung für den Startbildschirm der Lobby */
+export function aufgabenKurz() {
+  return `<h2>Tägliche Aufgaben<small>Siegpunkte</small></h2><ul>${F.aufgaben().map(a => {
+    const t = a.teiler || 1;
+    return `<li class="${a.fertig ? 'fertig' : ''}"><span>${a.text} <small>${a.fertig ? 'Geschafft' : `${ganz(Math.floor(a.stand / t))} von ${ganz(a.ziel / t)}`}</small></span><em>+${a.punkte}</em><i class="bar"><i style="width:${(a.stand / a.ziel * 100).toFixed(0)}%"></i></i></li>`;
+  }).join('')}</ul>`;
 }
 /** Offene Aufgaben als Zahl am Reiter */
 export const offeneAufgaben = () => F.aufgaben().filter(a => !a.fertig).length || '';
