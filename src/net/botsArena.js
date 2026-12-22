@@ -39,7 +39,7 @@ export function neuerBot(game, modus, i, team = 0) {
     team: 0, hp: 100, shield: 0, klasse: zufall(KLASSEN_FOLGE), conn: { send() {} }, ai };
   modus.aufnehmen(bot); if (team) bot.team = team; ai.angriff = modus.zahl(bot.team) % 3 !== 0; // zwei von drei greifen an
   game.players.set(id, bot);
-  game.broadcast({ t: 'join', id, name: bot.name, bot: true, color: bot.color, skin: bot.skin, glider: bot.glider, siegpose: bot.siegpose, team: bot.team, alive: true, state: null });
+  game.broadcast({ t: 'join', id, name: bot.name, bot: true, color: bot.color, skin: bot.skin, glider: bot.glider, siegpose: bot.siegpose, team: bot.team, alive: true, state: null }); return bot;
 }
 
 const augen = (p, s) => _a.set(p[0], p[1] + (String(s).startsWith('crouch') ? 0.9 : 1.45), p[2]);
