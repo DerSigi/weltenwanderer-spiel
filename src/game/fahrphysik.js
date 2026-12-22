@@ -182,7 +182,7 @@ export function stellplaetze(col) {
   };
   const stelle = (a, x, z, ya, y = heightAt(x, z)) => aus.push({ a, x: +x.toFixed(2), y: +y.toFixed(2), z: +z.toFixed(2), ya: +winkel(ya).toFixed(3) });
   // Übungsplatz: von jeder Landart eins in Laufweite (Norden bleibt für die Zielpuppen frei)
-  for (const a of ['auto', 'motorrad', 'heli', 'auto']) { let ok = false; for (let r = 9; r < 75 && !ok; r += 3) for (let i = 0; i < 20 && !ok; i++) { const w = i * 0.314 + r; if (Math.cos(w) < -0.45 && r < 40) continue; const x = LOBBY.x + Math.sin(w) * r, z = LOBBY.z + Math.cos(w) * r; if (frei(a, x, z, w + 1.2, a === 'heli' ? 12 : 7)) { stelle(a, x, z, w + 1.2); ok = true; } } }
+  for (const a of ['auto', 'motorrad', 'heli', 'auto']) { let ok = false; for (let r = 9; r < 75 && !ok; r += 3) for (let i = 0; i < 20 && !ok; i++) { const w = i * 0.314 + r; if (Math.cos(w) < -0.45 && r < 40) continue; const x = LOBBY.x + Math.sin(w) * r, z = LOBBY.z + Math.cos(w) * r; if (frei(a, x, z, w + Math.PI, a === 'heli' ? 15 : 9)) { stelle(a, x, z, w + Math.PI); ok = true; } /* schaut vom Platz weg, vorn ist frei */ } }
   // Straßen: am Rand, in Fahrtrichtung
   let nr = 0; for (const weg of ROADS) for (let i = 0; i < weg.length - 1; i++) {
     const [ax, az] = weg[i], [bx, bz] = weg[i + 1], l = Math.hypot(bx - ax, bz - az), tx = (bx - ax) / l, tz = (bz - az) / l;

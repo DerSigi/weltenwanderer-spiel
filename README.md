@@ -53,6 +53,7 @@ Mit dem eingebauten Starter kann ein eigenes temporäres Spielgerät parallel zu
 ## Steuerung
 WASD laufen · Shift sprinten · Leertaste springen / klettern · C ducken (beim Sprinten: rutschen) · Y/Z hinlegen
 Linksklick schießen · Rechte Maustaste zum Zielen halten · R nachladen · E öffnen/aufheben (halten: Teammitglied wiederbeleben) · G wegwerfen · 1/2 Waffe wechseln
+Fahrzeuge: E ein-/aussteigen · V Platz wechseln · WASD fahren · Leertaste Handbremse (Helikopter: steigen) · C oder Shift sinken · G Hupe · Mitfahrer können schießen
 H automatisch behandeln · 4 Verband · 5 Aderpresse · 6 Medkit
 F1 Hilfe · F2 Geräusch-Anzeige · F3 Ton · F4 Grafik · N Emote · O Lobby und Spind (auf dem Übungsplatz) · Tab Spielerliste · F Erkundungsflug (nur Solo-Lobby)
 Q (im Match; im Erkundungsflug sinken) oder mittlere Maustaste: Team-Markierung am Fadenkreuz setzen (erneut auf die eigene Markierung zielen löscht sie) · auf der großen Karte Linksklick markieren, Rechtsklick löschen. Jeder hat eine Markierung, nur das eigene Team sieht sie mit Entfernung, zum Rundenwechsel verschwinden alle.

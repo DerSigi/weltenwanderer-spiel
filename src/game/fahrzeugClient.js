@@ -17,10 +17,10 @@ const BAU = { auto: buildAuto, motorrad: buildMotorrad, boot: buildBoot, heli: b
 const NAH = 130, FERN = 1100, SCHATTEN = 75, AUGE = 0.8, SENDEN = 1 / 15; // Meter bzw. Sekunden
 const klemme = (v, a, b) => Math.max(a, Math.min(b, v)), zufall = (a, b) => a + Math.random() * (b - a);
 const CSS = `
-#fahrt{display:none;position:fixed;left:50%;bottom:var(--hud-edge);transform:translateX(-50%);text-align:center;font-family:var(--tech);color:var(--hud-text);text-shadow:var(--hud-shadow);min-width:clamp(230px,34vmin,380px)}
+#fahrt{display:none;position:fixed;left:50%;bottom:var(--hud-edge);transform:translateX(-50%);text-align:center;font-family:var(--tech);color:var(--hud-text);text-shadow:var(--hud-shadow);min-width:clamp(230px,34vmin,380px);padding:.5em 1.2em .6em;background:radial-gradient(ellipse at 50% 70%,#0a0d10a6,#0a0d1066 55%,#0a0d1000 78%)}
 #fahrt.an{display:block}#fahrt .kopf{display:flex;align-items:flex-end;justify-content:center;gap:1.1em}
 #fahrt .wert b{font-size:calc(var(--hud-fs-1) * 1.35);font-weight:500;line-height:1;font-variant-numeric:tabular-nums}#fahrt .wert small{font-size:var(--hud-fs-3);letter-spacing:.1em;color:var(--hud-text-dim);margin-left:.35em}
-#fahrt .name{font-size:var(--hud-fs-3);letter-spacing:.14em;text-transform:uppercase;color:var(--hud-text-dim);margin-bottom:.15em}
+#fahrt .name{font-size:var(--hud-fs-3);letter-spacing:.14em;text-transform:uppercase;color:var(--hud-text);margin-bottom:.15em}
 #fahrt .huelle{height:3px;margin:.45em 0 .5em;background:#ffffff2b;box-shadow:0 0 0 1px #0006}#fahrt .huelle i{display:block;height:100%;background:#e9f1e4}
 #fahrt .sitze{display:flex;justify-content:center;gap:5px;font-size:var(--hud-fs-3)}#fahrt .sitze span{padding:.12em .6em;background:var(--hud-bg);border-bottom:2px solid #ffffff2e;color:var(--hud-text-dim);white-space:nowrap;max-width:11em;overflow:hidden;text-overflow:ellipsis}
 #fahrt .sitze .da{color:var(--hud-text);border-color:#ffffff8c}#fahrt .sitze .ich{border-color:var(--bern2);color:var(--bern2)}
@@ -211,10 +211,10 @@ export class FahrzeugClient {
     const key = f.id + '|' + this.sitz + '|' + f.s.join(); if (key !== this.hudKey) {
       this.hudKey = key; const wer = (id) => id === this.me.id ? 'Du' : this.remotes.get(id)?.name || '?'; el.classList.add('an');
       const tasten = this.sitz === 0 ? (d.art === 'luft' ? '<kbd>Leertaste</kbd> steigen · <kbd>C</kbd> sinken · <kbd>WASD</kbd> fliegen' : `<kbd>WASD</kbd> fahren${d.art === 'land' ? ' · <kbd>Leertaste</kbd> Handbremse' : ''} · <kbd>G</kbd> Hupe`) : '<kbd>Linksklick</kbd> schießen · <kbd>Rechtsklick</kbd> zielen';
-      el.innerHTML = `<div class="name">${this.esc(d.name)}</div><div class="kopf"><span class="wert"><b data-v></b><small>km/h</small></span>${hoehe != null ? '<span class="wert"><b data-h></b><small>m Höhe</small></span>' : ''}</div><div class="huelle"><i></i></div><div class="sitze">${f.s.map((id, i) => `<span class="${i === this.sitz ? 'ich' : id ? 'da' : ''}">${this.esc(d.sitze[i].name)}${id ? ' · ' + this.esc(wer(id)) : ''}</span>`).join('')}</div><div class="tasten">${tasten} · <kbd>V</kbd> Platz wechseln · <kbd>E</kbd> aussteigen</div>`;
-      this.teileHud = { v: el.querySelector('[data-v]'), h: el.querySelector('[data-h]'), b: el.querySelector('.huelle i'), t: el.querySelector('.tasten') };
+      el.innerHTML = `<div class="name">${this.esc(d.name)}</div><div class="kopf"><span class="wert"><b data-v></b><small>km/h</small></span>${hoehe != null ? '<span class="wert"><b data-h></b><small data-e></small></span>' : ''}</div><div class="huelle"><i></i></div><div class="sitze">${f.s.map((id, i) => `<span class="${i === this.sitz ? 'ich' : id ? 'da' : ''}">${this.esc(d.sitze[i].name)}${id ? ' · ' + this.esc(wer(id)) : ''}</span>`).join('')}</div><div class="tasten">${tasten} · <kbd>V</kbd> Platz wechseln · <kbd>E</kbd> aussteigen</div>`;
+      this.teileHud = { v: el.querySelector('[data-v]'), h: el.querySelector('[data-h]'), e: el.querySelector('[data-e]'), b: el.querySelector('.huelle i'), t: el.querySelector('.tasten') };
     }
-    const T = this.teileHud, setz = (e, s) => { if (e && e.textContent !== s) e.textContent = s; }; setz(T.v, String(kmh)); setz(T.h, warm != null && f.z.b ? `Rotor ${warm} %` : String(hoehe)); const a = f.hp / d.hp; T.b.style.width = a * 100 + '%'; T.b.style.background = a > 0.5 ? '#e9f1e4' : a > 0.25 ? '#f2c14e' : '#e8483b'; T.t.classList.toggle('weg', this.tipT > 12);
+    const T = this.teileHud, setz = (e, s) => { if (e && e.textContent !== s) e.textContent = s; }; setz(T.v, String(kmh)); const dreht = warm != null && f.z.b; setz(T.h, String(dreht ? warm : hoehe)); setz(T.e, dreht ? '% Rotor' : 'm Höhe'); const a = f.hp / d.hp; T.b.style.width = a * 100 + '%'; T.b.style.background = a > 0.5 ? '#e9f1e4' : a > 0.25 ? '#f2c14e' : '#e8483b'; T.t.classList.toggle('weg', this.tipT > 12);
   }
   /** Fahrzeuge auf der Minikarte: freie hell, belegte in Bernstein (nur eigene Mitfahrer), Wracks gar nicht. */
   drawMini(ctx, toM) {
