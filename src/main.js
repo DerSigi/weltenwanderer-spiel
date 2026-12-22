@@ -1551,7 +1551,7 @@ const grafikSettings = createGrafikSettings({ grafik }); // F4 oder Knopf in der
 const gear = new GearClient({ scene, camera, me, remotes, isMate, toast, sound, col, heightAt, esc, $, get net() { return net; }, damageDummy: (r, dmg) => onHitRemote(r, dmg, false, 'glutregen') });
 
 // ---------- Fahrzeuge (src/game/fahrzeugClient.js) ----------
-const fahrzeuge = new FahrzeugClient({ scene, camera, me, remotes, keys, col, sound, effekte, ctx0, esc, isMate, get net() { return net; }, phase: () => game.phase, uhr: () => clockT, gesperrt: () => lobby.visible,
+const fahrzeuge = new FahrzeugClient({ scene, camera, me, remotes, keys, col, sound, effekte, ctx0, esc, isMate, get net() { return net; }, phase: () => game.phase, melden: () => sendState(1), uhr: () => clockT, gesperrt: () => lobby.visible,
   beben: k => { gear.shake = Math.max(gear.shake || 0, k); }, beimAussteigen: () => { haltung.setze('stand'); anlauf.tempo = 0; } });
 
 // ---------- Start ----------

@@ -24,7 +24,7 @@ const CSS = `
 #fahrt .huelle{height:3px;margin:.45em 0 .5em;background:#ffffff2b;box-shadow:0 0 0 1px #0006}#fahrt .huelle i{display:block;height:100%;background:#e9f1e4}
 #fahrt .sitze{display:flex;justify-content:center;gap:5px;font-size:var(--hud-fs-3)}#fahrt .sitze span{padding:.12em .6em;background:var(--hud-bg);border-bottom:2px solid #ffffff2e;color:var(--hud-text-dim);white-space:nowrap;max-width:11em;overflow:hidden;text-overflow:ellipsis}
 #fahrt .sitze .da{color:var(--hud-text);border-color:#ffffff8c}#fahrt .sitze .ich{border-color:var(--bern2);color:var(--bern2)}
-#fahrt .tasten{margin-top:.5em;font-size:var(--hud-fs-3);color:var(--hud-text-dim);transition:opacity .6s}#fahrt .tasten.weg{opacity:0}`;
+#fahrt .tasten{margin-top:.5em;white-space:nowrap;font-size:var(--hud-fs-3);color:var(--hud-text-dim);transition:opacity .6s}#fahrt .tasten.weg{opacity:0}`;
 
 /** Vorlage zerlegen: Bezüge auf bewegliche Teile als Nummern in der Traverse-Folge, damit Kopien sie wiederfinden. */
 function vorlage(proto) {
@@ -134,7 +134,7 @@ export class FahrzeugClient {
   kamera(camera) {
     const f = this.ich, s = this.daten().sitze[this.sitz], z = f.z, rel = winkel(this.me.yaw - z.ya), c = Math.cos(s.ya), sn = Math.sin(s.ya); zurWelt(z, [s.p[0] - sn * 0.06, s.p[1] + AUGE, s.p[2] - c * 0.06], camera.position);
     const v = Math.hypot(z.vx, z.vz), rau = z.b && this.daten().art === 'land' ? Math.min(1, v / 22) * (roadDist(z.x, z.z) < 3 ? 0.3 : 1) : z.n > 0.5 ? 0.35 : 0, t = this.zeit; camera.position.y += (Math.sin(t * 37) + Math.sin(t * 23.7)) * 0.0022 * rau;
-    this.q.setFromEuler(this.e.set(z.ni, z.ya, z.ro)); camera.quaternion.copy(this.q).multiply(this.q2.setFromEuler(this.e.set(this.me.pitch + Math.sin(t * 41) * 0.0012 * rau, rel, 0)));
+    this.q.setFromEuler(this.e.set(z.ni, z.ya, z.ro * (f.a === 'motorrad' ? 0.45 : 1))); /* Kopf bleibt in der Kurve aufrechter als das Motorrad */ camera.quaternion.copy(this.q).multiply(this.q2.setFromEuler(this.e.set(this.me.pitch + Math.sin(t * 41) * 0.0012 * rau, rel, 0)));
   }
   /** Tasten im Fahrzeug. true = verbraucht. */
   taste(code) {
@@ -143,7 +143,7 @@ export class FahrzeugClient {
     if (code === 'KeyG') { if (this.sitz === 0) { this.net.send({ t: 'hupe' }); this.klang.hupe(this.ich.z); } return true; }
     if (this.sitz === 0 && ['KeyR', 'Digit1', 'Digit2'].includes(code)) return true; return ['Space', 'KeyC', 'KeyZ', 'KeyY', 'KeyF', 'KeyX', 'KeyN'].includes(code);
   }
-  einsteigen() { if (!this.nahe) return false; this.net.send({ t: 'einsteigen', f: this.nahe.id }); return true; }
+  einsteigen() { if (!this.nahe) return false; this.melden?.(); /* der Server prüft den Abstand: erst die aktuelle Position */ this.net.send({ t: 'einsteigen', f: this.nahe.id }); return true; }
   /** Nächstes Fahrzeug zum Einsteigen und Text der Anzeige. */
   suchen() {
     this.nahe = null; const me = this.me; if (this.ich || !me.alive || me.down || me.air || me.fly) return null; let best = 1e9;

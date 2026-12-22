@@ -4,7 +4,7 @@ import { createRequire } from 'node:module'; import path from 'node:path'; impor
 const { chromium } = createRequire(import.meta.url)('playwright');
 const HTML = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../dist/index.html'), ART = process.argv[2] || 'auto', ORDNER = process.argv[3], STUFE = process.argv[4] || 'niedrig', KARTE = process.argv[5] || 'insel', fehler = [], t0 = Date.now();
 const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-const p = await b.newPage({ viewport: ORDNER ? { width: 960, height: 540 } : { width: 320, height: 180 } }); p.setDefaultTimeout(60000);
+const p = await b.newPage({ viewport: ORDNER ? { width: 960, height: 540 } : { width: 320, height: 180 }, deviceScaleFactor: ORDNER ? 2 : 1 }); p.setDefaultTimeout(60000);
 await p.addInitScript(() => { HTMLCanvasElement.prototype.requestPointerLock = () => Promise.reject(new Error('im Test gesperrt')); });
 p.on('console', m => { if (['error', 'warning'].includes(m.type()) && !/ReadPixels|GPU stall/.test(m.text())) fehler.push(m.text().slice(0, 600)); }); p.on('pageerror', e => fehler.push('Ausnahme: ' + e.stack.slice(0, 600)));
 const w = (f, a) => p.evaluate(f, a); let offen = 0; const pruef = (ok, was, info = '') => { if (!ok) offen++; console.log(((Date.now() - t0) / 1000).toFixed(0).padStart(4) + ' s', ART, ok ? 'ok    ' : 'FEHLER', was, info); };
