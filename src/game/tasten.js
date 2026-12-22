@@ -29,7 +29,7 @@ export const AKTIONEN = [
   { code: 'Digit2', name: 'Zweite Waffe', gruppe: 'Kampf', fz: 1 },
   { code: 'Digit3', name: 'Messer', gruppe: 'Kampf', fz: 1 },
   { code: 'WheelDown', zweit: 'WheelUp', name: 'Waffe wechseln', gruppe: 'Kampf', fz: 1 },
-  { code: 'KeyG', name: 'Waffe wegwerfen, Sprengsatz ablegen', gruppe: 'Kampf' },
+  { code: 'KeyG', name: 'Waffe wegwerfen, Sprengsatz ablegen, im Surf zurück', gruppe: 'Kampf' },
   { code: 'KeyX', name: 'Spezialitem', gruppe: 'Kampf' },
   { code: 'KeyH', name: 'Automatisch wählen', gruppe: 'Behandeln', fz: 1 },
   { code: 'Digit4', name: 'Verband', gruppe: 'Behandeln', fz: 1 },

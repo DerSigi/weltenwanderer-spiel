@@ -1,0 +1,46 @@
+// Surf-Parcours ohne Browser: Jede Strecke ist schaffbar (Autopilot mit den Eingaben eines Menschen), gleich für alle, bleibt im Luftraum über der Karte,
+// Stücke stehen sich nicht im Weg, die Bewegung hängt nicht an der Bildrate; dazu der Ablauf auf dem Server. Start: node tools/test-surf.mjs [Strecken=40]
+import assert from 'node:assert/strict'; import { Strecke, lage, punkt, startplatz, TEMPO } from '../src/game/surfStrecke.js'; import { SurfLauf, TAKT } from '../src/game/surfPhysik.js'; import { pilot } from './surf-pilot.mjs';
+import { GameServer } from '../src/net/gamelogic.js'; import { MODI, modusById, mitBots, kleineKarte } from '../src/net/modi.js'; import { kartenFuer } from '../src/world/terrain.js';
+const S = { lage, punkt }, N = +process.argv[2] || 40, dreh = (e) => ({ yaw: e.yaw, vor: 0, seite: 0, sprung: false });
+
+// ---------- Strecke ----------
+for (const seed of [1, 77, 123456789]) {
+  const a = new Strecke(seed), b = new Strecke(seed); b.stueck(300); for (let i = 0; i < 300; i++) assert.deepEqual(a.stueck(i), b.stueck(i), 'gleiche Startzahl, gleiche Strecke');
+  for (let i = 0; i < 1500; i++) { // Rechnung hin und zurück, Luftraum, Anschluss
+    const e = a.stueck(i), s = e.L * ((i * 37 % 100) / 100), p = punkt(e, s), u = (i % 9) - 4, o = lage(e, p.x + Math.cos(p.yaw) * u, p.y + 2, p.z - Math.sin(p.yaw) * u);
+    assert.ok(Math.abs(o.s - s) < 1e-6 && Math.abs(o.u - u) < 1e-6 && Math.abs(o.v - 2) < 1e-6, `Lage in Stück ${i}`); assert.ok(e.y > 440 && e.y < 560, `Höhe ${e.y} in Stück ${i}`); assert.ok(Math.hypot(e.x, e.z) < 800, `Stück ${i} zu weit draußen`); assert.ok(e.weite > (a.stuecke[i - 1]?.weite ?? -1));
+  }
+  // Nichts kreuzt den Weg: Mittellinien nicht benachbarter Stücke in Sichtweite halten Abstand (seitlich oder in der Höhe)
+  for (let i = 0; i < 400; i++) for (let j = i + 2; j < i + 12; j++) { const e = a.stueck(i), f = a.stueck(j); for (let q = 0; q <= 6; q++) for (let r = 0; r <= 6; r++) { const x = punkt(e, e.L * q / 6), y = punkt(f, f.L * r / 6); assert.ok(Math.hypot(x.x - y.x, x.z - y.z) > 22 || Math.abs(x.y - y.y) > 25, `Stück ${i} und ${j} kommen sich zu nah (Strecke ${seed})`); } }
+}
+assert.notDeepEqual(new Strecke(1).stueck(3), new Strecke(2).stueck(3)); assert.ok(TEMPO(5) > TEMPO(0));
+
+// ---------- Schaffbar ----------
+/** Surft sek Sekunden. fehler verschiebt die Linie auf der Schräge nach oben oder unten. */
+function surfe(seed, sek, fehler = 0, hopst = true) { const e = { yaw: 0 }, z = { tor: 0, kontrolle: 0, sturz: 0, sprung: 0, ort: [] }, s = new Strecke(seed), l = new SurfLauf(s, (a) => { z[a] = (z[a] || 0) + 1; if (a === 'sturz') z.ort.push(l.i); }); l.hopst = hopst; e.yaw = l.yaw; for (let i = 0; i < sek / TAKT; i++) { pilot(l, S, e, fehler); l.schritt(e); assert.ok(l.p.every(Number.isFinite) && l.tempo < 75, 'Tempo bleibt endlich'); } return { l, ...z }; }
+let weit = 0; for (let i = 1; i <= N; i++) { const r = surfe(i * 7919, 240); assert.equal(r.sturz, 0, `Strecke ${i * 7919} nicht schaffbar, Stück ${r.ort}`); assert.ok(r.kontrolle >= 6 && r.l.weite > 6500); weit += r.l.weite; }
+let stuerze = 0, km = 0; for (const f of [-0.2, 0.15, 0.22]) for (let i = 1; i <= N / 2; i++) { const r = surfe(i * 104729, 150, f); stuerze += r.sturz; km += r.l.weite / 1000; assert.ok(r.kontrolle >= 3, `Strecke ${i * 104729} mit Fehler ${f}: nur ${r.kontrolle} Kontrollpunkte`); }
+assert.ok(stuerze < km / 8, `zu viele Stürze bei ungenauer Linie: ${stuerze} auf ${km.toFixed(0)} km`);
+for (let i = 1; i <= 8; i++) { const r = surfe(i * 31, 120, 0, false); assert.equal(r.sturz, 0, 'auch ohne Hüpfen, nur im Sprint'); assert.ok(r.kontrolle >= 2); }
+// Ohne Können geht es nicht: Wer nur geradeaus läuft, stürzt ab und kommt nicht weiter
+for (let i = 1; i <= 8; i++) { const l = new SurfLauf(new Strecke(i * 31)), e = dreh(l); e.vor = 1; for (let k = 0; k < 60 / TAKT; k++) l.schritt(e); assert.ok(l.stuerze >= 1 && l.kontrolle === 0); }
+
+// ---------- Bewegung ----------
+{ const bahn = (hz) => { const l = new SurfLauf(new Strecke(5)), e = { ...dreh(l), vor: 1 }; for (let i = 0; i < hz * 2.5; i++) l.update(1 / hz, e); return l; }, a = bahn(30), b = bahn(144); assert.ok(Math.hypot(...a.p.map((v, i) => v - b.p[i])) < 0.6, 'bei 30 und 144 Bildern gleich'); }
+{ const l = new SurfLauf(new Strecke(5)), e = { ...dreh(l), sprung: true }; l.schritt(e); assert.ok(l.v[1] > 6 && !l.boden, 'springt'); l.setze(0); assert.deepEqual([l.boden, l.tempo], [true, 0]); }
+
+// ---------- Server ----------
+{ const surf = modusById('surf'); assert.ok(MODI.includes(surf) && !mitBots(surf) && !kleineKarte(surf)); assert.deepEqual(kartenFuer(surf), kartenFuer(modusById('royale')), 'läuft auf den großen Karten'); }
+{
+  let uhr = 1e6; const server = new GameServer(null), post = [[], []]; server.now = () => uhr; const conns = post.map(l => ({ send: (s) => l.push(JSON.parse(s)) })), senden = (i, m) => server.handle(conns[i], m), letzte = (i, t) => post[i].filter(m => m.t === t).at(-1);
+  server.join(conns[0], 'Anna', 'wanderer', 'standard'); senden(0, { t: 'settings', spielart: 'surf', botCount: 12 }); senden(0, { t: 'start' }); const phase = letzte(0, 'phase'); assert.equal(phase.modus.id, 'surf'); assert.ok(phase.modus.seed > 0); assert.equal([...server.players.values()].filter(p => p.bot).length, 0, 'keine Bots');
+  const r = letzte(0, 'respawn'), soll = startplatz(new Strecke(phase.modus.seed), 0, r.q); assert.ok(Math.hypot(r.p[0] - soll[0], r.p[2] - soll[2]) < 0.01, 'Client und Server kennen denselben Startplatz'); assert.deepEqual(r.waffen, []);
+  uhr += 13000; senden(0, { t: 'surf', w: 420, s: 400, n: 1, e: 0 }); server.tick(); assert.deepEqual(letzte(0, 'stand').l[0].slice(1, 5), [420, 400, 1, 0]);
+  senden(0, { t: 'surf', w: 9e9, s: NaN, n: -3, e: 'x' }); assert.ok([...server.players.values()][0].punkte < 1200, 'unmögliche Weite wird gekappt');
+  server.join(conns[1], 'Ben', 'wanderer', 'standard'); assert.equal(letzte(1, 'welcome').modus.seed, phase.modus.seed, 'Spätbeitritt auf derselben Strecke'); assert.ok(letzte(1, 'respawn')); const [anna, ben] = [...server.players.values()];
+  senden(1, { t: 'hit', target: anna.id, dmg: 200, w: 'messer' }); assert.equal(anna.hp, 100, 'kein Schaden'); uhr += 1000 * 3600; server.tick(); assert.equal(server.phase, 'match', 'kein Zeitlimit');
+  senden(0, { t: 'returnLobby', aufgeben: 1 }); assert.equal(server.phase, 'match', 'die anderen surfen weiter'); uhr += 9000; server.tick(); assert.equal(anna.alive, false); senden(0, { t: 'wieder' }); uhr += 9000; server.tick(); assert.equal(anna.alive, true, 'wieder dabei');
+  senden(0, { t: 'returnLobby', aufgeben: 1 }); senden(1, { t: 'returnLobby', aufgeben: 1 }); assert.equal(server.phase, 'lobby'); assert.equal(ben.inMatch, false);
+}
+console.log(`Surf: ${N} Strecken ohne Sturz geschafft (${(weit / 1000).toFixed(0)} km), mit ungenauer Linie ${stuerze} Stürze auf ${km.toFixed(0)} km, Server in Ordnung`);
