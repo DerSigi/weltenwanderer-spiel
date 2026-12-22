@@ -406,7 +406,7 @@ scene.add(clouds);
   function dispose() {
     target.remove(scene);
     if (target.onBeforeRender === onRender) target.onBeforeRender = beforeRender;
-    scene.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+    scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); }); // auch die Instanzpuffer, sonst bleiben sie je Kartenwechsel im Grafikspeicher
     boden?.dispose();
   }
   animated.push((t) => { wind.value = t; });

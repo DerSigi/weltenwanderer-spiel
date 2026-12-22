@@ -176,6 +176,7 @@ export function buildHaltestelle(ctx) {
     // Treppe außen am Bahnsteig, Podest bei zo
     K.kasten(t0, t1, PY - 0.2, PY, l0, l1, STAHL); const za = r > 0 ? l1 : l0;
     for (let i = 0; i < m - 1; i++) { const y = PY - (i + 1) * PY / m, a = za + r * i * 0.29, b = a + r * 0.3; K.kasten(t0, t1, y - 0.24, y, Math.min(a, b), Math.max(a, b), STAHL); }
+    K.nur(() => { for (const x of [t0 + 0.02, t1 - 0.02]) for (const v of [0.95, 0.5]) S.setz(STAHL, new T.BoxGeometry(0.05, 0.05, Math.hypot(PY, lauf)), [x, PY / 2 + v, za + r * lauf / 2], [r * Math.atan2(PY, lauf), 0, 0]); }); // Geländer hält auf
     const zu = za + r * (lauf + 0.7), tx = s * 7.8; { const [g0, g1] = q(8.56, 8.6); K.kasten(g0, g1, PY + 0.9, PY + 0.96, l0, l1, STAHL); K.optik(() => { if (!K.nah) return; for (const x of [t0, t1]) S.setz(STAHL, new T.BoxGeometry(0.05, 0.05, Math.hypot(PY, lauf)), [x, PY / 2 + 0.95, za + r * lauf / 2], [r * Math.atan2(PY, lauf), 0, 0]); }); }
     const a = kn(tx, 0, +zu.toFixed(2)), b = kn(tx, PY, +(za - r * 0.2).toFixed(2)), c = kn(tx, PY, (l0 + l1) / 2), d = kn(s * 5.3, PY, (l0 + l1) / 2), e = kn(s * 5.3, PY, -h + 3), f = kn(s * 5.3, PY, h - 3); kante(a, b); kante(b, c); kante(c, d); kante(d, e); kante(d, f); navi.aussen.push({ k: a, strasse: true });
     beute.push({ x: s * 6.1, y: PY, z: s * 12, rot: s > 0 ? -Math.PI / 2 : Math.PI / 2 }); K.kasten(s * 5.3 - 0.3, s * 5.3 + 0.3, PY, PY + 0.45, -s * 9 - 1, -s * 9 + 1, K.P.wood); // Bank

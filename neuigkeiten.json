@@ -1,5 +1,15 @@
 [
   {
+    "version": "2.1",
+    "datum": "2026-12-22",
+    "punkte": [
+      ["Karten laden viel schneller", "Der Wechsel auf eine andere Karte dauert nur noch einen Bruchteil der Zeit, am deutlichsten bei Eisenhafen."],
+      ["Mehr Kisten in Eisenhafen", "Fast fünfmal so viele Kisten, in jedem Haus und auch draußen."],
+      ["Gleiter repariert", "Du hängst jetzt richtig im Gurt, hältst die Steuerschlaufen und der Schirm entfaltet sich beim Öffnen."],
+      ["Treppen", "Treppen und Feuerleitern lassen sich flüssig hoch- und hinunterlaufen, auch schräg und an der Wand entlang. Geländer halten dich auf."]
+    ]
+  },
+  {
     "version": "2.0",
     "datum": "2026-12-22",
     "punkte": [

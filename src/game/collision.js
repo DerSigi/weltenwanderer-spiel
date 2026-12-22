@@ -1,6 +1,7 @@
 // Kollision: Kapsel gegen statische Welt (BVH) + Strahltests für Schüsse.
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
+import { Hoehenfeld } from './hoehenfeld.js';
 import { InstanzKollision } from '../world/instanzen.js';
 import { Navnetz } from '../net/navnetz.js';
 
@@ -31,7 +32,8 @@ export class Collision {
     for (const g of colliderGeos) { n += g.index ? g.index.count : g.attributes.position.count; this.teile.push(n, g.userData.oberflaeche || null); }
     this.geo = mergePositions(colliderGeos);
     this.bvh = new MeshBVH(this.geo, { maxLeafSize: 12 });
-    this.terrainBvh = new MeshBVH(terrainMesh.geometry);
+    const boden = terrainMesh.geometry; // Gelände aus createTerrain ist ein Raster, nur fremde Netze (Tests) brauchen einen Suchbaum
+    if (boden.userData.raster) this.gelaende = new Hoehenfeld(boden); else { const baum = new MeshBVH(boden); this.gelaende = { raycastFirst: (ray, far) => baum.raycastFirst(ray, THREE.DoubleSide, 0, far) }; }
   }
   /** Dieselbe Welt ohne bewegliche Türblätter: für Wegenetze, denn Bots öffnen Türen selbst. */
   ohneTueren() { return Object.create(this, { tueren: { value: null } }); }
@@ -73,7 +75,7 @@ export class Collision {
     const a = this.bvh.raycastFirst(this.ray, THREE.DoubleSide, 0, far);
     if (a) { best = a; best.oberflaeche = this.oberflaeche(a.face.a); }
     const c = this.instanzen?.strahl(this.ray, best ? best.distance : far); if (c) best = c;
-    const b = this.terrainBvh.raycastFirst(this.ray, THREE.DoubleSide, 0, far);
+    const b = this.gelaende.raycastFirst(this.ray, best ? best.distance : far);
     if (b && (!best || b.distance < best.distance)) { best = b; best.gelaende = true; }
     return this.tueren?.strahl(origin, dir, best ? best.distance : far) || best;
   }

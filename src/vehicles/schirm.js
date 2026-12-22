@@ -73,3 +73,10 @@ export function tragegurte(ctx, k, farbe = 0x3f4131, schlaufe = 0xa8891f) {
     k.cyl('stahl', 0x9a2a1c, 0.013, 0.013, 0.012, G[0] * 0.72, 0.33, -0.022, 12, Math.PI / 2); }
   k.riemen('stoff', farbe, [[-0.105, 0.06, 0], [0, 0.035, 0], [0.105, 0.06, 0]], 0.04, 0.004, [0, 0, 1]); k.torus('stahl', 0xb0b3b2, 0.03, 0.006, 0, 0.015, 0, 0, Math.PI / 2, 0, Math.PI * 2, 18);
 }
+
+/** Gleiter zeigen oder verstecken. Beim Öffnen entfaltet er sich in 0,7 s aus dem Rucksack, statt fertig aufzutauchen. */
+export function zeigeGleiter(g, an, dt, t) {
+  g.visible = an; if (!an) { g.userData.offen = 0; return; }
+  const k = g.userData.offen = Math.min(1, (g.userData.offen || 0) + dt / 0.7), e = 1 - Math.pow(1 - k, 3), breit = 0.12 + 0.88 * e + 0.09 * Math.sin(k * Math.PI) * k; // kurz überdehnt, dann ruhig
+  g.scale.set(breit, 0.3 + 0.7 * Math.min(1, e * 1.25), breit); g.userData.update?.(t);
+}

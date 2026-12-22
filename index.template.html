@@ -30,6 +30,7 @@ body.lobby-offen #hud,body.lobby-offen #teampanel,body.lobby-offen #downbanner,b
 @keyframes fade{from{opacity:1}to{opacity:0}}
 @keyframes pulse{50%{opacity:.55}}
 .dmg{position:fixed;transform:translate(-50%,-50%);font:600 16px var(--tech);color:#fff;text-shadow:var(--hud-outline)}.dmg.head{color:var(--bern2);font-size:19px}
+#laden{position:fixed;right:4.2%;bottom:14%;z-index:90;padding:.7em 1.3em;background:#070a0ce6;color:var(--weiss);font:600 clamp(16px,2.4vmin,30px) var(--tech);pointer-events:none}#laden[hidden]{display:none}#laden span{display:block;font-size:.7em;font-weight:500;color:var(--leise)}
 #toast{position:fixed;left:50%;top:21%;transform:translateX(-50%);font-size:clamp(18px,2.6vmin,36px);font-weight:600;max-width:90vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:.2em .6em;text-shadow:0 0 .5em #000,0 1px 2px #000;opacity:0}#toast.show{animation:toast 2.5s}
 @keyframes toast{0%{opacity:0}8%{opacity:1}75%{opacity:1}100%{opacity:0}}
 #outzone{display:none;position:fixed;left:50%;top:28%;transform:translateX(-50%);font-size:var(--hud-fs-2);font-weight:600;color:var(--gas);background:#10150299;border-left:2px solid var(--gas);padding:.35em 1em}
@@ -100,6 +101,7 @@ body.lobby-offen #hud,body.lobby-offen #teampanel,body.lobby-offen #downbanner,b
 #emotewheel button:disabled{opacity:.35;cursor:default}
 /*STIL*/
 </style></head><body>
+<div id="laden" role="status" hidden><span>Karte wird geladen</span><b></b></div>
 <div id="hud">
   <canvas id="minimap" width="200" height="200"></canvas>
   <div id="poiName"></div><div id="lobbyHint"><kbd>F1</kbd> Steuerung</div>
