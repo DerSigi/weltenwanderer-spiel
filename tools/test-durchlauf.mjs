@@ -27,6 +27,7 @@ try {
   await p.keyboard.press('o'); await bis(() => !__ww.lobby.visible, 'Übungsplatz'); await p.waitForTimeout(2500); await w(() => { __ww.me.pitch = -0.1; }); await bild('uebungsplatz');
   await p.keyboard.press('F1'); pruef(await p.isVisible('#help'), 'Hilfe mit F1'); await p.keyboard.press('F1');
   if (TEIL !== 'runde') {
+  await p.keyboard.press('p'); await bis(() => !__ww.schiessstand.drin(), 'vom Schießstand ins Gelände'); await p.waitForTimeout(500); // der Stand hat seinen eigenen Test: test-schiessstand.mjs
   // Waffen: Übungsbeute holen und aufnehmen
   const inv = () => w(() => __ww.me.inv.map(i => i && { ...i })); let a = await inv();
   if (!a[0]) {

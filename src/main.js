@@ -53,6 +53,7 @@ import { ausruestung, MODI, modusById } from './net/modi.js';
 import { InteraktivClient, poseSeil } from './game/interaktivClient.js';
 import { FahrzeugClient } from './game/fahrzeugClient.js';
 import { TODESART } from './net/fahrbetrieb.js';
+import { baueStand, createSchiessstand } from './game/schiessstand.js';
 import { lootSpots } from './world/lootSpots.js';
 import { createTeamMap } from './game/map.js';
 import { findDownedMate, updateReviveHud } from './game/revive.js';
@@ -87,6 +88,7 @@ const gemerkteKarte = (art) => { const l = kartenFuer(art); return (l.find(m => 
 let world = buildWorld(scene, { lowDetail: !!SHOT, map: !SHOT && !params.get('karte') && modusById(chosenArt).arena ? gemerkteKarte(modusById(chosenArt)) : chosenMap });
 let maske = grundrisse(world.colliders, world.grundrisse), karte = null; // Luftbild für Minikarte und Inselkarte (kartenbild.js), entsteht beim ersten Zeichnen
 const luftbild = () => karte ||= luftbildBauen(world.terrain, maske);
+const standBau = baueStand(ctx0(5), scene); world.colliders.push(...standBau.userData.fest); // Schießstand, steht über jeder Karte
 const col = new Collision(world.colliders, world.terrain, world.instanzen, world.plan?.netz);
 world.colliders.length = 0;
 grafik.onStufe(q => world.gras?.userData.dichte(q.gras));
@@ -94,7 +96,7 @@ grafik.onStufe(q => world.gras?.userData.dichte(q.gras));
 function switchWorld(id) {
   id = cleanMap(id); if (id === world.map) return false;
   world.dispose(); world = buildWorld(scene, { lowDetail: !!SHOT, map: id });
-  maske = grundrisse(world.colliders, world.grundrisse); karte = null; col.reset(world.colliders, world.terrain, world.instanzen, world.plan?.netz); world.colliders.length = 0;
+  maske = grundrisse(world.colliders, world.grundrisse); karte = null; world.colliders.push(...standBau.userData.fest); col.reset(world.colliders, world.terrain, world.instanzen, world.plan?.netz); world.colliders.length = 0;
   for (const c of containers) if (c.group) scene.remove(c.group); containers.length = 0; placeContainers();
   for (const iid of [...items.keys()]) removeItem(iid);
   for (const [rid, r] of remotes) if (r.dummy) removeRemote(rid);
@@ -199,6 +201,7 @@ addEventListener('keydown', e => {
     if (e.code === 'KeyB' && me.id === game.host) sendBots(nextBotStep(e.shiftKey ? -1 : 1));
     if (e.code === 'KeyK' && me.id === game.host) sendMap(e.shiftKey ? -1 : 1);
     if (e.code === 'KeyJ' && me.id === game.host) sendArt(stepArt(e.shiftKey ? -1 : 1));
+    if (e.code === 'KeyP') { standWechsel(); return; }
     if (e.code === 'KeyT' && mitTeams()) net.send({ t: 'team', team: nextTeam() });
     if (e.code === 'KeyM' && me.id === game.host && !modusById(game.spielart).arena) net.send({ t: 'settings', teamSize: game.teamSize % 4 + 1 });
     if (e.code === 'Enter' && me.id === game.host) { lock(); rundeStarten(); }
@@ -727,18 +730,20 @@ function fire() {
     if (spread > 0) { const a = Math.random() * Math.PI * 2, s = Math.sqrt(Math.random()) * spread; rgt.crossVectors(rayDir, up).normalize(); u2.crossVectors(rgt, rayDir); rayDir.addScaledVector(rgt, Math.cos(a) * s).addScaledVector(u2, Math.sin(a) * s).normalize(); }
     const wh = col.raycast(origin, rayDir, d.range);
     let ph = hitRemote(origin, rayDir, wh ? wh.distance : d.range); const fh = fahrzeuge.strahl(origin, rayDir, ph ? ph.t : wh ? wh.distance : d.range);
+    const sh = fh ? null : schiessstand.strahl(origin, rayDir, ph ? ph.t : wh ? wh.distance : d.range, d); // Papier wertet er gleich, zurück kommen Stahl und Klappscheiben
+    const abfall = (t) => t > d.range * 0.5 ? 1 - 0.5 * (t - d.range * 0.5) / (d.range * 0.5) : 1;
     let end;
-    if (fh) { end = origin.clone().addScaledVector(rayDir, fh.t); effekte.treffer(end, null, 'metall'); fahrzeuge.treffer(fh.f, d.dmg, w.w); anyHit = true; }
+    if (sh) { end = origin.clone().addScaledVector(rayDir, sh.t); effekte.treffer(end, null, sh.s ? 'metall' : 'holz'); schiessstand.treffer(sh, Math.max(1, Math.round(d.dmg * abfall(sh.t) * (sh.kopf ? (d.head || 2) : 1))), clockT); anyHit = true; }
+    else if (fh) { end = origin.clone().addScaledVector(rayDir, fh.t); effekte.treffer(end, null, 'metall'); fahrzeuge.treffer(fh.f, d.dmg, w.w); anyHit = true; }
     else if (ph) {
       end = origin.clone().addScaledVector(rayDir, ph.t);
-      const fall = ph.t > d.range * 0.5 ? 1 - 0.5 * (ph.t - d.range * 0.5) / (d.range * 0.5) : 1;
-      const dmg = Math.max(1, Math.round(d.dmg * fall * (ph.head ? (d.head || 2) : 1)));
+      const dmg = Math.max(1, Math.round(d.dmg * abfall(ph.t) * (ph.head ? (d.head || 2) : 1)));
       onHitRemote(ph.r, dmg, ph.head); anyHit = true; effekte.treffer(end, null, 'koerper'); blood.spray(end, rayDir, ph.head ? 18 : 9, ph.head ? 1.2 : 0.9);
     } else if (wh) { end = wh.point.clone(); einschlag(wh); }
     else end = origin.clone().addScaledVector(rayDir, d.range);
     if (i < 3) { effekte.leuchtspur(muzzle, end, d.energy); if (i === 0) net.send({ t: 'shot', a: muzzle.toArray().map(v => +v.toFixed(2)), b: end.toArray().map(v => +v.toFixed(2)), w: w.w }); }
   }
-  egoWaffe.schuss(); effekte.feuer(muzzle, camDir, { energie: d.energy, art: d.sound, ego: true });
+  schiessstand.abgefeuert(); egoWaffe.schuss(); effekte.feuer(muzzle, camDir, { energie: d.energy, art: d.sound, ego: true });
   if (!d.energy && !['revolver', 'break'].includes(d.rl)) { egoWaffe.auswurf(mP, mR); effekte.huelse(mP, mR, d.ammo); }
   sound.shot(d.klang || d.sound, 0); interaktiv.aufscheuchen(me.pos);
   me.pitch = Math.min(1.45, me.pitch + (RECOIL[d.sound] || 0.01) * (haltung.jetzt === 'prone' ? 0.5 : haltung.jetzt === 'crouch' ? 0.75 : 1));
@@ -854,7 +859,7 @@ function hudLobby() {
   const host = game.lobby.find(p => p.id === game.host);
   const modeName = artName(), arena = modusById(game.spielart).arena;
   const own=me.id===game.host, warnung = !modusById(game.spielart).plaetze && vieleBots(game.botCount, arena);
-  mitBotFeld(el, () => { el.innerHTML = `<h3>Übungsplatz</h3>
+  mitBotFeld(el, () => { el.innerHTML = `<h3>${schiessstand.drin() ? 'Schießstand' : 'Übungsplatz'}</h3>
     <p>${modeName} auf ${esc(mapName(game.map))}, ${modusById(game.spielart).plaetze ? 'Bots füllen auf' : `${game.botCount} Bots beim Start`}</p>` +
     Object.entries(teams).sort((a,b)=>a[0]-b[0]).map(([t,ps]) =>
       `<div class="team">${!mitTeams()?'':`<b style="color:${teamCss(+t)}">${+t?'Team '+t:'Automatische Zuteilung'}</b>`}${ps.map(p=>`<div>${esc(p.name)}${p.id===me.id?' (du)':''}${p.id===game.host&&game.lobby.length>1?', Anführer':''}</div>`).join('')}</div>`).join('') +
@@ -863,6 +868,7 @@ function hudLobby() {
     <div class="botrow"><button data-action="botsDown" class="secondary step" title="Ein Bot weniger">−</button><label class="secondary">${botFeld()} Bots <kbd title="B: nächste Stufe, Umschalt+B: vorige">B</kbd></label><button data-action="botsUp" class="secondary step" title="Ein Bot mehr">+</button></div>${warnung ? `<p>${warnung}</p>` : ''}` : `<p>Warte auf ${esc(host?.name||'den Anführer')} …</p>`) +
     (mitTeams() ? '<button data-action="team" class="secondary">Team wechseln <kbd>T</kbd></button>' : '') +
     (own ? '<button data-action="start">Runde starten <kbd>Enter</kbd></button>' : '') +
+    `<button data-action="stand" class="secondary">${schiessstand.drin() ? 'Zum Gelände' : 'Zum Schießstand'} <kbd>P</kbd></button>` +
     '<button data-action="lobby" class="secondary">Zur Lobby <kbd>O</kbd></button>' +
     '<p>Klick ins Bild zum Üben. <kbd>L</kbd> gibt dir Beute, <kbd>Esc</kbd> macht die Maus frei.</p>'; });
 }
@@ -880,6 +886,7 @@ $('lobbypanel').addEventListener('click',e=>{
     case 'mapPrev': sendMap(-1); break;
     case 'mapNext': sendMap(1); break;
     case 'team': net.send({t:'team',team:nextTeam()}); break;
+    case 'stand': standWechsel(); break;
     case 'lobby': lobby.show(); hudParty(); break;
   }
 });
@@ -963,7 +970,7 @@ function verarbeiten(m) {
       m.players.forEach(p => { const r = addRemote(p); if (p.down) r.down = { until: p.down }; }); m.items.forEach(addItem); m.opened.forEach(setOpened); interaktiv.stand(m.tueren);
       if (m.fahrzeuge) fahrzeuge.onNet({ t: 'fahrzeuge', l: m.fahrzeuge });
       game.phase = m.phase === 'match' ? 'match' : m.phase; game.teamSize = m.teamSize; game.host = m.host; game.bus = m.bus; game.zone = m.zone; game.spielart = m.spielart || 'royale'; if (m.modus && m.phase === 'match') modusStart(m.modus);
-      if (m.phase === 'lobby') { me.alive = true; spawnAt(m.spawn); }
+      if (m.phase === 'lobby') { me.alive = true; aufPlatz(m.spawn); }
       else { me.alive = false; me.inMatch = false; if (!m.modus) toast('Match läuft – du schaust zu bis zur nächsten Runde'); }
       refreshHeldModels(); hudInventory(); hudHealth(); if (m.phase==='lobby') addDummies(); else cycleSpectate(1);
       if (hostPick && !SHOT) {
@@ -977,7 +984,7 @@ function verarbeiten(m) {
       game.map = kartenWunsch || cleanMap(m.map);
       if (switchWorld(m.map)) toast(`Karte: ${mapName(m.map)}`, '#7fe0ff');
       for (const iid of [...items.keys()]) removeItem(iid);
-      if (game.phase === 'lobby') { for (const [rid, r] of remotes) if (r.dummy) removeRemote(rid); spawnAt(m.spawn); addDummies(); }
+      if (game.phase === 'lobby') { for (const [rid, r] of remotes) if (r.dummy) removeRemote(rid); if (schiessstand.drin()) platz = m.spawn; else spawnAt(m.spawn); addDummies(); }
       hudLobby(); hudParty(); break;
     }
     case 'lobby': {
@@ -1056,7 +1063,7 @@ function verarbeiten(m) {
         clearInventory(); for (const id of [...items.keys()]) removeItem(id);
         containers.forEach(c => { c.opened = false; c.openT = null; if (c.lid) c.lid.rotation.x = 0; });
         $('death').style.display = 'none'; $('endscreen').style.display = 'none'; me.spectate = null;
-        spawnAt(m.spawn); me.yaw=0; me.pitch=-.12; addDummies(); hudLobby();
+        me.yaw=0; me.pitch=-.12; aufPlatz(m.spawn); addDummies(); hudLobby();
         if (isLocked()) document.exitPointerLock();
         if (!SHOT) { stopEmote(); lobby.show(); hudParty(); } // zurück in die Lobby mit allen Mitspielern
       }
@@ -1090,6 +1097,11 @@ function verarbeiten(m) {
     default: if (!interaktiv.onNet(m) && !fahrzeuge.onNet(m)) gear.onNet(m, serverNow());
   }
 }
+/** Lobby-Phase: Man beginnt am Schießstand; das Gelände der Karte mit Fahrzeugen liegt hinter seiner Tür (Taste P). */
+let platz = null;
+function aufPlatz(s) { platz = s; if (SHOT) spawnAt(s); else schiessstand.betreten(); }
+function insGelaende() { spawnAt(platz || { x: LOBBY.x, z: LOBBY.z }); me.yaw = 0; me.pitch = -0.12; hudLobby(); }
+function standWechsel() { if (game.phase !== 'lobby' || me.sitz || !me.alive) return; stopEmote(); me.reloadT = 0; if (schiessstand.drin()) insGelaende(); else { schiessstand.betreten(); hudLobby(); } }
 function spawnAt(s) {
   me.pos.set(s.x, (s.y ?? heightAt(s.x, s.z)) + 0.05, s.z);
   const f = s.y != null ? null : col.floorBelow(s.x, me.pos.y + 3, s.z, 3.2); if (f != null && f > me.pos.y) me.pos.y = f + 0.05;
@@ -1635,6 +1647,7 @@ function update(dt, t) {
     if (d < fd) { fd = d; focus = { type: 'item', obj: g }; }
   }
   const welt = !me.sitz && interaktiv.fokus(look, focus && (focus.obj.position || focus.obj), fd); if (welt) focus = welt;
+  const amStand = schiessstand.fokus(); if (amStand) focus = amStand;
   const pr = $('prompt');
   if (me.seil) { pr.innerHTML = '<kbd>Leertaste</kbd> loslassen'; pr.style.display = 'block'; }
   else if (focus && focus.type === 'welt') { pr.innerHTML = `<kbd>E</kbd> ${focus.text}`; pr.style.display = 'block'; }
@@ -1660,7 +1673,7 @@ function update(dt, t) {
   for (const u of world.animated) u(t);
   gear.update(dt, t, serverNow()); interaktiv.update(dt, t); fahrzeuge.update(dt, lodZoom);
   himmel.position.copy(camera.position); himmel.material.uniforms.time.value = t;
-  effekte.update(dt); updateDamageNumbers(dt);
+  effekte.update(dt); schiessstand.update(dt); updateDamageNumbers(dt);
 
   // HUD
   const stanceName = !me.alive ? 'Zuschauer' : me.sitz ? (fahrzeuge.faehrt ? 'Am Steuer' : 'Mitfahrt') : me.down ? 'Am Boden' : me.air === 'bus' ? 'Im Luftschiff' : me.air ? '' : me.mantle ? 'Klettern' : me.swimming ? 'Schwimmen' : me.sliding ? 'Rutschen' : !me.grounded ? 'In der Luft' : { stand: me.moving ? (me.sprint && anlauf.anteil > 0.95 ? 'Sprinten' : '') : Math.hypot(me.vel.x,me.vel.z)>1 ? 'Rutschen' : '', crouch: 'Geduckt', prone: 'Liegend' }[haltung.jetzt];
@@ -1680,7 +1693,7 @@ function update(dt, t) {
     top = `<span>${alivePlayers} übrig${game.teamSize > 1 ? ` · ${teams.size} Teams` : ''}</span><span>${me.kills} Eliminierung${me.kills === 1 ? '' : 'en'}</span>` +
       (me.air === 'bus' ? `<div class="big">${bs.started ? '<kbd>Leertaste</kbd> Abspringen' : `Abflug in ${fmtTime(game.bus.t0 - now)}`}</div>` : '') +
       (me.air === 'fall' ? `<div class="big"><kbd>Leertaste</kbd> Schirm öffnen · WASD lenken · Automatik ab 48 m</div>` : '');
-  } else if (game.phase === 'lobby') top = '<span>Übungsplatz</span>';
+  } else if (game.phase === 'lobby') top = `<span>${schiessstand.drin() ? 'Schießstand' : 'Übungsplatz'}</span>`;
   $('hud').classList.toggle('tot', !me.alive && game.phase !== 'lobby'); $('hud').classList.toggle('schaut', !me.alive && me.spectate != null && (me.deathT < 0 || me.deathT > 6));
   if (top!==game.lastTop) { $('topbar').innerHTML=top; game.lastTop=top; }
   const poi=world.POIS.find(p=>Math.hypot(p.x-me.pos.x,p.z-me.pos.z)<48);
@@ -1788,6 +1801,10 @@ const modus = createModusClient({ scene, camera, hud: $('hud'), esc, toast, soun
 // ---------- Fahrzeuge (src/game/fahrzeugClient.js) ----------
 const fahrzeuge = new FahrzeugClient({ scene, camera, me, remotes, keys, col, sound, effekte, ctx0, esc, isMate, get net() { return net; }, phase: () => game.phase, melden: () => sendState(1), uhr: () => clockT, gesperrt: () => lobby.visible,
   beben: k => { gear.shake = Math.max(gear.shake || 0, k); }, beimAussteigen: () => { haltung.setze('stand'); anlauf.tempo = 0; } });
+
+// ---------- Schießstand (src/game/schiessstand.js) ----------
+const schiessstand = createSchiessstand({ bau: standBau, ctx: ctx0(6), me, camera, hud: $('hud'), sound, toast, esc, lobbyPhase: () => game.phase === 'lobby', waffeNeu: () => { refreshHeldModels(); hudInventory(); },
+  hudWaffe: hudInventory, zahl: damageNumber, spawn: spawnAt, gelaende: standWechsel });
 
 // ---------- Start ----------
 placeContainers();
@@ -1922,7 +1939,7 @@ function finishShot() {
     document.body.prepend(img); renderer.domElement.style.visibility = 'hidden';
   }
 }
-if (params.has('test')) window.__ww = { schritt: (n) => { for (let i = 0; i < n; i++) update(1 / 30, 5 + i / 30); minimap.sofort(); }, karte: () => teamMap.open(), me, get modus() { return modus; }, game, remotes, grafik, renderer, scene, camera, fahrzeuge, lobby, items, containers, heightAt, keys, update, interaktiv, get world() { return world; }, get net() { return net; }, get col() { return col; } }; // für tools/test-durchlauf.mjs
+if (params.has('test')) window.__ww = { schiessstand, schritt: (n) => { for (let i = 0; i < n; i++) update(1 / 30, 5 + i / 30); minimap.sofort(); }, karte: () => teamMap.open(), me, get modus() { return modus; }, game, remotes, grafik, renderer, scene, camera, fahrzeuge, lobby, items, containers, heightAt, keys, update, interaktiv, get world() { return world; }, get net() { return net; }, get col() { return col; } }; // für tools/test-durchlauf.mjs
 if (SHOT) {
   // Testmodus: ?shot=x,z,yaw,pitch,höhe[&demo=fp|bus|fall|glide][&sim=Tasten:Frames:yaw]
   const [x, z, yw, pt, hh] = SHOT.split(',').map(Number);
