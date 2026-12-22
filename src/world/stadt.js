@@ -59,17 +59,19 @@ export function baueStadt(szene, plan, { ctxFor, collisionOnly = false } = {}) {
   return { inst, tueren, beute: kistenplaetze(beute, plan, inst.liste), grundrisse, colliders, placed };
 }
 
-/** Kisten: jedes Haus hat mindestens eine Truhe, dazu im Schnitt auf jeder Etage etwas; draußen an Stellungen und Trümmern. */
+/** Kisten: auf jeder Etage mindestens eine Truhe, dazu in jedem fünften Zimmer noch etwas; draußen an Stellungen und Trümmern. */
 function kistenplaetze(liste, plan, objekte) {
   const out = [], menge = plan.beuteDichte ?? 1; let n = 0; if (!menge) return out;
   for (const { i, plaetze, haus } of liste) {
     const r = makeRng(9100 + n++ * 13), nimm = new Set(), auf = (kind, k) => { if (k < 0 || nimm.has(k)) return; nimm.add(k); const p = plaetze[k], [x, y, z] = inWelt(i, p.x, p.y, p.z); out.push({ kind, cands: [{ x, y, z, rot: p.rot + i.rot * Math.PI / 2, inside: true }] }); };
     if (!haus) { for (let k = 0; k < plaetze.length; k++) auf(r() < 0.4 ? 'chest' : 'crate', k); continue; }
     const etagen = new Map(); plaetze.forEach((p, k) => { const e = Math.round(p.y * 2); if (!etagen.has(e)) etagen.set(e, []); etagen.get(e).push(k); });
-    auf('chest', Math.floor(r() * plaetze.length));
-    for (const l of etagen.values()) { const w = (p) => r() < p * menge, k = () => l[Math.floor(r() * l.length)]; if (w(0.45)) auf('chest', k()); if (w(0.4)) auf('crate', k()); if (l.length > 6 && w(0.5)) auf(r() < 0.5 ? 'chest' : 'crate', k()); }
+    for (const l of etagen.values()) {
+      if (r() < menge) auf('chest', l[Math.floor(r() * l.length)]);
+      for (const k of l) { const a = r(), b = r(); if (a < 0.2 * menge) auf(b < 0.55 ? 'chest' : 'crate', k); }
+    }
   }
-  const r = makeRng(4711), DRAUSSEN = { stellung: 0.7, truemmer: 0.5, seecontainer: 0.5, kiosk: 0.7, muell: 0.25 };
+  const r = makeRng(4711), DRAUSSEN = { stellung: 0.95, truemmer: 0.7, seecontainer: 0.8, kiosk: 1, muell: 0.4 };
   for (const o of objekte) {
     const p = DRAUSSEN[o.typ.id]; if (!p || r() > p * menge) continue; const kind = r() < 0.4 ? 'chest' : 'crate', w = r() * 6.283, weit = (o.typ.daten.footprint || 1.5) + 0.7;
     out.push({ kind, cands: [0, 1.57, 3.14, 4.71].map(a => { const x = o.x + Math.cos(w + a) * weit, z = o.z + Math.sin(w + a) * weit; return { x, y: plan.block(x, z) ? plan.ebene + GEHWEG : plan.ebene, z, rot: Math.floor(r() * 4) * Math.PI / 2, inside: false }; }) });

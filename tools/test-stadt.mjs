@@ -24,7 +24,12 @@ for (const t of world.interaktiv.tueren.liste.filter((_, i) => i % 97 === 0)) as
 
 // Kisten: genug, nie in Wänden und auf festem Boden
 const spots = lootSpots(world, {}), schlecht = spots.filter(({ cands }) => cands.every(c => { const f = col.floorBelow(c.x, c.y + 0.5, c.z, 1), k = col.capsule(v.set(c.x, c.y + 0.03, c.z), 0.9, 0.3); return f == null || Math.abs(f - c.y) > 0.25 || Math.hypot(k.dx, k.dz) > 0.02; })).length;
-assert.ok(spots.length > 5000 && schlecht < spots.length * 0.02, `${schlecht} von ${spots.length} Kisten stehen schlecht`);
+assert.ok(spots.length > 12000 && schlecht < spots.length * 0.02, `${schlecht} von ${spots.length} Kisten stehen schlecht`);
+
+// Räume: Wohnungen, Läden, Büros, Lager und Hotel kommen mit ihren Nebenräumen vor
+const arten = {}, gesehen = new Set();
+for (const o of world.instanzen) { const D = o.typ?.daten; if (!D?.raeume || gesehen.has(o.typ.id)) continue; gesehen.add(o.typ.id); for (const r of D.raeume) arten[r.art] = (arten[r.art] || 0) + 1; }
+for (const a of ['flur', 'diele', 'wohn', 'schlaf', 'kueche', 'bad', 'wc', 'buero', 'konferenz', 'laden', 'lager', 'hotel']) assert.ok(arten[a] > 0, `Raumart ${a} kommt vor`);
 
 // Wegenetz: jeder Haustyp einmal ganz abgelaufen, dann Wege quer durch die Stadt in zufällige Zimmer
 const N = col.navi, typen = new Set(); let kanten = 0, eng = 0;
