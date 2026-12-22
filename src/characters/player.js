@@ -220,7 +220,7 @@ export function posePlayer(parts, pose = 'idle', t = 0, aimPitch = 0) {
     case 'downCrawl': {
       // Niedergeschlagen: Bauchlage, Oberkörper auf die Unterarme gestützt, beim Kriechen abwechselnd ziehen
       hold = false; flat = false;
-      const crawl = pose === 'downCrawl', ph = t * (crawl ? 3.2 : 1.2);
+      const crawl = pose === 'downCrawl', ph = t * (crawl ? 6 : 1.2);
       const sL = crawl ? Math.sin(ph) : 0, sR = crawl ? Math.sin(ph + Math.PI) : 0;
       hips.position.y = 0.2;
       hips.rotation.x = -Math.PI / 2;

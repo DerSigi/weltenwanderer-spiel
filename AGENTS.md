@@ -41,6 +41,7 @@ node tools/test-karten.mjs     # Kartenwahl, Spätbeitritt, Beute und Bots auf a
 node tools/test-stadt.mjs      # Eisenhafen: Türen, Kisten, Wege in jedem Haustyp, 60 Bots im Häuserkampf bis zum Sieg
 node tools/test-bots-verwalten.mjs # Bots während der Runde hinzufügen und kicken; im Browser: tools/test-bots-verwalten-browser.mjs [Bildordner]
 node tools/test-bots-ki.mjs [Karte] # Bot-KI im Battle Royale: Landung ohne Waffe, Truhen, Wege, Seile, eigenes Team, Folgen, Markierung, Chat, Aufhelfen (Zufall über SEED=…; Chat im Browser: test-chat-browser.mjs)
+node tools/test-kriechen-browser.mjs # Niedergeschlagen kriechen im Browser: Tempo eben und bergauf, Stillhalten beim Aufhelfen
 node tools/test-treppen.mjs [karte] # Treppen: jede Bauart hinauf und hinunter, schräg, geduckt, im Sprint, im Stand
 node tools/test-statistik.mjs  # Statistik je Spielart und Partner; im Browser mit zwei Spielern: tools/test-statistik-browser.mjs [Bildordner]
 node build.mjs                 # → dist/index.html (Spiel) + dist/weltenwanderer-server.cjs (LAN-Server)
