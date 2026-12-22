@@ -1,6 +1,7 @@
 // Was ist neu? Sammelt beim Bauen je Update die Änderungen für den Lobby-Reiter „Neuigkeiten“ (src/ui/neuigkeiten.js). Niemand pflegt die Liste von Hand:
 // - Ein Update ist ein gemergter Pull Request, der etwas am Spiel ändert (SPIEL). Zeitpunkt = Merge.
-// - Seine Punkte sind die Zeilen, die er im Protokoll von HANDOFF.md ergänzt: fetter Titel und die ersten Sätze. Fehlt die Zeile, steht der Titel des Pull Requests da.
+// - Seine Punkte sind die Zeilen, die er im Protokoll von HANDOFF.md ergänzt: fetter Titel und der Text hinter **Patch Notes:**, ohne den die ersten Sätze.
+//   Fehlt die Zeile, steht der Titel des Pull Requests da. Es gilt der heutige Wortlaut, Patch Notes lassen sich also nachträglich verbessern.
 // - Bringt er eine neue Version in neuigkeiten.json mit, fasst die alles davor zusammen, und die Zählung der Updates beginnt neu.
 // Ohne Git (ZIP) oder ohne die ältere Historie bleiben die Versionen aus neuigkeiten.json.
 // Ansehen: node tools/neues.mjs
@@ -11,8 +12,9 @@ const ORDNER = fileURLToPath(new URL('..', import.meta.url)), SPIEL = /^(src|tex
 export function protokoll(md) {
   const aus = new Map();
   for (const z of md.split('\n')) {
-    const m = /^- \d{4}-\d\d-\d\d · [^·]+ · \*\*(.+?)\*\*(.*)$/.exec(z); if (!m || aus.has(m[1])) continue;
-    aus.set(m[1], /Kein Spielcode/i.test(m[2]) ? null : kurz(m[2]));
+    const m = /^- \d{4}-\d\d-\d\d · [^·]+ · \*\*(.+?)\*\*(.*)$/.exec(z); if (!m) continue; const notiz = /\*\*Patch Notes:\*\*\s*([^*]+)/.exec(m[2])?.[1].trim();
+    if (aus.has(m[1]) && !notiz) continue; // beim Zusammenführen doppelt gewordene Zeile
+    aus.set(m[1], /Kein Spielcode/i.test(m[2]) ? null : notiz || kurz(m[2]));
   }
   return aus;
 }
@@ -27,15 +29,16 @@ const punkt = ([titel, text]) => [titel, text && text[0].toUpperCase() + text.sl
 export function neues(ordner = ORDNER) {
   const git = (...a) => execFileSync('git', a, { cwd: ordner, encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'] });
   const datei = (stand, name) => { try { return git('show', `${stand}:${name}`); } catch { return ''; } }, version = (stand) => JSON.parse(datei(stand, 'neuigkeiten.json') || '[]')[0]?.version;
-  const versionen = JSON.parse(fs.readFileSync(path.join(ordner, 'neuigkeiten.json'), 'utf8')).map(v => ({ ...v })), updates = [];
+  const versionen = JSON.parse(fs.readFileSync(path.join(ordner, 'neuigkeiten.json'), 'utf8')).map(v => ({ ...v })), updates = [], heute = protokoll(fs.existsSync(path.join(ordner, 'HANDOFF.md')) ? fs.readFileSync(path.join(ordner, 'HANDOFF.md'), 'utf8') : '');
   try {
     for (const z of git('log', '--merges', '--grep=^Merge pull request #', '--format=%H%x1f%P%x1f%ct%x1f%b%x1e').split('\x1e')) {
       const [h, eltern, zeit, text] = z.trim().split('\x1f'); if (!h || version(h) !== versionen[0].version) break;
       const vor = eltern.split(' ')[0], namen = git('diff', '--name-only', vor, h).split('\n'); // wirft, wenn die ältere Historie fehlt
       if (version(vor) !== versionen[0].version) { versionen[0].zeit = +zeit; break; }
       if (!namen.some(n => SPIEL.test(n))) continue;
-      const bekannt = protokoll(datei(vor, 'HANDOFF.md')), punkte = [...protokoll(datei(h, 'HANDOFF.md'))].filter(([t, s]) => !bekannt.has(t) && s !== null);
-      updates.push({ zeit: +zeit, punkte: punkte.length ? punkte.map(punkt) : [[text.split('\n')[0].trim(), '']] });
+      const bekannt = protokoll(datei(vor, 'HANDOFF.md')), titel = text.split('\n')[0].trim();
+      const punkte = [...protokoll(datei(h, 'HANDOFF.md'))].filter(([t]) => !bekannt.has(t)).map(([t, s]) => [t, heute.has(t) ? heute.get(t) : s]).filter(([, s]) => s !== null);
+      updates.push({ zeit: +zeit, punkte: (punkte.length ? punkte : [[titel, heute.get(titel) || '']]).map(punkt) });
     }
   } catch { /* kein Git oder nur ein Teil der Historie */ }
   return [...updates, ...versionen];
