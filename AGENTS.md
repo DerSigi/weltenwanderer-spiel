@@ -100,7 +100,7 @@ node dist/weltenwanderer-server.cjs 8080   # Server, dann http://localhost:8080 
 | `CONTRACT.md`, `WEAPONS_CONTRACT.md` | Pflichtregeln für neue Modelle |
 
 ## Grafik: so ist sie gebaut
-- **Ablauf je Bild** (`grafik.render`): Szene in ein HDR-Ziel mit MSAA → Nebel → Umgebungsverdeckung → Giftgas → Bloom → Bewegungsunschärfe → automatische Belichtung → Filmkurve, Farbstimmung, Kamerarauschen. Nichts anderes zeichnet auf den Bildschirm. Ausnahme ist die Lobby-Bühne, solange die Lobby offen ist.
+- **Ablauf je Bild** (`grafik.render`): Szene in ein HDR-Ziel mit MSAA → Nebel → Umgebungsverdeckung → Giftgas → Bloom → automatische Belichtung → Filmkurve, Farbstimmung, Kamerarauschen. Nichts anderes zeichnet auf den Bildschirm. Ausnahme ist die Lobby-Bühne, solange die Lobby offen ist.
 - **Stufen** `niedrig`, `mittel`, `hoch`, `ultra` in `STUFEN` (Auflösung, Kantenglättung, Schatten, Spiegelungen, Gras …). `auto` beginnt bei „hoch“ und geht herunter, wenn die Bildrate dauerhaft unter 45 liegt. Auswahl im Spiel mit **F4**, gespeichert in `localStorage` `ww-grafik`, Test mit `&grafik=<stufe>`. Neue Effekte müssen sich je Stufe abschalten lassen (`grafik.onStufe(fn)`).
 - **Materialien** nur über `toon(farbe, opts)` (Name historisch, liefert PBR). Optionen stehen in `CONTRACT.md`.
 - **Texturen** sind eigene, mit `python3 tools/texturen.py [name …]` gerechnete Bilder. Keine fremden Fotos oder Texturpakete. Neue Oberfläche: Funktion in `texturen.py`, dann `texturen.js` und `texturDateien.js` ergänzen. Nur `main.js` darf (über `texturDateien.js` und `kartenBilder.js`) `.webp` importieren, sonst bricht der Node-Server.
