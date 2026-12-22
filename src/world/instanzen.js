@@ -51,11 +51,13 @@ export class Instanzen {
   aktualisieren(auge, frustum, zoom = 1) {
     for (const t of this.typen.values()) {
       if (!t.stufen.length) continue; const n = [0, 0, 0], [g0, g1, g2] = t.grenzen; let drin = 0; // drin: so nah, dass man die Einrichtung sieht
+      // Durch die offenen Seiten sind Paletten, Kisten und Rohre in der ganzen Nahstufe zu sehen.
+      const innen = t.id === 'rohbau' ? g0 : INNEN;
       for (const o of t.liste) {
         const dx = o.x - auge.x, dz = o.z - auge.z, d = Math.max(0, Math.hypot(dx, dz) - t.radius * 0.6), e = d * zoom;
         if (e > g2) continue;
         if (frustum && d > 90) { KUGEL.center.set(o.x, o.y + t.mitte, o.z); KUGEL.radius = t.radius + 2 + d * 0.06; if (!frustum.intersectsSphere(KUGEL)) continue; } // in der Nähe bleiben Schattenwerfer hinter der Kamera
-        const s = e < g0 ? 0 : e < g1 ? 1 : 2, i = n[s]++, j = s === 0 && e < INNEN && imBild(o, t, frustum) ? drin++ : -1; for (const im of t.stufen[s]) if (!im.nahbei) o.m.toArray(im.instanceMatrix.array, i * 16); else if (j >= 0) o.m.toArray(im.instanceMatrix.array, j * 16);
+        const s = e < g0 ? 0 : e < g1 ? 1 : 2, i = n[s]++, j = s === 0 && e < innen && imBild(o, t, frustum) ? drin++ : -1; for (const im of t.stufen[s]) if (!im.nahbei) o.m.toArray(im.instanceMatrix.array, i * 16); else if (j >= 0) o.m.toArray(im.instanceMatrix.array, j * 16);
       }
       for (let s = 0; s < 3; s++) for (const im of t.stufen[s]) { const k = im.nahbei ? drin : n[s]; im.count = k; im.visible = k > 0; if (k) { im.instanceMatrix.clearUpdateRanges(); im.instanceMatrix.addUpdateRange(0, k * 16); im.instanceMatrix.needsUpdate = true; } }
     }
