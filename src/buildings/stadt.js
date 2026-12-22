@@ -200,7 +200,7 @@ export function haus(ctx, o) {
         const i = kn(fx, y, fz), a = kn(...(achse === 'x' ? [f.u, 0, c + aus * (sockel > 0.5 ? 0.6 + sockel / 0.18 * 0.3 : 1.1)] : [c + aus * 1.1, 0, f.u])), m = kn(...(achse === 'x' ? [f.u, y, c + aus * 0.12] : [c + aus * 0.12, y, f.u]));
         kante(r.k, i); kante(i, m); kante(m, a); r.linien.push([navi.p[r.k], navi.p[i]]); r.tuer.push([achse === 'x' ? f.u : c, achse === 'x' ? c : f.u]); navi.aussen.push({ k: a, vorn: aus > 0 });
         if (sockel > 0.3) stufen(f.u, c, aus);
-        if (nah && !skelett && achse === 'x') haustuer(f.u, c, aus, y);
+        if (!skelett && achse === 'x') haustuer(f.u, c, aus, y);
       } else if (!f.brett) (r.fen ??= []).push([fx, fz, Math.atan2(achse === 'x' ? 0 : -aus, achse === 'x' ? -aus : 0)]);
     }
     treppe(k, k === n - 1);
@@ -248,9 +248,10 @@ export function haus(ctx, o) {
   /** Einfassung mit Sturz, Vordach (nicht unter Markisen) und Lampe an der Haustür. */
   function haustuer(u, c, aus, y) {
     const q = (a, e) => [Math.min(c + aus * a, c + aus * e), Math.max(c + aus * a, c + aus * e)], markise = aus > 0 && erd === 'laden';
-    optik(() => {
+    if (!markise && !fern && (stil === 'klinker' || stil === 'kalk')) kasten(u - 1, u + 1, y + 2.6, y + 2.67, ...q(0, 0.62), STAHL); // Vordach ist fest
+    if (nah) optik(() => {
       for (const s of [-1, 1]) kasten(u + s * 0.76 - 0.09, u + s * 0.76 + 0.09, y, y + 2.4, ...q(0, 0.07), ZIER); kasten(u - 0.92, u + 0.92, y + 2.38, y + 2.58, ...q(0, 0.1), ZIER);
-      if (markise) return; if (stil === 'klinker' || stil === 'kalk') kasten(u - 1, u + 1, y + 2.6, y + 2.67, ...q(0, 0.62), STAHL);
+      if (markise) return;
       kasten(u + 1.0, u + 1.12, y + 1.98, y + 2.02, ...q(0, 0.18), STAHL); kasten(u + 0.99, u + 1.13, y + 1.78, y + 1.98, ...q(0.05, 0.19), F0.leuchte);
     });
   }
