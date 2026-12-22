@@ -31,7 +31,7 @@ import { hasStarter, setupSpielnetz } from './net/spielnetz.js';
 import { Blood } from './game/blood.js';
 import { BASE_FOV, AimView, canAim } from './game/aim.js';
 import { steige, setzeAuf } from './game/stufen.js';
-import { HALTUNG as STANCE, Haltung, Anlauf, tempoBei, rutschTempo } from './game/bewegung.js';
+import { HALTUNG as STANCE, Haltung, Anlauf, tempoBei, rutschTempo, KRIECHEN } from './game/bewegung.js';
 import { Sichtfeld } from './game/sichtfeld.js';
 import { createEgoWaffe } from './game/egoWaffe.js';
 import { createEffekte } from './game/effekte.js';
@@ -1312,7 +1312,7 @@ function tryMantle() {
 function updateMovement(dt) {
   fwd.set(-Math.sin(me.yaw), 0, -Math.cos(me.yaw)); right.set(-fwd.z, 0, fwd.x);
   wish.set(0, 0, 0);
-  if (me.alive) {
+  if (me.alive && !me.down?.revive) { // wem gerade aufgeholfen wird, der bleibt liegen
     if (keys.KeyW || keys.ArrowUp) wish.add(fwd); if (keys.KeyS || keys.ArrowDown) wish.sub(fwd);
     if (keys.KeyD || keys.ArrowRight) wish.add(right); if (keys.KeyA || keys.ArrowLeft) wish.sub(right);
   }
@@ -1341,7 +1341,7 @@ function updateMovement(dt) {
 
   // Sprung: Puffer (kurz vor der Landung gedrückt) und Coyote-Zeit (kurz nach Verlassen der Kante)
   const wantJump = me.alive && me.jumpBuf > 0 && clockT - me.jumpBuf < 0.15;
-  const umgebung = me.surface.mult * (me.ads ? 0.6 : 1) * (me.using ? 0.45 : 1) * (me.hp < 30 && !me.down ? 0.75 : 1) * (me.down ? 0.55 : 1) * gear.speedMult();
+  const umgebung = me.surface.mult * (me.ads ? 0.6 : 1) * (me.using ? 0.45 : 1) * (me.hp < 30 && !me.down ? 0.75 : 1) * gear.speedMult();
   if (!me.grounded || me.sliding) anlauf.halten(Math.hypot(me.vel.x, me.vel.z), me.sprint || me.sliding);
   const canGroundJump = me.grounded || (clockT - me.lastGround < 0.1 && !me.jumped);
   let jumpedNow = false;
@@ -1376,9 +1376,9 @@ function updateMovement(dt) {
     }
     me.slopeF = slopeF;
     // Sprint baut sich über 0,8 s auf, geduckt und liegend richtet sich das Tempo nach der tatsächlichen Höhe
-    const speed = anlauf.update(dt, tempoBei(haltung.h), me.sprint && haltung.h > 1.6, me.moving ? Math.hypot(me.vel.x, me.vel.z) / Math.max(0.05, umgebung * slopeF) : 0) * umgebung;
+    const speed = anlauf.update(dt, me.down ? KRIECHEN.tempo : tempoBei(haltung.h), me.sprint && haltung.h > 1.6, me.moving ? Math.hypot(me.vel.x, me.vel.z) / Math.max(0.05, umgebung * slopeF) : 0) * umgebung;
     friction(dt, me.surface.fric);
-    accelerate(wish, speed * slopeF, GROUND_ACCEL, dt);
+    accelerate(wish, speed * slopeF, me.down ? KRIECHEN.schub : GROUND_ACCEL, dt);
     if (me.surface !== SURFACES.floor) { // zu steiler Hang: abrutschen
       const [gx, gz] = terrainGrad(me.pos.x, me.pos.z); const sl = Math.hypot(gx, gz);
       if (sl > 1.25) { me.vel.x -= gx / sl * 9 * dt * sl; me.vel.z -= gz / sl * 9 * dt * sl; }

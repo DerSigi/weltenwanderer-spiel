@@ -3,6 +3,8 @@
 // damit Deckung genau dann schützt, wenn auch die Kamera unten ist.
 export const HALTUNG = { stand: { h: 1.8, eye: 1.65, speed: 4.8 }, crouch: { h: 1.2, eye: 1.1, speed: 2.4 }, prone: { h: 0.6, eye: 0.42, speed: 1.0 }, slide: { h: 0.9, eye: 0.8, speed: 0 } };
 export const SPRINT = 1.6; // Sprint = Gehtempo × 1,6
+/** Niedergeschlagen am Boden: Tempo in m/s. `schub` liegt über GROUND_ACCEL, sonst hält die Bodenreibung so langsame Bewegungen fast fest. */
+export const KRIECHEN = { tempo: 1.5, schub: 40 };
 /** Tempoänderung in m/s²: gehen = bis Gehtempo, sprint = Gehtempo → Sprint in 0,8 s, bremse = Loslassen. */
 export const RATE = { gehen: 16, sprint: HALTUNG.stand.speed * (SPRINT - 1) / 0.8, bremse: 14 };
 
