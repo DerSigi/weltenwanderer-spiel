@@ -17,6 +17,7 @@ Jeder Merge auf `main` wird automatisch als Spiel-Update an die Desktop-App ausg
 ## Bauen und testen
 ```
 npm install
+node tools/test-alle.mjs       # alle Tests aus tools/tests.txt gleichzeitig, wie auf GitHub
 node tools/test-teams.mjs     # Teamzuteilung im Battle Royale: Menschen aus einer Lobby spielen zusammen
 node tools/test-interaktiv.mjs # Türen, Winden, Seilrutschen auf allen Karten; im Browser: tools/test-tueren-browser.mjs
 node tools/test-match.mjs      # Lobby, Bots, Teamgrößen und Rundenwechsel
@@ -137,7 +138,14 @@ Neue Nachrichten in **beiden** Dateien (`gamelogic.js` und `main.js` → `onNet`
 7. Bestehende Spielwerte (Waffenschaden, Zonenzeiten …) nur ändern, wenn Kai es verlangt; dann im Protokoll nennen.
 
 ### Mergen
-Beide Seiten dürfen nach `main` mergen. **Jeder Merge mit Spielcode geht sofort als Update an alle Spieler**, deshalb vorher:
+**Normalfall ist der Merge Train:** Ist der eigene Pull Request fertig, das Label `merge-train` setzen. Der Zug (`.github/workflows/merge-train.yml`, `tools/merge-train.sh`) nimmt alle Pull Requests mit dem Label nacheinander, das älteste Label zuerst, führt jeden mit dem aktuellen `main` zusammen, baut, lässt alle Tests aus `tools/tests.txt` laufen, mergt bei Grün und stößt das Spiel-Update an.
+- Bei Konflikt oder rotem Test nimmt er das Label weg und schreibt den Grund in den Pull Request. Beheben, dann das Label neu setzen. Bei Konflikten startet er erst nach bis zu 20 Minuten.
+- Label nur an eigene Pull Requests. Es heißt: darf ohne weitere Rückfrage an alle Spieler. Label entfernen = aussteigen.
+- Einträge in `HANDOFF.md` führt er selbst zusammen, bei den gebauten Dateien behält er den Stand von `main`.
+- Neue Tests in `tools/tests.txt` eintragen, nicht in den Workflows. Ändert ein Pull Request etwas unter `.github/workflows`, prüft der Zug ihn nur, mergen muss dann ein Mensch.
+- Solange jemand mit Label wartet, nicht nebenher von Hand mergen. Sonst muss der Zug noch einmal prüfen.
+
+**Von Hand:** Beide Seiten dürfen nach `main` mergen. **Jeder Merge mit Spielcode geht sofort als Update an alle Spieler**, deshalb vorher:
 1. Aktuelles `main` in den Branch mergen und Konflikte lösen. Dabei nie Änderungen der anderen Seite verwerfen, im Zweifel im Pull Request fragen.
 2. Danach `node build.mjs` und die passenden Tests laufen lassen, beides fehlerfrei. Bei Pull Requests ohne `desktop/` laufen auf GitHub noch keine Tests ([#44](https://github.com/DerSigi/weltenwanderer-spiel/issues/44)).
 3. Jede Seite mergt ihre eigenen Pull Requests. Einen fremden nur, wenn dessen Seite oder Kai darum bittet.
