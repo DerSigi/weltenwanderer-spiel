@@ -2,6 +2,7 @@
 
 ## In Arbeit
 _(Hier eintragen, bevor du anfängst: `- [Wer] Aufgabe – Dateien`. Danach wieder entfernen.)_
+- [Claude] Brücke, Kollision der Deko, Türen, Seilwinden, Seilrutschen, Vögel und Rauch – `src/buildings/*`, `src/world/world.js`, `src/world/interaktiv.js` (neu), `src/game/collision.js`, `src/game/interaktivClient.js` (neu), kleine Stellen in `src/main.js`, `src/net/gamelogic.js`, `bots.js`
 
 ## Offene Aufgaben
 - Synergien: Bots nutzen keine Gadgets und damit keine Synergien; Balance im echten Match prüfen

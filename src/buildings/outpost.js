@@ -259,6 +259,24 @@ export function buildBridge(ctx) {
   const deckY = (x) => ARCH * (1 - (x / HL) * (x / HL)) + 0.25; // Oberseite Deck
   const slope = (x) => -2 * ARCH * x / (HL * HL);
 
+  // --- Kollision des Decks: eine durchgehende, glatte Fläche. Planken, Pfosten und Kreuze sind einzeln nur Optik bzw.
+  // liegen hinter dem Handlauf, sonst bleibt man an Fugen und Pfosten hängen und Strahlen fallen durch die Lücken.
+  K.S.als('nur', () => {
+    const m = 48, hw = W / 2 + 0.05;
+    for (let i = 0; i < m; i++) {
+      const xa = -HL + L * i / m, xb = xa + L / m, ya = deckY(xa), yb = deckY(xb), u = 0.3, p = [];
+      const q = (a, b, c, d) => p.push(...a, ...b, ...c, ...a, ...c, ...d);
+      q([xa, ya, -hw], [xa, ya, hw], [xb, yb, hw], [xb, yb, -hw]); q([xa, ya - u, hw], [xa, ya - u, -hw], [xb, yb - u, -hw], [xb, yb - u, hw]);
+      for (const z of [-hw, hw]) q([xa, ya, z], [xa, ya - u, z], [xb, yb - u, z], [xb, yb, z]);
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); K.S.add(P.wood, geo);
+    }
+    // Handlauf und Fußleiste (höher als eine Stufe, 0,45 m) durchgehend und so breit wie die Pfosten: man gleitet daran entlang, durch die Mitte kann man schießen
+    for (const z of [-W / 2 + 0.05, W / 2 - 0.05]) for (let i = 0; i < 24; i++) {
+      const xa = -HL + 0.5 + (L - 1) * i / 24, xb = xa + (L - 1) / 24;
+      for (const y of [0.1, 0.28, 0.46, 0.98]) K.beam(P.wood, [xa, deckY(xa) + y, z], [xb, deckY(xb) + y, z], 0.2);
+    }
+  });
+
   // --- Deckplanken ---
   const n = 44; const pw = L / n;
   for (let i = 0; i < n; i++) {
@@ -266,7 +284,8 @@ export function buildBridge(ctx) {
     const y = deckY(x) - 0.06; const a = Math.atan(slope(x));
     const shade = rng();
     const c = shade < 0.55 ? P.wood : shade < 0.9 ? P.woodLight : P.woodDark;
-    K.box(c, pw * 0.9, 0.12, W + 0.1 + (rng() - 0.5) * 0.12, [x, y, (rng() - 0.5) * 0.06], [0, 0, a]);
+    const lang = W + 0.1 + (rng() - 0.5) * 0.12, quer = (rng() - 0.5) * 0.06;
+    K.S.als('optik', () => K.box(c, pw * 0.9, 0.12, lang, [x, y, quer], [0, 0, a]));
   }
   // Längsträger unter dem Deck (Segmente)
   const seg = 12;
@@ -334,7 +353,7 @@ export function buildBridge(ctx) {
   const posts = 13;
   const railY = 1.05;
   const postX = []; for (let i = 0; i < posts; i++) postX.push(-HL + 0.6 + (L - 1.2) * i / (posts - 1));
-  for (const z of [-W / 2 + 0.05, W / 2 - 0.05]) {
+  K.S.als('optik', () => { for (const z of [-W / 2 + 0.05, W / 2 - 0.05]) {
     for (const x of postX) {
       const y = deckY(x);
       K.box(P.woodDark, 0.16, railY + 0.15, 0.16, [x, y + railY / 2 - 0.05, z]);
@@ -347,7 +366,7 @@ export function buildBridge(ctx) {
       K.beam(P.woodLight, [xa, deckY(xa) + 0.12, z], [xb, deckY(xb) + railY - 0.15, z], 0.07);
       K.beam(P.woodLight, [xa, deckY(xa) + railY - 0.15, z], [xb, deckY(xb) + 0.12, z], 0.07);
     }
-  }
+  } });
   // Laterne/Fackeln in Brückenmitte
   const flames = [];
   for (const z of [-W / 2 - 0.05, W / 2 + 0.05]) {

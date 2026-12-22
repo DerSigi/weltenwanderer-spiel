@@ -93,7 +93,8 @@ place(outpost.buildCampfire, -300, 280, { face: [-380, 380], poi: 'Seelager' });
 {
   const cx = 115, cz = -85; const ax = Math.cos(-0.885), az = -Math.sin(-0.885);
   const len = 24 * 1.5 / 2 + 3, bankH = 3.2;
-  addPad(cx + ax * len, cz + az * len, 5, bankH); addPad(cx - ax * len, cz - az * len, 5, bankH);
+  // Ufer bis unter die Brückenköpfe einebnen, sonst ragt der Osthang durch die Planken (Bewuchs behält seinen Abstand)
+  for (const s of [1, -1]) { addPad(cx + s * ax * len, cz + s * az * len, 11, bankH); pads.at(-1).bewuchs = 5; }
   const b = place(outpost.buildBridge, cx, cz, { y: bankH, rot: -0.885, pad: false, poi: 'Flussbrücke' });
   b.scale.set(1.5, 1, 1.1);
 }
@@ -265,7 +266,7 @@ scene.add(water);
 // ---------- Vegetation (instanziert) ----------
 const vn = makeNoise2D(77), vn2 = makeNoise2D(91);
 const slopeAt = (x, z) => { const e = 1.5; return Math.hypot(heightAt(x + e, z) - heightAt(x - e, z), heightAt(x, z + e) - heightAt(x, z - e)) / (2 * e); };
-const nearPad = (x, z, extra) => pads.some(p => Math.hypot(x - p.x, z - p.z) < p.r + extra);
+const nearPad = (x, z, extra) => pads.some(p => Math.hypot(x - p.x, z - p.z) < (p.bewuchs ?? p.r) + extra);
 
 // Pro Variante zwei Instanzpuffer statt eines eigenen LOD-Objekts je Pflanze.
 // Nicht sichtbare Fernmodelle ausblenden. Im Nahbereich bleiben auch
