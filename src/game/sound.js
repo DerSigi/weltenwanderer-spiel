@@ -10,7 +10,7 @@ const PROFILES = {
   sniper: { dur: 0.5, freq: 1000, q: 0.6, vol: 1.0, thump: 60 }, energy: { dur: 0.16, freq: 600, q: 6, vol: 0.4, zap: true },
 };
 export class Sound {
-  constructor(klaenge = {}) { this.klaenge = klaenge; this.puffer = {}; this.stimmen = []; this.stumm = this.still = false; }
+  constructor(klaenge = {}) { this.klaenge = klaenge; this.puffer = {}; this.stimmen = []; this.starter = []; this.stumm = this.still = false; }
   /** Lobby-Bildschirm offen: Was die Runde im Hintergrund an Klängen auslöst, bleibt still (main.js klammert damit Spielschritt und
    *  Netznachrichten). Klänge der Menüs und der Lobby selbst laufen außerhalb davon und sind weiter zu hören. */
   ohneTon(still, fn) {
@@ -31,13 +31,19 @@ export class Sound {
     // Lautstärke-Gruppen (Einstellungen): Waffen/Explosionen, Umgebung (andere Spieler, Truhen), Eigenes/Oberfläche
     this.groups = {}; for (const g of ['weapons', 'world', 'ui']) { this.groups[g] = this.ctx.createGain(); this.groups[g].connect(this.master); }
     this.applySettings();
-    this.resume(); this.ladeKlaenge();
+    this.resume(); this.ladeKlaenge(); for (const fn of this.starter) fn();
+  }
+  /** fn läuft, sobald der Ton bereit ist (nach der ersten Eingabe). */
+  beimStart(fn) { if (this.ctx) fn(); else this.starter.push(fn); }
+  /** Eingebettete Datei (data-URL) → AudioBuffer. */
+  entpacke(url) {
+    const roh = atob(url.slice(url.indexOf(',') + 1)), b = new Uint8Array(roh.length); for (let i = 0; i < b.length; i++) b[i] = roh.charCodeAt(i);
+    return new Promise((ok, fehler) => { const p = this.ctx.decodeAudioData(b.buffer, ok, fehler); if (p) p.then(ok, fehler); });
   }
   /** Schussdateien entpacken (läuft im Hintergrund). */
   ladeKlaenge() {
     const lade = url => {
-      const roh = atob(url.slice(url.indexOf(',') + 1)), b = new Uint8Array(roh.length); for (let i = 0; i < b.length; i++) b[i] = roh.charCodeAt(i);
-      return new Promise((ok, fehler) => { const p = this.ctx.decodeAudioData(b.buffer, ok, fehler); if (p) p.then(ok, fehler); }).then(buffer => {
+      return this.entpacke(url).then(buffer => {
         // MP3 beginnt je nach Browser mit etwas Stille: Einsatz suchen, damit der Knall sofort kommt
         const d = buffer.getChannelData(0); let spitze = 0, i = 0; for (const v of d) spitze = Math.max(spitze, Math.abs(v));
         while (i < d.length && Math.abs(d[i]) < spitze * 0.05) i++;

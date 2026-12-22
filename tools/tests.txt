@@ -23,6 +23,7 @@ tools/test-sturz.mjs
 tools/test-profile.mjs
 tools/test-statistik.mjs
 tools/test-shop.mjs
+tools/test-emotes.mjs
 tools/test-update.mjs
 src/world/extra-maps/test.mjs
 desktop/test-updater.mjs
