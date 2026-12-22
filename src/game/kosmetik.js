@@ -5,6 +5,7 @@ import { SKINS, UNLOCKS as SKIN_UNLOCKS } from '../characters/skins/index.js';
 import { GLIDERS as GLEITER_MODELLE } from '../vehicles/gliders.js';
 import { GLIDERS as GLEITER_SHOP } from '../vehicles/gliders-2.js';
 import { EMOTES as EMOTE_LISTE } from '../characters/emotes.js';
+import { EMOTES as EMOTES_PROMI } from '../characters/emotes-promi.js';
 import { POSEN } from '../characters/siegesposen.js';
 import { MESSER as MESSER_LISTE } from '../weapons/messer.js';
 
@@ -18,6 +19,7 @@ const EMOTE_UNLOCKS = {
   winken: null, wackelpudding: null, hampelmann: { matches: 1 }, nudelarme: { level: 2 },
   blechschritt: { minuten: 20 }, pizzabaecker: { level: 5 }, windmuehle: { kills: 5 }, erntestampfer: { level: 10 },
   applaus: { preis: 1 }, liegestuetze: { preis: 1 }, bizepsschau: { preis: 1 }, hueftkreisel: { preis: 1 }, luftgitarre: { preis: 1 }, rueckwaertsgleiter: { preis: 2 }, rundtritt: { preis: 2 }, torjubel: { preis: 3 },
+  frittenpause: { preis: 1 }, zufriedenheitsgarantie: { preis: 1 }, jachtruf: { preis: 1 }, 'most-muscular': { preis: 2 }, korkenknall: { preis: 2 }, spotter: { preis: 2 }, gig: { preis: 3 },
 };
 const POSE_UNLOCKS = {
   stolz: null, siegesruf: null, wache: null, jubel: { matches: 3 }, salut: { level: 3 }, staubfrei: { preis: 1 }, herzensgruss: { preis: 1 },
@@ -33,7 +35,7 @@ const MESSER_UNLOCKS = {
 const ordne = (unlocks, liste) => Object.keys(unlocks).map(id => liste.find(x => x.id === id)).filter(Boolean);
 
 export const GLEITER = ordne(GLEITER_UNLOCKS, [STANDARD_GLEITER, ...GLEITER_MODELLE, ...GLEITER_SHOP]);
-export const EMOTES = ordne(EMOTE_UNLOCKS, EMOTE_LISTE);
+export const EMOTES = ordne(EMOTE_UNLOCKS, [...EMOTE_LISTE, ...EMOTES_PROMI]);
 export const SIEGESPOSEN = ordne(POSE_UNLOCKS, POSEN);
 
 export const MESSER = ordne(MESSER_UNLOCKS, MESSER_LISTE);
