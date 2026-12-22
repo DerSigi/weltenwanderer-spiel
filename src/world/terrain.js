@@ -17,8 +17,10 @@ export const DEFAULT_MAP = 'insel';
 export const MAPS = [
   { id: DEFAULT_MAP, name: 'Lindenau-Insel', description: 'Dorf, Gebirge im Norden, Fluss und See. Die bewährte Insel.' },
   ...EXTRA_MAPS.map(({ id, name, description }) => ({ id, name, description })),
-  ...STADTKARTEN.map(({ id, name, description, arena }) => ({ id, name, description, arena: !!arena })), // Stadtkarten (Format: extra-maps/stadt.mjs)
+  ...STADTKARTEN.map(({ id, name, description, arena, bombe }) => ({ id, name, description, arena: !!arena, bombe: !!bombe })), // Stadtkarten (Format: extra-maps/stadt.mjs)
 ];
+/** Karten für eine Spielart aus net/modi.js: kleine für die Runden-Modi (der Sprengsatz braucht `bombe`), große für Battle Royale. */
+export const kartenFuer = (art) => MAPS.filter(m => !!m.arena === !!art.arena && (art.id !== 'bombe' || m.bombe));
 export const cleanMap = (id) => MAPS.some(m => m.id === id) ? id : DEFAULT_MAP;
 export const mapName = (id) => (MAPS.find(m => m.id === id) || MAPS[0]).name;
 const EXTRA_SIZE = 1040;

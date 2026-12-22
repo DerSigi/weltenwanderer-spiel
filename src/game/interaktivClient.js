@@ -165,20 +165,20 @@ export class InteraktivClient {
     });
   }
   tuerenZeichnen() {
-    const T = this.T, zahl = { haus: 0, scheune: 0, tor: 0 }, cx = this.auge.x, cz = this.auge.z, n = Math.ceil(SICHT / 16); if (!T) return;
+    const T = this.T, zahl = {}, cx = this.auge.x, cz = this.auge.z, n = Math.ceil(SICHT / 16); if (!T) return;
     this.gesehen ??= new Set(); this.gesehen.clear();
     // Zellen von innen nach außen, damit bei sehr vielen Türen die nahen Vorrang haben
     for (let r = 0; r <= n; r++) for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j += Math.abs(i) === r ? 1 : 2 * r || 1) {
       for (const id of T.zelle(cx + i * 16, cz + j * 16) || []) {
-        const t = T.liste[id]; if (this.gesehen.has(id) || Math.hypot(t.x - cx, t.z - cz) > SICHT || zahl[t.typ] + t.fluegel > MAX_BLATT) continue; this.gesehen.add(id);
-        const netze = this.zeichne(t.typ), w = (this.anim.get(id)?.jetzt ?? T.zustand[id]) * TUER_WINKEL, [bw, bh] = BLATT[t.typ];
+        const t = T.liste[id], bl = BLATT[t.blatt] ? t.blatt : t.typ; zahl[bl] ??= 0; if (this.gesehen.has(id) || Math.hypot(t.x - cx, t.z - cz) > SICHT || zahl[bl] + t.fluegel > MAX_BLATT) continue; this.gesehen.add(id);
+        const netze = this.zeichne(bl), w = (this.anim.get(id)?.jetzt ?? T.zustand[id]) * TUER_WINKEL, [bw, bh] = BLATT[bl];
         for (let b = 0; b < t.fluegel; b++) {
           const o = T.blatt(t, b, w); _m.compose(_p.set(o.ax, t.y + 0.01, o.az), _q.setFromAxisAngle(OBEN, T.drehung(t, b, w)), _s.set(o.w / bw, (t.h - 0.02) / bh, 1));
-          for (const im of netze) { im.setMatrixAt(zahl[t.typ], _m); im.setColorAt(zahl[t.typ], TOENE[id % TOENE.length]); } zahl[t.typ]++;
+          for (const im of netze) { im.setMatrixAt(zahl[bl], _m); im.setColorAt(zahl[bl], TOENE[t.blatt ? 0 : id % TOENE.length]); } zahl[bl]++;
         }
       }
     }
-    for (const art in this.blaetter) for (const im of this.blaetter[art]) { im.count = zahl[art]; im.visible = zahl[art] > 0; im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; }
+    for (const art in this.blaetter) for (const im of this.blaetter[art]) { im.count = zahl[art] || 0; im.visible = im.count > 0; im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; }
   }
 
   // ---------- jedes Bild ----------

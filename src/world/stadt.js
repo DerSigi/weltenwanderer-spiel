@@ -5,6 +5,7 @@ import { toon } from './materials.js';
 import { Instanzen, inWelt } from './instanzen.js';
 import { HAEUSER } from '../buildings/stadt.js';
 import { MOEBEL } from '../buildings/stadtmoebel.js';
+import { ORTE } from '../buildings/orte/index.js';
 import { GEHWEG } from './extra-maps/stadt.mjs';
 import { makeRng } from './noise.js';
 
@@ -41,11 +42,12 @@ export function baueStadt(szene, plan, { ctxFor, collisionOnly = false } = {}) {
   if (!collisionOnly) { markierungen(plan, linien); if (linien.P.length) { const m = new THREE.Mesh(linien.netz(0xffffff), toon(0xb9b5a8, { surf: 'putz', kachel: 0.8, staerke: 0.2, farbe: 0.9, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 })); m.receiveShadow = true; m.name = 'Markierungen'; szene.add(m); } }
 
   // ---------- Häuser und Objekte ----------
-  const inst = new Instanzen({ ...HAEUSER, ...MOEBEL }, ctxFor, { nurKollision: collisionOnly });
+  const inst = new Instanzen({ ...HAEUSER, ...MOEBEL, ...ORTE }, ctxFor, { nurKollision: collisionOnly });
   const tueren = [], beute = [], grundrisse = [];
   for (const o of plan.objekte) {
     const h = plan.block(o.x, o.z) ? G : E, i = inst.add(o.typ, o.x, o.y ?? h, o.z, o.rot), d = i.typ.daten;
-    if (d.masse) grundrisse.push(o.rot % 2 ? [o.x, o.z, d.masse[1], d.masse[0]] : [o.x, o.z, ...d.masse]);
+    if (d.flaechen) for (const [x, z, b, t] of d.flaechen) { const [X, , Z] = inWelt(i, x, 0, z); grundrisse.push(o.rot % 2 ? [X, Z, t, b] : [X, Z, b, t]); }
+    else if (d.masse) grundrisse.push(o.rot % 2 ? [o.x, o.z, d.masse[1], d.masse[0]] : [o.x, o.z, ...d.masse]);
     for (const t of d.tueren || []) { const [x, y, z] = inWelt(i, t.x, t.y, t.z); tueren.push({ ...t, x: +x.toFixed(3), y: +y.toFixed(3), z: +z.toFixed(3), ry: t.ry + o.rot * Math.PI / 2 }); /* volle Drehung: das Scharnier dreht mit dem Haus */ }
     if (d.beute?.length) beute.push({ i, plaetze: d.beute, haus: !!d.masse });
   }

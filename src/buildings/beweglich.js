@@ -1,6 +1,7 @@
 // Modelle der beweglichen und bedienbaren Dinge: Türblätter, Torflügel, Seilwinde, Seilböcke, Glockenseil, Laufrolle.
 // Türblätter laufen vom Scharnier (x = 0) entlang +X, Mitte bei z = 0, Fuß bei y = 0. Kollision steht in world/tueren.js.
 import { sammler, ROST } from './baukasten.js';
+import { FARBEN as F } from './orte/dinge.js';
 import { PFOSTEN } from '../world/interaktiv.js';
 
 const LACK_GRAU = 0x4e5342; // Olivlack
@@ -17,11 +18,22 @@ function kasten(ctx) {
   return K;
 }
 /** Grundmaß je Art; andere Öffnungen werden gestreckt. */
-export const BLATT = { haus: [1.08, 2.18], scheune: [1.83, 3.86], tor: [2.08, 3.7] };
+export const BLATT = { haus: [1.08, 2.18], scheune: [1.83, 3.86], tor: [2.08, 3.7], edel: [1.08, 2.18], edeldunkel: [1.08, 2.18], stahl: [1.08, 2.18], gitter: [1.08, 2.18] }; // die letzten vier: Türen der Bauwerke nach echten Orten, bedient wie 'haus'
 
 export function baueBlatt(ctx, art) {
   const { THREE, palette: P } = ctx, K = kasten(ctx), [w, h] = BLATT[art], g = new THREE.Group();
-  if (art === 'haus') {
+  if (art.startsWith('edel')) { // Kassettentür
+    const f = art === 'edel' ? F.lackweiss : F.mahagoni; K.S.drin = true; K.S.licht = 'gleich'; K.S.ruhig = true; K.box(f, w, h, 0.05, [w / 2, h / 2, 0]);
+    for (const s of [-1, 1]) {
+      for (const [y, l] of [[0.52, 0.72], [1.36, 0.66], [1.93, 0.3]]) for (const x of [w * 0.28, w * 0.72]) { K.box(f, w * 0.34, l, 0.012, [x, y, s * 0.028]); K.box(f, w * 0.34 - 0.09, l - 0.09, 0.012, [x, y, s * 0.037]); }
+      K.box(F.messing, 0.05, 0.22, 0.012, [w - 0.07, 1.02, s * 0.03]); K.rohr(F.messing, 0.012, 0.06, [w - 0.07, 1.05, s * 0.055], [Math.PI / 2, 0, 0], 8); K.S.setz(F.messing, new THREE.SphereGeometry(0.034, 12, 8), [w - 0.07, 1.05, s * 0.1]);
+    }
+  } else if (art === 'stahl') {
+    K.S.drin = true; K.S.licht = 'gleich'; K.S.ruhig = true; K.box(F.gruenstahl, w, h, 0.07, [w / 2, h / 2, 0]);
+    for (const s of [-1, 1]) { for (const y of [0.12, h / 2, h - 0.12]) K.box(F.stahl, w - 0.04, 0.1, 0.02, [w / 2, y, s * 0.042]); K.box(F.glas, 0.3, 0.36, 0.012, [w * 0.5, 1.6, s * 0.038]); for (let i = 0; i < 4; i++) K.box(F.stahl, 0.016, 0.36, 0.02, [w * 0.5 - 0.11 + i * 0.073, 1.6, s * 0.045]); K.box(F.blank, w - 0.24, 0.05, 0.05, [w / 2, 1.02, s * 0.085]); for (let i = 0; i < 6; i++) K.rohr(F.blank, 0.018, 0.02, [0.06, 0.2 + i * 0.36, s * 0.05], [Math.PI / 2, 0, 0], 6); }
+  } else if (art === 'gitter') {
+    K.S.drin = true; K.S.licht = 'gleich'; K.S.ruhig = true; for (let i = 0; i < 9; i++) K.rohr(F.stahl, 0.016, h, [0.05 + i * (w - 0.1) / 8, h / 2, 0], [0, 0, 0], 8); for (const y of [0.05, 0.75, 1.4, h - 0.05]) K.box(F.stahl, w, 0.05, 0.03, [w / 2, y, 0]); K.box(F.stahl, 0.18, 0.26, 0.09, [w - 0.13, 1.06, 0]); for (const s of [-1, 1]) K.box(F.messing, 0.05, 0.09, 0.012, [w - 0.13, 1.06, s * 0.05]);
+  } else if (art === 'haus') {
     for (let i = 0; i < 5; i++) K.box(i % 2 ? P.woodLight : P.wood, w / 5 - 0.008, h, 0.045, [(i + 0.5) * w / 5, h / 2, 0]);
     for (const s of [-1, 1]) {
       for (const y of [0.32, h / 2, h - 0.32]) K.box(P.woodDark, w - 0.06, 0.13, 0.03, [w / 2, y, s * 0.034]);

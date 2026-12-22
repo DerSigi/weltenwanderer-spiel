@@ -4,11 +4,11 @@
 import assert from 'node:assert/strict';
 import { Scene, Vector3 } from 'three';
 import { buildWorld } from '../src/world/world.js';
-import { heightAt } from '../src/world/terrain.js';
+import { heightAt, MAPS } from '../src/world/terrain.js';
 import { Collision } from '../src/game/collision.js';
 import { steige, setzeAuf } from '../src/game/stufen.js';
 
-const R = 0.35, dt = 1 / 90; let col, fehler = 0, laeufe = 0;
+const R = 0.35, dt = 1 / 90; let col, fehler = 0, laeufe = 0, offen = 0;
 const melde = (ok, was) => { laeufe++; if (!ok) { fehler++; if (fehler <= 40) console.log('FEHLER', was); } };
 /** Wie updateMovement() in main.js, mit festem Tempo in Laufrichtung. l = Laufrichtung oder null (stehen). */
 function schritt(s, l, v, h) {
@@ -40,16 +40,25 @@ function stehe(a, b) {
   for (let w = 0; w < len * 0.52; w += 4.8 * dt) schritt(s, l, 4.8, 1.8); const p = s.pos.clone(); for (let i = 0; i < 180; i++) schritt(s, null, 0, 1.8);
   return p.distanceTo(s.pos) < 0.05 ? null : `rutscht im Stand ${p.distanceTo(s.pos).toFixed(2)} m`;
 }
+/** Offene Seite: Neben der Treppe geht es hinunter, bevor eine Wand oder ein Geländer kommt. Dort darf man seitlich herunterlaufen. */
+function offeneSeite(a, b, schub) {
+  const dx = b[0] - a[0], dz = b[2] - a[2], q = Math.hypot(dx, dz), nx = -dz * Math.sign(schub) / q, nz = dx * Math.sign(schub) / q;
+  return [0.35, 0.7].some(f => {
+    const x = a[0] + dx * f, y = a[1] + (b[1] - a[1]) * f, z = a[2] + dz * f, n = new Vector3(nx, 0, nz), wand = Math.min(...[0.3, 0.6, 0.9].map(h => col.raycast(new Vector3(x, y + h, z), n, 8)?.distance ?? 8));
+    for (let d = 0.2; d < wand; d += 0.1) if (Math.max(col.floorBelow(x + nx * d, y + 0.5, z + nz * d, 9) ?? -Infinity, heightAt(x + nx * d, z + nz * d)) < y - 0.5) return true;
+    return false;
+  });
+}
 const ARTEN = [['gehen', 4.8, 1.8], ['sprinten', 7.7, 1.8], ['geduckt', 2.4, 1.2], ['schräg links', 4.8, 1.8, 0.6], ['schräg rechts', 4.8, 1.8, -0.6]];
 function treppe(name, weg, seiten = Math.abs(weg.at(-1)[1] - weg[0][1]) > 1, vor = 0) { // seiten = Wand oder Geländer daneben, vor = erst nach so vielen Metern schräg
-  for (const [r, w] of [['hinauf', weg], ['hinunter', [...weg].reverse()]]) for (const [art, v, h, schub] of ARTEN) { if (schub && !seiten) continue; const f = laufe(w, v, h, schub, vor); melde(!f, `${name} ${r} ${art}: ${f}`); }
+  for (const [r, w] of [['hinauf', weg], ['hinunter', [...weg].reverse()]]) for (const [art, v, h, schub] of ARTEN) { if (schub && !seiten) continue; const f = laufe(w, v, h, schub, vor); if (f?.startsWith('fällt') && schub && w.length === 2 && offeneSeite(w[0], w[1], schub)) { offen++; continue; } melde(!f, `${name} ${r} ${art}: ${f}`); }
   for (let i = 1; i < weg.length; i++) if (weg[i][1] - weg[i - 1][1] > 1) { const f = stehe(weg[i - 1], weg[i]); melde(!f, `${name} Lauf ${i}: ${f}`); }
 }
 
-const nur = process.argv[2], karten = nur ? [nur] : ['insel', 'stadt', 'viertel'];
+const nur = process.argv[2], karten = nur ? [nur] : ['insel', 'stadt', ...MAPS.filter(m => m.arena).map(m => m.id)];
 for (const map of karten) {
   const w = buildWorld(new Scene(), { collisionOnly: true, map }); col = new Collision(w.colliders, w.terrain, w.instanzen, w.plan?.netz).ohneTueren();
-  const vorher = laeufe, gesehen = new Set();
+  offen = 0; const vorher = laeufe, gesehen = new Set();
   // Häuser und Bahnhöfe: jede Wegkante mit deutlicher Steigung ist eine Treppe
   for (const e of w.instanzen || []) {
     const n = e.typ.daten.navi, id = e.typ.id; if (!n || gesehen.has(id)) continue; gesehen.add(id);
@@ -62,7 +71,7 @@ for (const map of karten) {
   // Tempel auf der Insel: Haupttreppe
   const EINGANG = { 'Tempelruine der Stufenerbauer': [[1.4, 0, 10.5], [1.4, 1.5, 6.95]] };
   for (const g of w.placed || []) { const E = EINGANG[g.userData.name]; if (!E) continue; g.updateMatrixWorld(true); treppe(`${map} ${g.userData.name}`, E.map(([x, y, z]) => { const p = new Vector3(x, y, z).applyMatrix4(g.matrixWorld); return [p.x, y ? p.y : heightAt(p.x, p.z), p.z]; }), false); }
-  console.log(`${map}: ${laeufe - vorher} Läufe, ${gesehen.size} Bautypen`);
+  console.log(`${map}: ${laeufe - vorher} Läufe, ${gesehen.size} Bautypen${offen ? `, ${offen}-mal über eine offene Seite hinunter` : ''}`);
 }
 assert.equal(fehler, 0, `${fehler} von ${laeufe} Läufen klemmen`);
 console.log('Treppen ok');

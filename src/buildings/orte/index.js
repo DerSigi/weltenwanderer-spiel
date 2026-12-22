@@ -1,0 +1,8 @@
+// Alle Bauwerke und Außenanlagen der Karten nach echten Orten: Kürzel → Baufunktion, eingetragen in src/world/stadt.js.
+import { FREIRAUM } from './freiraum.js';
+import { weisseshaus } from './weisseshaus.js';
+import { bank as notenbank } from './bank.js';
+import { alcatraz } from './alcatraz.js';
+import { louvre } from './louvre.js';
+
+export const ORTE = { ...FREIRAUM, weisseshaus, notenbank, alcatraz, louvre };

@@ -17,3 +17,7 @@ Im Ordner dieser Datei mit Node.js `node test.mjs` aufrufen. `node preview.mjs` 
 ## Stadtkarten
 
 `stadt.mjs` (Eisenhafen) und die Liste `staedte.mjs` funktionieren anders als die Naturkarten: kein Höhenmodell, sondern ein Plan aus Blöcken, Häusern und Straßenobjekten auf ebenem Boden. Format steht oben in `stadt.mjs`, gebaut wird er von `src/world/stadt.js`. Neue Stadt: `stadtPlan({...})` mit eigener Funktion `viertel(i, j, x, z)` aufrufen und in `staedte.mjs` eintragen, danach `node tools/test-stadt.mjs` anpassen und laufen lassen.
+
+## Kleine Karten nach echten Orten
+
+`weisseshaus.mjs`, `bank.mjs`, `alcatraz.mjs` und `louvre.mjs` stellen ein großes Gebäude aus `src/buildings/orte/` in die Mitte und Deckung darum herum. Startplätze, Flaggen, Hügel, Punkte und Bombenplätze stehen unter `arena`. Neue Karte: Gebäude in `src/buildings/orte/index.js` und Karte in `staedte.mjs` eintragen (`arena: true`, `bombe: true`), dann `node tools/test-orte.mjs <id>`, `node tools/test-modi.mjs <id>` und `node tools/test-bombe.mjs <id> spiele=4`. Kartenbild: Blick in `tools/kartenbilder.mjs`, Import in `src/ui/kartenBilder.js`.

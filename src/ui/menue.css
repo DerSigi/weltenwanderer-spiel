@@ -58,7 +58,7 @@ body.lobby-offen #intro:not([data-tab=spielen]){background:linear-gradient(270de
 #intro .arten button{justify-self:start;font-size:1.17em;font-weight:600;line-height:1.2;color:var(--leise);padding:.16em 0;border-bottom:2px solid #0000;transition:color .12s}
 #intro .arten button:hover{color:var(--weiss)}#intro .arten [aria-checked=true]{color:var(--weiss);border-color:var(--bern)}.lb-wahl .sub{color:var(--leise)}
 .lb-wahl .schritt label{color:var(--leise);margin-right:.35em}
-#intro .lb-wahl input{width:2.1em;text-align:center;font-size:1.17em;font-weight:600;background:none;border:0;padding:0;-moz-appearance:textfield;color-scheme:dark;user-select:text}#intro input::-webkit-inner-spin-button{-webkit-appearance:none}
+#intro .lb-wahl input{width:2.5em;text-align:center;font-size:1.17em;font-weight:600;background:none;border:0;border-bottom:1px solid var(--linie);border-radius:0;padding:0;-moz-appearance:textfield;color-scheme:dark;user-select:text}#intro input::-webkit-inner-spin-button{-webkit-appearance:none}#intro .lb-wahl input:focus{outline:0;border-color:var(--bern)}.botwarnung{margin:-.2em 0 .7em;text-align:right;color:var(--bern)}.botwarnung:empty{display:none}
 .lb-wahl .schritt>b{min-width:1.8em;text-align:center;font-size:1.17em;font-weight:600}.lb-wahl select{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 #join,.lb-pane form{margin:0}
 #intro #vpnButton{display:flex;align-items:baseline;gap:.8em;width:100%;margin-top:1em;padding:.25em 0;transition:transform .15s,color .15s}
@@ -207,3 +207,11 @@ body.lobby-offen #intro:not([data-tab=spielen]){background:linear-gradient(270de
   #menue{grid-template-columns:1fr;grid-template-rows:auto 1fr;padding-top:1.5em}.me-links h1{font-size:2.2em}.me-links nav{flex-flow:row wrap;gap:0 1em}#menue nav hr{display:none}#menue nav button{font-size:1.2em}#help{columns:1}.me-zeile{grid-template-columns:minmax(0,1fr) 9em 3.2em}}
 @media(max-height:560px){.karte{height:6.5em}.karte span.info,#mpinfo{display:none}.lb-pane[data-pane=spielen],.lb-rechts,.lb-detail{bottom:.8em}.haupt b{font-size:1.9em}#endtitle{font-size:5em}#menue{padding-top:1.4em;padding-bottom:2.4em}.me-links h1{font-size:2.2em}#menue nav button{font-size:1.3em;padding:.1em 0}#menue nav hr{margin:.35em 0}}
 @media(prefers-reduced-motion:reduce){#intro *,#menue,#menue *,#endscreen *{animation:none!important;transition:none!important}}
+
+/* Update des Servers (updateHinweis.js): vor allem anderen, in der Runde klein am Rand */
+#updatehinweis{position:fixed;left:66%;top:2.2%;transform:translateX(-50%);z-index:95;padding:.7em 1.4em;background:#070a0cf0;border-bottom:3px solid #e6a55e;color:var(--weiss);font:600 clamp(16px,2.4vmin,30px) var(--tech);text-align:center;pointer-events:none}
+#updatehinweis[hidden]{display:none}
+#updatehinweis b{display:block;font-size:1.25em;font-variant-numeric:tabular-nums}
+#updatehinweis span{font-weight:500;opacity:.85}
+#updatehinweis[data-st=wartet]{left:auto;right:2%;top:38%;transform:none;padding:.4em .8em;font-size:clamp(14px,1.8vmin,22px);text-align:right;background:#070a0cb0}
+#updatehinweis[data-st=wartet] b{font-size:1em}

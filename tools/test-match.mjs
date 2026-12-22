@@ -1,7 +1,7 @@
 // Reproduzierbare Runde ohne Browser und Netzwerk. Start mit node tools/test-match.mjs
 import assert from 'node:assert/strict';
 import { Scene } from 'three';
-import { GameServer } from '../src/net/gamelogic.js';
+import { GameServer, MAX_BOTS } from '../src/net/gamelogic.js';
 import { Collision } from '../src/game/collision.js';
 import { buildWorld } from '../src/world/world.js';
 import { heightAt } from '../src/world/terrain.js';
@@ -21,7 +21,7 @@ try {
   game.handle(guest, { t:'settings', botCount:0 });
   assert.equal(game.botCount, 8);
   game.handle(host, { t:'settings', teamSize:1, botCount:4 });
-  game.handle(host, { t:'settings', botCount:999 });
+  game.handle(host, { t:'settings', botCount:MAX_BOTS + 1 }); // zu viele: wird abgelehnt
   game.handle(host, { t:'start' });
   assert.equal(game.startTeams, 6);
   game.leave(guest);

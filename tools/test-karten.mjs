@@ -22,7 +22,7 @@ function collisionFor(map) {
   return w.col;
 }
 
-assert.deepEqual(MAPS.map(m => m.id), ['insel', 'fjord', 'mesa', 'delta', 'stadt', 'viertel']);
+assert.deepEqual(MAPS.map(m => m.id), ['insel', 'fjord', 'mesa', 'delta', 'stadt', 'viertel', 'weisseshaus', 'bank', 'alcatraz', 'louvre']);
 const game = new GameServer(collisionFor('insel'), { collisionFor });
 const inbox = (name) => { const list = []; return { name, list, send: s => list.push(JSON.parse(s)) }; };
 const host = inbox('Host'), guest = inbox('Gast');
@@ -73,6 +73,12 @@ try {
     assert.equal(game.phase, 'lobby'); assert.equal(game.map, id, 'Karte bleibt nach der Runde gewählt');
     console.log(`${id}: ${world.POIS.length} Orte, ${chests} Truhen, ${crates} Kisten, ${landed.length}/6 Bots gelandet, Zone ${zn.r} m`);
   }
+  // Runden-Modi haben eigene Karten, beide Wahlen werden getrennt gemerkt
+  const wahl = (o, karte) => { game.handle(host, { t: 'settings', ...o }); assert.equal(game.map, karte, JSON.stringify(o)); assert.equal(MAP_ID, karte); };
+  wahl({ spielart: 'dm' }, 'viertel'); wahl({ map: 'bank' }, 'bank'); wahl({ map: 'mesa' }, 'bank'); // große Karte: nur gemerkt
+  wahl({ spielart: 'ctf' }, 'bank'); wahl({ spielart: 'bombe' }, 'bank'); wahl({ spielart: 'royale' }, 'mesa');
+  wahl({ spielart: 'koth', map: 'louvre' }, 'louvre'); wahl({ spielart: 'royale', map: 'insel' }, 'insel');
+  const gast = inbox('Spät'); wahl({ spielart: 'tdm' }, 'louvre'); game.join(gast, 'Spät'); assert.equal(gast.list[0].map, 'louvre'); game.leave(gast); wahl({ spielart: 'royale' }, 'insel');
   assert.equal(game.map, 'insel'); assert.equal(LOBBY.x, 40); assert.equal(LOBBY.z, 418);
   console.log('OK · Kartenwahl, Spätbeitritt, Beute, Bots, Zone und Rückkehr zur Lindenau-Insel');
 } finally { Math.random = random; }

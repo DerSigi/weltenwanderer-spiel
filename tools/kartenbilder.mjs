@@ -12,6 +12,10 @@ const BLICK = {
   delta: '0,130,0,-0.2,30',
   stadt: '0,640,0,-0.08,55',
   viertel: '0,62,0,-0.12,12',
+  weisseshaus: '-6,-46,3.5,0.05,6',
+  bank: '12,56,0.2,0.08,7',
+  alcatraz: '24,50,0.55,-0.06,12',
+  louvre: '-14,24,-0.5,-0.02,8.5',
 };
 const wahl = process.argv.slice(2), [W, H] = [960, 420];
 fs.mkdirSync(ZIEL, { recursive: true });

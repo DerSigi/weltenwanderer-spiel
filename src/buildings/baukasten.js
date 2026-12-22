@@ -40,6 +40,12 @@ const STOFFE = {
   kalk: { surf: 'putz', kachel: 0.5, staerke: 0.5, farbe: 0.45, roughness: 0.9, wetter: 'beton' }, fliese: { surf: 'beton', kachel: 0.7, staerke: 0.3, farbe: 0.5, roughness: 0.5, wetter: 'stoff' },
   lack: { surf: 'metall', kachel: 1.2, staerke: 0.3, farbe: 0.35, roughness: 0.42, metalness: 0.25, spiegel: true, wetter: 'stoff' }, stahl: { surf: 'metall', kachel: 1.6, staerke: 0.4, roughness: 0.55, metalness: 0.55, kanten: 0.25, wetter: 'rost' },
   glatt: { surf: 'polymer', kachel: 1.6, staerke: 0.4, roughness: 0.8, wetter: 'stoff' },
+  // Gepflegte Bauten nach echten Orten (src/buildings/orte/): saubere Wände, Marmor, Quader, Parkett, Gold, Leuchten
+  wandrein: { surf: 'putz', kachel: 0.6, staerke: 0.25, farbe: 0.2, roughness: 0.86, wetter: 'sauber' }, marmor: { surf: 'beton', kachel: 0.5, staerke: 0.06, farbe: 0.15, roughness: 0.3, spiegel: true, wetter: 'marmor' },
+  quader: { surf: 'beton', kachel: 0.6, staerke: 0.45, farbe: 0.4, roughness: 0.9, wetter: 'quader' }, parkett: { surf: 'holz', kachel: [3.2, 0.9], staerke: 0.25, farbe: 0.7, roughness: 0.42, spiegel: true, wetter: 'parkett' },
+  moebel: { surf: 'holz', kachel: [1.6, 0.6], staerke: 0.35, farbe: 0.8, roughness: 0.5, wetter: 'sauber' }, gold: { surf: 'metall', kachel: 1.5, staerke: 0.15, farbe: 0.3, roughness: 0.3, metalness: 0.9, wetter: 'sauber' },
+  tuch: { surf: 'stoff', kachel: 2.6, staerke: 0.6, farbe: 0.7, roughness: 0.96, wetter: 'sauber' }, blank: { surf: 'metall', kachel: 1.4, staerke: 0.2, farbe: 0.3, roughness: 0.36, metalness: 0.75, wetter: 'sauber' },
+  leuchte: { surf: false, roughness: 0.6, emissive: 0xffdfae, emissiveIntensity: 1.5 }, hecke: { surf: 'gras', kachel: 1.1, staerke: 1.6, roughness: 0.96, wetter: 'sauber' },
 };
 const _farben = new Map(), RUND = /^(Cylinder|Cone|Lathe|Sphere|Torus)/;
 // Faserrichtung und Abmessungen eines Bauteils aus seinen (schon gedrehten) Eckpunkten
@@ -59,20 +65,20 @@ export function sammler(ctx) {
   let s = (saat * 7919 + 17) % 2147483647; const z = () => (s = (s * 48271) % 2147483647) / 2147483647; for (let i = 0; i < 4; i++) z();
   const e = new THREE.Euler(), q = new THREE.Quaternion(), v = new THREE.Vector3(), g1 = new THREE.Vector3(), m = new THREE.Matrix4();
   const S = {
-    z, tausch: new Map(), innen: null, licht: false, mauer: true, // licht: Räume mit Deckenlampen (Stadt), sonst dunkel; mauer: hohe Steinflächen zeigen Mauerwerk mit Fugen
+    z, tausch: new Map(), innen: null, drin: false, licht: false, mauer: true, // licht: Räume mit Deckenlampen (Stadt; 'gleich' = ohne Sprung je 3,4-m-Etage), sonst dunkel; innen darf auch fn(x, y, z) sein; drin: Teile gelten unabhängig von ihrer Lage als Innenraum; ruhig: kein Farbunterschied je Bauteil; mauer: hohe Steinflächen zeigen Mauerwerk mit Fugen
     get modus() { return modus; },
     /** Führt fn aus; alle Teile darin bekommen den Modus. Auch der Server läuft durch 'optik': Zufall und feste Requisiten (S.fest) müssen dort gleich sein. */
     als(neu, fn) { const alt = modus; modus = alt === 'nur' ? alt : neu; fn(); modus = alt; },
     /** Unsichtbarer Kollisionsquader für Requisiten, gilt auch innerhalb von 'optik'. Zählt nicht zur Gebäudegröße (Kistenplätze). surf = Einschlagsgeräusch/-staub. */
     fest(surf, w, h, d, [x, y, zz], ry = 0) { const geo = new THREE.BoxGeometry(w, h, d); geo.rotateY(ry); geo.translate(x, y + h / 2, zz); teile.push([0x808080, geo, 'fest|' + surf]); },
     /** Fertig gedrehtes Teil ablegen (Box-/Zylindergeometrien nicht vorher in „nonIndexed“ umwandeln, sonst fehlt die Faserrichtung). */
-    add(farbe, geo, mod = modus) { if (mod === 'optik' && nurKollision) return; teile.push([farbe, geo, mod]); },
+    add(farbe, geo, mod = modus) { if (mod === 'optik' && nurKollision) return; teile.push([farbe, geo, mod, S.drin]); },
     /** Teil mit Lage und Drehung ablegen (YXZ). */
     setz(farbe, geo, p, r = [0, 0, 0], k = [1, 1, 1]) { if (modus === 'optik' && nurKollision) return; geo.applyMatrix4(m.compose(v.set(...p), q.setFromEuler(e.set(r[0], r[1], r[2], 'YXZ')), g1.set(...k))); S.add(farbe, geo); },
     fertig(gruppe) {
       const eimer = new Map(), I = S.innen;
       const in_ = (k, n) => { if (!eimer.has(k)) eimer.set(k, { art: k.split('|')[0], mod: k.split('|')[1] || '', l: [], n: 0 }); const E = eimer.get(k); E.n += n; return E.l; };
-      for (const [farbe, geo, mod] of teile) {
+      for (const [farbe, geo, mod, immer] of teile) {
         const f0 = S.tausch.get(farbe) ?? farbe, art = mod === 'nur' || nurKollision ? 'kollision' : ART.get(f0) || 'glatt', g = geo.index ? geo.toNonIndexed() : geo, P0 = g.attributes.position.array, c0 = P0.length / 3;
         if (mod.startsWith('fest')) { in_('kollision|' + mod.slice(5), c0).push([P0]); continue; }
         if (art === 'kollision') { in_(art, c0).push([P0]); continue; }
@@ -90,11 +96,11 @@ export function sammler(ctx) {
             let ax = F[0], ay = F[1], az = F[2], w; if (Math.abs(ay) > 0.6) w = Math.atan2(nx, nz); else { const h = Math.hypot(ax, az) || 1; w = Math.atan2(ny, (nx * az - nz * ax) / h); }
             u0 += w * Math.abs(nx * (P0[i] - mx) + ny * (P0[i + 1] - my) + nz * (P0[i + 2] - mz)) - (tx * mx + ty * my + tz * mz);
           }
-          let drin = !!I; if (I) for (let k = i; k < i + 9; k += 3) drin &&= Math.abs(P0[k]) < I[0] && Math.abs(P0[k + 2]) < I[1] && P0[k + 1] > I[2] - 0.05 && P0[k + 1] < I[3];
+          let drin = !!I; if (immer) drin = true; else if (typeof I === 'function') { for (let k = i; k < i + 9 && drin; k += 3) drin = I(P0[k], P0[k + 1], P0[k + 2]); } else if (I) for (let k = i; k < i + 9; k += 3) drin &&= Math.abs(P0[k]) < I[0] && Math.abs(P0[k + 2]) < I[1] && P0[k + 1] > I[2] - 0.05 && P0[k + 1] < I[3];
           for (let k = 0; k < 3; k++) {
             const j = i / 3 + k, x = P0[i + k * 3], y = P0[i + k * 3 + 1], w = P0[i + k * 3 + 2];
             if (hirn) { uv[j * 2] = tx * (x - mx) + ty * (y - my) + tz * (w - mz); uv[j * 2 + 1] = fx * (x - mx) + fy * (y - my) + fz * (w - mz); } else { uv[j * 2] = tx * x + ty * y + tz * w + u0; uv[j * 2 + 1] = fx * x + fy * y + fz * w + o2; }
-            zus[j * 4] = drin ? S.licht ? 204 : 255 : 0; zus[j * 4 + 1] = zf * 255; zus[j * 4 + 2] = faser && L.breit || mauer && Math.abs(ny) < 0.5 ? 255 : 0; zus[j * 4 + 3] = hirn ? 255 : 0;
+            zus[j * 4] = drin ? S.licht === 'gleich' ? 194 : S.licht ? 204 : 255 : 0; zus[j * 4 + 1] = zf * 255; zus[j * 4 + 2] = faser && L.breit || mauer && Math.abs(ny) < 0.5 ? 255 : 0; zus[j * 4 + 3] = hirn ? 255 : 0;
           }
           if (unten && ny < -0.3) unten.push(i);
         }
@@ -112,7 +118,7 @@ export function sammler(ctx) {
         if (art === 'kollision') { const k = mesh(geo, ctx.toon(0x808080, { surf: false })); k.visible = false; k.userData.kollision = true; if (mod) { k.userData.oberflaeche = mod; geo.boundingBox = new THREE.Box3(); geo.computeBoundingBox = () => {}; } gruppe.add(k); continue; }
         const nor = new Int8Array(n * 4), col = new Uint8Array(n * 4), zus = new Uint8Array(n * 4), uv = new Int16Array(n * 2); o = 0;
         for (const [p, N0, u, zu, f, zf] of l) {
-          const c0 = p.length / 3, ton = 0.9 + 0.2 * zf; if (!_farben.has(f)) _farben.set(f, natuerlich(f)); const F = _farben.get(f), r = Math.min(255, F.r * ton * 255), g = Math.min(255, F.g * ton * 255), b = Math.min(255, F.b * ton * 255);
+          const c0 = p.length / 3, ton = S.ruhig ? 1 : 0.9 + 0.2 * zf; if (!_farben.has(f)) _farben.set(f, natuerlich(f)); const F = _farben.get(f), r = Math.min(255, F.r * ton * 255), g = Math.min(255, F.g * ton * 255), b = Math.min(255, F.b * ton * 255);
           for (let i = 0; i < u.length; i++) uv[o * 2 + i] = Math.max(-32767, Math.min(32767, Math.round(u[i] * 1000))); zus.set(zu, o * 4); // Millimeter
           for (let i = 0; i < c0; i++) { const a = (o + i) * 4; for (let k = 0; k < 3; k++) nor[a + k] = Math.round(N0[i * 3 + k] * 127); col[a] = r; col[a + 1] = g; col[a + 2] = b; col[a + 3] = 255; }
           o += c0;

@@ -25,6 +25,7 @@ export class Instanzen {
   typ(id) {
     let t = this.typen.get(id); if (t) return t;
     let k = kolCache.get(id);
+    if (!k && !this.bauer[id]) throw new Error("Unbekanntes Kürzel im Stadtplan: " + id);
     if (!k) { const g = this.bauer[id]({ ...this.ctxFor(7), nurKollision: true }); k = { kol: kollision(g), daten: g.userData }; kolCache.set(id, k); }
     t = { id, ...k, liste: [], stufen: [] }; this.typen.set(id, t); return t;
   }
