@@ -1,5 +1,5 @@
 // Fortschritt des Spielers: Spielzeit, Runden, Eliminierungen, Siege, Erfahrung (EP) und Stufe.
-// Dazu der Shop: 1 Sieg = 1 Siegpunkt, Käufe stehen im Profil, der Punktestand wird daraus gerechnet.
+// Dazu der Shop: 1 Sieg = 1 Siegpunkt, weitere bringen die täglichen Aufgaben (net/aufgaben.js), Käufe stehen im Profil, der Punktestand wird daraus gerechnet.
 // Gespeichert je Benutzername (localStorage 'ww-profil:<name>' mit Stand, Auswahl und Käufen). In einer LAN-/Tailscale-Runde
 // speichert zusätzlich der Host das Profil, wenn man mit einem Konto angemeldet ist (konto.js); beim Beitritt kommt es mit 'welcome' zurück.
 import { KATEGORIEN } from './kosmetik.js';
@@ -7,11 +7,12 @@ import { profilKey, cleanProfil, mergeProfil } from '../net/profile.js';
 import { KISTEN, kisteById, inhalt, ziehe } from './kisten.js';
 import { gesperrt, kontoName } from './konto.js';
 import { leereStat, zaehle, zaehlePartner } from '../net/statistik.js';
+import { leererStand, punkteAus, tagesWechsel, aufgabenFuer, melde } from '../net/aufgaben.js';
 
 // EP pro Ereignis
 export const EP = { minute: 10, match: 100, kill: 50, zombie: 10, sieg: 250 };
 
-const leer = () => ({ sekunden: 0, matches: 0, kills: 0, siege: 0, ep: 0, stat: leereStat() });
+const leer = () => ({ sekunden: 0, matches: 0, kills: 0, siege: 0, ep: 0, stat: leereStat(), auf: leererStand() });
 const ls = { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
 // Der Stand eines Kontos bleibt zu, solange es nicht angemeldet ist (man spielt dann als namenloser Gast)
 const lsKey = (name) => 'ww-profil:' + (gesperrt(name) ? '' : profilKey(name) || '');
@@ -19,6 +20,8 @@ let data = leer(), wahl = { skin: null, gleiter: null, pose: null, messer: null,
 const listeners = new Set();
 /** fn(profil) wird nach jeder Änderung aufgerufen (main.js schickt das Profil dann an den Host). */
 export const onChange = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
+let spaeter = 0;
+const sichern = () => { clearTimeout(spaeter); spaeter = 0; save(); };
 const save = () => { ls.set(aktiv, JSON.stringify(profil())); for (const fn of listeners) fn(profil()); };
 /** Aktuelles Profil im Format von profile.js */
 export const profil = () => ({ d: { ...data }, skin: wahl.skin, glider: wahl.gleiter, siegpose: wahl.pose, messer: wahl.messer, kauf: [...kauf], ts: wahl.ts });
@@ -26,6 +29,7 @@ export const profil = () => ({ d: { ...data }, skin: wahl.skin, glider: wahl.gle
 /** Profil zum Benutzernamen laden (beim Tippen des Namens und beim Beitritt). Alter Stand ohne Namen wird einmalig übernommen. */
 export function setName(name) {
   const k = lsKey(name); if (k === aktiv) return false;
+  if (spaeter) sichern();
   aktiv = k; let p = null;
   try { p = JSON.parse(ls.get(k) || 'null'); } catch (e) {}
   if (!p && !ls.get('ww-profil-migriert')) { // Stand von vor den Profilen (ein Profil pro Browser) dem ersten Namen geben
@@ -67,7 +71,7 @@ const preisVon = (kat, id) => KATEGORIEN[kat]?.unlocks[id]?.preis || 0;
 /** Was ein Eintrag aus kauf gekostet hat: 'skin:x' den Preis der Ware, 'skin:x@star' den der Kiste. */
 const kosten = (k) => { const [ware, kiste] = k.split('@'); return kiste ? kisteById(kiste)?.preis || 0 : preisVon(...ware.split(':')); };
 /** Siegpunkte, die noch auszugeben sind. Auf zwei Geräten getrennt Gekauftes kann mehr kosten als verdient, dann bleibt es bei 0. */
-export const punkte = () => Math.max(0, data.siege - kauf.reduce((s, k) => s + kosten(k), 0));
+export const punkte = () => Math.max(0, data.siege + punkteAus(data.auf) - kauf.reduce((s, k) => s + kosten(k), 0));
 export const gekauft = (kat, id) => { const k = kat + ':' + id; return kauf.some(x => x === k || x.startsWith(k + '@')); };
 /** Im Shop kaufen. true, wenn es geklappt hat. */
 export function kaufen(kat, id) {
@@ -137,3 +141,16 @@ export const addTod = (art) => { zaehle(data.stat, art, { t: 1 }); save(); };
 /** Mitten in eine laufende Runde eingestiegen: zählt als Runde der Spielart, EP gibt es dafür wie bisher keine. */
 export const addSpaet = (art) => { zaehle(data.stat, art, { n: 1 }); save(); };
 export const addPartner = (namen, sieg) => { if (namen.length) { zaehlePartner(data.stat, namen, sieg); save(); } };
+
+// ---------- Tägliche Aufgaben ----------
+/** Die drei Aufgaben von heute mit Stand: [{ id, text, ziel, stand, fertig, punkte, stufe, wo?, teiler? }] */
+export function aufgaben() {
+  data.auf = tagesWechsel(data.auf);
+  return aufgabenFuer(data.auf.t).map(a => { const [stand, p] = data.auf.a[a.id] || [0, 0]; return { ...a, stand, fertig: p > 0 }; });
+}
+/** Ereignis aus einer Runde melden: { was: 'kill', w, kopf, hinten, weit, runde } | { was: 'schaden' | 'zeit', n } | { was: 'kiste' | 'sieg' }. → gerade geschaffte Aufgaben */
+export function aufgabe(e) {
+  data.auf = tagesWechsel(data.auf); const { geaendert, fertig } = melde(data.auf, e);
+  if (fertig.length) sichern(); else if (geaendert && !spaeter) spaeter = setTimeout(sichern, 1500); // Schaden kommt bei Dauerfeuer oft, gespeichert wird gebündelt
+  return fertig;
+}
