@@ -21,6 +21,7 @@ import { kisteById, chancen } from '../game/kisten.js';
 import { createSpinner } from './kisten.js';
 import { RARITIES } from '../game/weapons.js';
 import * as F from '../game/fortschritt.js';
+import { aufgabenListe, offeneAufgaben } from './aufgaben.js';
 import { kontoName } from '../game/konto.js';
 import { createBuehne } from './buehne.js';
 import { klappe, klappKopf } from './freunde.js';
@@ -314,7 +315,7 @@ export function createLobby({ onLook, onEmote, poseOf, sound = null, renderer = 
     const shop = imShop(), liste = regal(), sel = gewaehlt(), punkte = F.punkte();
     for (const b of intro.querySelectorAll('[data-kat]')) b.setAttribute('aria-selected', b.dataset.kat === (lobby.kiste ? 'kiste' : lobby.kat));
     $('lbSpindCount').innerHTML = shop ? `<b>${esc(F.punkteText(punkte))}</b>` : `${liste.filter(x => x.u.frei).length} von ${liste.length} freigeschaltet`;
-    $('lbShopInfo').hidden = !shop; $('lbShopInfo').textContent = 'Jeder Sieg bringt einen Siegpunkt, in jeder Spielart.' + (kontoName() ? '' : ' Ohne Konto bleiben Käufe nur auf diesem Gerät.');
+    $('lbShopInfo').hidden = !shop; $('lbShopInfo').textContent = 'Jeder Sieg bringt einen Siegpunkt, in jeder Spielart. Mehr gibt es für die täglichen Aufgaben im Reiter „Fortschritt“.' + (kontoName() ? '' : ' Ohne Konto bleiben Käufe nur auf diesem Gerät.');
     if (lobby.kiste) { hudKisten(); return; }
     $('lbSkins').innerHTML = liste.map(({ s, u }) => {
       const r = RARITIES[s.rarity], an = getragen(lobby.kat) === s.id;
@@ -380,10 +381,11 @@ export function createLobby({ onLook, onEmote, poseOf, sound = null, renderer = 
     sicher = null; if (F.kaufen(lobby.kat, id)) { rebuild(); hudPunkte(); } hudSpind();
   }
   $('lbEquip').addEventListener('click', () => { if (lobby.kiste) { lobby.preview = lobby.emoteId = null; rebuild(); spinner.start(F.kistenInhalt(lobby.kiste).alle, kisteById(lobby.kiste)); return; } const id = gewaehlt(); if (!id) return; const u = F.unlockInfo(id, F.stats(), lobby.kat); if (u.preis && !u.frei) kaufe(id); else equip(id); });
-  function hudPunkte() { $('lbShopTab').textContent = F.punkte() || ''; }
+  function hudPunkte() { $('lbShopTab').textContent = F.punkte() || ''; $('lbAufTab').textContent = offeneAufgaben(); }
 
   // ---------- Fortschritt ----------
   function hudFortschritt() {
+    $('lbAufgaben').innerHTML = aufgabenListe();
     const st = F.stats(), h = Math.floor(st.minuten / 60), m = st.minuten % 60;
     const kacheln = [['Stufe', st.level], ['Spielzeit', h ? `${h}:${String(m).padStart(2, '0')} h` : `${m} min`], ['Runden', st.matches], ['Eliminierungen', st.kills], ['Siege', st.siege], ['Siegpunkte', F.punkte()], ['EP gesamt', st.ep.toLocaleString('de-DE')]];
     const naechste = Object.entries(KATEGORIEN).flatMap(([k, kat]) => kat.liste.map(s => ({ s, k, u: F.unlockInfo(s.id, st, k) })))

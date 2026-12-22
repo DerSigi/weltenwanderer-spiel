@@ -23,6 +23,7 @@ import { createLobby } from './ui/lobby.js';
 import { createFreunde, helloZusatz, eingeladen } from './ui/freunde.js';
 import { KATEGORIEN, EMOTES, gleiterById, emoteById } from './game/kosmetik.js';
 import * as Fortschritt from './game/fortschritt.js';
+import { aufgabenListe, aufgabeGeschafft } from './ui/aufgaben.js';
 import { buildAirship, buildGlider } from './vehicles/airship.js';
 import { zeigeGleiter } from './vehicles/schirm.js';
 import * as C from './items/containers.js';
@@ -449,7 +450,8 @@ const myOpens = new Set(); // eigene Truhen (Ton spielt schon beim Öffnen)
 function setOpened(cid) {
   const c = containers.find(c => c.cid === cid); if (!c || c.opened) return;
   c.opened = true; c.openT = 0;
-  if (!myOpens.delete(cid) && game.phase !== 'lobby') sound.open(new THREE.Vector3(c.x, c.y + 0.5, c.z), 'kiste' + cid);
+  const selbst = myOpens.delete(cid); if (selbst) aufgabe({ was: 'kiste' });
+  if (!selbst && game.phase !== 'lobby') sound.open(new THREE.Vector3(c.x, c.y + 0.5, c.z), 'kiste' + cid);
 }
 
 // ---------- Bodenbeute ----------
@@ -794,6 +796,7 @@ function fire() {
 function onHitRemote(r, dmg, head, w = currentWeapon()?.w) {
   damageNumber(r.cur.clone().setY(r.cur.y + 2), dmg, head);
   if (r.dummy) { r.leben.treffer(); r.hp -= dmg; if (r.hp <= 0 && r.alive) { r.killerPos = me.pos.clone(); r.alive = false; addKill(me.name, 'Übungspuppe', w); setTimeout(() => { r.hp = 100; r.alive = true; }, 8000); } return; }
+  if (!r.down) r.meinTreffer = { w, kopf: head, weit: me.pos.distanceTo(r.cur) }; // für die täglichen Aufgaben: wie die Eliminierung zustande kam
   net.send({ t: 'hit', target: r.id, dmg, head, w });
 }
 
@@ -1100,7 +1103,7 @@ function verarbeiten(m) {
           else if (!m.bl) { const t = { von: m.o ? tmpV.fromArray(m.o) : remotes.get(m.by)?.cur, id: m.o ? null : m.by || null, leben: hp0 - m.hp, schild: sh0 - (me.shield || 0), bruch: !!m.br }; treffer.treffer(t); schadenklang.treffer(t); }
         }
       }
-      else { const r = remotes.get(m.id); if (r) { r.hp = m.hp; if (m.sh != null) r.shield = m.sh; if (m.dmg > 0 && !m.heal && !m.bl) r.leben.treffer(); } if (m.br && m.by === me.id) toast('Gegnerschild gebrochen', '#69deff'); }
+      else { const r = remotes.get(m.id); if (r) { r.hp = m.hp; if (m.sh != null) r.shield = m.sh; if (m.dmg > 0 && !m.heal && !m.bl) r.leben.treffer(); } if (m.br && m.by === me.id) toast('Gegnerschild gebrochen', '#69deff'); if (m.by === me.id && m.dmg > 0 && !m.heal && !m.bl) aufgabe({ was: 'schaden', n: m.dmg }); }
       if (m.by && m.dmg > 0 && m.by !== me.id && !m.bl) {
         const tgt = m.id === me.id ? me.pos : remotes.get(m.id)?.cur, src = m.by === me.id ? me.pos : remotes.get(m.by)?.cur;
         if (tgt && m.id !== me.id && m.id !== me.zuschau) { const dir = src ? tgt.clone().sub(src).setY(0).normalize() : null; blood.spray(tgt.clone().setY(tgt.y + (m.head ? 1.65 : 1.2)), dir, m.head ? 18 : 10, 0.9); }
@@ -1122,7 +1125,7 @@ function verarbeiten(m) {
       if (m.victim === me.id && m.wieder) modus.wieder = m.wieder;
       if (m.victim === me.id && me.inMatch) Fortschritt.addTod(game.spielart);
       if (m.victim === me.id) die(m.zone ? 'dem Giftgas' : k ? k.name : 'jemand', m.w, m.place, kp, m.bleed);
-      else { if (m.killer === me.id && me.inMatch) fortschritt(Fortschritt.addKill(game.spielart, me.kills, !!v && !v.bot)); const r = remotes.get(m.victim); if (r) { r.killerPos = kp; r.bleedOut = m.bleed; r.alive = false; r.bleed = null; r.down = null; } if (me.helping && me.helping.id === m.victim) me.helping = null; if (m.killer === me.id) toast(`Du hast ${v ? v.name : 'jemanden'} eliminiert`, '#f5a623'); }
+      else { if (m.killer === me.id && me.inMatch) { fortschritt(Fortschritt.addKill(game.spielart, me.kills, !!v && !v.bot)); aufgabeKill(v, m.w); } const r = remotes.get(m.victim); if (r) { r.meinTreffer = null; r.killerPos = kp; r.bleedOut = m.bleed; r.alive = false; r.bleed = null; r.down = null; } if (me.helping && me.helping.id === m.victim) me.helping = null; if (m.killer === me.id) toast(`Du hast ${v ? v.name : 'jemanden'} eliminiert`, '#f5a623'); }
       break;
     }
     case 'phase': {
@@ -1165,7 +1168,7 @@ function verarbeiten(m) {
     case 'highlight': menue.close('aktion'); chat.schliessen(); wiederholung.start(m.h); break;
     case 'end': {
       game.phase = 'end'; game.endInfo = m; const won = m.team != null && m.team === me.team && me.inMatch;
-      if (won) { sound.win(); fortschritt(Fortschritt.addSieg(game.spielart)); toast(`+1 Siegpunkt, du hast jetzt ${Fortschritt.punkte()} für den Shop`, '#f5a623'); }
+      if (won) { sound.win(); fortschritt(Fortschritt.addSieg(game.spielart)); aufgabe({ was: 'sieg' }); toast(`+1 Siegpunkt, du hast jetzt ${Fortschritt.punkte()} für den Shop`, '#f5a623'); }
       if (me.inMatch) { partnerMerken(); partnerBuchen(won); }
       menue.close('aktion'); chat.schliessen(); rundenEnde(won, m);
       // Team-Modi: erst das Siegerteam mit seinen Posen, dann die Tabelle
@@ -1866,6 +1869,7 @@ const menue = createMenue({
   };
   menue.bereich({ id: 'runde', name: 'Runde', el, nur: () => started && !lobby.visible, auf() { fill(); clearInterval(uhr); uhr = setInterval(fill, 1000); }, zu() { clearInterval(uhr); } });
 }
+{ const el = document.createElement('section'); menue.bereich({ id: 'aufgaben', name: 'Aufgaben', el, nur: () => started && !lobby.visible, auf() { el.innerHTML = aufgabenListe(); } }); }
 createBotsMenue({ menue, game, me, remotes, send: m => net.send(m), aktiv: () => modus.aktiv, imSpiel: () => started && !lobby.visible, maxBots, warnung: n => vieleBots(n, true) });
 // Leise Klicks in allen Menüs
 {
@@ -1971,7 +1975,10 @@ function fortschritt(r) {
   for (const s of r.neu) toast(`Freigeschaltet: ${s.name}`, "#9dff7a");
 }
 // Spielzeit zählt, solange eine Runde oder der Übungsplatz läuft und das Fenster sichtbar ist
-setInterval(() => { if (started && !document.hidden) fortschritt(Fortschritt.addZeit(15)); }, 15000);
+setInterval(() => { if (started && !document.hidden) { fortschritt(Fortschritt.addZeit(15)); if (game.phase === 'match' && !lobby.visible) aufgabe({ was: 'zeit', n: 15 }); } }, 15000);
+/** Tägliche Aufgaben zählen nur in einer Runde, an der man teilnimmt. */
+function aufgabe(e) { if (!me.inMatch) return; const fertig = Fortschritt.aufgabe(e); if (fertig.length) { aufgabeGeschafft(fertig); sound.melodie([659, 880], 120, 0.16); } }
+function aufgabeKill(v, w) { const t = v?.meinTreffer, passt = t && t.w === w; aufgabe({ was: 'kill', w, runde: me.kills, weit: passt ? t.weit : 0, kopf: passt && w !== 'messer' && t.kopf, hinten: passt && w === 'messer' && t.kopf }); } // beim Messer heißt „kopf“: von hinten
 const onServer = !hasStarter && location.protocol.startsWith('http') && params.get('solo') == null && (location.port !== '' || /^(\d+\.){3}\d+$/.test(location.hostname) || location.hostname === 'localhost' || location.hostname.endsWith('.local'));
 $('mode').value=onServer?'2':'1';
 $('mpinfo').textContent = onServer ? 'Spiel im WLAN. Du bekommst eine eigene Lobby und leitest sie. Freunde lädst du danach ein.' : '';
