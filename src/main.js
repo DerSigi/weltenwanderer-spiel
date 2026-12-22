@@ -28,6 +28,7 @@ import { createEffekte } from './game/effekte.js';
 import { egoKoerper, jackenFarbe } from './characters/skins/apply.js';
 import { createGrafikSettings } from './ui/grafikSettings.js';
 import { Sound } from './game/sound.js';
+import { KLAENGE } from './game/klangDateien.js';
 import { reloadDuration } from './game/reloadAnim.js';
 import { createCompass } from './game/compass.js';
 import { createSoundViz } from './game/soundViz.js';
@@ -597,7 +598,7 @@ function einschlag(h) {
 }
 
 // ---------- Schießen ----------
-const sound = new Sound(); sound.unlock(); // Ton beim ersten Klick bzw. Tastendruck freischalten
+const sound = new Sound(KLAENGE); sound.unlock(); // Ton beim ersten Klick bzw. Tastendruck freischalten
 const egoWaffe = createEgoWaffe({ camera, scene, sound });
 const tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3(), rayDir = new THREE.Vector3();
 const mP = new THREE.Vector3(), mR = new THREE.Vector3(); // Mündung/Auswurf und Richtung
