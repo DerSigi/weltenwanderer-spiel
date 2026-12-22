@@ -83,8 +83,8 @@ body.lobby-offen #intro:not([data-tab=spielen]){background:linear-gradient(270de
 /* Freunde (Tailscale) und Emote-Knopf rechts unten */
 .lb-rechts{position:absolute;z-index:3;right:var(--rand);bottom:2.4em;width:min(22em,40vw);display:flex;flex-direction:column;align-items:flex-end;gap:1em;pointer-events:none}.lb-rechts>*{pointer-events:auto}
 #intro:not([data-tab=spielen]) .lb-rechts{display:none}
-#intro .lb-emotebtn,#intro #lbFriendsBtn{display:flex;align-items:baseline;gap:.5em;font-size:1.17em;font-weight:600;text-shadow:0 0 .6em #000}#intro .lb-emotebtn:hover,#intro #lbFriendsBtn:hover{color:var(--bern)}.lb-emotebtn.dancing{color:var(--bern)}
-.lb-knoepfe{display:flex;gap:1.4em}#lbFriendsBtn b{color:var(--leise)}#lbFriendsBtn.on b{color:var(--gruen)}
+#intro .lb-emotebtn,#intro :is(#lbFriendsBtn,#lbHausBtn){display:flex;align-items:baseline;gap:.5em;font-size:1.17em;font-weight:600;text-shadow:0 0 .6em #000}#intro .lb-emotebtn:hover,#intro :is(#lbFriendsBtn,#lbHausBtn):hover{color:var(--bern)}.lb-emotebtn.dancing{color:var(--bern)}
+.lb-knoepfe{display:flex;gap:1.4em}:is(#lbFriendsBtn,#lbHausBtn) b{color:var(--leise)}:is(#lbFriendsBtn,#lbHausBtn).on b{color:var(--gruen)}
 .lb-friends{box-sizing:border-box;width:100%;max-height:min(26em,58vh);overflow:auto;background:#070a0ce6;padding:1em 1.1em .9em;animation:hineinR .28s ease-out;scrollbar-width:thin;scrollbar-color:#ece7db40 #0000}
 .lb-friends header{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:.55em}.lb-friends h3{margin:0;font-size:1.55em;line-height:1;font-weight:700}.lb-friends header small{color:var(--leise)}
 .lb-friends ul{list-style:none;margin:0 0 .7em;padding:0}.lb-friends li{display:flex;align-items:center;gap:.7em;padding:.55em 0;border-top:1px solid var(--linie)}.lb-friends li.off{opacity:.5}
@@ -242,3 +242,11 @@ body.ehrung-an #endscreen{background:linear-gradient(90deg,#050709f2 0,#050709d9
 #updatehinweis span{font-weight:500;opacity:.85}
 #updatehinweis[data-st=wartet]{left:auto;right:2%;top:38%;transform:none;padding:.4em .8em;font-size:clamp(14px,1.8vmin,22px);text-align:right;background:#070a0cb0}
 #updatehinweis[data-st=wartet] b{font-size:1em}
+/* Freunde und Lobbys auf einem Server (ui/freunde.js) */
+.lb-friends h4{margin:.9em 0 .35em;font-size:1.05em;font-weight:600;color:var(--bern)}.lb-friends .code{float:right;color:var(--weiss);font-variant-numeric:tabular-nums}
+.lb-friends .foot{display:flex;flex-wrap:wrap;gap:.4em}#intro #lbHaus .foot button{font-size:.9em;padding:.4em .75em}
+.lb-friends form{display:flex;gap:.4em;margin:.5em 0 .2em}.lb-friends form input{flex:1;min-width:0;font:500 1em var(--tech);color:var(--weiss);background:var(--flaeche2);border:0;border-bottom:1px solid var(--bern);border-radius:0;padding:.35em .6em;user-select:text}.lb-friends form input:focus{outline:0;background:#ece7db26}#intro #lbHaus form button{font-size:.9em;padding:.4em .75em}
+#lbHaus input[name=code]{text-transform:uppercase}#lbHaus input::placeholder{text-transform:none;color:var(--leise)}
+#lbHaus .acts{flex-wrap:wrap;justify-content:flex-end;max-width:62%}
+#einladung{position:fixed;left:50%;top:5.5em;transform:translateX(-50%);z-index:96;padding:.9em 1.4em 1em;background:#070a0cf5;border-bottom:3px solid var(--bern);color:var(--weiss);font:500 clamp(15px,2vmin,26px) var(--tech);text-align:center;pointer-events:auto}#einladung[hidden]{display:none}
+#einladung b{display:block;font-size:1.3em;font-weight:600}#einladung span{color:var(--leise)}#einladung div{display:flex;gap:.6em;justify-content:center;margin-top:.7em}#einladung button{font:600 1.05em var(--tech);padding:.4em 1.1em;border:0;cursor:pointer;background:var(--weiss);color:var(--tinte)}#einladung button+button{background:var(--flaeche2);color:var(--weiss)}#einladung button:hover{background:var(--bern);color:var(--tinte)}

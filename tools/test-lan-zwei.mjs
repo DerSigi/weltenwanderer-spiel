@@ -57,7 +57,8 @@ const A = new Client('Anna'), B = new Client('Ben');
 await Promise.all([A.open, B.open]);
 A.send({ t: 'hello', name: 'Anna' });
 const wa = await A.wait(m => m.t === 'welcome');
-B.send({ t: 'hello', name: 'Ben' });
+const code = (await A.wait(m => m.t === 'haus'))?.lobby.code; // Ben kommt mit dem Lobbycode, sonst bekäme er eine eigene Lobby
+B.send({ t: 'hello', name: 'Ben', lobby: code });
 const wb = await B.wait(m => m.t === 'welcome');
 check('1 Beitritt', 'beide erhalten welcome, A ist Host', `A=${wa?.id} B=${wb?.id} Host=${wb?.host}`, wa && wb && wb.host === wa.id && wa.id !== wb.id);
 const joinSeen = await A.wait(m => m.t === 'join' && m.id === wb.id);
