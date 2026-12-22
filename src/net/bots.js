@@ -46,10 +46,12 @@ function truhenplatz(game,x,z,weit,typ,ziele) {
     if (w>bw) { bw=w; best=k; } }
   return landing(best.x,best.z,game.collision);
 }
+/** Bots füllen freie Plätze im Team eines Menschen auf. false = Bots bilden nur eigene Teams. */
+const MITSPIELER=true;
 export function spawnBots(game,colors) {
   const menschen=[...game.players.values()].filter(p=>!p.bot), maxTeam=Math.max(...menschen.map(p=>p.team));
   // Die Teams der Menschen zuerst auffüllen (die letzten Bots der Liste), der Rest bildet eigene Teams
-  const plaetze=[]; if (game.teamSize>1) for (const t of new Set(menschen.map(p=>p.team))) for (let n=menschen.filter(p=>p.team===t).length;n<game.teamSize;n++) plaetze.push(t);
+  const plaetze=[]; if (MITSPIELER && game.teamSize>1) for (const t of new Set(menschen.map(p=>p.team))) for (let n=menschen.filter(p=>p.team===t).length;n<game.teamSize;n++) plaetze.push(t);
   const eigene=game.botCount-Math.min(plaetze.length,game.botCount), ziele=[];
   let treff=null; const belegt=new Set();
   // Ab 100 Bots landen sie weiter gestreut, sonst stehen alle in einem Streifen unter der Flugroute und sind nach einer Minute aufgerieben
