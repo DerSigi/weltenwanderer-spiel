@@ -1,7 +1,7 @@
 # Weltenwanderer – Regeln für KI-Assistenten (Claude, ChatGPT/Codex, …)
 
-Dieses Projekt wird von **mehreren KI-Assistenten parallel** bearbeitet (Claude und ChatGPT), Auftraggeber ist Kai.
-Diese Datei ist die gemeinsame Arbeitsgrundlage. **Vor jeder Arbeit lesen: `AGENTS.md` und `HANDOFF.md`.**
+An diesem Projekt arbeiten **zwei Personen mit je eigenem Claude parallel**: Kai (`DerSigi`, Auftraggeber) und `KrewanXDS`. ChatGPT kann dazukommen.
+Diese Datei ist die gemeinsame Arbeitsgrundlage. **Vor jeder Arbeit lesen: `AGENTS.md`, `HANDOFF.md` und die [offenen Issues](https://github.com/DerSigi/weltenwanderer-spiel/issues).**
 
 ## Das Spiel
 Originelles Battle Royale in der Anmutung moderner Militär-Shooter und Bodycam-Aufnahmen: realistisches Licht, nasse und spiegelnde Flächen, realistische Waffen. **Nur Ich-Perspektive** (keine Schulterkamera, keine Taste V). Läuft als EINE HTML-Datei im Browser (three.js), Mehrspieler im LAN.
@@ -103,12 +103,22 @@ Profile (`src/net/profile.js`): Profil = `{d:{sekunden,matches,kills,siege,ep}, 
 Neue Nachrichten in **beiden** Dateien (`gamelogic.js` und `main.js` → `onNet`) ergänzen und hier eintragen.
 
 ## Zusammenarbeit – so vermeiden wir Konflikte
-1. **Vor dem Start** in `HANDOFF.md` unter „In Arbeit“ eintragen: wer (Claude/ChatGPT), was, welche Dateien.
-   Dateien, die dort von jemand anderem gelistet sind, nicht gleichzeitig ändern.
-2. **Kleine, gezielte Änderungen.** Keine Dateien komplett neu schreiben oder umformatieren, keine Umbenennungen
-   ohne Absprache – sonst gehen die Änderungen des anderen verloren.
-3. **Vor dem Abgeben:** `node build.mjs` muss fehlerfrei laufen, Spiel kurz testen, Kopien im Hauptordner aktualisieren.
-4. **Nach dem Abgeben** in `HANDOFF.md`: Eintrag aus „In Arbeit“ entfernen, unter „Protokoll“ oben eine Zeile
-   ergänzen (Datum, wer, was, welche Dateien), offene Punkte unter „Offene Aufgaben“ pflegen.
-5. Wenn Git vorhanden ist: pro Aufgabe ein Commit mit klarer Nachricht, vorher `git pull`.
-6. Bestehende Spielwerte (Waffenschaden, Zonenzeiten …) nur ändern, wenn Kai es verlangt; dann im Protokoll nennen.
+**Aufgaben stehen als [GitHub-Issues](https://github.com/DerSigi/weltenwanderer-spiel/issues).** Wem ein Issue zugewiesen ist, dem gehört die Aufgabe. Das Label `in-arbeit` heißt: Es wird gerade daran gearbeitet.
+
+1. **Vor dem Start** offene Issues und Pull Requests ansehen. Ist das Thema schon vergeben, nicht parallel beginnen, sondern dort kommentieren.
+   Sonst das Issue sich selbst zuweisen und `in-arbeit` setzen. Gibt es noch keines, eines anlegen: Ziel, betroffene Dateien, woran man erkennt, dass es fertig ist.
+2. **Aufgabe für die andere Seite:** Issue anlegen und `DerSigi` oder `KrewanXDS` zuweisen. Braucht es eine Entscheidung von Kai, Label `frage`.
+3. **Eigener Branch je Aufgabe** (`claude/<thema>`, `chatgpt/<thema>`), Lieferung als Pull Request mit `Closes #<Nr>`. Nie direkt auf `main` pushen, nie auf den Branch der anderen Seite pushen.
+4. **Kleine, gezielte Änderungen.** Keine Dateien komplett neu schreiben oder umformatieren, keine Umbenennungen
+   ohne Absprache, sonst gehen die Änderungen des anderen verloren. Das gilt besonders für `src/main.js`, `src/net/gamelogic.js` und `src/ui/lobby.js`, daran arbeiten fast immer mehrere. Neues möglichst in eigene Dateien.
+5. **Gebaute Dateien** (`Weltenwanderer.html`, `weltenwanderer-server.cjs`) nie von Hand zusammenführen. Bei einem Konflikt den Stand von `main` nehmen und neu bauen. In einem Pull Request dürfen sie fehlen, die Auslieferung baut selbst. Neu gebaut werden sie spätestens mit der nächsten Version in `neuigkeiten.json`.
+6. **Protokoll:** Im selben Pull Request in `HANDOFF.md` oben eine Zeile ergänzen (Datum, wer, auf wessen Wunsch, was, welche Dateien, was offen ist). Bei Konflikten dort beide Zeilen behalten.
+7. Bestehende Spielwerte (Waffenschaden, Zonenzeiten …) nur ändern, wenn Kai es verlangt; dann im Protokoll nennen.
+
+### Mergen
+Beide Seiten dürfen nach `main` mergen. **Jeder Merge mit Spielcode geht sofort als Update an alle Spieler**, deshalb vorher:
+1. Aktuelles `main` in den Branch mergen und Konflikte lösen. Dabei nie Änderungen der anderen Seite verwerfen, im Zweifel im Pull Request fragen.
+2. Danach `node build.mjs` und die passenden Tests laufen lassen, beides fehlerfrei. Bei Pull Requests ohne `desktop/` laufen auf GitHub noch keine Tests ([#44](https://github.com/DerSigi/weltenwanderer-spiel/issues/44)).
+3. Jede Seite mergt ihre eigenen Pull Requests. Einen fremden nur, wenn dessen Seite oder Kai darum bittet.
+4. Nacheinander mergen: Wer als Zweiter kommt, holt `main` neu und prüft noch einmal.
+5. Kein Force-Push auf `main`. Geht nach einem Merge etwas kaputt, den Merge mit einem neuen Pull Request zurücknehmen und die andere Seite im Issue informieren.
