@@ -477,5 +477,5 @@ export function createWsConnection(url, onMessage, onClose) {
   ws.onclose = () => onClose && onClose();
   ws.onopen = () => { queue.forEach(m => ws.send(m)); queue.length = 0; };
   const send = (msg) => { const s = JSON.stringify(msg); ws.readyState === 1 ? ws.send(s) : queue.push(s); };
-  return { local: false, hello(name, skin, glider, profil, konto) { send({ t: 'hello', name, skin, glider, profil, konto }); }, send };
+  return { local: false, hello(name, skin, glider, profil, konto, zusatz) { send({ t: 'hello', name, skin, glider, profil, konto, ...zusatz }); }, send }; // zusatz: Lobbycode und Sitz (ui/freunde.js)
 }
