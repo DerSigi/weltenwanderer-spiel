@@ -7,14 +7,14 @@ export const COS = [1, 0, -1, 0], SIN = [0, 1, 0, -1]; // rot 0–3 = Drehung um
 /** Punkt eines Modells in Weltkoordinaten. */
 export const inWelt = (o, x, y, z) => [o.x + x * COS[o.rot] + z * SIN[o.rot], o.y + y, o.z - x * SIN[o.rot] + z * COS[o.rot]];
 
-/** Kollisionsdreiecke eines Modells zusammenfassen; teile = Oberfläche je Dreiecksbereich (für Einschläge). */
+/** Kollisionsdreiecke eines Modells zusammenfassen; teile = Oberfläche je Dreiecksbereich (für Einschläge), glas = hält nur Spieler auf, keine Strahlen (userData.durchschuss). */
 function kollision(gruppe) {
-  const l = [], teile = []; let n = 0; gruppe.updateMatrixWorld(true);
-  gruppe.traverse(o => { if (!o.isMesh || o.userData.optik) return; const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(o.matrixWorld), a = g.attributes.position; l.push(a.array); n += a.count; teile.push(n, o.material?.userData?.surf || null); });
+  const l = [], glas = [], teile = []; let n = 0; gruppe.updateMatrixWorld(true);
+  gruppe.traverse(o => { if (!o.isMesh || o.userData.optik && !o.userData.durchschuss) return; const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(o.matrixWorld), a = g.attributes.position; if (o.userData.durchschuss) { glas.push(a.array); return; } l.push(a.array); n += a.count; teile.push(n, o.material?.userData?.surf || null); });
   if (!n) return null;
-  const p = new Float32Array(n * 3); let o = 0; for (const a of l) { p.set(a, o); o += a.length; }
-  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(p, 3)); geo.computeBoundingBox();
-  return { geo, bvh: new MeshBVH(geo, { maxLeafSize: 8 }), box: geo.boundingBox.clone(), teile };
+  const netz = (l) => { const p = new Float32Array(l.reduce((s, a) => s + a.length, 0)); let o = 0; for (const a of l) { p.set(a, o); o += a.length; }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(p, 3)); geo.computeBoundingBox(); return { geo, bvh: new MeshBVH(geo, { maxLeafSize: 8 }) }; };
+  const k = { ...netz(l), teile, glas: glas.length ? netz(glas) : null }; k.box = k.geo.boundingBox.clone(); if (k.glas) k.box.union(k.glas.geo.boundingBox); return k;
 }
 
 const kolCache = new Map(); // Typ → fertige Kollision und Daten: beim nächsten Kartenwechsel sofort da
@@ -80,7 +80,7 @@ export class InstanzKollision {
       if (e.lauf === lauf || !e.box.intersectsBox(B)) continue; e.lauf = lauf;
       const L = this.seg, { o, c, s } = e, rein = (v, w) => { const x = w.x - o.x, z = w.z - o.z; v.set(x * c - z * s, w.y - o.y, x * s + z * c); }; rein(L.start, seg.start); rein(L.end, seg.end);
       const lb = LB.makeEmpty().expandByPoint(L.start).expandByPoint(L.end).expandByScalar(r); let hier = false;
-      e.k.bvh.shapecast({ intersectsBounds: b => b.intersectsBox(lb), intersectsTriangle: tri => {
+      for (const { bvh } of e.k.glas ? [e.k, e.k.glas] : [e.k]) bvh.shapecast({ intersectsBounds: b => b.intersectsBox(lb), intersectsTriangle: tri => {
         const d = tri.closestPointToSegment(L, this.a, this.b); if (d >= r) return; const dir = this.b.sub(this.a).normalize(); if (!isFinite(dir.x)) return;
         L.start.addScaledVector(dir, r - d); L.end.addScaledVector(dir, r - d); hier = true; } });
       if (hier) { bewegt = true; for (const [w, v] of [[seg.start, L.start], [seg.end, L.end]]) w.set(o.x + v.x * c + v.z * s, o.y + v.y, o.z - v.x * s + v.z * c); }

@@ -1,20 +1,19 @@
-# Übergabe zwischen Claude und ChatGPT
+# Übergabe zwischen Kais Claude, KrewanXDS' Claude und ChatGPT
 
-## In Arbeit
-_(Hier eintragen, bevor du anfängst: `- [Wer] Aufgabe – Dateien`. Danach wieder entfernen.)_
+## In Arbeit und offene Aufgaben
+Stehen seit dem 22.12.2026 als [GitHub-Issues](https://github.com/DerSigi/weltenwanderer-spiel/issues), nicht mehr hier. So sieht jeder sofort, was vergeben ist, auch vor dem Merge. Ablauf: `AGENTS.md`, Abschnitt „Zusammenarbeit“.
+- [Gerade in Arbeit](https://github.com/DerSigi/weltenwanderer-spiel/issues?q=is%3Aopen+label%3Ain-arbeit)
+- [Aufgaben für KrewanXDS](https://github.com/DerSigi/weltenwanderer-spiel/issues?q=is%3Aopen+assignee%3AKrewanXDS) · [Aufgaben für DerSigi](https://github.com/DerSigi/weltenwanderer-spiel/issues?q=is%3Aopen+assignee%3ADerSigi)
 
-## Offene Aufgaben
-- Synergien: Bots nutzen keine Gadgets und damit keine Synergien; Balance im echten Match prüfen
-- Rüstung/Westen und Helme (Tarkov-artig), Trefferzonen pro Körperteil
-- Fahrzeuge: auf echten Geräten fahren (Lenkgefühl, Lautstärke), Bots im eigenen Team gibt es noch nicht
-- Neue Grafik auf echten Geräten prüfen: Bildrate je Stufe (F4), Schattenflimmern, Übergänge der Fernstufen
-- Echtes Mehrspieler-Match testen (bisher nur automatische Tests)
+Noch ohne Issue, erst nach Absprache mit Kai:
 - Desktop-App: Mac-Signatur (Apple-Entwicklerkonto nötig)
-- Lobby/Skins: weitere Skins (neue Datei in `src/characters/skins/`, in `index.js` mit Freischaltbedingung eintragen und ID in `src/net/skinIds.js` ergänzen), weitere Gleiter/Emotes (Freischaltung in `src/game/kosmetik.js`, Gleiter-ID auch in `skinIds.js`)
-- Fähigkeits-Synergien (eigener Claude-Thread)
+- Bots als Mitspieler im eigenen Team
 
 ## Protokoll (neueste oben)
 - 2026-12-22 · Claude · **Eisenhafen neu eingerichtet** (auf Torbens Wunsch): richtige Grundrisse (Treppenhaus, Flur, Wohnungen mit Diele, Küche und Bad, Läden mit Lager, Büros, Hotel, Lagerhallen), rund 60 neue Möbel, eigene Wände und Böden je Raumart, Haustüren mit Vordach und Lampe, Fallrohre, Klimageräte. **Kisten** von rund 6.900 auf rund 15.400, auf jeder Etage mindestens eine Truhe. Maße der Häuser und Bot-Code unverändert. Zeichenlast gleich geblieben (Türblätter zusammen höchstens 600, Kisten in Häusern ab 32 m und ohne Schatten). Gilt auch für die Häuser im Speicherviertel. **Neu:** `src/buildings/stadtraeume.js`; geändert `src/buildings/{stadt,baukasten}.js`, `orte/dinge.js`, `src/world/{stadt,instanzen,detail}.js`, `src/game/interaktivClient.js`, `src/main.js` (Sichtweite der Kisten), `tools/test-stadt.mjs`. **Offen:** Bildrate auf echten Geräten, Beutemenge im echten Match.
+- 2026-12-22 · Claude · **Kollision auf den kleinen Karten** (auf Torbens Wunsch): Glaspyramide am Louvre hält Spieler auf (Eingänge im Norden und Süden offen, Schüsse gehen durch), Mansarddächer, Giebel von Weißem Haus und Notenbank, Oberlichter, Triumphbogen, Pritschen in Alcatraz, Markisen und Kranzgesimse der Stadthäuser sind fest (gilt auch in Eisenhafen). Dateien: `src/buildings/orte/{louvre,bank,weisseshaus,alcatraz,freiraum}.js`, `src/buildings/stadt.js`, `src/world/instanzen.js` (`durchschuss`). Neu: `tools/test-daecher.mjs`, läuft in der Action mit.
+- 2026-12-22 · Claude · **Freunde und eigene Lobbys** (auf Kais Wunsch, #42): Jeder bekommt auf dem Server eine eigene Lobby und leitet sie, mehrere Runden laufen gleichzeitig auf verschiedenen Karten. Freunde per Kontoname, Einladung mit einem Klick, Einladungslink, offene oder geschlossene Lobby, Anführer weitergeben, Spieler entfernen. **Neu:** `src/net/{start,lobbys,raum,freunde}.js`, `src/ui/freunde.js`, `tools/test-lobbys.mjs`, `test-lobbys-browser.mjs`; geändert `server.js`, `update.js`, `main.js` (welcome, `lobbyRaeumen`), `build.mjs`. **Offen:** jede Lobby braucht rund 450 MB, Test mit echten Spielern.
+- 2026-12-22 · Claude · **Zusammenarbeit mit KrewanXDS** (auf Kais Wunsch): Aufgaben und laufende Arbeiten stehen jetzt als Issues (#37 bis #44, #46 bis #49), Regeln für Zuweisung und Mergen in `AGENTS.md`. Nur Doku, kein Spielcode.
 - 2026-12-22 · Claude · **Version 2.2** (auf Kais Wunsch): PR 30 (Sprengsatz), 31 (Bot-Zahl) und 32 (Karten nach echten Orten) zusammengeführt. Dazu **Update-Warnung für den Dauerserver**: Updates kommen zwischen den Runden, mit 60 s Countdown, Startsperre und automatischem Neuladen (`src/net/update.js`, `src/ui/updateHinweis.js`, Ablauf in AGENTS.md). Neu: `tools/test-update.mjs`, `test-update-browser.mjs`, `test-viele-bots-orte.mjs`.
 - 2026-12-22 · Claude · **Vier Karten nach echten Orten** (auf Kais Wunsch): Weißes Haus (43 Räume), Notenbank an der Wall Street (38), Alcatraz (23) und Louvre (31), jeweils mehrere Etagen, viele Eingänge, für alle sieben Runden-Modi und den Sprengsatz. Freie Nachbauten aus Code, keine fremden Bilder. **Kartenwahl** jetzt auch für die Runden-Modi (Pfeile, K, getrennt gemerkt). Speicherviertel hat Bombenplätze. **Neu:** `src/buildings/orte/`, `src/world/extra-maps/{weisseshaus,bank,alcatraz,louvre,ortsplan}.mjs`, `tools/test-orte.mjs`, `test-lobby-karten.mjs`, `ansichten.mjs`; geändert `terrain.js` (`kartenFuer`), `gamelogic.js`, `main.js`, `detail.js`, `beweglich.js`, `test-modi`, `test-treppen`, `test-karten`. Bots gewinnen den Sprengsatz als Angreifer in etwa 55 bis 65 % der Runden. **Offen:** Bildrate und Balance mit echten Spielern.
 - 2026-12-22 · Claude · **Bombenmodus „Sprengsatz“** (auf Kais Wunsch): 5 gegen 5, ein Leben je Runde, Sprengsatz an A oder B legen und entschärfen, vor jeder Runde einkaufen (Taste B), Seitenwechsel nach 6 Runden, 7 Siege gewinnen. Bots füllen auf, legen, entschärfen, kaufen ein und erobern Plätze zurück. **Server** `src/net/bombe.js`, `botsBombe.js`, `shop.js`; **Client** `src/game/bombeClient.js`, `src/ui/shop.js`; Kartenfeld `arena.bombe` und Nachrichten in AGENTS.md. Bisherige Spielarten und Battle Royale unverändert. Tests: `tools/test-bombe.mjs` (auch in CI), `tools/test-bombe-browser.mjs`. **Offen:** Speicherviertel hat noch kein eigenes Feld `arena.bombe` (Ersatzorte, Angreifer im Vorteil), Balance mit echten Spielern.

@@ -7,5 +7,5 @@ const schrift = [500, 600, 700].map(w => `@font-face{font-family:"Barlow Condens
 const css = schrift + (await esbuild.transform(fs.readFileSync('src/ui/menue.css', 'utf8'), { loader: 'css', minify: true })).code;
 fs.mkdirSync('dist', { recursive: true });
 fs.writeFileSync('dist/index.html', fs.readFileSync('index.template.html', 'utf8').replace('/*STIL*/', () => css).replace('/*BUNDLE*/', () => js));
-await esbuild.build({ entryPoints: ['src/net/server.js'], bundle: true, platform: 'node', format: 'cjs', outfile: 'dist/weltenwanderer-server.cjs', minify: true, logLevel: 'warning' });
+await esbuild.build({ entryPoints: ['src/net/start.js'], bundle: true, platform: 'node', format: 'cjs', outfile: 'dist/weltenwanderer-server.cjs', minify: true, logLevel: 'warning' });
 console.log('dist/index.html', (fs.statSync('dist/index.html').size / 1024).toFixed(0), 'KB · dist/weltenwanderer-server.cjs', (fs.statSync('dist/weltenwanderer-server.cjs').size / 1024).toFixed(0), 'KB');
