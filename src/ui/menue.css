@@ -58,7 +58,7 @@ body.lobby-offen #intro:not([data-tab=spielen]){background:linear-gradient(270de
 #intro .arten button{justify-self:start;font-size:1.17em;font-weight:600;line-height:1.2;color:var(--leise);padding:.16em 0;border-bottom:2px solid #0000;transition:color .12s}
 #intro .arten button:hover{color:var(--weiss)}#intro .arten [aria-checked=true]{color:var(--weiss);border-color:var(--bern)}.lb-wahl .sub{color:var(--leise)}
 .lb-wahl .schritt label{color:var(--leise);margin-right:.35em}
-#intro .lb-wahl input{width:2.1em;text-align:center;font-size:1.17em;font-weight:600;background:none;border:0;padding:0;-moz-appearance:textfield;color-scheme:dark;user-select:text}#intro input::-webkit-inner-spin-button{-webkit-appearance:none}
+#intro .lb-wahl input{width:2.5em;text-align:center;font-size:1.17em;font-weight:600;background:none;border:0;border-bottom:1px solid var(--linie);border-radius:0;padding:0;-moz-appearance:textfield;color-scheme:dark;user-select:text}#intro input::-webkit-inner-spin-button{-webkit-appearance:none}#intro .lb-wahl input:focus{outline:0;border-color:var(--bern)}.botwarnung{margin:-.2em 0 .7em;text-align:right;color:var(--bern)}.botwarnung:empty{display:none}
 .lb-wahl .schritt>b{min-width:1.8em;text-align:center;font-size:1.17em;font-weight:600}.lb-wahl select{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 #join,.lb-pane form{margin:0}
 #intro #vpnButton{display:flex;align-items:baseline;gap:.8em;width:100%;margin-top:1em;padding:.25em 0;transition:transform .15s,color .15s}

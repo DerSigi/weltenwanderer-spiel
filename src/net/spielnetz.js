@@ -1,4 +1,4 @@
-import { GameServer, createWsConnection } from './gamelogic.js';
+import { GameServer, createWsConnection, taktgeber } from './gamelogic.js';
 import { browserProfilStore } from './profile.js';
 
 // Die Spielleitung bleibt im Browser des Hosts. Die Verbindungsnummer
@@ -40,7 +40,7 @@ export function hostConnection(socket, onMessage, onClose, collision) {
   return {
     local:false,
     hello(name, skin, glider, profil, konto) { // nach abgelehnter Anmeldung ein zweites Mal
-      const los = () => { server.hello(host, { name, skin, glider, profil, konto }).then(p => p && hostDa()); timer ??= setInterval(() => server.tick(), 100); };
+      const los = () => { server.hello(host, { name, skin, glider, profil, konto }).then(p => p && hostDa()); timer ??= taktgeber(server); };
       if (socket.readyState === 1) los(); else socket.onopen = los;
     },
     send(msg) { server.handle(host, msg); },

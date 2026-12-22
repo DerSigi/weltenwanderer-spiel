@@ -1,7 +1,7 @@
 import { SKIN_IDS, GLIDER_IDS } from './skinIds.js';
 // Gegner werden genau einmal auf dem Server simuliert, auch im lokalen Spiel.
 import { Vector3 } from 'three';
-import { heightAt, LOBBY } from '../world/terrain.js';
+import { heightAt, LOBBY, WORLD_SIZE } from '../world/terrain.js';
 import { WEAPONS, fullReloadTime } from '../game/weapons.js';
 import { startRevive, stopHelping, REVIVE_RANGE } from './revive.js';
 import { botTuer } from './interaktiv.js';
@@ -40,10 +40,12 @@ function wagenBei(game,x,z,belegt) {
 export function spawnBots(game,colors) {
   const maxTeam=Math.max(...Array.from(game.players.values(),p=>p.team));
   let treff=null; const belegt=new Set();
+  // Ab 100 Bots landen sie weiter gestreut, sonst stehen alle in einem Streifen unter der Flugroute und sind nach einer Minute aufgerieben
+  const weite=Math.max(1,Math.min(WORLD_SIZE/420,Math.sqrt(game.botCount/99)*1.4-.4));
   for (let i=0;i<game.botCount;i++) {
     const id=game.nextId++;
     const k=.23+.54*(i+.5)/game.botCount, [x,z]=at(game.bus,k);
-    const a=i*2.4, radius=65+Math.random()*115;
+    const a=i*2.4, radius=65+Math.random()*115*weite;
     let dest=landing(x+radius*Math.cos(a),z+radius*Math.sin(a),game.collision);
     // Ein Teil der Teams landet bei einem freien Fahrzeug, damit gefahren und geflogen wird (nicht in der Stadt: dort gehen Bots zu Fuß).
     const gruppe=Math.floor(i/game.teamSize);
@@ -134,7 +136,7 @@ function folge(game,bot,ziel,now,dt,N,tempo=4.5) {
 function vorhaben(game,bot,now,N) {
   const {ai,state:s}=bot, Z=game.zone, r=Math.max(20,Math.min(Z.nr*.75,130)); let x=s.p[0], z=s.p[2];
   if (ai.auftrag) { x=ai.auftrag.x; z=ai.auftrag.z; } else if (Math.random()<.45) { // Unruhe in der Nachbarschaft: dorthin, wo der nächste Gegner ist
-    let bd=220; for (const o of game.players.values()) { if (!o.alive || !o.inMatch || o.team===bot.team || !o.state?.p || airborne.has(o.state.po)) continue; const d=Math.hypot(o.state.p[0]-s.p[0],o.state.p[2]-s.p[2]); if (d<bd) { bd=d; x=o.state.p[0]; z=o.state.p[2]; } }
+    let bd=220; for (const o of kaempfer(game)) { if (o.team===bot.team || !steht(o)) continue; const d=Math.hypot(o.state.p[0]-s.p[0],o.state.p[2]-s.p[2]); if (d<bd) { bd=d; x=o.state.p[0]; z=o.state.p[2]; } }
   }
   if (Math.hypot(x-Z.ncx,z-Z.ncz)>Z.nr*.85) { const a=Math.random()*6.283, q=Math.sqrt(Math.random())*Z.nr*.7; x=Z.ncx+q*Math.cos(a); z=Z.ncz+q*Math.sin(a); }
   const art=Math.random(); const hier=N.haus[N.naechster(...s.p,{weit:1})]; let k=hier && art<.4 && !ai.auftrag?N.imHaus(hier):N.zufall(x,z,ai.auftrag?.r||Math.min(r,60),art<.7?'fenster':art<.9?'haus':'frei'); if (k<0) k=N.zufall(x,z,r,'frei');
@@ -173,22 +175,38 @@ function haeuserkampf(game,bot,now,dt,zone,target,distance,flee,mate,N) {
   if (ai.plan?.k>=0 && folge(game,bot,ai.plan.k,now,dt,N)) { const b=N.fenster.get(ai.plan.k); ai.spur=null; ai.blick=b??s.y; ai.wache=now+(b!=null?4000+Math.random()*7000:700); }
 }
 
+/** Wer gerade am Boden mitspielt. Während updateBots einmal je Takt gesammelt, damit nicht jeder Bot alle Spieler durchgeht. */
+const steht=o=>o.alive && o.inMatch && o.state?.p && !airborne.has(o.state.po);
+const kaempfer=game=>game.kaempfer||[...game.players.values()].filter(steht);
+const zielpunkt=o=>{ const [x,y,z]=o.state.p, po=String(o.state.po); return new Vector3(x,y+(po==='sitz' ? .5 : po==='prone' || po.startsWith('down') ? .35 : po.startsWith('crouch') ? .9 : 1.2),z); };
+const SICHT=125, PRUEFEN=10; // Meter; höchstens so viele Sichtstrahlen je Bot und Blick
+const kandidaten=[];
 /** Nächster sichtbarer Gegner: { other, aim, real } oder null. hoch = Augenhöhe über dem Standpunkt (im Fahrzeug über dem Sitz). */
 export function sicht(game,bot,hoch=1.48) {
   const {ai}=bot, [x,y,z]=bot.state.p, now=game.now();
   const eye=new Vector3(x,y+hoch,z);
-  let target=null, distance=Infinity;
-  const N=game.collision.navi, sehen=!N || now>=(ai.sehAb||0); if (sehen) ai.sehAb=now+200+Math.random()*120; // in der Stadt stehen viele im Umkreis hinter Wänden: seltener suchen
-  if (!sehen && ai.ziel && ai.ziel.alive && ai.ziel.inMatch && ai.ziel.state?.p) { const o=ai.ziel,[ox,oy,oz]=o.state.p, aim=new Vector3(ox,oy+(o.state.po==='sitz' ? .5 : o.state.po==='prone' || String(o.state.po).startsWith('down') ? .35 : String(o.state.po).startsWith('crouch') ? .9 : 1.2),oz); target={other:o,aim,real:aim.distanceTo(eye)}; }
-  if (sehen) for(const other of game.players.values()) {
-    if (!other.alive || !other.inMatch || other.team===bot.team || !other.state?.p || airborne.has(other.state.po)) continue;
-    const [ox,oy,oz]=other.state.p;
-    const aim=new Vector3(ox,oy+(other.state.po==='sitz' ? .5 : other.state.po==='prone' || String(other.state.po).startsWith('down') ? .35 : String(other.state.po).startsWith('crouch') ? .9 : 1.2),oz);
-    const dir=aim.clone().sub(eye), real=dir.length(), d=real+(other.down?30:0); // Stehende Gegner zuerst
-    if (d>=distance || real>125 || real<.01 || game.collision.raycast(eye,dir.normalize(),real)) continue;
-    distance=d; target={other,aim,real};
+  const N=game.collision.navi, liste=kaempfer(game), selten=N || liste.length>120; // in der Stadt und im Gedränge stehen viele im Umkreis: seltener suchen
+  if (selten && now<(ai.sehAb||0)) {
+    const o=ai.ziel; if (!o || !steht(o)) return null;
+    const aim=zielpunkt(o); return {other:o,aim,real:aim.distanceTo(eye)};
   }
-  return target;
+  ai.sehAb=now+200+Math.random()*120;
+  // Erst alle in Reichweite nach Abstand ordnen, dann der Reihe nach die Sicht prüfen: der erste freie Strahl ist das Ziel
+  const l=kandidaten; l.length=0;
+  for(const other of liste) {
+    if (other.team===bot.team || !steht(other)) continue;
+    const p=other.state.p, dx=p[0]-x, dz=p[2]-z; if (dx*dx+dz*dz>SICHT*SICHT) continue;
+    const real=Math.hypot(dx,p[1]-y,dz); if (real<SICHT) l.push({other,d:real+(other.down?30:0)}); // Stehende Gegner zuerst
+  }
+  l.sort((a,b)=>a.d-b.d);
+  for (let i=0;i<l.length && i<PRUEFEN;i++) {
+    // Die letzten Prüfungen gehen reihum an die Entfernteren, damit in einer Menge hinter Wänden keiner dauerhaft übersehen wird
+    const k=i<PRUEFEN-3 || l.length<=PRUEFEN ? i : PRUEFEN-3+Math.floor(Math.random()*(l.length-PRUEFEN+3));
+    const other=l[k].other, aim=zielpunkt(other), dir=aim.clone().sub(eye), real=dir.length();
+    if (real<.01 || real>SICHT || game.collision.raycast(eye,dir.divideScalar(real),real)) continue;
+    return {other,aim,real};
+  }
+  return null;
 }
 
 function hunt(game,bot,now,dt,zone) {
@@ -253,7 +271,7 @@ export function schiesse(game,bot,target,now,genau=1,side=1) {
 
 function downedMate(game,bot) {
   let best=null, bd=80;
-  for (const o of game.players.values()) {
+  for (const o of game.amBoden||game.players.values()) {
     if (o===bot || !o.down || !o.alive || o.team!==bot.team || !o.state?.p) continue;
     if (o.down.helper && o.down.helper!==bot.id) continue;
     const d=Math.hypot(o.state.p[0]-bot.state.p[0],o.state.p[2]-bot.state.p[2]);
@@ -262,19 +280,31 @@ function downedMate(game,bot) {
   return best;
 }
 
-export function updateBots(game,now) {
-  const dt=Math.min(.18,Math.max(0,(now-game.lastBotTick)/1000));
-  game.lastBotTick=now;
+// Nur was der Client zeichnet, und nur, wenn sich etwas geändert hat. Ausrüstung (inv, am) bleibt auf dem Server.
+const rund=(v,k)=>Math.round(v*k)/k;
+export function melde(list,bot,s) {
+  const m={p:[rund(s.p[0],100),rund(s.p[1],100),rund(s.p[2],100)],y:rund(s.y,100),pi:rund(s.pi||0,100),po:s.po,w:s.w}; if (s.rl) m.rl=1;
+  const g=bot.ai.gemeldet;
+  if (g && g.p[0]===m.p[0] && g.p[1]===m.p[1] && g.p[2]===m.p[2] && g.y===m.y && g.pi===m.pi && g.po===m.po && g.w===m.w && g.rl===m.rl) return;
+  bot.ai.gemeldet=m; list.push([bot.id,m]);
+}
+
+/** teil/teile: nur jeder teile-te Bot ist dran (siehe taktgeber in gamelogic.js). Jeder Bot rechnet weiter zehnmal je Sekunde. */
+export function updateBots(game,now,teil=0,teile=1) {
+  const uhr=game.botTakt||=[], dt=Math.min(.18,Math.max(0,(now-(teile>1?uhr[teil]??game.lastBotTick:game.lastBotTick))/1000));
+  if (teile>1) uhr[teil]=now; else game.lastBotTick=now;
+  game.kaempfer=[...game.players.values()].filter(steht); game.amBoden=[...game.players.values()].filter(p=>p.down);
   const zone=game.zoneNow(now);
   // Alle Bot-Zustände eines Ticks gehen gebündelt in EINER Nachricht raus (viele Bots).
   const list=[];
   for(const bot of game.players.values()) {
-    if(!bot.bot || !bot.alive || game.phase!=='match') continue;
-    if(bot.down) { bot.state.po='down'; bot.state.w=null; if(now-(bot.ai.downSent||0)>1000) { bot.ai.downSent=now; list.push([bot.id,bot.state]); } continue; }
+    if(!bot.bot || !bot.alive || game.phase!=='match' || (teile>1 && bot.id%teile!==teil)) continue;
+    if(bot.down) { bot.state.po='down'; bot.state.w=null; melde(list,bot,bot.state); continue; }
     if(airborne.has(bot.state.po)) descend(game,bot,now,dt);
     else if(bot.sitz) fahrtBot(game,bot,now,dt,zone);
     else hunt(game,bot,now,dt,zone);
-    if(bot.state.po!=='bus') list.push([bot.id,bot.state]);
+    if(bot.state.po!=='bus') melde(list,bot,bot.state);
   }
+  game.kaempfer=game.amBoden=null;
   if(list.length) game.broadcast({t:'states',l:list});
 }

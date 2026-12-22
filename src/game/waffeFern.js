@@ -1,0 +1,35 @@
+// Vereinfachtes Waffenmodell für entfernte Spieler. Eine Waffe hat bis zu 35.000 Dreiecke in sechs Teilen, bei vielen Bots kostet das mehr
+// als alle Figuren zusammen. Ab einigen Metern reicht EIN Netz mit wenigen Tausend Dreiecken und Farbe je Eckpunkt.
+import * as THREE from 'three';
+
+const ZELLE = 0.022; // m, Rasterweite beim Zusammenlegen der Eckpunkte
+const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.35 }); material.name = 'waffeFern';
+const fertig = new Map();
+
+/** Eckpunkte derselben Rasterzelle und Farbe zusammenlegen, zusammengefallene und doppelte Dreiecke weglassen. */
+function vereinfache(modell) {
+  const pos = [], farbe = [], idx = [], punkte = new Map(), schon = new Set(), v = new THREE.Vector3(), lage = new THREE.Matrix4();
+  modell.updateMatrixWorld(true); const zurueck = modell.matrixWorld.clone().invert(); let teil = 0;
+  modell.traverse(o => {
+    if (!o.isMesh || !o.visible || o.material.transparent) return; teil++;
+    const P = o.geometry.attributes.position, ix = o.geometry.index?.array, n = ix ? ix.length : P.count, c = o.material.color, F = o.material.vertexColors && o.geometry.attributes.color, d = []; lage.multiplyMatrices(zurueck, o.matrixWorld);
+    for (let i = 0; i < n; i++) {
+      v.fromBufferAttribute(P, ix ? ix[i] : i).applyMatrix4(lage);
+      const k = `${teil}:${Math.round(v.x / ZELLE)}:${Math.round(v.y / ZELLE)}:${Math.round(v.z / ZELLE)}`; let q = punkte.get(k);
+      if (q === undefined) { punkte.set(k, q = pos.length / 3); pos.push(v.x, v.y, v.z); const e = ix ? ix[i] : i; farbe.push(c.r * (F ? F.getX(e) : 1), c.g * (F ? F.getY(e) : 1), c.b * (F ? F.getZ(e) : 1)); }
+      d[i % 3] = q; if (i % 3 < 2 || d[0] === d[1] || d[1] === d[2] || d[0] === d[2]) continue;
+      const s = d.slice().sort((a, b) => a - b).join(); if (!schon.has(s)) { schon.add(s); idx.push(d[0], d[1], d[2]); }
+    }
+  });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(farbe, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+
+/** Waffe eines Fernspielers umschalten: fern = einfaches Netz statt des vollen Modells. id = Waffe, waffe = Gruppe aus weaponModel(). */
+export function waffeStufe(waffe, id, fern) {
+  if (waffe.userData.fern === fern) return; let netz = waffe.userData.fernNetz;
+  if (fern && !netz) {
+    let g = fertig.get(id); if (!g) fertig.set(id, g = vereinfache(waffe));
+    netz = waffe.userData.fernNetz = new THREE.Mesh(g, material); netz.castShadow = !!waffe.children[0]?.castShadow; netz.receiveShadow = true; netz.raycast = () => {}; waffe.add(netz);
+  }
+  waffe.userData.fern = fern; for (const o of waffe.children) o.visible = o === netz ? fern : !fern;
+}

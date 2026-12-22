@@ -269,7 +269,7 @@ export class Bau {
     for (let i = 0; i < n; i++) { let r = 255; for (let j = 1; j < 4; j++) r -= sw[i * 4 + j] = Math.round(this.sw[i * 4 + j] * 255); sw[i * 4] = r; }
     const roh = { n, farben: this.farben, farbe: Uint8Array.from(this.farbe), hell: Float32Array.from(this.hell), ob: Uint8Array.from(this.ob), fest: this.fest,
       attr: { position: B(Float32Array, this.pos, 3), normal: B(Float32Array, this.nor, 3), skinIndex: B(Uint8Array, this.si, 4), skinWeight: new THREE.BufferAttribute(sw, 4, true) }, stufen: [] };
-    for (const z of [0, 0.023, 0.05]) {
+    for (const z of [0, 0.023, 0.05, 0.1]) {
       const l = GRUPPEN.map((n) => (z ? this.vergroebern(this.idx[n], n === 'rumpf' ? z : z * 0.8) : this.idx[n])), alle = l.flat();
       roh.stufen.push({ index: new THREE.BufferAttribute(n < 65536 ? Uint16Array.from(alle) : Uint32Array.from(alle), 1), rumpf: l[0].length, arme: l[0].length + l[1].length, alle: alle.length });
     }
@@ -279,7 +279,7 @@ export class Bau {
   vergroebern(ix, z) {
     const m = new Map(), P = this.pos, N = this.nor, v = (i) => {
       const ax = Math.abs(N[i * 3]), ay = Math.abs(N[i * 3 + 1]), az = Math.abs(N[i * 3 + 2]), k = ax > ay && ax > az ? 0 : ay > az ? 1 : 2, r = N[i * 3 + k] < 0 ? k + 3 : k;
-      const s = Math.round(P[i * 3] / z) + 128 + (Math.round(P[i * 3 + 1] / z) + 128) * 512 + (Math.round(P[i * 3 + 2] / z) + 128) * 262144 + (r + this.farbe[i] * 6) * 134217728; let q = m.get(s); if (q === undefined) m.set(s, q = i); return q; };
+      const s = Math.round(P[i * 3] / z) + 128 + (Math.round(P[i * 3 + 1] / z) + 128) * 512 + (Math.round(P[i * 3 + 2] / z) + 128) * 262144 + ((z < 0.1 ? r + this.farbe[i] * 6 : this.farbe[i])) * 134217728; let q = m.get(s); if (q === undefined) m.set(s, q = i); return q; };
     const o = [], schon = new Set(); for (let i = 0; i < ix.length; i += 3) { const a = v(ix[i]), b = v(ix[i + 1]), c = v(ix[i + 2]); if (a === b || b === c || a === c) continue; const k = Math.min(a, b, c) + ':' + (a + b + c) + ':' + Math.max(a, b, c); if (schon.has(k)) continue; schon.add(k); o.push(a, b, c); }
     return o;
   }
@@ -290,12 +290,12 @@ export function faerbe(roh, plaetze) {
   for (let i = 0; i < roh.n; i++) { const c = tab[roh.farbe[i]], h = roh.hell[i]; for (let k = 0; k < 3; k++) a[i * 4 + k] = klemm(c[k] * h) * 255; a[i * 4 + 3] = roh.ob[i]; }
   return new THREE.BufferAttribute(a, 4, true);
 }
-const _o = new THREE.Vector3(), FERN = [0, 16, 48];
+const _o = new THREE.Vector3(), FERN = [0, 16, 48, 95];
 /** Fernstufen richten sich nach der scheinbaren Größe (Zielfernrohr zählt mit). Kopf-Gelenk unsichtbar → Figur ohne Kopf. */
 class FigurStufen extends THREE.LOD {
   update(cam) {
     const d = _o.setFromMatrixPosition(this.matrixWorld).distanceTo(_p.setFromMatrixPosition(cam.matrixWorld)) * (cam.isPerspectiveCamera ? Math.tan(cam.fov * 0.00872665) / 0.7 : 1); let k = 0;
-    while (k < 2 && d >= FERN[k + 1]) k++;
+    while (k < 3 && d >= FERN[k + 1]) k++;
     if (this.k !== k) { this.k = k; this.levels.forEach((l, i) => { l.object.visible = i === k; }); }
     const s = this.roh.stufen[k]; this.levels[k].object.geometry.setDrawRange(0, this.kopf.visible ? s.alle : s.arme);
   }

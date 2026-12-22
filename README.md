@@ -12,7 +12,7 @@ Erster Start: Windows zeigt eventuell „Der Computer wurde durch Windows gesch�
 Ohne App geht es weiter wie bisher: `Weltenwanderer.html` doppelklicken (Solo) oder `Spielen.cmd` / `Spielen.command`.
 
 ## Ablauf einer Runde
-1. **Lobby betreten** und am Flugfeld mit `WASD` üben. Mit `L` bekommst du Übungsbeute. Der Host wählt mit `B` die Bot-Anzahl (0–99). Die Bots steigen beim Matchstart ins Luftschiff.
+1. **Lobby betreten** und am Flugfeld mit `WASD` üben. Mit `L` bekommst du Übungsbeute. Der Host tippt die Bot-Anzahl als Zahl ein (0–1000, in jeder Spielart) oder wählt sie mit `B` in Stufen. Ab etwa 300 Bots auf den großen Karten und 100 auf der kleinen kann es je nach Rechner ruckeln. Die Bots steigen beim Matchstart ins Luftschiff.
 2. Der Host drückt **Enter**: Alle steigen ins **Luftschiff**, das quer über die Insel fliegt.
 3. Drücke die **Leertaste** zum Abspringen. Im freien Fall lenkst du mit **WASD** und der Maus. Schau nach unten, um schneller zu fallen. Drücke die **Leertaste erneut**, um den Schirm zu öffnen. Bei 48 Metern über dem Boden öffnet er sich automatisch.
 4. **Truhen** (Waffe + passende Munition, oft Medizin) und **Munitionskisten** öffnen. Waffen liegen nicht mehr einfach herum.

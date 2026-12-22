@@ -20,8 +20,6 @@ export const MODI = [
   { id: 'marken', name: 'Marken sammeln', arena: true, teams: 2, ziel: 40, minuten: 10, kurz: 'Ein Abschuss zählt erst, wenn dein Team die Marke des Gegners aufhebt.' },
 ];
 export const modusById = (id) => MODI.find(m => m.id === id) || MODI[0];
-/** Höchstens so viele Bots auf der kleinen Karte. */
-export const MAX_ARENA_BOTS = 23;
 
 /** Ausrüstungen zur Wahl (Tasten 1–5 im Todesbildschirm, gilt ab dem nächsten Einstieg). */
 export const KLASSEN = [
@@ -200,7 +198,8 @@ export class Modus {
   }
 
   // ---------- Takt und Ende ----------
-  tick(now) {
+  tick(now, teil = 0, teile = 1) {
+    if (teil) { updateArenaBots(this.game, this, now, teil, teile); return; }
     const dt = Math.min(0.5, (now - (this.letzter || now)) / 1000); this.letzter = now;
     for (const p of this.spieler()) {
       if (!p.alive && !p.aus && now >= p.wieder) this.einsteigen(p);
@@ -209,7 +208,7 @@ export class Modus {
         this.game.broadcast({ t: 'hp', id: p.id, hp: p.hp, sh: p.shield, by: 0, dmg: 0, heal: true });
       }
     }
-    updateArenaBots(this.game, this, now);
+    updateArenaBots(this.game, this, now, teil, teile);
     if (this.game.phase !== 'match') return;
     if (now >= this.t0) {
       if (this.flaggen) this.tickFlaggen(now);
@@ -217,7 +216,8 @@ export class Modus {
       if (this.orte) this.tickOrte(now, dt);
       if (this.marken) this.tickMarken(now);
     }
-    if (this.neu) { this.neu = false; this.game.broadcast({ t: 'stand', ...this.stand() }); }
+    if (this.neu && now >= (this.standAb || 0)) { this.neu = false; this.standAb = now + (this.game.players.size > 40 ? 500 : 0); // große Runden: Tabelle höchstens zweimal je Sekunde
+      this.game.broadcast({ t: 'stand', ...this.stand() }); }
     this.pruefen(now);
   }
   pruefen(now = this.game.now()) {
