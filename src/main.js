@@ -21,6 +21,7 @@ import { buildSkinnedPlayer, skinById } from './characters/skins/index.js';
 import { createSiegerehrung } from './ui/siegerehrung.js';
 import { createLobby } from './ui/lobby.js';
 import { createFreunde, helloZusatz, eingeladen } from './ui/freunde.js';
+import { createOnline } from './ui/online.js';
 import { KATEGORIEN, EMOTES, gleiterById, emoteById } from './game/kosmetik.js';
 import * as Fortschritt from './game/fortschritt.js';
 import { aufgabenListe, aufgabeGeschafft } from './ui/aufgaben.js';
@@ -1033,7 +1034,7 @@ function lobbyRaeumen(m) {
 }
 function verarbeiten(m) {
   if (wiederholung.filtern(m)) return;
-  if (freunde.onNet(m)) { chat.neu(); return; } if (lobby.statistik?.onNet(m)) return;
+  online.onNet(m); if (freunde.onNet(m)) { chat.neu(); return; } if (lobby.statistik?.onNet(m)) return;
   if (modus.onNet(m) && m.t !== 'stufe') return;
   switch (m.t) {
     case 'anmeldung': abgelehnt = true; kontoUI.abgelehnt(m, helloName); break; // Host lehnt ab: neu anmelden, dann zweites hello
@@ -1980,6 +1981,7 @@ setInterval(() => { if (started && !document.hidden) { fortschritt(Fortschritt.a
 function aufgabe(e) { if (!me.inMatch) return; const fertig = Fortschritt.aufgabe(e); if (fertig.length) { aufgabeGeschafft(fertig); sound.melodie([659, 880], 120, 0.16); } }
 function aufgabeKill(v, w) { const t = v?.meinTreffer, passt = t && t.w === w; aufgabe({ was: 'kill', w, runde: me.kills, weit: passt ? t.weit : 0, kopf: passt && w !== 'messer' && t.kopf, hinten: passt && w === 'messer' && t.kopf }); } // beim Messer heißt „kopf“: von hinten
 const onServer = !hasStarter && location.protocol.startsWith('http') && params.get('solo') == null && (location.port !== '' || /^(\d+\.){3}\d+$/.test(location.hostname) || location.hostname === 'localhost' || location.hostname.endsWith('.local'));
+const online = createOnline({ server: onServer });
 $('mode').value=onServer?'2':'1';
 $('mpinfo').textContent = onServer ? 'Spiel im WLAN. Du bekommst eine eigene Lobby und leitest sie. Freunde lädst du danach ein.' : '';
 if (onServer && eingeladen()) $('mpinfo').textContent = `Du bist in die Lobby ${eingeladen()} eingeladen. Klicke auf Spielen, um beizutreten.`;
@@ -2033,7 +2035,7 @@ function start(e,networkFactory) {
   document.activeElement?.blur();
   started = true; if (!lobby.active) intro.style.display = 'none'; $('hud').style.display = 'block'; sound.init();
   me.yaw=0; me.pitch=-.12;
-  net = networkFactory ? networkFactory(onNet,col) : onServer ? createWsConnection(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`, onNet, () => { if (!updateGetrennt()) toast('Verbindung zum Server verloren', '#e8483b'); }) : createLocalConnection(onNet,col);
+  net = networkFactory ? networkFactory(onNet,col) : onServer ? createWsConnection(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`, onNet, () => { online.getrennt(); if (!updateGetrennt()) toast('Verbindung zum Server verloren', '#e8483b'); }) : createLocalConnection(onNet,col);
   melden();
 }
 /** Beim Host melden. gast = Name ohne Konto (nach einer Ablehnung), sonst das angemeldete Konto bzw. der Name aus der Lobby */

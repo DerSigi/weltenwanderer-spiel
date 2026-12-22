@@ -7,7 +7,7 @@ const konto = async (n) => ({ d: { ep: 5000 }, ts: 1, konto: await hashSchluesse
 fs.writeFileSync(profile, JSON.stringify({ kai: await konto('Kai'), ben: await konto('Ben') }));
 const s = spawn(process.execPath, [fileURLToPath(new URL('../dist/weltenwanderer-server.cjs', import.meta.url)), String(port)], { env: { ...process.env, WW_PROFILE: profile }, stdio: ['ignore', 'pipe', 'inherit'] }); await new Promise(f => s.stdout.on('data', d => String(d).includes('läuft') && f()));
 const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), fehler = [], ok = (was) => console.log(((Date.now() - t0) / 1000).toFixed(0).padStart(4) + ' s ok', was);
-async function geraet(name, zusatz = '') {
+async function geraet(name, zusatz = '', vorher = null) {
   const c = await b.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: BILDER ? 2 : 1 }), p = await c.newPage(); p.setDefaultTimeout(90000);
   await p.addInitScript(() => { // ohne Grafikkarte: nur für Aufnahmen zeichnen
     for (const n of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'drawRangeElements']) { const o = WebGL2RenderingContext.prototype[n]; WebGL2RenderingContext.prototype[n] = function (...a) { if (window.__malen) return o.apply(this, a); }; }
@@ -15,6 +15,7 @@ async function geraet(name, zusatz = '') {
   });
   p.on('pageerror', e => fehler.push(name + ': ' + e.stack.slice(0, 500))); await p.goto(`http://localhost:${port}/?grafik=niedrig&test=1${zusatz}`);
   if (name !== 'Gast') { await p.click('.kontoBtn'); await p.fill('#kontoSet [name=username]', name); await p.fill('#kontoSet [name=password]', PW); await p.click('#kontoSet [type=submit]'); await p.waitForSelector('#kontoSet', { state: 'hidden' }); } else await p.fill('#pname', name);
+  if (vorher) await vorher(p);
   await p.click('#startbtn'); await p.waitForFunction(() => window.__ww?.me.id && !document.getElementById('lbHausBtn').hidden, null, { polling: 100 }); return p;
 }
 const bild = async (p, n) => { if (!BILDER) return; await p.evaluate(() => { window.__malen = 1; return new Promise(f => setTimeout(f, 3500)); }); await p.screenshot({ path: `${BILDER}/${n}.jpg`, type: 'jpeg', quality: 88 }); await p.evaluate(() => { window.__malen = 0; }); };
@@ -29,7 +30,7 @@ try {
   await knopf(kai, 'einladen'); await text(ben, '#einladung:not([hidden])', /Kai lädt dich ein/); await bild(ben, 'einladung'); await ben.click('#einladung [data-h=wechsel]');
   const nach = await bis(ben, x => x.leute === 'Ben,Kai' && x.figuren === 'Kai' && x.karte === x.spiel, 'Ben gewechselt'); assert.equal(nach.leitet, false); assert.equal(nach.karte, (await stand(kai)).karte); await bis(kai, x => x.figuren === 'Ben', 'Kai sieht Ben'); await text(ben, '#lbParty', /Warte auf Kai/); assert.equal(await ben.locator('#lbParty [data-act=start]').count(), 0); ok('Einladung angenommen, gleiche Karte, nur Kai kann starten');
   await bild(kai, 'lobby-anfuehrer'); await bild(ben, 'lobby-mitspieler');
-  const code = await kai.evaluate(() => sessionStorage.getItem('ww-lobby')), gast = await geraet('Gast', '#lobby=' + code); await bis(kai, x => x.leute === 'Ben,Gast,Kai', 'Gast über Link'); ok('Gast kommt über den Link');
+  const code = await kai.evaluate(() => sessionStorage.getItem('ww-lobby')), gast = await geraet('Gast', '#lobby=' + code, async p => { await text(p, '#lbOnline:not([hidden])', /^2 Spieler online$/); await bild(p, 'online-vorher'); }); await bis(kai, x => x.leute === 'Ben,Gast,Kai', 'Gast über Link'); for (const p of [kai, ben, gast]) await text(p, '#lbOnline:not([hidden])', /^3 Spieler online$/); await bild(kai, 'online'); ok('Gast kommt über den Link, alle sehen 3 online');
   await kai.reload(); await kai.click('#startbtn'); await kai.waitForFunction(() => window.__ww?.me.id, null, { polling: 100 }); await bis(kai, x => x.leitet && x.leute === 'Ben,Gast,Kai', 'Kai nach Neuladen'); ok('Seite neu geladen: gleiche Lobby, wieder Anführer');
   // Aus der laufenden Runde heraus in eine eigene Lobby
   await kai.evaluate(() => __ww.net.send({ t: 'settings', spielart: 'dm', botCount: 2 })); await bis(ben, x => x.karte === 'viertel', 'Karte des Anführers'); await kai.evaluate(() => __ww.net.send({ t: 'start' })); await bis(ben, x => x.phase === 'match', 'Runde läuft'); await ben.evaluate(() => __ww.net.send({ t: 'haus', was: 'neu' }));
