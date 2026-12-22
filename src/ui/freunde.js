@@ -26,7 +26,8 @@ export function createFreunde({ send, esc, toast, leitet, inRunde }) {
   const zeile = (name, info, knoepfe = '', cls = 'on') => `<li class="${cls}"><span class="who"><b>${esc(name)}</b><small>${esc(info)}</small></span>${knoepfe ? `<span class="acts">${knoepfe}</span>` : ''}</li>`;
   const teil = (titel, zeilen) => (zeilen.length ? `<h4>${titel}</h4><ul>${zeilen.join('')}</ul>` : '');
   function zeichnen() {
-    const auf = offen ?? true; btn.hidden = !h; box.hidden = !h || !auf; btn.setAttribute('aria-pressed', String(!!h && auf)); if (!h) return;
+    const auf = offen ?? !h?.leute.length; // steht jemand neben dir auf der Bühne, bleibt sie frei
+    btn.hidden = !h; box.hidden = !h || !auf; btn.setAttribute('aria-pressed', String(!!h && auf)); if (!h) return;
     const on = h.freunde.filter(f => f.on).length, chef = leitet(); btn.querySelector('b').textContent = on; btn.classList.toggle('on', on > 0);
     if (box.hidden) return;
     // Eingaben überstehen das Neuzeichnen

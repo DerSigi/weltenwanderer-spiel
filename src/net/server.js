@@ -1,7 +1,7 @@
-// Hauptteil des LAN-Servers (Einstieg in start.js): liefert das Spiel aus und verbindet die Spieler.  Jede Lobby läuft als eigener Thread derselben Datei.
+// Hauptteil des LAN-Servers (Einstieg in start.js): liefert das Spiel aus und verbindet die Spieler.  Jede Lobby läuft als eigener Prozess derselben Datei.
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os';
 import { WebSocketServer } from 'ws';
-import { Worker } from 'node:worker_threads';
+import { fork } from 'node:child_process';
 import { LobbyHaus } from './lobbys.js';
 import { createFreunde } from './freunde.js';
 import { createProfilStore } from './profile.js';
@@ -21,10 +21,10 @@ const freunde = createFreunde({ kennt: (k) => !!profiles.konto(k),
   load: () => fs.existsSync(FREUNDE_DATEI) ? JSON.parse(fs.readFileSync(FREUNDE_DATEI, 'utf8')) : null,
   write: (obj) => { const tmp = FREUNDE_DATEI + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(obj, null, 1), { mode: 0o600 }); fs.renameSync(tmp, FREUNDE_DATEI); },
 });
-// Jede Lobby braucht rund 200 MB, beim Bau der Karte kurz mehr. Grenze aus dem Speicher (auch dem eines Containers), fest über WW_LOBBYS.
+// Jede Lobby braucht rund 450 MB, beim Bau der Karte kurz 700 (gemessen am 22.12.2026). Grenze aus dem Speicher (auch dem eines Containers), fest über WW_LOBBYS.
 const speicher = Math.min(os.totalmem(), process.constrainedMemory?.() || Infinity) / 2 ** 20;
-const MAX_LOBBYS = Math.max(2, +process.env.WW_LOBBYS || Math.min(24, Math.floor((speicher - 700) / 220)));
-const haus = new LobbyHaus({ raumBauen: () => new Worker(__filename), profiles, freunde, max: MAX_LOBBYS, log: console.log });
+const MAX_LOBBYS = Math.max(2, +process.env.WW_LOBBYS || Math.min(24, Math.floor((speicher - 450) / 500)));
+const haus = new LobbyHaus({ raumBauen: () => fork(__filename, ['lobby'], { env: { ...process.env, WW_RAUM: '1', MALLOC_MMAP_THRESHOLD_: '131072', MALLOC_TRIM_THRESHOLD_: '131072', MALLOC_ARENA_MAX: '2' } }), profiles, freunde, max: MAX_LOBBYS, log: console.log });
 
 const server = http.createServer((req, res) => {
   if (req.url === '/' || req.url.startsWith('/?') || req.url.startsWith('/index.html')) {

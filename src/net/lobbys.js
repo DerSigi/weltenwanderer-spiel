@@ -1,4 +1,4 @@
-// Mehrere Lobbys auf einem Server: Anmeldung, Lobbyliste, Freunde, Einladungen und Anführer. Jede Lobby läuft als eigener Thread (raum.js).
+// Mehrere Lobbys auf einem Server: Anmeldung, Lobbyliste, Freunde, Einladungen und Anführer. Jede Lobby läuft als eigener Prozess (raum.js).
 // Wer beitritt, bekommt eine eigene Lobby und leitet sie, außer er kommt mit einem Lobbycode (Einladungslink, Neuladen der Seite).
 // Client → Server: haus {was, …}. Server → Client: haus {…} mit allem für die Freundesliste, einladung {code, von}. Beschrieben in AGENTS.md.
 import { createAnmeldung } from './konto.js';
@@ -8,7 +8,7 @@ const ZEICHEN = 'ABCDEFGHJKLMNPQRSTUVWXYZ', CODE_LEN = 5, EINLADUNG_MS = 3 * 600
 export const cleanCode = (c) => { c = String(c ?? '').toUpperCase().replace(/[^A-Z]/g, ''); return c.length === CODE_LEN ? c : null; };
 
 export class LobbyHaus {
-  /** raumBauen() → Worker, profiles = Profilspeicher, freunde = createFreunde(), max = höchste Zahl gleichzeitiger Lobbys */
+  /** raumBauen() → Kindprozess (fork), profiles = Profilspeicher, freunde = createFreunde(), max = höchste Zahl gleichzeitiger Lobbys */
   constructor({ raumBauen, profiles, freunde, max = 8, log = () => {} }) {
     Object.assign(this, { raumBauen, profiles, freunde, max, log }); this.anmelden = createAnmeldung(profiles);
     this.nutzer = new Map(); this.lobbys = new Map(); this.reserve = null; this.naechste = 1; this.sperre = false; this.meldung = 0;
@@ -20,7 +20,7 @@ export class LobbyHaus {
     return (this.reserve = this.raum()).bereit;
   }
   raum() {
-    const w = this.raumBauen(), r = { w, lobby: null, tot: false }; let da; r.bereit = new Promise(f => { da = f; });
+    const w = this.raumBauen(), r = { w, lobby: null, an: (n) => { if (w.connected) w.send(n, () => {}); } }; let da; r.bereit = new Promise(f => { da = f; });
     w.on('message', (n) => {
       if (n.bereit) { da(); return; } if (n.profil) { this.profiles.update(...n.profil); return; }
       const l = r.lobby; if (!l) return;
@@ -29,7 +29,7 @@ export class LobbyHaus {
       else if (n.da) { const u = this.nutzer.get(n.da[0]); if (u && u.lobby === l) { u.id = n.da[1]; this.melden(); } }
     });
     w.on('error', (e) => this.log('Fehler in einer Lobby: ' + (e?.stack || e)));
-    w.on('exit', () => { r.tot = true; da(); this.ausgefallen(r); });
+    w.on('exit', () => { da(); this.ausgefallen(r); });
     return r;
   }
   /** Ein Raum ist abgestürzt: seine Spieler bekommen eine neue Lobby, die anderen merken nichts. */
@@ -45,7 +45,7 @@ export class LobbyHaus {
     if (this.lobbys.size >= this.max) return null;
     const alt = code && this.freunde.gemerkt(code), r = this.reserve || this.raum(); this.reserve = null;
     const l = { code: alt ? code : this.code(), raum: r, besitzer: alt ? alt.besitzer : u.key, offen: alt ? !!alt.offen : true, stand: null }; r.lobby = l; this.lobbys.set(l.code, l);
-    r.w.postMessage({ neu: alt?.einst || null }); r.w.postMessage({ sperre: this.sperre }); setTimeout(() => this.vorrat(), 3000).unref?.(); return l;
+    r.an({ neu: alt?.einst || null }); r.an({ sperre: this.sperre }); setTimeout(() => this.vorrat(), 3000).unref?.(); return l;
   }
   merken(l) { const s = l.stand; if (s && this.leute(l).length) this.freunde.merkeLobby(l.code, { besitzer: l.besitzer, offen: l.offen, einst: { map: s.map, spielart: s.spielart, botCount: s.botCount, teamSize: s.teamSize } }); }
   /** Alles belegt: in die leerste offene Lobby */
@@ -74,15 +74,15 @@ export class LobbyHaus {
   einsetzen(u, l) {
     if (!l) { u.conn.zumachen?.(); return; }
     u.lobby = l; u.id = 0; u.einladungen.delete(l.code);
-    l.raum.w.postMessage({ rein: u.c, hello: u.hello, konto: u.konto, stand: u.konto_ ? this.profiles.get(u.name) : null, leiter: u.key === l.besitzer });
+    l.raum.an({ rein: u.c, hello: u.hello, konto: u.konto, stand: u.konto_ ? this.profiles.get(u.name) : null, leiter: u.key === l.besitzer });
     if (u.konto) u.konto = { neu: false }; this.merken(l); this.melden();
   }
   /** Lobby verlassen. absicht = selbst gewechselt (dann geht die Leitung weg), sonst nur Verbindung verloren: Wer wiederkommt, leitet wieder. */
   austreten(u, absicht) {
-    const l = u.lobby; if (!l) return; u.lobby = null; l.raum.w.postMessage({ raus: u.c });
+    const l = u.lobby; if (!l) return; u.lobby = null; l.raum.an({ raus: u.c });
     const rest = this.leute(l);
-    if (!rest.length) { this.lobbys.delete(l.code); l.raum.lobby = null; if (this.reserve || this.zu) l.raum.w.terminate(); else this.reserve = l.raum; }
-    else if (absicht && l.besitzer === u.key) { l.besitzer = rest[0].key; l.raum.w.postMessage({ leiter: rest[0].c }); this.merken(l); }
+    if (!rest.length) { this.lobbys.delete(l.code); l.raum.lobby = null; if (this.reserve || this.zu) l.raum.w.kill('SIGKILL'); else this.reserve = l.raum; }
+    else if (absicht && l.besitzer === u.key) { l.besitzer = rest[0].key; l.raum.an({ leiter: rest[0].c }); this.merken(l); }
     this.melden();
   }
   wechseln(u, l) {
@@ -99,7 +99,7 @@ export class LobbyHaus {
     // Aussehen und Stand merken, damit sie beim Lobbywechsel mitkommen
     if (m.t === 'look') { const { t, ...look } = m; Object.assign(u.hello, { skin: look.skin, glider: look.glider, profil: { ...u.hello.profil, ...look } }); }
     if (m.t === 'profil' && m.profil && typeof m.profil === 'object') u.hello.profil = m.profil;
-    u.lobby?.raum.w.postMessage({ von: u.c, m });
+    u.lobby?.raum.an({ von: u.c, m });
   }
   leitet(u) { return !!u.lobby && u.id > 0 && u.lobby.stand?.host === u.id; }
   haus(u, m) {
@@ -127,7 +127,7 @@ export class LobbyHaus {
       }
       case 'neu': if (this.leute(l).length > 1) this.wechseln(u, null); break; // allein ist man schon in der eigenen
       case 'offen': if (this.leitet(u)) { l.offen = !!m.an; this.merken(l); } break;
-      case 'leitung': { const o = this.leitet(u) && mitglied(); if (o) { l.besitzer = o.key; l.raum.w.postMessage({ leiter: o.c }); this.merken(l); this.sag(o, 'Du leitest jetzt die Lobby'); } break; }
+      case 'leitung': { const o = this.leitet(u) && mitglied(); if (o) { l.besitzer = o.key; l.raum.an({ leiter: o.c }); this.merken(l); this.sag(o, 'Du leitest jetzt die Lobby'); } break; }
       case 'raus': { const o = this.leitet(u) && mitglied(); if (!o) break; const ziel = this.lobbys.size < this.max; if (!ziel) { this.sag(u, 'Gerade sind alle Lobbys belegt, das geht jetzt nicht'); break; } this.wechseln(o, null); this.sag(o, 'Du bist nicht mehr in der Lobby und hast jetzt eine eigene'); break; }
     }
     this.melden();
@@ -157,7 +157,7 @@ export class LobbyHaus {
   /** 'lobby' nur, wenn in keiner Lobby eine Runde läuft */
   get phase() { return [...this.lobbys.values()].every(l => !l.stand || l.stand.phase === 'lobby') ? 'lobby' : 'match'; }
   get startSperre() { return this.sperre; }
-  set startSperre(v) { v = !!v; if (v === this.sperre) return; this.sperre = v; for (const l of this.lobbys.values()) l.raum.w.postMessage({ sperre: v }); }
+  set startSperre(v) { v = !!v; if (v === this.sperre) return; this.sperre = v; for (const l of this.lobbys.values()) l.raum.an({ sperre: v }); }
   broadcast(m) { m.now = Date.now(); const s = JSON.stringify(m); for (const u of this.nutzer.values()) u.conn.send(s); }
   schliessen() { this.zu = true; for (const l of this.lobbys.values()) this.merken(l); this.freunde.flush(); this.profiles.flush(); }
 }
