@@ -34,7 +34,7 @@ jobs:
       app: ${{ steps.app.outputs.bauen }}
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 2 }
+        with: { fetch-depth: 0 }   # ganze Historie: daraus entsteht der Reiter „Neuigkeiten“ (tools/neues.mjs)
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci

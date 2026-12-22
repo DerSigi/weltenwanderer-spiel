@@ -23,7 +23,8 @@ export function falle(k, pos, dt, col) {
     const hang = heightAt(pos.x + k.vx * dt, pos.z + k.vz * dt) > pos.y + 0.45 && heightAt(pos.x, pos.z) <= pos.y + 0.45; // nicht unter das Gelände schieben
     if (wand || hang) k.vx = k.vz = 0; else { pos.x += k.vx * dt; pos.z += k.vz * dt; const b = Math.exp(-LUFT * dt); k.vx *= b; k.vz *= b; }
   }
-  const g = grundUnter(col, pos.x, pos.y, pos.z); k.vy = Math.max(-V_MAX, Math.min(0, k.vy) - G * dt);
+  let g = grundUnter(col, pos.x, pos.y, pos.z); k.vy = Math.max(-V_MAX, Math.min(0, k.vy) - G * dt);
   const y = pos.y + k.vy * dt; if (y > g) { pos.y = y; return 0; }
+  for (let i = 0; i < 10; i++) { const o = grundUnter(col, pos.x, g, pos.z); if (o <= g + 0.001) break; g = o; } // seitlich in einen gestuften Gegenstand geweht: ganz obenauf statt mitten darin
   const tempo = -k.vy; pos.y = g; k.liegt = true; k.nass = g <= WATER_LEVEL && heightAt(pos.x, pos.z) < WATER_LEVEL; k.vx = k.vy = k.vz = 0; return tempo;
 }
