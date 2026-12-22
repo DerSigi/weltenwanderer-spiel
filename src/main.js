@@ -176,8 +176,9 @@ addEventListener('keydown', e => {
   if (modus.bombe?.taste(e.code)) { e.preventDefault(); return; } // Shop, Legen, Entschärfen, Ablegen
   if (e.code === 'KeyO' && (game.phase === 'lobby' || !me.alive)) { if (isLocked()) document.exitPointerLock(); stopEmote(); closeWheel(); lobby.show(); hudParty(); return; }
   if (wheel.classList.contains('open')) {
-    const n = /^Digit([1-8])$/.exec(e.code);
-    if (n && EMOTES[+n[1] - 1]) startEmote(EMOTES[+n[1] - 1].id);
+    const n = /^Digit([1-8])$/.exec(e.code), em = n && emoteSeite().liste[+n[1] - 1];
+    if (em) startEmote(em.id);
+    else if (e.code === 'Tab' || e.code === 'ArrowRight' || e.code === 'ArrowLeft') { e.preventDefault(); emoteBlatt += e.code === 'ArrowLeft' ? -1 : 1; openWheel(); }
     else if (e.code === 'KeyN' || e.code === 'Escape') closeWheel();
     return;
   }
@@ -571,8 +572,8 @@ function restyleRemote(r, skin, glider) {
   if (r.weapon) { r.weapon.parent?.remove(r.weapon); r.parts.handR.add(r.weapon); }
   r.kappe?.removeFromParent(); r.kappe = null; nimmGleiter(r); figurWeg(old);
 }
-function restyleMe(skin, glider) {
-  me.skin = skin; me.glider = glider; if (!myModel) return;
+function restyleMe(skin, glider, siegpose = me.siegpose) {
+  const gleich = me.skin === skin && me.glider === glider; me.skin = skin; me.glider = glider; me.siegpose = siegpose; if (gleich) return; if (!myModel) return;
   const old = myModel; myModel = buildSkinnedPlayer(ctx0(me.id * 31 + 7), skinById(skin), me.color);
   myModel.traverse(o => { if (o.isMesh) o.castShadow = true; }); myModel.visible = old.visible; bodyWeapon?.parent?.remove(bodyWeapon); figurWeg(old); scene.add(myModel);
   setMyGlider(me.color, glider); refreshHeldModels();
@@ -588,10 +589,12 @@ function startEmote(id) {
   me.emote = { id, t0: nowS() }; me.stance = 'stand';
 }
 function stopEmote() { if (!me.emote) return; me.emote = null; }
-const wheel = document.getElementById('emotewheel');
+const wheel = document.getElementById('emotewheel'); let emoteBlatt = 0;
+const emoteSeite = () => Fortschritt.emoteSeite(emoteBlatt);
+wheel.addEventListener('wheel', e => { emoteBlatt += Math.sign(e.deltaY); openWheel(); }, { passive: true });
 function openWheel() {
-  const frei = emoteFrei();
-  wheel.innerHTML = '<h4>Emotes<small>Taste 1 bis 8, N schließt</small></h4>' + EMOTES.map((e, i) => `<button type="button" data-emote="${e.id}" style="--rar:${RARITIES[e.rarity].css}" ${frei.has(e.id) ? '' : 'disabled title="Noch gesperrt, siehe Spind"'}><kbd>${i + 1}</kbd>${esc(e.name)}</button>`).join('');
+  const { liste, seite, seiten } = emoteSeite();
+  wheel.innerHTML = `<h4>Emotes<small>${seiten > 1 ? `Seite ${seite + 1} von ${seiten}, weiter mit Tab. ` : ''}Taste 1 bis ${liste.length}, N schließt</small></h4>` + liste.map((e, i) => `<button type="button" data-emote="${e.id}" style="--rar:${RARITIES[e.rarity].css}"><kbd>${i + 1}</kbd>${esc(e.name)}</button>`).join('');
   wheel.classList.add('open');
 }
 function closeWheel() { wheel.classList.remove('open'); }
@@ -946,7 +949,7 @@ function verarbeiten(m) {
       if (m.profil) { Fortschritt.uebernehmen(m.profil); lobby.refreshProfil?.(); } // Skins/Fortschritt, die der Host in diesem Konto kennt
       myModel = buildSkinnedPlayer(ctx0(m.id * 31 + 7), skinById(m.skin), m.color);
       myModel.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(myModel);
-      me.skin = m.skin; me.glider = m.glider; setMyGlider(m.color, m.glider);
+      me.skin = m.skin; me.glider = m.glider; me.siegpose = m.siegpose; setMyGlider(m.color, m.glider);
       lobby.setConnected(m.name); hudParty();
       m.players.forEach(p => { const r = addRemote(p); if (p.down) r.down = { until: p.down }; }); m.items.forEach(addItem); m.opened.forEach(setOpened); interaktiv.stand(m.tueren);
       if (m.fahrzeuge) fahrzeuge.onNet({ t: 'fahrzeuge', l: m.fahrzeuge });
@@ -977,7 +980,7 @@ function verarbeiten(m) {
       }
       hudLobby(); hudParty(); break;
     }
-    case 'look': { const r = remotes.get(m.id); if (r) restyleRemote(r, m.skin, m.glider); break; }
+    case 'look': { const r = remotes.get(m.id); if (r) { r.siegpose = m.siegpose; if (r.skin !== m.skin || r.gliderId !== m.glider) restyleRemote(r, m.skin, m.glider); } break; }
     case 'join': addRemote({...m, inMatch:!!m.bot}); if(!m.bot) toast(`${m.name} ist beigetreten`); break;
     case 'leave': teamMap.delPing(m.id); removeRemote(m.id); if(!m.bot) toast(`${m.name} hat das Spiel verlassen`); break;
     case 'state': { const r = remotes.get(m.id); if (r) applyRemoteState(r, m.s); break; }
@@ -1054,7 +1057,7 @@ function verarbeiten(m) {
     case 'end': {
       game.phase = 'end'; game.endInfo = m; const won = m.team != null && m.team === me.team && me.inMatch;
       $('endscreen').style.display = 'flex';
-      if (won) { sound.win(); fortschritt(Fortschritt.addSieg()); }
+      if (won) { sound.win(); fortschritt(Fortschritt.addSieg()); toast(`+1 Siegpunkt, du hast jetzt ${Fortschritt.punkte()} für den Shop`, '#f5a623'); }
       menue.close('aktion'); rundenEnde(won, m);
       break;
     }
@@ -1780,8 +1783,8 @@ const fahrzeuge = new FahrzeugClient({ scene, camera, me, remotes, keys, col, so
 // ---------- Start ----------
 placeContainers();
 const intro = $('intro');
-const lobby = SHOT && !params.get('lobby') ? { active: false, visible: false, skin: () => params.get('skin') || 'wanderer', glider: () => params.get('glider') || 'standard', close() {}, show() {}, hide() {}, setConnected() {}, setParty() {} }
-  : createLobby({ renderer, grafik, bereit: texturenBereit, onLook: (skin, glider) => { if (net && me.id) { net.send({ t: 'look', skin, glider }); restyleMe(skin, glider); } },
+const lobby = SHOT && !params.get('lobby') ? { active: false, visible: false, skin: () => params.get('skin') || 'wanderer', glider: () => params.get('glider') || 'standard', siegpose: () => 'stolz', close() {}, show() {}, hide() {}, setConnected() {}, setParty() {} }
+  : createLobby({ renderer, grafik, bereit: texturenBereit, onLook: (skin, glider, siegpose) => { if (net && me.id) { net.send({ t: 'look', skin, glider, siegpose }); restyleMe(skin, glider, siegpose); } },
     // Emote in der Lobby: läuft als Pose 'emote:<id>' im normalen Zustand, Mitspieler sehen es auf ihrer Lobby-Bühne
     onEmote: (id) => { if (!net || !me.id) return; if (id) startEmote(id); else stopEmote(); },
     poseOf: (id) => remotes.get(id)?.pose });

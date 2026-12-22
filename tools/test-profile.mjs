@@ -100,6 +100,6 @@ vomGast({ t: 'hello', name: 'Kai', konto: { key } }); await bis(() => anGast('we
 sock.onclose(); await new Promise(r => setTimeout(r, 1600)); // Speicher schreibt gebündelt nach 1,5 s
 assert.ok(JSON.parse(lager['ww-host-profile']).kai.konto.hash);
 
-assert.deepEqual(mergeProfil({ d: { ep: 5 }, skin: 'pilzpilot', ts: 3 }, { d: { ep: 2, kills: 1 }, skin: 'nebelfuchs', ts: 2 }),
-  { d: { sekunden: 0, matches: 0, kills: 1, siege: 0, ep: 5 }, skin: 'pilzpilot', glider: 'standard', ts: 3 });
+assert.deepEqual(mergeProfil({ d: { ep: 5 }, skin: 'pilzpilot', kauf: ['skin:a', 'emote:b'], ts: 3 }, { d: { ep: 2, kills: 1 }, skin: 'nebelfuchs', kauf: ['skin:a', 'gleiter:c', 'Unsinn', 5], ts: 2 }),
+  { d: { sekunden: 0, matches: 0, kills: 1, siege: 0, ep: 5 }, skin: 'pilzpilot', glider: 'standard', siegpose: 'stolz', kauf: ['emote:b', 'gleiter:c', 'skin:a'], ts: 3 });
 console.log('test-profile ok');
