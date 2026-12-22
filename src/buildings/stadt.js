@@ -6,13 +6,17 @@
 //   navi    { p: [[x,y,z], …], k: [[a,b], …], aussen: [Punkte vor den Türen], fenster: [[Punkt, Blickrichtung], …] }
 //   tueren  [{ x, y, z, ry, b, h, art }] Mitte der Öffnung auf Bodenhöhe, ry = Richtung der Wand
 //   beute   [{ x, y, z, rot }] freie Plätze für Kisten, von unten nach oben
+//   raeume  [{ x0, x1, z0, z1, y, art }] Räume mit ihrer Nutzung (Arten und Einrichtung: stadtraeume.js)
 import { sammler, requisiten, alsStoff, GLAS, PUTZ, BETON, ROST, LEINEN, BLECH } from './baukasten.js';
 import { ladenschild, fahnenschild } from './schilder.js';
+import { einrichter, RAUM, WEG } from './stadtraeume.js';
+import { FARBEN as F0 } from './orte/dinge.js';
 
 export const KLINKER = alsStoff(0x7b4636, 'klinker'), FASSADE = alsStoff(0x9b9282, 'fassade'), KALK = alsStoff(0x9d9483, 'kalk'), FLIESE = alsStoff(0x8b8b84, 'fliese');
 export const STAHL = alsStoff(0x2e3431, 'stahl'), RAHMEN = alsStoff(0x3a3a36, 'glatt'), WEISS = alsStoff(0xa9a598, 'glatt'), DIELE = alsStoff(0x5b4433, 'holz'), DACHPAPPE = alsStoff(0x3b3a38, 'erde');
 const POLSTER = [0x5a4a3c, 0x3f4a4c, 0x6a5a48, 0x4c3f3f].map(c => alsStoff(c, 'stoff')), WAND = [PUTZ[0], PUTZ[2], PUTZ[4], PUTZ[5]], MOEBEL = alsStoff(0x6b5038, 'holz'), KARTON = alsStoff(0x8a6d4a, 'glatt'), BUNT = [0x7a3430, 0x35546a, 0x7f6a34, 0x3f5b41].map(c => alsStoff(c, 'lack'));
 
+const LEISTE = alsStoff(0xcfcabd, 'wandrein');
 const W = 0.3, DECKE = 0.25, INNEN = 0.14; // Außenwand, Geschossdecke, Innenwand
 const zaehler = (s) => { s = (s * 7919 + 101) % 2147483647; const z = () => (s = (s * 48271) % 2147483647) / 2147483647; z(); z(); z(); return z; };
 
@@ -31,6 +35,7 @@ function schneidet(x, z, hx, hz, a, b, luft) {
  *  stil 'klinker'|'kalk'|'beton', nutzung 'wohnen'|'buero'|'laden'|'lager' (Obergeschosse), erd (Nutzung unten)
  *  seiten [links, rechts] Fenster in den Seitenwänden, seite -1|1: Treppenhaus links/rechts hinten
  *  leiter 'hinten'|'vorn'|null Feuerleiter, raum = angestrebte Raumfläche, skelett = Rohbau ohne Außenwände
+ *  geschaeft Art des Ladens im Erdgeschoss (LAEDEN in stadtraeume.js)
  *  turm [[b, t, Stockwerke, z], …] nicht begehbarer Aufbau, plan = Startwert des Grundrisses, schaden 0..1 (Mauerdurchbrüche)
  */
 export function haus(ctx, o) {
@@ -40,7 +45,8 @@ export function haus(ctx, o) {
   const nutzung = o.nutzung || 'wohnen', erd = o.erd || nutzung, FARBE = stil === 'klinker' ? KLINKER : stil === 'kalk' ? KALK : BETON, ZIER = stil === 'beton' ? BETON : KALK;
   const xi = b / 2 - W, zi = t / 2 - W, Y = (k) => sockel + k * h, dachY = Y(n), X = b / 2, ZT = t / 2;
   S.innen = [X - 0.22, ZT - 0.22, 0, dachY - 0.1]; S.licht = true; S.mauer = false;
-  const navi = { p: [], k: [], aussen: [], fenster: [] }, tueren = [], beute = [];
+  const navi = { p: [], k: [], aussen: [], fenster: [] }, tueren = [], beute = [], zimmer = [];
+  const EIN = einrichter(ctx, g, { innen: S.innen, geschaeft: o.geschaeft });
   const kn = (x, y, zz) => navi.p.push([+x.toFixed(2), +y.toFixed(2), +zz.toFixed(2)]) - 1, kante = (a, c) => navi.k.push([a, c]);
   const kasten = (x0, x1, y0, y1, z0, z1, f, mod = S.modus) => { if (x1 - x0 < 0.005 || y1 - y0 < 0.005 || z1 - z0 < 0.005) return; S.add(f, new T.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), mod); };
   const steigen = [];
@@ -51,6 +57,7 @@ export function haus(ctx, o) {
   const RX = 2.45, ax = achsen(b, RX), az = achsen(t, 2.8);
   const pfeiler = (A, w, rand) => { const p = []; for (let i = 0; i <= A.length; i++) p.push((i - A.length / 2) * w); return p.filter(v => Math.abs(v) < rand - 0.6); };
   const pX = pfeiler(ax, RX, xi), pZ = pfeiler(az, 2.8, zi);
+  const INNENTUER = nutzung === 'lager' ? 'stahl' : (o.plan ?? 0) % 2 ? 'edeldunkel' : 'edel', HAUSTUER = nutzung === 'lager' ? 'stahl' : (o.plan ?? 0) % 3 ? 'edeldunkel' : 'stahl', TREPPENSOCKEL = [F0.gruen, F0.petrol, F0.rot][(o.plan ?? 0) % 3];
   // Treppenhaus hinten an der Seite „seite“
   const st = Math.round(h / 2 / 0.19), lauf = st * 0.28, SPUR = 1.25, tiefTr = 1.3 + lauf + 1.4;
   const trBreit = Math.min(...pX.map(p => xi - seite * p).filter(d => d >= 2.75), Infinity), trB = trBreit < 4.2 ? trBreit : 2.75;
@@ -59,12 +66,25 @@ export function haus(ctx, o) {
 
   // ---------- Wand entlang x oder z mit Öffnungen ----------
   // achse 'x': Wand läuft entlang x bei z = c. aus = Außenrichtung (+1/-1) oder 0 für Innenwände. oeff: [{ u, b, y0, y1, art }]
-  function wand(achse, c, u0, u1, y, hoch, aus, oeff, farbe = FARBE, innenF = WAND[0]) {
+  // seiten: Räume an der Wand [{ r, s }], s = Seite des Raums (+1/-1): jeder Raum bekommt seine eigene Wandfarbe, Fliesen und Sockelleiste
+  function wand(achse, c, u0, u1, y, hoch, aus, oeff, farbe = FARBE, innenF = WAND[0], raeume = []) {
     const legen = (a0, a1, y0, y1, q0, q1, f, mod) => { const [w0, w1] = [Math.min(q0, q1), Math.max(q0, q1)]; achse === 'x' ? kasten(a0, a1, y0, y1, w0, w1, f, mod) : kasten(w0, w1, y0, y1, a0, a1, f, mod); };
+    const [p0, p1] = achse === 'x' ? ['x0', 'x1'] : ['z0', 'z1'], detail = nah && !ctx.nurKollision;
+    const flaeche = (a0, a1, y0, y1, q0, q1, { r, s }) => { // Wandschicht zwischen q0 und q1, sichtbare Seite bei q1
+      const o = r.stil; if (!o) return legen(a0, a1, y0, y1, q0, q1, innenF, 'optik');
+      const g = o.sockel == null ? y : y + o.sh; legen(a0, a1, Math.max(y0, g), y1, q0, q1, o.w, 'optik'); if (g > y0) { const e = Math.min(y1, g); legen(a0, a1, y0, e, q0, q1 + s * 0.012, o.sockel, 'optik'); if (e === g) legen(a0, a1, g - 0.03, g + 0.02, q1, q1 + s * 0.025, LEISTE, 'optik'); }
+      if (y0 < y + 0.01 && !o.roh && y1 > y + 0.1) legen(a0, a1, y0, y + 0.1, q1, q1 + s * 0.022, LEISTE, 'optik');
+    };
     const voll = (a0, a1, y0, y1) => {
       if (a1 - a0 < 0.01 || y1 - y0 < 0.01) return;
-      if (!aus) return legen(a0, a1, y0, y1, c - INNEN / 2, c + INNEN / 2, innenF);
-      if (nah && !ctx.nurKollision) { nur(() => legen(a0, a1, y0, y1, c, c - aus * W, farbe, 'nur')); legen(a0, a1, y0, y1, c, c - aus * 0.2, farbe, 'optik'); legen(a0, a1, y0, y1, c - aus * 0.2, c - aus * W, innenF, 'optik'); } else legen(a0, a1, y0, y1, c, c - aus * W, farbe);
+      if (!aus) {
+        if (!detail || !raeume.length) return legen(a0, a1, y0, y1, c - INNEN / 2, c + INNEN / 2, stufe && raeume[0]?.r.stil ? raeume[0].r.stil.w : innenF);
+        nur(() => legen(a0, a1, y0, y1, c - INNEN / 2, c + INNEN / 2, innenF, 'nur')); for (const q of raeume) flaeche(a0, a1, y0, y1, c, c + q.s * INNEN / 2, q); return;
+      }
+      if (!detail) return legen(a0, a1, y0, y1, c, c - aus * W, farbe);
+      nur(() => legen(a0, a1, y0, y1, c, c - aus * W, farbe, 'nur')); legen(a0, a1, y0, y1, c, c - aus * 0.2, farbe, 'optik'); let l = a0;
+      for (const q of raeume) { const e0 = Math.max(l, q.r[p0]), e1 = Math.min(a1, q.r[p1]); if (e1 - e0 < 0.005) continue; if (e0 - l > 0.005) legen(l, e0, y0, y1, c - aus * 0.2, c - aus * W, innenF, 'optik'); flaeche(e0, e1, y0, y1, c - aus * 0.2, c - aus * W, q); l = e1; }
+      if (a1 - l > 0.005) legen(l, a1, y0, y1, c - aus * 0.2, c - aus * W, innenF, 'optik');
     };
     let a = u0;
     for (const f of oeff.slice().sort((p, q) => p.u - q.u)) {
@@ -77,11 +97,13 @@ export function haus(ctx, o) {
   const punkt = (achse, c, u) => achse === 'x' ? [u, c] : [c, u];
   function oeffnung(achse, c, y, aus, f, legen) {
     const l = f.u - f.b / 2, r = f.u + f.b / 2, y0 = y + f.y0, y1 = y + f.y1, D = aus ? W : INNEN, m = aus ? c - aus * W / 2 : c, hd = D / 2 + 0.03;
-    if (f.art === 'tuer') { const [x, zz] = punkt(achse, m, f.u); tueren.push({ x, y, z: zz, ry: achse === 'x' ? 0 : Math.PI / 2, b: +(f.b - 0.14).toFixed(2), h: +(f.y1 - 0.07).toFixed(2), art: aus ? 'haustuer' : 'haus' }); }
+    if (f.art === 'tuer') { const [x, zz] = punkt(achse, m, f.u); tueren.push({ x, y, z: zz, ry: (achse === 'x' ? 0 : Math.PI / 2) + (f.wenden ? Math.PI : 0), b: +(f.b - 0.14).toFixed(2), h: +(f.y1 - 0.07).toFixed(2), art: aus ? 'haustuer' : 'haus', ...(skelett ? { blatt: 'stahl' } : { blatt: f.blatt ?? (aus ? HAUSTUER : INNENTUER) }) }); }
     if (f.brett) legen(l, r, y0, y1 - 0.12, m - 0.03, m + 0.03, P.wood); // vernagelt: hält Kugeln und Leute auf
     if (!nah || skelett && f.art !== 'tuer') return;
     optik(() => {
-      const F = aus && f.art !== 'tuer' ? (stil === 'klinker' ? WEISS : RAHMEN) : aus ? STAHL : MOEBEL, k = f.art === 'loch' ? 0 : 0.07;
+      const F = aus && f.art !== 'tuer' ? (stil === 'klinker' ? WEISS : RAHMEN) : aus ? STAHL : INNENTUER === 'edel' ? LEISTE : MOEBEL, k = f.art === 'loch' || f.art === 'offen' ? 0 : 0.07;
+      if (f.art === 'tuer' && !aus && !skelett || f.art === 'offen') for (const s of [-1, 1]) { const q0 = m + s * D / 2, q1 = q0 + s * 0.022, G = f.art === 'offen' ? LEISTE : F; legen(l - 0.09, l, y0, y1 + 0.09, q0, q1, G); legen(r, r + 0.09, y0, y1 + 0.09, q0, q1, G); legen(l, r, y1, y1 + 0.09, q0, q1, G); } // Zarge
+      if (f.art === 'offen') { legen(l, l + 0.012, y0, y1, m - D / 2, m + D / 2, LEISTE); legen(r - 0.012, r, y0, y1, m - D / 2, m + D / 2, LEISTE); legen(l, r, y1 - 0.012, y1, m - D / 2, m + D / 2, LEISTE); }
       if (k) { legen(l, l + k, y0, y1, m - hd, m + hd, F); legen(r - k, r, y0, y1, m - hd, m + hd, F); legen(l, r, y1 - k, y1, m - hd, m + hd, F); }
       if (f.art === 'fenster') {
         const mitte = y0 + (y1 - y0) * 0.5, off = S.z(); legen(l + k, r - k, y0, y0 + 0.05, m - 0.05, m + 0.05, F);
@@ -122,25 +144,15 @@ export function haus(ctx, o) {
       const f = BETON, y0 = Y(k) - DECKE, y1 = Y(k);
       kasten(-xi, xi, y0, y1, zVorn, zi, f); seite > 0 ? kasten(-xi, lochX, y0, y1, -zi, zVorn, f) : kasten(lochX, xi, y0, y1, -zi, zVorn, f);
     }
-    if (k < n && nah && !skelett) optik(() => { // Bodenbelag und Deckenputz
-      const f = (k ? nutzung : erd) === 'wohnen' ? DIELE : (k ? nutzung : erd) === 'lager' ? BETON : FLIESE, y = Y(k);
-      kasten(-xi, xi, y, y + 0.012, zVorn + 0.02, zi, f); seite > 0 ? kasten(-xi, lochX, y, y + 0.012, -zi, zVorn, f) : kasten(lochX, xi, y, y + 0.012, -zi, zVorn, f);
+    if (k < n && nah && !skelett) optik(() => { // Bodenbelag im Treppenhaus, die Räume bekommen ihren eigenen
+      const y = Y(k), [a, e] = [Math.min(trX, seite * xi), Math.max(trX, seite * xi)]; kasten(a, e, y, y + 0.012, zVorn + 0.02, trZ, F0.fliese); if (Math.abs(lochX - trX) > 0.18) kasten(Math.min(trX, lochX), Math.max(trX, lochX), y, y + 0.012, -zi, zVorn, F0.fliese);
     });
   }
   for (let k = 0; k < n; k++) {
     const y = Y(k), art = k ? nutzung : erd, wf = WAND[Math.floor(z() * WAND.length)];
-    // Räume: Fläche neben dem Treppenhaus und Fläche davor, danach an Pfeilerachsen teilen
-    const ziel = o.offen ? 1e9 : art === 'laden' ? 90 : art === 'lager' ? 200 : raum * (0.8 + z() * 0.5);
-    const raeume = [seite > 0 ? { x0: -xi, x1: trX, z0: -zi, z1: trZ } : { x0: trX, x1: xi, z0: -zi, z1: trZ }, { x0: -xi, x1: xi, z0: trZ, z1: zi }].filter(r => r.x1 - r.x0 > 1.2 && r.z1 - r.z0 > 1.2);
-    for (let i = 0; i < raeume.length; i++) {
-      const r = raeume[i], w = r.x1 - r.x0, d = r.z1 - r.z0; if (w * d < ziel || raeume.length > 14) continue;
-      const kx = pX.filter(v => v > r.x0 + 2.6 && v < r.x1 - 2.6), kz = (seiten[0] || seiten[1] ? pZ : [r.z0 + d * 0.38, r.z0 + d * 0.5, r.z0 + d * 0.6]).filter(v => v > r.z0 + 2.6 && v < r.z1 - 2.6);
-      const querX = kx.length && (w > d * 0.9 || !kz.length); if (!querX && !kz.length) continue;
-      const wahl = querX ? kx : kz, v = wahl[Math.floor((0.2 + z() * 0.6) * wahl.length)];
-      raeume.splice(i--, 1, ...(querX ? [{ ...r, x1: v }, { ...r, x0: v }] : [{ ...r, z1: v }, { ...r, z0: v }]));
-    }
-    for (const r of raeume) { r.x = (r.x0 + r.x1) / 2; r.z = (r.z0 + r.z1) / 2; r.linien = []; r.tuer = []; r.k = kn(r.x, y, r.z); }
-    const TR = { x0: Math.min(trX, seite * xi), x1: Math.max(trX, seite * xi), z0: -zi, z1: trZ, x: seite * (xi - trB / 2), z: zVorn + 0.72, linien: [], tuer: [], treppe: true };
+    const raeume = skelett ? rohbauRaeume() : grundriss(k, art);
+    for (const r of raeume) { r.x = (r.x0 + r.x1) / 2; r.z = (r.z0 + r.z1) / 2; r.linien = []; r.tuer = []; r.k = kn(r.x, y, r.z); r.stil = ausstattung(r.art); zimmer.push({ x0: r.x0, x1: r.x1, z0: r.z0, z1: r.z1, y, art: r.art }); }
+    const TR = { x0: Math.min(trX, seite * xi), x1: Math.max(trX, seite * xi), z0: -zi, z1: trZ, x: seite * (xi - trB / 2), z: zVorn + 0.72, linien: [], tuer: [], treppe: true, art: 'flur', stil: skelett ? null : { w: F0.creme, sockel: TREPPENSOCKEL, sh: 1.2 } };
     TR.k = kn(TR.x, y, TR.z); treppenPunkt.push(TR.k);
     // gemeinsame Wände, Türen als Spannbaum plus Rundwege
     const alle = [...raeume, TR], paare = [];
@@ -149,42 +161,50 @@ export function haus(ctx, o) {
       for (const [q, p] of [['x', 'z'], ['z', 'x']]) for (const [a, c] of [[A, B], [B, A]]) if (Math.abs(a[q + '1'] - c[q + '0']) < e) {
         const u0 = Math.max(a[p + '0'], c[p + '0']), u1 = Math.min(a[p + '1'], c[p + '1']); if (u1 - u0 < 0.05) continue;
         const seitlich = (A.treppe || B.treppe) && q === 'x'; // Seitenwand des Treppenhauses bleibt zu
-        paare.push({ A, B, achse: p, c: a[q + '1'], u0, u1, mag: !seitlich && u1 - u0 > 1.7, wert: z() - (A.treppe || B.treppe ? 1 : 0) });
+        paare.push({ A, B, achse: p, c: a[q + '1'], u0, u1, mag: !seitlich && u1 - u0 > 1.38, naehe: naehe(A, B), wert: z() * 0.15 + naehe(A, B) });
       }
     }));
     paare.sort((p, q) => p.wert - q.wert); const gruppe = new Map(alle.map((r, i) => [r, i]));
     for (const p of paare) {
-      const a = gruppe.get(p.A), c = gruppe.get(p.B), rund = z(), lage = z(), kaputt = z(), oe = [];
-      if (p.mag && (a !== c || rund < 0.5)) {
+      const a = gruppe.get(p.A), c = gruppe.get(p.B), rund = z(), lage = z(), kaputt = z(), oe = [], lang = p.u1 - p.u0, fremd = p.naehe > 1.5;
+      const loch = !p.A.treppe && !p.B.treppe && lang > 2.3 && kaputt < schaden && !nass(p.A) && !nass(p.B), offen = !loch && lang > 3 && (p.A.offen && p.A.offen === p.B.offen);
+      if (p.mag && (a !== c || (fremd ? loch && rund < 0.6 : rund < (p.naehe < 0.5 ? 0.9 : p.naehe < 0.7 ? 0.45 : 0)))) { // Spannbaum, dazu Rundwege; zwischen fremden Wohnungen nur Mauerdurchbrüche
         for (const r of alle) if (gruppe.get(r) === c) gruppe.set(r, a);
-        const loch = !p.A.treppe && !p.B.treppe && kaputt < schaden, breit = loch ? 1.7 : art === 'wohnen' ? 1.15 : 1.3, sp = p.u1 - p.u0 - breit - 0.5;
-        let u = p.u0 + breit / 2 + 0.25 + sp * (0.15 + lage * 0.7); if (p.A.treppe || p.B.treppe) u = Math.max(p.u0 + breit / 2 + 0.1, Math.min(p.u1 - breit / 2 - 0.1, TR.x));
-        oe.push({ u, b: breit, y0: 0, y1: loch ? 2.4 : 2.22, art: loch ? 'loch' : 'tuer' });
+        const breit = loch ? 1.7 : offen ? Math.min(2.6, lang - 0.6) : 1.15, luft = Math.min(0.42, (lang - breit) / 2 - 0.02), sp = lang - breit - 2 * luft;
+        let u = p.u0 + luft + breit / 2 + sp * (offen || lang > 7 ? 0.3 + lage * 0.4 : lage < 0.5 ? lage * 0.2 : 1 - (1 - lage) * 0.2); if (p.A.treppe || p.B.treppe) u = Math.max(p.u0 + breit / 2 + 0.1, Math.min(p.u1 - breit / 2 - 0.1, TR.x));
+        oe.push({ u, b: breit, y0: 0, y1: loch ? 2.4 : offen ? 2.5 : 2.22, art: loch ? 'loch' : offen ? 'offen' : 'tuer', ...(p.A.treppe || p.B.treppe || /halle|lager|server|grosskueche/.test(p.A.art + p.B.art) ? { blatt: 'stahl' } : {}), wenden: (u - p.u0 < p.u1 - u) === (p.achse === 'z') }); // Scharnier zur nahen Ecke: das offene Blatt liegt dann an der Wand
         const [tx, tz] = p.achse === 'x' ? [u, p.c] : [p.c, u], q = kn(tx, y, tz);
-        for (const r of [p.A, p.B]) { kante(r.k, q); r.linien.push([navi.p[r.k], navi.p[q]]); r.tuer.push([tx, tz]); }
+        for (const r of [p.A, p.B]) {
+          const [quer, laengs] = p.achse === 'x' ? [r.z - tz, Math.abs(r.x - tx)] : [r.x - tx, Math.abs(r.z - tz)]; let v = r.k;
+          if (laengs > Math.abs(quer) * 1.5) { const e = Math.sign(quer) * Math.min(0.85, Math.abs(quer)); v = p.achse === 'x' ? kn(tx, y, tz + e) : kn(tx + e, y, tz); kante(r.k, v); r.linien.push([navi.p[r.k], navi.p[v]]); } // flacher Winkel: erst gerade vor die Tür, sonst streift der Weg die Zarge
+          kante(v, q); r.linien.push([navi.p[v], navi.p[q]]); r.tuer.push([tx, tz]);
+        }
       }
-      if (!skelett || p.A.treppe || p.B.treppe) wand(p.achse, p.c, p.u0 - (p.achse === 'x' ? 0 : INNEN / 2), p.u1 + (p.achse === 'x' ? 0 : INNEN / 2), y, h - DECKE, 0, oe, FARBE, skelett ? BETON : wf);
+      if (!skelett || p.A.treppe || p.B.treppe) wand(p.achse, p.c, p.u0 - (p.achse === 'x' ? 0 : INNEN / 2), p.u1 + (p.achse === 'x' ? 0 : INNEN / 2), y, h - DECKE, 0, oe, FARBE, skelett ? BETON : wf, skelett ? [] : [{ r: p.A, s: seiteVon(p.A, p) }, { r: p.B, s: seiteVon(p.B, p) }]);
     }
     // Außenwände
     const vorn = oeffVorn(k), hinten = oeffHinten(k), links = oeffSeite(0, k), rechts = oeffSeite(1, k);
     if (!skelett) {
-      wand('x', ZT, -X, X, y, h, 1, vorn, FARBE, wf); wand('x', -ZT, -X, X, y, h, -1, hinten, FARBE, wf);
-      wand('z', -X, -ZT + W, ZT - W, y, h, -1, links, FARBE, wf); wand('z', X, -ZT + W, ZT - W, y, h, 1, rechts, FARBE, wf);
+      const an = (test, s, p) => alle.filter(test).sort((q, r) => q[p] - r[p]).map(r => ({ r, s })), e = 0.01;
+      wand('x', ZT, -X, X, y, h, 1, vorn, FARBE, wf, an(r => r.z1 > zi - e, -1, 'x0')); wand('x', -ZT, -X, X, y, h, -1, hinten, FARBE, wf, an(r => r.z0 < -zi + e, 1, 'x0'));
+      wand('z', -X, -ZT + W, ZT - W, y, h, -1, links, FARBE, wf, an(r => r.x0 < -xi + e, 1, 'z0')); wand('z', X, -ZT + W, ZT - W, y, h, 1, rechts, FARBE, wf, an(r => r.x1 > xi - e, -1, 'z0'));
+      if (nah) optik(() => { for (const r of raeume) { kasten(r.x0, r.x1, y, y + 0.012, r.z0, r.z1, r.stil.boden); if (!r.stil.roh) kasten(r.x0, r.x1, y + h - DECKE - 0.012, y + h - DECKE, r.z0, r.z1, F0.decke); } }); // Böden und Decken je Raum
       if (k === 0) kasten(-X, X, 0, sockel, ZT - 0.02, ZT + 0.03, ZIER, 'optik');
     } else {
       for (const sx of pX.filter((_, i) => i % 2 === 0)) for (const q of [-zi + 0.2, 0, zi - 0.2]) if (!(inTreppe(sx) && q < trZ)) kasten(sx - 0.22, sx + 0.22, y, y + h - DECKE, q - 0.22, q + 0.22, BETON);
       if (k) for (const [x0, x1, z0, z1] of [[-X, X, ZT - 0.2, ZT], [-X, X, -ZT, -ZT + 0.2], [-X, -X + 0.2, -ZT, ZT], [X - 0.2, X, -ZT, ZT]]) kasten(x0, x1, y, y + (o.bruestung ?? 0.95), z0, z1, BETON);
     }
     for (const [liste, achse, c, aus] of [[vorn, 'x', ZT, 1], [hinten, 'x', -ZT, -1], [links, 'z', -X, -1], [rechts, 'z', X, 1]]) for (const f of liste) {
-      const [fx, fz] = achse === 'x' ? [f.u, c - aus * 0.95] : [c - aus * 0.95, f.u], r = raeume.find(q => fx > q.x0 && fx < q.x1 && fz > q.z0 && fz < q.z1); if (!r) continue;
+      const [fx, fz] = achse === 'x' ? [f.u, c - aus * 0.95] : [c - aus * 0.95, f.u], r = raeume.find(q => fx > q.x0 && fx < q.x1 && fz > q.z0 && fz < q.z1); if (!r) continue; if (f.art !== 'tuer') (r.fenster ??= []).push({ wand: achse === 'x' ? (aus > 0 ? 1 : 0) : aus > 0 ? 3 : 2, u: f.u, b: f.b, y0: f.y0, y1: f.y1 });
       if (f.art === 'tuer') { // Haustür: Punkt innen und außen
         const i = kn(fx, y, fz), a = kn(...(achse === 'x' ? [f.u, 0, c + aus * (sockel > 0.5 ? 0.6 + sockel / 0.18 * 0.3 : 1.1)] : [c + aus * 1.1, 0, f.u])), m = kn(...(achse === 'x' ? [f.u, y, c + aus * 0.12] : [c + aus * 0.12, y, f.u]));
         kante(r.k, i); kante(i, m); kante(m, a); r.linien.push([navi.p[r.k], navi.p[i]]); r.tuer.push([achse === 'x' ? f.u : c, achse === 'x' ? c : f.u]); navi.aussen.push({ k: a, vorn: aus > 0 });
         if (sockel > 0.3) stufen(f.u, c, aus);
+        if (!skelett && achse === 'x') haustuer(f.u, c, aus, y);
       } else if (!f.brett) (r.fen ??= []).push([fx, fz, Math.atan2(achse === 'x' ? 0 : -aus, achse === 'x' ? -aus : 0)]);
     }
     treppe(k, k === n - 1);
-    for (const r of raeume) einrichten(r, art, y, k);
+    raeume.forEach((r, i) => einrichten(r, y, k, i));
   }
   // ---------- Dach ----------
   {
@@ -211,7 +231,7 @@ export function haus(ctx, o) {
   }
   for (const [p, k] of navi.steigen) kante(p, treppenPunkt[k]);
   delete navi.steigen; delete navi.offen;
-  gesims(); aufbau(); if (leiter) feuerleiter(leiter);
+  EIN.fertig(); gesims(); if (nah && !skelett) fassade(); aufbau(); if (leiter) feuerleiter(leiter);
   if (o.schild) optik(() => { const w = Math.min(b - 1, 1.5 + o.schild.length * 0.62) / 2 + 0.04; kasten(-w, w, Y(1) + 0.04, Y(1) + 0.62, ZT, ZT + 0.15, RAHMEN); });
   if (o.fahne) optik(() => { const l = o.fahne.length * 0.72 + 0.4, x = seite * (X - 0.9), y = Y(1) + 0.7; kasten(x - 0.075, x + 0.075, y - 0.03, y + l + 0.03, ZT + 0.3, ZT + 1.2, RAHMEN); for (const q of [0.4, l - 0.4]) kasten(x - 0.03, x + 0.03, y + q, y + q + 0.06, ZT, ZT + 0.32, STAHL); });
   S.fertig(g);
@@ -223,7 +243,26 @@ export function haus(ctx, o) {
   function fertig() {
     for (const i of o.scharnier || []) if (tueren[i]) tueren[i].ry += Math.PI; // Tür schlägt an der anderen Seite an, sonst steht das offene Blatt im Weg (prüft tools/test-interaktiv.mjs)
     const hoehe = turm.reduce((m, q) => Math.max(m, dachY + q[2] * h), dachY + 2.8);
-    g.userData = { name: o.name, footprint: Math.hypot(X, ZT), hoehe, masse: [b, t], navi, steigen, tueren, beute, stockwerke: n }; return g;
+    g.userData = { name: o.name, footprint: Math.hypot(X, ZT), hoehe, masse: [b, t], navi, steigen, tueren, beute, raeume: zimmer, stockwerke: n }; return g;
+  }
+  /** Einfassung mit Sturz, Vordach (nicht unter Markisen) und Lampe an der Haustür. */
+  function haustuer(u, c, aus, y) {
+    const q = (a, e) => [Math.min(c + aus * a, c + aus * e), Math.max(c + aus * a, c + aus * e)], markise = aus > 0 && erd === 'laden';
+    if (!markise && !fern && (stil === 'klinker' || stil === 'kalk')) kasten(u - 1, u + 1, y + 2.6, y + 2.67, ...q(0, 0.62), STAHL); // Vordach ist fest
+    if (nah) optik(() => {
+      for (const s of [-1, 1]) kasten(u + s * 0.76 - 0.09, u + s * 0.76 + 0.09, y, y + 2.4, ...q(0, 0.07), ZIER); kasten(u - 0.92, u + 0.92, y + 2.38, y + 2.58, ...q(0, 0.1), ZIER);
+      if (markise) return;
+      kasten(u + 1.0, u + 1.12, y + 1.98, y + 2.02, ...q(0, 0.18), STAHL); kasten(u + 0.99, u + 1.13, y + 1.78, y + 1.98, ...q(0.05, 0.19), F0.leuchte);
+    });
+  }
+  /** Fallrohr an der Ecke und Klimageräte unter einzelnen Fenstern; ohne Kollision, eigener Zufallszähler. */
+  function fassade() {
+    if (stil !== 'klinker' && stil !== 'kalk') return; const r = zaehler((o.plan ?? 1) * 77 + n), x = -seite * (X - 0.13);
+    optik(() => {
+      for (const s of [-1, 1]) { const c = s * (ZT + 0.09); S.add(STAHL, new T.CylinderGeometry(0.05, 0.05, dachY - 0.1, 7).translate(x, dachY / 2 + 0.05, c)); for (let k = 0; k < n; k++) kasten(x - 0.075, x + 0.075, Y(k) + 1.7, Y(k) + 1.75, c - 0.08, c + 0.07, STAHL); }
+      for (let k = 1; k < n; k++) for (const s of [-1, 1]) for (const u of s > 0 ? ax : freiHinten) { if (r() > 0.14 || k === 1 && s > 0 && (o.schild || erd === 'laden') || leiter === (s > 0 ? 'vorn' : 'hinten')) continue; const c = s * ZT, y = Y(k) + FEN.y0 - 0.62, q = (a, e) => [Math.min(c + s * a, c + s * e), Math.max(c + s * a, c + s * e)];
+        kasten(u - 0.38, u + 0.38, y, y + 0.46, ...q(0.04, 0.4), WEISS); for (let i = 0; i < 5; i++) kasten(u - 0.32, u + 0.32, y + 0.07 + i * 0.075, y + 0.1 + i * 0.075, ...q(0.4, 0.412), STAHL); for (const v of [-0.3, 0.3]) kasten(u + v - 0.02, u + v + 0.02, y - 0.05, y, ...q(0, 0.4), STAHL); }
+    });
   }
   /** Freitreppe vor der Haustür (Sockel über 0,3 m). */
   function stufen(u, c, aus) {
@@ -260,12 +299,12 @@ export function haus(ctx, o) {
   function gesims() {
     if (skelett) return; const y = dachY;
     if (stil === 'klinker' || stil === 'kalk') optik(() => { // Kranzgesims mit Konsolen, Band über dem Erdgeschoss
-      const F = stil === 'klinker' && (o.plan ?? 0) % 2 ? alsStoff(0x3e4a42, 'glatt') : ZIER; kasten(-X, X, y + 0.25, y + 0.75, ZT, ZT + 0.22, F); kasten(-X, X, y + 0.75, y + 0.97, ZT - 0.05, ZT + 0.5, F);
+      const F = stil === 'klinker' && (o.plan ?? 0) % 2 ? alsStoff(0x3e4a42, 'glatt') : ZIER; S.als('', () => { kasten(-X, X, y + 0.25, y + 0.75, ZT, ZT + 0.22, F); kasten(-X, X, y + 0.75, y + 0.97, ZT - 0.05, ZT + 0.5, F); }); // fest: man steht darauf
       if (!fern) for (let x = -X + 0.3; x < X; x += 0.9) kasten(x - 0.07, x + 0.07, y + 0.05, y + 0.75, ZT, ZT + 0.4, F);
       kasten(-X, X, Y(1) - 0.32, Y(1) - 0.05, ZT, ZT + (erd === 'laden' ? 0.16 : 0.07), F);
     });
     if (erd === 'laden') optik(() => { const L = BUNT[(o.plan ?? 0) % BUNT.length]; kasten(-X + 0.15, X - 0.15, Y(1) - 0.42, Y(1) + 0.22, ZT, ZT + 0.12, L); // Ladenschild und Markise
-      if (!fern) { const q = new T.PlaneGeometry(b - 0.8, 1.35); for (const r of [0, Math.PI]) S.setz(L === BUNT[0] ? 0x73694f : POLSTER[1], q.clone().rotateY(r), [0, Y(1) - 0.62, ZT + 0.62], [-1.12, 0, 0]); } });
+      if (!fern) { const q = new T.PlaneGeometry(b - 0.8, 1.35); S.als('', () => { for (const r of [0, Math.PI]) S.setz(L === BUNT[0] ? 0x73694f : POLSTER[1], q.clone().rotateY(r), [0, Y(1) - 0.62, ZT + 0.62], [-1.12, 0, 0]); }); } });
   }
   function aufbau() {
     let y = dachY; for (const [tb, tt, ts, tz = 0, tx = 0] of turm) { const hoch = ts * 3.4; const y1 = Math.round((y + hoch) / 3.4) * 3.4; kasten(tx - tb / 2, tx + tb / 2, y, y1, tz - tt / 2, tz + tt / 2, FASSADE); optik(() => { for (const s of [-1, 1]) kasten(tx - tb / 2 - 0.12, tx + tb / 2 + 0.12, y1 - 0.5, y1 + 0.9, tz + s * (tt / 2) - 0.2, tz + s * (tt / 2) + 0.2, KALK); for (const s of [-1, 1]) kasten(tx + s * (tb / 2) - 0.2, tx + s * (tb / 2) + 0.2, y1 - 0.5, y1 + 0.9, tz - tt / 2, tz + tt / 2, KALK); }); y = y1; }
@@ -294,48 +333,76 @@ export function haus(ctx, o) {
     if (wo === 'vorn' && nah) optik(() => { for (const x of [-0.22, 0.22]) kasten(xm + L / 2 - 0.6 + x - 0.02, xm + L / 2 - 0.6 + x + 0.02, Y(1) - 1.9, Y(1) + 0.6, ...q(1.5, 1.55), STAHL); for (let i = 0; i < 8; i++) kasten(xm + L / 2 - 0.82, xm + L / 2 - 0.38, Y(1) - 1.8 + i * 0.3, Y(1) - 1.77 + i * 0.3, ...q(1.5, 1.55), STAHL); });
   }
 
-  // ---------- Einrichtung: an Wänden, nie auf den Laufwegen ----------
-  function einrichten(r, art, y, k) {
-    const w = r.x1 - r.x0, d = r.z1 - r.z0, belegt = [], c = [r.x, y, r.z];
-    // Fensterplätze für Bots, solange kein Möbel im Weg steht
-    for (const f of (r.fen || []).filter((_, i) => i % 2 === 0).slice(0, 2)) { const p = [f[0], y, f[1]]; const i = kn(...p); kante(r.k, i); navi.fenster.push([i, +f[2].toFixed(2)]); r.linien.push([c, p]); }
-    const frei = (x, q, hx, hz, luft = 0.5) => x - hx >= r.x0 + 0.02 && x + hx <= r.x1 - 0.02 && q - hz >= r.z0 + 0.02 && q + hz <= r.z1 - 0.02 && Math.hypot(Math.max(0, Math.abs(r.x - x) - hx), Math.max(0, Math.abs(r.z - q) - hz)) > luft
-      && !r.linien.some(l => schneidet(x, q, hx, hz, l[0], l[1], luft)) && !r.tuer.some(t => Math.abs(t[0] - x) < hx + 0.9 && Math.abs(t[1] - q) < hz + 0.9) && !belegt.some(e => Math.abs(e[0] - x) < hx + e[2] && Math.abs(e[1] - q) < hz + e[3]);
-    const stelle = (bw, bt, hoch, bau, frei0 = false) => { // bw = Breite an der Wand, bt = Tiefe
-      for (let v = 0; v < 7; v++) {
-        const s = Math.floor(z() * 4), a = z(), e = z(); let x, q, ry;
-        if (frei0) { x = r.x0 + 0.9 + a * (w - 1.8); q = r.z0 + 0.9 + e * (d - 1.8); ry = s % 2 ? Math.PI / 2 : 0; }
-        else if (s === 0) { x = r.x0 + bw / 2 + 0.1 + a * (w - bw - 0.2); q = r.z0 + bt / 2 + 0.1; ry = 0; } else if (s === 1) { x = r.x0 + bw / 2 + 0.1 + a * (w - bw - 0.2); q = r.z1 - bt / 2 - 0.1; ry = Math.PI; }
-        else if (s === 2) { x = r.x0 + bt / 2 + 0.1; q = r.z0 + bw / 2 + 0.1 + a * (d - bw - 0.2); ry = Math.PI / 2; } else { x = r.x1 - bt / 2 - 0.1; q = r.z0 + bw / 2 + 0.1 + a * (d - bw - 0.2); ry = -Math.PI / 2; }
-        const quer = Math.abs(Math.sin(ry)) > 0.5, hx = (quer ? bt : bw) / 2, hz = (quer ? bw : bt) / 2;
-        if (!frei(x, q, hx, hz) || hoch > 1.1 && (r.fen || []).some(f => Math.abs(f[0] - x) < hx + 1 && Math.abs(f[1] - q) < hz + 1)) continue;
-        belegt.push([x, q, hx + 0.1, hz + 0.1]); if (hoch) nur(() => kasten(x - hx, x + hx, y, y + hoch, q - hz, q + hz, P.wood, 'nur'));
-        if (nah) optik(() => bau(x, q, ry)); return true;
-      }
-      return false;
+  // ---------- Einrichtung ----------
+  function einrichten(r, y, k, i) {
+    const c = [r.x, y, r.z];
+    // Fensterplätze für Bots, davor bleibt es frei
+    for (const f of (r.fen || []).filter((_, i) => i % 2 === 0).slice(0, 2)) { const p = [f[0], y, f[1]], i = kn(...p); kante(r.k, i); navi.fenster.push([i, +f[2].toFixed(2)]); r.linien.push([c, p]); }
+    if (!nah) return; // eigener Zufallszähler je Raum: Möbel können den Grundriss nie verschieben
+    EIN.raum(r, y, h - DECKE, zaehler((o.plan ?? 1) * 1000 + k * 40 + i), (x, q, rot) => beute.push({ x, y, z: q, rot, raum: r.art }));
+  }
+
+  // ---------- Grundriss ----------
+  function ausstattung(art) { const a = RAUM[art]; if (skelett || !a.w) return null; const w = (l) => l == null ? null : Array.isArray(l) ? l[Math.floor(z() * l.length)] : l; return { w: w(a.w), sockel: w(a.sockel), sh: a.sh, boden: w(a.boden), roh: a.roh }; }
+  function nass(r) { return r.art === 'bad' || r.art === 'wc'; }
+  function seiteVon(r, p) { return (p.achse === 'x' ? r.z0 : r.x0) > p.c - 0.01 ? 1 : -1; }
+  /** Wie gern liegt zwischen zwei Räumen eine Tür? Klein = zuerst. Über 1,5: fremde Einheiten, nur wenn es anders nicht geht. */
+  function naehe(A, B) {
+    if (A.treppe || B.treppe) return WEG.has(A.art) && WEG.has(B.art) ? -1 : 0.6;
+    const wa = WEG.has(A.art), wb = WEG.has(B.art); if (wa && wb) return 0; if (A.offen && A.offen === B.offen) return 0.1;
+    if (A.e && B.e && A.e !== B.e) return 2; if (A.e === B.e) return wa || wb ? 0.3 : nass(A) || nass(B) ? 0.9 : 0.55;
+    const X = A.e ? A : B; return X.diele ? 1 : 0.4; // vom Hausflur in eine Wohnung: durch die Diele, wenn es eine gibt
+  }
+  /** Rohbau und Parkhaus: wenige große Flächen. */
+  function rohbauRaeume() { const a = o.parkdeck ? 'parkdeck' : 'rohbau'; return [seite > 0 ? { x0: -xi, x1: trX, z0: -zi, z1: trZ, art: a } : { x0: trX, x1: xi, z0: -zi, z1: trZ, art: a }, ...(() => { const v = pX.filter(q => q > -xi + 2.6 && q < xi - 2.6), m = v[Math.floor((0.3 + z() * 0.4) * v.length)]; return [{ x0: -xi, x1: m, z0: trZ, z1: zi, art: a }, { x0: m, x1: xi, z0: trZ, z1: zi, art: a }]; })()]; }
+  /**
+   * Räume eines Stockwerks. Hinten liegt neben dem Treppenhaus eine Reihe kleiner Räume, davor läuft quer der Hausflur, zur Straße
+   * liegen die Einheiten: Wohnung (Diele, Bad, Küche innen, Zimmer am Fenster), Laden mit Nebenräumen oder Büros.
+   * Trennwände stehen nur auf Pfeilerachsen (pX) bzw. zwischen den Seitenfenstern. e = Einheit, offen = Räume mit breitem Durchgang.
+   */
+  function grundriss(k, art) {
+    const l = [], neu = (x0, x1, z0, z1, a, mehr) => { if (x1 - x0 > 0.9 && z1 - z0 > 0.9) l.push({ x0, x1, z0, z1, art: a, ...mehr }); }, wahl = (q) => q[Math.floor(z() * q.length)];
+    const zWand = (v, min = v - 0.35) => { let best = v, bd = 1e9; if (!seiten[0] && !seiten[1]) return v; for (let i = 0; i < 28; i++) for (const s of [1, -1]) { const q = v + s * i * 0.1, d = Math.min(...az.map(a => Math.abs(a - q))); if (d >= 0.78 && q >= min && i < bd) { bd = i; best = q; } } return best; };
+    const familie = b < 10, tuerX = ax[tuerVorn], [hx0, hx1] = seite > 0 ? [-xi, trX] : [trX, xi], pf = (a, b, m = 2.2) => pX.filter(v => v > a + m && v < b - m), naechst = (l, v) => l.reduce((m, q) => Math.abs(q - v) < Math.abs(m - v) ? q : m, l[0]);
+    /** Teilt [a, b] an Pfeilern in Stücke mit den Anteilen aus muster [[Breite in Achsen, Art], …] (wiederholt sich). */
+    const reihe = (a, b, muster) => { const r = []; let x = a, i = 0; while (b - x > 0.5) { const [m, t] = muster[i++ % muster.length], v = pf(x, b, 2.2).filter(q => q > x + 2.2), q = v.length ? naechst(v, x + m * RX + (x === a ? 0.5 : 0)) : null, e = q == null || b - q < 2.2 || b - x < m * RX + 1.4 ? b : q; r.push([x, e, t]); x = e; } return r; };
+    const hinten = (muster) => { for (const [a, b, t] of reihe(hx0, hx1, seite > 0 ? muster : muster.slice().reverse())) neu(a, b, -zi, trZ, k === 0 && tuerHinten > a && tuerHinten < b ? HINTERTUER[art] ?? t : t, { e: 'h' + (/studio|hotel/.test(t) ? a.toFixed(1) : '') }); };
+    const HINTERTUER = { laden: n === 1 ? 'grosskueche' : 'lager', buero: 'abstell', wohnen: familie ? 'kueche' : 'wasch', lager: 'lager' };
+    if (art === 'lager') { hinten([[2, 'buero'], [2, 'umkleide'], [3, 'lager']]); const v = k ? pf(-xi, xi, 7) : []; if (v.length && z() < 0.6) { const m = wahl(v); neu(-xi, m, trZ, zi, 'halle', { offen: 'h' }); neu(m, xi, trZ, zi, 'halle', { offen: 'h' }); } else neu(-xi, xi, trZ, zi, 'halle'); return l; }
+    if (n === 1) { hinten([[3, 'grosskueche'], [1, 'wc']]); neu(-xi, xi, trZ, zi, 'laden'); return l; } // Imbiss
+    const zk = zWand(trZ + 1.75), T0 = zi - zk; neu(-xi, xi, trZ, zk, 'flur');
+    const einheit = (a, b, plan = 'wohnung') => { // Wohnung zwischen Flur und Straße
+      const e = 'w' + a.toFixed(1), br = b - a, za = zWand(zk + 2.6), zm = T0 > 9.6 ? zWand(za + 3.1) : za, v = br > 6.6 ? naechst(pf(a, b, 2.4), a + br * (z() < 0.5 ? 0.35 : 0.65)) : null, eng = br < 4.2, D2 = 2.3, m = v ?? (a + b) / 2;
+      const zimmer = plan === 'hotel' ? ['hotel', 'schlaf', 'schlaf'] : plan === 'schlafen' ? ['schlaf', 'kind', 'kind'] : ['wohn', 'schlaf', 'kind'];
+      if (T0 < 6.2) { neu(a, b, zk, zi, zimmer[0], { e }); return; }
+      if (eng) { neu(a, b, zk, za, wahl(['bad', 'abstell', 'diele']), { e }); if (zm > za) neu(a, b, za, zm, 'kueche', { e }); neu(a, b, zm, zi, wahl(['arbeit', 'wohn', 'schlaf']), { e }); return; }
+      // innen: Bad | Diele | Abstellraum; die Diele liegt so, dass beide Zimmer von ihr abgehen
+      let d0 = m - D2 / 2 - (v ? 0.4 : 0), d1 = m + D2 / 2 + (v ? 0.4 : 0); if (br < 6.6) { if (z() < 0.5) { d0 = a; d1 = a + D2; } else { d0 = b - D2; d1 = b; } } if (d0 - a < 1.75) d0 = a; if (b - d1 < 1.75) d1 = b;
+      neu(d0, d1, zk, za, 'diele', { e, diele: 1 }); const R = [[a, d0], [d1, b]].filter(q => q[1] - q[0] > 1); R.sort((p, q) => (q[1] - q[0]) - (p[1] - p[0])); R.forEach(([p, q], i) => { if (i === 0 && q - p > 4.3) { neu(p, p + 2.2, zk, za, 'abstell', { e, diele: 1 }); neu(p + 2.2, q, zk, za, 'bad', { e, diele: 1 }); } else neu(p, q, zk, za, i ? 'abstell' : 'bad', { e, diele: 1 }); });
+      if (zm > za) { const t = (a + b) / 2 + (z() - 0.5) * 0.6; const o1 = z() < 0.5; neu(a, t, za, zm, o1 ? 'kueche' : plan === 'hotel' ? 'arbeit' : 'schlaf', { e, diele: 1 }); neu(t, b, za, zm, o1 ? (plan === 'hotel' ? 'arbeit' : 'schlaf') : 'kueche', { e, diele: 1 }); }
+      if (v == null) neu(a, b, zm, zi, zimmer[0], { e, diele: 1 }); else { const gross = v - a > b - v; neu(a, v, zm, zi, gross ? zimmer[0] : wahl(zimmer.slice(1)), { e, diele: 1 }); neu(v, b, zm, zi, gross ? wahl(zimmer.slice(1)) : zimmer[0], { e, diele: 1 }); }
     };
-    const teil = (x, q, ry) => (f, W2, H, D, u, v, l = 0) => S.setz(f, new T.BoxGeometry(W2, H, D), [x + u * Math.cos(ry) + l * Math.sin(ry), y + v, q - u * Math.sin(ry) + l * Math.cos(ry)], [0, ry, 0]);
-    const dinge = {
-      bett: () => stelle(1.5, 2.1, 0.5, (x, q, ry) => { const p = teil(x, q, ry); p(MOEBEL, 1.5, 0.28, 2.05, 0, 0.2); p(MOEBEL, 1.5, 0.85, 0.07, 0, 0.5, -1); p(LEINEN, 1.4, 0.2, 1.95, 0, 0.43); p(POLSTER[Math.floor(S.z() * 4)], 1.46, 0.09, 1.3, 0, 0.53, 0.3); for (const s of [-0.35, 0.35]) p(LEINEN, 0.55, 0.12, 0.34, s, 0.58, -0.72); }),
-      sofa: () => stelle(2.0, 0.9, 0.8, (x, q, ry) => { const p = teil(x, q, ry), f = POLSTER[Math.floor(S.z() * 4)]; p(f, 2, 0.4, 0.88, 0, 0.24); p(f, 2, 0.5, 0.24, 0, 0.6, -0.32); for (const s of [-0.9, 0.9]) p(f, 0.2, 0.62, 0.88, s, 0.31); for (const s of [-0.4, 0.4]) p(f, 0.76, 0.12, 0.6, s, 0.48, 0.1); }),
-      schrank: () => stelle(1.2, 0.6, 2.05, (x, q, ry) => { const p = teil(x, q, ry); p(MOEBEL, 1.2, 2.05, 0.58, 0, 1.03); for (const s of [-0.3, 0.3]) { p(DIELE, 0.56, 1.85, 0.03, s, 1.05, 0.3); p(STAHL, 0.02, 0.14, 0.03, s * 0.2, 1.05, 0.33); } }),
-      regal: () => stelle(1.25, 0.34, 1.8, (x, q, ry) => R.regal(x, y, q, ry)),
-      kueche: () => stelle(2.4, 0.64, 0.92, (x, q, ry) => { const p = teil(x, q, ry); p(WEISS, 2.4, 0.86, 0.6, 0, 0.43); p(STAHL, 2.42, 0.05, 0.64, 0, 0.9); p(BLECH, 0.6, 0.88, 0.62, 0.85, 0.46, 0.01); for (const s of [-0.9, -0.3, 0.3]) p(RAHMEN, 0.02, 0.7, 0.01, s, 0.44, 0.31); p(WEISS, 2.2, 0.6, 0.32, 0, 1.85, -0.15); }),
-      tisch: () => stelle(1.5, 0.9, 0.78, (x, q, ry) => { const um = S.z() < 0.3; R.tisch(x, y, q, ry, um); R.stuhl(x + 0.3, y, q + 0.75, S.z() * 6, S.z() < 0.4); }, true),
-      schreibtisch: () => stelle(1.6, 0.8, 0.78, (x, q, ry) => { const p = teil(x, q, ry); p(MOEBEL, 1.6, 0.04, 0.8, 0, 0.75); for (const s of [-0.72, 0.72]) p(STAHL, 0.05, 0.73, 0.7, s, 0.37); p(STAHL, 0.4, 0.55, 0.6, 0.5, 0.3); p(RAHMEN, 0.55, 0.34, 0.03, -0.1, 1.05, -0.15); p(RAHMEN, 0.2, 0.12, 0.12, -0.1, 0.83, -0.15); p(RAHMEN, 0.42, 0.02, 0.14, -0.1, 0.78, 0.15); }),
-      trennwand: () => stelle(2.2, 0.12, 1.4, (x, q, ry) => { const p = teil(x, q, ry); p(POLSTER[1], 2.2, 1.3, 0.06, 0, 0.72); for (const s of [-1.1, 1.1]) p(BLECH, 0.05, 1.42, 0.09, s, 0.71); p(BLECH, 2.2, 0.05, 0.09, 0, 1.4); }, true),
-      akten: () => stelle(0.95, 0.6, 1.32, (x, q, ry) => { const p = teil(x, q, ry); for (const s of [-0.24, 0.24]) { p(BLECH, 0.46, 1.32, 0.6, s, 0.66); for (let i = 0; i < 4; i++) p(STAHL, 0.16, 0.03, 0.03, s, 0.2 + i * 0.32, 0.31); } }),
-      ladenregal: () => stelle(2.6, 0.75, 1.5, (x, q, ry) => { const p = teil(x, q, ry); p(BLECH, 2.6, 1.5, 0.04, 0, 0.75); for (const v of [0.1, 0.5, 0.9, 1.25]) { p(WEISS, 2.6, 0.03, 0.72, 0, v); for (let i = 0; i < 7; i++) if (S.z() < 0.6) { const u = -1.1 + i * 0.36; p([KARTON, ...BUNT][Math.floor(S.z() * 5)], 0.22 + S.z() * 0.1, 0.14 + S.z() * 0.12, 0.22, u, v + 0.11, S.z() < 0.5 ? 0.2 : -0.2); } } }, true),
-      tresen: () => stelle(2.8, 0.7, 1.08, (x, q, ry) => { const p = teil(x, q, ry); p(MOEBEL, 2.8, 1.02, 0.62, 0, 0.51); p(STAHL, 2.86, 0.05, 0.7, 0, 1.05); p(RAHMEN, 0.4, 0.3, 0.38, 0.8, 1.22); }, true),
-      kisten: () => { const zwei = z() < 0.5; return stelle(1.25, 1.25, zwei ? 2.3 : 1.15, (x, q, ry) => { const p = teil(x, q, ry), f = S.z() < 0.5 ? P.wood : KARTON; for (let i = 0; i < (zwei ? 2 : 1); i++) { p(f, 1.2, 1.1, 1.2, 0, 0.6 + i * 1.15); if (f === P.wood) for (const v of [0.1, 1.05]) p(P.woodDark, 1.24, 0.1, 1.24, 0, v + i * 1.15 + 0.03); else p(LEINEN, 1.21, 0.02, 0.12, 0, 1.15 + i * 1.15); } }, z() < 0.6); },
-      hochregal: () => stelle(3.2, 0.9, 2.6, (x, q, ry) => { const p = teil(x, q, ry); for (const s of [-1.58, 0, 1.58]) for (const l of [-0.42, 0.42]) p(STAHL, 0.07, 2.6, 0.07, s, 1.3, l); for (const v of [0.12, 1.0, 1.9]) { p(ROST, 3.2, 0.06, 0.9, 0, v); for (let i = 0; i < 4; i++) if (S.z() < 0.75) p(S.z() < 0.7 ? KARTON : P.wood, 0.5 + S.z() * 0.2, 0.4 + S.z() * 0.25, 0.6, -1.2 + i * 0.8, v + 0.32); } }, true),
-      schutt: () => stelle(1.1, 1.1, 0, (x, q) => { const yy = y; S.als('optik', () => { for (let i = 0; i < 9; i++) S.setz(i % 2 ? KLINKER : PUTZ[2], new T.DodecahedronGeometry(0.06 + S.z() * 0.12, 0), [x + (S.z() - 0.5) * 1.1, yy + 0.04, q + (S.z() - 0.5) * 1.1], [S.z() * 3, S.z() * 3, 0], [1.3, 0.6, 1]); }); }, true),
-    };
-    const PLAN = { wohnen: [['bett', 'schrank', 'regal'], ['sofa', 'tisch', 'regal'], ['kueche', 'tisch', 'schrank'], ['bett', 'sofa', 'akten']][Math.floor(z() * 4)], buero: ['schreibtisch', 'akten', 'trennwand', 'schreibtisch', 'regal', 'trennwand'], laden: ['tresen', 'ladenregal', 'ladenregal', 'ladenregal', 'kisten', 'ladenregal'], lager: ['hochregal', 'kisten', 'hochregal', 'kisten', 'kisten', 'hochregal'], rohbau: ['kisten', 'schutt', 'schutt', 'kisten'] }[skelett ? 'rohbau' : art];
-    const menge = Math.min(14, Math.max(2, Math.round(w * d / 6.5))); for (let i = 0; i < menge; i++) dinge[i < PLAN.length || art !== 'wohnen' ? PLAN[i % PLAN.length] : 'schutt']();
-    if (nah && !skelett) optik(() => { R.unrat(r.x, y + 0.012, r.z, w - 0.8, d - 0.8, 8); const f = WEISS, L = art === 'wohnen' ? 0.35 : 1.4; for (const q of d > 6 ? [-d / 4, d / 4] : [0]) kasten(r.x - L / 2, r.x + L / 2, y + h - DECKE - 0.09, y + h - DECKE, r.z + q - 0.1, r.z + q + 0.1, f); });
-    // Platz für eine Kiste: Ecke oder Wandstück ohne Möbel
-    for (let v = 0; v < 24; v++) { const s = Math.floor(z() * 4), a = z(), x = s < 2 ? r.x0 + 1 + a * (w - 2) : s === 2 ? r.x0 + 0.85 : r.x1 - 0.85, q = s === 0 ? r.z0 + 0.85 : s === 1 ? r.z1 - 0.85 : r.z0 + 1 + a * (d - 2); if (frei(x, q, 0.7, 0.7, 0.05)) { beute.push({ x: +x.toFixed(2), y, z: +q.toFixed(2), rot: [0, Math.PI, Math.PI / 2, -Math.PI / 2][s] }); break; } }
+    const einheiten = (a, b, plan) => { const br = b - a; if (br < 9.5) { einheit(a, b, plan); return; } const v = pf(a, b, 4.6); if (!v.length) { einheit(a, b, plan); return; } const m = br > 15.5 ? naechst(v, a + br / 3) : naechst(v, a + br * (0.42 + z() * 0.16)); einheit(a, m, plan); einheiten(m, b, plan); };
+    if (art === 'laden') { // Laden zur Straße, dahinter Lager, Durchgang und Büro
+      const za = T0 > 8 ? zWand(zk + 2.9) : zk, feld = reihe(-xi, xi, b > 25 ? [[4, 'laden']] : [[99, 'laden']]); for (const [p, q, t] of feld) neu(p, q, za, zi, t, { offen: 'laden', e: 'laden' });
+      if (za > zk) { const v = pf(-xi, xi, 2.2), d0 = v.length ? naechst(v, (z() - 0.5) * xi) : -1, r = Math.min(xi, d0 + 2.3); neu(-xi, d0, zk, za, o.geschaeft === 'baeckerei' ? 'grosskueche' : 'lager', { e: 'laden' }); neu(d0, r, zk, za, 'diele'); if (xi - r > 5) { neu(r, r + (xi - r) / 2, zk, za, 'buero', { e: 'laden' }); neu(r + (xi - r) / 2, xi, zk, za, 'lager', { e: 'laden' }); } else neu(r, xi, zk, za, 'lager', { e: 'laden' }); }
+      hinten([[2, 'lager'], [1, 'wc'], [2, 'umkleide'], [2, 'buero']]); return l;
+    }
+    if (art === 'buero') {
+      const halb = (a, b2, m) => { for (const [p, q, t] of reihe(a, b2, m)) { const e = 'b' + p.toFixed(1); if (/konferenz|chef|buero/.test(t) && T0 > 8.5) { const zm = zWand(zk + 3.6); neu(p, q, zk, zm, wahl(['archiv', 'server', 'archiv', 'teekueche']), { e }); neu(p, q, zm, zi, t, { e }); } else neu(p, q, zk, zi, t, { e }); } };
+      const M = [[[5, 'grossraum'], [2, 'konferenz'], [2, 'chef']], [[2, 'chef'], [4, 'grossraum'], [3, 'konferenz']], [[2, 'konferenz'], [5, 'grossraum'], [2, 'buero']]];
+      if (k === 0) { const v0 = naechst(pf(-xi, xi, 4), tuerX - 2.4 * RX), v1 = naechst(pf(-xi, xi, 4), tuerX + 2.4 * RX); halb(-xi, v0, [[4, 'grossraum'], [2, 'konferenz']]); neu(v0, v1, zk, zi, 'lobby'); halb(v1, xi, [[3, 'speise'], [3, 'buero']]); } else halb(-xi, xi, M[(k + (o.plan ?? 0)) % 3]);
+      hinten([[2, 'teekueche'], [1, 'wc'], [2, 'buero'], [1, 'server'], [2, 'chef'], [2, 'archiv']]); return l;
+    }
+    // Wohnen (auch Hotel)
+    const plan = o.hotel ? 'hotel' : familie && k % 2 ? 'schlafen' : 'wohnung';
+    if (k === 0) { // Eingangsflur von der Haustür bis zum Hausflur
+      let e0 = -xi, e1 = xi; for (const v of pX) { if (v < tuerX) e0 = Math.max(e0, v); if (v > tuerX) e1 = Math.min(e1, v); } if (e0 + xi < 2.2) e0 = -xi; if (xi - e1 < 2.2) e1 = xi;
+      if (o.hotel) { if (e0 > -xi) neu(-xi, e0, zk, zi, 'speise', { e: 'gast' }); neu(e0, xi, zk, zi, 'lobby'); hinten([[2, 'grosskueche'], [1, 'wc'], [2, 'wasch']]); return l; }
+      neu(e0, e1, zk, zi, 'eingang'); if (e0 > -xi) einheit(-xi, e0); if (e1 < xi) einheit(e1, xi); hinten(familie ? [[3, 'kueche']] : [[2, 'wasch'], [1, 'abstell'], [2, 'studio']]); return l;
+    }
+    einheiten(-xi, xi, plan); hinten(familie ? [[3, k % 2 ? 'schlaf' : 'kueche']] : o.hotel ? [[2, 'hotel'], [1, 'bad'], [2, 'hotel']] : [[2, 'studio'], [1, 'bad'], [2, 'studio'], [1, 'wasch']]);
+    return l;
   }
 }
 
@@ -344,27 +411,27 @@ const L = [true, false], RE = [false, true], B2 = [true, true];
 /** Alle Haustypen: Kürzel → Bauplan. Breiten sind Vielfache von 3 m, damit Häuserzeilen aufgehen. */
 export const HAUSTYPEN = {
   reihe1: { name: 'Reihenhaus', b: 9, t: 16, n: 4, sockel: 0.9, tuer: 0, plan: 3, leiter: null, raum: 20 },
-  reihe2: { name: 'Reihenhaus', b: 9, t: 17, n: 3, sockel: 0.9, tuer: 2, seite: -1, plan: 8, raum: 24 },
-  reihe3: { name: 'Reihenhaus', b: 9, t: 16, n: 5, stil: 'kalk', tuer: 1, plan: 21, raum: 22, scharnier: [15, 35] },
-  miet1: { name: 'Mietshaus', fahne: 'HOTEL', b: 12, t: 19, n: 5, leiter: 'vorn', plan: 5, wasserturm: true, raum: 22 },
-  miet2: { name: 'Mietshaus mit Laden', schild: 'BÄCKEREI HARTWIG', b: 15, t: 19, n: 5, erd: 'laden', leiter: 'hinten', seite: -1, plan: 12, wasserturm: true, raum: 24 },
-  miet3: { name: 'Mietshaus mit Laden', schild: 'WASCHSALON', b: 12, t: 18, n: 4, erd: 'laden', leiter: 'vorn', plan: 17, raum: 20, schaden: 0.4 },
-  eckL: { name: 'Eckhaus mit Laden', schild: 'FEINKOST AM ECK', b: 18, t: 19, n: 4, erd: 'laden', seiten: L, seite: 1, leiter: 'hinten', plan: 31, wasserturm: true, scharnier: [46] },
-  eckR: { name: 'Eckhaus mit Laden', schild: 'EISENWAREN BRANDT', b: 18, t: 19, n: 4, erd: 'laden', seiten: RE, seite: -1, leiter: 'hinten', plan: 34, wasserturm: true },
+  reihe2: { name: 'Reihenhaus', b: 9, t: 17, n: 3, sockel: 0.9, tuer: 2, seite: -1, plan: 8, scharnier: [9], raum: 24 },
+  reihe3: { name: 'Reihenhaus', b: 9, t: 16, n: 5, stil: 'kalk', tuer: 1, plan: 21, scharnier: [36], raum: 22 },
+  miet1: { name: 'Mietshaus', fahne: 'HOTEL', hotel: true, b: 12, t: 19, n: 5, leiter: 'vorn', plan: 5, wasserturm: true, raum: 22 },
+  miet2: { name: 'Mietshaus mit Laden', schild: 'BÄCKEREI HARTWIG', geschaeft: 'baeckerei', b: 15, t: 19, n: 5, erd: 'laden', leiter: 'hinten', seite: -1, plan: 12, scharnier: [35], wasserturm: true, raum: 24 },
+  miet3: { name: 'Mietshaus mit Laden', schild: 'WASCHSALON', geschaeft: 'waschsalon', b: 12, t: 18, n: 4, erd: 'laden', leiter: 'vorn', plan: 17, raum: 20, schaden: 0.4 },
+  eckL: { name: 'Eckhaus mit Laden', schild: 'FEINKOST AM ECK', geschaeft: 'feinkost', b: 18, t: 19, n: 4, erd: 'laden', seiten: L, seite: 1, leiter: 'hinten', plan: 31, wasserturm: true },
+  eckR: { name: 'Eckhaus mit Laden', schild: 'EISENWAREN BRANDT', geschaeft: 'eisenwaren', b: 18, t: 19, n: 4, erd: 'laden', seiten: RE, seite: -1, leiter: 'hinten', plan: 34, scharnier: [6], wasserturm: true },
   eckHL: { name: 'Eckhaus', b: 15, t: 19, n: 6, seiten: L, seite: 1, plan: 45, stil: 'kalk', raum: 22 },
-  eckHR: { name: 'Eckhaus', b: 15, t: 19, n: 6, seiten: RE, seite: -1, plan: 46, stil: 'kalk', raum: 22 },
+  eckHR: { name: 'Eckhaus', b: 15, t: 19, n: 6, seiten: RE, seite: -1, plan: 46, scharnier: [46], stil: 'kalk', raum: 22 },
   buero1: { name: 'Bürohaus', b: 21, t: 19, n: 5, stil: 'beton', nutzung: 'buero', seiten: B2, plan: 52, raum: 60 },
-  buero2: { name: 'Bürohaus', schild: 'BUCHHANDLUNG', fahne: 'KONTOR', b: 18, t: 20, n: 7, stil: 'kalk', nutzung: 'buero', erd: 'laden', seite: -1, plan: 57, raum: 45, scharnier: [14] },
-  hoch1: { name: 'Hochhaus', b: 24, t: 20, n: 4, stil: 'kalk', nutzung: 'buero', seiten: B2, plan: 61, raum: 60, scharnier: [37], turm: [[22, 12, 14, 3.5], [16, 9, 7, 3.5]] },
-  hoch2: { name: 'Hochhaus', schild: 'KAUFHAUS LINDEN', fahne: 'LINDEN', b: 30, t: 20, n: 4, stil: 'beton', nutzung: 'buero', erd: 'laden', seiten: B2, seite: -1, plan: 66, raum: 70, turm: [[26, 10, 26, 4.75]] },
+  buero2: { name: 'Bürohaus', schild: 'BUCHHANDLUNG', geschaeft: 'buecher', fahne: 'KONTOR', b: 18, t: 20, n: 7, stil: 'kalk', nutzung: 'buero', erd: 'laden', seite: -1, plan: 57, raum: 45 },
+  hoch1: { name: 'Hochhaus', b: 24, t: 20, n: 4, stil: 'kalk', nutzung: 'buero', seiten: B2, plan: 61, raum: 60, turm: [[22, 12, 14, 3.5], [16, 9, 7, 3.5]] },
+  hoch2: { name: 'Hochhaus', schild: 'KAUFHAUS LINDEN', geschaeft: 'kaufhaus', fahne: 'LINDEN', b: 30, t: 20, n: 4, stil: 'beton', nutzung: 'buero', erd: 'laden', seiten: B2, seite: -1, plan: 66, raum: 70, turm: [[26, 10, 26, 4.75]] },
   hoch3: { name: 'Hochhaus', b: 24, t: 20, n: 3, stil: 'beton', nutzung: 'buero', seiten: B2, plan: 69, raum: 60, turm: [[21, 12, 19, 3.6]] },
   nadel: { name: 'Eisenhafener Turm', b: 36, t: 24, n: 5, stil: 'kalk', nutzung: 'buero', seiten: B2, plan: 73, raum: 70, turm: [[32, 16, 12, 3.5], [24, 13, 12, 3.5], [16, 11, 8, 3.5], [10, 8, 4, 3.5]], spitze: 26 },
-  lager1: { name: 'Lagerhaus', b: 24, t: 20, n: 2, h: 4.4, nutzung: 'lager', seiten: B2, plan: 81, leiter: 'hinten', schaden: 0.6 },
+  lager1: { name: 'Lagerhaus', b: 24, t: 20, n: 2, h: 4.4, nutzung: 'lager', seiten: B2, plan: 81, scharnier: [7], leiter: 'hinten', schaden: 0.6 },
   lager2: { name: 'Lagerhaus', b: 30, t: 20, n: 3, h: 4.4, nutzung: 'lager', seite: -1, seiten: B2, plan: 84, leiter: 'hinten', schaden: 0.6 },
-  diner: { name: 'Imbiss', schild: 'IMBISS ZUR FÄHRE', fahne: 'IMBISS', b: 15, t: 12, n: 1, stil: 'beton', nutzung: 'laden', erd: 'laden', seiten: B2, plan: 91 },
-  laden1: { name: 'Ladenzeile', schild: 'PFANDLEIHE', fahne: 'PFAND', b: 12, t: 16, n: 2, erd: 'laden', leiter: 'hinten', plan: 95, raum: 30 },
+  diner: { name: 'Imbiss', schild: 'IMBISS ZUR FÄHRE', geschaeft: 'imbiss', fahne: 'IMBISS', b: 15, t: 12, n: 1, stil: 'beton', nutzung: 'laden', erd: 'laden', seiten: B2, plan: 91 },
+  laden1: { name: 'Ladenzeile', schild: 'PFANDLEIHE', geschaeft: 'pfand', fahne: 'PFAND', b: 12, t: 16, n: 2, erd: 'laden', leiter: 'hinten', plan: 95, raum: 30 },
   rohbau: { name: 'Rohbau', b: 24, t: 20, n: 6, stil: 'beton', nutzung: 'lager', skelett: true, plan: 101 },
-  parkhaus: { name: 'Parkhaus', b: 30, t: 20, n: 4, stil: 'beton', nutzung: 'lager', skelett: true, seite: -1, bruestung: 1.05, plan: 105 },
+  parkhaus: { name: 'Parkhaus', b: 30, t: 20, n: 4, stil: 'beton', nutzung: 'lager', skelett: true, seite: -1, bruestung: 1.05, parkdeck: true, plan: 105 },
 };
 const SCHILDFARBE = [0x2b3a35, 0x5a1614, 0x1f2f45, 0x3a2c1c, 0x1b1b1d];
 const bauer = (id) => (ctx) => haus(ctx, HAUSTYPEN[id]);

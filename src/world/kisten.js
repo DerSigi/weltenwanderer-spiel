@@ -19,7 +19,7 @@ export function kistenListe(world, col) {
   const put = (kind, { x, z, rot, y: hoehe, inside }) => {
     for (const a of [-4, 0, 4]) for (const b of [-4, 0, 4]) if (raster.get(feld(x + a, z + b))?.some(c => Math.hypot(c.x - x, c.z - z) < 1.8 && (hoehe == null || Math.abs(c.y - hoehe) < 2))) return false;
     const y = free(x, z, hoehe); if (y == null) return false;
-    const c = { cid: (kind === 'chest' ? 'c' : 'a') + anzahl[kind]++, kind, x, y, z, rot, weit: hoehe == null ? 160 : inside ? 45 : 100 }, f = feld(x, z);
+    const c = { cid: (kind === 'chest' ? 'c' : 'a') + anzahl[kind]++, kind, x, y, z, rot, weit: hoehe == null ? 160 : inside ? 32 : 100 }, f = feld(x, z);
     out.push(c); if (!raster.has(f)) raster.set(f, []); raster.get(f).push(c); return true;
   };
   for (const spot of lootSpots(world, { roadDist, heightAt })) for (const c of spot.cands) if (put(spot.kind, c)) break;

@@ -21,8 +21,10 @@ export const MAPS = [
 ];
 /** Karten für eine Spielart aus net/modi.js: kleine für die Runden-Modi (der Sprengsatz braucht `bombe`), große für Battle Royale. */
 export const kartenFuer = (art) => MAPS.filter(m => !!m.arena === !!art.arena && (art.id !== 'bombe' || m.bombe));
+/** Letzter Eintrag der Kartenwahl: Der Server lost vor jeder Runde eine Karte der Spielart aus (gamelogic.js, `auslosen`). */
+export const ZUFALL = { id: 'zufall', name: 'Zufällige Karte', description: 'Vor jeder Runde wird eine neue Karte ausgelost.' };
 export const cleanMap = (id) => MAPS.some(m => m.id === id) ? id : DEFAULT_MAP;
-export const mapName = (id) => (MAPS.find(m => m.id === id) || MAPS[0]).name;
+export const mapName = (id) => id === ZUFALL.id ? ZUFALL.name : (MAPS.find(m => m.id === id) || MAPS[0]).name;
 const EXTRA_SIZE = 1040;
 /** Seitenlänge der aktiven Karte (live, ändert sich mit setMap). */
 export let WORLD_SIZE = 1600;

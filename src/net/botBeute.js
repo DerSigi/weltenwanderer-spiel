@@ -2,7 +2,7 @@
 // Was ein Bot trägt, steht wie beim Menschen im Zustand (inv, am, md, gr) und fällt beim Ausscheiden zu Boden.
 import { WEAPONS, AMMO, fullReloadTime } from '../game/weapons.js';
 import { GEAR, RANKS, gearRarity, gearTier, activeSynergies } from '../game/gear.js';
-import { MEDS } from './gamelogic.js';
+import { MEDS } from './heilmittel.js';
 import { gehen, flach, standplatz, TEMPO } from './botWege.js';
 
 // Grundwert je Waffe und Entfernung, in der sie sich wohlfühlt [von, bis] in Metern
