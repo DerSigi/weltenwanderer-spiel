@@ -19,6 +19,7 @@ import { createLobby } from './ui/lobby.js';
 import { KATEGORIEN, EMOTES, gleiterById, emoteById } from './game/kosmetik.js';
 import * as Fortschritt from './game/fortschritt.js';
 import { buildAirship, buildGlider } from './vehicles/airship.js';
+import { zeigeGleiter } from './vehicles/schirm.js';
 import * as C from './items/containers.js';
 import { createLocalConnection, createWsConnection, LOBBY, TEAM_COLORS, MEDS } from './net/gamelogic.js';
 import { hasStarter, setupSpielnetz } from './net/spielnetz.js';
@@ -1351,7 +1352,7 @@ function updateCamera(dt, t) {
   if (r && z.zielen !== me.fremdZiel) { me.fremdZiel = (me.fremdZiel ?? 0) + (z.zielen - (me.fremdZiel ?? 0)) * (1 - Math.exp(-14 * dt)); z.zielen = me.fremdZiel; }
   egoWaffe.update(dt, z);
   grafik.ziel = !r && scoped ? 0 : z.zielen; grafik.unterWasser = camera.position.y < WATER_LEVEL && heightAt(camera.position.x, camera.position.z) < WATER_LEVEL;
-  koerper(!lebt ? (me.collapse && me.inMatch !== false ? (r ? 'voll' : 'schatten') : 'aus') : me.fly || me.air === 'bus' ? 'aus' : me.sitz ? (fahrzeuge.faehrt ? 'emote' : 'ego') : me.emote || me.seil ? 'emote' : me.down || me.sliding || me.swimming || me.mantle || me.air === 'fall' || haltung.h < 1 ? 'schatten' : 'ego');
+  koerper(!lebt ? (me.collapse && me.inMatch !== false ? (r ? 'voll' : 'schatten') : 'aus') : me.fly || me.air === 'bus' ? 'aus' : me.sitz ? (fahrzeuge.faehrt ? 'emote' : 'ego') : me.emote || me.seil || me.air === 'glide' ? 'emote' : me.down || me.sliding || me.swimming || me.mantle || me.air === 'fall' || haltung.h < 1 ? 'schatten' : 'ego');
   $('scope').style.display = scoped && me.alive ? 'block' : 'none';
   const label = me.ads && def ? String(def.zoom).replace('.', ',') + '×' : '';
   if ($('magnification').textContent !== label) $('magnification').textContent = label;
@@ -1455,7 +1456,7 @@ function update(dt, t) {
       if (me.seil) meinLeben.fremd(dt, 'seil', () => poseSeil(myModel.userData.parts, posePlayer, t)); else if (me.emote) meinLeben.fremd(dt, pose, () => playEmote(myModel.userData.parts, me.emote.id, nowS() - me.emote.t0)); else meinLeben.pose(dt, pose);
     }
     if (me.sitz && me.alive) fahrzeuge.meineFigur(myModel, myModel.userData.parts, !!bodyWeapon); else if (me.alive) koerperAnsAuge(); if (me.seil) interaktiv.greifeSelbst(myModel.userData.parts);
-    myGlider.visible = pose === 'glide'; if (myGlider.visible) myGlider.userData.update?.(t);
+    zeigeGleiter(myGlider, pose === 'glide', dt, t);
     if (bodyWeapon) bodyWeapon.visible = !me.down && !fahrzeuge.faehrt && !me.emote && !me.air && !me.seil;
   }
   // Schussrichtung und Mündung aus dem aktuellen Bild übernehmen.
@@ -1495,7 +1496,7 @@ function update(dt, t) {
     if (!(r.collapse && updateCollapse(r, r.parts, r.root, dt, r.bleedOut)) && animate && pose !== 'sitz') { poseRemote(r, pose, t, r.poseDt); r.poseDt = 0; }
     fahrzeuge.figur(r);
     if (pose === 'glide' && !r.glider) { r.glider = makeGliderFor(r.color, r.gliderId); r.root.add(r.glider); }
-    if (r.glider) { r.glider.visible = pose === 'glide'; if (r.glider.visible) r.glider.userData.update?.(t); }
+    if (r.glider) zeigeGleiter(r.glider, pose === 'glide', dt, t);
     if (r.tag) { r.tag.visible = r.alive && (game.phase === 'lobby' || r.dummy || isMate(r) || r.cur.distanceTo(me.pos) < 18); r.tag.material.depthTest = !isMate(r); }
   }
   // Luftschiff

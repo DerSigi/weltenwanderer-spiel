@@ -27,6 +27,11 @@ for (const [was, l, o] of [['gehen 1,6 m/s', () => ({ pose: 'walk', v: 1.6 })], 
 }
 for (const waffe of [true, false]) { const r = lauf(() => ({}), { waffe, sek: 60 }); pruef(!r.nan && r.regung > 20 && r.dreh < 0.25, (waffe ? 'mit' : 'ohne') + ' Waffe stehen: lebendig und ruhig', `Regung ${r.regung.toFixed(0)} rad, höchstens ${r.dreh.toFixed(2)} rad je Bild (${r.wo})`); }
 { const r = lauf(() => ({ yawv: 1.5 })); pruef(r.proSek < 0.12 && Math.abs(r.L.huefte) < 1.01, 'auf der Stelle drehen: Füße setzen um', `${r.proSek.toFixed(2)} m/s`); }
+{ // Am Gleiter: Körper bleibt im Gurt und die Hände an den Steuerschlaufen, egal wie weit und wohin der Flug geht
+  const { root, g } = figur(false), L = new Leben(g, 5), p = new THREE.Vector3(); let weg = 0, griff = 0;
+  for (let i = 1; i < 600; i++) { const a = Math.sin(i / 90); L.schritt(1 / 60, { pose: i < 60 ? 'fall' : 'glide', dx: 0.1 * a, dz: -14 / 60, dy: -5 / 60, yaw: 0 }); L.pose(1 / 60); if (i < 90) continue; root.updateMatrixWorld(true); weg = Math.max(weg, Math.hypot(g.hips.position.x, g.hips.position.z)); for (const [n, s] of [['palmL', -1], ['palmR', 1]]) griff = Math.max(griff, g[n].getWorldPosition(p).distanceTo(new THREE.Vector3(s * 0.3, 1.9, -0.2))); }
+  pruef(weg < 0.03 && griff < 0.12, 'Gleiten: Körper im Gurt, Hände an den Schlaufen', `Körper ${weg.toFixed(2)} m, Hände ${griff.toFixed(2)} m daneben`);
+}
 { const P = ['idle', 'run', 'slide', 'crouch', 'prone', 'idle', 'aim', 'down', 'idle', 'fall', 'glide', 'idle', 'walk', 'dead'], r = lauf((t) => { const pose = P[Math.floor(t / 0.8) % P.length]; return { pose, v: { run: 7, slide: 6, walk: 4 }[pose] || 0 }; }, { sek: 0.8 * 14 * 2 }); pruef(!r.nan && r.dreh < 0.75, 'Haltungswechsel blenden weich über', `${r.dreh.toFixed(2)} rad je Bild (${r.wo})`); }
 { const { g } = figur(true), L = new Leben(g, 1), t0 = performance.now(), n = 20000; for (let i = 0; i < n; i++) { L.schritt(1 / 60, { pose: 'run', dx: 0, dz: -0.1, yaw: 0 }); L.pose(1 / 60); } console.log('Rechenzeit je Figur und Bild:', ((performance.now() - t0) / n * 1000).toFixed(1), 'µs'); }
 console.log(offen ? `${offen} offen` : 'BESTANDEN'); process.exit(offen ? 1 : 0);
