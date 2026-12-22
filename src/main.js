@@ -65,6 +65,7 @@ import { createChat } from './ui/chat.js';
 import { GEAR, gearModel, gearRarity, gearItem } from './game/gear.js';
 import { GearClient } from './game/gearClient.js';
 import { createWiederholung } from './game/wiederholung.js';
+import { createKillcam } from './game/killcam.js';
 import { createModusClient } from './game/modusClient.js';
 import { ladeLauf } from './game/surfGeist.js';
 import { ausruestung, MODI, modusById, kleineKarte, mitBots } from './net/modi.js';
@@ -112,6 +113,8 @@ const luftbild = () => karte ||= luftbildBauen(world.terrain, maske);
 const standBau = baueStand(ctx0(5), scene); world.colliders.push(...standBau.userData.fest); // Schießstand, steht über jeder Karte
 const col = new Collision(world.colliders, world.terrain, world.instanzen, world.plan?.netz);
 world.colliders.length = 0;
+{ const o = new THREE.Vector3(), hoch = new THREE.Vector3(0, 1, 0), runter = new THREE.Vector3(0, -1, 0); // Umgebungslicht nie im Haus aufnehmen (render/grafik.js)
+  grafik.dachUeber = (p) => { if (!col.raycast(p, hoch, 120)) return null; const h = col.raycast(o.set(p.x, p.y + 400, p.z), runter, 400); return h ? h.point.y : p.y + 7; }; }
 grafik.onStufe(q => world.gras?.userData.dichte(q.gras));
 /** Kartenwechsel: Welt, Kollision, Kisten, Bodenbeute, Minikarte und Inselkarte neu aufbauen. */
 function switchWorld(id) {
@@ -275,7 +278,7 @@ addEventListener('contextmenu', e => e.preventDefault());
 /** Schießen (Mouse0) und Zielen (Mouse2), egal auf welcher Taste sie liegen */
 function mausRunter(code) {
   if (teamMap.isOpen()) return;
-  if (!me.alive) { if (code === 'Mouse0') cycleSpectate(1); return; }
+  if (!me.alive) { if (code === 'Mouse0' && !wiederholung.aktiv) cycleSpectate(1); return; }
   if (code === 'Mouse0') { fireHeld = true; firing = true; } else adsHeld = true;
 }
 addEventListener('mousedown', e => {
@@ -910,7 +913,7 @@ function rememberMap(id, art) { const klein = kleineKarte(art); if (klein) chose
 // Lobby an, deshalb merkt sich der Client die Wahl und schickt sie, sobald alle zurück sind (Phase „lobby“).
 let vorgemerkt = null;
 function vormerken(neu) { if (game.phase === 'lobby') return false; if (me.id === game.host) { vorgemerkt = { ...vorgemerkt, ...neu }; hudParty(); } return true; }
-function vorgemerktesSenden() { const v = vorgemerkt; vorgemerkt = null; if (v && me.id === game.host) net.send({ t: 'settings', ...v }); }
+function vorgemerktesSenden() { const v = vorgemerkt; vorgemerkt = null; if (v && me.id === game.host) net.send({ t: 'settings', ...v, vorschau: !!v.spielart && lobby.visible }); }
 /** Was in der Lobby gewählt ist: die Einstellungen des Servers, während einer Runde die für die nächste */
 const lobbyWahl = () => ({ spielart: game.spielart, map: game.zufall ? ZUFALL.id : game.map, teamSize: game.teamSize, botCount: game.botCount ?? 0, surfSeed: game.surfSeed || 0, ...(game.phase !== 'lobby' && vorgemerkt) });
 function sendMap(dir) { if (me.id !== game.host) return;
@@ -924,7 +927,15 @@ function karteSenden() { clearTimeout(kartenTimer); if (!kartenWunsch) return; c
 function rundeStarten() { karteSenden(); net.send({ t: 'start' }); }
 // Spielart wählen (nur Host, nur in der Lobby), ebenfalls gemerkt. Der Server wechselt dazu selbst auf die passende Karte.
 function rememberArt(id) { chosenArt = id; try { localStorage.setItem('ww-spielart', id); } catch (e) {} }
-function sendArt(id) { if (me.id !== game.host) return; rememberArt(id); if (vormerken({ spielart: id, map: gemerkteKarte(modusById(id)), surfSeed: 0 })) return; karteSenden(); net.send({ t: 'settings', spielart: id, map: gemerkteKarte(modusById(id)) }); }
+function sendArt(id) {
+  if (me.id !== game.host) return;
+  rememberArt(id);
+  const wahl = { spielart: id, map: gemerkteKarte(modusById(id)) };
+  if (vormerken({ ...wahl, surfSeed: 0 })) return;
+  // Die Kartenwahl ist schon gemerkt. Ein alter Pfeilklick darf jetzt keinen Zwischenbau auslösen.
+  clearTimeout(kartenTimer); kartenWunsch = null;
+  net.send({ t: 'settings', ...wahl, vorschau: lobby.visible });
+}
 const stepArt = (dir) => MODI[(MODI.findIndex(m => m.id === game.spielart) + dir + MODI.length) % MODI.length].id;
 /** „Trios“ im Battle Royale, sonst der Name der Spielart */
 const artName = () => { const a = modusById(game.spielart); return a.arena ? a.name : MODUS[game.teamSize] || 'Solo'; };
@@ -1013,7 +1024,7 @@ let net = null, abgelehnt = false, helloName = '';
 function syncTime(m) { if (m.now) { const off = m.now - Date.now(); game.timeOffset = game.timeOffset ? game.timeOffset * 0.9 + off * 0.1 : off; } }
 // Der Bau einer Karte hält den Browser an. Davor erst die Ladeanzeige zeichnen lassen; was der Server inzwischen schickt, wartet in kartenbau.
 let kartenbau = null;
-function onNet(m) { syncTime(m); zustellen(m); }
+function onNet(m) { syncTime(m); killcam.hoeren(m); zustellen(m); }
 /** Im Lobby-Bildschirm läuft die Runde weiter, man hört sie aber nicht (sound.js). */
 const still = fn => sound.ohneTon(lobby.visible, fn);
 function zustellen(m) {
@@ -1073,7 +1084,7 @@ function verarbeiten(m) {
       fahrzeuge.leeren(); // die neuen Fahrzeuge schickt der Server, sobald die Karte steht
       if (!kartenWunsch || game.zufall) game.map = cleanMap(m.map);
       if (switchWorld(m.map)) toast(`Karte: ${mapName(m.map)}`, '#7fe0ff');
-      net.send({ t: 'karteFertig', map: m.map }); // bei „Zufällige Karte“ wartet der Rundenstart darauf
+      net.send({ t: 'karteFertig', map: m.map }); // der Rundenstart wartet bei einem Kartenwechsel darauf
       for (const iid of [...items.keys()]) removeItem(iid);
       if (game.phase === 'lobby') { for (const [rid, r] of remotes) if (r.dummy) removeRemote(rid); if (schiessstand.drin()) platz = m.spawn; else spawnAt(m.spawn); addDummies(); }
       hudLobby(); hudParty(); break;
@@ -1643,7 +1654,7 @@ function hudRevive() {
 // ---------- Hauptschleife ----------
 const clock = new THREE.Timer(); clock.connect(document); let clockT = 0;
 function update(dt, t) {
-  clockT = t; dt *= wiederholung.schritt(); /* Zeitlupe im Play of the Game */ if (ehrung.aktiv) { for (const k in keys) keys[k] = false; firing = fireHeld = adsHeld = false; }
+  clockT = t; killcam.schritt(); dt *= wiederholung.schritt(); /* Zeitlupe im Play of the Game und in der Killcam */ if (ehrung.aktiv) { for (const k in keys) keys[k] = false; firing = fireHeld = adsHeld = false; }
   // Zielen unterbricht einen Sprint, auch bei weiter gedrückter Umschalttaste.
   me.ads = canAim(me, adsHeld && !me.down && !me.seil && !fahrzeuge.faehrt, currentWeapon()?.def);
   fahrzeuge.schritt(dt, t);
@@ -1741,7 +1752,7 @@ function update(dt, t) {
     const gleitet = pose === 'glide' && zeigen, schirmNah = gleitet && ld < LOD_GLEITER * (r.glider ? 1.1 : 1); // etwas Spielraum gegen Hin und Her
     if (schirmNah && !r.glider) gibGleiter(r); else if (r.glider && !schirmNah) nimmGleiter(r);
     if (r.glider) zeigeGleiter(r.glider, true, dt, t); zeigeKappe(r, gleitet && !r.glider);
-    zeigeTag(r, zeigen && r.alive && !wiederholung.titel && (game.phase === 'lobby' || r.dummy || (freund && !gross) || r.cur.distanceTo(me.pos) < (freund ? 40 : 18))); if (r.tag) r.tag.material.depthTest = !freund;
+    zeigeTag(r, zeigen && r.alive && !wiederholung.titel && !wiederholung.killcam && (game.phase === 'lobby' || r.dummy || (freund && !gross) || r.cur.distanceTo(me.pos) < (freund ? 40 : 18))); if (r.tag) r.tag.material.depthTest = !freund;
   }
   if (nahe > LOD_NAH) lodDruck = Math.min(6, lodDruck * 1.04); else if (nahe < LOD_NAH * 0.75) lodDruck = Math.max(1, lodDruck * 0.99);
   // Luftschiff
@@ -1908,7 +1919,7 @@ sound.onEvent = (kind, at, loud, src) => {
   soundViz.add(kind, at, loud, src);
 };
 const treffer = createTrefferanzeige({ hud: $('hud'), camera }), schadenklang = createSchadenklang(sound);
-const grafikSettings = createGrafikSettings({ grafik, menue, fps: createFps() }); // Bereiche im Menü, Reihenfolge = Reihenfolge der Einträge
+const grafikSettings = createGrafikSettings({ grafik, menue, fps: createFps(), killcam: { isOn: () => killcam.an, setze: v => killcam.setze(v) } }); // Bereiche im Menü, Reihenfolge = Reihenfolge der Einträge
 const audioSettings = createAudioSettings({ sound, viz: soundViz, menue });
 const steuerungSettings = createSteuerung({ menue });
 $('lbEinst').addEventListener('click', () => grafikSettings.open());
@@ -1928,8 +1939,10 @@ const modus = createModusClient({ bombenklang, scene, camera, hud: $('hud'), esc
   surfFigur: () => buildSkinnedPlayer(ctx0(7), skinById(Fortschritt.profil().skin), 0x8fd8ff) });
 
 // ---------- Play of the Game (src/game/wiederholung.js) ----------
+const killcam = createKillcam({ me, remotes, col, sound, phase: () => game.phase, modus: () => modus, wiederholung: () => wiederholung, fahrzeuge: () => fahrzeuge, addRemote, removeRemote, verarbeiten,
+  waffe: w => { const d = waffenDef(w) || GEAR[w]; return d ? `mit ${d.name}` : TODESART[w] || ''; }, verdeckt: () => lobby.visible });
 const wiederholung = createWiederholung({ bombenklang, me, remotes, col, sound, serverNow, send: m => net.send(m), modus: () => modus, farbe: team => modus.farbe(team), addRemote, removeRemote, applyRemoteState, empfangen: verarbeiten,
-  tueren: l => interaktiv.stand(l), tuerenJetzt: () => col.tueren?.offene() || [], aufraeumen: modusAufraeumen, knall: modusKnall, verdeckt: () => lobby.visible,
+  tueren: l => interaktiv.stand(l), tuerenJetzt: () => col.tueren?.offene() || [], aufraeumen: modusAufraeumen, spurenWeg: () => { blood.clear(); effekte.leeren(); }, zurueckhalten: m => killcam.zurueckhalten(m), knall: modusKnall, verdeckt: () => lobby.visible,
   loslassen: () => { firing = fireHeld = adsHeld = false; for (const k in keys) keys[k] = false; me.using = null; me.reloadT = 0; me.ads = false; stopEmote(); closeWheel(); teamMap.close(); } });
 
 // ---------- Fahrzeuge (src/game/fahrzeugClient.js) ----------
@@ -1980,7 +1993,11 @@ function hudParty() {
 }
 function partyAction(act) {
   if (act === 'start' && me.id === game.host && game.phase === 'lobby') { lobby.hide(); lock(); rundeStarten(); }
-  if (act === 'welt') { lobby.hide(); lock(); if (modus.aktiv && !me.alive) net.send({ t: 'wieder' }); }
+  if (act === 'welt') {
+    lobby.hide(); lock();
+    if (game.phase === 'lobby') { karteSenden(); net.send({ t: 'uebungsplatz' }); }
+    else if (modus.aktiv && !me.alive) net.send({ t: 'wieder' });
+  }
   if (act === 'mapPrev' || act === 'mapNext') { sendMap(act === 'mapNext' ? 1 : -1); return; }
   if (act === 'botsDown' || act === 'botsUp') { sendBots(lobbyWahl().botCount + (act === 'botsUp' ? 1 : -1)); return; }
   if (act === 'surfNeu' || act === 'surfRekord') { const surfSeed = act === 'surfRekord' && ladeLauf()?.seed || 0; if (!vormerken({ surfSeed })) net.send({ t: 'settings', surfSeed }); return; }
@@ -2052,7 +2069,7 @@ function start(e,networkFactory) {
   started = true; if (!lobby.active) intro.style.display = 'none'; $('hud').style.display = 'block'; sound.init();
   me.yaw=0; me.pitch=-.12;
   net = networkFactory ? networkFactory(onNet,col) : onServer ? createWsConnection(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`, onNet, () => { online.getrennt(); if (!updateGetrennt()) toast('Verbindung zum Server verloren', '#e8483b'); }) : createLocalConnection(onNet,col);
-  melden();
+  killcam.mitSenden(net); melden();
 }
 /** Beim Host melden. gast = Name ohne Konto (nach einer Ablehnung), sonst das angemeldete Konto bzw. der Name aus der Lobby */
 function melden(gast) {
@@ -2088,7 +2105,7 @@ function finishShot() {
     document.body.prepend(img); renderer.domElement.style.visibility = 'hidden';
   }
 }
-if (params.has('test')) window.__ww = { schiessstand, sound, bombenklang, schadenklang, onNet, egoWaffe, nahkampf, switchSlot, currentWeapon, schritt: (n) => { for (let i = 0; i < n; i++) update(1 / 30, 5 + i / 30); minimap.sofort(); }, karte: () => teamMap.open(), me, get modus() { return modus; }, game, remotes, grafik, renderer, scene, camera, fahrzeuge, lobby, ehrung, wiederholung, items, containers, heightAt, keys, update, interaktiv, get world() { return world; }, get net() { return net; }, get col() { return col; } }; // für tools/test-durchlauf.mjs
+if (params.has('test')) window.__ww = { schiessstand, sound, bombenklang, schadenklang, onNet, egoWaffe, nahkampf, switchSlot, currentWeapon, schritt: (n) => { for (let i = 0; i < n; i++) update(1 / 30, 5 + i / 30); minimap.sofort(); }, karte: () => teamMap.open(), me, get modus() { return modus; }, game, remotes, grafik, renderer, scene, camera, fahrzeuge, lobby, ehrung, wiederholung, killcam, items, containers, heightAt, keys, update, interaktiv, get world() { return world; }, get net() { return net; }, get col() { return col; } }; // für tools/test-durchlauf.mjs
 if (SHOT) {
   // Testmodus: ?shot=x,z,yaw,pitch,höhe[&demo=fp|bus|fall|glide][&sim=Tasten:Frames:yaw]
   const [x, z, yw, pt, hh] = SHOT.split(',').map(Number);

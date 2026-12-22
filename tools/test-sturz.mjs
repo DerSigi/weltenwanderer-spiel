@@ -19,6 +19,8 @@ const neu = () => { const g = new GameServer(col); g.map = karte; g.now = () => 
     assert.ok(k.liegt && tempo > 3, `gelandet ${JSON.stringify([p, k, tempo])}`); assert.ok(p.y >= WATER_LEVEL - 0.11, 'nicht unter Wasser'); { const g = grundUnter(col, p.x, p.y, p.z); assert.ok(Math.abs(p.y - g) < 0.02, `liegt auf ${JSON.stringify([p, k, g, heightAt(p.x, p.z)])}`); assert.ok(p.y > heightAt(p.x, p.z) - 0.02, 'nicht im Gelände'); }; orte++; if (k.nass) wasser++;
     const y = p.y; falle(k, p, 1, col); assert.equal(p.y, y);
   }
+  if (karte === 'insel') for (const [x, z] of [[366.5661748662671, 111.97632245289941], [357.5978613351999, 106.04959615359346]]) { // seitlich gegen eine gestufte Kante geweht: liegt obenauf, nicht darin
+    const p = { x, z, y: 87.66690269417147 }, k = { vx: 12, vy: 0, vz: -5 }; let s = 0; while (!k.liegt && s++ < 600) falle(k, p, 1 / 60, col); assert.ok(k.liegt && Math.abs(p.y - grundUnter(col, p.x, p.y, p.z)) < 0.02, `obenauf ${JSON.stringify(p)}`); }
   const p = { x: 40, z: 40 }; p.y = Math.max(heightAt(40, 40), 0); const y = p.y, k = {}; falle(k, p, 1 / 60, col); assert.ok(k.liegt && Math.abs(p.y - y) < 0.02, 'wer am Boden stirbt, bleibt dort'); console.log('Freier Fall:', orte, 'Orte, davon im Wasser', wasser);
 }
 { // Bot-Beifahrer im fliegenden Helikopter: niedergeschlagen fällt er, der Server meldet einen Ort am Boden

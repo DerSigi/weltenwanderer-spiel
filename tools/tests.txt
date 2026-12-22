@@ -19,6 +19,7 @@ tools/test-ansehen.mjs
 tools/test-revive.mjs
 tools/test-ping.mjs
 tools/test-karten.mjs
+tools/test-moduswechsel.mjs
 tools/test-kisten-raster.mjs
 tools/test-kapsel.mjs
 tools/test-stadt.mjs allein
@@ -33,3 +34,4 @@ tools/test-emotes.mjs
 tools/test-update.mjs
 src/world/extra-maps/test.mjs
 desktop/test-updater.mjs
+tools/test-neues.mjs
