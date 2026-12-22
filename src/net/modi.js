@@ -64,7 +64,7 @@ export class Modus {
       flaggen: this.flaggen?.map(this.flagInfo), huegel: this.huegelInfo(), orte: this.orteInfo(),
       marken: this.marken && [...this.marken.values()].map(m => ({ id: m.id, team: m.team, p: m.p })) };
   }
-  stand() { return { p: { ...this.punkte }, l: this.spieler().map(p => [p.id, p.punkte || 0, p.kills, p.tode || 0, p.stufe || 0]) }; }
+  stand() { return { p: { ...this.punkte }, l: this.spieler().map(p => [p.id, p.punkte || 0, p.kills, p.tode || 0, p.stufe || 0, p.team]) }; }
   flagInfo(f) { return { team: f.team, st: f.st, by: f.by, p: rund(f.p) }; }
   huegelInfo() { const h = this.huegel; return h && { p: this.arena.huegel[h.i], bis: h.bis, team: h.team, streit: h.streit }; }
   orteInfo() { return this.orte?.map(o => ({ name: o.name, p: o.p, team: o.team, von: o.von, k: +o.k.toFixed(2) })); }

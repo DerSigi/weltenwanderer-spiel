@@ -6,7 +6,7 @@ import { ladeTexturen } from './render/texturen.js';
 import { TEXTUREN } from './render/texturDateien.js';
 import { toon, palette, mesh } from './world/materials.js';
 import { makeRng } from './world/noise.js';
-import { heightAt, roadDist, WORLD_SIZE, WATER_LEVEL, MAPS, cleanMap, mapName, extraMapColor } from './world/terrain.js';
+import { heightAt, roadDist, WORLD_SIZE, WATER_LEVEL, MAPS, cleanMap, mapName, extraMapColor, extraMap } from './world/terrain.js';
 import { buildWorld } from './world/world.js';
 import { Collision } from './game/collision.js';
 import { WEAPONS, RARITIES, AMMO, weaponModel } from './game/weapons.js';
@@ -34,6 +34,8 @@ import { createSoundViz } from './game/soundViz.js';
 import { createAudioSettings } from './ui/audioSettings.js';
 import { GEAR, gearModel, gearRarity, gearItem } from './game/gear.js';
 import { GearClient } from './game/gearClient.js';
+import { createModusClient } from './game/modusClient.js';
+import { ausruestung, MODI, modusById } from './net/modi.js';
 import { lootSpots } from './world/lootSpots.js';
 import { createTeamMap } from './game/map.js';
 import { findDownedMate, updateReviveHud } from './game/revive.js';
@@ -158,6 +160,7 @@ addEventListener('keydown', e => {
     if (me.air === 'fall') { deployGlider(); return; }
     if (!me.air && me.alive && !me.down) me.jumpBuf = clockT;
   }
+  if (modus.aktiv && !me.alive && /^Digit[1-5]$/.test(e.code)) { modus.waehle(+e.code[5] - 1); return; } // Ausrüstung für den nächsten Einstieg
   if (e.code === 'Enter' && game.phase !== 'lobby' && (!me.alive || game.phase === 'end')) { zurLobby(); return; }
   if (game.phase === 'lobby') {
     if (e.code === 'KeyB' && me.id === game.host) sendBots(nextBotStep(e.shiftKey ? -1 : 1));
@@ -264,6 +267,7 @@ function give(item) {
   const d = WEAPONS[item.w]; toast(`${d.name} aufgehoben`, RARITIES[d.rarity].css); sound.pickup();
 }
 function dropCurrent() {
+  if (modus.aktiv) return; // feste Ausrüstung
   const it = me.inv[me.slot]; if (!it) return;
   me.inv[me.slot] = null; me.reloadT = 0;
   const f = new THREE.Vector3(-Math.sin(me.yaw), 0, -Math.cos(me.yaw));
@@ -337,6 +341,7 @@ function setMyGlider(farbe, gid) { myGlider = makeGliderFor(farbe, gid); myGlide
 // ---------- Kisten & Munitionskisten (feste, für alle gleiche Plätze) ----------
 const containers = []; // { cid, kind, group, lid, x, y, z, opened }
 function placeContainers() {
+  if (extraMap()?.arena) return; // kleine Karte der Spielarten: feste Ausrüstung statt Kisten
   const rng = makeRng(4242); const chestProto = C.buildChest(ctx0(1)), crateProto = C.buildAmmoCrate(ctx0(2));
   const free = (x, z) => {
     let y = heightAt(x, z); if (y < 1.5) return null;
@@ -427,7 +432,7 @@ function makeNameTag(text, color) {
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, transparent: true })); s.scale.set(1.6, 0.4, 1); s.renderOrder = 10;
   return s;
 }
-function teamCss(team) { return team ? TEAM_COLORS[(team - 1) % TEAM_COLORS.length] : '#ffffff'; }
+function teamCss(team) { if (modus.aktiv) return modus.farbe(team); return team ? TEAM_COLORS[(team - 1) % TEAM_COLORS.length] : '#ffffff'; }
 function refreshTag(r) {
   const key = r.name + '|' + r.team; if (r.tagKey === key) return; r.tagKey = key;
   if (r.tag) { r.root.remove(r.tag); r.tag.material.map?.dispose(); r.tag.material.dispose(); }
@@ -629,7 +634,7 @@ function hitRemote(origin, dir, maxDist) {
   return best;
 }
 const RECOIL = { pistol: 0.012, revolver: 0.04, shotgun: 0.05, smg: 0.006, rifle: 0.009, lmg: 0.008, sniper: 0.07, energy: 0.004 };
-function canShoot() { return me.alive && !me.down && !me.helping && !me.swimming && !me.air && !me.mantle && me.reloadT <= 0 && !me.using; }
+function canShoot() { return !modus.gesperrt() && me.alive && !me.down && !me.helping && !me.swimming && !me.air && !me.mantle && me.reloadT <= 0 && !me.using; }
 function fire() {
   const w = currentWeapon();
   if (w && me.reloadT > 0 && w.def.rl === 'shell' && w.ammo > 0) me.reloadT = 0; // Patronen-Nachladen abbrechen
@@ -828,6 +833,7 @@ let net = null;
 function syncTime(m) { if (m.now) { const off = m.now - Date.now(); game.timeOffset = game.timeOffset ? game.timeOffset * 0.9 + off * 0.1 : off; } }
 function onNet(m) {
   syncTime(m);
+  if (modus.onNet(m) && m.t !== 'stufe') return;
   switch (m.t) {
     case 'welcome': {
       // Der Host bringt seine Kartenwahl mit (settings unten, Antwort „map“); alle anderen übernehmen die des Servers.
@@ -840,9 +846,9 @@ function onNet(m) {
       me.skin = m.skin; me.glider = m.glider; setMyGlider(m.color, m.glider);
       lobby.setConnected(m.name); hudParty();
       m.players.forEach(p => { const r = addRemote(p); if (p.down) r.down = { until: p.down }; }); m.items.forEach(addItem); m.opened.forEach(setOpened);
-      game.phase = m.phase === 'match' ? 'match' : m.phase; game.teamSize = m.teamSize; game.host = m.host; game.bus = m.bus; game.zone = m.zone;
+      game.phase = m.phase === 'match' ? 'match' : m.phase; game.teamSize = m.teamSize; game.host = m.host; game.bus = m.bus; game.zone = m.zone; game.spielart = m.spielart || 'royale'; if (m.modus && m.phase === 'match') modusStart(m.modus);
       if (m.phase === 'lobby') { me.alive = true; spawnAt(m.spawn); }
-      else { me.alive = false; me.inMatch = false; toast('Match läuft – du schaust zu bis zur nächsten Runde'); }
+      else { me.alive = false; me.inMatch = false; if (!m.modus) toast('Match läuft – du schaust zu bis zur nächsten Runde'); }
       refreshHeldModels(); hudInventory(); hudHealth(); if (m.phase==='lobby') addDummies(); else cycleSpectate(1);
       if (m.phase === 'lobby' && me.id===game.host && !SHOT) {
         net.send({t:'settings',teamSize:+$('mode').value,botCount:clampBots(+$('bots').value)});
@@ -859,7 +865,7 @@ function onNet(m) {
     }
     case 'lobby': {
       if (m.map) game.map = cleanMap(m.map);
-      game.botCount = m.botCount ?? 0; game.maxBots = m.maxBots; game.lobby = m.players; game.teamSize = m.teamSize; game.host = m.host;
+      game.spielart = m.spielart || 'royale'; game.botCount = m.botCount ?? 0; game.maxBots = m.maxBots; game.lobby = m.players; game.teamSize = m.teamSize; game.host = m.host;
       for (const p of m.players) {
         if (p.id === me.id) { me.team = p.team; me.kills = p.kills; continue; }
         const r = remotes.get(p.id); if (r) { Object.assign(r, { team: p.team, kills: p.kills, inMatch: p.inMatch, alive: p.alive, name: p.name }); refreshTag(r); }
@@ -891,10 +897,18 @@ function onNet(m) {
       }
       break;
     }
+    case 'respawn': { // Einstieg in den Spielarten der kleinen Karte
+      if (m.id !== me.id) { const r = remotes.get(m.id); if (r) { Object.assign(r, { alive: true, inMatch: true, hp: 100, collapse: null, killerPos: null, hasPos: false }); applyRemoteState(r, { p: m.p, y: m.y, pi: 0, po: 'idle', w: m.waffen[0] }); } break; }
+      Object.assign(me, { alive: true, inMatch: true, hp: 100, shield: 0, collapse: null, deathT: -1, wantSpectate: false, spectate: null, yaw: m.y, pitch: 0, slot: 0 }); modus.wieder = 0;
+      spawnAt({ x: m.p[0], y: m.p[1], z: m.p[2] }); clearInventory(); ausruesten(m.waffen); hudHealth();
+      $('death').style.display = 'none'; $('spectating').textContent = ''; break;
+    }
+    case 'stufe': if (m.id === me.id && me.alive) { clearInventory(); ausruesten([m.w]); toast(`Nächste Waffe: ${WEAPONS[m.w].name}`, '#7fe0ff'); sound.pickup(); } break;
     case 'kill': {
       const k = m.killer === me.id ? me : remotes.get(m.killer); const v = m.victim === me.id ? me : remotes.get(m.victim);
       if (k) k.kills = m.kills; addKill(k ? k.name : '?', v ? v.name : '?', m.w, m.zone);
       const kp = k === me ? me.pos.clone() : k && k.cur ? k.cur.clone() : null;
+      if (m.victim === me.id && m.wieder) modus.wieder = m.wieder;
       if (m.victim === me.id) die(m.zone ? 'der Zone' : k ? k.name : 'jemand', m.w, m.place, kp, m.bleed);
       else { if (m.killer === me.id && me.inMatch) fortschritt(Fortschritt.addKill()); const r = remotes.get(m.victim); if (r) { r.killerPos = kp; r.bleedOut = m.bleed; r.alive = false; r.bleed = null; r.down = null; } if (me.helping && me.helping.id === m.victim) me.helping = null; if (m.killer === me.id) toast(`Du hast ${v ? v.name : 'jemanden'} eliminiert`, '#f5a623'); }
       break;
@@ -913,8 +927,15 @@ function onNet(m) {
         containers.forEach(c => { c.opened = false; c.openT = null; if (c.lid) c.lid.rotation.x = 0; });
         $('death').style.display = 'none'; $('endscreen').style.display = 'none'; me.spectate = null;
         toast('Abflug! Leertaste zum Abspringen', '#f2c14e'); hudLobby(); fortschritt(Fortschritt.addMatch()); stopEmote(); closeWheel(); if (lobby.visible) lobby.hide();
+      } else if (m.phase === 'arena') { // Spielart auf der kleinen Karte; die Einstiege folgen als „respawn“
+        gear.clearDeployables(); blood.clear(); effekte.leeren(); $('paused').style.display = 'none'; $('help').style.display = 'none';
+        game.phase = 'match'; game.bus = null; game.zone = null; game.endInfo = null; me.fly = false; me.air = null; me.inMatch = true; me.kills = 0;
+        for (const [id, r] of remotes) if (r.dummy) removeRemote(id);
+        for (const id of [...items.keys()]) removeItem(id);
+        $('death').style.display = 'none'; $('endscreen').style.display = 'none';
+        modusStart(m.modus); hudLobby(); fortschritt(Fortschritt.addMatch()); stopEmote(); closeWheel(); if (lobby.visible) lobby.hide();
       } else if (m.phase === 'lobby') {
-        game.phase = 'lobby'; game.bus = null; game.zone = null; me.air = null; me.alive = true; me.inMatch = false; me.hp = 100; me.shield = 0; hudHealth();
+        modus.ende(); $('endtabelle')?.remove(); for (const r of remotes.values()) r.tagKey = null; game.phase = 'lobby'; game.bus = null; game.zone = null; me.air = null; me.alive = true; me.inMatch = false; me.hp = 100; me.shield = 0; hudHealth();
         clearInventory(); for (const id of [...items.keys()]) removeItem(id);
         containers.forEach(c => { c.opened = false; c.openT = null; if (c.lid) c.lid.rotation.x = 0; });
         $('death').style.display = 'none'; $('endscreen').style.display = 'none'; me.spectate = null;
@@ -930,6 +951,10 @@ function onNet(m) {
       $('endscreen').style.display = 'flex';
       $('endtitle').textContent = won ? '#1 · SIEG!' : m.team == null ? 'Niemand hat überlebt' : 'Match vorbei';
       $('endtext').textContent = m.winners && m.winners.length ? `Gewonnen: ${m.winners.join(', ')}` : '';
+      if (m.modus && modus.aktiv) { // Tabelle statt „Überlebt“
+        $('endtitle').textContent = won ? 'Sieg!' : m.team == null ? 'Unentschieden' : modus.aktiv.teams ? 'Niederlage' : `${m.winners[0]} gewinnt`; $('endtext').textContent = ''; $('death').style.display = 'none';
+        $('endtabelle')?.remove(); const el = document.createElement('div'); el.id = 'endtabelle'; el.style.marginTop = '22px'; el.innerHTML = modus.endtabelle(); $('endtext').after(el);
+      }
       if (won) { sound.win(); fortschritt(Fortschritt.addSieg()); }
       break;
     }
@@ -953,17 +978,24 @@ function onNet(m) {
   }
 }
 function spawnAt(s) {
-  me.pos.set(s.x, heightAt(s.x, s.z) + 0.05, s.z);
-  const f = col.floorBelow(s.x, me.pos.y + 3, s.z, 3.2); if (f != null && f > me.pos.y) me.pos.y = f + 0.05;
+  me.pos.set(s.x, (s.y ?? heightAt(s.x, s.z)) + 0.05, s.z);
+  const f = s.y != null ? null : col.floorBelow(s.x, me.pos.y + 3, s.z, 3.2); if (f != null && f > me.pos.y) me.pos.y = f + 0.05;
   me.jumpBuf=-1; me.lastGround=clockT; me.fly=false; me.swimming=false; me.grounded=false; me.onFloor=false;
   me.vel.set(0, 0, 0); me.stance = 'stand'; me.sliding = false; me.air = null; me.mantle = null; haltung.setze('stand'); anlauf.tempo = 0; me.eye = haltung.auge;
 }
+function modusStart(m) {
+  for (const z of m.stand.l) { const p = z[0] === me.id ? me : remotes.get(z[0]); if (p) { p.team = z[5]; p.inMatch = true; } }
+  modus.start(m); for (const r of remotes.values()) { r.tagKey = null; refreshTag(r); }
+}
+/** Feste Ausrüstung der Spielarten: volle Magazine und Vorrat. */
+function ausruesten(waffen) { const a = ausruestung(waffen); me.inv = a.inv; me.ammo = a.am; me.slot = 0; refreshHeldModels(); hudInventory(); }
 function die(by, w, place, killerPos, bleedOut) {
   if (myModel && !me.air) { me.bleedOut = bleedOut; startCollapse(me, myModel.userData.parts, me.yaw, killerPos, me.pos); me.collapse.blick = me.pitch; me.collapse.auge = me.eye; }
   me.deathT = 0; me.wantSpectate = true; me.spectate = null;
   me.alive = false; me.down = null; me.helping = null; clearInventory(); firing = false; me.air = null; if (myGlider) myGlider.visible = false;
   $('death').style.display = 'flex';
-  $('deathtitle').textContent = place ? `Platz ${place}` : 'Du wurdest eliminiert';
+  document.querySelector('#death .deathkey').style.display = modus.aktiv ? 'none' : '';
+  $('deathtitle').textContent = modus.aktiv ? 'Ausgeschaltet' : place ? `Platz ${place}` : 'Du wurdest eliminiert';
   $('deathtext').textContent = bleedOut ? `Verblutet · Wunde von ${by}` : `Eliminiert von ${by}${w && (WEAPONS[w] || GEAR[w]) ? ' mit ' + (WEAPONS[w] || GEAR[w]).name : ''}`;
   if (!me.collapse) { me.wantSpectate = false; cycleSpectate(1); }
 }
@@ -1354,7 +1386,7 @@ function updateHelp(pr) {
   if (r && !r.down.revive) { pr.innerHTML = `<kbd>E</kbd> halten: <b style="color:#7fd88a">${esc(r.name)}</b> wiederbeleben`; pr.style.display = 'block'; }
 }
 function hudRevive() {
-  const team = game.phase === 'match' && game.teamSize > 1 && me.inMatch;
+  const team = !modus.aktiv && game.phase === 'match' && game.teamSize > 1 && me.inMatch;
   const mates = team ? [...remotes.values()].filter(r => isMate(r) && r.inMatch !== false).map(r => ({ name: r.name, alive: r.alive, down: r.down, hp: r.hp, css: teamCss(r.team) })) : [];
   updateReviveHud(me, serverNow(), mates, mates.length > 0);
 }
@@ -1374,7 +1406,7 @@ function update(dt, t) {
     else {
       const steps=Math.max(1,Math.ceil(dt*90));
       const x=me.pos.x,z=me.pos.z;
-      for(let i=0;i<steps;i++) updateMovement(dt/steps);
+      if (!modus.gesperrt()) for(let i=0;i<steps;i++) updateMovement(dt/steps); // Countdown der Spielarten
       const distance=Math.hypot(me.pos.x-x,me.pos.z-z);
       me.moving=me.moving && distance>.1*dt;
       if (me.grounded && me.moving) {
@@ -1490,9 +1522,10 @@ function update(dt, t) {
   $('crosshair').style.display = me.alive && !me.down && !me.air && !aimView.scoped ? 'block' : 'none';
   $('crosshair').style.setProperty('--s', (cw ? 6 + Math.min(40, cw.def.spread * (me.ads ? 0.35 : 1) * (me.moving ? 1.6 : 1) * 5) : 6) + 'px');
   hudReload(cw);
-  $('scoreboard').style.display = keys.Tab ? 'block' : 'none'; if (keys.Tab) hudScoreboard();
+  $('scoreboard').style.display = keys.Tab ? 'block' : 'none'; if (keys.Tab && !modus.aktiv) hudScoreboard();
   let top = '';
-  if (game.phase === 'match') {
+  if (modus.aktiv) modus.update(t, !!keys.Tab);
+  else if (game.phase === 'match') {
     const alivePlayers = (me.alive && me.inMatch ? 1 : 0) + [...remotes.values()].filter(r => !r.dummy && r.alive && r.inMatch).length;
     const teams = new Set([...(me.alive && me.inMatch ? [me.team] : []), ...[...remotes.values()].filter(r => !r.dummy && r.alive && r.inMatch).map(r => r.team)]);
     const z = game.zone, now = serverNow();
@@ -1517,7 +1550,7 @@ function hudScoreboard() {
 
 // ---------- Kompass (src/game/compass.js) ----------
 const compass = createCompass({ hud: $('hud'), camera, getPos: () => camera.position, markers: () => {
-  const list = teamMap.list();
+  const list = teamMap.list(); for (const z of modus.ziele()) list.push({ x: z.p[0], z: z.p[2], color: z.f, label: z.zeichen });
   if (game.phase !== 'lobby') for (const r of remotes.values()) if (isMate(r) && r.alive) list.push({ x: r.cur.x, z: r.cur.z, color: teamCss(r.team) });
   if (game.zone && game.phase === 'match' && game.zone.ncx != null) list.push({ x: game.zone.ncx, z: game.zone.ncz, color: '#b07cff', label: 'Zone' });
   return list;
@@ -1537,6 +1570,9 @@ const grafikSettings = createGrafikSettings({ grafik }); // F4 oder Knopf in der
 
 // ---------- Ausrüstung & Spezialitems ----------
 const gear = new GearClient({ scene, camera, me, remotes, isMate, toast, sound, col, heightAt, esc, $, get net() { return net; }, damageDummy: (r, dmg) => onHitRemote(r, dmg, false, 'glutregen') });
+
+// ---------- Spielarten der kleinen Karte ----------
+const modus = createModusClient({ scene, camera, hud: $('hud'), esc, toast, sound, me, remotes, game, serverNow, send: m => net.send(m) });
 
 // ---------- Start ----------
 placeContainers();
@@ -1563,7 +1599,7 @@ function hudParty() {
 }
 function partyAction(act) {
   if (act === 'start' && me.id === game.host && game.phase === 'lobby') { lobby.hide(); lock(); net.send({ t: 'start' }); }
-  if (act === 'welt') { lobby.hide(); lock(); }
+  if (act === 'welt') { lobby.hide(); lock(); if (modus.aktiv && !me.alive) net.send({ t: 'wieder' }); }
   if (act === 'mapPrev' || act === 'mapNext') { sendMap(act === 'mapNext' ? 1 : -1); return; }
   if (me.emote) stopEmote(); if (lobby.danceId) lobby.dance(null, true);
 }
@@ -1635,7 +1671,7 @@ function finishShot() {
     document.body.prepend(img); renderer.domElement.style.visibility = 'hidden';
   }
 }
-if (params.has('test')) window.__ww = { me, game, remotes, grafik, renderer, scene, lobby, items, containers, heightAt, get net() { return net; }, get col() { return col; } }; // für tools/test-durchlauf.mjs
+if (params.has('test')) window.__ww = { me, get modus() { return modus; }, game, remotes, grafik, renderer, scene, lobby, items, containers, heightAt, get net() { return net; }, get col() { return col; } }; // für tools/test-durchlauf.mjs
 if (SHOT) {
   // Testmodus: ?shot=x,z,yaw,pitch,höhe[&demo=fp|bus|fall|glide][&sim=Tasten:Frames:yaw]
   const [x, z, yw, pt, hh] = SHOT.split(',').map(Number);
