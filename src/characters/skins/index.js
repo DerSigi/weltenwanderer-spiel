@@ -8,6 +8,8 @@ import { SKINS as MEME_B } from './skins-meme-b.js';
 import { SKINS as PROMI_A } from './skins-promi-a.js';
 import { SKINS as PROMI_B } from './skins-promi-b.js';
 import { SKINS as PROMI_C } from './skins-promi-c.js';
+import { SKINS as PROMI_D } from './skins-promi-d.js';
+import { SKINS as PROMI_E } from './skins-promi-e.js';
 export { buildSkinnedPlayer } from './apply.js';
 
 // Grundfigur ohne Zusatzteile (Farben wie bisher: Jacke in Teamfarbe)
@@ -51,9 +53,17 @@ export const UNLOCKS = {
   'kristallo-sieben': { preis: 5 },
   elwis: { preis: 5 },
   'tayla-flink': { preis: 5 },
+  // Deutsche Parodien, passende Emotes in characters/emotes-promi.js
+  'der-frittenchef': { preis: 2 },
+  'don-gastro': { preis: 3 },
+  'herr-zufrieden': { preis: 3 },
+  'kaeptn-protz': { preis: 3 },
+  'lady-glamour': { preis: 3 },
+  'masse-maxe': { preis: 5 },
+  'der-kock': { preis: 5 },
 };
 
-const ALL = [WANDERER, ...WALD, ...ELEMENT, ...SPASS, ...MEME_A, ...MEME_B, ...PROMI_A, ...PROMI_B, ...PROMI_C];
+const ALL = [WANDERER, ...WALD, ...ELEMENT, ...SPASS, ...MEME_A, ...MEME_B, ...PROMI_A, ...PROMI_B, ...PROMI_C, ...PROMI_D, ...PROMI_E];
 export const SKINS = Object.keys(UNLOCKS).map(id => ALL.find(s => s.id === id)).filter(Boolean);
 const BY_ID = new Map(SKINS.map(s => [s.id, s]));
 /** Skin zu einer ID, unbekannte IDs → null (Grundfigur). */

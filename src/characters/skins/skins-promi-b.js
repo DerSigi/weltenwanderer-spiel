@@ -335,3 +335,5 @@ export const SKINS = [
   },
 ];
 export const [vorschauElwis, vorschauHerrDocht, vorschauElanRakete, vorschauChefBruell] = SKINS.map(ansicht);
+// Bauteile für weitere Parodie-Skins (skins-promi-teile.js)
+export { rumpf, vorn, winkel, huelle, feld, knopf, revers, kragen, hemdkragen, halsfuellung, aermel, handHaut, hosen, GERADE, schuhe };

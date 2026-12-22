@@ -12,6 +12,7 @@ const game = new GameServer(new Collision(world.colliders, world.terrain));
 const host = { send() {} }, guest = { send() {} };
 let now = 100000;
 game.now = () => now;
+let uhr = 0; performance.now = () => uhr += 0.5; // die Wegsuche rechnet nach echter Zeit: feste Schritte, damit das Ergebnis nicht vom Rechnertempo abhängt
 const tick = () => { now += 100; game.tick(); };
 const random = Math.random;
 Math.random = makeRng(152);
@@ -38,6 +39,8 @@ try {
   const shooter = bots.find(p=>p.alive && !p.sitz);
   const floor = heightAt(40,418);
   shooter.state.p = [40,floor,418]; shooter.state.po = 'idle'; shooter.hp = 100; shooter.ai.w = shooter.state.w = 'grenzer'; shooter.ai.slot = 0; shooter.state.inv = [{ w:'grenzer', m:30 }, null]; shooter.state.am = { '556':90 };
+  // Angefangenes von vorher vergessen (Sprung, Seil, Weg, Beute …), zum Spieler schauen und das geparkte Auto daneben stehen lassen.
+  Object.assign(shooter.ai, { bogen:null, seil:null, gang:null, turm:null, beute:null, stelle:null, feind:null, kampf:null, heilt:null, wagen:0, meide:Infinity }); shooter.state.y = 0;
   for (const b of bots) if (b !== shooter && b.alive) b.state.p = [-600,20,-600]; // die anderen stören nicht
   game.handle(host, {t:'state',s:{p:[40,floor,412],po:'idle'}});
   for (let i=0; i<180 && human.hp===100; i++) tick();

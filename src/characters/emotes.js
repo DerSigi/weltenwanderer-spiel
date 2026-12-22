@@ -28,6 +28,7 @@ export function grundhaltung(parts) {
     if (o.userData.restRot) o.rotation.copy(o.userData.restRot); else o.rotation.set(0, 0, 0);
   }
   if (parts.handR) parts.handR.rotation.set(-Math.PI / 2, 0, 0);
+  for (const g of parts.hips.userData.requisiten || []) g.visible = false; // Pommes, Flasche … eines anderen Emotes (emotes-promi.js)
 }
 
 // Dreht ein Gelenk nacheinander um die Achsen des Elternraums: dreh(o, ['y', a], ['z', b]) = erst y, dann z.
