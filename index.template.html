@@ -129,7 +129,7 @@ body.lobby-offen #hud,body.lobby-offen #teampanel,body.lobby-offen #downbanner,b
   <canvas id="lobbyStage" aria-label="Deine Spielfigur, ziehen zum Drehen"></canvas>
   <header class="lb-top">
     <div class="lb-logo">Weltenwanderer</div>
-    <nav class="lb-tabs"><button type="button" role="tab" data-tab="spielen">Spielen</button><button type="button" role="tab" data-tab="spind">Spind</button><button type="button" role="tab" data-tab="shop">Shop<i id="lbShopTab" aria-label="Siegpunkte"></i></button><button type="button" role="tab" data-tab="fortschritt">Fortschritt</button><button type="button" role="tab" data-tab="statistik">Statistiken</button><button type="button" id="lbEinst">Einstellungen</button></nav>
+    <nav class="lb-tabs"><button type="button" role="tab" data-tab="spielen">Spielen</button><button type="button" role="tab" data-tab="spind">Spind</button><button type="button" role="tab" data-tab="shop">Shop<i id="lbShopTab" aria-label="Siegpunkte"></i></button><button type="button" role="tab" data-tab="fortschritt">Fortschritt</button><button type="button" role="tab" data-tab="statistik">Statistiken</button><button type="button" role="tab" data-tab="neues">Neuigkeiten</button><button type="button" id="lbEinst">Einstellungen</button></nav>
     <div id="lbLevel"></div>
     <div class="rufname lb-name"><label for="pname">Rufname</label><input id="pname" maxlength="16" placeholder="Name eingeben" spellcheck="false" autocomplete="off"></div>
   </header>
@@ -151,6 +151,7 @@ body.lobby-offen #hud,body.lobby-offen #teampanel,body.lobby-offen #downbanner,b
   <section class="lb-pane" data-pane="spind shop" hidden><div class="lb-kopf"><nav class="reiter lb-kats"><button type="button" data-kat="kiste">Kisten</button><button type="button" data-kat="skin">Outfits</button><button type="button" data-kat="gleiter">Gleiter</button><button type="button" data-kat="emote">Emotes</button><button type="button" data-kat="pose">Siegesposen</button><button type="button" data-kat="messer">Messer</button></nav><p class="sub" id="lbSpindCount"></p></div><p class="sub" id="lbShopInfo" hidden></p><div class="lb-grid" id="lbSkins"></div></section>
   <section class="lb-pane" data-pane="fortschritt" hidden><div id="lbStats"></div><h2>Als Nächstes</h2><ul id="lbNext"></ul><p id="lbEpInfo"></p></section>
   <section class="lb-pane" data-pane="statistik" id="lbStatistik" hidden></section>
+  <section class="lb-pane" data-pane="neues" id="lbNeues" hidden></section>
   <div class="lb-spinner" id="lbSpinner" role="dialog" aria-label="Kiste öffnen" hidden></div>
   <div class="lb-emotes" id="lbEmotes" hidden><div class="lb-wheel" id="lbWheel"></div></div>
 </div>

@@ -150,6 +150,7 @@ Neue Nachrichten in **beiden** Dateien (`gamelogic.js` und `main.js` → `onNet`
    ohne Absprache, sonst gehen die Änderungen des anderen verloren. Das gilt besonders für `src/main.js`, `src/net/gamelogic.js` und `src/ui/lobby.js`, daran arbeiten fast immer mehrere. Neues möglichst in eigene Dateien.
 5. **Gebaute Dateien** (`Weltenwanderer.html`, `weltenwanderer-server.cjs`) nie von Hand zusammenführen. Bei einem Konflikt den Stand von `main` nehmen und neu bauen. In einem Pull Request dürfen sie fehlen, die Auslieferung baut selbst. Neu gebaut werden sie spätestens mit der nächsten Version in `neuigkeiten.json`.
 6. **Protokoll:** Im selben Pull Request in `HANDOFF.md` oben eine Zeile ergänzen (Datum, wer, auf wessen Wunsch, was, welche Dateien, was offen ist). Bei Konflikten dort beide Zeilen behalten.
+   **Titel und die ersten Sätze lesen alle Spieler** im Lobby-Reiter „Neuigkeiten“ (`tools/neues.mjs` holt sie beim Bauen, auch wenn keine neue Version in `neuigkeiten.json` steht). Also zuerst in einfachen Worten, was sich für Spieler ändert, Technik erst ab `**Neu:**`, `**Geändert:**` oder `**Offen:**`. Ohne sichtbare Änderung `Kein Spielcode.` dazuschreiben, dann erscheint die Zeile dort nicht. Vorschau nach dem Merge: `node tools/neues.mjs`.
 7. Bestehende Spielwerte (Waffenschaden, Zonenzeiten …) nur ändern, wenn Kai es verlangt; dann im Protokoll nennen.
 
 ### Mergen

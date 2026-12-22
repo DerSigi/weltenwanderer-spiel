@@ -98,7 +98,7 @@ body.lobby-offen #intro:not([data-tab=spielen]){background:linear-gradient(270de
 .lb-friends p{margin:0 0 .8em;color:#c9cbc5}
 #intro:has(#lbFriends:not([hidden])) .lb-tag.holo{visibility:hidden} /* offene Liste zeigt dieselben Knöpfe */
 /* Spind und Fortschritt: große Fläche rechts, Einzelheiten links unten neben der Figur */
-.lb-pane:is([data-pane~=spind],[data-pane=fortschritt],[data-pane=statistik]){right:var(--rand);top:6em;bottom:2.4em;width:min(52vw,58em);display:flex;flex-direction:column;animation:hineinR .28s ease-out}
+.lb-pane:is([data-pane~=spind],[data-pane=fortschritt],[data-pane=statistik],[data-pane=neues]){right:var(--rand);top:6em;bottom:2.4em;width:min(52vw,58em);display:flex;flex-direction:column;animation:hineinR .28s ease-out}
 .lb-kopf{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:1em}.lb-kopf .sub{margin:0;color:var(--leise)}#intro .lb-kopf .reiter button{font-size:1.45em}
 .lb-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(8.6em,1fr));gap:.6em;overflow:auto;padding:3px .6em 1em 3px;margin:-3px;flex:1;min-height:0;scrollbar-width:thin;scrollbar-color:#ece7db40 #0000;align-content:start;grid-auto-rows:max-content}
 #intro .lb-card{position:relative;overflow:hidden;background:linear-gradient(#20262a,#12171a);transition:transform .12s}
@@ -243,7 +243,7 @@ body.ehrung-an #endscreen{background:linear-gradient(90deg,#050709f2 0,#050709d9
 /* ---------- Kleine Fenster ---------- */
 @media(max-width:1150px){.lb-top{gap:1.4em}.lb-logo,#lbLevel>div{display:none}}
 @media(max-width:900px){.lb-top{gap:1em;padding-top:1.2em;flex-wrap:wrap}.lb-tabs{gap:1em}#intro .lb-tabs button{font-size:1.2em}.rufname{order:3}
-  .lb-friends{display:none}.lb-pane:is([data-pane~=spind],[data-pane=fortschritt],[data-pane=statistik]){left:var(--rand);width:auto;top:48vh;bottom:1em}.lb-detail{bottom:auto;top:5em}.lb-detail #lbSkinName b{font-size:2.2em}.lb-detail #lbSkinName span{display:none}
+  .lb-friends{display:none}.lb-pane:is([data-pane~=spind],[data-pane=fortschritt],[data-pane=statistik],[data-pane=neues]){left:var(--rand);width:auto;top:48vh;bottom:1em}.lb-detail{bottom:auto;top:5em}.lb-detail #lbSkinName b{font-size:2.2em}.lb-detail #lbSkinName span{display:none}
   #menue{grid-template-columns:1fr;grid-template-rows:auto 1fr;padding-top:1.5em}.me-links h1{font-size:2.2em}.me-links nav{flex-flow:row wrap;gap:0 1em}#menue nav hr{display:none}#menue nav button{font-size:1.2em}#help{columns:1}.me-zeile{grid-template-columns:minmax(0,1fr) 9em 3.2em}}
 @media(max-height:640px){#lbParty .karte{height:7em}}
 @media(max-height:560px){.karte{height:6.5em}.karte span.info,#mpinfo{display:none}.lb-pane[data-pane=spielen],.lb-rechts,.lb-detail{bottom:.8em}.haupt b{font-size:1.9em}#endtitle{font-size:5em}#menue{padding-top:1.4em;padding-bottom:2.4em}.me-links h1{font-size:2.2em}#menue nav button{font-size:1.3em;padding:.1em 0}#menue nav hr{margin:.35em 0}}
@@ -285,6 +285,13 @@ body.ehrung-an #endscreen{background:linear-gradient(90deg,#050709f2 0,#050709d9
 .st-rolle h2{margin:1.3em 0 .5em}.st-rolle p{margin:.6em 0 0;color:#c9cbc5}.st-rolle p.klein{font-size:.92em;color:var(--leise)}
 #intro .st-arten{display:flex;flex-wrap:wrap;gap:.35em;margin-bottom:1.1em}#intro .st-arten button{padding:.35em .8em;font-weight:600;background:var(--flaeche2);color:#d3d2ca}#intro .st-arten button:hover{color:var(--weiss)}#intro .st-arten button[aria-pressed=true]{background:var(--weiss);color:var(--tinte)}
 @media(max-width:900px){.st-zahlen{grid-template-columns:repeat(4,auto)}.st-tab :is(th,td){padding-left:.6em}}
+/* Kopfzeile auf schmaleren Bildschirmen: enger, sonst rutschen Rufname und Anmelden aus dem Bild. Die EP stehen auch unter „Fortschritt“. */
+@media(min-width:901px) and (max-width:1500px){.lb-top{gap:1.7em}.lb-tabs{gap:1.1em}.lb-name label{display:none}}
+@media(min-width:901px) and (max-width:1330px){#lbLevel>div{display:none}}
+/* Reiter „Neuigkeiten“ (ui/neuigkeiten.js) */
+.ne-rolle{flex:1;min-height:0;overflow:auto;padding-right:1em;scrollbar-width:thin;scrollbar-color:#ece7db40 #0000}
+.ne-rolle section+section{margin-top:2em}.ne-rolle h2{display:flex;align-items:baseline;gap:.6em}.ne-rolle h2 small{font-size:.7em;font-weight:500;color:var(--leise)}.ne-rolle section:first-child h2 small{color:var(--bern)}
+.ne-rolle ul{list-style:none;margin:0;padding:0}.ne-rolle li{padding:.6em 0;border-top:1px solid var(--linie)}.ne-rolle li b{display:block;font-size:1.2em;font-weight:600}.ne-rolle li p{margin:.15em 0 0;max-width:46em;font-size:1.05em;line-height:1.35;color:#c9cbc5}
 /* ---------- Chat (src/ui/chat.js): in der Runde links im Bild, im Lobby-Bildschirm unten in der Mitte ---------- */
 #chat{--rand:clamp(16px,4.2vw,120px);position:fixed;z-index:3;left:var(--hud-edge);bottom:calc(var(--hud-edge) + 30vh);width:min(34vw,460px);display:flex;flex-direction:column;gap:.35em;font:500 var(--hud-fs-3)/1.3 var(--tech);color:var(--weiss);text-shadow:var(--hud-shadow);pointer-events:none}body.wiederholung #chat,#chat[hidden],#chat form[hidden],#chat .wem[hidden]{display:none}
 #chat .zeilen{display:flex;flex-direction:column;align-items:flex-start;gap:3px;max-height:11.5em;overflow:hidden}#chat .zeilen>div{flex:none;max-width:100%;box-sizing:border-box;padding:.15em .5em;background:#070a0c8c;overflow-wrap:anywhere;transition:opacity .6s}
