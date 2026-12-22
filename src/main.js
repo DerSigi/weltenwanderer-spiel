@@ -18,6 +18,7 @@ import { waffeStufe } from './game/waffeFern.js';
 import { posePlayer } from './characters/player.js';
 import { Leben } from './characters/animation.js';
 import { buildSkinnedPlayer, skinById } from './characters/skins/index.js';
+import { createSiegerehrung } from './ui/siegerehrung.js';
 import { createLobby } from './ui/lobby.js';
 import { KATEGORIEN, EMOTES, gleiterById, emoteById } from './game/kosmetik.js';
 import * as Fortschritt from './game/fortschritt.js';
@@ -175,6 +176,7 @@ addEventListener('keydown', e => {
     if (e.code === 'Enter') { if (!me.alive && game.phase !== 'lobby') zurLobby(); else partyAction('start'); }
     return;
   }
+  if (ehrung.laeuft && e.code !== 'Escape') { if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); ehrung.weiter(); } return; }
   if (modus.bombe?.taste(e.code)) { e.preventDefault(); return; } // Shop, Legen, Entschärfen, Ablegen
   if (e.code === 'KeyO' && (game.phase === 'lobby' || !me.alive)) { if (isLocked()) document.exitPointerLock(); stopEmote(); closeWheel(); lobby.show(); hudParty(); return; }
   if (wheel.classList.contains('open')) {
@@ -1038,6 +1040,7 @@ function verarbeiten(m) {
       break;
     }
     case 'phase': {
+      ehrungAus();
       teamMap.clearPings(); if (m.phase === 'bus' || m.phase === 'arena' || m.phase === 'lobby') interaktiv.stand();
       if (m.phase === 'bus' || m.phase === 'lobby') { gear.clearDeployables(); $('spectating').textContent=''; blood.clear(); effekte.leeren(); me.collapse = null; me.deathT = -1; me.wantSpectate = false; me.down = null; me.helping = null; for (const r of remotes.values()) { r.collapse = null; r.bleed = null; r.down = null; } }
       if (m.phase === 'bus') {
@@ -1072,9 +1075,12 @@ function verarbeiten(m) {
     case 'zone': game.zone = m.zone; toast('Neuer sicherer Bereich: Das Giftgas rückt nach', GAS_FARBE); break;
     case 'end': {
       game.phase = 'end'; game.endInfo = m; const won = m.team != null && m.team === me.team && me.inMatch;
-      $('endscreen').style.display = 'flex';
       if (won) { sound.win(); fortschritt(Fortschritt.addSieg()); toast(`+1 Siegpunkt, du hast jetzt ${Fortschritt.punkte()} für den Shop`, '#f5a623'); }
       menue.close('aktion'); rundenEnde(won, m);
+      // Team-Modi: erst das Siegerteam mit seinen Posen, dann die Tabelle
+      const tabelle = () => { $('endscreen').style.display = 'flex'; }, dabei = me.inMatch;
+      if (lobby.visible || !ehrung.start(m, { ort: $('endort').textContent, titel: won ? 'Sieg' : dabei ? 'Niederlage' : 'Runde vorbei', unter: won ? 'Dein Team hat gewonnen' : 'Das Siegerteam', sieg: won }, me.id, tabelle)) tabelle();
+      else { document.body.classList.add('ehrung-an'); teamMap.close(); $('death').style.display = 'none'; stopEmote(); closeWheel(); }
       break;
     }
     case 'items': m.items.forEach(addItem); break;
@@ -1124,6 +1130,7 @@ function die(by, w, place, killerPos, bleedOut) {
 // wenn kein Mensch mehr lebt; sonst wartet man im Lobby-Bildschirm, bis die anderen fertig sind.
 function zurLobby(aufgeben = false) {
   net.send({ t: 'returnLobby', ...(aufgeben && { aufgeben: 1 }) });
+  if (game.phase === 'end') $('endhinweis').textContent = 'Warte, bis alle bereit sind. Sonst geht es in wenigen Sekunden automatisch weiter.'; // der Server geht zurück, sobald alle gedrückt haben
   if (game.phase === 'end' || SHOT) return;
   if (isLocked()) document.exitPointerLock();
   stopEmote(); closeWheel(); if (!lobby.visible) lobby.show(); hudParty();
@@ -1523,7 +1530,7 @@ function hudRevive() {
 // ---------- Hauptschleife ----------
 const clock = new THREE.Timer(); clock.connect(document); let clockT = 0;
 function update(dt, t) {
-  clockT = t;
+  clockT = t; if (ehrung.aktiv) { for (const k in keys) keys[k] = false; firing = fireHeld = adsHeld = false; }
   // Zielen unterbricht einen Sprint, auch bei weiter gedrückter Umschalttaste.
   me.ads = canAim(me, adsHeld && !me.down && !me.seil && !fahrzeuge.faehrt, currentWeapon()?.def);
   fahrzeuge.schritt(dt, t);
@@ -1719,6 +1726,7 @@ function zeigeEinsatz() {
   el.classList.remove('an'); void el.offsetWidth; el.classList.add('an');
 }
 function rundenEnde(won, m) {
+  $('endhinweis').innerHTML = '<kbd>Enter</kbd> Zurück in die Lobby, sonst automatisch in wenigen Sekunden';
   const st = Fortschritt.stats(), dabei = me.inMatch, platz = won ? 1 : runde.platz;
   $('endscreen').classList.toggle('sieg', won); $('endort').textContent = `${mapName(game.map)}, ${artName()}`; $('endtabelle').innerHTML = '';
   $('endtitle').textContent = won ? 'Sieg' : m.team == null ? 'Kein Sieger' : dabei && platz ? `Platz ${platz}` : 'Runde vorbei';
@@ -1801,11 +1809,14 @@ const fahrzeuge = new FahrzeugClient({ scene, camera, me, remotes, keys, col, so
 placeContainers();
 const intro = $('intro');
 const lobby = SHOT && !params.get('lobby') ? { active: false, visible: false, skin: () => params.get('skin') || 'wanderer', glider: () => params.get('glider') || 'standard', siegpose: () => 'stolz', close() {}, show() {}, hide() {}, setConnected() {}, setParty() {} }
-  : createLobby({ renderer, grafik, bereit: texturenBereit, onLook: (skin, glider, siegpose) => { refreshHeldModels();  if (net && me.id) { net.send({ t: 'look', skin, glider, siegpose }); restyleMe(skin, glider, siegpose); } },
+  : createLobby({ renderer, grafik, sound, bereit: texturenBereit, onLook: (skin, glider, siegpose) => { refreshHeldModels(); if (net && me.id) { net.send({ t: 'look', skin, glider, siegpose }); restyleMe(skin, glider, siegpose); } },
     // Emote in der Lobby: läuft als Pose 'emote:<id>' im normalen Zustand, Mitspieler sehen es auf ihrer Lobby-Bühne
     onEmote: (id) => { if (!net || !me.id) return; if (id) startEmote(id); else stopEmote(); },
     poseOf: (id) => remotes.get(id)?.pose });
 if (lobby.active) texturenBereit.then(() => new Promise(f => setTimeout(f, 400))).then(() => { if (lobby.visible) return grafik.vorwaermen(); }).catch(e => console.warn('Vorwärmen', e));
+// Siegerehrung nach Team-Modi (src/ui/siegerehrung.js), steht auf der Bühne der Lobby
+const ehrung = createSiegerehrung({ buehne: () => lobby.buehne, esc });
+function ehrungAus() { ehrung.stopp(); document.body.classList.remove('ehrung-an'); }
 // Mitspieler-Karte in der Lobby (rechts) und Mitspieler auf der Bühne
 function hudParty() {
   if (!lobby.active || !me.id) return;
@@ -1927,7 +1938,7 @@ function finishShot() {
     document.body.prepend(img); renderer.domElement.style.visibility = 'hidden';
   }
 }
-if (params.has('test')) window.__ww = { onNet, egoWaffe, nahkampf, switchSlot, currentWeapon, schritt: (n) => { for (let i = 0; i < n; i++) update(1 / 30, 5 + i / 30); minimap.sofort(); }, karte: () => teamMap.open(), me, get modus() { return modus; }, game, remotes, grafik, renderer, scene, camera, fahrzeuge, lobby, items, containers, heightAt, keys, update, interaktiv, get world() { return world; }, get net() { return net; }, get col() { return col; } }; // für tools/test-durchlauf.mjs
+if (params.has('test')) window.__ww = { onNet, egoWaffe, nahkampf, switchSlot, currentWeapon, schritt: (n) => { for (let i = 0; i < n; i++) update(1 / 30, 5 + i / 30); minimap.sofort(); }, karte: () => teamMap.open(), me, get modus() { return modus; }, game, remotes, grafik, renderer, scene, camera, fahrzeuge, lobby, ehrung, items, containers, heightAt, keys, update, interaktiv, get world() { return world; }, get net() { return net; }, get col() { return col; } }; // für tools/test-durchlauf.mjs
 if (SHOT) {
   // Testmodus: ?shot=x,z,yaw,pitch,höhe[&demo=fp|bus|fall|glide][&sim=Tasten:Frames:yaw]
   const [x, z, yw, pt, hh] = SHOT.split(',').map(Number);
@@ -2033,6 +2044,7 @@ if (SHOT) {
     const dt = Math.min(clock.getDelta(), 0.08);
     // Lobby-Bühne zeichnet selbst; die Welt dahinter läuft nur logisch weiter (Netz, Zustand)
     if (lobby.visible) { if (started) update(dt, clock.getElapsed()); return; }
+    if (ehrung.aktiv) { update(dt, clock.getElapsed()); ehrung.bild(dt); return; } // Siegerteam auf der Bühne
     if (started) update(dt, clock.getElapsed());
     else {
       const t=clock.getElapsed(), ground=heightAt(150,120);

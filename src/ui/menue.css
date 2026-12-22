@@ -106,6 +106,19 @@ body.lobby-offen #intro:not([data-tab=spielen]){background:linear-gradient(270de
 .lb-card.locked img{filter:grayscale(.9) brightness(.42)}.lb-card.locked b{color:var(--leise)}
 .lb-card .lock{position:absolute;left:.6em;right:.6em;top:.5em;display:flex;align-items:center;gap:.4em;font-size:.88em;line-height:1.15;color:#d3d2ca}.lb-card .lock svg{flex:none}
 .lb-card em.hat{background:#0c1012d9;color:var(--leise)}.lb-card em.preis{font-size:1.3em;font-weight:700;background:var(--bern);padding:.05em .45em}.lb-card em.preis small{font-size:.68em;font-weight:600;margin-left:.25em}.lb-card em.preis.knapp{background:#0c1012d9;color:var(--weiss)}
+.lb-kats [data-kat=kiste]{display:none}#intro[data-tab=shop] .lb-kats [data-kat=kiste]{display:revert}
+.kistenreihe{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:.6em}.lb-card.kiste img{aspect-ratio:3/2;object-fit:contain}.lb-card.habich img{filter:grayscale(.8) brightness(.5)}
+.lb-grid h3{grid-column:1/-1;display:flex;justify-content:space-between;align-items:baseline;gap:1em;margin:.7em 0 .1em;font-size:1.45em;line-height:1;font-weight:700}.lb-grid h3 small{font-size:.69em;font-weight:500;color:var(--leise)}
+.lb-spinner{position:absolute;inset:0;z-index:7;display:flex;flex-direction:column;justify-content:center;background:#050709f0;animation:sicht .2s;font-size:inherit}.lb-spinner[hidden]{display:none}
+.lb-spinner h2{margin:0 0 .7em;padding:0 var(--rand);font-size:3em;line-height:.95;font-weight:700;text-transform:uppercase}
+.sp-band{position:relative;overflow:hidden;height:17em;background:#0a0e10;-webkit-mask:linear-gradient(90deg,#0000,#000 14%,#000 86%,#0000);mask:linear-gradient(90deg,#0000,#000 14%,#000 86%,#0000)}
+.sp-lauf{position:absolute;left:50%;top:1em;display:flex;will-change:transform}.sp-lauf .lb-card{flex:none;width:12em;height:15em;margin-right:.6em}.sp-lauf .lb-card img{height:100%;aspect-ratio:auto}
+.sp-marke{position:absolute;left:50%;top:0;bottom:0;width:3px;margin-left:-1.5px;background:var(--bern);z-index:2}
+.sp-lauf .lb-card{position:relative;overflow:hidden;background:linear-gradient(#20262a,#12171a)}.sp-lauf .lb-card::after{content:"";position:absolute;left:0;right:0;bottom:0;height:4px;background:var(--rar)}
+.sp-fertig .sp-marke{opacity:0;transition:opacity .35s}
+.sp-fertig .sp-lauf .lb-card{transition:opacity .35s,transform .35s;opacity:.18}.sp-fertig .sp-lauf .lb-card.treffer{opacity:1;transform:scale(1.06);outline:2px solid var(--rar)}
+.sp-fuss{min-height:9.5em;padding:1.5em var(--rand) 0;display:flex;justify-content:space-between;align-items:flex-start;gap:2em}.sp-fuss small{display:block;color:var(--rar);font-size:1.17em;font-weight:600}.sp-fuss b{display:block;font-size:3em;line-height:1;font-weight:700}.sp-fuss span{display:block;margin-top:.35em;font-size:1.1em;color:#d3d2ca}
+.sp-knoepfe{display:flex;gap:.7em;flex:none}#intro .sp-knoepfe button{font-size:1.25em;font-weight:600;padding:.6em 1.3em;background:var(--flaeche2);color:var(--weiss)}#intro .sp-knoepfe button:hover,#intro .sp-knoepfe button.an{background:var(--weiss);color:var(--tinte)}#intro .sp-knoepfe button.an:hover{background:var(--bern)}
 #lbSpindCount b{color:var(--bern);font-size:1.25em;font-weight:600}#lbShopInfo{margin:-.4em 0 1em;color:var(--leise)}.lb-grid .leer{grid-column:1/-1;color:var(--leise)}#lbShopTab{font-style:normal;font-size:.72em;color:var(--bern);margin-left:.3em;vertical-align:.35em}
 .bar{display:block;height:3px;background:var(--linie)}.bar i{display:block;height:100%;background:var(--bern)}.lb-card .bar{position:absolute;left:0;right:0;top:0}
 .lb-detail{position:absolute;z-index:3;left:var(--rand);bottom:2.4em;width:min(23em,40vw);pointer-events:none;animation:hinein .28s ease-out}#intro:not(:is([data-tab=spind],[data-tab=shop])) .lb-detail{display:none}
@@ -168,6 +181,18 @@ body.lobby-offen #intro:not([data-tab=spielen]){background:linear-gradient(270de
 #endtext{font-size:1.4em;font-weight:600}#endzahlen{margin:2em 0 1.8em}
 .endep{width:min(30em,80vw)}.endep>div{display:flex;justify-content:space-between;font-size:1.15em;margin-bottom:.4em}.endep small{color:var(--leise);font-variant-numeric:tabular-nums}.endep .bar{height:5px}
 #endscreen .hinweis{margin-top:2.6em;font-size:1.05em;color:var(--leise)}
+
+/* ---------- Siegerehrung (siegerehrung.js) ---------- */
+body.ehrung-an #hud>:not(#endscreen,#toast){visibility:hidden}
+body.ehrung-an #endscreen{background:linear-gradient(90deg,#050709f2 0,#050709d9 52%,#05070900 72%)}
+#ehrung{position:fixed;inset:0;z-index:4;pointer-events:none;font:500 clamp(14px,min(.95vw,1.69vh),30px)/1.3 var(--tech);color:var(--weiss)}#ehrung[hidden]{display:none}
+#ehrung::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#050709b3 0,#05070900 34%,#05070900 72%,#050709a6 100%)}
+#ehrung .kopf{position:absolute;left:clamp(16px,4.2vw,120px);top:clamp(16px,5vh,70px);transition:opacity .3s;animation:hinein .6s .5s ease-out backwards}
+#ehrung .kopf small{display:block;font-size:1.4em;font-weight:600;color:#d3d2ca}#ehrung .kopf b{display:block;font-size:6.6em;line-height:.88;font-weight:700;text-transform:uppercase;letter-spacing:-.015em;margin:.04em 0 .08em -.03em}#ehrung.sieg .kopf b{color:var(--bern)}#ehrung .kopf span{font-size:1.6em;font-weight:600}
+#ehrung .namen>div{position:absolute;left:0;top:0;opacity:0;text-align:center;white-space:nowrap;font-size:1.3em;font-weight:600;line-height:1.1;text-shadow:0 0 .5em #000,0 1px 2px #000c}#ehrung .namen b{font-weight:600}#ehrung .namen small{display:block;font-size:.76em;font-weight:500;color:#cfcec6}#ehrung .namen .ich b{color:var(--bern)}
+#ehrung.eng .namen>div{font-size:1em}#ehrung.eng .namen small{display:none}
+#ehrung .hinweis{position:absolute;right:clamp(16px,4.2vw,120px);bottom:clamp(14px,3.4vh,50px);margin:0;font-size:1.05em;color:#d3d2ca;transition:opacity .3s}#ehrung kbd{font:600 .88em/1.45 var(--tech);padding:0 .5em;background:var(--flaeche2);color:var(--weiss)}
+#ehrung.tabelle :is(.kopf,.hinweis){opacity:0}#ehrung .blende{position:absolute;inset:0;background:#050709}
 
 /* ---------- Tailscale-Fenster ---------- */
 #vpnQuick{position:fixed;right:var(--hud-edge);bottom:calc(var(--hud-edge) + 1.6em);z-index:5;background:none;border:0;padding:0;font:600 var(--hud-fs-3) var(--tech);color:var(--leise);cursor:pointer}#vpnQuick:hover{color:var(--weiss)}

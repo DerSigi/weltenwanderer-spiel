@@ -15,6 +15,9 @@ import { buildGlider } from '../vehicles/airship.js';
 import { ruesten } from '../characters/siegesposen.js';
 import { messerModell } from '../weapons/messer.js';
 import { KATEGORIEN, gleiterById, emoteById, poseById } from '../game/kosmetik.js';
+import { buildShopKiste } from '../items/shopkisten.js';
+import { kisteById, chancen } from '../game/kisten.js';
+import { createSpinner } from './kisten.js';
 import { RARITIES } from '../game/weapons.js';
 import * as F from '../game/fortschritt.js';
 import { kontoName } from '../game/konto.js';
@@ -43,23 +46,29 @@ function messerSchau(id, gross = 5.2) {
 
 /** renderer = WebGLRenderer des Spiels (sein Bild liegt hinter dem Lobby-Bildschirm), grafik = Zeichenweg des Spiels (nur Qualitätsstufe),
  *  bereit = Promise, das nach dem Laden der Texturen erfüllt wird (Umgebungskarte und Vorschaubilder entstehen dann neu). */
-export function createLobby({ onLook, onEmote, poseOf, renderer = null, grafik = null, bereit = null } = {}) {
+export function createLobby({ onLook, onEmote, poseOf, sound = null, renderer = null, grafik = null, bereit = null } = {}) {
   const intro = $('intro'), canvas = $('lobbyStage');
-  const lobby = { active: true, visible: true, connected: false, skinId: F.getAuswahl('skin'), gliderId: F.getAuswahl('gleiter'), poseId: F.getAuswahl('pose'), messerId: F.getAuswahl('messer'), emoteId: null, kat: 'skin', preview: null, danceId: null, myName: '' };
+  const lobby = { active: true, visible: true, connected: false, skinId: F.getAuswahl('skin'), gliderId: F.getAuswahl('gleiter'), poseId: F.getAuswahl('pose'), messerId: F.getAuswahl('messer'), emoteId: null, kat: 'skin', kiste: null, preview: null, danceId: null, myName: '' };
   let buehne = null;
-  try { buehne = renderer && createBuehne(renderer, () => grafik?.qualitaet); } catch (e) { console.error(e); }
+  try { buehne = lobby.buehne = renderer && createBuehne(renderer, () => grafik?.qualitaet); } catch (e) { console.error(e); }
   if (!buehne) lobby.active = false;
   const camera = buehne ? buehne.camera : new THREE.PerspectiveCamera(30, 1, 0.1, 80), figuren = buehne ? buehne.figuren : new THREE.Group();
   const sockel = (gross, parent, x = 0, z = 0) => { if (buehne) return buehne.platz(parent, x, z, gross); const g = new THREE.Group(); parent.add(g); return g; };
   const stage = sockel(true, figuren);
 
-  let figure = null, glider = null, spin = 0.35, drag = null, emoteT0 = 0;
+  let figure = null, glider = null, truhe = null, truheAuf = 0, spin = 0.35, drag = null, emoteT0 = 0;
   const shown = () => ({ skin: lobby.kat === 'skin' && lobby.preview ? lobby.preview : lobby.skinId, glider: lobby.kat === 'gleiter' && lobby.preview ? lobby.preview : lobby.gliderId });
   let schau = null; // großes Messer vor der Figur, solange der Reiter „Messer“ offen ist
   function rebuild() {
     const s = shown(); schau?.removeFromParent(); schau = null;
+    if (figure) { stage.remove(figure); weg(figure); figure = null; }
+    if (truhe) { stage.remove(truhe); weg(truhe); truhe = null; }
+    const kiste = lobby.kiste && !lobby.preview && !lobby.emoteId ? kisteById(lobby.kiste) : null;
+    if (kiste) { // Kiste statt Figur auf der Bühne
+      glider = null; truhe = buildShopKiste(ctx(3), kiste); truhe.position.y = 0.02; truhe.scale.setScalar(1.35); stage.add(truhe);
+      $('lbSkinName').innerHTML = `<small style="--rar:${RARITIES[kiste.rarity].css}">${esc(F.punkteText(kiste.preis))}</small><b>${esc(kiste.name)}</b><span>${esc(kiste.desc)}</span>`; return;
+    }
     if (lobby.kat === 'messer') { schau = messerSchau(lobby.preview || lobby.messerId); stage.add(schau); }
-    if (figure) { stage.remove(figure); weg(figure); }
     figure = buildSkinnedPlayer(ctx(7), skinById(s.skin), JACKE); stage.add(figure);
     glider = null;
     figure.visible = !schau;
@@ -69,7 +78,7 @@ export function createLobby({ onLook, onEmote, poseOf, renderer = null, grafik =
     let item = kat.liste.find(k => k.id === id), katId = lobby.kat;
     if (!item) { item = KATEGORIEN.skin.liste.find(k => k.id === s.skin); katId = 'skin'; }
     const r = RARITIES[item.rarity], info = F.unlockInfo(item.id, F.stats(), katId);
-    $('lbSkinName').innerHTML = `<small style="--rar:${r.css}">${esc(r.name)}${info.frei ? '' : info.preis ? ', ' + esc(info.text) : ', gesperrt'}</small><b>${esc(item.name)}</b><span>${esc(item.desc || '')}</span>`;
+    $('lbSkinName').innerHTML = `<small style="--rar:${r.css}">${esc(r.name)}${info.frei ? '' : info.ware ? ', ' + esc(info.text) : ', gesperrt'}</small><b>${esc(item.name)}</b><span>${esc(item.desc || '')}</span>`;
   }
   // Ziehen dreht die Figur
   canvas.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, s: spin }; canvas.setPointerCapture(e.pointerId); });
@@ -225,6 +234,7 @@ export function createLobby({ onLook, onEmote, poseOf, renderer = null, grafik =
     laeuft = 0; if (!lobby.visible || !buehne) return; weiter();
     const t = (now - t0) / 1000, dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); last = now;
     placeCamera(dt);
+    if (truhe) { truheAuf += ((spinner.offen ? 1 : 0) - truheAuf) * Math.min(1, dt * 5); truhe.userData.oeffnen(truheAuf); truhe.rotation.y = Math.PI + spin; }
     if (figure) {
       if (!drag) spin += Math.sin(t * 0.5) * 0.0015;
       figure.rotation.y = Math.PI + spin;
@@ -274,13 +284,14 @@ export function createLobby({ onLook, onEmote, poseOf, renderer = null, grafik =
   }
   function thumb(kat, id) {
     let o, blick;
-    if (kat === 'gleiter') { o = makeGlider(id); o.position.y = 0; o.rotation.y = Math.PI + 0.5; o.userData.update?.(1.3); blick = { fov: 34, von: [0, 3.0, 6.9], auf: [0, 1.7, 0] }; }
+    if (kat === 'kiste') { o = buildShopKiste(ctx(3), kisteById(id)); o.rotation.y = Math.PI + 0.5; const url = buehne.fotografiere(o, { W: 300, H: 220, fov: 26, von: [0, 1.15, 2.7], auf: [0, 0.32, 0] }); weg(o); return url; }
+    if (kat === 'gleiter') { o = makeGlider(id); o.position.y = 0; o.rotation.y = Math.PI + 0.5; o.userData.update?.(1.3); blick = { fov: 34, von: [0, 3.2, 9.2], auf: [0, 1.75, 0] }; }
     else if (kat === 'messer') { o = messerSchau(id, 1); o.rotation.y = 0.12; blick = { fov: 20, von: [0, -0.035, 1.02], auf: [0, -0.035, 0] }; }
     else {
       o = buildSkinnedPlayer(ctx(7), skinById(kat === 'skin' ? id : lobby.skinId), JACKE); o.rotation.y = Math.PI + 0.35;
       const sp = kat === 'pose' && poseById(id); if (sp) { ruesten(o, sp); sp.pose(o.userData.parts, sp.foto ?? 2); }
       else if (kat === 'emote') emoteById(id).pose(o.userData.parts, 0.55); else posePlayer(o.userData.parts, 'idle', 0);
-      blick = kat === 'emote' || sp ? { fov: 30, von: [0, 1.3, 4.4], auf: [0, 1.0, 0] } : { fov: 24, von: [0, 1.3, 4.6], auf: [0, 0.98, 0] };
+      blick = kat === 'emote' && emoteById(id).tief ? { fov: 24, von: [0, 1.6, 4.4], auf: [0, 0.35, 0] } : kat === 'emote' || sp ? { fov: 30, von: [0, 1.3, 4.4], auf: [0, 1.0, 0] } : { fov: 24, von: [0, 1.3, 4.6], auf: [0, 0.98, 0] };
     }
     const url = buehne.fotografiere(o, { W: 240, H: 300, ...blick }); if (kat !== 'messer') weg(o); return url; // Messer teilen sich ihre Geometrien
   }
@@ -290,40 +301,61 @@ export function createLobby({ onLook, onEmote, poseOf, renderer = null, grafik =
   /** Spind: alles außer ungekaufter Ware. Shop: nur Ware, Ungekauftes zuerst, dann nach Preis. */
   function regal() {
     const st = F.stats(), alle = KATEGORIEN[lobby.kat].liste.map(s => ({ s, u: F.unlockInfo(s.id, st, lobby.kat) }));
-    return imShop() ? alle.filter(x => x.u.preis).sort((a, b) => a.u.frei - b.u.frei || a.u.preis - b.u.preis) : alle.filter(x => !x.u.preis || x.u.frei);
+    return imShop() ? alle.filter(x => x.u.ware).sort((a, b) => a.u.frei - b.u.frei || (a.u.preis || 99) - (b.u.preis || 99)) : alle.filter(x => !x.u.ware || x.u.frei);
   }
   const gewaehlt = () => (lobby.kat === 'emote' ? lobby.emoteId : lobby.preview || getragen(lobby.kat));
   let sicher = null, sicherUhr = 0; // Kauf braucht zwei Klicks: Ware, die gerade bestätigt werden muss
   function hudSpind() {
     const shop = imShop(), liste = regal(), sel = gewaehlt(), punkte = F.punkte();
-    for (const b of intro.querySelectorAll('[data-kat]')) b.setAttribute('aria-selected', b.dataset.kat === lobby.kat);
+    for (const b of intro.querySelectorAll('[data-kat]')) b.setAttribute('aria-selected', b.dataset.kat === (lobby.kiste ? 'kiste' : lobby.kat));
     $('lbSpindCount').innerHTML = shop ? `<b>${esc(F.punkteText(punkte))}</b>` : `${liste.filter(x => x.u.frei).length} von ${liste.length} freigeschaltet`;
     $('lbShopInfo').hidden = !shop; $('lbShopInfo').textContent = 'Jeder Sieg bringt einen Siegpunkt, in jeder Spielart.' + (kontoName() ? '' : ' Ohne Konto bleiben Käufe nur auf diesem Gerät.');
+    if (lobby.kiste) { hudKisten(); return; }
     $('lbSkins').innerHTML = liste.map(({ s, u }) => {
       const r = RARITIES[s.rarity], an = getragen(lobby.kat) === s.id;
-      const oben = an ? '<em>Ausgerüstet</em>' : u.frei ? (shop ? '<em class="hat">Gekauft</em>' : '') : u.preis ? `<em class="preis${punkte < u.preis ? ' knapp' : ''}">${u.preis}<small>${u.preis === 1 ? 'Punkt' : 'Punkte'}</small></em>`
+      const oben = an ? '<em>Ausgerüstet</em>' : u.frei ? (shop ? '<em class="hat">Gekauft</em>' : '') : u.kiste ? '<em class="hat">Nur aus Kiste</em>' : u.preis ? `<em class="preis${punkte < u.preis ? ' knapp' : ''}">${u.preis}<small>${u.preis === 1 ? 'Punkt' : 'Punkte'}</small></em>`
         : `<span class="lock">${LOCK_SVG}${esc(u.text)}</span><i class="bar"><i style="width:${(u.anteil * 100).toFixed(0)}%"></i></i>`;
-      return `<button type="button" class="lb-card${u.frei || u.preis ? '' : ' locked'}${s.id === sel ? ' prev' : ''}" data-item="${s.id}" style="--rar:${r.css}">${bildchen(lobby.kat, s.id)}<b>${esc(s.name)}</b>${oben}</button>`;
+      return `<button type="button" class="lb-card${u.frei || u.ware ? '' : ' locked'}${s.id === sel ? ' prev' : ''}" data-item="${s.id}" style="--rar:${r.css}">${bildchen(lobby.kat, s.id)}<b>${esc(s.name)}</b>${oben}</button>`;
     }).join('') || '<p class="leer">Hier gibt es gerade nichts zu kaufen.</p>';
     hudKnopf();
   }
+  /** Kisten: oben die Kisten, darunter alles, was drin ist, mit offener Chance. Anklicken zeigt das Ding auf der Bühne. */
+  function hudKisten() {
+    const k = lobby.kiste, { alle, offen } = F.kistenInhalt(k), c = chancen(offen), sel = gewaehlt(), rang = Object.keys(RARITIES), prozent = (x) => (x * 100).toLocaleString('de-DE', { maximumFractionDigits: x < 0.1 ? 1 : 0 }) + ' %';
+    const waren = alle.map(w => ({ ...w, p: c[offen.indexOf(w)] })).sort((a, b) => (a.p == null) - (b.p == null) || rang.indexOf(b.s.rarity) - rang.indexOf(a.s.rarity));
+    $('lbSkins').innerHTML = `<div class="kistenreihe">${F.kisten().map(q => { const rest = F.kistenInhalt(q.id).offen.length; return `<button type="button" class="lb-card kiste${q.id === k ? ' prev' : ''}" data-kiste="${q.id}" style="--rar:${RARITIES[q.rarity].css}">${bildchen('kiste', q.id)}<b>${esc(q.name)}</b>${rest ? `<em class="preis${F.punkte() < q.preis ? ' knapp' : ''}">${q.preis}<small>${q.preis === 1 ? 'Punkt' : 'Punkte'}</small></em>` : '<em class="hat">Alles gesammelt</em>'}</button>`; }).join('')}</div>
+      <h3>Das steckt drin<small>Doppelte gibt es nicht. Was du schon hast, fällt aus der Ziehung.</small></h3>`
+      + waren.map(({ kat, s, p }) => `<button type="button" class="lb-card${s.id === sel && (lobby.preview || lobby.emoteId) && kat === lobby.kat ? ' prev' : ''}${p == null ? ' habich' : ''}" data-item="${s.id}" data-aus="${kat}" style="--rar:${RARITIES[s.rarity].css}">${bildchen(kat, s.id)}<b>${esc(s.name)}</b><em class="hat">${p == null ? 'Hast du' : prozent(p)}</em></button>`).join('');
+    hudKnopf();
+  }
+  const spinner = createSpinner({ sound, bild: bildchen, wirf: () => { const g = F.kisteOeffnen(lobby.kiste); hudPunkte(); return g; },
+    kann: () => F.punkte() >= kisteById(lobby.kiste).preis && F.kistenInhalt(lobby.kiste).offen.length > 0, preisText: () => F.punkteText(kisteById(lobby.kiste).preis),
+    anziehen: ({ kat, s }) => { lobby.kat = kat; lobby.preview = null; equip(s.id); }, zu: () => { lobby.preview = null; lobby.emoteId = null; rebuild(); hudSpind(); } });
   function hudKnopf() {
+    if (lobby.kiste) {
+      const k = kisteById(lobby.kiste), leer = !F.kistenInhalt(k.id).offen.length, fehlt = k.preis - F.punkte();
+      $('lbEquip').textContent = leer ? 'Du hast schon alles daraus' : fehlt > 0 ? `Dir fehlen ${F.punkteText(fehlt)}` : `Für ${F.punkteText(k.preis)} öffnen`; $('lbEquip').disabled = leer || fehlt > 0; return;
+    }
     const btn = $('lbEquip'), sel = gewaehlt(), da = sel && KATEGORIEN[lobby.kat].liste.some(s => s.id === sel), u = da && F.unlockInfo(sel, F.stats(), lobby.kat);
     const [text, an] = !da ? [lobby.kat === 'emote' ? 'Emote zum Ansehen anklicken' : 'Zum Ansehen anklicken', false]
-      : !u.frei && u.preis ? (u.wert < u.preis ? [`Dir fehlen ${F.punkteText(u.preis - u.wert)}`, false] : [sicher === sel ? `Kauf für ${F.punkteText(u.preis)} bestätigen` : `Für ${F.punkteText(u.preis)} kaufen`, true])
+      : !u.frei && u.kiste ? [u.text, false] : !u.frei && u.preis ? (u.wert < u.preis ? [`Dir fehlen ${F.punkteText(u.preis - u.wert)}`, false] : [sicher === sel ? `Kauf für ${F.punkteText(u.preis)} bestätigen` : `Für ${F.punkteText(u.preis)} kaufen`, true])
         : !u.frei ? [gesperrt(u), false] : lobby.kat === 'emote' ? ['Im Spiel mit N tanzen', false] : getragen(lobby.kat) === sel ? ['Ausgerüstet', false] : ['Ausrüsten', true];
     btn.textContent = text; btn.disabled = !an;
   }
   $('lbSkins').addEventListener('click', (e) => {
+    const q = e.target.closest('[data-kiste]'); if (q) { waehleKiste(q.dataset.kiste); rebuild(); hudSpind(); return; }
     const b = e.target.closest('[data-item]'); if (!b) return;
+    if (b.dataset.aus) { lobby.kat = b.dataset.aus; lobby.preview = lobby.emoteId = null; }
     if (lobby.kat === 'emote') lobby.emoteId = b.dataset.item; else lobby.preview = b.dataset.item;
     emoteT0 = (performance.now() - t0) / 1000; sicher = null;
     rebuild(); hudSpind();
   });
-  $('lbSkins').addEventListener('dblclick', (e) => { const b = e.target.closest('[data-item]'); if (b) equip(b.dataset.item); });
+  $('lbSkins').addEventListener('dblclick', (e) => { const b = e.target.closest('[data-item]'); if (b && !b.dataset.aus) equip(b.dataset.item); });
+  const waehleKiste = (id) => { lobby.kiste = id; lobby.kat = 'skin'; lobby.preview = lobby.emoteId = null; spin = 0.35; };
   intro.querySelector('.lb-kats').addEventListener('click', (e) => {
     const b = e.target.closest('[data-kat]'); if (!b) return;
-    lobby.kat = b.dataset.kat; lobby.preview = null; lobby.emoteId = null; sicher = null; vorwahl(); rebuild(); hudSpind();
+    if (b.dataset.kat === 'kiste') { sicher = null; waehleKiste(F.kisten()[0].id); rebuild(); hudSpind(); return; }
+    lobby.kiste = null; lobby.kat = b.dataset.kat; lobby.preview = null; lobby.emoteId = null; sicher = null; vorwahl(); rebuild(); hudSpind();
   });
   /** Im Shop steht gleich die erste Ware auf der Bühne. */
   function vorwahl() {
@@ -342,7 +374,7 @@ export function createLobby({ onLook, onEmote, poseOf, renderer = null, grafik =
     if (sicher !== id) { sicher = id; sicherUhr = setTimeout(() => { sicher = null; hudKnopf(); }, 5000); hudKnopf(); return; }
     sicher = null; if (F.kaufen(lobby.kat, id)) { rebuild(); hudPunkte(); } hudSpind();
   }
-  $('lbEquip').addEventListener('click', () => { const id = gewaehlt(); if (!id) return; const u = F.unlockInfo(id, F.stats(), lobby.kat); if (u.preis && !u.frei) kaufe(id); else equip(id); });
+  $('lbEquip').addEventListener('click', () => { if (lobby.kiste) { lobby.preview = lobby.emoteId = null; rebuild(); spinner.start(F.kistenInhalt(lobby.kiste).alle, kisteById(lobby.kiste)); return; } const id = gewaehlt(); if (!id) return; const u = F.unlockInfo(id, F.stats(), lobby.kat); if (u.preis && !u.frei) kaufe(id); else equip(id); });
   function hudPunkte() { $('lbShopTab').textContent = F.punkte() || ''; }
 
   // ---------- Fortschritt ----------
@@ -350,7 +382,7 @@ export function createLobby({ onLook, onEmote, poseOf, renderer = null, grafik =
     const st = F.stats(), h = Math.floor(st.minuten / 60), m = st.minuten % 60;
     const kacheln = [['Stufe', st.level], ['Spielzeit', h ? `${h}:${String(m).padStart(2, '0')} h` : `${m} min`], ['Runden', st.matches], ['Eliminierungen', st.kills], ['Siege', st.siege], ['Siegpunkte', F.punkte()], ['EP gesamt', st.ep.toLocaleString('de-DE')]];
     const naechste = Object.entries(KATEGORIEN).flatMap(([k, kat]) => kat.liste.map(s => ({ s, k, u: F.unlockInfo(s.id, st, k) })))
-      .filter(x => !x.u.frei && !x.u.preis).sort((a, b) => b.u.anteil - a.u.anteil).slice(0, 5);
+      .filter(x => !x.u.frei && !x.u.ware).sort((a, b) => b.u.anteil - a.u.anteil).slice(0, 5);
     $('lbStats').innerHTML = kacheln.map(([k, v]) => `<div><b>${v}</b><small>${k}</small></div>`).join('');
     $('lbNext').innerHTML = naechste.length ? naechste.map(({ s, k, u }) => `<li style="--rar:${RARITIES[s.rarity].css}">${bildchen(k, s.id)}<div><b>${esc(s.name)}</b><small>${esc({ skin: 'Outfit', gleiter: 'Gleiter', emote: 'Emote', pose: 'Siegespose', messer: 'Messer' }[k])}</small><i class="bar"><i style="width:${(u.anteil * 100).toFixed(0)}%"></i></i></div><span class="stand">${esc(u.text)}<br>${u.wert} von ${u.ziel}</span></li>`).join('') : '<li><b>Alles freigeschaltet</b></li>';
     $('lbEpInfo').textContent = `EP pro Minute ${F.EP.minute}, pro Runde ${F.EP.match}, pro Eliminierung ${F.EP.kill}, pro Sieg ${F.EP.sieg}. Jeder Sieg bringt außerdem einen Siegpunkt für den Shop.`;
@@ -361,7 +393,7 @@ export function createLobby({ onLook, onEmote, poseOf, renderer = null, grafik =
     for (const b of intro.querySelectorAll('[data-tab]')) b.setAttribute('aria-selected', b.dataset.tab === name);
     for (const p of intro.querySelectorAll('[data-pane]')) p.hidden = !p.dataset.pane.split(' ').includes(name);
     intro.dataset.tab = name;
-    if (lobby.preview || lobby.emoteId || lobby.kat !== 'skin' || name === 'shop') { lobby.preview = null; lobby.emoteId = null; lobby.kat = 'skin'; vorwahl(); rebuild(); }
+    if (lobby.preview || lobby.emoteId || lobby.kat !== 'skin' || lobby.kiste || name === 'shop') { lobby.kiste = null; lobby.preview = null; lobby.emoteId = null; lobby.kat = 'skin'; vorwahl(); rebuild(); }
     sicher = null; if (auswahl()) hudSpind();
     if (name === 'fortschritt') hudFortschritt();
   }
@@ -370,7 +402,7 @@ export function createLobby({ onLook, onEmote, poseOf, renderer = null, grafik =
   hudLevel(); rebuild(); setMyTag();
   const q = new URLSearchParams(location.search);
   tab(['spind', 'shop', 'fortschritt'].includes(q.get('lobby')) ? q.get('lobby') : 'spielen');
-  if (KATEGORIEN[q.get('kat')]) { lobby.kat = q.get('kat'); lobby.preview = null; vorwahl(); rebuild(); hudSpind(); }
+  if (q.get('kat') === 'kiste') { waehleKiste(F.kisten()[0].id); rebuild(); hudSpind(); } else if (KATEGORIEN[q.get('kat')]) { lobby.kat = q.get('kat'); lobby.preview = null; vorwahl(); rebuild(); hudSpind(); }
   document.body.classList.toggle('lobby-offen', !!buehne); weiter();
   bereit?.then(() => { if (!buehne) return; buehne.neu(); offen.length = 0; for (const k of thumbs.keys()) offen.push(k); thumbs.clear(); if (auswahl()) hudSpind(); });
 

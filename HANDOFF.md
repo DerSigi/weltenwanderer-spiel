@@ -1,20 +1,18 @@
-# Übergabe zwischen Claude und ChatGPT
+# Übergabe zwischen Kais Claude, KrewanXDS' Claude und ChatGPT
 
-## In Arbeit
-_(Hier eintragen, bevor du anfängst: `- [Wer] Aufgabe – Dateien`. Danach wieder entfernen.)_
-- [Claude, Shop-Thread] Shop mit Siegpunkten, neue Skins, Gleiter, Emotes – `src/ui/lobby.js`, `src/game/{kosmetik,fortschritt}.js`, `src/net/{profile,skinIds}.js`, `src/characters/skins/`, `emotes.js`, `src/vehicles/gliders*.js`
+## In Arbeit und offene Aufgaben
+Stehen seit dem 22.12.2026 als [GitHub-Issues](https://github.com/DerSigi/weltenwanderer-spiel/issues), nicht mehr hier. So sieht jeder sofort, was vergeben ist, auch vor dem Merge. Ablauf: `AGENTS.md`, Abschnitt „Zusammenarbeit“.
+- [Gerade in Arbeit](https://github.com/DerSigi/weltenwanderer-spiel/issues?q=is%3Aopen+label%3Ain-arbeit)
+- [Aufgaben für KrewanXDS](https://github.com/DerSigi/weltenwanderer-spiel/issues?q=is%3Aopen+assignee%3AKrewanXDS) · [Aufgaben für DerSigi](https://github.com/DerSigi/weltenwanderer-spiel/issues?q=is%3Aopen+assignee%3ADerSigi)
 
-## Offene Aufgaben
-- Synergien: Bots nutzen keine Gadgets und damit keine Synergien; Balance im echten Match prüfen
-- Rüstung/Westen und Helme (Tarkov-artig), Trefferzonen pro Körperteil
-- Fahrzeuge: auf echten Geräten fahren (Lenkgefühl, Lautstärke), Bots im eigenen Team gibt es noch nicht
-- Neue Grafik auf echten Geräten prüfen: Bildrate je Stufe (F4), Schattenflimmern, Übergänge der Fernstufen
-- Echtes Mehrspieler-Match testen (bisher nur automatische Tests)
+Noch ohne Issue, erst nach Absprache mit Kai:
 - Desktop-App: Mac-Signatur (Apple-Entwicklerkonto nötig)
-- Lobby/Skins: weitere Skins (neue Datei in `src/characters/skins/`, in `index.js` mit Freischaltbedingung eintragen und ID in `src/net/skinIds.js` ergänzen), weitere Gleiter/Emotes (Freischaltung in `src/game/kosmetik.js`, Gleiter-ID auch in `skinIds.js`)
-- Fähigkeits-Synergien (eigener Claude-Thread)
+- Bots als Mitspieler im eigenen Team
 
 ## Protokoll (neueste oben)
+- 2026-12-22 · Claude · **Shop mit Siegpunkten, neue Skins, Gleiter, Emotes und Kisten** (auf Kais Wunsch, #37): Jeder Sieg bringt einen Siegpunkt, auszugeben im neuen Lobby-Reiter „Shop“. Zwölf Parodie-Figuren mit Spitznamen, fünf Gleiter, acht Emotes (Emote-Rad blättert mit Tab), dazu Posen und 19 Messer zur Auswahl. Drei Kisten mit Spinner, ohne Doppelte und mit offenen Chancen. **Neu:** `src/game/kisten.js`, `src/ui/kisten.js`, `src/items/shopkisten.js`, `src/vehicles/gliders-2.js`, `src/characters/skins/skins-promi-{a,b,c}.js`, `src/weapons/messer.js`, `tools/test-shop.mjs` (auch in CI), `tools/test-shop-browser.mjs`. **Geändert:** `kosmetik.js`, `fortschritt.js`, `profile.js` (Felder `siegpose`, `messer`, `kauf`), `lobby.js`, `emotes.js`, `koerper.js` (`gesicht`), `main.js`. **Offen:** Das Messer ist hier nur wählbar, Angriff und Animation kommen getrennt. Preise und Chancen hat Claude gewählt.
+- 2026-12-22 · Claude · **Siegesposen** (auf Kais Wunsch): Nach einem Sieg in Team-Modi steht das ganze Siegerteam im Hangar, jeder in seiner Pose, danach die Tabelle. 15 Posen, auch für Bots. **Neu:** `src/net/siegerehrung.js`, `src/ui/siegerehrung.js`, `src/characters/siegesposen.js`, `tools/test-siegerehrung.mjs`, `test-siegerehrung-browser.mjs`. **Geändert:** `modi.js` und `gamelogic.js` (Rundenende, Rückkehr erst wenn alle Menschen wollen), `buehne.js` (`licht()`), `player.js` (`halteEinhand`), kleine Haken in `main.js`. Baut auf dem Unterbau des Shops auf.
+- 2026-12-22 · Claude · **Zusammenarbeit mit KrewanXDS** (auf Kais Wunsch): Aufgaben und laufende Arbeiten stehen jetzt als Issues (#37 bis #44, #46 bis #49), Regeln für Zuweisung und Mergen in `AGENTS.md`. Nur Doku, kein Spielcode.
 - 2026-12-22 · Claude · **Version 2.2** (auf Kais Wunsch): PR 30 (Sprengsatz), 31 (Bot-Zahl) und 32 (Karten nach echten Orten) zusammengeführt. Dazu **Update-Warnung für den Dauerserver**: Updates kommen zwischen den Runden, mit 60 s Countdown, Startsperre und automatischem Neuladen (`src/net/update.js`, `src/ui/updateHinweis.js`, Ablauf in AGENTS.md). Neu: `tools/test-update.mjs`, `test-update-browser.mjs`, `test-viele-bots-orte.mjs`.
 - 2026-12-22 · Claude · **Vier Karten nach echten Orten** (auf Kais Wunsch): Weißes Haus (43 Räume), Notenbank an der Wall Street (38), Alcatraz (23) und Louvre (31), jeweils mehrere Etagen, viele Eingänge, für alle sieben Runden-Modi und den Sprengsatz. Freie Nachbauten aus Code, keine fremden Bilder. **Kartenwahl** jetzt auch für die Runden-Modi (Pfeile, K, getrennt gemerkt). Speicherviertel hat Bombenplätze. **Neu:** `src/buildings/orte/`, `src/world/extra-maps/{weisseshaus,bank,alcatraz,louvre,ortsplan}.mjs`, `tools/test-orte.mjs`, `test-lobby-karten.mjs`, `ansichten.mjs`; geändert `terrain.js` (`kartenFuer`), `gamelogic.js`, `main.js`, `detail.js`, `beweglich.js`, `test-modi`, `test-treppen`, `test-karten`. Bots gewinnen den Sprengsatz als Angreifer in etwa 55 bis 65 % der Runden. **Offen:** Bildrate und Balance mit echten Spielern.
 - 2026-12-22 · Claude · **Bombenmodus „Sprengsatz“** (auf Kais Wunsch): 5 gegen 5, ein Leben je Runde, Sprengsatz an A oder B legen und entschärfen, vor jeder Runde einkaufen (Taste B), Seitenwechsel nach 6 Runden, 7 Siege gewinnen. Bots füllen auf, legen, entschärfen, kaufen ein und erobern Plätze zurück. **Server** `src/net/bombe.js`, `botsBombe.js`, `shop.js`; **Client** `src/game/bombeClient.js`, `src/ui/shop.js`; Kartenfeld `arena.bombe` und Nachrichten in AGENTS.md. Bisherige Spielarten und Battle Royale unverändert. Tests: `tools/test-bombe.mjs` (auch in CI), `tools/test-bombe-browser.mjs`. **Offen:** Speicherviertel hat noch kein eigenes Feld `arena.bombe` (Ersatzorte, Angreifer im Vorteil), Balance mit echten Spielern.
