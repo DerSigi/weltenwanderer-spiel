@@ -45,7 +45,7 @@ const zeiten = []; let boden = 0, innen = 0, oben = 0, wand = 0, sprung = 0, nah
 game.eliminate = (p, by, ...r) => { if (by?.state?.p && p.state?.p) { tode++; if (Math.hypot(...by.state.p.map((q, i) => q - p.state.p[i])) < 20) nah++; } return schaden(p, by, ...r); };
 for (let i = 0; game.phase === 'match' && i < 14000; i++) {
   now += 100; const a = performance.now(); game.tick(); zeiten.push(performance.now() - a);
-  for (const b of game.players.values()) if (b.bot && (b.sitz || b.state.lu || b.state.po === 'seil')) luft.set(b.id, i); // Wurfanker, Sprungplatte, Fahrzeug dürfen schneller sein
+  for (const b of game.players.values()) if (b.bot && (b.sitz || b.state.lu || ['seil', 'fall', 'glide'].includes(b.state.po))) luft.set(b.id, i); // Wurfanker, Sprungplatte, Fahrzeug und der Gleiter nach dem Absprung aus dem Hubschrauber dürfen weiter kommen
   if (i % 10) continue;
   for (const b of game.players.values()) {
     if (!b.bot || !b.alive || b.down || ['bus', 'fall', 'glide'].includes(b.state.po)) continue; const [x, y, z] = b.state.p, w = alt.get(b.id); boden++;
