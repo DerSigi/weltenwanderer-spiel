@@ -86,7 +86,7 @@ function switchWorld(id) {
   id = cleanMap(id); if (id === world.map) return false;
   world.dispose(); world = buildWorld(scene, { lowDetail: !!SHOT, map: id });
   maske = grundrisse(world.colliders, world.grundrisse); karte = null; col.reset(world.colliders, world.terrain, world.instanzen, world.plan?.netz); world.colliders.length = 0;
-  for (const c of containers) scene.remove(c.group); containers.length = 0; placeContainers();
+  for (const c of containers) if (c.group) scene.remove(c.group); containers.length = 0; placeContainers();
   for (const iid of [...items.keys()]) removeItem(iid);
   for (const [rid, r] of remotes) if (r.dummy) removeRemote(rid);
   teamMap.refresh(); blood.clear(); interaktiv.neueWelt(); grafik.neueWelt(world.terrain); world.gras?.userData.dichte(grafik.qualitaet.gras);
@@ -362,12 +362,24 @@ function geist(an, teil = myModel) {
 function setMyGlider(farbe, gid) { myGlider = makeGliderFor(farbe, gid); myGlider.visible = false; myGlider.traverse(o => { o.userData.fremd = true; }); myModel.add(myGlider); }
 
 // ---------- Kisten & Munitionskisten (feste, für alle gleiche Plätze) ----------
-const containers = []; // { cid, kind, group, lid, x, y, z, opened }
+const containers = []; // { cid, kind, rot, weit, group, lid, x, y, z, opened }; group und lid erst, wenn die Kiste zum ersten Mal in die Nähe kommt
+// clone() kopiert userData über JSON: Ein Verweis auf den Deckel würde je Kiste Geometrie und Texturen als Text mitkopieren (Eisenhafen: 30 s und 2 GB). Der Deckel heißt in beiden Modellen „Deckel“.
+let kistenVorlagen = null;
+const kistenVorlage = (g) => { g.userData = {}; g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); return g; };
+/** Kiste in die Szene holen oder herausnehmen. weit = Sichtweite: Häuser der Stadtkarten kürzer, dort sind es tausende. */
+function kisteZeigen(c, d, auge) {
+  const nah = d < c.weit && Math.abs(c.y - auge.y) < (c.weit < 60 ? 14 : 90);
+  if (!nah) { if (c.group?.parent) scene.remove(c.group); return; }
+  if (!c.group) {
+    const V = (kistenVorlagen ||= { chest: kistenVorlage(C.buildChest(ctx0(1))), crate: kistenVorlage(C.buildAmmoCrate(ctx0(2))) })[c.kind], g = c.group = V.clone(true); g.position.set(c.x, c.y, c.z); g.rotation.y = c.rot;
+    c.lid = g.getObjectByName('Deckel');
+    if (c.opened && c.lid) { c.openT = 1; c.lid.rotation.x = -1.75; }
+  }
+  if (!c.group.parent) scene.add(c.group);
+}
 function placeContainers() {
   if (extraMap()?.arena) return; // kleine Karte der Spielarten: feste Ausrüstung statt Kisten
-  const rng = makeRng(4242); const chestProto = C.buildChest(ctx0(1)), crateProto = C.buildAmmoCrate(ctx0(2));
-  // clone() kopiert userData über JSON: Ein Verweis auf den Deckel würde je Kiste Geometrie und Texturen als Text mitkopieren (Eisenhafen: 30 s und 2 GB).
-  const deckel = { chest: chestProto.userData.lid, crate: crateProto.userData.lid }; chestProto.userData.lid = crateProto.userData.lid = null;
+  const raster = new Map(), anzahl = { chest: 0, crate: 0 }, feld = (x, z) => Math.floor(x / 4) * 65536 + Math.floor(z / 4);
   const free = (x, z, hoehe) => { // hoehe: Stockwerk (Stadtkarten)
     let y = hoehe ?? heightAt(x, z); if (y < 1.5) return null;
     const f = hoehe != null ? null : col.floorBelow(x, y + 3, z, 3.5); if (f != null && f > y && f - y < 1.2) y = f; // Holzboden in Gebäuden
@@ -376,19 +388,16 @@ function placeContainers() {
     if (Math.abs(r.dx) + Math.abs(r.dz) + Math.abs(r.dy) > 1e-3) return null;
     return y;
   };
-  const put = (kind, x, z, rot, hoehe) => {
-    if (containers.some(c => Math.hypot(c.x - x, c.z - z) < 1.8 && (hoehe == null || Math.abs(c.y - hoehe) < 2))) return false;
+  const put = (kind, x, z, rot, hoehe, inside) => {
+    for (const a of [-4, 0, 4]) for (const b of [-4, 0, 4]) if (raster.get(feld(x + a, z + b))?.some(c => Math.hypot(c.x - x, c.z - z) < 1.8 && (hoehe == null || Math.abs(c.y - hoehe) < 2))) return false;
     const y = free(x, z, hoehe); if (y == null) return false;
-    const g = (kind === 'chest' ? chestProto : crateProto).clone(true); g.position.set(x, y, z); g.rotation.y = rot;
-    const lid = (deckel[kind].name && g.getObjectByName(deckel[kind].name)) || findLid(g, kind === 'chest' ? chestProto : crateProto, deckel[kind]);
-    g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-    containers.push({ innen: hoehe != null, cid: (kind === 'chest' ? 'c' : 'a') + containers.filter(c => c.kind === kind).length, kind, group: g, lid, x, y, z, opened: false });
+    const c = { cid: (kind === 'chest' ? 'c' : 'a') + anzahl[kind]++, kind, rot, weit: hoehe == null ? 160 : inside ? 45 : 100, group: null, lid: null, x, y, z, opened: false }, f = feld(x, z);
+    containers.push(c); if (!raster.has(f)) raster.set(f, []); raster.get(f).push(c);
     return true;
   };
   // feste, sinnvolle Plätze; in die Szene kommen sie erst in der Nähe (siehe world/lootSpots.js)
-  for (const spot of lootSpots(world, { roadDist, heightAt })) for (const c of spot.cands) if (put(spot.kind, c.x, c.z, c.rot, c.y)) break;
+  for (const spot of lootSpots(world, { roadDist, heightAt })) for (const c of spot.cands) if (put(spot.kind, c.x, c.z, c.rot, c.y, c.inside)) break;
 }
-function findLid(g, proto, lid) { let idx = 0, found = null; proto.traverse(o => { if (o === lid) found = idx; idx++; }); idx = 0; let res = null; g.traverse(o => { if (idx === found) res = o; idx++; }); return res; }
 const myOpens = new Set(); // eigene Truhen (Ton spielt schon beim Öffnen)
 function setOpened(cid) {
   const c = containers.find(c => c.cid === cid); if (!c || c.opened) return;
@@ -444,7 +453,7 @@ function interact() {
   if (focus.type === 'welt') { stopEmote(); focus.tu(); return; }
   if (focus.type === 'item') { if (clockT - pendingPickup > 0.4) { pendingPickup = clockT; net.send({ t: 'pickup', id: focus.obj.userData.item.id }); } }
   else if (focus.type === 'container' && !focus.obj.opened) {
-    const c = focus.obj; const f = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), c.group.rotation.y);
+    const c = focus.obj; const f = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), c.rot);
     net.send({ t: 'open', cid: c.cid, kind: c.kind, x: c.x + f.x * 0.9, z: c.z + f.z * 0.9, y: c.y }); sound.open(); myOpens.add(c.cid);
   }
 }
@@ -1508,7 +1517,7 @@ function update(dt, t) {
   focus = null; let fd = 2.4;
   const look = new THREE.Vector3(); camera.getWorldDirection(look);
   for (const c of containers) {
-    const d = Math.hypot(c.x - me.pos.x, c.z - me.pos.z); const nah = d < (c.innen ? 75 : 160) && Math.abs(c.y - me.pos.y) < 90; if (nah !== !!c.group.parent) nah ? scene.add(c.group) : scene.remove(c.group); // ferne ganz aus der Szene: auf der Stadtkarte sind es über 1.400
+    const d = Math.hypot(c.x - me.pos.x, c.z - me.pos.z); kisteZeigen(c, d, me.pos);
     if (c.opened && c.lid && c.openT != null && c.openT < 1) { c.openT = Math.min(1, c.openT + dt * 3); c.lid.rotation.x = -1.75 * c.openT; }
     if (!c.opened && d < fd && Math.abs(c.y - me.pos.y) < 1.6 && me.alive && !me.down && !me.air && !me.sitz) { fd = d; focus = { type: 'container', obj: c }; }
   }
@@ -1781,7 +1790,7 @@ document.addEventListener('pointerlockchange', () => {
 
 // Testmodus: auf die Texturen warten, dann mehrere Bilder zeichnen (Umgebungskarte, Spiegelungen und Belichtung brauchen Vorlauf)
 async function testBild() {
-  for (const c of containers) if (Math.hypot(c.x - camera.position.x, c.z - camera.position.z) < (c.innen ? 75 : 160)) scene.add(c.group);
+  for (const c of containers) kisteZeigen(c, Math.hypot(c.x - camera.position.x, c.z - camera.position.z), camera.position);
   await texturenBereit; await new Promise(f => setTimeout(f, 60));
   for (let i = 0; i < 3; i++) grafik.render(0.0001, i === 0);
 }
