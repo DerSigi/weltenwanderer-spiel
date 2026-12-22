@@ -22,7 +22,7 @@ function requisite(p, eltern, name, bauen) {
   let g = eltern.children.find((c) => c.userData.requisite === name);
   if (!g) {
     g = bauen(); g.userData.requisite = name; eltern.add(g); (p.hips.userData.requisiten ||= []).push(g);
-    g.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.onBeforeRender = m.onBeforeShadow = () => { if (performance.now() - g.userData.zeit > FRIST) g.visible = false; }; } });
+    g.traverse((m) => { if (m.isMesh || m.isSprite) { m.castShadow = !!m.isMesh; m.onBeforeRender = m.onBeforeShadow = () => { if (performance.now() - g.userData.zeit > FRIST) g.visible = false; }; } });
   }
   g.visible = true; g.userData.zeit = performance.now(); return g;
 }
@@ -146,6 +146,8 @@ function spotter(p, t) {
   const blitz = [2.1, 3.3].some((a) => u > a && u < a + 0.09); H.children[4].visible = blitz;
   const F = requisite(p, wurzel(p), 'flieger', bauFlieger); F.position.set(misch(-1.1, 1.1, flug), 2.2 + 0.03 * sin(t * 2), -0.55); F.rotation.set(0, -PI / 2, 0.12 + 0.06 * sin(t * 1.7)); zeige(F, ab(flug, 0, 0.08) * (1 - ab(flug, 0.92, 1)));
 }
+
+export { requisite, wurzel, zeige, teil, gruppe, stoff, takt, fenster }; // auch für emotes-meme.js
 
 export const EMOTES = [
   { id: 'frittenpause', name: 'Frittenpause', rarity: 'uncommon', desc: 'Der Gegner kann warten. Die Pommes werden kalt.', pose: frittenpause },
