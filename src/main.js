@@ -184,6 +184,7 @@ function tasteRunter(e) {
   if (!started || !me.id || was || e.repeat || document.activeElement === $('pname')) return;
   if (lobby.visible) { // Lobby-Bildschirm über dem Spiel
     if (e.code === 'KeyO') partyAction('welt');
+    if (e.code === 'KeyT' && $('intro').dataset.tab === 'spielen') { e.preventDefault(); keys.KeyT = false; chat.oeffnen(); }
     if (e.code === 'Enter') { if (!me.alive && game.phase !== 'lobby') zurLobby(); else partyAction('start'); }
     return;
   }
@@ -216,11 +217,11 @@ function tasteRunter(e) {
     if (e.code === 'KeyB' && me.id === game.host) sendBots(nextBotStep(e.shiftKey ? -1 : 1));
     if (e.code === 'KeyK' && me.id === game.host) sendMap(e.shiftKey ? -1 : 1);
     if (e.code === 'KeyJ' && me.id === game.host) sendArt(stepArt(e.shiftKey ? -1 : 1));
-    if (e.code === 'KeyT' && mitTeams()) net.send({ t: 'team', team: nextTeam() });
+    if (e.code === 'KeyU' && mitTeams()) net.send({ t: 'team', team: nextTeam() });
     if (e.code === 'KeyM' && me.id === game.host && !modusById(game.spielart).arena) net.send({ t: 'settings', teamSize: game.teamSize % 4 + 1 });
     if (e.code === 'Enter' && me.id === game.host) { lock(); rundeStarten(); }
   }
-  if (e.code === 'KeyT' && game.phase !== 'lobby' && me.inMatch && !teamMap.isOpen()) { e.preventDefault(); keys.KeyT = false; chat.oeffnen(modus.aktiv ? modusById(game.spielart).teams > 0 : game.teamSize > 1); return; }
+  if (e.code === 'KeyT' && !teamMap.isOpen()) { e.preventDefault(); keys.KeyT = false; chat.oeffnen(); return; }
   if (e.code === 'KeyQ' && me.alive && game.phase !== 'lobby' && !teamMap.isOpen()) { teamMap.pingCrosshair(rayFromCamera); return; }
   if (!me.alive) { if (e.code === 'Space' || e.code === 'KeyD' || e.code === 'KeyA') cycleSpectate(e.code === 'KeyA' ? -1 : 1); return; }
   if (me.air) return;
@@ -790,10 +791,20 @@ function hudReload(cw) {
 }
 function toast(text, color) { const t = $('toast'); t.textContent = text; t.style.color = color || '#fff'; t.classList.remove('show'); void t.offsetWidth; t.classList.add('show'); }
 const chat = createChat({
-  eltern: $('hud'), senden: (text) => net?.send({ t: 'chat', text }),
+  eltern: document.body, senden: (m) => net?.send({ t: 'chat', ...m }), inLobby: () => lobby.visible, leute: chatLeute, team: () => game.phase !== 'lobby' && !!me.inMatch && mitTeams(),
   auf() { for (const k in keys) keys[k] = false; firing = fireHeld = adsHeld = false; stopHelp(); modus.bombe?.loslassen(); },
-  zu() { if (started && !isLocked() && !dragMode && game.phase !== 'lobby' && !lobby.visible && !menue.isOpen()) lock(true); },
+  zu() { if (started && !isLocked() && !dragMode && !lobby.visible && !menue.isOpen()) lock(true); },
 });
+/** Wem man flüstern kann: Mitspieler der Lobby und Freunde, die online sind. Mit „haus“ gilt die Nummer auf dem Server, sonst die Spieler-ID. */
+function chatLeute() {
+  const h = freunde.stand; if (!h) return game.lobby.filter(p => !p.bot && p.id !== me.id).map(p => ({ an: p.id, name: p.name }));
+  return [...h.leute, ...h.freunde.filter(f => f.on && !f.hier)].filter(p => p.c).map(p => ({ an: p.c, name: p.name }));
+}
+function chatZeigen(m) {
+  if (m.kanal === 'info') { chat.zeige(m); return; } const h = freunde.stand, platz = m.id ?? (h ? h.leute.find(p => p.c === (m.von ?? m.an))?.id : m.von ?? m.an);
+  const ich = m.kanal !== 'privat' && (m.ich || m.id === me.id), fig = ich ? me : remotes.get(platz), name = m.name ?? nameOf(m.id).replace(/ · Bot$/, '');
+  const nr = m.von ?? m.an ?? (h ? h.leute.find(p => p.id === m.id)?.c : fig?.bot ? null : m.id); chat.zeige(m, name, fig?.color, !ich && nr ? { an: nr, name } : null);
+}
 function showHitmarker() { const h = $('hitmarker'); h.classList.remove('show'); void h.offsetWidth; h.classList.add('show'); sound.hit(); }
 const dmgNums = [];
 function damageNumber(p, dmg, head) { const el = document.createElement('div'); el.className = 'dmg' + (head ? ' head' : ''); el.textContent = dmg; $('hud').appendChild(el); dmgNums.push({ el, p, t: 0 }); }
@@ -897,7 +908,7 @@ function hudLobby() {
     (own ? `<div class="botrow"><button data-action="artPrev" class="secondary step" title="Vorige Spielart">‹</button><button data-action="artNext" class="secondary" title="Nächste Spielart">${esc(modusById(game.spielart).name)} ${kbd('KeyJ')}</button><button data-action="artNext" class="secondary step" title="Nächste Spielart">›</button></div>` + `<div class="botrow"><button data-action="mapPrev" class="secondary step" title="Vorige Karte">‹</button><button data-action="mapNext" class="secondary" title="Nächste Karte">${esc(mapName(lobbyKarte()))} ${kbd('KeyK')}</button><button data-action="mapNext" class="secondary step" title="Nächste Karte">›</button></div>` + (arena ? '' : `
     <button data-action="mode" class="secondary">${modeName} ${kbd('KeyM')}</button>`) + `
     <div class="botrow"><button data-action="botsDown" class="secondary step" title="Ein Bot weniger">−</button><label class="secondary">${botFeld()} Bots <span title="Nächste Stufe, mit Umschalt die vorige">${kbd('KeyB')}</span></label><button data-action="botsUp" class="secondary step" title="Ein Bot mehr">+</button></div>${warnung ? `<p>${warnung}</p>` : ''}` : `<p>Warte auf ${esc(host?.name||'den Anführer')} …</p>`) +
-    (mitTeams() ? `<button data-action="team" class="secondary">Team wechseln ${kbd('KeyT')}</button>` : '') +
+    (mitTeams() ? `<button data-action="team" class="secondary">Team wechseln ${kbd('KeyU')}</button>` : '') +
     (own ? '<button data-action="start">Runde starten <kbd>Enter</kbd></button>' : '') +
     `<button data-action="lobby" class="secondary">Zur Lobby ${kbd('KeyO')}</button>` +
     `<p>Klick ins Bild zum Üben. ${kbd('KeyL')} gibt dir Beute, <kbd>Esc</kbd> macht die Maus frei.</p>`; });
@@ -978,11 +989,11 @@ function lobbyRaeumen(m) {
   verarbeiten({ t: 'phase', phase: 'lobby', spawn: m.spawn });
   for (const rid of [...remotes.keys()]) removeRemote(rid);
   fahrzeuge.leeren(); if (myModel) { figurWeg(myModel, bodyWeapon); myModel = null; }
-  me.team = 0; me.kills = 0; game.timeOffset = 0; syncTime(m);
+  me.team = 0; me.kills = 0; game.timeOffset = 0; syncTime(m); chat.neu(true);
 }
 function verarbeiten(m) {
   if (wiederholung.filtern(m)) return;
-  if (freunde.onNet(m)) return;
+  if (freunde.onNet(m)) { chat.neu(); return; }
   if (modus.onNet(m) && m.t !== 'stufe') return;
   switch (m.t) {
     case 'anmeldung': abgelehnt = true; kontoUI.abgelehnt(m, helloName); break; // Host lehnt ab: neu anmelden, dann zweites hello
@@ -1002,7 +1013,7 @@ function verarbeiten(m) {
       game.phase = m.phase === 'match' ? 'match' : m.phase; game.teamSize = m.teamSize; game.host = m.host; game.bus = m.bus; game.zone = m.zone; game.spielart = m.spielart || 'royale'; if (m.modus && m.phase === 'match') modusStart(m.modus);
       if (m.phase === 'lobby') { me.alive = true; spawnAt(m.spawn); }
       else { me.alive = false; me.inMatch = false; if (!m.modus) toast('Match läuft – du schaust zu bis zur nächsten Runde'); }
-      refreshHeldModels(); hudInventory(); hudHealth(); if (m.phase==='lobby') addDummies(); else cycleSpectate(1);
+      refreshHeldModels(); hudInventory(); hudHealth(); chat.bereit(); if (m.phase==='lobby') addDummies(); else cycleSpectate(1);
       if (hostPick && !SHOT) {
         net.send({t:'settings',teamSize:+$('mode').value,botCount:clampBots(+$('bots').value)});
       }
@@ -1025,7 +1036,7 @@ function verarbeiten(m) {
         if (p.id === me.id) { me.team = p.team; me.kills = p.kills; continue; }
         const r = remotes.get(p.id); if (r) { Object.assign(r, { team: p.team, kills: p.kills, inMatch: p.inMatch, alive: p.alive, name: p.name }); refreshTag(r); }
       }
-      hudLobby(); hudParty(); break;
+      hudLobby(); hudParty(); chat.neu(); break;
     }
     case 'look': { const r = remotes.get(m.id); if (r) { r.siegpose = m.siegpose; if (r.skin !== m.skin || r.gliderId !== m.glider) restyleRemote(r, m.skin, m.glider); } break; }
     case 'join': addRemote({...m, inMatch:!!m.bot}); if(!m.bot) toast(`${m.name} ist beigetreten`); break;
@@ -1071,7 +1082,7 @@ function verarbeiten(m) {
     }
     case 'phase': {
       ehrungAus();
-      teamMap.clearPings(); if (m.phase === 'bus' || m.phase === 'arena' || m.phase === 'lobby') chat.leeren(); if (m.phase === 'bus' || m.phase === 'arena' || m.phase === 'lobby') interaktiv.stand();
+      teamMap.clearPings(); if (m.phase === 'bus' || m.phase === 'arena' || m.phase === 'lobby') interaktiv.stand();
       if (m.phase === 'bus' || m.phase === 'lobby') { gear.clearDeployables(); $('spectating').textContent=''; blood.clear(); effekte.leeren(); me.collapse = null; me.deathT = -1; me.wantSpectate = false; me.down = null; me.helping = null; for (const r of remotes.values()) { r.collapse = null; r.bleed = null; r.down = null; } }
       if (m.phase === 'bus') {
         $('paused').style.display='none'; runde = { start: serverNow(), ende: 0, platz: 0, ep: Fortschritt.stats().ep }; zeigeEinsatz();
@@ -1100,6 +1111,7 @@ function verarbeiten(m) {
         if (isLocked()) document.exitPointerLock();
         if (!SHOT) { stopEmote(); lobby.show(); hudParty(); } // zurück in die Lobby mit allen Mitspielern
       }
+      if (['bus', 'arena', 'lobby'].includes(m.phase)) chat.phase();
       break;
     }
     case 'zone': game.zone = m.zone; toast('Neuer sicherer Bereich: Das Giftgas rückt nach', GAS_FARBE); break;
@@ -1120,7 +1132,7 @@ function verarbeiten(m) {
     case 'got': give(m.item); break;
     case 'toast': toast(m.text); break;
     case 'update': updateNachricht(m); break;
-    case 'chat': { const wer = m.id === me.id ? me : remotes.get(m.id); chat.zeige(nameOf(m.id).replace(/ · Bot$/, ''), m.text, wer?.color, m.team); break; }
+    case 'chat': chatZeigen(m); break;
     case 'ping': teamMap.setPing(m.id, m.x, m.y, m.z); break;
     case 'unping': teamMap.delPing(m.id); break;
     case 'down': case 'reviving': case 'revived': onDownMsg(m); break;

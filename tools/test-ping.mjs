@@ -41,6 +41,13 @@ assert.equal(a.player.ping, null);
 assert.equal(pings(c).length, 1, 'Löschen geht nicht an Gegner');
 game.handle(a, { t: 'unping' }); assert.equal(pings(b).length, 3, 'doppeltes Löschen sendet nichts');
 
+// Chat in der Runde: Team nur ans eigene Team, Lobby an alle, Geflüstertes nur an den Empfänger; ohne Kanal (Bots) ans Team
+const chats = (cn) => cn.inbox.filter(m => m.t === 'chat' && m.kanal !== 'info').map(m => m.kanal + ':' + m.text), sage = (cn, m) => { cn.player.chatT = 0; game.handle(cn, { t: 'chat', ...m }); };
+reset(); sage(a, { kanal: 'team', text: 'eins' }); sage(a, { text: 'zwei' }); sage(c, { kanal: 'lobby', text: ' drei\n\u202ex ' }); sage(c, { kanal: 'privat', an: b.player.id, text: 'vier' }); sage(b, { kanal: 'privat', an: 'c', text: 'fünf' });
+assert.deepEqual([a, b, c].map(chats), [['team:eins', 'team:zwei', 'lobby:drei x'], ['team:eins', 'team:zwei', 'lobby:drei x', 'privat:vier', 'privat:fünf'], ['lobby:drei x', 'privat:vier', 'privat:fünf']]);
+sage(a, { kanal: 'privat', an: a.player.id, text: 'ich' }); sage(a, { kanal: 'privat', text: 'wem' }); sage(a, { text: { a: 1 } }); assert.equal(chats(a).length, 3); assert.equal(chats(b).length, 5);
+console.log('OK · Chat-Kanäle in der Runde');
+
 // Rundenwechsel: Server vergisst die Pings, Clients räumen bei „phase“ auf
 game.handle(b, { t: 'ping', x: 2, y: 2, z: 2 });
 game.backToLobby();
