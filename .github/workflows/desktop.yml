@@ -42,7 +42,7 @@ jobs:
         # parallel, jeder Fehler bricht ab
         run: |
           pids=()
-          for t in tools/test-animation.mjs tools/test-match.mjs tools/test-modi.mjs tools/test-bombe.mjs tools/test-schild.mjs tools/test-revive.mjs tools/test-ping.mjs tools/test-karten.mjs tools/test-stadt.mjs tools/test-bruecke.mjs tools/test-interaktiv.mjs tools/test-fahrzeuge.mjs tools/test-profile.mjs src/world/extra-maps/test.mjs desktop/test-updater.mjs; do node "$t" > "$RUNNER_TEMP/$(basename $t).log" 2>&1 & pids+=($!); done
+          for t in tools/test-animation.mjs tools/test-match.mjs tools/test-modi.mjs tools/test-orte.mjs tools/test-bombe.mjs tools/test-schild.mjs tools/test-revive.mjs tools/test-ping.mjs tools/test-karten.mjs tools/test-stadt.mjs tools/test-bruecke.mjs tools/test-interaktiv.mjs tools/test-fahrzeuge.mjs tools/test-profile.mjs src/world/extra-maps/test.mjs desktop/test-updater.mjs; do node "$t" > "$RUNNER_TEMP/$(basename $t).log" 2>&1 & pids+=($!); done
           ok=0; for p in "${pids[@]}"; do wait "$p" || ok=1; done
           tail -n 3 "$RUNNER_TEMP"/*.log
           exit $ok
