@@ -1,6 +1,6 @@
 // Türen und Tore: Zustand und Kollision, gleich im Browser und auf dem Server (ohne Darstellung, die steht in game/interaktivClient.js).
 // Eine Tür: { x, y, z, ry, b, h, art, fluegel, griffe }: Mitte der Öffnung auf Bodenhöhe in Weltkoordinaten. Die Wand läuft entlang
-// der um ry gedrehten X-Achse. b = Breite, h = Höhe, art = 'haus' | 'scheune' | 'tor', fluegel = 1 | 2,
+// der um ry gedrehten X-Achse. b = Breite, h = Höhe, art = 'haus' | 'scheune' | 'tor', fluegel = 1 | 2, blatt = anderes Aussehen (BLATT in buildings/beweglich.js),
 // griffe = [[x, z], …] Bedienpunkte (sonst die Mitte der Öffnung). Kennung = Platz in der Liste, daher muss die Reihenfolge überall gleich sein.
 // Zustand: 0 zu, 1 offen zur +Z-Seite der Tür, -1 offen zur anderen Seite. Nur offene Türen gehen übers Netz.
 import { Vector3 } from 'three';

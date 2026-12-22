@@ -1,0 +1,43 @@
+// Außenanlagen der Karten nach echten Orten: Zäune, Hecken, Brunnen, Bäume, Betonsperren. fn(ctx) → Group wie in src/buildings/stadtmoebel.js.
+// Lange Seite entlang +X, Vorderseite +Z. Kürzel stehen unten in FREIRAUM.
+import { sammler } from '../baukasten.js';
+import { FARBEN as F, stelle } from './dinge.js';
+import { flagge } from './bilder.js';
+import { buildOakTree, buildPineTree, buildBirchTree, buildBush } from '../../nature/nature.js';
+import { buildLighthouse, buildWaterTower } from '../landmarks.js';
+import { buildWatchtower } from '../outpost.js';
+
+const teil = (name, footprint, bau, extra = {}) => (ctx) => {
+  const { THREE: T } = ctx, g = new T.Group(), S = sammler(ctx), nah = !ctx.stufe, fern = ctx.stufe === 2 && !ctx.nurKollision; S.mauer = false; S.ruhig = true;
+  const p = (f, b, h, t, x, y, z, dreh = null, mod = S.modus) => { const G = new T.BoxGeometry(b, h, t); dreh ? S.setz(f, G, [x, y, z], dreh) : S.add(f, G.translate(x, y, z), mod); };
+  const rund = (f, r0, r1, h, x, y, z, n = 16) => S.add(f, new T.CylinderGeometry(r0, r1, h, n).translate(x, y, z));
+  bau({ T, S, g, nah, fern, p, rund, optik: (fn) => S.als('optik', fn), nur: (b, h, t, x, y, z) => S.add(F.beton, new T.BoxGeometry(b, h, t).translate(x, y, z), 'nur'), z: S.z, ctx });
+  S.fertig(g); g.userData = { name, footprint, ...extra }; return g;
+};
+/** Einrichtungsgegenstand aus dinge.js im Freien. */
+const ding = (name, footprint, ...mehr) => (ctx) => { const { THREE: T } = ctx, g = new T.Group(), S = sammler(ctx); S.mauer = false; S.ruhig = true; stelle({ T, S, g, ctx, nah: (ctx.stufe || 0) < 2 }, name, 0, 0, 0, 0, mehr); S.fertig(g); g.userData = { name, footprint }; return g; };
+/** Fertiges Modell übernehmen: alles nur Optik, dazu ein fester Stamm. */
+const baum = (fn, name, r, h, k = 1) => (ctx) => {
+  const { THREE: T } = ctx, g = new T.Group(); if (!ctx.nurKollision) { const b = fn({ ...ctx, far: ctx.stufe > 0 }); b.scale.setScalar(k); b.traverse(o => { if (o.isMesh) o.userData = { ...o.userData, optik: true }; }); g.add(b); }
+  if (r) { const m = new T.Mesh(new T.CylinderGeometry(r * k, r * k * 1.2, h * k, 7).translate(0, h * k / 2 - 0.2, 0), ctx.toon(0x5a5146, { surf: 'rinde' })); m.visible = false; g.add(m); }
+  g.userData = { name, footprint: 4 * k }; return g;
+};
+const hecke = (l, h, t) => teil('Hecke', l / 2, ({ T, S, p, nah, optik, z }) => { p(F.laub, l, h, t, 0, h / 2, 0); if (nah) optik(() => { const n = Math.round(l * h * 16); for (let i = 0; i < n; i++) { const s = z() < 0.5 ? -1 : 1, oben = z() < 0.3; S.setz(F.laub, new T.IcosahedronGeometry(0.1 + z() * 0.09, 0), [(z() - 0.5) * l, oben ? h : z() * h, oben ? (z() - 0.5) * t : s * t / 2], [z() * 3, z() * 3, 0], [1.3, 0.75, 1]); } }); });
+
+export const FREIRAUM = {
+  // Zaun aus Eisenstäben auf Steinsockel, 6 m
+  zaun: teil('Zaun', 3.1, ({ p, optik, nur, nah, fern, S, T }) => { nur(6, 3, 0.3, 0, 1.5, 0); optik(() => { p(F.sandstein, 6, 0.45, 0.4, 0, 0.225, 0); p(F.sandstein, 0.6, 2.7, 0.6, -3, 1.35, 0); p(F.sandstein, 0.74, 0.12, 0.74, -3, 2.76, 0); if (fern) { return; } for (const y of [0.62, 2.25]) p(F.dunkel, 5.4, 0.05, 0.05, 0, y, 0); for (let i = 0; i < (nah ? 36 : 18); i++) { const x = -2.62 + i * (nah ? 0.15 : 0.3); p(F.dunkel, 0.026, 2.05, 0.026, x, 1.45, 0); if (nah) S.add(F.gold, new T.ConeGeometry(0.03, 0.12, 4).translate(x, 2.53, 0)); } }); }),
+  mauer: teil('Mauer', 3.1, ({ p, optik }) => { p(F.haft, 6, 4.2, 0.5, 0, 2.1, 0); optik(() => { p(F.haft, 6.02, 0.2, 0.7, 0, 4.25, 0); p(F.haft, 0.5, 4.2, 0.7, -2.75, 2.1, 0); p(F.dunkel, 6, 0.03, 0.03, 0, 4.6, 0.12); p(F.dunkel, 6, 0.03, 0.03, 0, 4.8, 0.2); for (const x of [-2.6, 0, 2.6]) p(F.dunkel, 0.05, 0.6, 0.05, x, 4.6, 0.1, [0.4, 0, 0]); }); }),
+  hecke: hecke(4, 1.15, 0.9), heckehoch: hecke(4, 3, 1.1),
+  betonwand: teil('Betonsperre', 1.6, ({ p, optik, nah }) => { p(F.beton, 3, 0.4, 1.2, 0, 0.2, 0); p(F.beton, 3, 2.6, 0.32, 0, 1.5, 0); optik(() => { p(F.orange, 3.02, 0.12, 0.34, 0, 1.2, 0); if (nah) for (const x of [-1, 1]) p(F.dunkel, 0.12, 0.08, 0.12, x, 2.83, 0); }); }),
+  poller: teil('Poller', 0.4, ({ rund, optik }) => { rund(F.stahl, 0.13, 0.15, 1, 0, 0.5, 0); optik(() => rund(F.gold, 0.14, 0.14, 0.06, 0, 0.86, 0)); }),
+  brunnen: teil('Springbrunnen', 5.2, ({ T, S, rund, optik, nah, z }) => {
+    for (let i = 0; i < 20; i++) { const a = i / 20 * Math.PI * 2; S.setz(F.kalkstein, new T.BoxGeometry(1.65, 0.62, 0.5), [Math.cos(a) * 5, 0.31, Math.sin(a) * 5], [0, -a + Math.PI / 2, 0]); }
+    rund(F.kalkstein, 0.5, 0.8, 1.2, 0, 0.6, 0); rund(F.kalkstein, 1.5, 0.5, 0.35, 0, 1.35, 0, 24); optik(() => { rund(F.wasser, 4.85, 4.85, 0.1, 0, 0.36, 0, 32); rund(F.wasser, 1.35, 1.35, 0.03, 0, 1.52, 0, 24); if (nah) for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2, r = i % 2 ? 1.1 : 3.2, h = i % 2 ? 2.7 : 1.9, C = new T.QuadraticBezierCurve3(new T.Vector3(Math.cos(a) * 0.12, 1.5, Math.sin(a) * 0.12), new T.Vector3(Math.cos(a) * r * 0.55, h + 1, Math.sin(a) * r * 0.55), new T.Vector3(Math.cos(a) * r, i % 2 ? 1.5 : 0.4, Math.sin(a) * r)); S.add(F.gischt, new T.TubeGeometry(C, 10, 0.011, 4)); } }); }),
+  beet: teil('Blumenbeet', 1.6, ({ T, S, p, optik, nah, z }) => optik(() => { p(F.sandstein, 3, 0.18, 1.4, 0, 0.07, 0); p(F.laub, 2.8, 0.3, 1.2, 0, 0.16, 0); if (nah) for (let i = 0; i < 60; i++) S.setz([F.teppichrot, F.cremestoff, F.teppichgold][i % 3], new T.IcosahedronGeometry(0.07, 0), [(z() - 0.5) * 2.7, 0.33 + z() * 0.1, (z() - 0.5) * 1.1]); })),
+  fahnenmast: teil('Fahnenmast', 1, ({ T, S, g, rund, optik, ctx }) => { rund(F.weiss, 0.05, 0.09, 11, 0, 5.5, 0, 10); optik(() => { S.add(F.gold, new T.SphereGeometry(0.12, 8, 6).translate(0, 11.05, 0)); const m = !ctx.nurKollision && flagge('us'); if (m) { const G = new T.PlaneGeometry(3, 1.6, 14, 2), P = G.attributes.position; for (let i = 0; i < P.count; i++) P.setZ(i, Math.sin((P.getX(i) + 1.5) * 2.6) * 0.16 * (P.getX(i) + 1.5) / 3); G.computeVertexNormals(); const q = new T.Mesh(G.translate(1.55, 10, 0), m); q.userData.optik = true; q.castShadow = true; g.add(q); } }); }),
+  wachhaus: teil('Wachhaus', 2, ({ p, optik, nah }) => { for (const [b, t, x, z] of [[2.6, 0.15, 0, -1.2], [0.15, 2.4, -1.25, 0], [0.15, 2.4, 1.25, 0]]) { p(F.weiss, b, 1, t, x, 0.5, z); p(F.weiss, b, 0.4, t, x, 2.5, z); } for (const x of [-1.22, 1.22]) for (const z of [-1.2, 1.2]) p(F.weiss, 0.18, 2.7, 0.18, x, 1.35, z); p(F.schiefer, 3.1, 0.2, 3, 0, 2.8, 0); optik(() => { if (nah) { p(F.glas, 0.03, 1.25, 2.1, -1.25, 1.65, 0); p(F.glas, 0.03, 1.25, 2.1, 1.25, 1.65, 0); p(F.eiche, 2, 0.05, 0.6, 0, 1, -0.8); } }); }),
+  statue: ding('statue', 1.2, 0, 1.3), statue2: ding('statue', 1.2, 1, 1.3), kistenstapel: ding('hochkisten', 1.2), kisten: ding('kisten', 1), sandsack: ding('sandsack', 1.4), detektor: ding('detektor', 0.8),
+  eiche: baum(buildOakTree, 'Eiche', 0.36, 4), eiche2: baum(buildOakTree, 'Eiche', 0.36, 4, 1.35), kiefer: baum(buildPineTree, 'Kiefer', 0.3, 4), birke: baum(buildBirchTree, 'Birke', 0.2, 5), busch: baum(buildBush, 'Busch', 0, 0),
+  leuchtturm: (c) => buildLighthouse(c), wasserturm: (c) => buildWaterTower(c), wachturm: (c) => buildWatchtower(c),
+};

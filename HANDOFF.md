@@ -3,6 +3,8 @@
 ## In Arbeit
 _(Hier eintragen, bevor du anfängst: `- [Wer] Aufgabe – Dateien`. Danach wieder entfernen.)_
 
+- [Claude] Karten nach echten Orten (Weißes Haus, Bank, Alcatraz, Louvre) und Kartenwahl für die Runden-Modi – `src/buildings/orte/`, `src/world/extra-maps/`, `main.js`, `gamelogic.js`
+
 ## Offene Aufgaben
 - Synergien: Bots nutzen keine Gadgets und damit keine Synergien; Balance im echten Match prüfen
 - Rüstung/Westen und Helme (Tarkov-artig), Trefferzonen pro Körperteil
