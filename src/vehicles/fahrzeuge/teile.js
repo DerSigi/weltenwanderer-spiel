@@ -25,8 +25,8 @@ export function gelaenderad(ctx, r = 0.42, b = 0.24, felge = 0x3a3d34) {
   k.dreh('lack', felge, [[r * 0.61, -h * 0.85], [r * 0.58, -h * 0.6], [r * 0.52, -h * 0.4], [r * 0.52, h * 0.35], [r * 0.6, h * 0.72], [r * 0.625, h * 0.84]], 0, 0, 0, 24, 0, 0, -q, 0.5);
   k.dreh('lack', felge, [[0, h * 0.34], [r * 0.2, h * 0.34], [r * 0.26, h * 0.2], [r * 0.42, h * 0.12], [r * 0.52, h * 0.3], [r * 0.52, h * 0.16], [0, h * 0.02]], 0, 0, 0, 24, 0, 0, -q, 0.5);
   for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; k.cyl('poly', 0x121212, r * 0.07, r * 0.07, 0.012, h * 0.19, Math.cos(a) * r * 0.4, Math.sin(a) * r * 0.4, 10, 0, 0, -q); }
-  for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; k.cyl('stahl', F.stahl, 0.013, 0.013, 0.022, h * 0.4, Math.cos(a) * r * 0.16, Math.sin(a) * r * 0.16, 6, 0, 0, -q); }
-  k.cyl('lack', F.dunkel, r * 0.09, r * 0.08, 0.05, h * 0.5, 0, 0, 12, 0, 0, -q); k.cyl('stahl', 0x6a6460, r * 0.42, r * 0.42, 0.02, -h * 0.25, 0, 0, 20, 0, 0, -q);
+  for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; k.cyl('lack', F.stahl, 0.013, 0.013, 0.022, h * 0.4, Math.cos(a) * r * 0.16, Math.sin(a) * r * 0.16, 6, 0, 0, -q); }
+  k.cyl('lack', F.dunkel, r * 0.09, r * 0.08, 0.05, h * 0.5, 0, 0, 12, 0, 0, -q); k.cyl('lack', 0x5a5450, r * 0.42, r * 0.42, 0.02, -h * 0.25, 0, 0, 20, 0, 0, -q);
   k.into(g); return g;
 }
 /** Speichenrad fürs Motorrad um die X-Achse. */

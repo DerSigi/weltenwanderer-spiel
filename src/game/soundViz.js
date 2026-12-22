@@ -12,6 +12,7 @@ const KINDS = {
   reload: { color: '#8fb7d1', life: 1.4, label: 'Nachladen' },
   boom:   { color: '#e0913f', life: 2.4, label: 'Explosion' },
   gadget: { color: '#93c3a2', life: 1.8, label: 'Gadget' },
+  motor:  { color: '#c9b48a', life: 0.9, label: 'Motor' },
 };
 const CSS = `
 #soundviz{position:fixed;left:50%;top:50%;width:300px;height:300px;margin:-150px 0 0 -150px;pointer-events:none;z-index:4}
@@ -39,6 +40,8 @@ function glyph(c, kind) {
     case 'boom': // großer Stern
       for (let i = 0; i < 14; i++) { const a = i * Math.PI / 7, r = i % 2 ? 5 : 11; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
       c.closePath(); c.fill(); break;
+    case 'motor': // Lenkrad
+      c.lineWidth = 2; c.strokeStyle = c.fillStyle; c.arc(0, 0, 7, 0, Math.PI * 2); c.moveTo(-7, 0); c.lineTo(7, 0); c.moveTo(0, 0); c.lineTo(0, 7); c.stroke(); break;
     default: // Gadget: Raute
       c.moveTo(0, -8); c.lineTo(7, 0); c.lineTo(0, 8); c.lineTo(-7, 0); c.closePath(); c.fill();
   }
