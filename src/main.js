@@ -1037,7 +1037,7 @@ function verarbeiten(m) {
       if (m.victim === me.id && m.wieder) modus.wieder = m.wieder;
       if (m.victim === me.id && me.inMatch) Fortschritt.addTod(game.spielart);
       if (m.victim === me.id) die(m.zone ? 'dem Giftgas' : k ? k.name : 'jemand', m.w, m.place, kp, m.bleed);
-      else { if (m.killer === me.id && me.inMatch) fortschritt(Fortschritt.addKill(game.spielart, me.kills)); const r = remotes.get(m.victim); if (r) { r.killerPos = kp; r.bleedOut = m.bleed; r.alive = false; r.bleed = null; r.down = null; } if (me.helping && me.helping.id === m.victim) me.helping = null; if (m.killer === me.id) toast(`Du hast ${v ? v.name : 'jemanden'} eliminiert`, '#f5a623'); }
+      else { if (m.killer === me.id && me.inMatch) fortschritt(Fortschritt.addKill(game.spielart, me.kills, !!v && !v.bot)); const r = remotes.get(m.victim); if (r) { r.killerPos = kp; r.bleedOut = m.bleed; r.alive = false; r.bleed = null; r.down = null; } if (me.helping && me.helping.id === m.victim) me.helping = null; if (m.killer === me.id) toast(`Du hast ${v ? v.name : 'jemanden'} eliminiert`, '#f5a623'); }
       break;
     }
     case 'phase': {

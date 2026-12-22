@@ -96,8 +96,8 @@ export const addZeit = (sek) => add(() => {
 });
 // art = Spielart, für die Statistik je Spielart (net/statistik.js)
 export const addMatch = (art) => add(() => { data.matches++; data.ep += EP.match; zaehle(data.stat, art, { n: 1 }); });
-/** inRunde = eigene Eliminierungen in dieser Runde (für die beste Runde) */
-export const addKill = (art, inRunde = 1) => add(() => { data.kills++; data.ep += EP.kill; zaehle(data.stat, art, { k: 1, b: inRunde }); });
+/** inRunde = eigene Eliminierungen in dieser Runde (für die beste Runde), mensch = Opfer war kein Bot */
+export const addKill = (art, inRunde = 1, mensch = false) => add(() => { data.kills++; data.ep += EP.kill; zaehle(data.stat, art, { k: 1, h: mensch ? 1 : 0, b: inRunde }); });
 export const addSieg = (art) => add(() => { data.siege++; data.ep += EP.sieg; zaehle(data.stat, art, { s: 1 }); });
 // Nur Statistik, ohne EP
 export const addTod = (art) => { zaehle(data.stat, art, { t: 1 }); save(); };

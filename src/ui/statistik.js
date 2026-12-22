@@ -8,28 +8,30 @@ import * as F from '../game/fortschritt.js';
 const PARTNER_ANZEIGE = 8;
 const ganz = (n) => n.toLocaleString('de-DE');
 const quote = (w) => (w.n ? Math.round(Math.min(1, w.s / w.n) * 100) + ' %' : '–');
-const kdWert = (w) => w.k / Math.max(1, w.t);
-const kd = (w) => (w.k || w.t ? kdWert(w).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '–');
+// w.neu = nur die Runden seit der Statistik: Tode und Art der Gegner sind von früher nicht bekannt
+const botKills = ({ neu, ...w }) => Math.max(0, (neu || w).k - (neu || w).h);
+const kdWert = ({ neu, ...w }) => (neu || w).k / Math.max(1, (neu || w).t);
+const kd = (w) => ((w.neu || w).k || w.t ? kdWert(w).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '–');
 // Spalten der Rangliste: [Kennung, Überschrift, Anzeige, Sortierwert]
 const SPALTEN = [
   ['n', 'Runden', (w) => ganz(w.n), (w) => w.n], ['s', 'Siege', (w) => ganz(w.s), (w) => w.s], ['quote', 'Siegquote', quote, (w) => (w.n ? w.s / w.n : 0)],
-  ['k', 'Eliminierungen', (w) => ganz(w.k), (w) => w.k], ['kd', 'K/D', kd, kdWert], ['b', 'Beste Runde', (w) => ganz(w.b), (w) => w.b],
+  ['k', 'Eliminierungen', (w) => ganz(w.k), (w) => w.k], ['h', 'Spieler-Kills', (w) => ganz(w.h), (w) => w.h], ['bots', 'Bot-Kills', (w) => ganz(botKills(w)), botKills], ['kd', 'K/D', kd, kdWert], ['b', 'Beste Runde', (w) => ganz(w.b), (w) => w.b],
 ];
 
 export function createStatistik({ el, esc }) {
   let ansicht = 'eigene', art = null, nach = 's', liste = null, holen = () => false;
   /** Zahlen eines Spielers für eine Spielart. Insgesamt zählen auch Runden von vor der Statistik mit. */
-  const werte = (z, a) => (a ? summe(z, a) : { ...summe(z), n: z.n, s: z.s, k: z.k });
+  const werte = (z, a) => { const neu = summe(z, a); return a ? neu : { ...neu, neu, n: z.n, s: z.s, k: z.k }; };
   const ich = () => { const st = F.stats(); return { n: st.matches, s: st.siege, k: st.kills, m: st.stat.m }; };
   const zahl = (wert, name) => `<div><b>${wert}</b><small>${name}</small></div>`;
 
   function eigene() {
     const st = F.stats(), z = ich(), alle = werte(z, null), gezaehlt = summe(z), frueher = Math.max(0, alle.n - gezaehlt.n);
     const zeilen = MODI.map(m => ({ m, w: summe(z, m.id) })).sort((a, b) => b.w.n - a.w.n);
-    return `<div class="st-zahlen">${zahl(ganz(alle.n), 'Runden')}${zahl(ganz(alle.s), 'Siege')}${zahl(quote(alle), 'Siegquote')}${zahl(ganz(alle.k), 'Eliminierungen')}${zahl(kd(gezaehlt), 'K/D')}${zahl(ganz(alle.b), 'Beste Runde')}</div>
-      <div class="st-rolle"><table class="st-tab"><tr><th class="l">Spielart</th><th>Runden</th><th>Siege</th><th>Siegquote</th><th>Eliminierungen</th><th>Tode</th><th>K/D</th><th>Beste Runde</th></tr>
-      ${zeilen.map(({ m, w }) => `<tr${w.n || w.k ? '' : ' class="leer"'}><td class="l">${esc(m.name)}</td><td>${ganz(w.n)}</td><td>${ganz(w.s)}</td><td>${quote(w)}</td><td>${ganz(w.k)}</td><td>${ganz(w.t)}</td><td>${kd(w)}</td><td>${ganz(w.b)}</td></tr>`).join('')}</table>
-      ${frueher ? `<p class="klein">${frueher === 1 ? 'Eine frühere Runde zählt' : `${ganz(frueher)} frühere Runden zählen`} oben mit, aber keiner Spielart. Damals wurde die Spielart noch nicht gespeichert.</p>` : ''}
+    return `<div class="st-zahlen">${zahl(ganz(alle.n), 'Runden')}${zahl(ganz(alle.s), 'Siege')}${zahl(quote(alle), 'Siegquote')}${zahl(ganz(alle.k), 'Eliminierungen')}${zahl(ganz(gezaehlt.h), 'Spieler-Kills')}${zahl(ganz(botKills(gezaehlt)), 'Bot-Kills')}${zahl(kd(gezaehlt), 'K/D')}${zahl(ganz(alle.b), 'Beste Runde')}</div>
+      <div class="st-rolle"><table class="st-tab"><tr><th class="l">Spielart</th><th>Runden</th><th>Siege</th><th>Siegquote</th><th>Spieler-Kills</th><th>Bot-Kills</th><th>Tode</th><th>K/D</th><th>Beste Runde</th></tr>
+      ${zeilen.map(({ m, w }) => `<tr${w.n || w.k ? '' : ' class="leer"'}><td class="l">${esc(m.name)}</td><td>${ganz(w.n)}</td><td>${ganz(w.s)}</td><td>${quote(w)}</td><td>${ganz(w.h)}</td><td>${ganz(botKills(w))}</td><td>${ganz(w.t)}</td><td>${kd(w)}</td><td>${ganz(w.b)}</td></tr>`).join('')}</table>
+      ${frueher ? `<p class="klein">${frueher === 1 ? 'Eine frühere Runde zählt' : `${ganz(frueher)} frühere Runden zählen`} oben mit, aber keiner Spielart. Damals wurden Spielart, Tode und die Art der Gegner noch nicht gespeichert.</p>` : ''}
       <h2>Häufigste Partner</h2>${st.stat.p.length ? `<table class="st-tab"><tr><th class="l">Name</th><th>Gemeinsame Runden</th><th>Gemeinsame Siege</th><th>Siegquote</th></tr>${st.stat.p.slice(0, PARTNER_ANZEIGE).map(([name, n, s]) => `<tr><td class="l">${esc(name)}</td><td>${ganz(n)}</td><td>${ganz(s)}</td><td>${quote({ n, s })}</td></tr>`).join('')}</table>`
         : '<p>Noch keine. Hier steht, mit wem du am häufigsten im selben Team spielst, Bots zählen nicht.</p>'}</div>`;
   }
