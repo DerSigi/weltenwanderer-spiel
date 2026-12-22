@@ -93,6 +93,10 @@ export class Leben {
   schuss(kraft = 1) { this.aim = Math.max(this.aim, 0.85); this.kampf = 3.5; this.stand = 0; this.stoss = Math.min(1.3, this.stoss + 0.7 * kraft); this.geste = null; }
   /** Messerangriff: kurzer Hieb zur Seite oder Stich nach vorn. */
   hieb(stich) { this.hiebT = 0; this.stich = !!stich; this.hiebSeite = -(this.hiebSeite || -1); this.kampf = 3; this.stand = 0; this.geste = null; }
+  /** Zombie: schlurfender Gang mit ausgestreckten Armen. wild = rennt und fuchtelt. */
+  alsZombie(wild) { this.zombie = wild ? 2 : 1; this.ruhig = true; return this; }
+  /** Zombie holt aus und schlägt zu, ms = Zeit bis zum Treffer. */
+  pranke(ms) { this.prankeT = 0; this.prankeD = ms / 1000; this.prankeS = -(this.prankeS || -1); }
   /** Wurde getroffen: kurzes Zusammenzucken. */
   treffer() { this.treff = 1; this.treffSeite = this.zufall() < 0.5 ? -1 : 1; this.kampf = Math.max(this.kampf, 3); this.stand = 0; this.geste = null; }
   winken() { if (!this.geste && !this.bewaffnet) { this.geste = WINKEN; this.gesteT = 0; } }
@@ -126,6 +130,7 @@ export class Leben {
     for (let n = Math.ceil(dt / 0.02), h = dt / n; n > 0; n--) { this.federV += (-this.feder * 190 - this.federV * 19) * h; this.feder += this.federV * h; }
     this.feder = klemm(this.feder, -0.3, 0.05);
     if (this.hiebT != null && (this.hiebT += dt / (this.stich ? 0.7 : 0.42)) >= 1) this.hiebT = null;
+    if (this.prankeT != null && (this.prankeT += dt / this.prankeD) > 1.8) this.prankeT = null; // 1 = Treffer, danach zurück
     this.stoss *= Math.exp(-dt * 13); this.treff *= Math.exp(-dt * 6);
 
     // Schrittphase aus dem zurückgelegten Weg, Zähler für Schrittgeräusche
@@ -316,8 +321,19 @@ export class Leben {
     armIK(arm, fore, vZ.set(h.x, h.y, h.z), vP.set(h.px, h.py, h.pz));
     qA.copy(arm.quaternion); arm.quaternion.copy(qH.slerp(qA, h.k)); qA.copy(fore.quaternion); fore.quaternion.copy(qT.slerp(qA, h.k)); palm.quaternion.copy(qB.slerp(qA.identity(), h.k));
   }
+  schlurfen(o) {
+    const u = this.uhr, w = this.phase * TAU, g = this.gang, wild = this.zombie === 2, a = this.saatW ??= this.zufall(), b = this.saatB ??= this.zufall();
+    o.tNick -= (wild ? 0.3 : 0.16 + 0.1 * a) * (0.6 + 0.4 * g); o.tRoll += (0.05 + 0.08 * b) * sin(w) * g + 0.05 * sin(u * 0.8 + a * 9); o.tGier += (a - 0.5) * 0.3; o.nick += wild ? 0.25 : 0.1; o.kRoll += (a - 0.5) * 0.55 + 0.12 * sin(u * 1.3 + b * 9); o.kGier += 0.12 * sin(u * 0.9 + a * 5);
+    const f = wild ? 0.13 : 0.035, y = 0.36 + 0.14 * a, ym = 0.36 + 0.14 * b, sw = wild ? w : u * 1.7 + a * 6;
+    hand(o.l, 0.95, -0.17, y + f * sin(sw), -0.5 + f * 0.7 * cos(sw), -1, -0.7, 0.2); hand(o.r, 0.95, 0.17, ym + f * sin(sw + 2.6), -0.47 - 0.05 * b + f * 0.7 * cos(sw + 2.6), 1, -0.7, 0.2);
+    if (this.prankeT == null) return;
+    // Hieb: Arme hoch und zurück, dann schnell nach vorn unten
+    const t = this.prankeT, hoch = stufe(0, 0.6, t) * (1 - stufe(0.72, 1, t)), schlag = stufe(0.72, 1, t) * (1 - stufe(1.2, 1.8, t)), l = this.prankeS > 0 ? o.l : o.r, r = this.prankeS > 0 ? o.r : o.l;
+    for (const [h, k] of [[l, 1], [r, 0.55]]) { h.y += (0.42 * hoch - 0.12 * schlag) * k; h.z += (0.22 * hoch - 0.12 * schlag) * k; h.x *= 1 - 0.5 * schlag * k; } o.tNick += 0.16 * hoch - 0.3 * schlag; o.nick += 0.15 * schlag; o.tGier += this.prankeS * (0.25 * hoch - 0.3 * schlag);
+  }
   zusaetze() {
     const o = this.o; o.l.k = o.r.k = o.wRoll = o.wPitch = o.wGier = o.wy = o.nick = o.kGier = o.kRoll = o.tGier = o.tNick = o.tRoll = o.heben = o.hoch = o.tippen = 0;
+    if (this.zombie) this.schlurfen(o);
     if (this.geste) { const t = this.gesteT, d = this.geste.d; this.geste.f(t, stufe(0, 0.55, t) * (1 - stufe(d - 0.6, d, t)), o); }
     return o;
   }
