@@ -12,6 +12,7 @@ tools/test-bombe.mjs
 tools/test-siegerehrung.mjs
 tools/test-schild.mjs
 tools/test-messer.mjs
+tools/test-ansehen.mjs
 tools/test-revive.mjs
 tools/test-ping.mjs
 tools/test-karten.mjs

@@ -235,7 +235,8 @@ function tasteRunter(e) {
   switch (e.code) {
     case 'KeyC': if (me.air) break; if (me.sprint && me.grounded && me.stance === 'stand' && !me.sliding) startSlide(); else setStance(me.stance === 'crouch' ? 'stand' : 'crouch'); break;
     case 'KeyZ': case 'KeyY': if (!me.air) setStance(me.stance === 'prone' ? 'stand' : 'prone'); break;
-    case 'KeyR': if (haltMesser()) nahkampf.ansehen(); else startReload(); break;
+    case 'KeyR': { const w = currentWeapon(); if (!w || w.ammo >= w.def.mag) waffeAnsehen(); else startReload(); break; }
+    case 'KeyI': waffeAnsehen(); break;
     case 'KeyE': if (!startHelp() && (focus || me.seil || !fahrzeuge.einsteigen())) interact(); break;
     case 'KeyG': dropCurrent(); break;
     case 'KeyX': if (!modus.gesperrt()) gear.useSpecial(); break;
@@ -318,6 +319,8 @@ function haltMesser() { return !me.inv[me.slot] && !me.sitz; }
 const inHand = () => me.inv[me.slot]?.w ?? (haltMesser() ? 'messer:' + messerSkin() : null);
 const messerSkin = () => params.get('messer') || Fortschritt.getAuswahl('messer');
 function switchSlot(i) { if (me.slot === i) return; me.slot = i; me.reloadT = 0; me.burst = 0; refreshHeldModels(); hudInventory(); }
+/** Waffe oder Messer in Ruhe ansehen (Bewegungen: src/game/ansehen.js) */
+function waffeAnsehen() { if (me.reloadT > 0 || me.using || me.helping || me.emote) return; if (haltMesser()) nahkampf.ansehen(); else if (currentWeapon()) egoWaffe.ansehen(); }
 function startReload() {
   const w = currentWeapon(); if (!w || me.reloadT > 0 || w.ammo >= w.def.mag) return;
   if (!(me.ammo[w.def.ammo] > 0)) { toast(`Keine ${AMMO[w.def.ammo].name} Munition`, '#e8a03b'); return; }
@@ -709,7 +712,7 @@ function einschlag(h) {
 
 // ---------- Schießen ----------
 const sound = new Sound(KLAENGE); sound.unlock(); // Ton beim ersten Klick bzw. Tastendruck freischalten
-const egoWaffe = createEgoWaffe({ camera, scene, sound });
+const egoWaffe = createEgoWaffe({ camera, scene, sound, partikel: () => effekte.partikel });
 const nahkampf = createNahkampf({ me, camera, get col() { return col; }, get fahrzeuge() { return fahrzeuge; }, ego: egoWaffe, sound, darf: () => canShoot() && !me.emote,
   strahl: (o, d, weit) => hitRemote(o, d, weit), senden: m => net.send(m), treffer: () => showHitmarker(), wand: h => einschlag(h), funken: p => effekte.treffer(p, null, 'metall'),
   getroffen(r, dmg, ort, dir, hinten) { onHitRemote(r, dmg, hinten, 'messer'); effekte.treffer(ort, null, 'koerper'); blood.spray(ort, dir, hinten ? 18 : 10, 0.9); } });
