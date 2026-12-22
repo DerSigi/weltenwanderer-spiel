@@ -23,9 +23,9 @@ const CSS = `
 .modustabelle table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;align-self:start}.modustabelle caption{text-align:left;color:var(--f);font-size:var(--hud-fs-2);font-weight:600;padding-bottom:4px}.modustabelle th{font-weight:400;color:var(--hud-text-dim);text-align:right;padding:2px 0 4px 14px}.modustabelle th:first-child,.modustabelle td:first-child{text-align:left;padding-left:8px}
 .modustabelle td{padding:4px 0 4px 14px;text-align:right;border-top:1px solid #ffffff17}.modustabelle tr.ich td{background:#ffffff14;color:#fff;font-weight:600}.modustabelle tr.raus td{opacity:.55}
 #endtabelle .modustabelle:has(tr:nth-child(9)) td{padding-block:1px}@media(max-height:640px){#endtabelle{max-height:34vh;overflow:auto}}
-#hud.modus :is(#topbar,#outzone,#medlist,#synlist),#hud.modus:not(.bombe) :is(#shwrap,#gearlist){display:none!important}
+#hud.modus :is(#topbar,#outzone,#medlist,#synlist),#hud.modus:not(.kauf) :is(#shwrap,#gearlist){display:none!important}
 #modus .leben{display:flex;gap:4px;flex:1}#modus .r .leben{flex-direction:row-reverse}#modus .leben i{width:clamp(9px,1.25vmin,18px);height:clamp(9px,1.25vmin,18px);background:var(--f)}#modus .leben i.tot{background:#ece7db2e}
-#hud.modus #death{top:max(24%,calc(var(--hud-edge) + 128px))}#hud.modus #scoreboard{min-width:0;top:max(20%,calc(var(--hud-edge) + 124px))}#hud.modus #scoreboard .modustabelle{border:0;padding:0}#hud.modus #scoreboard div{border:0}#hud.bombe #scoreboard{width:max-content;max-width:94vw}#hud.bombe .modustabelle td:first-child{white-space:nowrap}#hud.bombe:has(#scoreboard[style*=block]) #death{visibility:hidden}
+#hud.modus #death{top:max(24%,calc(var(--hud-edge) + 128px))}#hud.modus #scoreboard{min-width:0;top:max(20%,calc(var(--hud-edge) + 124px))}#hud.modus #scoreboard .modustabelle{border:0;padding:0}#hud.modus #scoreboard div{border:0}#hud.kauf #scoreboard{width:max-content;max-width:94vw}#hud.kauf .modustabelle td:first-child{white-space:nowrap}#hud.kauf:has(#scoreboard[style*=block]) #death{visibility:hidden}
 @media(max-width:700px){#einstieg li{min-width:0;padding:6px}#einstieg li span{display:none}.modustabelle.zwei{grid-template-columns:1fr}}`;
 
 const zeit = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
@@ -44,6 +44,11 @@ export function createModusHud({ hud, camera, esc }) {
     const seite = (t, f, rechts) => `<div class="seite${rechts ? ' r' : ''}" style="--f:${f}"><span class="zahl">${m.stand.p[t] || 0}</span>${punkte(t)}</div>`;
     const uhr = r.phase === 'nach' ? 'Ende' : gelegt ? 'Platz ' + m.bombe.platz : zeit(rest), lage = r.phase === 'kauf' ? `<span>Einkaufen</span>` : gelegt ? `<span style="--f:${eigen ? WIR : GEGNER}">Der Sprengsatz ist scharf</span>` : `<span>${eigen ? 'Ihr greift an' : 'Ihr verteidigt'}</span>`;
     setze(oben, `<div class="reihe">${seite(ich.team, WIR)}<div class="mitte"><b class="${gelegt || r.phase === 'kampf' && rest < 20000 ? 'knapp' : ''}">${uhr}</b>Runde ${r.nr}</div>${seite(3 - ich.team, GEGNER, true)}</div><div class="lage">${lage}</div>`);
+  }
+  function standWelle(m, ich, now, kauf) {
+    const w = m.welle, pause = w.phase === 'pause', rest = w.ab - now, anteil = pause ? 0 : w.rest / Math.max(1, w.gesamt);
+    const lage = !pause ? `<span>${w.rest === 1 ? 'Noch ein Zombie' : `Noch ${w.rest} Zombies`}</span>` : !w.nr ? '<span>Gleich geht es los</span>' : ich.alive ? `<span>${kauf.bereit ? 'Du bist bereit' : '<kbd>Enter</kbd> bereit'}${w.von > 1 ? `, ${w.bereit} von ${w.von}` : ''}</span>` : '';
+    setze(oben, `<div class="mitte"><b class="${pause && rest < 5000 ? 'knapp' : ''}">${pause ? zeit(rest) : 'Welle ' + w.nr}</b>${pause ? `bis Welle ${w.nr + 1}` : `<span class="balken" style="--f:${GEGNER};display:block;width:clamp(150px,22vmin,260px);margin:7px 0 2px"><i style="width:${(anteil * 100).toFixed(1)}%"></i></span>`}</div><div class="lage">${lage}</div>`);
   }
   function stand(m, ich, now, namen) {
     const def = modusById(m.id), rest = m.bis - now, mitte = `<div class="mitte"><b class="${rest < 30000 ? 'knapp' : ''}">${zeit(Math.min(rest, m.bis - m.t0))}</b>${esc(def.name)}</div>`;
@@ -67,8 +72,9 @@ export function createModusHud({ hud, camera, esc }) {
   let geldstand = new Map();
   /** Tabelle aller Spieler. team(id) → Teamnummer */
   function tabelle(m, ich, namen, team) {
-    const kopf = m.id === 'gungame' ? 'Stufe' : 'Punkte', l = sortiert(m), geld = m.id === 'bombe' && m.runde.phase !== 'nach' ? geldstand : new Map();
+    const kopf = m.id === 'gungame' ? 'Stufe' : 'Punkte', l = sortiert(m), geld = m.id === 'zombies' || m.id === 'bombe' && m.runde.phase !== 'nach' ? geldstand : new Map();
     const eine = (zeilen, titel, f) => `<table style="--f:${f}">${titel ? `<caption>${titel}</caption>` : ''}<tr><th>Spieler</th>${m.id === 'dm' ? '' : `<th>${kopf}</th>`}<th>Abschüsse</th><th>Tode</th></tr>${zeilen.map(z => `<tr class="${z[0] === ich.id ? 'ich' : ''}"><td>${esc(namen(z[0]))}${geld.has(z[0]) ? ` <small>${geld.get(z[0]).toLocaleString('de-DE')} Sold</small>` : ''}</td>${m.id === 'dm' ? '' : `<td>${m.id === 'gungame' ? Math.min(z[4] + 1, LEITER.length) : z[1]}</td>`}<td>${z[2]}</td><td>${z[3]}</td></tr>`).join('')}</table>`;
+    if (m.welle) return `<div class="modustabelle">${eine(l, 'Euer Team', WIR)}</div>`;
     if (!m.teams) { // ab elf Leuten zwei Spalten, damit alle ins Bild passen
       const h = l.length > 10 ? Math.ceil(l.length / 2) : 0;
       return h ? `<div class="modustabelle zwei">${eine(l.slice(0, h), '', WIR)}${eine(l.slice(h), '', WIR)}</div>` : `<div class="modustabelle">${eine(l, '', WIR)}</div>`;
@@ -93,13 +99,13 @@ export function createModusHud({ hud, camera, esc }) {
   return {
     tabelle,
     ausblenden() { hud.classList.remove('modus'); for (const e of [oben, einstieg, vorlauf]) e.classList.remove('an'); for (const e of marken) e.style.display = 'none'; },
-    update({ m, bombe, lebt, ich, now, phase, namen, team, klasse, wieder, tab, marken: ziele, pos }) {
-      hud.classList.add('modus'); oben.classList.toggle('an', true); if (bombe) { geldstand = bombe.geld; standBombe(m, ich, now, lebt); } else stand(m, ich, now, namen);
+    update({ m, kauf, lebt, ich, now, phase, namen, team, klasse, wieder, tab, marken: ziele, pos }) {
+      const bombe = m.id === 'bombe'; hud.classList.add('modus'); oben.classList.toggle('an', true); if (kauf) geldstand = kauf.geld; if (bombe) standBombe(m, ich, now, lebt); else if (m.welle) standWelle(m, ich, now, kauf); else stand(m, ich, now, namen);
       const def = modusById(m.id), vor = bombe ? 0 : m.t0 - now; vorlauf.classList.toggle('an', vor > 0 && phase === 'match');
       if (vor > 0) setze(vorlauf, `<b>${esc(def.name)}</b>${esc(def.kurz)}<em>${Math.ceil(vor / 1000)}</em>`);
       const tot = !ich.alive && phase === 'match' && wieder > 0; einstieg.classList.toggle('an', tot);
       if (tot) setze(einstieg, `<p>Wiedereinstieg in ${Math.max(0, Math.ceil((wieder - now) / 1000))}</p>` + (m.id === 'gungame' ? '' : `<ul>${KLASSEN.map((k, i) => `<li class="${k.id === klasse ? 'an' : ''}"><kbd>${i + 1}</kbd><b>${esc(k.name)}</b><span>${k.waffen.map(w => esc(WEAPONS[w].name)).join('<br>')}</span></li>`).join('')}</ul>`));
-      zielmarken(phase === 'match' && (ich.alive || bombe) && !tab && !bombe?.offen ? ziele : [], pos);
+      zielmarken(phase === 'match' && (ich.alive || kauf) && !tab && !kauf?.offen ? ziele : [], pos);
       if (tab) setze(document.getElementById('scoreboard'), `<h3>${esc(def.name)}</h3>` + tabelle(m, ich, namen, team));
     },
   };

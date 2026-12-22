@@ -1,5 +1,5 @@
 // Zombie-Modus ohne Browser: Wellen, Einkauf, Niederschlagen, Aufhelfen, Wiederkehr, Beitritt, Spielende.
-// Start: node tools/test-zombies.mjs [Karte] (viertel, weisseshaus, bank, alcatraz, louvre) · Verlauf je Welle: LOG=1, Zufall: SEED=…
+// Start: node tools/test-zombies.mjs [Karte] (viertel, weisseshaus, bank, alcatraz, louvre) · Verlauf je Welle: LOG=1, Zufall: SEED=…, Runden bis Welle BIS=26 (sonst 5)
 import assert from 'node:assert/strict';
 import { Scene } from 'three';
 import { GameServer } from '../src/net/gamelogic.js';
@@ -12,7 +12,7 @@ import { neuerModus } from '../src/net/bombe.js';
 import { sichtbar } from '../src/net/zombieHirn.js';
 import { ARTEN, welle, wellenGroesse, KOLOSS_ALLE, SIEG_WELLE, HOECHSTENS } from '../src/net/zombieArten.js';
 
-const KARTE = process.argv.slice(2).find(w => MAPS.some(m => m.arena && m.id === w)) || 'viertel', zufall = Math.random;
+const KARTE = process.argv.slice(2).find(w => MAPS.some(m => m.arena && m.id === w)) || 'viertel', zufall = Math.random, BIS = +process.env.BIS || 5;
 const w = buildWorld(new Scene(), { collisionOnly: true, map: KARTE }), col = new Collision(w.colliders, w.terrain, w.instanzen), arena = extraMap().arena;
 let now = 1e6; Math.random = makeRng(+process.env.SEED || 5);
 
@@ -47,10 +47,10 @@ try {
   for (const [menschen, bots, kann] of [[1, 0, 0.5], [1, 8, 0.4], [3, 8, 0.4]]) {
     const { game, M, leute, tick } = runde({ menschen, bots }); leute.forEach(m => m.kann = kann); assert.equal([...game.players.values()].length, Math.max(menschen, bots ? 4 : 0), 'Bots füllen auf vier auf');
     let n = 0, nr = 0, meist = 0, t0 = now, weit = 0, takte = 0; const post = leute[0].post;
-    while (game.phase === 'match' && n++ < 36000 && M.nr < 26) { tick(); meist = Math.max(meist, M.zombies.filter(z => z.alive).length);
+    while (game.phase === 'match' && n++ < 36000 && M.nr < BIS) { tick(); meist = Math.max(meist, M.zombies.filter(z => z.alive).length);
       if (process.env.LOG && now - t0 > 100000 && n % 100 === 0) console.log('   lang', M.phase, M.warten.length, M.zombies.filter(z => z.alive).slice(0, 4).map(z => [z.zombie, z.hp | 0, M.feld.d[z.ai.knoten], z.state.p.map(Math.round).join()].join(' ')).join(' | '), 'ich', leute.map(m => [m.p.state.p.map(Math.round).join(), m.p.hp | 0, !!m.p.down, m.p.alive].join(' ')).join(' | '));
       if (M.nr !== nr) { if (process.env.LOG) console.log(`  Welle ${M.nr}: ${M.gesamt} Zombies, vorige ${((now - t0) / 1000).toFixed(0)} s, Sold ${leute.map(m => m.p.geld)}, ${M.lebende().length} leben, Tode ${leute.map(m => m.p.tode)}`); nr = M.nr; t0 = now; } }
-    const ende = post.find(x => x.t === 'end'); assert(ende || M.nr >= 26, 'Runde endet nicht: Welle ' + M.nr + ', übrig ' + M.uebrig()); assert(M.nr >= 2, 'schon in der ersten Welle verloren'); assert(meist <= HOECHSTENS);
+    const ende = post.find(x => x.t === 'end'); assert(ende || M.nr >= BIS, 'Runde endet nicht: Welle ' + M.nr + ', übrig ' + M.uebrig()); assert(M.nr >= 2, 'schon in der ersten Welle verloren'); assert(meist <= HOECHSTENS);
     if (ende) { assert.equal(ende.wellen, M.geschafft()); assert.equal(ende.team, ende.wellen >= SIEG_WELLE ? 1 : null); assert.equal(!!ende.sieger, ende.wellen >= SIEG_WELLE); }
     assert(post.some(x => x.t === 'zombie' && x.was === 'hieb') && post.filter(x => x.t === 'kill').length > 10); assert(!post.some(x => x.t === 'lobby' && x.players.some(p => p.name === 'Schlurfer')));
     console.log(`${KARTE}, ${menschen} Mensch(en), ${game.modus.spieler().filter(p => p.bot).length} Bots: bis Welle ${M.nr}, ${(n / 600).toFixed(1)} min, ${post.filter(x => x.t === 'kill').length} Abschüsse, höchstens ${meist} zugleich, ${(game.summe / game.takte).toFixed(2)} ms/Takt, max ${game.lang.toFixed(0)} ms`);

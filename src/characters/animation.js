@@ -84,7 +84,7 @@ export class Leben {
   neu(parts) {
     this.parts = parts; this.key = null; this.k = 1; this.kDauer = 0.2;
     this.vx = this.vz = this.ax = this.az = 0; this.gang = 0; this.ducken = 0; this.aim = 0; this.luft = 0; this.laden = 0; this.nick = 0; this.lauf = 0;
-    this.huefte = 0; this.hoehe = 0.93; this.feder = this.federV = 0; this.yaw = null; this.kampf = 0; this.stand = 0; this.stoss = this.treff = 0; this.treffSeite = 1; this.bank = 0;
+    this.huefte = 0; this.hoehe = 0.93; this.feder = this.federV = 0; this.yaw = null; this.kampf = 0; this.stand = 0; this.prankeT = null; this.stoss = this.treff = 0; this.treffSeite = 1; this.bank = 0;
     this.gewicht = 0; this.gewichtZiel = 0; this.gewichtBis = 0; this.breit = 0; this.blickG = this.blickN = this.zielG = this.zielN = 0; this.blickBis = 0;
     this.geste = null; this.gesteT = 0; this.gesteAb = 2 + this.zufall() * 8; this.arm = 0; this.armK = 0; this.armBis = 4; this.kippG = 0; this.hangX = this.hangZ = 0; this.fallV = 0;
   }

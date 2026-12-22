@@ -45,7 +45,7 @@ function brocken(b, K) {
 }
 function koloss(b, K) {
   const w = 0.07; grund(b, K, { saat: 11, haare: 0, weit: w, ob: 'leder_alt', obHose: 'cordura' }); fleck(b, 'haut', 'haut', 0, 0.24, 0.13, -1, w, 9); fleck(b, 'blut', 'lippe', 0.02, 0.2, 0.07, -1, w + 0.006, 10);
-  b.add('hips', 'jacke', 'leder_alt', ring(1, 0.05, 0, 0.0, 0, PI / 2, 0, 0, 0.16 + w, 0.115 + w, 1, 36, 8)); // Wulst über dem Bund
+  b.add('hips', 'jacke', 'leder_alt', ring(1, 0.055, 0, -0.035, 0, PI / 2, 0, 0, 0.16 + w, 0.115 + w, 1, 36, 8)); // Wulst über dem Bund
   // verwachsene Schultern mit Knochendornen, glimmende Adern auf dem Rücken
   const z = wuerfel(5);
   for (const s of [-1, 1]) {
