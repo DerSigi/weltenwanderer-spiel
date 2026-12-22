@@ -42,15 +42,17 @@ export const AKTIONEN = [
   { code: 'Tab', name: 'Spielerliste', gruppe: 'Welt und Team', fz: 1 },
   { code: 'KeyN', name: 'Emotes', gruppe: 'Welt und Team' },
   { code: 'KeyB', name: 'Einkaufen, Bots (Übungsplatz)', gruppe: 'Welt und Team' },
-  { code: 'KeyT', name: 'Chat, auch mit Bots im Team, Team wechseln (Übungsplatz)', gruppe: 'Welt und Team', fz: 1 },
+  { code: 'KeyT', name: 'Chat, auch mit Bots im Team', gruppe: 'Welt und Team', fz: 1 },
   { code: 'KeyV', name: 'Platz wechseln', gruppe: 'Fahrzeuge', ort: 'fahrzeug' },
   { code: 'KeyG', name: 'Hupe', gruppe: 'Fahrzeuge', ort: 'fahrzeug' },
   { code: 'KeyC', name: 'Im Helikopter sinken', gruppe: 'Fahrzeuge', ort: 'fahrzeug' },
   { code: 'KeyO', name: 'Zur Lobby und zurück', gruppe: 'Übungsplatz' },
+  { code: 'KeyU', name: 'Team wechseln', gruppe: 'Übungsplatz' },
   { code: 'KeyJ', name: 'Spielart wechseln', gruppe: 'Übungsplatz' },
   { code: 'KeyK', name: 'Karte wechseln', gruppe: 'Übungsplatz' },
   { code: 'KeyL', name: 'Beute zum Üben', gruppe: 'Übungsplatz' },
   { code: 'KeyF', name: 'Erkundungsflug', gruppe: 'Übungsplatz' },
+  { code: 'KeyP', name: 'Schießstand oder Gelände', gruppe: 'Übungsplatz' },
 ];
 for (const a of AKTIONEN) { a.id = (a.ort ? a.ort + ':' : '') + a.code; a.standard = [a.code, a.zweit || '']; }
 const nachId = new Map(AKTIONEN.map(a => [a.id, a]));

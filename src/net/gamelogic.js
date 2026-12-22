@@ -12,7 +12,8 @@ import { aufstellen, kartenwechsel, tickFahrzeuge, fahrNachricht, fahrzeugListe,
 // Spiel-Logik des Servers (Battle Royale). Läuft im LAN-Server (Node) und im Solo-Modus im Browser.
 import { nutze, tuerenZu } from './interaktiv.js';
 import { laerm } from './botKampf.js';
-import { hoertPing, hoertChat } from './botTeam.js';
+import { hoertPing } from './botTeam.js';
+import { lobbyChat } from './chat.js';
 import { rawHeight, heightAt, LOBBY, WORLD_SIZE, DEFAULT_MAP, cleanMap, setMap as setTerrainMap, MAPS, ZUFALL, kartenFuer, extraMap } from '../world/terrain.js';
 import { randomWeaponId, WEAPONS, AMMO, AMMO_IDS } from '../game/weapons.js';
 import { GEAR, GEAR_FX, randomGear, gearItem, gearTier } from '../game/gear.js';
@@ -229,11 +230,7 @@ export class GameServer {
         this.broadcast({ t: 'look', id: p.id, skin: p.skin, glider: p.glider, siegpose: p.siegpose }, p); this.broadcast(this.lobbyInfo()); break;
       case 'profil': // Fortschritt/Auswahl des Spielers in seinem Konto speichern (Werte können nur wachsen)
         if (p.konto && msg.profil) this.profiles.update(p.name, msg.profil); break;
-      case 'chat': { // in einer laufenden Runde mit Teams nur ans eigene Team, sonst an alle
-        const text = String(msg.text ?? '').replace(/\s+/g, ' ').trim().slice(0, 120), now = this.now(); if (!text || !p.bot && now - (p.chatT || 0) < 400) break; p.chatT = now;
-        const team = this.phase === 'match' && p.inMatch && (this.modus ? this.modus.teams > 0 : this.teamSize > 1), m = { t: 'chat', id: p.id, text, team: team ? 1 : 0 };
-        if (team) { this.sendTeam(p, m); hoertChat(this, p, text); } else this.broadcast(m); break;
-      }
+      case 'chat': lobbyChat(this, p, msg); break; // Kanäle: chat.js
     }
   }
 
