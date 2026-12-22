@@ -45,6 +45,7 @@ node tools/test-bots-ki.mjs [Karte] # Bot-KI im Battle Royale: Landung ohne Waff
 node tools/test-kriechen-browser.mjs # Niedergeschlagen kriechen im Browser: Tempo eben und bergauf, Stillhalten beim Aufhelfen
 node tools/test-messer-tempo-browser.mjs # Lauftempo mit Messer und mit Waffe im Browser (nach node build.mjs)
 node tools/test-treppen.mjs [karte] # Treppen: jede Bauart hinauf und hinunter, schräg, geduckt, im Sprint, im Stand
+node tools/test-licht-browser.mjs [Karte] [Bildordner|-] [Türen] # Licht beim Verlassen von Häusern (Browser, nach node build.mjs): kein Sprung, Belichtung drinnen und draußen nah beieinander
 node tools/test-statistik.mjs  # Statistik je Spielart und Partner; im Browser mit zwei Spielern: tools/test-statistik-browser.mjs [Bildordner]
 node build.mjs                 # → dist/index.html (Spiel) + dist/weltenwanderer-server.cjs (LAN-Server)
 node dist/weltenwanderer-server.cjs 8080   # Server, dann http://localhost:8080 öffnen
@@ -101,6 +102,7 @@ node dist/weltenwanderer-server.cjs 8080   # Server, dann http://localhost:8080 
 
 ## Grafik: so ist sie gebaut
 - **Ablauf je Bild** (`grafik.render`): Szene in ein HDR-Ziel mit MSAA → Nebel → Umgebungsverdeckung → Giftgas → Bloom → Bewegungsunschärfe → automatische Belichtung → Filmkurve, Farbstimmung, Kamerarauschen. Nichts anderes zeichnet auf den Bildschirm. Ausnahme ist die Lobby-Bühne, solange die Lobby offen ist.
+- **Licht drinnen und draußen:** Die Belichtung ist fast fest (0,5 bis 1,05), Räume sind über ihr Material hell genug (`vZus.x` in `detail.js`). Neue Räume nicht über die Belichtung aufhellen. Die Umgebungskarte wird nie im Haus aufgenommen (`grafik.dachUeber`) und immer übergeblendet, nie hart getauscht.
 - **Stufen** `niedrig`, `mittel`, `hoch`, `ultra` in `STUFEN` (Auflösung, Kantenglättung, Schatten, Spiegelungen, Gras …). `auto` beginnt bei „hoch“ und geht herunter, wenn die Bildrate dauerhaft unter 45 liegt. Auswahl im Spiel mit **F4**, gespeichert in `localStorage` `ww-grafik`, Test mit `&grafik=<stufe>`. Neue Effekte müssen sich je Stufe abschalten lassen (`grafik.onStufe(fn)`).
 - **Materialien** nur über `toon(farbe, opts)` (Name historisch, liefert PBR). Optionen stehen in `CONTRACT.md`.
 - **Texturen** sind eigene, mit `python3 tools/texturen.py [name …]` gerechnete Bilder. Keine fremden Fotos oder Texturpakete. Neue Oberfläche: Funktion in `texturen.py`, dann `texturen.js` und `texturDateien.js` ergänzen. Nur `main.js` darf (über `texturDateien.js` und `kartenBilder.js`) `.webp` importieren, sonst bricht der Node-Server.
