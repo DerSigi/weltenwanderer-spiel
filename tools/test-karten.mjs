@@ -5,7 +5,7 @@ import { Scene } from 'three';
 import { GameServer, LOBBY } from '../src/net/gamelogic.js';
 import { Collision } from '../src/game/collision.js';
 import { buildWorld } from '../src/world/world.js';
-import { heightAt, rawHeight, MAPS, WORLD_SIZE, MAP_ID, ROADS, pads, setMap } from '../src/world/terrain.js';
+import { heightAt, MAPS, WORLD_SIZE, MAP_ID, ROADS, pads, setMap } from '../src/world/terrain.js';
 import { lootSpots } from '../src/world/lootSpots.js';
 import { roadDist } from '../src/world/terrain.js';
 import { makeRng } from '../src/world/noise.js';
@@ -16,7 +16,7 @@ function collisionFor(map) {
   let w = worlds.get(map);
   if (!w) {
     const world = buildWorld(new Scene(), { collisionOnly: true, map });
-    w = { world, col: new Collision(world.colliders, world.terrain), roads: ROADS.slice(), pads: pads.slice() };
+    w = { world, col: new Collision(world.colliders, world.terrain, world.instanzen, world.plan?.netz), roads: ROADS.slice(), pads: pads.slice() };
     worlds.set(map, w);
   } else { setMap(map); ROADS.length = 0; ROADS.push(...w.roads); pads.length = 0; pads.push(...w.pads); }
   return w.col;
@@ -36,7 +36,7 @@ try {
   game.handle(guest, { t: 'settings', map: 'mesa' }); assert.equal(game.map, 'insel');
   game.handle(host, { t: 'settings', map: 'gibtsnicht' }); assert.equal(game.map, 'insel');
 
-  for (const id of ['fjord', 'mesa', 'delta', 'insel']) {
+  for (const id of ['fjord', 'mesa', 'delta', 'stadt', 'insel']) {
     host.list.length = guest.list.length = 0;
     game.handle(host, { t: 'settings', map: id, teamSize: 1, botCount: 6 });
     assert.equal(game.map, id); assert.equal(MAP_ID, id);
@@ -62,7 +62,7 @@ try {
     assert.ok(Math.abs(Math.hypot(...game.bus.from) - (half + 20)) < 200, 'Flugroute passt zur Karte');
     assert.ok(game.zone.r <= 900 && game.zone.r >= half, 'Zone deckt die Karte ab');
     const bots = [...game.players.values()].filter(p => p.bot); assert.equal(bots.length, 6);
-    for (const b of bots) assert.ok(rawHeight(b.ai.dest[0], b.ai.dest[2]) > 1.5, `${id}: Landepunkt an Land`);
+    for (const b of bots) assert.ok(heightAt(b.ai.dest[0], b.ai.dest[2]) > 1.5, `${id}: Landepunkt an Land`);
     for (let i = 0; i < 600; i++) tick();
     const landed = bots.filter(b => b.alive && !['bus', 'fall', 'glide'].includes(b.state.po));
     assert.ok(landed.length >= 4, `${id}: ${landed.length} Bots gelandet`);

@@ -13,3 +13,7 @@ Die Dateien ergänzen den Quellbaum und ändern keine vorhandene Karte. **Eingeb
 ## Lokaler Test
 
 Im Ordner dieser Datei mit Node.js `node test.mjs` aufrufen. `node preview.mjs` erzeugt Inseltest.html als eigenständige 2D-Teststrecke für den Browser. Die Vorschau ist unabhängig von der 3D-Engine.
+
+## Stadtkarten
+
+`stadt.mjs` (Eisenhafen) und die Liste `staedte.mjs` funktionieren anders als die Naturkarten: kein Höhenmodell, sondern ein Plan aus Blöcken, Häusern und Straßenobjekten auf ebenem Boden. Format steht oben in `stadt.mjs`, gebaut wird er von `src/world/stadt.js`. Neue Stadt: `stadtPlan({...})` mit eigener Funktion `viertel(i, j, x, z)` aufrufen und in `staedte.mjs` eintragen, danach `node tools/test-stadt.mjs` anpassen und laufen lassen.

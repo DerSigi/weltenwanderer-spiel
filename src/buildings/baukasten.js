@@ -59,7 +59,7 @@ export function sammler(ctx) {
   let s = (saat * 7919 + 17) % 2147483647; const z = () => (s = (s * 48271) % 2147483647) / 2147483647; for (let i = 0; i < 4; i++) z();
   const e = new THREE.Euler(), q = new THREE.Quaternion(), v = new THREE.Vector3(), g1 = new THREE.Vector3(), m = new THREE.Matrix4();
   const S = {
-    z, tausch: new Map(), innen: null, mauer: true, // mauer: hohe Steinflächen zeigen Mauerwerk mit Fugen
+    z, tausch: new Map(), innen: null, licht: false, mauer: true, // licht: Räume mit Deckenlampen (Stadt), sonst dunkel; mauer: hohe Steinflächen zeigen Mauerwerk mit Fugen
     get modus() { return modus; },
     /** Führt fn aus; alle Teile darin bekommen den Modus. */
     als(neu, fn) { if (neu === 'optik' && nurKollision) return; const alt = modus; modus = alt === 'nur' ? alt : neu; fn(); modus = alt; },
@@ -91,7 +91,7 @@ export function sammler(ctx) {
           for (let k = 0; k < 3; k++) {
             const j = i / 3 + k, x = P0[i + k * 3], y = P0[i + k * 3 + 1], w = P0[i + k * 3 + 2];
             if (hirn) { uv[j * 2] = tx * (x - mx) + ty * (y - my) + tz * (w - mz); uv[j * 2 + 1] = fx * (x - mx) + fy * (y - my) + fz * (w - mz); } else { uv[j * 2] = tx * x + ty * y + tz * w + u0; uv[j * 2 + 1] = fx * x + fy * y + fz * w + o2; }
-            zus[j * 4] = drin ? 255 : 0; zus[j * 4 + 1] = zf * 255; zus[j * 4 + 2] = faser && L.breit || mauer && Math.abs(ny) < 0.5 ? 255 : 0; zus[j * 4 + 3] = hirn ? 255 : 0;
+            zus[j * 4] = drin ? S.licht ? 204 : 255 : 0; zus[j * 4 + 1] = zf * 255; zus[j * 4 + 2] = faser && L.breit || mauer && Math.abs(ny) < 0.5 ? 255 : 0; zus[j * 4 + 3] = hirn ? 255 : 0;
           }
           if (unten && ny < -0.3) unten.push(i);
         }

@@ -39,7 +39,7 @@ export function haus(ctx, o) {
   const { b, t, n, h = 3.4, sockel = 0.12, stil = 'klinker', seiten = [false, false], seite = 1, raum = 26, skelett = false, schaden = 0.15, turm = [], leiter = null } = o;
   const nutzung = o.nutzung || 'wohnen', erd = o.erd || nutzung, FARBE = stil === 'klinker' ? KLINKER : stil === 'kalk' ? KALK : BETON, ZIER = stil === 'beton' ? BETON : KALK;
   const xi = b / 2 - W, zi = t / 2 - W, Y = (k) => sockel + k * h, dachY = Y(n), X = b / 2, ZT = t / 2;
-  S.innen = [X - 0.22, ZT - 0.22, 0, dachY - 0.1]; S.mauer = false;
+  S.innen = [X - 0.22, ZT - 0.22, 0, dachY - 0.1]; S.licht = true; S.mauer = false;
   const navi = { p: [], k: [], aussen: [], fenster: [] }, tueren = [], beute = [];
   const kn = (x, y, zz) => navi.p.push([+x.toFixed(2), +y.toFixed(2), +zz.toFixed(2)]) - 1, kante = (a, c) => navi.k.push([a, c]);
   const kasten = (x0, x1, y0, y1, z0, z1, f, mod = S.modus) => { if (x1 - x0 < 0.005 || y1 - y0 < 0.005 || z1 - z0 < 0.005) return; S.add(f, new T.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), mod); };

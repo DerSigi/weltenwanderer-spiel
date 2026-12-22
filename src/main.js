@@ -67,14 +67,14 @@ const texturenBereit = ladeTexturen(TEXTUREN, grafik.qualitaet.textur).then(() =
 let chosenMap = cleanMap(params.get('karte') || (() => { try { return localStorage.getItem('ww-map'); } catch (e) { return null; } })());
 let chosenArt = modusById((() => { try { return localStorage.getItem('ww-spielart'); } catch (e) { return null; } })()).id;
 let world = buildWorld(scene, { lowDetail: !!SHOT, map: chosenMap });
-const col = new Collision(world.colliders, world.terrain, world.instanzen);
+const col = new Collision(world.colliders, world.terrain, world.instanzen, world.plan?.netz);
 world.colliders.length = 0;
 grafik.onStufe(q => world.gras?.userData.dichte(q.gras));
 /** Kartenwechsel: Welt, Kollision, Kisten, Bodenbeute, Minikarte und Inselkarte neu aufbauen. */
 function switchWorld(id) {
   id = cleanMap(id); if (id === world.map) return false;
   world.dispose(); world = buildWorld(scene, { lowDetail: !!SHOT, map: id });
-  col.reset(world.colliders, world.terrain, world.instanzen); world.colliders.length = 0;
+  col.reset(world.colliders, world.terrain, world.instanzen, world.plan?.netz); world.colliders.length = 0;
   for (const c of containers) scene.remove(c.group); containers.length = 0; placeContainers();
   for (const iid of [...items.keys()]) removeItem(iid);
   for (const [rid, r] of remotes) if (r.dummy) removeRemote(rid);
@@ -1150,8 +1150,9 @@ function tryMantle() {
     if (h && (!hit || h.distance < hit.distance)) hit = h;
   }
   if (!hit) { me.mdbg = 'nohit'; return false; }
-  const ax = me.pos.x + f.x * (hit.distance + 0.45), az = me.pos.z + f.z * (hit.distance + 0.45);
-  const top = col.floorBelow(ax, me.pos.y + 2.2, az, 2.2); if (top == null) { me.mdbg = 'notop'; return false; }
+  let ax, az, top = null; // hinter der Kante stehen; bei dünnen Wänden (Fensterbank) direkt darauf
+  for (const tief of [0.45, 0.16]) { ax = me.pos.x + f.x * (hit.distance + tief); az = me.pos.z + f.z * (hit.distance + tief); top = col.floorBelow(ax, me.pos.y + 2.2, az, 2.2); if (top != null && top - me.pos.y >= 0.45) break; }
+  if (top == null) { me.mdbg = 'notop'; return false; }
   const hgt = top - me.pos.y; if (hgt < 0.45 || hgt > 1.95) { me.mdbg = 'h' + hgt.toFixed(2); return false; }
   const tgt = new THREE.Vector3(ax, top + 0.02, az); const r = col.capsule(tgt, 1.2, R * 0.9);
   if (Math.abs(r.dx) + Math.abs(r.dz) > 0.05 || r.dy < -0.02) { me.mdbg = 'blocked'; return false; }
@@ -1763,7 +1764,7 @@ function finishShot() {
     document.body.prepend(img); renderer.domElement.style.visibility = 'hidden';
   }
 }
-if (params.has('test')) window.__ww = { me, get modus() { return modus; }, game, remotes, grafik, renderer, scene, lobby, items, containers, heightAt, get net() { return net; }, get col() { return col; } }; // für tools/test-durchlauf.mjs
+if (params.has('test')) window.__ww = { me, get modus() { return modus; }, game, remotes, grafik, renderer, scene, lobby, items, containers, heightAt, keys, update, get net() { return net; }, get col() { return col; } }; // für tools/test-durchlauf.mjs
 if (SHOT) {
   // Testmodus: ?shot=x,z,yaw,pitch,höhe[&demo=fp|bus|fall|glide][&sim=Tasten:Frames:yaw]
   const [x, z, yw, pt, hh] = SHOT.split(',').map(Number);

@@ -10,6 +10,7 @@ const BLICK = {
   fjord: '176,-250,0.1,-0.12,24',
   mesa: '0,90,0.2,-0.05,22',
   delta: '0,130,0,-0.2,30',
+  stadt: '0,640,0,-0.08,55',
   viertel: '0,62,0,-0.12,12',
 };
 const wahl = process.argv.slice(2), [W, H] = [960, 420];
