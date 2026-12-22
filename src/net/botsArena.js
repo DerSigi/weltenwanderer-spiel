@@ -11,15 +11,15 @@ const KLASSEN_FOLGE = ['sturm', 'stoss', 'flinte', 'sturm', 'schuetze', 'stoss',
 const TEMPO = 4.6, SICHT = 70, _a = new Vector3(), _d = new Vector3();
 const zufall = (l) => l[Math.floor(Math.random() * l.length)];
 
-/** Wegenetz der aktiven Karte, je Kollision und Karte einmal gebaut. */
+/** Wegenetz der aktiven Karte, je Kollisionswelt einmal gebaut (schon in der Lobby, in kleinen Scheiben). */
 const netze = new WeakMap();
 export function arenaNetz(game, arena) {
   let e = netze.get(game.collision);
-  if (!e || e.map !== game.map) netze.set(game.collision, e = { map: game.map, netz: new Rasternetz(game.collision, heightAt, [...arena.spawns.frei, ...arena.spawns[1], ...arena.spawns[2]], arena.grenze) });
+  if (!e || e.map !== game.map || e.geo !== game.collision.geo) netze.set(game.collision, e = { map: game.map, geo: game.collision.geo, netz: new Rasternetz(game.collision, heightAt, [...arena.spawns.frei, ...arena.spawns[1], ...arena.spawns[2]], arena.grenze, arena.hoch) });
   return e.netz;
 }
 class Kopf { // Gedächtnis eines Bots
-  constructor(i) { this.i = i; this.angriff = i % 6 < 4; this.seite = i % 2 ? 1 : -1; this.koennen = 0.85 + (i * 7 % 10) / 30; }
+  constructor(i) { this.i = i; this.angriff = true; this.seite = i % 2 ? 1 : -1; this.koennen = 0.85 + Math.random() * 0.3; }
   neu(w) { Object.assign(this, { weg: [], knoten: -1, zielT: 0, ziel: null, gesehen: 0, zielId: 0 }); this.waffe(w); }
   waffe(w) { this.w = w; this.mag = WEAPONS[w].mag; this.schussT = Math.max(this.schussT || 0, 0); this.laden = 0; }
 }
@@ -28,8 +28,9 @@ export function spawnArenaBots(game, modus) {
   for (let i = 0; i < game.arenaBots(); i++) {
     const id = game.nextId++, ai = new Kopf(i);
     const bot = { id, bot: true, name: NAMEN[i % NAMEN.length] + ' · Bot', color: [0x3f6fa8, 0xb5533c, 0x5f8f3e, 0xc9a55a, 0x8a4fb0, 0x2f9c9c][i % 6], skin: SKIN_IDS[(id * 7 + i) % SKIN_IDS.length], glider: GLIDER_IDS[(id * 3 + i) % GLIDER_IDS.length],
-      team: 0, hp: 100, shield: 0, klasse: KLASSEN_FOLGE[i % KLASSEN_FOLGE.length], conn: { send() {} }, ai };
-    modus.aufnehmen(bot); game.players.set(id, bot);
+      team: 0, hp: 100, shield: 0, klasse: zufall(KLASSEN_FOLGE), conn: { send() {} }, ai };
+    modus.aufnehmen(bot); ai.angriff = modus.zahl(bot.team) % 3 !== 0; // zwei von drei greifen an
+    game.players.set(id, bot);
     game.broadcast({ t: 'join', id, name: bot.name, bot: true, color: bot.color, skin: bot.skin, glider: bot.glider, team: bot.team, alive: true, state: null });
   }
 }
@@ -126,7 +127,7 @@ function schiessen(game, bot, z, now, modusTraegt) {
 export function updateArenaBots(game, modus, now) {
   const dt = Math.min(0.2, Math.max(0, (now - (game.lastBotTick || now)) / 1000)); game.lastBotTick = now;
   const bots = [...game.players.values()].filter(p => p.bot && p.alive); if (!bots.length) return;
-  const netz = arenaNetz(game, modus.arena), list = []; let planungen = 0;
+  const netz = arenaNetz(game, modus.arena), list = []; if (!netz.bauen(50)) return; let planungen = 0;
   for (const bot of bots) {
     if (game.phase !== 'match') break; if (!bot.alive) continue;
     const { ai, state: s } = bot, warten = now < modus.t0;

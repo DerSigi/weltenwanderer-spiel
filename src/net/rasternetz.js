@@ -8,13 +8,19 @@ const NACHBARN = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 const v = new Vector3();
 
 export class Rasternetz {
-  /** starts = [[x, y, z], …]; grenze = halbe Seitenlänge des erlaubten Gebiets; heightAt = Geländehöhe */
-  constructor(col, heightAt, starts, grenze, max = 60000) {
-    Object.assign(this, { col, heightAt, grenze }); this.x = []; this.y = []; this.z = []; this.kanten = []; this.zellen = new Map();
-    const offen = [];
+  /** starts = [[x, y, z], …]; grenze = halbe Seitenlänge des erlaubten Gebiets; hoch = höchster erlaubter Punkt; heightAt = Geländehöhe */
+  constructor(col, heightAt, starts, grenze, hoch = Infinity, max = 60000) {
+    Object.assign(this, { col, heightAt, grenze, hoch }); this.x = []; this.y = []; this.z = []; this.kanten = []; this.zellen = new Map();
+    this.offen = []; this.i = 0; this.max = max; this.fertig = false; const offen = this.offen;
     for (const s of starts) { const y = this.boden(s[0], s[1] + 0.3, s[2], 2.5); if (y == null) continue; this.knoten(Math.round(s[0] / ZELLE), Math.round(s[2] / ZELLE), y, offen); }
-    for (let i = 0; i < offen.length && this.x.length < max; i++) {
-      const a = offen[i];
+  }
+  /** Baut höchstens ms Millisekunden weiter (verteilt die Arbeit auf mehrere Takte). true, sobald das Netz fertig ist. */
+  bauen(ms = Infinity) {
+    if (this.fertig) return true;
+    const ende = performance.now() + ms, { offen } = this;
+    for (; this.i < offen.length && this.x.length < this.max; this.i++) {
+      if (this.i % 16 === 0 && performance.now() > ende) return false;
+      const a = offen[this.i];
       for (const [dx, dz] of NACHBARN) {
         const y = this.gehe(this.x[a], this.y[a], this.z[a], dx * ZELLE, dz * ZELLE); if (y == null) continue;
         const b = this.knoten(this.x[a] / ZELLE + dx, this.z[a] / ZELLE + dz, y, offen);
@@ -22,6 +28,7 @@ export class Rasternetz {
       }
     }
     this.schraegen(); this.stufen = new Int32Array(this.x.length); this.vor = new Int32Array(this.x.length); this.kosten = new Float32Array(this.x.length); this.lauf = 0;
+    this.offen = null; return this.fertig = true;
   }
   get anzahl() { return this.x.length; }
   punkt(i) { return [this.x[i], this.y[i], this.z[i]]; }
@@ -34,7 +41,7 @@ export class Rasternetz {
   gehe(x, y, z, dx, dz) {
     for (let k = 1; k <= TEIL; k++) {
       const px = x + dx * k / TEIL, pz = z + dz * k / TEIL; if (Math.abs(px) > this.grenze || Math.abs(pz) > this.grenze) return null;
-      const h = this.boden(px, y + STUFE, pz, STUFE * 2); if (h == null || h < -0.5 || !this.frei(px, h, pz)) return null; y = h;
+      const h = this.boden(px, y + STUFE, pz, STUFE * 2); if (h == null || h < -0.5 || h > this.hoch || !this.frei(px, h, pz)) return null; y = h;
     }
     return y;
   }

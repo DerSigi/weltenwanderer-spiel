@@ -1109,7 +1109,7 @@ function updateAirborne(dt) {
   const g = heightAt(me.pos.x, me.pos.z);
   const landed = res.ground || me.pos.y <= g || (g < WATER_LEVEL - 1.2 && me.pos.y < WATER_LEVEL - 1);
   if (landed) { me.jumpBuf=-1; me.lastGround=clockT; sound.land(); me.pos.y = Math.max(me.pos.y, g); me.air = null; me.vel.y = 0; me.vel.multiplyScalar(0.3); me.grounded = true; }
-  const lim = WORLD_SIZE / 2 - 5; me.pos.x = Math.max(-lim, Math.min(lim, me.pos.x)); me.pos.z = Math.max(-lim, Math.min(lim, me.pos.z));
+  const lim = extraMap()?.arena?.grenze || WORLD_SIZE / 2 - 5; me.pos.x = Math.max(-lim, Math.min(lim, me.pos.x)); me.pos.z = Math.max(-lim, Math.min(lim, me.pos.z));
   haltung.setze('stand'); anlauf.halten(Math.hypot(me.vel.x, me.vel.z), true); me.eye = haltung.auge; me.surface = { name: me.air === 'fall' ? `Freier Fall · ${Math.round(above)} m` : me.air === 'glide' ? `Gleiten · ${Math.round(above)} m` : 'Gelandet' };
 }
 
@@ -1275,7 +1275,7 @@ function updateMovement(dt) {
     if (!wasGrounded && impactSpeed>3 && clockT-me.lastGround>.14 && !me.swimming) sound.land();
     me.lastGround=clockT; me.jumped=false; gear.landed();
   }
-  const lim = WORLD_SIZE / 2 - 5; me.pos.x = Math.max(-lim, Math.min(lim, me.pos.x)); me.pos.z = Math.max(-lim, Math.min(lim, me.pos.z));
+  const lim = extraMap()?.arena?.grenze || WORLD_SIZE / 2 - 5; me.pos.x = Math.max(-lim, Math.min(lim, me.pos.x)); me.pos.z = Math.max(-lim, Math.min(lim, me.pos.z));
   if (me.pos.y < -30) spawnAt({ x: LOBBY.x, z: LOBBY.z });
   me.eye += ((me.swimming ? 1.5 : haltung.auge) - me.eye) * (1 - Math.exp(-(me.swimming ? 8 : 40) * dt));
 }

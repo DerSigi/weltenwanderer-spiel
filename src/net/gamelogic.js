@@ -1,6 +1,7 @@
 import { spawnBots, updateBots, clearBots } from './bots.js';
 import { cleanSkin, cleanGlider } from './skinIds.js';
 import { cleanProfil } from './profile.js';
+import { arenaNetz } from './botsArena.js';
 import { Modus, modusById, MAX_ARENA_BOTS, KLASSEN } from './modi.js';
 import { able, tryKnock, hurtDowned, teamWipe, clearDown, startRevive, stopHelping, tickDowned } from './revive.js';
 // Spiel-Logik des Servers (Battle Royale). Läuft im LAN-Server (Node) und im Solo-Modus im Browser.
@@ -387,6 +388,7 @@ export class GameServer {
   tick() {
     const now = this.now();
     this.timers = this.timers.filter(t => { if (t.at <= now) { t.fn(); return false; } return true; });
+    if (this.phase === 'lobby' && this.botCount && this.istArena(this.map) && this.collision) arenaNetz(this, extraMap().arena).bauen(12); // Wege der Bots vorbereiten
     if (this.modus) { if (this.phase === 'match') this.modus.tick(now); return; }
     if (this.phase === 'match' && this.botCount) updateBots(this,now);
     tickDowned(this, now);

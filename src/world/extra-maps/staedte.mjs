@@ -1,8 +1,10 @@
 // Alle Stadtkarten. Neue Karte: Datenmodul im Format von stadt.mjs anlegen und hier eintragen (Plan wird erst beim Wählen berechnet).
 import stadt, { EBENE, GEHWEG } from './stadt.mjs';
+import viertel from './viertel.mjs';
 
 export const STADTKARTEN = [
   { id: 'stadt', name: 'Eisenhafen', description: 'Riesige Hafenstadt mit Hochhäusern und Hochbahn. Fast jedes Haus ist begehbar, gekämpft wird Zimmer für Zimmer.', plan: stadt },
+  { id: 'viertel', name: 'Speicherviertel', description: 'Kleine Häuserkampf-Karte für Deathmatch, Capture the Flag und die anderen Spielarten.', arena: true, plan: viertel },
 ];
 const fertig = new Map();
 const glatt = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };

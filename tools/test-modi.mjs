@@ -1,4 +1,4 @@
-// Spielarten der kleinen Karte ohne Browser: jede Art läuft mit Bots bis zum Ende. Start: node tools/test-modi.mjs [Spielart]
+// Spielarten der kleinen Karte ohne Browser: jede Art läuft mit Bots bis zum Ende. Start: node tools/test-modi.mjs [Spielart] [karte]
 // Übungsbau auf einer Plattform hoch über der Insel: Mauern, ein Haus mit Tür, Treppe und Obergeschoss.
 import assert from 'node:assert/strict';
 import { BoxGeometry, PlaneGeometry, Mesh } from 'three';
@@ -6,6 +6,9 @@ import { GameServer } from '../src/net/gamelogic.js';
 import { Collision } from '../src/game/collision.js';
 import { Modus, MODI, LEITER, PRO_STUFE, RESPAWN_MS } from '../src/net/modi.js';
 import { arenaNetz } from '../src/net/botsArena.js';
+import { Scene } from 'three';
+import { buildWorld } from '../src/world/world.js';
+import { extraMap } from '../src/world/terrain.js';
 import { makeRng } from '../src/world/noise.js';
 
 const Y = 300, teile = [], kasten = (x, y, z, b, h, t) => { const g = new BoxGeometry(b, h, t); g.translate(x, Y + y + h / 2, z); teile.push(g); };
@@ -19,19 +22,29 @@ const spawns = { frei: [], 1: [], 2: [] };
 for (let i = -30; i <= 30; i += 10) { spawns[1].push([i, Y, 36, 0]); spawns[2].push([i, Y, -36, Math.PI]); spawns.frei.push([i, Y, 36, 0], [i, Y, -36, 3], [36, Y, i, 1], [-36, Y, i, 5]); }
 const arena = { grenze: 39, spawns, flaggen: { 1: [0, Y, 33], 2: [0, Y, -33] }, huegel: [[4, Y + 3.3, 1, 6], [-28, Y, 0, 6], [28, Y, 0, 6]], punkte: [[-28, Y, 0, 5], [4, Y, 1, 5], [28, Y, 0, 5]] };
 
+// Mit „karte“ als zweitem Wort (oder allein) laufen die Spielarten auf dem echten Speicherviertel
+const KARTE = process.argv.slice(2).includes('karte'); let welt = null, orte = arena;
+if (KARTE) { const w = buildWorld(new Scene(), { collisionOnly: true, map: 'viertel' }); welt = new Collision(w.colliders, w.terrain, w.instanzen); orte = extraMap().arena; }
+const uebung = new Collision(teile, new Mesh(new PlaneGeometry(1, 1)));
+
 let now = 1e6; const zufall = Math.random; Math.random = makeRng(77);
 function runde(id, bots) {
-  const game = new GameServer(new Collision(teile, new Mesh(new PlaneGeometry(1, 1)))); game.now = () => now;
+  const game = new GameServer(welt || uebung); game.now = () => now;
   const post = [], host = { send: s => post.push(JSON.parse(s)) }, mensch = game.join(host, 'Kai');
   game.handle(host, { t: 'settings', teamSize: 1, botCount: bots });
-  game.spielart = id; game.phase = 'match'; game.lastBotTick = now; game.modus = new Modus(game, id, arena); game.modus.start();
+  game.spielart = id; game.phase = 'match'; game.lastBotTick = now; game.modus = new Modus(game, id, orte); game.modus.start();
   const tick = () => { now += 100; game.tick(); };
   return { game, post, host, mensch, tick };
 }
 try {
-  const nur = process.argv[2];
+  const nur = process.argv.slice(2).find(a => a !== 'karte');
+  if (KARTE) { // Alle Startplätze und Ziele stehen frei und sind für Bots erreichbar
+    const { game } = runde('dm', 0), n = arenaNetz(game, orte), t = performance.now(); n.bauen();
+    for (const p of [...orte.spawns.frei, ...orte.spawns[1], ...orte.spawns[2], ...orte.huegel, ...orte.punkte, orte.flaggen[1], orte.flaggen[2]]) { const k = n.naechster(p, 3); assert(k >= 0 && Math.hypot(n.x[k] - p[0], n.z[k] - p[2]) < 1.2 && Math.abs(n.y[k] - p[1]) < 0.6, 'nicht erreichbar: ' + p); assert(n.weg(n.naechster(orte.flaggen[1]), k), 'kein Weg: ' + p); }
+    console.log(`Speicherviertel: ${n.anzahl} Punkte, ${(performance.now() - t).toFixed(0)} ms`);
+  } else
   // Wegenetz: Treppe und Obergeschoss erreichbar
-  { const { game } = runde('dm', 0), t = performance.now(), n = arenaNetz(game, arena), ms = performance.now() - t, oben = n.y.filter(y => y > Y + 3).length;
+  { const { game } = runde('dm', 0), t = performance.now(), n = arenaNetz(game, arena), fertig = n.bauen(), ms = performance.now() - t, oben = n.y.filter(y => y > Y + 3).length;
     assert(oben > 200, 'Obergeschoss fehlt im Wegenetz: ' + oben); const w = n.weg(n.naechster([-30, Y, -30]), n.naechster([8, Y + 3.3, 2])); assert(w?.length > 20, 'kein Weg ins Obergeschoss');
     console.log(`Wegenetz: ${n.anzahl} Punkte, ${oben} oben, ${ms.toFixed(0)} ms`); }
   for (const m of MODI.filter(m => m.arena && (!nur || m.id === nur))) {
@@ -49,7 +62,7 @@ try {
     console.log(`${m.name.padEnd(18)} ${(n / 600).toFixed(1)} min, ${m.teams ? `${st.p[1]}:${st.p[2]}` : 'beste ' + Math.max(...st.l.map(z => z[1]))}, ${kills} Abschüsse, steht ${(100 * steht / (steht + laeuft)).toFixed(0)} %, ${((performance.now() - t) / n).toFixed(2)} ms/Takt, max ${langsam.toFixed(0)} ms`);
     for (let i = 0; i < 125; i++) tick(); assert.equal(game.phase, 'lobby'); assert.equal(game.players.size, 1); assert.equal(mensch.alive, true); assert.equal(game.modus, null);
   }
-  if (!nur) {
+  if (!nur && !KARTE) {
     // Mensch: Startschutz, Tod, Wiedereinstieg, Gungame-Stufen
     const { game, post, host, mensch, tick } = runde('gungame', 1), bot = [...game.players.values()].find(p => p.bot); bot.ai.schussT = Infinity;
     const treffer = () => { game.handle(host, { t: 'state', s: { p: [30, Y, 30], po: 'idle' } }); bot.schutz = 0; game.handle(host, { t: 'hit', target: bot.id, dmg: 200, w: 'grenzer' }); };
