@@ -31,4 +31,4 @@ try {
     assert(spaet.find(m => m.t === 'update').rest < 60000 && !da()); a.close(); c.close(); await bis(da, 'alle weg: sofort frei');
   } finally { s.kill(); }
   console.log('OK · Update: Runde abwarten, warnen, Startsperre, Freigabe, Absage');
-} finally { fs.rmSync(ordner, { recursive: true, force: true }); }
+} finally { fs.rmSync(ordner, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }); }
