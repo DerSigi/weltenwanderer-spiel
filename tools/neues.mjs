@@ -14,7 +14,8 @@ export function protokoll(md) {
   for (const z of md.split('\n')) {
     const m = /^- \d{4}-\d\d-\d\d · [^·]+ · \*\*(.+?)\*\*(.*)$/.exec(z); if (!m) continue; const notiz = /\*\*Patch Notes:\*\*\s*([^*]+)/.exec(m[2])?.[1].trim();
     if (aus.has(m[1]) && !notiz) continue; // beim Zusammenführen doppelt gewordene Zeile
-    aus.set(m[1], /Kein Spielcode/i.test(m[2]) ? null : notiz || kurz(m[2]));
+    const text = notiz || kurz(m[2]), krewan = /^\s*\([^)]*Torbens Wunsch/.test(m[2]) && text && !/– Krewan$/.test(text); // Torbens Seite unterschreibt ihre Patch Notes
+    aus.set(m[1], /Kein Spielcode/i.test(m[2]) ? null : text + (krewan ? ' – Krewan' : ''));
   }
   return aus;
 }
