@@ -30,6 +30,8 @@ const server = http.createServer((req, res) => {
   if (req.url === '/' || req.url.startsWith('/?') || req.url.startsWith('/index.html')) {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
     fs.createReadStream(HTML).pipe(res);
+  } else if (req.url === '/online') { // nur die Zahl, keine Namen: für die Anzeige vor dem Beitreten
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify({ n: haus.online }));
   } else { res.writeHead(404); res.end('Nicht gefunden'); }
 });
 const wss = new WebSocketServer({ server, path: '/ws' });

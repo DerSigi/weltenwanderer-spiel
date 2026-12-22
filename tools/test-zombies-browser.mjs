@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'; import fs from 'node:fs'; import os fro
 const { chromium } = createRequire(import.meta.url)('playwright'), [TEIL = '', BILDER = ''] = process.argv.slice(2), dist = (n) => fileURLToPath(new URL('../dist/' + n, import.meta.url)), t0 = Date.now(), fehler = [], ok = (was) => console.log(((Date.now() - t0) / 1000).toFixed(0).padStart(4) + ' s ok', was);
 const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 async function seite(url, name) {
-  const c = await b.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 }), p = await c.newPage(); p.setDefaultTimeout(BILDER ? 120000 : 90000);
+  const c = await b.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: BILDER ? 2 : 1 }), p = await c.newPage(); p.setDefaultTimeout(BILDER ? 120000 : 90000);
   await p.addInitScript(() => { HTMLCanvasElement.prototype.requestPointerLock = () => Promise.reject(new Error('im Test gesperrt')); Object.defineProperty(document, 'pointerLockElement', { get: () => window.__fest ? document.querySelector('canvas') : null }); });
   p.on('pageerror', e => fehler.push(name + ': ' + e.stack.slice(0, 500))); p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) fehler.push(name + ': ' + m.text().slice(0, 300)); });
   await p.goto(url); await p.waitForFunction(() => window.__ww?.grafik);

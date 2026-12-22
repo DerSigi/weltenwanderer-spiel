@@ -33,9 +33,9 @@ function bodenZeichen(text) {
   m.receiveShadow = true; return m;
 }
 
-/** o: { scene, hud, esc, toast, sound, me, remotes, game, send, serverNow, farbe, name, anlegen(besitz, erstmals), maus(frei), knall(p), aufraeumen(), kaufHud } */
+/** o: { scene, hud, esc, toast, sound, me, remotes, game, send, serverNow, farbe, name, anlegen(besitz, erstmals), maus(frei), knall(p), aufraeumen(), bombenklang, kaufHud } */
 export function createBombeClient(o) {
-  const { scene, hud, esc, toast, sound, me, remotes, game, send, serverNow, kaufHud } = o, melde = kaufHud.melde;
+  const { scene, hud, esc, toast, sound, me, remotes, game, send, serverNow, bombenklang: klang, kaufHud } = o, melde = kaufHud.melde;
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   const bau = (id, html) => { const e = document.createElement('div'); e.id = id; e.innerHTML = html; hud.appendChild(e); return e; };
   const handEl = bau('handlung', '<span></span><i><b></b></i>');
@@ -66,7 +66,7 @@ export function createBombeClient(o) {
   const C = {
     get offen() { return shop.offen; }, get angriff() { return m?.runde.angriff; }, get geld() { return besitz?.team ? new Map(besitz.team) : new Map(); },
     start(modus) { m = modus; m.t0 = m.runde.t0; m.bis = m.runde.bis; besitz = null; kaufHud.an(); if (kauf()) m.wartetShop = true; kaufphase(); },
-    ende() { if (!m) return; if (shop.offen) { shop.zeigen(false); } m = null; hand = fremd = null; leeren(); kaufHud.aus(); handEl.style.display = 'none'; },
+    ende() { if (!m) return; klang.stopp(); if (shop.offen) { shop.zeigen(false); } m = null; hand = fremd = null; leeren(); kaufHud.aus(); handEl.style.display = 'none'; },
     oeffnen,
     /** Die Maus wurde wieder gefangen: Klick ins Bild schließt den Shop. Eine Sperre vom Rundenstart wird gleich wieder gelöst. */
     mausGefangen() { if (!shop.offen) return; if (performance.now() - offenSeit < 1200) o.maus(true); else shop.zeigen(false); },
@@ -107,7 +107,7 @@ export function createBombeClient(o) {
       if (!m) return false;
       switch (t.t) {
         case 'runde': {
-          const r = t.r, eigen = r.letzte?.team === me.team; m.runde = r; m.t0 = r.t0; m.bis = r.bis; m.stand.p = r.punkte;
+          const r = t.r, eigen = r.letzte?.team === me.team; if (r.phase !== 'kampf') klang.stopp(); m.runde = r; m.t0 = r.t0; m.bis = r.bis; m.stand.p = r.punkte;
           if (r.phase === 'kauf') { o.aufraeumen(); m.wartetShop = true; kaufphase(); if (r.nr === 7) toast('Seitenwechsel: ' + rolle(), BERN); else if (r.nr === 13) toast('Entscheidungsrunde', BERN); }
           else if (r.phase === 'kampf') { oeffnen(false); kaufphase(); melde(angreift() ? 'Angriff' : 'Verteidigung', angreift() ? (traegt() ? `Du trägst den Sprengsatz. Leg ihn an Platz ${m.plaetze.map(z => z.name).join(' oder ')}` : 'Bringt den Sprengsatz zu einem der Plätze') : 'Lasst niemanden den Sprengsatz zünden', '#ece7db', 3200); sound.beep(620, 0.3, 'triangle', 0.18, 1.4); }
           else {
@@ -119,10 +119,11 @@ export function createBombeClient(o) {
           const eigen = angreift(), b = m.bombe = t.b; if (t.was === 'gelegt') { m.bis = b.bis; piep = 0; melde('Sprengsatz gelegt', `Platz ${b.platz}, noch 40 Sekunden`, eigen ? o.farbe(me.team) : o.farbe(3 - me.team), 3000); sound.beep(880, 0.5, 'sawtooth', 0.14, 0.6); }
           if (t.was === 'verloren' && eigen) toast(t.id === me.id ? 'Sprengsatz abgelegt' : 'Der Sprengsatz liegt am Boden', '#ffffff');
           if (t.was === 'genommen' && eigen) { toast(t.id === me.id ? 'Du trägst den Sprengsatz' : `${o.name(t.id)} trägt den Sprengsatz`, BERN); if (t.id === me.id) sound.pickup(); }
-          if (t.was === 'explodiert') o.knall(new THREE.Vector3(...b.p)); return true;
+          if (t.was === 'entschaerft') klang.fertig(t.id === me.id ? null : new THREE.Vector3(...b.p)); if (t.was === 'explodiert') { klang.stopp(); o.knall(new THREE.Vector3(...b.p)); } return true;
         }
         case 'aktion': {
-          const h = t.art ? { art: t.art, start: t.start, bis: t.bis } : null; if (t.id === me.id) { hand = h; if (h) { me.vel.set(0, 0, 0); me.sliding = false; } } else if (h) fremd = { ...h, id: t.id }; else if (fremd?.id === t.id) fremd = null; return true;
+          const h = t.art ? { art: t.art, start: t.start, bis: t.bis } : null; if (!h) klang.ende(t.id); else if (h.art === 'entschaerfen') klang.start(t.id, h.bis - h.start, serverNow() - h.start, t.id === me.id || !m.bombe.p ? null : new THREE.Vector3(...m.bombe.p));
+          if (t.id === me.id) { hand = h; if (h) { me.vel.set(0, 0, 0); me.sliding = false; } } else if (h) fremd = { ...h, id: t.id }; else if (fremd?.id === t.id) fremd = null; return true;
         }
         case 'besitz': {
           const vorher = besitz; besitz = t; if (kauf() && me.alive && getragen && schluessel(t.besitz) !== getragen) { getragen = schluessel(t.besitz); o.anlegen(t.besitz); if (vorher && t.geld < vorher.geld) sound.pickup(); }
@@ -149,7 +150,7 @@ export function createBombeClient(o) {
       } else modell.userData.licht(b.st === 'liegt' ? 0.35 + 0.35 * Math.sin(zeit * 4) : 0);
       // Solange E gehalten wird, neu fragen: der Server kennt die eigene Position kurz später, oder ein Mitspieler war noch dran
       if (will && !hand && performance.now() > fragT) { if (C.angebot()) { fragT = performance.now() + 200; send({ t: 'aktion', an: 1 }); } else will = false; }
-      const tut = hand || fremd; if (tut && m.runde.phase === 'kampf' && now > (C.klick || 0)) { C.klick = now + 260 + Math.random() * 240; const p = hand ? null : remotes.get(fremd.id)?.cur, k = p ? 0.8 / (1 + sound.dist(p) / 7) : 0.6; if (k > 0.04) sound.click(1700 + Math.random() * 1400, 0.045, 0.32 * k, 'bandpass', 1.4, 0, p); }
+      klang.schritt(); const tut = hand || fremd; if (tut?.art === 'legen' && m.runde.phase === 'kampf' && now > (C.klick || 0)) { C.klick = now + 260 + Math.random() * 240; const p = hand ? null : remotes.get(fremd.id)?.cur, k = p ? 0.8 / (1 + sound.dist(p) / 7) : 0.6; if (k > 0.04) sound.click(1700 + Math.random() * 1400, 0.045, 0.32 * k, 'bandpass', 1.4, 0, p); }
       handEl.style.display = hand ? 'block' : 'none'; if (hand) { handEl.firstChild.textContent = hand.art === 'legen' ? 'Sprengsatz wird gelegt' : 'Wird entschärft'; handEl.querySelector('b').style.width = Math.min(100, (now - hand.start) / (hand.bis - hand.start) * 100) + '%'; if (!me.alive) hand = null; }
       kaufHud.notiz(traegt() ? 'Du trägst den Sprengsatz' : besitz?.besitz.zange && !angreift() ? 'Entschärfzange dabei' : '');
     },
