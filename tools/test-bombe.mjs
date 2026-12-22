@@ -1,6 +1,7 @@
 // Bombenmodus „Sprengsatz“ ohne Browser. Start: node tools/test-bombe.mjs [Karte …] [spiele=3]
 // 1. Regeln auf einem Übungsbau: kaufen, legen, entschärfen, sprengen, Geld, Seitenwechsel, Beitritt.
 // 2. Je Karte (ohne Angabe: Speicherviertel; „alle“ = jede kleine Karte mit arena.bombe): Orte und Laufwege prüfen, dann ganze Spiele nur mit Bots.
+import { EHRUNG_MS, TABELLE_MS } from '../src/net/siegerehrung.js';
 import assert from 'node:assert/strict';
 import { BoxGeometry, PlaneGeometry, Mesh, Scene, Vector3 } from 'three';
 import { GameServer } from '../src/net/gamelogic.js';
@@ -77,7 +78,7 @@ try {
       for (const g of E.lebende(3 - e.mensch.team).slice(0, 4)) { for (let i = 0; i < 15; i++) { halt(); e.game.handle(e.host, { t: 'state', s: { p: [i / 10, Y, 20], y: 0, pi: 0, po: 'walk', w: 'stechling' } }); e.tick(); } e.game.handle(e.host, { t: 'shot', a: [0, Y, 20], b: [0, Y, 0], w: 'stechling' }); e.game.damage(g, 500, e.mensch, 'stechling', true); }
       e.tick(3000); E.rundeEnde(e.mensch.team, 'zeit'); while (E.nr === 1) { halt(); e.tick(); } bis('kampf'); e.game.damage(e.mensch, 500, E.lebende(3 - e.mensch.team)[0], 'x'); E.punkte[2] = E.ziel - 1; E.rundeEnde(2, 'zeit'); while (e.game.phase === 'match') { halt(); e.tick(); }
       const h = e.post.find(x => x.t === 'highlight').h; pruefeSzene(h); assert.equal(h.id, e.mensch.id, 'beste Szene gewinnt, auch aus einer früheren Runde'); assert.equal(h.runde, 1); assert.equal(h.kills, 4); assert.equal(grund(h), 'Vierfachabschuss'); assert(!e.post.some(x => x.t === 'end'));
-      e.game.handle(e.host, { t: 'weiter' }); assert.deepEqual([e.post.at(-1).n, e.post.at(-1).von], [1, 2]); assert(!e.post.some(x => x.t === 'end')); e.game.leave(z); assert.equal(e.post.filter(x => x.t === 'end').length, 1, 'alle wollen weiter'); e.tick(11000); assert.equal(e.game.phase, 'end'); e.tick(1200); assert.equal(e.game.phase, 'lobby'); assert.equal(e.post.filter(x => x.t === 'end').length, 1);
+      e.game.handle(e.host, { t: 'weiter' }); assert.deepEqual([e.post.at(-1).n, e.post.at(-1).von], [1, 2]); assert(!e.post.some(x => x.t === 'end')); e.game.leave(z); assert.equal(e.post.filter(x => x.t === 'end').length, 1, 'alle wollen weiter'); e.tick(EHRUNG_MS + TABELLE_MS - 1000); assert.equal(e.game.phase, 'end'); e.tick(1200); assert.equal(e.game.phase, 'lobby'); assert.equal(e.post.filter(x => x.t === 'end').length, 1);
       const f = runde(new Collision(teile, new Mesh(new PlaneGeometry(1, 1))), arena); f.M.ende(1); assert(f.post.some(x => x.t === 'end') && !f.post.some(x => x.t === 'highlight'), 'ohne Tat keine Wiederholung');
       console.log('Play of the Game: ok');
     }
