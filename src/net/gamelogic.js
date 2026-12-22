@@ -105,13 +105,14 @@ export class GameServer {
     const p = conn.player; if (!p || fahrNachricht(this, p, msg)) return;
     switch (msg.t) {
       case 'state': if (this.modus && (!p.alive || msg.s?.po === 'dead')) break; p.state = msg.s; this.broadcast({ t: 'state', id: p.id, s: msg.s }, p); break;
-      case 'shot': p.schutz = 0; this.broadcast({ t: 'shot', id: p.id, a: msg.a, b: msg.b, w: msg.w }, p); break;
+      case 'shot': p.schutz = 0; this.broadcast({ t: 'shot', id: p.id, a: msg.a, b: msg.b, w: msg.w, ...(msg.h && { h: 1 }) }, p); break;
       case 'hit': {
         const v = this.players.get(msg.target);
         if (!v || !v.alive || !able(p) || this.phase !== 'match' || !v.inMatch) break;
         if (v.team === p.team && v !== p) break; // kein Teambeschuss
         if (this.modus?.geschuetzt(v, p)) break;
-        const dmg = Math.max(0, Math.min(400, +msg.dmg || 0));
+        if (msg.w === 'messer' && p.state?.p && v.state?.p && Math.hypot(...p.state.p.map((c, i) => c - v.state.p[i])) > 4.5) break; // Messer reicht nur auf Armlänge (mit Spielraum für Laufwege)
+        const dmg = Math.max(0, Math.min(msg.w === 'messer' ? 200 : 400, +msg.dmg || 0));
         const res = this.damage(v, dmg, p, msg.w, !!msg.head);
         if (!this.modus && v.alive && !v.down && res && res.hp > 0) { // Schild fängt den Treffer ab: keine Blutung // Blutungen wie in Tarkov
           const r = Math.random(); let changed = false;

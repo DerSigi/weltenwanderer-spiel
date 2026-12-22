@@ -323,6 +323,7 @@ export function halteWaffe(parts, o) {
   const { hips, torso, armL, armR, foreArmL, foreArmR, palmL, palmR, handR } = parts;
   // qW: Waffe → Torso
   const w = handR.children[0].userData, zwei = w.hand2 === 'pistole', a = o.aim, mi = (x, y) => x + (y - x) * a;
+  if (w.nah) { halteMesser(parts, o); return; }
   qHT.copy(hips.quaternion).multiply(torso.quaternion);
   qW.copy(qHT).invert().multiply(qPitch.setFromEuler(eW.set(o.pitch, o.gier, o.roll, 'YXZ')));
   // Ursprung der Waffe: Schaft in der rechten Schulter, Kurzwaffen mit gestreckten Armen vor der Brust
@@ -340,6 +341,18 @@ export function halteWaffe(parts, o) {
   const G = zwei ? GRIFF_P : GRIFF_L; if (w.hand) pV.fromArray(w.hand); else pV.copy(VORN); if (!zwei) pV.z = Math.max(pV.z, -0.34);
   pH.copy(zwei ? HOHL_P : HOHL_L).applyQuaternion(G).negate().add(pV).applyQuaternion(qW).add(pW);
   armIK(armL, foreArmL, pH, POL_L); palmL.quaternion.copy(qK.copy(armL.quaternion).multiply(foreArmL.quaternion).invert()).multiply(qP.copy(qW).multiply(G));
+}
+/** Messer in der rechten Faust vor dem Körper, linke Hand als Deckung. o.hieb = Verlauf eines Angriffs 0…1 (0 = keiner), o.stich, o.seite. */
+function halteMesser(parts, o) {
+  const { hips, torso, armL, armR, foreArmL, foreArmR, palmL, palmR, handR } = parts, k = o.hieb || 0, aus = Math.sin(Math.min(1, k / 0.3) * Math.PI / 2) * (1 - Math.max(0, (k - 0.55) / 0.45)), zug = k > 0 ? Math.sin(Math.min(1, k / 0.5) * Math.PI) : 0, s = o.seite || 1;
+  const quer = k > 0 && !o.stich ? Math.sin((Math.min(1, k / 0.6) - 0.25) * Math.PI * 0.9) * aus * s : 0;
+  qHT.copy(hips.quaternion).multiply(torso.quaternion);
+  qW.copy(qHT).invert().multiply(qPitch.setFromEuler(eW.set(o.pitch * 0.6 - 0.55 - aus * (o.stich ? 0.75 : 0.55), o.gier * 0.5 + 0.25 + quer * 0.9, o.roll + 0.2 - quer * 0.5, 'YXZ')));
+  pW.set(-0.02 - quer * 0.2, -0.13 + o.dy + aus * 0.13, -0.33 + (o.stich ? zug * 0.06 - aus * 0.2 : -aus * 0.12)); if (o.liegt) pW.set(-0.06, 0.02, -0.38); pW.add(armR.position);
+  qP.copy(qW).multiply(GRIFF_R); pH.copy(HOHL_R).applyQuaternion(GRIFF_R).negate().add(MITTE_R).applyQuaternion(qW).add(pW);
+  armIK(armR, foreArmR, pH, POL_R); qK.copy(armR.quaternion).multiply(foreArmR.quaternion).invert(); palmR.quaternion.copy(qK).multiply(qP); handR.quaternion.copy(qK).multiply(qW);
+  handR.position.copy(pW).sub(armR.position).applyQuaternion(qP.copy(armR.quaternion).invert()).sub(foreArmR.position).applyQuaternion(qP.copy(foreArmR.quaternion).invert());
+  pH.set(-0.15 - aus * 0.04, 0.17 + o.dy, -0.3 + aus * 0.08); armIK(armL, foreArmL, pH, POL_L); palmL.quaternion.identity();
 }
 const eW = new DREI.Euler();
 const qHT = new Qt(), qW = new Qt(), qPitch = new Qt(), qP = new Qt(), qK = new Qt(), pW = new V3(), pH = new V3(), pV = new V3();

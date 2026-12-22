@@ -12,7 +12,8 @@ import { buildWorld } from './world/world.js';
 import { Collision } from './game/collision.js';
 import { grundrisse, kartenBild as luftbildBauen } from './game/kartenbild.js';
 import { createMinimap, GAS_FARBE } from './game/minimap.js';
-import { WEAPONS, RARITIES, AMMO, weaponModel } from './game/weapons.js';
+import { WEAPONS, RARITIES, AMMO, weaponModel, waffenDef } from './game/weapons.js';
+import { messerById } from './weapons/messer.js';
 import { waffeStufe } from './game/waffeFern.js';
 import { posePlayer } from './characters/player.js';
 import { Leben } from './characters/animation.js';
@@ -51,6 +52,7 @@ import { createModusClient } from './game/modusClient.js';
 import { ausruestung, MODI, modusById } from './net/modi.js';
 import { InteraktivClient, poseSeil } from './game/interaktivClient.js';
 import { FahrzeugClient } from './game/fahrzeugClient.js';
+import { createNahkampf, MESSERPLATZ } from './game/nahkampf.js';
 import { TODESART } from './net/fahrbetrieb.js';
 import { lootSpots } from './world/lootSpots.js';
 import { createTeamMap } from './game/map.js';
@@ -210,7 +212,7 @@ addEventListener('keydown', e => {
   switch (e.code) {
     case 'KeyC': if (me.air) break; if (me.sprint && me.grounded && me.stance === 'stand' && !me.sliding) startSlide(); else setStance(me.stance === 'crouch' ? 'stand' : 'crouch'); break;
     case 'KeyZ': case 'KeyY': if (!me.air) setStance(me.stance === 'prone' ? 'stand' : 'prone'); break;
-    case 'KeyR': startReload(); break;
+    case 'KeyR': if (haltMesser()) nahkampf.ansehen(); else startReload(); break;
     case 'KeyE': if (!startHelp() && (focus || me.seil || !fahrzeuge.einsteigen())) interact(); break;
     case 'KeyG': dropCurrent(); break;
     case 'KeyX': if (!modus.gesperrt()) gear.useSpecial(); break;
@@ -222,12 +224,15 @@ addEventListener('keydown', e => {
     case 'KeyL': if (game.phase === 'lobby' || (net.local && !game.botCount)) spawnPracticeLoot(); break;
     case 'Digit1': switchSlot(0); break;
     case 'Digit2': switchSlot(1); break;
+    case 'Digit3': switchSlot(MESSERPLATZ); break;
     case 'KeyF': if (net && net.local && game.phase === 'lobby') { me.fly = !me.fly; me.vel.set(0, 0, 0); toast(me.fly ? 'Erkundungsflug an' : 'Erkundungsflug aus'); } break;
   }
 });
 addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'KeyE') { stopHelp(); modus.bombe?.loslassen(); } });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; fireHeld = adsHeld = false; stopHelp(); modus.bombe?.loslassen(); });
-addEventListener('wheel', () => { if (started && me.alive) switchSlot(me.slot === 0 ? 1 : 0); });
+addEventListener('wheel', e => { // reihum durch die belegten Plätze und das Messer
+  if (!started || !me.alive) return; const n = e.deltaY < 0 ? 2 : 1; let i = me.slot; do i = (i + n) % 3; while (i !== MESSERPLATZ && !me.inv[i]); switchSlot(i);
+});
 addEventListener('contextmenu', e => e.preventDefault());
 renderer.domElement.addEventListener('mousedown', e => {
   if (!started || teamMap.isOpen()) return;
@@ -270,6 +275,11 @@ function startSlide() {
 
 // ---------- Inventar ----------
 function currentWeapon() { const it = me.inv[me.slot]; return it ? { ...it, def: WEAPONS[it.w] } : null; }
+/** Messer in der Hand: Platz 3 gewählt oder der gewählte Waffenplatz ist leer. Im Fahrzeug bleibt es stecken. */
+function haltMesser() { return !me.inv[me.slot] && !me.sitz; }
+/** Kennung dessen, was man in der Hand hält: Waffe, 'messer:<skin>' oder null. */
+const inHand = () => me.inv[me.slot]?.w ?? (haltMesser() ? 'messer:' + messerSkin() : null);
+const messerSkin = () => params.get('messer') || Fortschritt.getAuswahl('messer');
 function switchSlot(i) { if (me.slot === i) return; me.slot = i; me.reloadT = 0; me.burst = 0; refreshHeldModels(); hudInventory(); }
 function startReload() {
   const w = currentWeapon(); if (!w || me.reloadT > 0 || w.ammo >= w.def.mag) return;
@@ -294,8 +304,8 @@ function give(item) {
     me.ammo[item.a] = have + take; if (item.n - take > 0) net.send({ t: 'drop', k: 'a', a: item.a, n: item.n - take, x: me.pos.x, z: me.pos.z, y: me.pos.y });
     toast(`+${take} ${AMMO[item.a].name}`, '#e9dcb0'); sound.pickup(); hudInventory(); return;
   }
-  let slot = me.inv[me.slot] ? me.inv.findIndex(x => !x) : me.slot;
-  if (slot < 0) { dropCurrent(); slot = me.slot; }
+  let slot = me.inv[me.slot] || me.slot === MESSERPLATZ ? me.inv.findIndex(x => !x) : me.slot;
+  if (slot < 0) { if (me.slot === MESSERPLATZ) me.slot = me.waffenplatz || 0; dropCurrent(); slot = me.slot; }
   me.inv[slot] = { w: item.w, ammo: item.mag ?? WEAPONS[item.w].mag }; me.slot = slot; me.reloadT = 0;
   refreshHeldModels(); hudInventory();
   const d = WEAPONS[item.w]; toast(`${d.name} aufgehoben`, RARITIES[d.rarity].css); sound.pickup();
@@ -340,15 +350,16 @@ let bodyWeapon = null, egoKey = null;
 const GEIST = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); // unsichtbar, wirft aber Schatten
 function refreshHeldModels() {
   egoKey = null; bodyWeapon?.parent?.remove(bodyWeapon); bodyWeapon = null;
-  const it = me.inv[me.slot]; if (!it || !myModel) return;
-  bodyWeapon = weaponModel(it.w); bodyWeapon.traverse(o => { if (o.isMesh) { o.material = GEIST; o.castShadow = true; o.userData.fremd = true; } });
+  if (me.slot !== MESSERPLATZ) me.waffenplatz = me.slot; const w = inHand(); if (!w || !myModel) return;
+  if (haltMesser()) nahkampf.gezogen();
+  bodyWeapon = weaponModel(w); bodyWeapon.traverse(o => { if (o.isMesh) { o.material = GEIST; o.castShadow = true; o.userData.fremd = true; } });
   myModel.userData.parts.handR.add(bodyWeapon);
 }
 function egoWaffeWaehlen(r) {
-  const it = me.inv[me.slot], id = r ? r.wid : me.alive && it ? it.w : null, key = r ? r.id + ':' + r.wid + ':' + r.skin : 'ich:' + me.slot + ':' + id;
+  const it = me.inv[me.slot], id = r ? r.wid : me.alive ? inHand() : null, key = r ? r.id + ':' + r.wid + ':' + r.skin : 'ich:' + me.slot + ':' + id;
   if (key === egoKey) return; egoKey = key;
   egoWaffe.setAermel(r ? jackenFarbe(skinById(r.skin), r.color) : jackenFarbe(skinById(me.skin), me.color));
-  egoWaffe.setWaffe(id, id ? WEAPONS[id] : null, r ? WEAPONS[id]?.mag : it?.ammo);
+  egoWaffe.setWaffe(id, id ? waffenDef(id) : null, r ? WEAPONS[id]?.mag : it?.ammo);
 }
 // Eigener Körper: 'ego' = ohne Kopf und Arme, 'emote' = Arme sichtbar, 'schatten' = nur Schatten, 'aus' = gar nicht
 let koerperArt = null, meinLeben = null;
@@ -622,7 +633,7 @@ function applyRemoteState(r, s) {
   const rl = !!s.rl; if (rl !== !!r.rl && r.hasPos && r.alive && !r.dummy) sound.reloadStep(rl ? 'out' : 'in', r.cur, r.id); r.rl = rl;
   if (s.w !== r.wid) {
     if (r.weapon) r.weapon.parent.remove(r.weapon); r.weapon = null; r.wid = s.w;
-    if (s.w && WEAPONS[s.w]) { r.weapon = weaponModel(s.w); r.parts.handR.add(r.weapon); if (r.lodShadow === false) setRemoteShadow(r, false); }
+    if (s.w && waffenDef(s.w)) { r.weapon = weaponModel(s.w); r.parts.handR.add(r.weapon); if (r.lodShadow === false) setRemoteShadow(r, false); }
   }
 }
 // Detailstufe für Fernspieler (viele Bots): Abstand zur Kamera, bei Zoom (Zielfernrohr) entsprechend verkürzt
@@ -678,6 +689,9 @@ function einschlag(h) {
 // ---------- Schießen ----------
 const sound = new Sound(KLAENGE); sound.unlock(); // Ton beim ersten Klick bzw. Tastendruck freischalten
 const egoWaffe = createEgoWaffe({ camera, scene, sound });
+const nahkampf = createNahkampf({ me, camera, get col() { return col; }, get fahrzeuge() { return fahrzeuge; }, ego: egoWaffe, sound, darf: () => canShoot() && !me.emote,
+  strahl: (o, d, weit) => hitRemote(o, d, weit), senden: m => net.send(m), treffer: () => showHitmarker(), wand: h => einschlag(h), funken: p => effekte.treffer(p, null, 'metall'),
+  getroffen(r, dmg, ort, dir, hinten) { onHitRemote(r, dmg, hinten, 'messer'); effekte.treffer(ort, null, 'koerper'); blood.spray(ort, dir, hinten ? 18 : 10, 0.9); } });
 const tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3(), rayDir = new THREE.Vector3();
 const mP = new THREE.Vector3(), mR = new THREE.Vector3(); // Mündung/Auswurf und Richtung
 /** Mündungsfeuer eines anderen Spielers; beim Zuschauen aus dessen Augen an der Ego-Waffe. */
@@ -783,12 +797,13 @@ function hudInventory() {
     const d = WEAPONS[it.w], r = RARITIES[d.rarity];
     return `<div class="slot${i === me.slot ? ' active' : ''}" style="--rc:${r.css}"><span class="key">${i + 1}</span><span class="wn">${esc(d.name)}</span><span class="wr">${AMMO[d.ammo].name}</span><span class="am">${it.ammo}<small>/${me.ammo[d.ammo] || 0}</small></span></div>`;
   }).join('');
+  $('slots').innerHTML += `<div class="slot messer${haltMesser() ? ' active' : ''}"><span class="key">3</span><span class="wn">${esc(messerById(messerSkin()).name)}</span></div>`;
   $('ammolist').innerHTML = Object.entries(me.ammo).filter(([, n]) => n > 0).map(([a, n]) => `<span>${AMMO[a].name} <b>${n}</b></span>`).join('');
   $('medlist').innerHTML = [['bandage', 4], ['tourniquet', 5], ['medkit', 6], ['supply', 7]].map(([m, k]) => `<span class="${me.meds[m] > 0 ? '' : 'none'}"><kbd>${k}</kbd> ${MEDS[m].name} <b>${me.meds[m] || 0}</b></span>`).join('') + `<span class="hint"><kbd>H</kbd> automatisch behandeln</span>`;
 }
 function hudHealth() { $('shbar').style.width = (me.shield || 0) + '%'; $('shwrap').style.opacity = me.shield > 0 ? 1 : .45; $('shtext').textContent = Math.ceil(me.shield || 0); $('hpbar').style.width = me.hp + '%'; $('hpbar').style.background = me.hp > 50 ? 'var(--weiss)' : me.hp > 25 ? '#f2c14e' : '#e8483b'; $('hptext').textContent = Math.ceil(me.hp); }
 function addKill(killer, victim, w, zone) {
-  const d = w && (WEAPONS[w] || GEAR[w] || (TODESART[w] && { name: TODESART[w] })); const el = document.createElement('div');
+  const d = w && (waffenDef(w) || GEAR[w] || (TODESART[w] && { name: TODESART[w] })); const el = document.createElement('div');
   el.innerHTML = w === 'aufgabe' ? `<b>${esc(victim)}</b> hat aufgegeben` : zone ? `<b>${esc(victim)}</b> <span style="color:var(--gas)">Giftgas</span>` : `${killer ? `<b>${esc(killer)}</b> ` : ''}<span style="color:${d?.rarity ? RARITIES[d.rarity].css : '#ccc'}">[${d ? esc(d.name) : '?'}]</span> <b>${esc(victim)}</b>`;
   $('killfeed').prepend(el); while ($('killfeed').children.length > 6) $('killfeed').lastChild.remove(); setTimeout(() => el.remove(), 6000);
 }
@@ -987,6 +1002,7 @@ function verarbeiten(m) {
     case 'states': for (const [id, st] of m.l) { const r = remotes.get(id); if (r) applyRemoteState(r, st); } break;
     case 'shot': {
       const r = remotes.get(m.id); const a = new THREE.Vector3().fromArray(m.a), b = new THREE.Vector3().fromArray(m.b);
+      if (m.w === 'messer') { if (r) { r.leben.hieb(m.h); if (r.id === me.zuschau) egoWaffe.hieb(m.h ? 'stich' : 'hieb'); sound.messer(m.h ? 'stich' : 'hieb', a, m.id); } break; }
       const def = WEAPONS[m.w], dir = tmpV.subVectors(b, a), weit = dir.length(); dir.divideScalar(weit || 1);
       if (Math.min(a.distanceTo(camera.position), b.distanceTo(camera.position)) < 400) { effekte.leuchtspur(a, b, def?.energy); if (r) fernFeuer(r, def, dir); }
       if (b.distanceTo(camera.position) < 140) { const h = col.raycast(tmpV2.copy(b).addScaledVector(dir, -0.4), dir, 0.8); if (h) einschlag(h); }
@@ -1100,7 +1116,7 @@ function die(by, w, place, killerPos, bleedOut) {
   $('death').style.display = 'flex';
   runde.ende = serverNow(); runde.platz = place || 0;
   $('deathtitle').textContent = modus.aktiv ? 'Ausgeschaltet' : place ? `Platz ${place}` : 'Eliminiert';
-  $('deathtext').textContent = w === 'aufgabe' ? 'Du hast die Runde verlassen' : TODESART[w] ? TODESART[w] + (by && by !== 'jemand' ? ` · ${by}` : '') : bleedOut ? `Verblutet an einer Wunde von ${by}` : `Eliminiert von ${by}${w && (WEAPONS[w] || GEAR[w]) ? ' mit ' + (WEAPONS[w] || GEAR[w]).name : ''}`;
+  $('deathtext').textContent = w === 'aufgabe' ? 'Du hast die Runde verlassen' : TODESART[w] ? TODESART[w] + (by && by !== 'jemand' ? ` · ${by}` : '') : bleedOut ? `Verblutet an einer Wunde von ${by}` : `Eliminiert von ${by}${w && (waffenDef(w) || GEAR[w]) ? ' mit ' + (waffenDef(w) || GEAR[w]).name : ''}`;
   document.querySelector('#death .deathkey').style.display = modus.aktiv ? 'none' : '';
   if (!me.collapse) { me.wantSpectate = false; cycleSpectate(1); }
 }
@@ -1147,8 +1163,8 @@ function hurtFlash(zone) { const v = $('vignette'); v.classList.toggle('zone', !
 let sendT = 0;
 function sendState(dt) {
   sendT += dt; if (sendT < 1 / 15) return; sendT = 0;
-  const w = me.down || fahrzeuge.faehrt ? null : currentWeapon();
-  net.send({ t: 'state', s: { p: [+me.pos.x.toFixed(2), +me.pos.y.toFixed(2), +me.pos.z.toFixed(2)], y: +me.yaw.toFixed(3), pi: +me.pitch.toFixed(3), po: currentPose(), w: w ? w.w : null,
+  const w = me.down || fahrzeuge.faehrt ? null : inHand();
+  net.send({ t: 'state', s: { p: [+me.pos.x.toFixed(2), +me.pos.y.toFixed(2), +me.pos.z.toFixed(2)], y: +me.yaw.toFixed(3), pi: +me.pitch.toFixed(3), po: currentPose(), w,
     inv: me.inv.map(i => i && { w: i.w, m: i.ammo }), am: me.ammo, md: me.meds, gr: gear.stateList(), u: me.using ? 1 : 0, rl: me.reloadT > 0 ? 1 : 0, lu: inLuft() ? 1 : 0 } });
 }
 /** Sprung oder Sturz (kurze Aussetzer an Stufen zählen nicht). */
@@ -1550,9 +1566,9 @@ function update(dt, t) {
       meinLeben.schritt(dt, lageVon(LAGE, me.pos, me.vel.x * dt, me.vel.y * dt, me.vel.z * dt, me.yaw, true));
       if (me.seil) meinLeben.fremd(dt, 'seil', () => poseSeil(myModel.userData.parts, posePlayer, t)); else if (me.emote) meinLeben.fremd(dt, pose, () => playEmote(myModel.userData.parts, me.emote.id, nowS() - me.emote.t0)); else meinLeben.pose(dt, pose);
     }
-    if (me.sitz && me.alive) fahrzeuge.meineFigur(myModel, myModel.userData.parts, !!bodyWeapon); else if (me.alive) koerperAnsAuge(); if (me.seil) interaktiv.greifeSelbst(myModel.userData.parts);
+    if (me.sitz && me.alive) fahrzeuge.meineFigur(myModel, myModel.userData.parts, !!me.inv[me.slot]); else if (me.alive) koerperAnsAuge(); if (me.seil) interaktiv.greifeSelbst(myModel.userData.parts);
     zeigeGleiter(myGlider, pose === 'glide', dt, t);
-    if (bodyWeapon) bodyWeapon.visible = !me.down && !fahrzeuge.faehrt && !me.emote && !me.air && !me.seil;
+    if (bodyWeapon) bodyWeapon.visible = !me.down && !(me.sitz && !me.inv[me.slot]) && !fahrzeuge.faehrt && !me.emote && !me.air && !me.seil;
   }
   // Schussrichtung und Mündung aus dem aktuellen Bild übernehmen.
   me.fireCd -= dt;
@@ -1561,6 +1577,7 @@ function update(dt, t) {
     if (me.burst > 0) { if (me.fireCd <= 0) { if (fire()) { me.burst--; me.fireCd = me.burst ? 0.07 : 1 / d.rps; } else me.burst = 0; } }
     else if ((firing || (fireHeld && d.auto)) && me.fireCd <= 0) { if (d.burst) me.burst = d.burst; else if (fire()) me.fireCd = 1 / d.rps; firing = false; }
   }
+  nahkampf.schritt(dt, me.alive && haltMesser(), firing || fireHeld, adsHeld);
   if (!fireHeld) firing = false;
 
   if (me.alive && (me.bleed.light || me.bleed.heavy)) bleedTrail(me, me.pos, dt);
@@ -1784,7 +1801,7 @@ const fahrzeuge = new FahrzeugClient({ scene, camera, me, remotes, keys, col, so
 placeContainers();
 const intro = $('intro');
 const lobby = SHOT && !params.get('lobby') ? { active: false, visible: false, skin: () => params.get('skin') || 'wanderer', glider: () => params.get('glider') || 'standard', siegpose: () => 'stolz', close() {}, show() {}, hide() {}, setConnected() {}, setParty() {} }
-  : createLobby({ renderer, grafik, bereit: texturenBereit, onLook: (skin, glider, siegpose) => { if (net && me.id) { net.send({ t: 'look', skin, glider, siegpose }); restyleMe(skin, glider, siegpose); } },
+  : createLobby({ renderer, grafik, bereit: texturenBereit, onLook: (skin, glider, siegpose) => { refreshHeldModels();  if (net && me.id) { net.send({ t: 'look', skin, glider, siegpose }); restyleMe(skin, glider, siegpose); } },
     // Emote in der Lobby: läuft als Pose 'emote:<id>' im normalen Zustand, Mitspieler sehen es auf ihrer Lobby-Bühne
     onEmote: (id) => { if (!net || !me.id) return; if (id) startEmote(id); else stopEmote(); },
     poseOf: (id) => remotes.get(id)?.pose });
@@ -1910,7 +1927,7 @@ function finishShot() {
     document.body.prepend(img); renderer.domElement.style.visibility = 'hidden';
   }
 }
-if (params.has('test')) window.__ww = { schritt: (n) => { for (let i = 0; i < n; i++) update(1 / 30, 5 + i / 30); minimap.sofort(); }, karte: () => teamMap.open(), me, get modus() { return modus; }, game, remotes, grafik, renderer, scene, camera, fahrzeuge, lobby, items, containers, heightAt, keys, update, interaktiv, get world() { return world; }, get net() { return net; }, get col() { return col; } }; // für tools/test-durchlauf.mjs
+if (params.has('test')) window.__ww = { onNet, egoWaffe, nahkampf, switchSlot, currentWeapon, schritt: (n) => { for (let i = 0; i < n; i++) update(1 / 30, 5 + i / 30); minimap.sofort(); }, karte: () => teamMap.open(), me, get modus() { return modus; }, game, remotes, grafik, renderer, scene, camera, fahrzeuge, lobby, items, containers, heightAt, keys, update, interaktiv, get world() { return world; }, get net() { return net; }, get col() { return col; } }; // für tools/test-durchlauf.mjs
 if (SHOT) {
   // Testmodus: ?shot=x,z,yaw,pitch,höhe[&demo=fp|bus|fall|glide][&sim=Tasten:Frames:yaw]
   const [x, z, yw, pt, hh] = SHOT.split(',').map(Number);
@@ -1928,7 +1945,7 @@ if (SHOT) {
         else if (demo === 'glide' || demo === 'fall') { me.air = demo; me.pos.set(x, heightAt(x, z) + (hh || 40), z); me.vel.set(0, demo === 'fall' ? -40 : -5, -12); }
         else {
           me.pos.set(x, heightAt(x, z), z); me.fly = false;
-          me.inv = [{ w: params.get('w') || 'grenzer', ammo: 30 }, { w: 'sternbrecher', ammo: 30 }]; me.ammo = { '556': 90, 'cell': 40 }; refreshHeldModels(); hudInventory();
+          me.inv = [{ w: params.get('w') || 'grenzer', ammo: 30 }, { w: 'sternbrecher', ammo: 30 }]; me.ammo = { '556': 90, 'cell': 40 }; if (params.has('messer')) me.slot = MESSERPLATZ; refreshHeldModels(); hudInventory();
           ['9mm', '12g', '556', '762', '44', '300', 'cell'].forEach((a, i) => addItem({ id: 9100 + i, k: 'a', a, n: AMMO[a].stack, x: x - 3 + i, z: z - 3.5 }));
           ['bandage', 'tourniquet', 'medkit', 'supply'].forEach((m, i) => addItem({ id: 9150 + i, k: 'm', m, n: 1, x: x - 1.5 + i, z: z - 2.6 })); addItem({ id: 9200, k: 'w', w: 'falkenauge', x: x + 2, z: z - 5 });
           if (params.get('sounds')) { // Test: &sounds=1 zeigt Beispielgeräusche in der Geräusch-Anzeige (Blick nach Norden)
