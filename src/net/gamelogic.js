@@ -3,6 +3,7 @@ import { cleanSkin, cleanGlider } from './skinIds.js';
 import { cleanProfil } from './profile.js';
 import { able, tryKnock, hurtDowned, teamWipe, clearDown, startRevive, stopHelping, tickDowned } from './revive.js';
 // Spiel-Logik des Servers (Battle Royale). Läuft im LAN-Server (Node) und im Solo-Modus im Browser.
+import { nutze, tuerenZu } from './interaktiv.js';
 import { rawHeight, heightAt, LOBBY, WORLD_SIZE, DEFAULT_MAP, cleanMap, setMap as setTerrainMap } from '../world/terrain.js';
 import { randomWeaponId, WEAPONS, AMMO, AMMO_IDS } from '../game/weapons.js';
 import { GEAR, GEAR_FX, randomGear, gearItem, gearTier } from '../game/gear.js';
@@ -55,7 +56,7 @@ export class GameServer {
     this.players.set(id, p); conn.player = p;
     if (!this.host || !this.players.has(this.host)) this.host = id;
     this.sendTo(p, { t: 'welcome', map: this.map, id, color: p.color, skin: p.skin, glider: p.glider, name: p.name, profil: saved || undefined, spawn: this.lobbySpot(), phase: this.phase, teamSize: this.teamSize, host: this.host,
-      items: [...this.items.values()], opened: [...this.opened], bus: this.bus, zone: this.zone,
+      items: [...this.items.values()], opened: [...this.opened], tueren: this.collision?.tueren?.offene() || [], bus: this.bus, zone: this.zone,
       players: [...this.players.values()].filter(o => o !== p).map(o => ({ id: o.id, bot: !!o.bot, name: o.name, color: o.color, skin: o.skin, glider: o.glider, team: o.team, hp: o.hp, sh: o.shield || 0, alive: o.alive, inMatch: o.inMatch, kills: o.kills, state: o.state, down: o.down ? o.down.until : 0 })) });
     this.broadcast({ t: 'join', id, name: p.name, color: p.color, skin: p.skin, glider: p.glider, team: p.team, alive: p.alive }, p);
     this.broadcast(this.lobbyInfo());
@@ -165,6 +166,7 @@ export class GameServer {
         this.broadcast({ t: 'bleed', id: p.id, light: p.bleed.light, heavy: p.bleed.heavy }); break;
       }
       case 'special': this.special(p, msg); break;
+      case 'nutze': nutze(this, p, msg); break; // Türen, Tore, Glocken
       case 'ping': { // Team-Markierung: ein Ping pro Spieler, ersetzt den vorherigen
         if (this.phase !== 'match' || !p.inMatch) break;
         const x = +msg.x, y = +msg.y, z = +msg.z;
@@ -189,7 +191,7 @@ export class GameServer {
     id = cleanMap(id); if (id === this.map) return;
     this.map = id;
     if (this.collisionFor) this.collision = this.collisionFor(id); else setTerrainMap(id);
-    this.items.clear(); this.opened.clear();
+    this.items.clear(); this.opened.clear(); tuerenZu(this);
     for (const p of this.players.values()) { p.state = null; if (!p.bot) this.sendTo(p, { t: 'map', map: id, spawn: this.lobbySpot() }); }
   }
 
@@ -280,7 +282,7 @@ export class GameServer {
   backToLobby() {
     this.timers.length = 0;
     clearBots(this);
-    this.phase = 'lobby'; this.items.clear(); this.opened.clear(); this.bus = null; this.zone = null;
+    this.phase = 'lobby'; this.items.clear(); this.opened.clear(); tuerenZu(this); this.bus = null; this.zone = null;
     for (const p of this.players.values()) { p.alive = true; p.hp = 100; p.shield = 0; p.state = null; p.kills = 0; p.inMatch = false; p.ping = null; p.bleed = { light: false, heavy: false }; p.down = null; p.helping = 0; }
     for (const p of this.players.values()) this.sendTo(p, { t: 'phase', phase: 'lobby', spawn: this.lobbySpot() });
     this.broadcast(this.lobbyInfo());
@@ -299,7 +301,7 @@ export class GameServer {
     }
     list.forEach(p => { p.inMatch = true; p.alive = true; p.hp = 100; p.shield = 0; p.kills = 0; p.ping = null; p.bleed = { light: false, heavy: false }; p.down = null; p.helping = 0; });
     for (const p of list) p.state = null;
-    this.items.clear(); this.opened.clear();
+    this.items.clear(); this.opened.clear(); tuerenZu(this);
     // Flugroute quer über die Insel (Länge und Versatz passen sich der Kartengröße an)
     const sc = WORLD_SIZE / 1600, L = WORLD_SIZE / 2 + 20;
     const a = Math.random() * Math.PI * 2, off = (Math.random() - 0.5) * 300 * sc;

@@ -4,6 +4,7 @@ import { Vector3 } from 'three';
 import { heightAt, LOBBY } from '../world/terrain.js';
 import { WEAPONS, fullReloadTime } from '../game/weapons.js';
 import { startRevive, stopHelping, REVIVE_RANGE } from './revive.js';
+import { botTuer } from './interaktiv.js';
 import { cast } from '../game/field/tactics.mjs';
 
 const names = ['Fink','Nebel','Rabe','Luchs','Kiesel','Frost','Esche','Komet',
@@ -85,7 +86,8 @@ function walk(pos,angle,dist,col,ai) {
     const floor=col.floorBelow(px,y+.42,pz,1.12);
     const py=Math.max(ground,floor??-Infinity);
     if (py<-.5 || Math.abs(py-y)>.62) continue;
-    const hit=col.capsule(new Vector3(px,py+.01,pz),1.8,.36);
+    // Kapsel ab Stufenhöhe: Schwellen und Stufen halten nicht auf (Bots kommen so durch Haustüren)
+    const hit=col.capsule(new Vector3(px,py+.45,pz),1.36,.36);
     if (Math.hypot(hit.dx,hit.dz)>.04 || Math.abs(hit.dy)>.04) continue;
     pos[0]=px; pos[1]=py; pos[2]=pz;
     return true;
@@ -117,7 +119,7 @@ function hunt(game,bot,now,dt,zone) {
     s.y=Math.atan2(x-mx,z-mz);
     if (md<REVIVE_RANGE*.7) { s.po='crouch'; if (bot.helping!==mate.id) startRevive(game,bot,mate.id); return; }
     if (bot.helping) stopHelping(game,bot);
-    s.po=walk(s.p,s.y,Math.min(.31,dt*4.5),game.collision,ai)?'run':'idle';
+    botTuer(game,bot,s.y); s.po=walk(s.p,s.y,Math.min(.31,dt*4.5),game.collision,ai)?'run':'idle';
     return;
   }
   if (bot.helping) stopHelping(game,bot);
@@ -131,6 +133,7 @@ function hunt(game,bot,now,dt,zone) {
   const advance=distance>22 || flee;
   const side=Math.sin(now*.0016+bot.id)>0?1:-1;
   const heading=s.y+(advance?0:side*1.67);
+  botTuer(game,bot,heading);
   s.po=walk(s.p,heading,Math.min(.31,dt*(advance?4.5:2.1)),game.collision,ai)?(advance?'run':'walk'):'idle';
   if (!target || flee || distance>72) return;
   // Fähigkeiten (src/game/field/tactics.mjs, gemeinsame Abklingzeit 12 s):

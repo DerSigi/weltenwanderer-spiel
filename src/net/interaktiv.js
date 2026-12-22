@@ -1,0 +1,36 @@
+// Server-Seite für Türen, Tore und Glocken: prüft Abstand und Zustand, meldet Änderungen an alle.
+// Winden und Seilrutschen laufen wie Laufen und Klettern im Client (die Position kommt ohnehin über „state“).
+import { GRIFF_WEITE } from '../world/tueren.js';
+
+const TOLERANZ = 1.2, TAKT = 250; // m Zuschlag für die Netzverzögerung, ms zwischen zwei Handgriffen
+const luft = new Set(['bus', 'fall', 'glide', 'seil']);
+
+function schalte(game, T, id, zustand, by) { if (T.setze(id, zustand)) game.broadcast({ t: 'tuer', id, z: zustand, by }); }
+
+/** Nachricht „nutze“: { was: 'tuer' | 'glocke', id }. */
+export function nutze(game, p, msg) {
+  const s = p.state, now = game.now(); if (!p.alive || p.down || !s?.p || luft.has(s.po) || now - (p.genutzt || 0) < TAKT) return;
+  const id = msg.id | 0, [x, y, z] = s.p; if (![x, y, z].every(Number.isFinite)) return;
+  if (msg.was === 'glocke') {
+    const g = game.collision?.glocken?.[id]; if (!g || Math.hypot(g[0] - x, g[1] - y, g[2] - z) > 3.5) return;
+    p.genutzt = now; game.broadcast({ t: 'glocke', id, by: p.id }); return;
+  }
+  const T = game.collision?.tueren, t = T?.liste[id]; if (!t || T.griffAbstand(id, x, y, z) > GRIFF_WEITE[t.art] + TOLERANZ) return;
+  p.genutzt = now;
+  if (T.zustand[id]) {
+    for (const o of game.players.values()) if (o.alive && o.state?.p && T.versperrt(id, ...o.state.p)) { if (!p.bot) game.sendTo(p, { t: 'toast', text: t.art === 'haus' ? 'Die Tür ist blockiert' : 'Das Tor ist blockiert' }); return; }
+    schalte(game, T, id, 0, p.id);
+  } else schalte(game, T, id, -T.seite(t, x, z), p.id); // schwingt vom Öffnenden weg
+}
+
+/** Bots öffnen geschlossene Türen, auf die sie zulaufen. */
+export function botTuer(game, bot, richtung) {
+  const T = game.collision?.tueren; if (!T) return;
+  const [x, y, z] = bot.state.p, vx = -Math.sin(richtung), vz = -Math.cos(richtung);
+  for (const id of T.zelle(x, z) || []) {
+    const t = T.liste[id]; if (T.zustand[id] || y < t.y - 1.3 || y > t.y + t.h) continue;
+    const dx = t.x - x, dz = t.z - z, d = Math.hypot(dx, dz); if (d > t.b / 2 + 1.3 || dx * vx + dz * vz < d * 0.4) continue;
+    schalte(game, T, id, -T.seite(t, x, z), bot.id); return;
+  }
+}
+export function tuerenZu(game) { game.collision?.tueren?.zuruecksetzen(); }

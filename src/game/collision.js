@@ -19,6 +19,7 @@ export class Collision {
   /** Neue Welt (Kartenwechsel): alle Halter dieses Objekts sehen sofort die neue Geometrie. */
   reset(colliderGeos, terrainMesh) {
     if (this.geo) this.geo.dispose();
+    this.tueren = colliderGeos.tueren || null; this.glocken = colliderGeos.glocken || null; // bewegliche Türblätter und Bedienpunkte (world/interaktiv.js)
     // Oberfläche je Dreieck (userData.oberflaeche der Teile) für passende Einschläge
     this.teile = []; let n = 0;
     for (const g of colliderGeos) { n += g.index ? g.index.count : g.attributes.position.count; this.teile.push(n, g.userData.oberflaeche || null); }
@@ -36,7 +37,8 @@ export class Collision {
     for (let it = 0; it < 3; it++) {
       this.box.makeEmpty(); this.box.expandByPoint(seg.start); this.box.expandByPoint(seg.end);
       this.box.min.addScalar(-r); this.box.max.addScalar(r);
-      let moved = false;
+      let moved = !!this.tueren?.schieben(seg, r);
+      if (moved) { this.box.makeEmpty(); this.box.expandByPoint(seg.start); this.box.expandByPoint(seg.end); this.box.min.addScalar(-r); this.box.max.addScalar(r); }
       this.bvh.shapecast({
         intersectsBounds: b => b.intersectsBox(this.box),
         intersectsTriangle: tri => {
@@ -61,7 +63,7 @@ export class Collision {
     if (a) { best = a; best.oberflaeche = this.oberflaeche(a.face.a); }
     const b = this.terrainBvh.raycastFirst(this.ray, THREE.DoubleSide, 0, far);
     if (b && (!best || b.distance < best.distance)) { best = b; best.gelaende = true; }
-    return best;
+    return this.tueren?.strahl(origin, dir, best ? best.distance : far) || best;
   }
   oberflaeche(ecke) {
     const T = this.teile; let lo = 0, hi = T.length / 2 - 1;
