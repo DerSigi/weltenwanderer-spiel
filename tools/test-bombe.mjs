@@ -17,6 +17,8 @@ import { makeRng } from '../src/world/noise.js';
 
 const args = process.argv.slice(2), SPIELE = +(args.find(a => a.startsWith('spiele='))?.slice(7) || 3);
 const arenaKarten = MAPS.filter(m => m.arena).map(m => m.id); let karten = args.filter(a => !a.includes('=')); if (karten.includes('alle')) karten = arenaKarten; if (!karten.length) karten = ['viertel'];
+// Bots planen nach echter Rechenzeit: feste Schritte, damit das Ergebnis nicht vom Rechnertempo abhängt. echt() misst weiter wirklich.
+const echt = performance.now.bind(performance); let uhr = 0; performance.now = () => uhr += 0.05;
 let now = 1e6; const zufall = Math.random; Math.random = makeRng(+(process.env.SEED || 41));
 function runde(welt, arena, name = 'Kai') {
   const game = new GameServer(welt); game.now = () => now; const post = [], host = { send: s => post.push(JSON.parse(s)) }, mensch = game.join(host, name);
@@ -103,17 +105,17 @@ try {
     if (O.angreifer.some(a => O.verteidiger.some(b => sicht(a, b)))) hinweise.push('Sicht zwischen den Startbereichen');
     O.plaetze.forEach((z, i) => { if (wege.verteidiger[i] >= wege.angreifer[i]) hinweise.push(`Verteidiger brauchen zu ${z.name} nicht weniger Weg als Angreifer (${wege.verteidiger[i]} / ${wege.angreifer[i]} m)`); });
     console.log(`${id}: Angreifer zu ${O.plaetze.map((z, i) => `${z.name} ${wege.angreifer[i]} m`).join(', ')} · Verteidiger ${O.plaetze.map((z, i) => `${z.name} ${wege.verteidiger[i]} m`).join(', ')}`); for (const h of hinweise) console.log('  Hinweis: ' + h);
-    const gruende = {}, z = { runden: 0, angriff: 0, gelegt: 0, dauer: 0, kaeufe: {} }; const szenen = []; let max = 0, t = performance.now(), takte = 0;
+    const gruende = {}, z = { runden: 0, angriff: 0, gelegt: 0, dauer: 0, kaeufe: {} }; const szenen = []; let max = 0, t = echt(), takte = 0;
     for (let k = 0; k < SPIELE; k++) {
-      const { game, post, mensch, M, tick } = runde(welt, ar); mensch.aus = true; mensch.alive = false; M.auffuellen(); for (const p of M.spieler()) if (p.bot && !p.alive) { M.einsteigen(p); p.vorher = { geld: p.geld, besitz: p.besitz }; p.ai.kaufT = now + 2000; p.ai.posten = 0; p.ai.rolle = 4; }
-      let nr = 0; while (game.phase === 'match' && takte < 200000) { const a = performance.now(); tick(); max = Math.max(max, performance.now() - a); takte++; if (M.nr !== nr) { nr = M.nr; assert.equal(M.spieler().filter(p => p.bot).length, 10); } }
+      const { game, post, mensch, M, tick } = runde(welt, ar); mensch.aus = true; mensch.alive = false; M.highlight.hoeren({ t: 'leave', id: mensch.id }); /* sonst steht er in Szenen aus Runde 1 als elfter dabei */ M.auffuellen(); for (const p of M.spieler()) if (p.bot && !p.alive) { M.einsteigen(p); p.vorher = { geld: p.geld, besitz: p.besitz }; p.ai.kaufT = now + 2000; p.ai.posten = 0; p.ai.rolle = 4; }
+      let nr = 0; while (game.phase === 'match' && takte < 200000) { const a = echt(); tick(); max = Math.max(max, echt() - a); takte++; if (M.nr !== nr) { nr = M.nr; assert.equal(M.spieler().filter(p => p.bot).length, 10); } }
       const h = post.find(x => x.t === 'highlight')?.h; szenen.push(h); pruefeSzene(h, post); assert(!post.some(x => x.t === 'end'), 'erst die Wiederholung'); tick(gesamtDauer(h) + 600);
       const ende = post.find(x => x.t === 'end'); assert(ende, id + ': Spiel endet nicht'); assert.equal(Math.max(M.punkte[1], M.punkte[2]), modusById('bombe').ziel);
       for (const r of post.filter(x => x.t === 'runde' && x.r.phase === 'nach')) { z.runden++; gruende[r.r.letzte.grund] = (gruende[r.r.letzte.grund] || 0) + 1; if (r.r.letzte.team === r.r.angriff) z.angriff++; z.dauer += (r.now - r.r.t0) / 1000; }
       z.gelegt += post.filter(x => x.t === 'bombe' && x.was === 'gelegt').length; for (const x of post.filter(x => x.t === 'respawn')) for (const g of x.waffen) if (g && g !== 'stechling') z.kaeufe[g] = (z.kaeufe[g] || 0) + 1;
       console.log(`  Spiel ${k + 1}: ${M.punkte[1]}:${M.punkte[2]}, ${post.filter(x => x.t === 'kill').length} Abschüsse · Play of the Game: Runde ${h.runde}, ${grund(h)} (${h.abschnitte.length} Schnitte, ${(gesamtDauer(h) / 1000).toFixed(0)} s, ${(JSON.stringify(h).length / 1024).toFixed(0)} KB)`);
     }
-    console.log(`  ${z.runden} Runden, Angreifer gewinnen ${Math.round(100 * z.angriff / z.runden)} %, gelegt in ${Math.round(100 * z.gelegt / z.runden)} %, im Mittel ${(z.dauer / z.runden).toFixed(0)} s`, gruende, z.kaeufe, `${((performance.now() - t) / takte).toFixed(2)} ms/Takt, max ${max.toFixed(0)} ms`);
+    console.log(`  ${z.runden} Runden, Angreifer gewinnen ${Math.round(100 * z.angriff / z.runden)} %, gelegt in ${Math.round(100 * z.gelegt / z.runden)} %, im Mittel ${(z.dauer / z.runden).toFixed(0)} s`, gruende, z.kaeufe, `${((echt() - t) / takte).toFixed(2)} ms/Takt, max ${max.toFixed(0)} ms`);
     assert(z.gelegt > 0, id + ': Bots legen nie'); assert(z.angriff > 0 && z.angriff < z.runden, id + ': eine Seite gewinnt immer'); assert(Object.keys(z.kaeufe).length > 2, 'Bots kaufen nicht ein');
   }
   console.log('OK · Sprengsatz');
