@@ -183,10 +183,10 @@ function band(P, pts, breite, d, { n = 26, zahn = false } = {}) {
   const e = A[n >> 1], a = P(...e, 0), c = P(...e, 0.01); return richtig(g, [c[0] - a[0], 0, c[2] - a[2]]);
 }
 /** Eckige Sonnenbrille mit gewölbten, undurchsichtigen Gläsern. */
-function sonnenbrille(b, gesicht, { x = 0.0345, y = 0.1665, w = 0.0275, h = 0.0185, z = -0.1, rund = 7, e = 0.45 } = {}) {
+function sonnenbrille(b, gesicht, { x = 0.0345, y = 0.1665, w = 0.0275, h = 0.0185, z = -0.1, rund = 7, e = 0.45, glaeser = true } = {}) {
   const Z = (q) => z + rund * q * q, sig = (q, p) => Math.sign(q) * abs(q) ** p, R = (a, k, s) => [s * (x + sig(cos(a), e) * w * k), y + sig(sin(a), e) * h * k * (1 - 0.1 * (cos(a) < 0 && sin(a) < 0 ? 1 : 0))];
   for (const s of [-1, 1]) {
-    b.add('head', 'glas', 'lack', richtig(flaeche(20, 3, (u, v) => { const [px, py] = R(u * PI * 2, v, s); return [px, py, Z(px) - 0.003 * (1 - v * v), 1]; }, { dreh: false }), [0, 0, -1]));
+    if (glaeser) b.add('head', 'glas', 'lack', richtig(flaeche(20, 3, (u, v) => { const [px, py] = R(u * PI * 2, v, s); return [px, py, Z(px) - 0.003 * (1 - v * v), 1]; }, { dreh: false }), [0, 0, -1]));
     b.add('head', 'gestell', 'lack', flaeche(24, 4, (u, v) => { const a = u * PI * 2, c = v * PI * 2, [px, py] = R(a, 1 + 0.055 * cos(c) * 1.4, s); return [px, py, Z(px) + sin(c) * 0.0026, 1]; }));
     const [tx] = gesicht(s * 0.0775, 0.17, 0.0), ex = s * (x + w); b.add('head', 'gestell', 'lack', rohr([[ex, y + h * 0.62, Z(ex) + 0.001], [s * (abs(tx) - 0.002), y + h * 0.6, Z(ex) + 0.02], [s * (abs(tx) + 0.0035), y + h * 0.55, -0.01], [s * (abs(tx) + 0.004), y + 0.004, 0.02]], 0.0024, 10, 5));
   }
@@ -388,3 +388,5 @@ export const SKINS = [
   },
 ];
 export const [vorschauStein, vorschauToni, vorschauKarl, vorschauKristallo] = SKINS.map(ansicht);
+// Bauteile für weitere Parodie-Skins (skins-promi-teile.js)
+export { gl, rumpfForm, armForm, gewArmH, huelle, bahn, richtig, fleck, strahl, abtaster, lippen, braue, augenlider, ohren, bartschatten, straehne, JEANS, hose, jeansHell, jeansTaschen, ledergurt, nackteArme, jacke, aermel, band, sonnenbrille, ANSATZ, haarflaeche, mitAusschnitt, ausschnitt, laecheln, wieHaut };
