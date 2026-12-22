@@ -6,7 +6,7 @@ import { makeRng } from '../src/world/noise.js';
 const zufall = makeRng(42);
 const kisten = Array.from({ length: 15500 }, (_, i) => ({
   x: Math.floor(zufall() * 1300) - 650, z: Math.floor(zufall() * 1300) - 650,
-  y: i % 4 * 3, cid: 'c' + i, weit: [32, 100, 160, 39.25][i % 4], hoch: [7, 90, 90, 23.32][i % 4],
+  y: i % 4 * 3, cid: 'c' + i, weit: [32, 100, 160][i % 3],
 }));
 const sichtbar = new Set();
 const blick = kistenUmfeld(kisten, g => { sichtbar.delete(g); g.parent = null; });
@@ -19,7 +19,7 @@ for (const x of [-512, -32.001, -32, -.1, 0, .1, 31.999, 32, 96, 512, -512]) {
     assert.deepEqual(auswahl, kisten.filter(passt), 'gleiche Kandidaten in gleicher Reihenfolge');
   }
   for (const y of [0, 9, 100]) {
-    const passt = k => Math.hypot(k.x - x, k.z - z) < k.weit && Math.abs(k.y - y) < k.hoch;
+    const passt = k => Math.hypot(k.x - x, k.z - z) < k.weit && Math.abs(k.y - y) < (k.weit < 60 ? 7 : 90);
     const nah = blick.bei(x, z);
     geprueft += nah.length;
     for (const k of nah) {

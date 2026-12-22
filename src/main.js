@@ -111,6 +111,8 @@ const luftbild = () => karte ||= luftbildBauen(world.terrain, maske);
 const standBau = baueStand(ctx0(5), scene); world.colliders.push(...standBau.userData.fest); // Schießstand, steht über jeder Karte
 const col = new Collision(world.colliders, world.terrain, world.instanzen, world.plan?.netz);
 world.colliders.length = 0;
+{ const o = new THREE.Vector3(), hoch = new THREE.Vector3(0, 1, 0), runter = new THREE.Vector3(0, -1, 0); // Umgebungslicht nie im Haus aufnehmen (render/grafik.js)
+  grafik.dachUeber = (p) => { if (!col.raycast(p, hoch, 120)) return null; const h = col.raycast(o.set(p.x, p.y + 400, p.z), runter, 400); return h ? h.point.y : p.y + 7; }; }
 grafik.onStufe(q => world.gras?.userData.dichte(q.gras));
 /** Kartenwechsel: Welt, Kollision, Kisten, Bodenbeute, Minikarte und Inselkarte neu aufbauen. */
 function switchWorld(id) {
@@ -433,14 +435,14 @@ function geist(an, teil = myModel) {
 function setMyGlider(farbe, gid) { myGlider = makeGliderFor(farbe, gid); myGlider.visible = false; myGlider.traverse(o => { o.userData.fremd = true; }); myModel.add(myGlider); }
 
 // ---------- Kisten & Munitionskisten (feste, für alle gleiche Plätze) ----------
-const containers = []; // { cid, kind, rot, weit, hoch, group, lid, x, y, z, opened }; group und lid erst, wenn die Kiste zum ersten Mal in die Nähe kommt
+const containers = []; // { cid, kind, rot, weit, group, lid, x, y, z, opened }; group und lid erst, wenn die Kiste zum ersten Mal in die Nähe kommt
 // clone() kopiert userData über JSON: Ein Verweis auf den Deckel würde je Kiste Geometrie und Texturen als Text mitkopieren (Eisenhafen: 30 s und 2 GB). Der Deckel heißt in beiden Modellen „Deckel“.
 let kistenVorlagen = null, kistenSicht;
 const bewegteDeckel = new Set();
 const kistenVorlage = (g) => { g.userData = {}; g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); return g; };
 /** Kiste in die Szene holen oder herausnehmen. weit = Sichtweite: Häuser der Stadtkarten kürzer, dort sind es tausende. */
 function kisteZeigen(c, d, auge) {
-  const nah = d < c.weit && Math.abs(c.y - auge.y) < c.hoch;
+  const nah = d < c.weit && Math.abs(c.y - auge.y) < (c.weit < 60 ? 7 : 90);
   if (!nah) { if (c.group?.parent) scene.remove(c.group); return; }
   if (!c.group) {
     const V = (kistenVorlagen ||= { chest: kistenVorlage(C.buildChest(ctx0(1))), crate: kistenVorlage(C.buildAmmoCrate(ctx0(2))) })[c.kind], g = c.group = V.clone(true); g.position.set(c.x, c.y, c.z); g.rotation.y = c.rot; if (c.weit < 60) g.traverse(o => { o.castShadow = false; }); // im Zimmer: kein Sonnenschatten, spart die Hälfte der Aufrufe
