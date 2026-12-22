@@ -6,11 +6,14 @@ import { ladeTexturen } from './render/texturen.js';
 import { TEXTUREN } from './render/texturDateien.js';
 import { toon, palette, mesh } from './world/materials.js';
 import { makeRng } from './world/noise.js';
-import { heightAt, roadDist, WORLD_SIZE, WATER_LEVEL, MAPS, cleanMap, mapName, extraMapColor } from './world/terrain.js';
+import { heightAt, roadDist, WORLD_SIZE, WATER_LEVEL, MAPS, cleanMap, mapName, extraMap } from './world/terrain.js';
 import { buildWorld } from './world/world.js';
 import { Collision } from './game/collision.js';
+import { grundrisse, kartenBild as luftbildBauen } from './game/kartenbild.js';
+import { createMinimap, GAS_FARBE } from './game/minimap.js';
 import { WEAPONS, RARITIES, AMMO, weaponModel } from './game/weapons.js';
 import { posePlayer } from './characters/player.js';
+import { Leben } from './characters/animation.js';
 import { buildSkinnedPlayer, skinById } from './characters/skins/index.js';
 import { createLobby } from './ui/lobby.js';
 import { KATEGORIEN, EMOTES, gleiterById, emoteById } from './game/kosmetik.js';
@@ -28,12 +31,23 @@ import { createEffekte } from './game/effekte.js';
 import { egoKoerper, jackenFarbe } from './characters/skins/apply.js';
 import { createGrafikSettings } from './ui/grafikSettings.js';
 import { Sound } from './game/sound.js';
+import { KLAENGE } from './game/klangDateien.js';
 import { reloadDuration } from './game/reloadAnim.js';
 import { createCompass } from './game/compass.js';
 import { createSoundViz } from './game/soundViz.js';
 import { createAudioSettings } from './ui/audioSettings.js';
+import { createMenue } from './ui/menue.js';
+import { createSteuerung, steuerung } from './ui/steuerung.js';
+import { kartenBild } from './ui/kartenBilder.js';
+import * as Konto from './game/konto.js';
+import { createKontoUI } from './ui/konto.js';
 import { GEAR, gearModel, gearRarity, gearItem } from './game/gear.js';
 import { GearClient } from './game/gearClient.js';
+import { createModusClient } from './game/modusClient.js';
+import { ausruestung, MODI, modusById } from './net/modi.js';
+import { InteraktivClient, poseSeil } from './game/interaktivClient.js';
+import { FahrzeugClient } from './game/fahrzeugClient.js';
+import { TODESART } from './net/fahrbetrieb.js';
 import { lootSpots } from './world/lootSpots.js';
 import { createTeamMap } from './game/map.js';
 import { findDownedMate, updateReviveHud } from './game/revive.js';
@@ -55,24 +69,27 @@ scene.add(camera);
 const himmel = createHimmel(); scene.add(himmel);
 const grafik = createGrafik(renderer, scene, camera, himmel);
 if (params.get('grafik')) grafik.setStufe(params.get('grafik'), false);
-const texturenBereit = ladeTexturen(TEXTUREN, grafik.qualitaet.textur).then(() => grafik.neueWelt());
+const texturenBereit = ladeTexturen(TEXTUREN, grafik.qualitaet.textur).then(() => grafik.neueWelt(world.terrain));
 
 // ---------- Welt ----------
 // Karte: ?karte=<id> für Testbilder, sonst die zuletzt gewählte. Der Server legt sie beim Beitreten fest.
 let chosenMap = cleanMap(params.get('karte') || (() => { try { return localStorage.getItem('ww-map'); } catch (e) { return null; } })());
+let chosenArt = modusById((() => { try { return localStorage.getItem('ww-spielart'); } catch (e) { return null; } })()).id;
 let world = buildWorld(scene, { lowDetail: !!SHOT, map: chosenMap });
-const col = new Collision(world.colliders, world.terrain);
+let maske = grundrisse(world.colliders, world.grundrisse), karte = null; // Luftbild für Minikarte und Inselkarte (kartenbild.js), entsteht beim ersten Zeichnen
+const luftbild = () => karte ||= luftbildBauen(world.terrain, maske);
+const col = new Collision(world.colliders, world.terrain, world.instanzen, world.plan?.netz);
 world.colliders.length = 0;
 grafik.onStufe(q => world.gras?.userData.dichte(q.gras));
 /** Kartenwechsel: Welt, Kollision, Kisten, Bodenbeute, Minikarte und Inselkarte neu aufbauen. */
 function switchWorld(id) {
   id = cleanMap(id); if (id === world.map) return false;
   world.dispose(); world = buildWorld(scene, { lowDetail: !!SHOT, map: id });
-  col.reset(world.colliders, world.terrain); world.colliders.length = 0;
+  maske = grundrisse(world.colliders, world.grundrisse); karte = null; col.reset(world.colliders, world.terrain, world.instanzen, world.plan?.netz); world.colliders.length = 0;
   for (const c of containers) scene.remove(c.group); containers.length = 0; placeContainers();
   for (const iid of [...items.keys()]) removeItem(iid);
   for (const [rid, r] of remotes) if (r.dummy) removeRemote(rid);
-  drawMapImg(); teamMap.refresh(); blood.clear(); grafik.neueWelt(); world.gras?.userData.dichte(grafik.qualitaet.gras);
+  teamMap.refresh(); blood.clear(); interaktiv.neueWelt(); grafik.neueWelt(world.terrain); world.gras?.userData.dichte(grafik.qualitaet.gras);
   return true;
 }
 const _bo = new THREE.Vector3(), _bd = new THREE.Vector3(0, -1, 0);
@@ -82,12 +99,13 @@ const blood = new Blood(scene, (x, y, z) => { const h = col.raycast(_bo.set(x, M
 const SURFACES = {
   road: { name: 'Weg', mult: 1.1, fric: 1 }, grass: { name: 'Wiese', mult: 1.0, fric: 1 }, sand: { name: 'Sand', mult: 0.82, fric: 1.3 },
   rock: { name: 'Fels', mult: 0.94, fric: 1 }, snow: { name: 'Schnee', mult: 0.7, fric: 0.7 }, shallow: { name: 'Seichtes Wasser', mult: 0.55, fric: 1.6 },
-  water: { name: 'Wasser', mult: 0.45, fric: 1 }, floor: { name: 'Holzboden', mult: 1.05, fric: 1 },
+  water: { name: 'Wasser', mult: 0.45, fric: 1 }, floor: { name: 'Holzboden', mult: 1.05, fric: 1 }, asphalt: { name: 'Straße', mult: 1.05, fric: 1 },
 };
 function terrainGrad(x, z) { const e = 0.8; return [(heightAt(x + e, z) - heightAt(x - e, z)) / (2 * e), (heightAt(x, z + e) - heightAt(x, z - e)) / (2 * e)]; }
 function surfaceAt(x, y, z, onFloor) {
   const h = heightAt(x, z);
   if (onFloor && y > h + 0.2) return SURFACES.floor;
+  const S = extraMap(); if (S?.stadt && h > 2.85 && !S.wiese(x, z)) return SURFACES.asphalt;
   if (h < -1.2) return SURFACES.water;
   if (h < 0.2) return SURFACES.shallow;
   if (roadDist(x, z) < 3) return SURFACES.road;
@@ -117,22 +135,26 @@ const keys = {}; let firing = false, fireHeld = false, adsHeld = false, dragging
 const isLocked = () => document.pointerLockElement === renderer.domElement;
 let dragMode = false;
 function useDrag() { dragMode=true; $('paused').style.display='none'; }
-document.addEventListener('pointerlockerror',useDrag);
-function lock() {
-  try { renderer.domElement.requestPointerLock()?.catch(useDrag); }
-  catch { useDrag(); }
+// Nach Esc sperrt der Browser die Maus gut eine Sekunde lang nicht wieder: dann einmal später versuchen statt auf Ziehen umzustellen.
+let lockFrei = 0, lockUhr = 0, lockSanft = false;
+function lockFehler() {
+  if (lockSanft) return;
+  const rest = lockFrei + 1500 - performance.now(); clearTimeout(lockUhr);
+  if (rest > 0) lockUhr = setTimeout(() => { if (!isLocked() && !menue.isOpen() && !lobby.visible) lock(); }, rest); else useDrag();
+}
+document.addEventListener('pointerlockerror',lockFehler);
+/** sanft = nur versuchen (z. B. nach Esc, das der Browser nicht als Klick wertet) */
+function lock(sanft = false) {
+  lockSanft = sanft; $('paused').style.display = 'none';
+  try { renderer.domElement.requestPointerLock()?.catch(lockFehler); }
+  catch { lockFehler(); }
 }
 addEventListener('keydown', e => {
   if ($('vpn').open) return;
-  if (started && e.code === 'F1') {
-    e.preventDefault();
-    if (!e.repeat) $('help').style.display=$('help').style.display==='block'?'none':'block';
-    return;
-  }
+  if (e.code === 'F1') { e.preventDefault(); if (!e.repeat) steuerungSettings.toggle(); return; }
   if (started && e.code === 'F2') { e.preventDefault(); if (!e.repeat) soundViz.toggle(); return; }
   if (e.code === 'F3') { e.preventDefault(); if (!e.repeat) audioSettings.toggle(); return; }
   if (e.code === 'F4') { e.preventDefault(); if (!e.repeat) grafikSettings.toggle(); return; }
-  if (audioSettings.isOpen() || grafikSettings.isOpen()) return;
   if (e.target.closest?.('input,select,button')) return;
   if (started && e.code === 'Tab') e.preventDefault();
   const was = keys[e.code]; keys[e.code] = true;
@@ -149,8 +171,10 @@ addEventListener('keydown', e => {
     else if (e.code === 'KeyN' || e.code === 'Escape') closeWheel();
     return;
   }
+  if (me.sitz && me.alive && !teamMap.isOpen() && fahrzeuge.taste(e.code)) { e.preventDefault(); return; }
   if (e.code === 'KeyN') { if (me.emote) stopEmote(); else if (canEmote()) openWheel(); return; }
   if (teamMap.isOpen() && (e.code === 'Escape' || e.code === 'KeyM')) { teamMap.close(); return; }
+  if (e.code === 'Escape') { menue.open('runde'); return; }
   if (e.code === 'KeyM' && !(game.phase === 'lobby' && me.id === game.host)) { teamMap.open(); return; }
   if (e.code === 'Space') {
     e.preventDefault();
@@ -158,12 +182,14 @@ addEventListener('keydown', e => {
     if (me.air === 'fall') { deployGlider(); return; }
     if (!me.air && me.alive && !me.down) me.jumpBuf = clockT;
   }
+  if (modus.aktiv && !me.alive && /^Digit[1-5]$/.test(e.code)) { modus.waehle(+e.code[5] - 1); return; } // Ausrüstung für den nächsten Einstieg
   if (e.code === 'Enter' && game.phase !== 'lobby' && (!me.alive || game.phase === 'end')) { zurLobby(); return; }
   if (game.phase === 'lobby') {
     if (e.code === 'KeyB' && me.id === game.host) sendBots(nextBotStep(e.shiftKey ? -1 : 1));
     if (e.code === 'KeyK' && me.id === game.host) sendMap(e.shiftKey ? -1 : 1);
-    if (e.code === 'KeyT') net.send({ t: 'team', team: nextTeam() });
-    if (e.code === 'KeyM' && me.id === game.host) net.send({ t: 'settings', teamSize: game.teamSize % 4 + 1 });
+    if (e.code === 'KeyJ' && me.id === game.host) sendArt(stepArt(e.shiftKey ? -1 : 1));
+    if (e.code === 'KeyT' && mitTeams()) net.send({ t: 'team', team: nextTeam() });
+    if (e.code === 'KeyM' && me.id === game.host && !modusById(game.spielart).arena) net.send({ t: 'settings', teamSize: game.teamSize % 4 + 1 });
     if (e.code === 'Enter' && me.id === game.host) { lock(); net.send({ t: 'start' }); }
   }
   if (e.code === 'KeyQ' && me.alive && game.phase !== 'lobby' && !teamMap.isOpen()) { teamMap.pingCrosshair(rayFromCamera); return; }
@@ -174,7 +200,7 @@ addEventListener('keydown', e => {
     case 'KeyC': if (me.air) break; if (me.sprint && me.grounded && me.stance === 'stand' && !me.sliding) startSlide(); else setStance(me.stance === 'crouch' ? 'stand' : 'crouch'); break;
     case 'KeyZ': case 'KeyY': if (!me.air) setStance(me.stance === 'prone' ? 'stand' : 'prone'); break;
     case 'KeyR': startReload(); break;
-    case 'KeyE': if (!startHelp()) interact(); break;
+    case 'KeyE': if (!startHelp() && (focus || me.seil || !fahrzeuge.einsteigen())) interact(); break;
     case 'KeyG': dropCurrent(); break;
     case 'KeyX': gear.useSpecial(); break;
     case 'KeyH': useSmartMed(); break;
@@ -208,13 +234,13 @@ renderer.domElement.addEventListener('mousedown', e => {
 addEventListener('mouseup', e => { dragging = false; if (e.button === 0) fireHeld = false; if (e.button === 2) adsHeld = false; });
 addEventListener('mousemove', e => {
   if (!started || $('vpn').open || (!isLocked() && !dragging)) return;
-  const sens = 0.0022 / Math.max(1, aimView.factor);
-  me.yaw -= e.movementX * sens; me.pitch = Math.max(-1.5, Math.min(1.45, me.pitch - e.movementY * sens));
+  const sens = 0.0022 / Math.max(1, aimView.factor) * steuerung.maus * (me.ads ? steuerung.zielen : 1);
+  me.yaw -= e.movementX * sens; me.pitch = Math.max(-1.5, Math.min(1.45, me.pitch - e.movementY * sens * (steuerung.umkehren ? -1 : 1)));
 });
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
 
 function nextTeam() {
-  const max = Math.max(2, Math.ceil(game.lobby.length / Math.max(1, game.teamSize)) + 1);
+  const max = modusById(game.spielart).arena ? 2 : Math.max(2, Math.ceil(game.lobby.length / Math.max(1, game.teamSize)) + 1);
   return (me.team % max) + 1;
 }
 function setStance(s) {
@@ -264,6 +290,7 @@ function give(item) {
   const d = WEAPONS[item.w]; toast(`${d.name} aufgehoben`, RARITIES[d.rarity].css); sound.pickup();
 }
 function dropCurrent() {
+  if (modus.aktiv) return; // feste Ausrüstung
   const it = me.inv[me.slot]; if (!it) return;
   me.inv[me.slot] = null; me.reloadT = 0;
   const f = new THREE.Vector3(-Math.sin(me.yaw), 0, -Math.cos(me.yaw));
@@ -313,7 +340,7 @@ function egoWaffeWaehlen(r) {
   egoWaffe.setWaffe(id, id ? WEAPONS[id] : null, r ? WEAPONS[id]?.mag : it?.ammo);
 }
 // Eigener Körper: 'ego' = ohne Kopf und Arme, 'emote' = Arme sichtbar, 'schatten' = nur Schatten, 'aus' = gar nicht
-let koerperArt = null;
+let koerperArt = null, meinLeben = null;
 /** Körper so verschieben, dass der Hals hinter und unter dem Auge liegt, egal wie weit sich die Haltung vorbeugt. */
 function koerperAnsAuge() {
   myModel.updateMatrixWorld(true); myModel.userData.parts.head.getWorldPosition(mP).sub(me.pos);
@@ -337,26 +364,27 @@ function setMyGlider(farbe, gid) { myGlider = makeGliderFor(farbe, gid); myGlide
 // ---------- Kisten & Munitionskisten (feste, für alle gleiche Plätze) ----------
 const containers = []; // { cid, kind, group, lid, x, y, z, opened }
 function placeContainers() {
+  if (extraMap()?.arena) return; // kleine Karte der Spielarten: feste Ausrüstung statt Kisten
   const rng = makeRng(4242); const chestProto = C.buildChest(ctx0(1)), crateProto = C.buildAmmoCrate(ctx0(2));
-  const free = (x, z) => {
-    let y = heightAt(x, z); if (y < 1.5) return null;
-    const f = col.floorBelow(x, y + 3, z, 3.5); if (f != null && f > y && f - y < 1.2) y = f; // Holzboden in Gebäuden
+  const free = (x, z, hoehe) => { // hoehe: Stockwerk (Stadtkarten)
+    let y = hoehe ?? heightAt(x, z); if (y < 1.5) return null;
+    const f = hoehe != null ? null : col.floorBelow(x, y + 3, z, 3.5); if (f != null && f > y && f - y < 1.2) y = f; // Holzboden in Gebäuden
     const g = terrainGrad(x, z); if (y === heightAt(x, z) && Math.hypot(g[0], g[1]) > 0.45) return null;
     const p = new THREE.Vector3(x, y + 0.02, z); const r = col.capsule(p, 1.0, 0.7);
     if (Math.abs(r.dx) + Math.abs(r.dz) + Math.abs(r.dy) > 1e-3) return null;
     return y;
   };
-  const put = (kind, x, z, rot) => {
-    if (containers.some(c => Math.hypot(c.x - x, c.z - z) < 1.8)) return false;
-    const y = free(x, z); if (y == null) return false;
+  const put = (kind, x, z, rot, hoehe) => {
+    if (containers.some(c => Math.hypot(c.x - x, c.z - z) < 1.8 && (hoehe == null || Math.abs(c.y - hoehe) < 2))) return false;
+    const y = free(x, z, hoehe); if (y == null) return false;
     const g = (kind === 'chest' ? chestProto : crateProto).clone(true); g.position.set(x, y, z); g.rotation.y = rot;
     const lid = g.getObjectByName(kind === 'chest' ? chestProto.userData.lid.name : crateProto.userData.lid.name) || findLid(g, kind === 'chest' ? chestProto : crateProto);
     g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-    scene.add(g); containers.push({ cid: (kind === 'chest' ? 'c' : 'a') + containers.filter(c => c.kind === kind).length, kind, group: g, lid, x, y, z, opened: false });
+    containers.push({ innen: hoehe != null, cid: (kind === 'chest' ? 'c' : 'a') + containers.filter(c => c.kind === kind).length, kind, group: g, lid, x, y, z, opened: false });
     return true;
   };
-  // feste, sinnvolle Plätze (siehe world/lootSpots.js)
-  for (const spot of lootSpots(world, { roadDist, heightAt })) for (const c of spot.cands) if (put(spot.kind, c.x, c.z, c.rot)) break;
+  // feste, sinnvolle Plätze; in die Szene kommen sie erst in der Nähe (siehe world/lootSpots.js)
+  for (const spot of lootSpots(world, { roadDist, heightAt })) for (const c of spot.cands) if (put(spot.kind, c.x, c.z, c.rot, c.y)) break;
 }
 function findLid(g, proto) { let idx = 0, found = null; proto.traverse(o => { if (o === proto.userData.lid) found = idx; idx++; }); idx = 0; let res = null; g.traverse(o => { if (idx === found) res = o; idx++; }); return res; }
 const myOpens = new Set(); // eigene Truhen (Ton spielt schon beim Öffnen)
@@ -411,6 +439,7 @@ function removeItem(id) { const g = items.get(id); if (g) { scene.remove(g); ite
 let focus = null; let pendingPickup = 0; const autoPicked = new Set();
 function interact() {
   if (!focus || !me.alive) return;
+  if (focus.type === 'welt') { stopEmote(); focus.tu(); return; }
   if (focus.type === 'item') { if (clockT - pendingPickup > 0.4) { pendingPickup = clockT; net.send({ t: 'pickup', id: focus.obj.userData.item.id }); } }
   else if (focus.type === 'container' && !focus.obj.opened) {
     const c = focus.obj; const f = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), c.group.rotation.y);
@@ -427,7 +456,7 @@ function makeNameTag(text, color) {
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, transparent: true })); s.scale.set(1.6, 0.4, 1); s.renderOrder = 10;
   return s;
 }
-function teamCss(team) { return team ? TEAM_COLORS[(team - 1) % TEAM_COLORS.length] : '#ffffff'; }
+function teamCss(team) { if (modus.aktiv) return modus.farbe(team); return team ? TEAM_COLORS[(team - 1) % TEAM_COLORS.length] : '#ffffff'; }
 function refreshTag(r) {
   const key = r.name + '|' + r.team; if (r.tagKey === key) return; r.tagKey = key;
   if (r.tag) { r.root.remove(r.tag); r.tag.material.map?.dispose(); r.tag.material.dispose(); }
@@ -483,7 +512,7 @@ function addRemote(info) {
   scene.add(root);
   const r = { team: 0, alive: true, inMatch: false, kills: 0, ...info, gliderId: info.glider, root, parts: root.userData.parts, tag: null, weapon: null, wid: null, glider: null,
     cur: new THREE.Vector3(), tgt: new THREE.Vector3(), yaw: 0, pitch: 0, pose: 'idle', hasPos: false };
-  remotes.set(info.id, r); refreshTag(r); if (info.state) applyRemoteState(r, info.state);
+  r.leben = new Leben(r.parts, info.id); remotes.set(info.id, r); refreshTag(r); if (info.state) applyRemoteState(r, info.state);
   return r;
 }
 // Gleiter nach Skin-Auswahl (Standard = Schirm in Teamfarbe)
@@ -494,7 +523,7 @@ function restyleRemote(r, skin, glider) {
   const old = r.root, root = buildSkinnedPlayer(ctx0(Math.abs(r.id) * 31 + 7), skinById(skin), r.color);
   root.traverse(o => { if (o.isMesh) o.castShadow = true; }); r.lodShadow = true;
   root.position.copy(old.position); root.rotation.copy(old.rotation); root.visible = old.visible;
-  scene.remove(old); scene.add(root); r.root = root; r.parts = root.userData.parts;
+  scene.remove(old); scene.add(root); r.root = root; r.parts = root.userData.parts; r.leben.neu(r.parts);
   if (r.tag) { old.remove(r.tag); root.add(r.tag); }
   if (r.weapon) { r.weapon.parent?.remove(r.weapon); r.parts.handR.add(r.weapon); }
   r.glider = null; figurWeg(old);
@@ -510,7 +539,7 @@ function restyleMe(skin, glider) {
 const nowS = () => performance.now() / 1000;
 const emoteFrei = () => { const st = Fortschritt.stats(); return new Set(EMOTES.filter(e => Fortschritt.unlockInfo(e.id, st, 'emote').frei).map(e => e.id)); };
 function playEmote(parts, id, t) { const e = emoteById(id); if (e) e.pose(parts, t); else posePlayer(parts, 'idle', t); }
-const canEmote = () => me.alive && !me.down && !me.air && !me.sliding && !me.mantle && !me.helping;
+const canEmote = () => me.alive && !me.sitz && !me.down && !me.air && !me.sliding && !me.mantle && !me.seil && !me.helping;
 function startEmote(id) {
   closeWheel(); if (!canEmote() || !emoteFrei().has(id)) return;
   me.emote = { id, t0: nowS() }; me.stance = 'stand';
@@ -519,19 +548,31 @@ function stopEmote() { if (!me.emote) return; me.emote = null; }
 const wheel = document.getElementById('emotewheel');
 function openWheel() {
   const frei = emoteFrei();
-  wheel.innerHTML = '<h4>Emotes · Taste 1–8</h4>' + EMOTES.map((e, i) => `<button type="button" data-emote="${e.id}" style="--rar:${RARITIES[e.rarity].css}" ${frei.has(e.id) ? '' : 'disabled title="Noch gesperrt – siehe Spind"'}><kbd>${i + 1}</kbd>${esc(e.name)}</button>`).join('');
+  wheel.innerHTML = '<h4>Emotes<small>Taste 1 bis 8, N schließt</small></h4>' + EMOTES.map((e, i) => `<button type="button" data-emote="${e.id}" style="--rar:${RARITIES[e.rarity].css}" ${frei.has(e.id) ? '' : 'disabled title="Noch gesperrt, siehe Spind"'}><kbd>${i + 1}</kbd>${esc(e.name)}</button>`).join('');
   wheel.classList.add('open');
 }
 function closeWheel() { wheel.classList.remove('open'); }
 wheel.addEventListener('click', e => { const b = e.target.closest('[data-emote]'); if (b && !b.disabled) startEmote(b.dataset.emote); });
-function poseRemote(r, pose, t) {
-  if (pose && pose.startsWith('emote:')) { if (r.emoteKey !== pose) { r.emoteKey = pose; r.emoteT0 = t; } playEmote(r.parts, pose.slice(6), t - r.emoteT0); }
-  else { r.emoteKey = null; posePlayer(r.parts, pose === 'glide' ? 'idle' : pose, t + r.id, r.rl ? -0.55 : r.pitch * 0.8); }
-  if (r.weapon) r.weapon.visible = !r.emoteKey;
+function poseRemote(r, pose, t, dt) {
+  if (pose && pose.startsWith('emote:')) { if (r.emoteKey !== pose) { r.emoteKey = pose; r.emoteT0 = t; } r.leben.fremd(dt, pose, () => playEmote(r.parts, pose.slice(6), t - r.emoteT0)); }
+  else if (pose === 'seil') { r.emoteKey = pose; r.leben.fremd(dt, pose, () => poseSeil(r.parts, posePlayer, t + r.id, r.root)); }
+  else { r.emoteKey = null; r.leben.pose(dt, pose); }
+  if (r.weapon) r.weapon.visible = !r.emoteKey && pose !== 'glide' && pose !== 'fall';
+}
+/** Bewegung eines Fernspielers seit dem letzten Bild an seine Figur melden (Gang, Blick, Sprung, Bodenneigung in der Nähe). */
+const LAGE = { pose: 'idle', dx: 0, dy: 0, dz: 0, yaw: 0, pitch: 0, laden: false, luft: false, hangX: 0, hangZ: 0 };
+function lageVon(l, pos, dx, dy, dz, yaw, neigung) {
+  l.dx = dx; l.dy = dy; l.dz = dz; l.yaw = yaw; l.hangX = l.hangZ = 0;
+  if (neigung && !l.luft) {
+    const h = heightAt(pos.x, pos.z); if (Math.abs(h - pos.y) > 0.12) return l; // steht auf einem Gebäudeboden
+    const s = Math.sin(yaw), c = Math.cos(yaw), e = 0.3;
+    l.hangX = Math.max(-0.7, Math.min(0.7, (heightAt(pos.x + c * e, pos.z - s * e) - h) / e)); l.hangZ = Math.max(-0.7, Math.min(0.7, (heightAt(pos.x + s * e, pos.z + c * e) - h) / e));
+  }
+  return l;
 }
 function applyRemoteState(r, s) {
   r.tgt.set(s.p[0], s.p[1], s.p[2]); if (!r.hasPos || r.tgt.distanceTo(r.cur) > 30) { r.cur.copy(r.tgt); r.hasPos = true; }
-  r.yaw = s.y; r.pitch = s.pi; r.pose = s.po;
+  r.yaw = s.y; r.pitch = s.pi; r.pose = s.po; r.luft = !!s.lu;
   const rl = !!s.rl; if (rl !== !!r.rl && r.hasPos && r.alive && !r.dummy) sound.reloadStep(rl ? 'out' : 'in', r.cur, r.id); r.rl = rl;
   if (s.w !== r.wid) {
     if (r.weapon) r.weapon.parent.remove(r.weapon); r.weapon = null; r.wid = s.w;
@@ -542,13 +583,11 @@ function applyRemoteState(r, s) {
 const LOD_HIDE = 450, LOD_SHADOW = 70, LOD_MID = 150; // Meter (effektiv, ohne Zoom)
 let lodFrame = 0;
 function setRemoteShadow(r, on) { r.lodShadow = on; r.root.traverse(o => { if (o.isMesh) o.castShadow = on; }); }
-// Schritte anderer Spieler: alle halbe Schrittlänge ein Geräusch, nur in Hörweite
-const STEP_KIND = { walk: 'walk', run: 'run', crouchWalk: 'crouch', downCrawl: 'crouch' }, STRIDE = { walk: 1.45, run: 2.3, crouch: 0.95 };
-function remoteSteps(r, moved) {
-  const kind = r.alive && !r.dummy && r.hasPos && STEP_KIND[r.pose];
-  if (!kind || moved > 3 || moved <= 0 || !r.shown) { r.stepAcc = 0; return; }
-  r.stepAcc = (r.stepAcc || 0) + moved; if (r.stepAcc < STRIDE[kind]) return; r.stepAcc = 0;
-  if (r.cur.distanceTo(camera.position) < 45 && !isMate(r)) sound.step(r.cur, kind, r.id);
+// Schritte anderer Spieler: ein Geräusch, sobald die Figur einen Fuß aufsetzt, nur in Hörweite
+const STEP_KIND = { walk: 'walk', run: 'run', aim: 'walk', crouchWalk: 'crouch', downCrawl: 'crouch' };
+function remoteSteps(r) {
+  const n = r.leben.schritte, neu = n !== r.stepN; r.stepN = n; const kind = r.alive && !r.dummy && r.hasPos && STEP_KIND[r.pose];
+  if (neu && kind && r.shown && !r.luft && r.cur.distanceTo(camera.position) < 45 && !isMate(r)) sound.step(r.cur, kind, r.id);
 }
 /** Grafikspeicher einer Figur freigeben (Materialien und Waffenmodelle sind gemeinsam und bleiben). */
 function figurWeg(root, waffe) { waffe?.parent?.remove(waffe); root.removeFromParent(); root.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); }
@@ -571,14 +610,6 @@ function busState(t = serverNow()) {
   const x = b.from[0] + (b.to[0] - b.from[0]) * k, z = b.from[1] + (b.to[1] - b.from[1]) * k;
   return { x, z, y: b.y, yaw: Math.atan2(-(b.to[0] - b.from[0]), -(b.to[1] - b.from[1])), k, started: t >= b.t0, done: k >= 1 };
 }
-const zoneMat = new THREE.ShaderMaterial({
-  transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, uniforms: { time: { value: 0 } },
-  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-  fragmentShader: `uniform float time; varying vec2 vUv;
-    void main(){ float s = sin((vUv.x * 600.0 + vUv.y * 40.0) + time * 2.0) * 0.5 + 0.5; float a = 0.12 + 0.08 * s;
-      a *= smoothstep(1.0, 0.75, vUv.y); gl_FragColor = vec4(mix(vec3(0.45,0.25,0.85), vec3(0.75,0.55,1.0), s), a); }`,
-});
-const zoneWall = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 700, 128, 1, true), zoneMat); zoneWall.position.y = 250; zoneWall.visible = false; zoneWall.renderOrder = 5; scene.add(zoneWall);
 function zoneNow(t = serverNow()) {
   const z = game.zone; if (!z) return null;
   if (t <= z.waitEnd) return { x: z.cx, z: z.cz, r: z.r };
@@ -589,7 +620,7 @@ function zoneNow(t = serverNow()) {
 // ---------- Effekte (src/game/effekte.js) ----------
 const effekte = createEffekte({ scene, camera, col });
 const UNTERGRUND = { holz: 'holz', rinde: 'holz', metall: 'metall', stoff: 'holz', leder: 'holz', erde: 'erde', gras: 'gras', sand: 'sand', schnee: 'schnee' };
-const BODEN = new Map([[SURFACES.road, 'erde'], [SURFACES.grass, 'gras'], [SURFACES.sand, 'sand'], [SURFACES.rock, 'stein'], [SURFACES.snow, 'schnee'], [SURFACES.shallow, 'wasser'], [SURFACES.water, 'wasser'], [SURFACES.floor, 'holz']]);
+const BODEN = new Map([[SURFACES.asphalt, 'beton'], [SURFACES.road, 'erde'], [SURFACES.grass, 'gras'], [SURFACES.sand, 'sand'], [SURFACES.rock, 'stein'], [SURFACES.snow, 'schnee'], [SURFACES.shallow, 'wasser'], [SURFACES.water, 'wasser'], [SURFACES.floor, 'holz']]);
 /** Einschlag an einem Strahltreffer: Material aus der Kollisionswelt, sonst aus dem Gelände. */
 function einschlag(h) {
   const p = h.point, wasser = p.y < WATER_LEVEL && heightAt(p.x, p.z) < WATER_LEVEL;
@@ -597,12 +628,13 @@ function einschlag(h) {
 }
 
 // ---------- Schießen ----------
-const sound = new Sound(); sound.unlock(); // Ton beim ersten Klick bzw. Tastendruck freischalten
+const sound = new Sound(KLAENGE); sound.unlock(); // Ton beim ersten Klick bzw. Tastendruck freischalten
 const egoWaffe = createEgoWaffe({ camera, scene, sound });
 const tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3(), rayDir = new THREE.Vector3();
 const mP = new THREE.Vector3(), mR = new THREE.Vector3(); // Mündung/Auswurf und Richtung
 /** Mündungsfeuer eines anderen Spielers; beim Zuschauen aus dessen Augen an der Ego-Waffe. */
 function fernFeuer(r, def, dir) {
+  r.leben.schuss();
   if (r.id === me.zuschau) { egoWaffe.schuss(); egoWaffe.muendung(mP); }
   else if (r.weapon) { r.weapon.updateWorldMatrix(true, false); mP.fromArray(r.weapon.userData.muzzle || [0, 0, -0.5]).applyMatrix4(r.weapon.matrixWorld); }
   else return;
@@ -613,7 +645,7 @@ function hitRemote(origin, dir, maxDist) {
   for (const r of remotes.values()) {
     if (!r.alive || !r.hasPos || isMate(r) || ['bus', 'dead'].includes(r.pose)) continue;
     const prone = r.pose === 'prone' || r.pose === 'fall' || String(r.pose).startsWith('down');
-    const h = prone ? 0.5 : (r.pose || '').startsWith('crouch') ? 1.2 : r.pose === 'slide' ? 0.9 : 1.8;
+    const h = prone ? 0.5 : (r.pose || '').startsWith('crouch') ? 1.2 : r.pose === 'slide' ? 0.9 : r.pose === 'sitz' ? 0.93 : 1.8;
     const base = r.cur.clone(); if (r.pose === 'fall') base.y += 1;
     const fwd = new THREE.Vector3(-Math.sin(r.yaw), 0, -Math.cos(r.yaw));
     const headC = prone ? base.clone().addScaledVector(fwd, 0.75).setY(base.y + 0.35) : base.clone().setY(base.y + h - 0.15);
@@ -629,7 +661,7 @@ function hitRemote(origin, dir, maxDist) {
   return best;
 }
 const RECOIL = { pistol: 0.012, revolver: 0.04, shotgun: 0.05, smg: 0.006, rifle: 0.009, lmg: 0.008, sniper: 0.07, energy: 0.004 };
-function canShoot() { return me.alive && !me.down && !me.helping && !me.swimming && !me.air && !me.mantle && me.reloadT <= 0 && !me.using; }
+function canShoot() { return !modus.gesperrt() && me.alive && !fahrzeuge.faehrt && !me.down && !me.helping && !me.swimming && !me.air && !me.mantle && !me.seil && me.reloadT <= 0 && !me.using; }
 function fire() {
   const w = currentWeapon();
   if (w && me.reloadT > 0 && w.def.rl === 'shell' && w.ammo > 0) me.reloadT = 0; // Patronen-Nachladen abbrechen
@@ -648,9 +680,10 @@ function fire() {
     rayDir.copy(camDir);
     if (spread > 0) { const a = Math.random() * Math.PI * 2, s = Math.sqrt(Math.random()) * spread; rgt.crossVectors(rayDir, up).normalize(); u2.crossVectors(rgt, rayDir); rayDir.addScaledVector(rgt, Math.cos(a) * s).addScaledVector(u2, Math.sin(a) * s).normalize(); }
     const wh = col.raycast(origin, rayDir, d.range);
-    const ph = hitRemote(origin, rayDir, wh ? wh.distance : d.range);
+    let ph = hitRemote(origin, rayDir, wh ? wh.distance : d.range); const fh = fahrzeuge.strahl(origin, rayDir, ph ? ph.t : wh ? wh.distance : d.range);
     let end;
-    if (ph) {
+    if (fh) { end = origin.clone().addScaledVector(rayDir, fh.t); effekte.treffer(end, null, 'metall'); fahrzeuge.treffer(fh.f, d.dmg, w.w); anyHit = true; }
+    else if (ph) {
       end = origin.clone().addScaledVector(rayDir, ph.t);
       const fall = ph.t > d.range * 0.5 ? 1 - 0.5 * (ph.t - d.range * 0.5) / (d.range * 0.5) : 1;
       const dmg = Math.max(1, Math.round(d.dmg * fall * (ph.head ? (d.head || 2) : 1)));
@@ -661,14 +694,14 @@ function fire() {
   }
   egoWaffe.schuss(); effekte.feuer(muzzle, camDir, { energie: d.energy, art: d.sound, ego: true });
   if (!d.energy && !['revolver', 'break'].includes(d.rl)) { egoWaffe.auswurf(mP, mR); effekte.huelse(mP, mR, d.ammo); }
-  sound.shot(d.sound, 0);
+  sound.shot(d.klang || d.sound, 0); interaktiv.aufscheuchen(me.pos);
   me.pitch = Math.min(1.45, me.pitch + (RECOIL[d.sound] || 0.01) * (haltung.jetzt === 'prone' ? 0.5 : haltung.jetzt === 'crouch' ? 0.75 : 1));
   if (anyHit) showHitmarker(); hudInventory();
   return true;
 }
 function onHitRemote(r, dmg, head, w = currentWeapon()?.w) {
   damageNumber(r.cur.clone().setY(r.cur.y + 2), dmg, head);
-  if (r.dummy) { r.hp -= dmg; if (r.hp <= 0 && r.alive) { r.killerPos = me.pos.clone(); r.alive = false; addKill(me.name, 'Übungspuppe', w); setTimeout(() => { r.hp = 100; r.alive = true; }, 8000); } return; }
+  if (r.dummy) { r.leben.treffer(); r.hp -= dmg; if (r.hp <= 0 && r.alive) { r.killerPos = me.pos.clone(); r.alive = false; addKill(me.name, 'Übungspuppe', w); setTimeout(() => { r.hp = 100; r.alive = true; }, 8000); } return; }
   net.send({ t: 'hit', target: r.id, dmg, head, w });
 }
 
@@ -678,7 +711,7 @@ let reloadShown = '';
 function hudReload(cw) {
   const on = me.reloadT > 0 && cw && me.alive, el = $('reload');
   if (!on) { if (reloadShown) { el.style.display = 'none'; reloadShown = ''; } return; }
-  const text = cw.def.rl === 'shell' ? `Lädt nach · ${cw.ammo}/${cw.def.mag}` : me.reloadDur < cw.def.reload ? 'Schnelles Nachladen' : 'Lädt nach';
+  const text = cw.def.rl === 'shell' ? `Lädt nach ${cw.ammo}/${cw.def.mag}` : me.reloadDur < cw.def.reload ? 'Schnelles Nachladen' : 'Lädt nach';
   if (text !== reloadShown) { el.innerHTML = `${text}<i><b></b></i>`; el.style.display = 'block'; reloadShown = text; }
   el.querySelector('b').style.width = (cw.def.rl === 'shell' ? cw.ammo / cw.def.mag : 1 - me.reloadT / me.reloadDur) * 100 + '%';
 }
@@ -698,17 +731,17 @@ function updateDamageNumbers(dt) {
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function hudInventory() {
   $('slots').innerHTML = me.inv.map((it, i) => {
-    if (!it) return `<div class="slot${i === me.slot ? ' active' : ''}"><span class="key">${i + 1}</span><span class="wn">–</span></div>`;
+    if (!it) return ''; // leerer Platz: nichts anzeigen
     const d = WEAPONS[it.w], r = RARITIES[d.rarity];
-    return `<div class="slot${i === me.slot ? ' active' : ''}" style="--rc:${r.css}"><span class="key">${i + 1}</span><span class="wn">${esc(d.name)}</span><span class="wr">${r.name} · ${AMMO[d.ammo].name}</span><span class="am">${it.ammo}<small>/${me.ammo[d.ammo] || 0}</small></span></div>`;
+    return `<div class="slot${i === me.slot ? ' active' : ''}" style="--rc:${r.css}"><span class="key">${i + 1}</span><span class="wn">${esc(d.name)}</span><span class="wr">${AMMO[d.ammo].name}</span><span class="am">${it.ammo}<small>/${me.ammo[d.ammo] || 0}</small></span></div>`;
   }).join('');
   $('ammolist').innerHTML = Object.entries(me.ammo).filter(([, n]) => n > 0).map(([a, n]) => `<span>${AMMO[a].name} <b>${n}</b></span>`).join('');
   $('medlist').innerHTML = [['bandage', 4], ['tourniquet', 5], ['medkit', 6], ['supply', 7]].map(([m, k]) => `<span class="${me.meds[m] > 0 ? '' : 'none'}"><kbd>${k}</kbd> ${MEDS[m].name} <b>${me.meds[m] || 0}</b></span>`).join('') + `<span class="hint"><kbd>H</kbd> automatisch behandeln</span>`;
 }
-function hudHealth() { $('shbar').style.width = (me.shield || 0) + '%'; $('shwrap').style.opacity = me.shield > 0 ? 1 : .45; $('shtext').textContent = Math.ceil(me.shield || 0); $('hpbar').style.width = me.hp + '%'; $('hpbar').style.background = me.hp > 50 ? '#e9f1e4' : me.hp > 25 ? '#f2c14e' : '#e8483b'; $('hptext').textContent = Math.ceil(me.hp); }
+function hudHealth() { $('shbar').style.width = (me.shield || 0) + '%'; $('shwrap').style.opacity = me.shield > 0 ? 1 : .45; $('shtext').textContent = Math.ceil(me.shield || 0); $('hpbar').style.width = me.hp + '%'; $('hpbar').style.background = me.hp > 50 ? 'var(--weiss)' : me.hp > 25 ? '#f2c14e' : '#e8483b'; $('hptext').textContent = Math.ceil(me.hp); }
 function addKill(killer, victim, w, zone) {
-  const d = w && (WEAPONS[w] || GEAR[w]); const el = document.createElement('div');
-  el.innerHTML = zone ? `<b>${esc(victim)}</b> <span style="color:#b996e8">Zone</span>` : `<b>${esc(killer)}</b> <span style="color:${d ? RARITIES[d.rarity].css : '#ccc'}">[${d ? esc(d.name) : '?'}]</span> <b>${esc(victim)}</b>`;
+  const d = w && (WEAPONS[w] || GEAR[w] || (TODESART[w] && { name: TODESART[w] })); const el = document.createElement('div');
+  el.innerHTML = w === 'aufgabe' ? `<b>${esc(victim)}</b> hat aufgegeben` : zone ? `<b>${esc(victim)}</b> <span style="color:var(--gas)">Giftgas</span>` : `${killer ? `<b>${esc(killer)}</b> ` : ''}<span style="color:${d?.rarity ? RARITIES[d.rarity].css : '#ccc'}">[${d ? esc(d.name) : '?'}]</span> <b>${esc(victim)}</b>`;
   $('killfeed').prepend(el); setTimeout(() => el.remove(), 6000);
 }
 // Bots frei wählbar (0 bis maxBots vom Server). B springt durch grobe Stufen, −/+ ändern um eins.
@@ -722,28 +755,37 @@ function nextBotStep(dir) {
 }
 function sendBots(n) { net.send({ t: 'settings', botCount: clampBots(n) }); }
 // Karte wählen (nur Host, nur in der Lobby). Die Wahl wird für das nächste Spiel gemerkt.
-const stepMap = (id, dir) => MAPS[(MAPS.findIndex(m => m.id === cleanMap(id)) + dir + MAPS.length) % MAPS.length].id;
+const KARTEN = MAPS.filter(m => !m.arena), ARENA = MAPS.find(m => m.arena); // Große Karten für Battle Royale, die kleine für alle anderen Spielarten
+const stepMap = (id, dir) => KARTEN[(KARTEN.findIndex(m => m.id === cleanMap(id)) + dir + KARTEN.length) % KARTEN.length].id;
 function rememberMap(id) { chosenMap = id; try { localStorage.setItem('ww-map', id); } catch (e) {} showMap(); }
-function sendMap(dir) { if (me.id !== game.host || game.phase !== 'lobby') return; const id = stepMap(game.map, dir); rememberMap(id); net.send({ t: 'settings', map: id }); }
+function sendMap(dir) { if (me.id !== game.host || game.phase !== 'lobby' || modusById(game.spielart).arena) return; const id = stepMap(game.map, dir); rememberMap(id); net.send({ t: 'settings', map: id }); }
+// Spielart wählen (nur Host, nur in der Lobby), ebenfalls gemerkt. Der Server wechselt dazu selbst auf die passende Karte.
+function rememberArt(id) { chosenArt = id; try { localStorage.setItem('ww-spielart', id); } catch (e) {} }
+function sendArt(id) { if (me.id !== game.host || game.phase !== 'lobby') return; rememberArt(id); net.send({ t: 'settings', spielart: id }); }
+const stepArt = (dir) => MODI[(MODI.findIndex(m => m.id === game.spielart) + dir + MODI.length) % MODI.length].id;
+/** „Trios“ im Battle Royale, sonst der Name der Spielart */
+const artName = () => { const a = modusById(game.spielart); return a.arena ? a.name : MODUS[game.teamSize] || 'Solo'; };
+const mitTeams = () => { const a = modusById(game.spielart); return a.arena ? a.teams > 0 : game.teamSize > 1; };
+const artenListe = (an) => `<div class="arten" role="radiogroup" aria-label="Spielart">${MODI.map(m => `<button type="button" role="radio" data-art="${m.id}" aria-checked="${m.id === an}">${esc(m.name)}</button>`).join('')}</div>`;
 function hudLobby() {
   const el = $('lobbypanel');
   if (game.phase !== 'lobby') { el.style.display = 'none'; return; }
   el.style.display = 'block';
-  const teams = {}; game.lobby.forEach(p => { (teams[p.team || 0] ||= []).push(p); });
+  const teams = {}; game.lobby.forEach(p => { if (!p.bot) (teams[p.team || 0] ||= []).push(p); });
   const host = game.lobby.find(p => p.id === game.host);
-  const modeName = { 1: 'Solo', 2: 'Duos', 3: 'Trios', 4: 'Squads' }[game.teamSize];
+  const modeName = artName(), arena = modusById(game.spielart).arena;
   const own=me.id===game.host;
-  el.innerHTML = `<h3>Lobby · ${modeName}</h3>
-    <p>${game.lobby.length} Spieler · ${game.botCount} Bots beim Start · Karte ${esc(mapName(game.map))}</p>` +
+  el.innerHTML = `<h3>Übungsplatz</h3>
+    <p>${modeName} auf ${esc(mapName(game.map))}, ${game.botCount} Bots beim Start</p>` +
     Object.entries(teams).sort((a,b)=>a[0]-b[0]).map(([t,ps]) =>
-      `<div class="team">${game.teamSize===1?'':`<b style="color:${teamCss(+t)}">${+t?'Team '+t:'Automatische Zuteilung'}</b>`}${ps.map(p=>`<div>${esc(p.name)}${p.id===me.id?' (du)':''}${p.id===game.host?' ★':''}</div>`).join('')}</div>`).join('') +
-    (own ? `<div class="botrow"><button data-action="mapPrev" class="secondary step" title="Vorige Karte">‹</button><button data-action="mapNext" class="secondary" title="K: nächste Karte">Karte · ${esc(mapName(game.map))} <kbd>K</kbd></button><button data-action="mapNext" class="secondary step" title="Nächste Karte">›</button></div>
-    <button data-action="mode" class="secondary">Modus wechseln <kbd>M</kbd></button>
-    <div class="botrow"><button data-action="botsDown" class="secondary step" title="Ein Bot weniger">−</button><button data-action="bots" class="secondary" title="B: nächste Stufe, Umschalt+B: vorige">Bots · ${game.botCount} <kbd>B</kbd></button><button data-action="botsUp" class="secondary step" title="Ein Bot mehr">+</button></div>` : `<p>Warte auf ${esc(host?.name||'den Host')} …</p>`) +
-    (game.teamSize>1 ? '<button data-action="team" class="secondary">Team wechseln <kbd>T</kbd></button>' : '') +
-    (own ? '<button data-action="start">Match starten <span>Enter ↵</span></button>' : '') +
-    '<button data-action="lobby" class="secondary">Lobby &amp; Spind <kbd>O</kbd></button>' +
-    '<p>Ins Bild klicken und mit WASD üben. <kbd>N</kbd> tanzen. <kbd>L</kbd> gibt dir Beute. Mit <kbd>Esc</kbd> wird die Maus frei.</p>';
+      `<div class="team">${!mitTeams()?'':`<b style="color:${teamCss(+t)}">${+t?'Team '+t:'Automatische Zuteilung'}</b>`}${ps.map(p=>`<div>${esc(p.name)}${p.id===me.id?' (du)':''}${p.id===game.host&&game.lobby.length>1?', Gastgeber':''}</div>`).join('')}</div>`).join('') +
+    (own ? `<div class="botrow"><button data-action="artPrev" class="secondary step" title="Vorige Spielart">‹</button><button data-action="artNext" class="secondary" title="J: nächste Spielart">${esc(modusById(game.spielart).name)} <kbd>J</kbd></button><button data-action="artNext" class="secondary step" title="Nächste Spielart">›</button></div>` + (arena ? '' : `<div class="botrow"><button data-action="mapPrev" class="secondary step" title="Vorige Karte">‹</button><button data-action="mapNext" class="secondary" title="K: nächste Karte">${esc(mapName(game.map))} <kbd>K</kbd></button><button data-action="mapNext" class="secondary step" title="Nächste Karte">›</button></div>
+    <button data-action="mode" class="secondary">${modeName} <kbd>M</kbd></button>`) + `
+    <div class="botrow"><button data-action="botsDown" class="secondary step" title="Ein Bot weniger">−</button><button data-action="bots" class="secondary" title="B: nächste Stufe, Umschalt+B: vorige">${game.botCount} Bots <kbd>B</kbd></button><button data-action="botsUp" class="secondary step" title="Ein Bot mehr">+</button></div>` : `<p>Warte auf ${esc(host?.name||'den Host')} …</p>`) +
+    (mitTeams() ? '<button data-action="team" class="secondary">Team wechseln <kbd>T</kbd></button>' : '') +
+    (own ? '<button data-action="start">Runde starten <kbd>Enter</kbd></button>' : '') +
+    '<button data-action="lobby" class="secondary">Zur Lobby <kbd>O</kbd></button>' +
+    '<p>Klick ins Bild zum Üben. <kbd>L</kbd> gibt dir Beute, <kbd>Esc</kbd> macht die Maus frei.</p>';
 }
 $('lobbypanel').addEventListener('click',e=>{
   const button=e.target.closest('button');
@@ -755,6 +797,8 @@ $('lobbypanel').addEventListener('click',e=>{
     case 'bots': sendBots(nextBotStep(1)); break;
     case 'botsDown': sendBots(game.botCount - 1); break;
     case 'botsUp': sendBots(game.botCount + 1); break;
+    case 'artPrev': sendArt(stepArt(-1)); break;
+    case 'artNext': sendArt(stepArt(1)); break;
     case 'mapPrev': sendMap(-1); break;
     case 'mapNext': sendMap(1); break;
     case 'team': net.send({t:'team',team:nextTeam()}); break;
@@ -763,42 +807,20 @@ $('lobbypanel').addEventListener('click',e=>{
 });
 function fmtTime(ms) { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
 
-// Minikarte
-const mini = $('minimap'), mctx = mini.getContext('2d');
-const mapImg = document.createElement('canvas'); mapImg.width = mapImg.height = 200;
-function drawMapImg() {
-  const c = mapImg.getContext('2d'), img = c.createImageData(200, 200);
-  for (let j = 0; j < 200; j++) for (let i = 0; i < 200; i++) {
-    const x = (i / 200 - 0.5) * WORLD_SIZE, z = (j / 200 - 0.5) * WORLD_SIZE, h = heightAt(x, z);
-    let cc = extraMapColor(h) || (h < 0 ? [79, 163, 199] : h < 2 ? [227, 211, 160] : h < 60 ? [143, 191, 90] : h < 130 ? [120, 140, 90] : h < 160 ? [154, 151, 143] : [244, 246, 248]);
-    if (h > 0 && roadDist(x, z) < 4) cc = [180, 149, 100];
-    img.data.set([...cc, 255], (j * 200 + i) * 4);
-  }
-  c.putImageData(img, 0, 0);
+// Minikarte (src/game/minimap.js) und große Inselkarte (src/game/map.js), beide mit demselben Zustand
+function kartenZustand() {
+  const live = game.phase !== 'lobby', z = live && game.zone, b = live && game.bus ? busState() : null, r = me.zuschau ? remotes.get(me.zuschau) : null; // beim Zuschauen dessen Standort
+  return {
+    phase: game.phase, me: r ? { x: r.cur.x, z: r.cur.z, yaw: r.yaw } : { x: me.pos.x, z: me.pos.z, yaw: me.yaw }, luft: !r && !!me.air, klein: !!modus.aktiv,
+    mates: [...remotes.values()].filter(q => q !== r && isMate(q) && q.alive && q.hasPos).map(q => ({ name: q.name, css: teamCss(q.team), x: q.cur.x, z: q.cur.z, yaw: q.yaw, down: !!q.down })),
+    zone: z ? zoneNow() : null, next: z && z.idx >= 0 ? { x: z.ncx, z: z.ncz, r: z.nr } : null, plan: z || null, jetzt: serverNow(),
+    bus: b && !b.done ? { from: game.bus.from, to: game.bus.to, x: b.x, z: b.z } : null,
+  };
 }
-drawMapImg();
-function drawMini() {
-  const W = mini.width; mctx.drawImage(mapImg, 0, 0, W, W);
-  const toM = (v) => (v / WORLD_SIZE + 0.5) * W, s = W / WORLD_SIZE;
-  mctx.fillStyle = '#fff'; mctx.strokeStyle = '#333'; mctx.lineWidth = 1.5;
-  world.POIS.forEach(p => { mctx.beginPath(); mctx.arc(toM(p.x), toM(p.z), 2.5, 0, 7); mctx.fill(); mctx.stroke(); });
-  if (game.bus && (me.air === 'bus' || game.phase === 'match' && busState().k < 1)) {
-    mctx.strokeStyle = '#ffffffaa'; mctx.setLineDash([4, 3]); mctx.beginPath(); mctx.moveTo(toM(game.bus.from[0]), toM(game.bus.from[1])); mctx.lineTo(toM(game.bus.to[0]), toM(game.bus.to[1])); mctx.stroke(); mctx.setLineDash([]);
-    const b = busState(); mctx.fillStyle = '#f2c14e'; mctx.beginPath(); mctx.arc(toM(b.x), toM(b.z), 4, 0, 7); mctx.fill();
-  }
-  const zn = zoneNow();
-  if (zn && game.phase !== 'lobby') {
-    mctx.save(); mctx.fillStyle = '#6a3cc055'; mctx.beginPath(); mctx.rect(0, 0, W, W); mctx.arc(toM(zn.x), toM(zn.z), zn.r * s, 0, 7, true); mctx.fill('evenodd'); mctx.restore();
-    mctx.strokeStyle = '#b07cff'; mctx.lineWidth = 2; mctx.beginPath(); mctx.arc(toM(zn.x), toM(zn.z), zn.r * s, 0, 7); mctx.stroke();
-    mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.5; mctx.beginPath(); mctx.arc(toM(game.zone.ncx), toM(game.zone.ncz), game.zone.nr * s, 0, 7); mctx.stroke();
-  }
-  for (const r of remotes.values()) if (isMate(r) && r.alive) { mctx.fillStyle = r.down && Math.sin(clockT * 8) > 0 ? '#ff4b3b' : teamCss(r.team); mctx.beginPath(); mctx.arc(toM(r.cur.x), toM(r.cur.z), 3.5, 0, 7); mctx.fill(); }
-  teamMap.drawMini(mctx, toM);
-  gear.drawMini(mctx, toM, serverNow());
-  mctx.save(); mctx.translate(toM(me.pos.x), toM(me.pos.z)); mctx.rotate(-me.yaw);
-  mctx.fillStyle = '#e8483b'; mctx.beginPath(); mctx.moveTo(0, -8); mctx.lineTo(5, 6); mctx.lineTo(-5, 6); mctx.fill(); mctx.restore();
-}
-
+const mini = $('minimap');
+/** Team-Markierungen und Ziele der Spielart (Flaggen, Zonen, Marken) für Minikarte und Kompass */
+const markierungen = () => { const l = teamMap.list(); for (const z of modus.ziele()) l.push({ x: z.p[0], z: z.p[2], color: z.f, label: /^[A-C]$/.test(z.zeichen) ? z.zeichen : '' }); return l; };
+const minimap = createMinimap({ canvas: mini, hud: $('hud'), bild: luftbild, view: kartenZustand, pings: markierungen, extras: [(c, toM) => gear.drawMini(c, toM, serverNow()), (c, toM) => fahrzeuge.drawMini(c, toM)] });
 // Große Inselkarte (src/game/map.js): gibt die Maus frei und stellt den Pointer-Lock danach wieder her
 let mapRelock = false;
 const rayFromCamera = (o, d, far) => col.raycast(o, d, far);
@@ -806,15 +828,7 @@ const teamMap = createTeamMap({
   THREE, scene, camera, hud: $('hud'), minimap: mini, pois: () => world.POIS, toast,
   myId: () => me.id, send: msg => net && net.send(msg),
   who: id => { const p = id === me.id ? me : remotes.get(id); return p ? { name: p.name, color: p.color } : null; },
-  view: () => {
-    const live = game.phase !== 'lobby', z = live && game.zone, b = live && game.bus ? busState() : null;
-    return {
-      phase: game.phase, me: { x: me.pos.x, z: me.pos.z, yaw: me.yaw },
-      mates: [...remotes.values()].filter(r => isMate(r) && r.alive && r.hasPos).map(r => ({ name: r.name, css: teamCss(r.team), x: r.cur.x, z: r.cur.z })),
-      zone: z ? zoneNow() : null, next: z && z.idx >= 0 ? { x: z.ncx, z: z.ncz, r: z.nr } : null,
-      bus: b && !b.done ? { from: game.bus.from, to: game.bus.to, x: b.x, z: b.z } : null,
-    };
-  },
+  view: kartenZustand, bild: luftbild,
   onToggle: open => {
     firing = fireHeld = adsHeld = dragging = false;
     if (open) { mapRelock = isLocked() && !dragMode; if (isLocked()) document.exitPointerLock(); }
@@ -824,33 +838,38 @@ const teamMap = createTeamMap({
 });
 
 // ---------- Netzwerk ----------
-let net = null;
+let net = null, abgelehnt = false, helloName = '';
 function syncTime(m) { if (m.now) { const off = m.now - Date.now(); game.timeOffset = game.timeOffset ? game.timeOffset * 0.9 + off * 0.1 : off; } }
 function onNet(m) {
   syncTime(m);
+  if (modus.onNet(m) && m.t !== 'stufe') return;
   switch (m.t) {
+    case 'anmeldung': abgelehnt = true; kontoUI.abgelehnt(m, helloName); break; // Host lehnt ab: neu anmelden, dann zweites hello
     case 'welcome': {
       // Der Host bringt seine Kartenwahl mit (settings unten, Antwort „map“); alle anderen übernehmen die des Servers.
       const hostPick = m.phase === 'lobby' && m.host === m.id;
       game.map = cleanMap(m.map); if (!hostPick) switchWorld(game.map);
       me.id = m.id; me.color = m.color; me.name = m.name;
-      if (m.profil) { Fortschritt.uebernehmen(m.profil); lobby.refreshProfil?.(); } // Skins/Fortschritt, die der Host unter diesem Namen kennt
+      abgelehnt = false; if (m.konto) { Konto.bestaetigt(); if (m.konto === 'neu') toast('Dein Konto ist bei diesem Gastgeber gespeichert'); }
+      if (m.profil) { Fortschritt.uebernehmen(m.profil); lobby.refreshProfil?.(); } // Skins/Fortschritt, die der Host in diesem Konto kennt
       myModel = buildSkinnedPlayer(ctx0(m.id * 31 + 7), skinById(m.skin), m.color);
       myModel.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(myModel);
       me.skin = m.skin; me.glider = m.glider; setMyGlider(m.color, m.glider);
       lobby.setConnected(m.name); hudParty();
-      m.players.forEach(p => { const r = addRemote(p); if (p.down) r.down = { until: p.down }; }); m.items.forEach(addItem); m.opened.forEach(setOpened);
-      game.phase = m.phase === 'match' ? 'match' : m.phase; game.teamSize = m.teamSize; game.host = m.host; game.bus = m.bus; game.zone = m.zone;
+      m.players.forEach(p => { const r = addRemote(p); if (p.down) r.down = { until: p.down }; }); m.items.forEach(addItem); m.opened.forEach(setOpened); interaktiv.stand(m.tueren);
+      if (m.fahrzeuge) fahrzeuge.onNet({ t: 'fahrzeuge', l: m.fahrzeuge });
+      game.phase = m.phase === 'match' ? 'match' : m.phase; game.teamSize = m.teamSize; game.host = m.host; game.bus = m.bus; game.zone = m.zone; game.spielart = m.spielart || 'royale'; if (m.modus && m.phase === 'match') modusStart(m.modus);
       if (m.phase === 'lobby') { me.alive = true; spawnAt(m.spawn); }
-      else { me.alive = false; me.inMatch = false; toast('Match läuft – du schaust zu bis zur nächsten Runde'); }
+      else { me.alive = false; me.inMatch = false; if (!m.modus) toast('Match läuft – du schaust zu bis zur nächsten Runde'); }
       refreshHeldModels(); hudInventory(); hudHealth(); if (m.phase==='lobby') addDummies(); else cycleSpectate(1);
       if (m.phase === 'lobby' && me.id===game.host && !SHOT) {
         net.send({t:'settings',teamSize:+$('mode').value,botCount:clampBots(+$('bots').value)});
       }
-      if (hostPick) net.send({ t: 'settings', map: chosenMap });
+      if (hostPick) net.send({ t: 'settings', map: chosenMap, ...(!SHOT && { spielart: chosenArt }) });
       break;
     }
     case 'map': { // Host hat in der Lobby eine andere Karte gewählt
+      fahrzeuge.leeren(); // die neuen Fahrzeuge schickt der Server, sobald die Karte steht
       game.map = cleanMap(m.map);
       if (switchWorld(game.map)) toast(`Karte: ${mapName(game.map)}`, '#7fe0ff');
       for (const iid of [...items.keys()]) removeItem(iid);
@@ -859,7 +878,7 @@ function onNet(m) {
     }
     case 'lobby': {
       if (m.map) game.map = cleanMap(m.map);
-      game.botCount = m.botCount ?? 0; game.maxBots = m.maxBots; game.lobby = m.players; game.teamSize = m.teamSize; game.host = m.host;
+      game.spielart = m.spielart || 'royale'; game.botCount = m.botCount ?? 0; game.maxBots = m.maxBots; game.lobby = m.players; game.teamSize = m.teamSize; game.host = m.host;
       for (const p of m.players) {
         if (p.id === me.id) { me.team = p.team; me.kills = p.kills; continue; }
         const r = remotes.get(p.id); if (r) { Object.assign(r, { team: p.team, kills: p.kills, inMatch: p.inMatch, alive: p.alive, name: p.name }); refreshTag(r); }
@@ -876,7 +895,7 @@ function onNet(m) {
       const def = WEAPONS[m.w], dir = tmpV.subVectors(b, a), weit = dir.length(); dir.divideScalar(weit || 1);
       effekte.leuchtspur(a, b, def?.energy); if (r) fernFeuer(r, def, dir);
       if (b.distanceTo(camera.position) < 140) { const h = col.raycast(tmpV2.copy(b).addScaledVector(dir, -0.4), dir, 0.8); if (h) einschlag(h); }
-      sound.shot(WEAPONS[m.w]?.sound || 'rifle', a.distanceTo(me.pos), a, m.id); break;
+      sound.shot(def?.klang || def?.sound || 'rifle', a.distanceTo(me.pos), a, m.id); interaktiv.aufscheuchen(a); break;
     }
     case 'hp': {
       if (m.id === me.id) {
@@ -884,26 +903,34 @@ function onNet(m) {
         if (m.br) { toast('Schild gebrochen!', '#69deff'); }
         if (!m.heal && !m.bl && (m.hp < 100 || !m.sh)) hurtFlash(!m.by);
       }
-      else { const r = remotes.get(m.id); if (r) { r.hp = m.hp; if (m.sh != null) r.shield = m.sh; } if (m.br && m.by === me.id) toast('Gegnerschild gebrochen', '#69deff'); }
+      else { const r = remotes.get(m.id); if (r) { r.hp = m.hp; if (m.sh != null) r.shield = m.sh; if (m.dmg > 0 && !m.heal && !m.bl) r.leben.treffer(); } if (m.br && m.by === me.id) toast('Gegnerschild gebrochen', '#69deff'); }
       if (m.by && m.dmg > 0 && m.by !== me.id && !m.bl) {
         const tgt = m.id === me.id ? me.pos : remotes.get(m.id)?.cur, src = m.by === me.id ? me.pos : remotes.get(m.by)?.cur;
         if (tgt && m.id !== me.id && m.id !== me.zuschau) { const dir = src ? tgt.clone().sub(src).setY(0).normalize() : null; blood.spray(tgt.clone().setY(tgt.y + (m.head ? 1.65 : 1.2)), dir, m.head ? 18 : 10, 0.9); }
       }
       break;
     }
+    case 'respawn': { // Einstieg in den Spielarten der kleinen Karte
+      if (m.id !== me.id) { const r = remotes.get(m.id); if (r) { Object.assign(r, { alive: true, inMatch: true, hp: 100, collapse: null, killerPos: null, hasPos: false, dreh: undefined }); r.leben.neu(r.parts); applyRemoteState(r, { p: m.p, y: m.y, pi: 0, po: 'idle', w: m.waffen[0] }); } break; }
+      Object.assign(me, { alive: true, inMatch: true, hp: 100, shield: 0, collapse: null, deathT: -1, wantSpectate: false, spectate: null, yaw: m.y, pitch: 0, slot: 0 }); modus.wieder = 0;
+      spawnAt({ x: m.p[0], y: m.p[1], z: m.p[2] }); clearInventory(); ausruesten(m.waffen); hudHealth();
+      $('death').style.display = 'none'; $('spectating').textContent = ''; runde.ende = 0; break;
+    }
+    case 'stufe': if (m.id === me.id && me.alive) { clearInventory(); ausruesten([m.w]); toast(`Nächste Waffe: ${WEAPONS[m.w].name}`, '#7fe0ff'); sound.pickup(); } break;
     case 'kill': {
       const k = m.killer === me.id ? me : remotes.get(m.killer); const v = m.victim === me.id ? me : remotes.get(m.victim);
-      if (k) k.kills = m.kills; addKill(k ? k.name : '?', v ? v.name : '?', m.w, m.zone);
+      if (k) k.kills = m.kills; addKill(k ? k.name : TODESART[m.w] ? '' : '?', v ? v.name : '?', m.w, m.zone);
       const kp = k === me ? me.pos.clone() : k && k.cur ? k.cur.clone() : null;
-      if (m.victim === me.id) die(m.zone ? 'der Zone' : k ? k.name : 'jemand', m.w, m.place, kp, m.bleed);
+      if (m.victim === me.id && m.wieder) modus.wieder = m.wieder;
+      if (m.victim === me.id) die(m.zone ? 'dem Giftgas' : k ? k.name : 'jemand', m.w, m.place, kp, m.bleed);
       else { if (m.killer === me.id && me.inMatch) fortschritt(Fortschritt.addKill()); const r = remotes.get(m.victim); if (r) { r.killerPos = kp; r.bleedOut = m.bleed; r.alive = false; r.bleed = null; r.down = null; } if (me.helping && me.helping.id === m.victim) me.helping = null; if (m.killer === me.id) toast(`Du hast ${v ? v.name : 'jemanden'} eliminiert`, '#f5a623'); }
       break;
     }
     case 'phase': {
-      teamMap.clearPings();
+      teamMap.clearPings(); if (m.phase === 'bus' || m.phase === 'arena' || m.phase === 'lobby') interaktiv.stand();
       if (m.phase === 'bus' || m.phase === 'lobby') { gear.clearDeployables(); $('spectating').textContent=''; blood.clear(); effekte.leeren(); me.collapse = null; me.deathT = -1; me.wantSpectate = false; me.down = null; me.helping = null; for (const r of remotes.values()) { r.collapse = null; r.bleed = null; r.down = null; } }
       if (m.phase === 'bus') {
-        $('paused').style.display='none'; $('help').style.display='none';
+        $('paused').style.display='none'; runde = { start: serverNow(), ende: 0, platz: 0, ep: Fortschritt.stats().ep }; zeigeEinsatz();
         me.jumpBuf=-1; me.mantle=null; me.swimming=false; me.sprint=false; me.vel.set(0,0,0);
         me.yaw=Math.atan2(m.bus.from[0]-m.bus.to[0],m.bus.from[1]-m.bus.to[1]); me.pitch=-.26;
         game.phase = 'match'; game.bus = m.bus; game.zone = m.zone; game.endInfo = null;
@@ -913,8 +940,15 @@ function onNet(m) {
         containers.forEach(c => { c.opened = false; c.openT = null; if (c.lid) c.lid.rotation.x = 0; });
         $('death').style.display = 'none'; $('endscreen').style.display = 'none'; me.spectate = null;
         toast('Abflug! Leertaste zum Abspringen', '#f2c14e'); hudLobby(); fortschritt(Fortschritt.addMatch()); stopEmote(); closeWheel(); if (lobby.visible) lobby.hide();
+      } else if (m.phase === 'arena') { // Spielart auf der kleinen Karte; die Einstiege folgen als „respawn“
+        gear.clearDeployables(); blood.clear(); effekte.leeren(); $('paused').style.display = 'none'; $('help').style.display = 'none';
+        game.phase = 'match'; game.bus = null; game.zone = null; game.endInfo = null; me.fly = false; me.air = null; me.inMatch = true; me.kills = 0;
+        for (const [id, r] of remotes) if (r.dummy) removeRemote(id);
+        for (const id of [...items.keys()]) removeItem(id);
+        $('death').style.display = 'none'; $('endscreen').style.display = 'none';
+        runde = { start: serverNow(), ende: 0, platz: 0, ep: Fortschritt.stats().ep }; modusStart(m.modus); hudLobby(); fortschritt(Fortschritt.addMatch()); stopEmote(); closeWheel(); if (lobby.visible) lobby.hide();
       } else if (m.phase === 'lobby') {
-        game.phase = 'lobby'; game.bus = null; game.zone = null; me.air = null; me.alive = true; me.inMatch = false; me.hp = 100; me.shield = 0; hudHealth();
+        modus.ende(); for (const r of remotes.values()) r.tagKey = null; game.phase = 'lobby'; game.bus = null; game.zone = null; me.air = null; me.alive = true; me.inMatch = false; me.hp = 100; me.shield = 0; hudHealth();
         clearInventory(); for (const id of [...items.keys()]) removeItem(id);
         containers.forEach(c => { c.opened = false; c.openT = null; if (c.lid) c.lid.rotation.x = 0; });
         $('death').style.display = 'none'; $('endscreen').style.display = 'none'; me.spectate = null;
@@ -924,13 +958,12 @@ function onNet(m) {
       }
       break;
     }
-    case 'zone': game.zone = m.zone; toast('Die Zone zieht sich zusammen!', '#b07cff'); break;
+    case 'zone': game.zone = m.zone; toast('Neuer sicherer Bereich: Das Giftgas rückt nach', GAS_FARBE); break;
     case 'end': {
       game.phase = 'end'; game.endInfo = m; const won = m.team != null && m.team === me.team && me.inMatch;
       $('endscreen').style.display = 'flex';
-      $('endtitle').textContent = won ? '#1 · SIEG!' : m.team == null ? 'Niemand hat überlebt' : 'Match vorbei';
-      $('endtext').textContent = m.winners && m.winners.length ? `Gewonnen: ${m.winners.join(', ')}` : '';
       if (won) { sound.win(); fortschritt(Fortschritt.addSieg()); }
+      menue.close('aktion'); rundenEnde(won, m);
       break;
     }
     case 'items': m.items.forEach(addItem); break;
@@ -949,28 +982,36 @@ function onNet(m) {
       } else { const r = remotes.get(m.id); if (r) r.bleed = b; }
       break;
     }
-    default: gear.onNet(m, serverNow());
+    default: if (!interaktiv.onNet(m) && !fahrzeuge.onNet(m)) gear.onNet(m, serverNow());
   }
 }
 function spawnAt(s) {
-  me.pos.set(s.x, heightAt(s.x, s.z) + 0.05, s.z);
-  const f = col.floorBelow(s.x, me.pos.y + 3, s.z, 3.2); if (f != null && f > me.pos.y) me.pos.y = f + 0.05;
-  me.jumpBuf=-1; me.lastGround=clockT; me.fly=false; me.swimming=false; me.grounded=false; me.onFloor=false;
+  me.pos.set(s.x, (s.y ?? heightAt(s.x, s.z)) + 0.05, s.z);
+  const f = s.y != null ? null : col.floorBelow(s.x, me.pos.y + 3, s.z, 3.2); if (f != null && f > me.pos.y) me.pos.y = f + 0.05;
+  me.seil = null; me.jumpBuf=-1; me.lastGround=clockT; me.fly=false; me.swimming=false; me.grounded=false; me.onFloor=false;
   me.vel.set(0, 0, 0); me.stance = 'stand'; me.sliding = false; me.air = null; me.mantle = null; haltung.setze('stand'); anlauf.tempo = 0; me.eye = haltung.auge;
 }
+function modusStart(m) {
+  for (const z of m.stand.l) { const p = z[0] === me.id ? me : remotes.get(z[0]); if (p) { p.team = z[5]; p.inMatch = true; } }
+  modus.start(m); for (const r of remotes.values()) { r.tagKey = null; refreshTag(r); }
+}
+/** Feste Ausrüstung der Spielarten: volle Magazine und Vorrat. */
+function ausruesten(waffen) { const a = ausruestung(waffen); me.inv = a.inv; me.ammo = a.am; me.slot = 0; refreshHeldModels(); hudInventory(); }
 function die(by, w, place, killerPos, bleedOut) {
   if (myModel && !me.air) { me.bleedOut = bleedOut; startCollapse(me, myModel.userData.parts, me.yaw, killerPos, me.pos); me.collapse.blick = me.pitch; me.collapse.auge = me.eye; }
   me.deathT = 0; me.wantSpectate = true; me.spectate = null;
-  me.alive = false; me.down = null; me.helping = null; clearInventory(); firing = false; me.air = null; if (myGlider) myGlider.visible = false;
+  me.alive = false; me.seil = null; me.down = null; me.helping = null; clearInventory(); firing = false; me.air = null; if (myGlider) myGlider.visible = false;
   $('death').style.display = 'flex';
-  $('deathtitle').textContent = place ? `Platz ${place}` : 'Du wurdest eliminiert';
-  $('deathtext').textContent = bleedOut ? `Verblutet · Wunde von ${by}` : `Eliminiert von ${by}${w && (WEAPONS[w] || GEAR[w]) ? ' mit ' + (WEAPONS[w] || GEAR[w]).name : ''}`;
+  runde.ende = serverNow(); runde.platz = place || 0;
+  $('deathtitle').textContent = modus.aktiv ? 'Ausgeschaltet' : place ? `Platz ${place}` : 'Eliminiert';
+  $('deathtext').textContent = w === 'aufgabe' ? 'Du hast die Runde verlassen' : TODESART[w] ? TODESART[w] + (by && by !== 'jemand' ? ` · ${by}` : '') : bleedOut ? `Verblutet an einer Wunde von ${by}` : `Eliminiert von ${by}${w && (WEAPONS[w] || GEAR[w]) ? ' mit ' + (WEAPONS[w] || GEAR[w]).name : ''}`;
+  document.querySelector('#death .deathkey').style.display = modus.aktiv ? 'none' : '';
   if (!me.collapse) { me.wantSpectate = false; cycleSpectate(1); }
 }
 // Nach dem Tod (oder am Rundenende) mit Enter zurück in die Lobby. Der Server beendet die Runde sofort,
 // wenn kein Mensch mehr lebt; sonst wartet man im Lobby-Bildschirm, bis die anderen fertig sind.
-function zurLobby() {
-  net.send({ t: 'returnLobby' });
+function zurLobby(aufgeben = false) {
+  net.send({ t: 'returnLobby', ...(aufgeben && { aufgeben: 1 }) });
   if (game.phase === 'end' || SHOT) return;
   if (isLocked()) document.exitPointerLock();
   stopEmote(); closeWheel(); if (!lobby.visible) lobby.show(); hudParty();
@@ -981,7 +1022,7 @@ function cycleSpectate(dir) {
   if (!alive.length) { me.spectate = null; $('spectating').textContent = ''; return; }
   const i = Math.max(0, alive.findIndex(r => r.id === me.spectate));
   me.spectate = alive[(i + dir + alive.length) % alive.length].id;
-  const r = remotes.get(me.spectate); $('spectating').textContent = r ? `Du schaust ${r.name} zu · Klick: nächster Spieler · Enter: Lobby` : '';
+  const r = remotes.get(me.spectate); $('spectating').textContent = r ? `Du siehst ${r.name} zu. Klick: nächster Spieler, Enter: Lobby` : '';
 }
 function bleedTrail(ent, pos, dt) {
   ent.trailT = (ent.trailT || 0) - dt; if (ent.trailT > 0) return;
@@ -1009,16 +1050,20 @@ function hurtFlash(zone) { const v = $('vignette'); v.classList.toggle('zone', !
 let sendT = 0;
 function sendState(dt) {
   sendT += dt; if (sendT < 1 / 15) return; sendT = 0;
-  const w = me.down ? null : currentWeapon();
+  const w = me.down || fahrzeuge.faehrt ? null : currentWeapon();
   net.send({ t: 'state', s: { p: [+me.pos.x.toFixed(2), +me.pos.y.toFixed(2), +me.pos.z.toFixed(2)], y: +me.yaw.toFixed(3), pi: +me.pitch.toFixed(3), po: currentPose(), w: w ? w.w : null,
-    inv: me.inv.map(i => i && { w: i.w, m: i.ammo }), am: me.ammo, md: me.meds, gr: gear.stateList(), u: me.using ? 1 : 0, rl: me.reloadT > 0 ? 1 : 0 } });
+    inv: me.inv.map(i => i && { w: i.w, m: i.ammo }), am: me.ammo, md: me.meds, gr: gear.stateList(), u: me.using ? 1 : 0, rl: me.reloadT > 0 ? 1 : 0, lu: inLuft() ? 1 : 0 } });
 }
+/** Sprung oder Sturz (kurze Aussetzer an Stufen zählen nicht). */
+const inLuft = () => me.alive && !me.grounded && !me.air && !me.swimming && !me.mantle && !me.down && clockT - me.lastGround > 0.1;
 /** Ab etwa einem Drittel des Anlaufs sieht und hört man Rennen statt Gehen. */
 const laeuft = () => me.sprint && anlauf.anteil > 0.35;
 function currentPose() {
   if (!me.alive) return 'dead';
   if (me.down) return me.moving ? 'downCrawl' : 'down';
+  if (me.sitz) return 'sitz';
   if (me.air) return me.air;
+  if (me.seil) return 'seil';
   if (me.emote) return 'emote:' + me.emote.id;
   if (me.helping) return 'crouch';
   if (me.mantle) return 'crouch';
@@ -1076,7 +1121,7 @@ function updateAirborne(dt) {
   const g = heightAt(me.pos.x, me.pos.z);
   const landed = res.ground || me.pos.y <= g || (g < WATER_LEVEL - 1.2 && me.pos.y < WATER_LEVEL - 1);
   if (landed) { me.jumpBuf=-1; me.lastGround=clockT; sound.land(); me.pos.y = Math.max(me.pos.y, g); me.air = null; me.vel.y = 0; me.vel.multiplyScalar(0.3); me.grounded = true; }
-  const lim = WORLD_SIZE / 2 - 5; me.pos.x = Math.max(-lim, Math.min(lim, me.pos.x)); me.pos.z = Math.max(-lim, Math.min(lim, me.pos.z));
+  const lim = extraMap()?.arena?.grenze || WORLD_SIZE / 2 - 5; me.pos.x = Math.max(-lim, Math.min(lim, me.pos.x)); me.pos.z = Math.max(-lim, Math.min(lim, me.pos.z));
   haltung.setze('stand'); anlauf.halten(Math.hypot(me.vel.x, me.vel.z), true); me.eye = haltung.auge; me.surface = { name: me.air === 'fall' ? `Freier Fall · ${Math.round(above)} m` : me.air === 'glide' ? `Gleiten · ${Math.round(above)} m` : 'Gelandet' };
 }
 
@@ -1099,9 +1144,10 @@ function tryMantle() {
     o.set(me.pos.x - f.z * sd, me.pos.y + hy, me.pos.z + f.x * sd); const h = col.raycast(o, f, 1.0);
     if (h && (!hit || h.distance < hit.distance)) hit = h;
   }
-  if (!hit) { me.mdbg = 'nohit'; return false; }
-  const ax = me.pos.x + f.x * (hit.distance + 0.45), az = me.pos.z + f.z * (hit.distance + 0.45);
-  const top = col.floorBelow(ax, me.pos.y + 2.2, az, 2.2); if (top == null) { me.mdbg = 'notop'; return false; }
+  if (!hit || hit.tuer != null) { me.mdbg = 'nohit'; return false; } // geschlossene Türen sind keine Kante
+  let ax, az, top = null; // hinter der Kante stehen; bei dünnen Wänden (Fensterbank) direkt darauf
+  for (const tief of [0.45, 0.16]) { ax = me.pos.x + f.x * (hit.distance + tief); az = me.pos.z + f.z * (hit.distance + tief); top = col.floorBelow(ax, me.pos.y + 2.2, az, 2.2); if (top != null && top - me.pos.y >= 0.45) break; }
+  if (top == null) { me.mdbg = 'notop'; return false; }
   const hgt = top - me.pos.y; if (hgt < 0.45 || hgt > 1.95) { me.mdbg = 'h' + hgt.toFixed(2); return false; }
   const tgt = new THREE.Vector3(ax, top + 0.02, az); const r = col.capsule(tgt, 1.2, R * 0.9);
   if (Math.abs(r.dx) + Math.abs(r.dz) > 0.05 || r.dy < -0.02) { me.mdbg = 'blocked'; return false; }
@@ -1124,6 +1170,7 @@ function updateMovement(dt) {
     me.pos.y = Math.max(me.pos.y, heightAt(me.pos.x, me.pos.z)); me.grounded = false; me.surface = { name: 'Erkundungsflug' };
     return;
   }
+  if (interaktiv.bewege(dt)) return; // Seilwinde/Seilrutsche
   if (me.mantle) {
     const m = me.mantle; m.t += dt; const k = Math.min(1, m.t / m.dur);
     const up = Math.min(1, k * 1.6), fw = Math.max(0, (k - 0.35) / 0.65);
@@ -1206,8 +1253,9 @@ function updateMovement(dt) {
   const h = haltung.h;
   const res = col.capsule(me.pos, h, R);
   me.pos.x += res.dx; me.pos.y += res.dy; me.pos.z += res.dz;
-  me.onFloor = res.ground;
-  if (res.ground) { me.grounded = true; if (me.vel.y < 0) me.vel.y = 0; }
+  const aufFahrzeug = fahrzeuge.schieben(me.pos, h, me.vel);
+  me.onFloor = res.ground || aufFahrzeug;
+  if (me.onFloor) { me.grounded = true; if (me.vel.y < 0) me.vel.y = 0; }
   else if (res.dy < -1e-3 && me.vel.y > 0) me.vel.y = 0;
   // Erst prüfen, ob sich eine echte Stufe vor uns befindet. Die Geschwindigkeit
   // erst nach einem fehlgeschlagenen Stufentest an die Wand projizieren.
@@ -1242,7 +1290,7 @@ function updateMovement(dt) {
     if (!wasGrounded && impactSpeed>3 && clockT-me.lastGround>.14 && !me.swimming) sound.land();
     me.lastGround=clockT; me.jumped=false; gear.landed();
   }
-  const lim = WORLD_SIZE / 2 - 5; me.pos.x = Math.max(-lim, Math.min(lim, me.pos.x)); me.pos.z = Math.max(-lim, Math.min(lim, me.pos.z));
+  const lim = extraMap()?.arena?.grenze || WORLD_SIZE / 2 - 5; me.pos.x = Math.max(-lim, Math.min(lim, me.pos.x)); me.pos.z = Math.max(-lim, Math.min(lim, me.pos.z));
   if (me.pos.y < -30) spawnAt({ x: LOBBY.x, z: LOBBY.z });
   me.eye += ((me.swimming ? 1.5 : haltung.auge) - me.eye) * (1 - Math.exp(-(me.swimming ? 8 : 40) * dt));
 }
@@ -1252,7 +1300,7 @@ const zielPerson = { alive: true, air: null, ads: false, sprint: false, vel: { x
 const zustand = { zielen: 0, tempo: 0, sprint: 0, ducken: 0, boden: true, laden: null, yaw: 0, pitch: 0, phase: 0, sichtbar: false, t: 0 };
 const PLATZ = new THREE.Vector3(1.75, 1.65, 2.2), kV = new THREE.Vector3(), HOCH = new THREE.Vector3(0, 1, 0);
 const drehTo = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
-const AUGE = { prone: STANCE.prone.eye, down: 0.42, downCrawl: 0.42, crouch: STANCE.crouch.eye, crouchWalk: STANCE.crouch.eye, slide: STANCE.slide.eye };
+const AUGE = { prone: STANCE.prone.eye, down: 0.42, downCrawl: 0.42, crouch: STANCE.crouch.eye, crouchWalk: STANCE.crouch.eye, slide: STANCE.slide.eye, sitz: 0.8 };
 /** Blick aus den Augen eines anderen Spielers, geglättet. */
 function zuschauen(r, dt, neu) {
   const b = r.blick ??= { yaw: r.yaw, pitch: r.pitch, auge: 1.65, tempo: 0, x: r.cur.x, z: r.cur.z };
@@ -1276,6 +1324,7 @@ function updateCamera(dt, t) {
   zielPerson.alive = lebt; zielPerson.air = me.air; zielPerson.ads = me.ads;
   const zoomFov = aimView.update(dt, zielPerson, def), { scoped, blend } = aimView;
   if (r) { sichtfeld.update(dt, r.blick?.tempo || 0, 1.8, r.pose === 'fall' ? 'fall' : 'luft'); }
+  else if (me.sitz && lebt) sichtfeld.update(dt, fahrzeuge.tempo * 0.5, 1.8, fahrzeuge.tempo > 5 ? 'gleiten' : 'ruhe');
   else sichtfeld.update(dt, me.air === 'fall' ? me.vel.length() : tempo, haltung.h, !lebt || me.fly || me.air === 'bus' || me.mantle || me.swimming ? 'ruhe' : me.air === 'fall' ? 'fall' : me.air ? 'gleiten' : me.sliding ? 'rutschen' : me.grounded ? 'boden' : 'luft');
   camera.fov = sichtfeld.winkel(zoomFov, BASE_FOV, blend); camera.updateProjectionMatrix();
   // Standort: immer im Auge
@@ -1283,6 +1332,7 @@ function updateCamera(dt, t) {
   me.wippen = (me.wippen || 0) + (lauf - (me.wippen || 0)) * (1 - Math.exp(-10 * dt));
   if (r) zuschauen(r, dt, vorher !== r.id);
   else if (!lebt && me.collapse && myModel) sterben();
+  else if (me.sitz) fahrzeuge.kamera(camera);
   else if (me.air === 'bus' && game.bus) {
     const b = busState(), platz = airship.userData.platz || PLATZ; airship.position.set(b.x, b.y, b.z); airship.rotation.y = b.yaw; me.pos.set(b.x, b.y, b.z);
     camera.position.copy(platz).applyAxisAngle(HOCH, b.yaw).add(airship.position); camera.position.y += Math.sin(t * 0.9) * 0.03; camera.rotation.set(me.pitch, me.yaw, Math.sin(t * 0.7) * 0.006, 'YXZ');
@@ -1297,11 +1347,11 @@ function updateCamera(dt, t) {
   const z = zustand; z.t = t; z.zielen = r ? (r.pose === 'aim' ? 1 : 0) : blend; z.tempo = r ? r.blick.tempo : tempo; z.sprint = r ? (r.pose === 'run' ? 1 : 0) : me.reloadT > 0 || !me.sprint ? 0 : anlauf.anteil;
   z.ducken = r ? (String(r.pose).startsWith('crouch') ? 1 : 0) : Math.max(0, Math.min(1, (STANCE.stand.h - haltung.h) / 0.6)); z.boden = r ? true : me.grounded; z.yaw = r ? r.blick.yaw : me.yaw; z.pitch = r ? r.blick.pitch : me.pitch;
   z.phase = r ? (r.phase = ((r.phase || 0) + r.blick.tempo * dt * 2.2) % (2 * Math.PI)) : ph; z.laden = !r && me.reloadT > 0 && me.reloadDur ? 1 - me.reloadT / me.reloadDur : null;
-  z.sichtbar = r ? !!r.wid && r.alive && !r.emoteKey && !['fall', 'glide', 'bus', 'down', 'downCrawl'].includes(r.pose) : lebt && !scoped && !me.down && !me.air && !me.emote && !me.fly && !me.mantle && !me.swimming;
+  z.sichtbar = r ? !!r.wid && r.alive && !r.emoteKey && !['fall', 'glide', 'bus', 'down', 'downCrawl'].includes(r.pose) : lebt && !scoped && !me.down && !me.air && !me.emote && !me.fly && !me.mantle && !me.seil && !me.swimming && !fahrzeuge.faehrt;
   if (r && z.zielen !== me.fremdZiel) { me.fremdZiel = (me.fremdZiel ?? 0) + (z.zielen - (me.fremdZiel ?? 0)) * (1 - Math.exp(-14 * dt)); z.zielen = me.fremdZiel; }
   egoWaffe.update(dt, z);
   grafik.ziel = !r && scoped ? 0 : z.zielen; grafik.unterWasser = camera.position.y < WATER_LEVEL && heightAt(camera.position.x, camera.position.z) < WATER_LEVEL;
-  koerper(!lebt ? (me.collapse && me.inMatch !== false ? (r ? 'voll' : 'schatten') : 'aus') : me.fly || me.air === 'bus' ? 'aus' : me.emote ? 'emote' : me.down || me.sliding || me.swimming || me.mantle || me.air === 'fall' || haltung.h < 1 ? 'schatten' : 'ego');
+  koerper(!lebt ? (me.collapse && me.inMatch !== false ? (r ? 'voll' : 'schatten') : 'aus') : me.fly || me.air === 'bus' ? 'aus' : me.sitz ? (fahrzeuge.faehrt ? 'emote' : 'ego') : me.emote || me.seil ? 'emote' : me.down || me.sliding || me.swimming || me.mantle || me.air === 'fall' || haltung.h < 1 ? 'schatten' : 'ego');
   $('scope').style.display = scoped && me.alive ? 'block' : 'none';
   const label = me.ads && def ? String(def.zoom).replace('.', ',') + '×' : '';
   if ($('magnification').textContent !== label) $('magnification').textContent = label;
@@ -1336,7 +1386,7 @@ function onDownMsg(m) {
 }
 // E halten neben einem niedergeschlagenen Teammitglied
 function startHelp() {
-  if (!me.alive || me.down || me.air || game.phase !== 'match') return false;
+  if (!me.alive || me.down || me.air || me.sitz || game.phase !== 'match') return false;
   const r = findDownedMate(me.pos, remotes, isMate); if (!r) return false;
   helpTarget = r.id; net.send({ t: 'revive', target: r.id }); return true;
 }
@@ -1349,12 +1399,12 @@ function updateHelp(pr) {
     const r = remotes.get(helpTarget);
     if (!keys.KeyE || !r || !r.down || !r.alive || !me.alive || me.down || r.cur.distanceTo(me.pos) > 2.6) stopHelp();
   }
-  if (me.helping || !me.alive || me.down || me.air || game.phase !== 'match') return;
+  if (me.helping || !me.alive || me.down || me.air || me.sitz || game.phase !== 'match') return;
   const r = findDownedMate(me.pos, remotes, isMate);
   if (r && !r.down.revive) { pr.innerHTML = `<kbd>E</kbd> halten: <b style="color:#7fd88a">${esc(r.name)}</b> wiederbeleben`; pr.style.display = 'block'; }
 }
 function hudRevive() {
-  const team = game.phase === 'match' && game.teamSize > 1 && me.inMatch;
+  const team = !modus.aktiv && game.phase === 'match' && game.teamSize > 1 && me.inMatch;
   const mates = team ? [...remotes.values()].filter(r => isMate(r) && r.inMatch !== false).map(r => ({ name: r.name, alive: r.alive, down: r.down, hp: r.hp, css: teamCss(r.team) })) : [];
   updateReviveHud(me, serverNow(), mates, mates.length > 0);
 }
@@ -1364,8 +1414,9 @@ const clock = new THREE.Timer(); clock.connect(document); let clockT = 0;
 function update(dt, t) {
   clockT = t;
   // Zielen unterbricht einen Sprint, auch bei weiter gedrückter Umschalttaste.
-  me.ads = canAim(me, adsHeld && !me.down, currentWeapon()?.def);
-  if (me.alive && me.id) {
+  me.ads = canAim(me, adsHeld && !me.down && !me.seil && !fahrzeuge.faehrt, currentWeapon()?.def);
+  fahrzeuge.schritt(dt, t);
+  if (me.alive && me.id && !me.sitz) {
     if (me.air === 'bus') { const b = busState(); if (b && b.k >= .83) jumpFromAirship(); }
     else if (me.air) {
       const steps=Math.max(1,Math.ceil(dt*120));
@@ -1374,7 +1425,7 @@ function update(dt, t) {
     else {
       const steps=Math.max(1,Math.ceil(dt*90));
       const x=me.pos.x,z=me.pos.z;
-      for(let i=0;i<steps;i++) updateMovement(dt/steps);
+      if (!modus.gesperrt()) for(let i=0;i<steps;i++) updateMovement(dt/steps); // Countdown der Spielarten
       const distance=Math.hypot(me.pos.x-x,me.pos.z-z);
       me.moving=me.moving && distance>.1*dt;
       if (me.grounded && me.moving) {
@@ -1389,18 +1440,23 @@ function update(dt, t) {
   // Waffe
   const w = currentWeapon();
   if (me.reloadT > 0) { me.reloadT -= dt; if (me.reloadT <= 0) { me.reloadT = 0; finishReload(); } }
-  me.ads = canAim(me, adsHeld && !me.down, w?.def);
+  me.ads = canAim(me, adsHeld && !me.down && !me.seil && !fahrzeuge.faehrt, w?.def);
   updateCamera(dt, t); gear.applyShake(dt); camera.updateMatrixWorld(); sound.setListener(camera);
 
   // Modelle
   if (myModel) {
-    myModel.position.copy(me.pos); myModel.rotation.y = me.yaw; myModel.rotation.z = 0;
+    myModel.position.copy(me.pos); myModel.rotation.set(0, me.yaw, 0);
     if (me.emote && (me.moving || !canEmote() || me.stance !== 'stand' || firing || me.ads)) stopEmote();
     const pose = currentPose();
-    if (me.collapse) updateCollapse(me, myModel.userData.parts, myModel, dt, me.bleedOut); else if (me.emote) playEmote(myModel.userData.parts, me.emote.id, nowS() - me.emote.t0); else posePlayer(myModel.userData.parts, pose === 'glide' ? 'idle' : pose, ['walk','run','crouchWalk'].includes(pose) ? (me.stepPhase||0)/(pose==='run'?9.5:pose==='walk'?6:5) : t, me.reloadT > 0 ? -0.55 : 0);
-    if (me.alive) koerperAnsAuge();
+    if (me.collapse) { meinLeben = null; updateCollapse(me, myModel.userData.parts, myModel, dt, me.bleedOut); } else {
+      if (meinLeben?.parts !== myModel.userData.parts) meinLeben = new Leben(myModel.userData.parts, me.id, { ruhig: true });
+      LAGE.pose = pose; LAGE.pitch = 0; LAGE.laden = me.reloadT > 0; LAGE.luft = inLuft();
+      meinLeben.schritt(dt, lageVon(LAGE, me.pos, me.vel.x * dt, me.vel.y * dt, me.vel.z * dt, me.yaw, true));
+      if (me.seil) meinLeben.fremd(dt, 'seil', () => poseSeil(myModel.userData.parts, posePlayer, t)); else if (me.emote) meinLeben.fremd(dt, pose, () => playEmote(myModel.userData.parts, me.emote.id, nowS() - me.emote.t0)); else meinLeben.pose(dt, pose);
+    }
+    if (me.sitz && me.alive) fahrzeuge.meineFigur(myModel, myModel.userData.parts, !!bodyWeapon); else if (me.alive) koerperAnsAuge(); if (me.seil) interaktiv.greifeSelbst(myModel.userData.parts);
     myGlider.visible = pose === 'glide'; if (myGlider.visible) myGlider.userData.update?.(t);
-    if (bodyWeapon) bodyWeapon.visible = !me.down && !me.emote && !me.air;
+    if (bodyWeapon) bodyWeapon.visible = !me.down && !fahrzeuge.faehrt && !me.emote && !me.air && !me.seil;
   }
   // Schussrichtung und Mündung aus dem aktuellen Bild übernehmen.
   me.fireCd -= dt;
@@ -1416,12 +1472,15 @@ function update(dt, t) {
   updateMed(dt); blood.update(dt); updateBodyFx(dt, t); hudRevive();
   lodFrame++; const lodZoom = Math.tan(camera.fov * Math.PI / 360) / Math.tan(BASE_FOV * Math.PI / 360);
   for (const r of remotes.values()) {
-    const ox = r.cur.x, oz = r.cur.z;
+    const ox = r.cur.x, oy = r.cur.y, oz = r.cur.z;
     if (r.alive) r.cur.lerp(r.tgt, Math.min(1, 12 * dt)); r.root.position.copy(r.cur);
-    remoteSteps(r, Math.hypot(r.cur.x - ox, r.cur.z - oz)); r.root.rotation.y = r.yaw; r.root.rotation.z = 0;
     const pose = r.alive ? r.pose : 'dead';
+    // Drehung kommt nur 10–15-mal je Sekunde an und wird geglättet, sonst ruckt die Figur
+    r.dreh = r.dreh === undefined ? r.yaw : drehTo(r.dreh, r.yaw, 1 - Math.exp(-16 * dt)); r.root.rotation.set(0, r.dreh, 0);
+    LAGE.pose = pose; LAGE.pitch = r.pitch * 0.8; LAGE.laden = !!r.rl; LAGE.luft = r.luft;
+    r.leben.schritt(dt, lageVon(LAGE, r.cur, r.cur.x - ox, r.cur.y - oy, r.cur.z - oz, r.dreh, r.lodShadow !== false && r.root.visible)); remoteSteps(r); r.poseDt = (r.poseDt || 0) + dt;
     if (r.wasAlive && !r.alive && r.hasPos && game.phase !== 'end') startCollapse(r, r.parts, r.yaw, r.killerPos, r.cur);
-    if (r.alive && r.collapse) r.collapse = null;
+    if (r.alive && r.collapse) { r.collapse = null; r.leben.neu(r.parts); }
     r.wasAlive = r.alive;
     // r.shown = logisch im Spiel sichtbar (Radar/Drohne nutzen das), r.root.visible zusätzlich mit Detailstufe
     const shown = r.shown = pose !== 'bus' && !(game.phase !== 'lobby' && !r.inMatch && !r.dummy);
@@ -1433,7 +1492,8 @@ function update(dt, t) {
     const every = ld < LOD_SHADOW ? 1 : ld < LOD_MID ? 2 : 4;
     const animate = r.root.visible && (wasHidden || (lodFrame + Math.abs(r.id)) % every === 0);
     // Kollaps läuft immer weiter (Blutlache, Drehung), sonst Pose nur sichtbar und gedrosselt
-    if (!(r.collapse && updateCollapse(r, r.parts, r.root, dt, r.bleedOut)) && animate) poseRemote(r, pose, t);
+    if (!(r.collapse && updateCollapse(r, r.parts, r.root, dt, r.bleedOut)) && animate && pose !== 'sitz') { poseRemote(r, pose, t, r.poseDt); r.poseDt = 0; }
+    fahrzeuge.figur(r);
     if (pose === 'glide' && !r.glider) { r.glider = makeGliderFor(r.color, r.gliderId); r.root.add(r.glider); }
     if (r.glider) { r.glider.visible = pose === 'glide'; if (r.glider.visible) r.glider.userData.update?.(t); }
     if (r.tag) { r.tag.visible = r.alive && (game.phase === 'lobby' || r.dummy || isMate(r) || r.cur.distanceTo(me.pos) < 18); r.tag.material.depthTest = !isMate(r); }
@@ -1446,59 +1506,61 @@ function update(dt, t) {
   focus = null; let fd = 2.4;
   const look = new THREE.Vector3(); camera.getWorldDirection(look);
   for (const c of containers) {
-    const d = Math.hypot(c.x - me.pos.x, c.z - me.pos.z); c.group.visible = d < 160;
+    const d = Math.hypot(c.x - me.pos.x, c.z - me.pos.z); const nah = d < (c.innen ? 75 : 160) && Math.abs(c.y - me.pos.y) < 90; if (nah !== !!c.group.parent) nah ? scene.add(c.group) : scene.remove(c.group); // ferne ganz aus der Szene: auf der Stadtkarte sind es über 1.400
     if (c.opened && c.lid && c.openT != null && c.openT < 1) { c.openT = Math.min(1, c.openT + dt * 3); c.lid.rotation.x = -1.75 * c.openT; }
-    if (!c.opened && d < fd && Math.abs(c.y - me.pos.y) < 1.6 && me.alive && !me.down && !me.air) { fd = d; focus = { type: 'container', obj: c }; }
+    if (!c.opened && d < fd && Math.abs(c.y - me.pos.y) < 1.6 && me.alive && !me.down && !me.air && !me.sitz) { fd = d; focus = { type: 'container', obj: c }; }
   }
   for (const g of items.values()) {
     const it = g.userData.item;
     const d = Math.hypot(g.position.x - me.pos.x, g.position.z - me.pos.z) + Math.abs(g.position.y - me.pos.y) * 0.5;
-    if (!me.alive || me.down || me.air) continue;
+    if (!me.alive || me.down || me.air || me.sitz) continue;
     if (it.k === 'a' && d < 1.3 && (me.ammo[it.a] || 0) < AMMO[it.a].max * gear.capMult() && !autoPicked.has(it.id)) { autoPicked.add(it.id); net.send({ t: 'pickup', id: it.id }); }
     if (d < fd) { fd = d; focus = { type: 'item', obj: g }; }
   }
+  const welt = !me.sitz && interaktiv.fokus(look, focus && (focus.obj.position || focus.obj), fd); if (welt) focus = welt;
   const pr = $('prompt');
-  if (focus && focus.type === 'item') {
+  if (me.seil) { pr.innerHTML = '<kbd>Leertaste</kbd> loslassen'; pr.style.display = 'block'; }
+  else if (focus && focus.type === 'welt') { pr.innerHTML = `<kbd>E</kbd> ${focus.text}`; pr.style.display = 'block'; }
+  else if (focus && focus.type === 'item') {
     const it = focus.obj.userData.item;
-    if (it.k === 'w') { const d = WEAPONS[it.w], r = RARITIES[d.rarity]; pr.innerHTML = `<kbd>E</kbd> <b style="color:${r.css}">${esc(d.name)}</b> aufheben <small>${r.name} · ${d.type} · ${AMMO[d.ammo].name}</small>`; }
+    if (it.k === 'w') { const d = WEAPONS[it.w], r = RARITIES[d.rarity]; pr.innerHTML = `<kbd>E</kbd> <b style="color:${r.css}">${esc(d.name)}</b> aufheben <small>${r.name}, ${AMMO[d.ammo].name}</small>`; }
     else if (it.k === 'g') pr.innerHTML = gear.prompt(it);
     else if (it.k === 'm') pr.innerHTML = `<kbd>E</kbd> <b style="color:#9fe3a0">${it.n}× ${MEDS[it.m].name}</b> aufheben`;
     else pr.innerHTML = `<kbd>E</kbd> <b>${it.n}× ${AMMO[it.a].name}</b> aufheben`;
     pr.style.display = 'block';
   } else if (focus) { pr.innerHTML = `<kbd>E</kbd> ${focus.obj.kind === 'chest' ? '<b style="color:#f5c542">Truhe</b> öffnen' : '<b>Munitionskiste</b> öffnen'}`; pr.style.display = 'block'; }
-  else pr.style.display = 'none';
+  else { const text = fahrzeuge.suchen(); if (text) pr.innerHTML = text; pr.style.display = text ? 'block' : 'none'; }
   updateHelp(pr);
 
   // Zone
   const zn = zoneNow();
-  zoneWall.visible = !!zn && game.phase !== 'lobby';
-  if (zn) { zoneWall.position.set(zn.x, 250, zn.z); zoneWall.scale.set(Math.max(zn.r, 0.1), 1, Math.max(zn.r, 0.1)); zoneMat.uniforms.time.value = t; }
-  const outside = zn && game.phase === 'match' && me.alive && me.air !== 'bus' && Math.hypot(me.pos.x - zn.x, me.pos.z - zn.z) > zn.r;
-  $('outzone').style.display = outside ? 'block' : 'none';
+  grafik.setGas(game.phase === 'match' ? zn : null);
+  const blick = zn && game.phase === 'match' ? Math.hypot(camera.position.x - zn.x, camera.position.z - zn.z) - zn.r : -1; grafik.imGas = blick > 0; // Kamera: gilt auch beim Zuschauen
+  const tief = zn && game.phase === 'match' && me.alive && me.air !== 'bus' ? Math.hypot(me.pos.x - zn.x, me.pos.z - zn.z) - zn.r : -1, og = $('outzone');
+  og.style.display = tief > 0 ? 'block' : 'none'; if (tief > 0) { const s = zn.r > 0 ? `Im Giftgas: ${Math.ceil(tief)} m bis zur sauberen Luft` : 'Alles im Giftgas'; if (og.textContent !== s) og.textContent = s; }
 
   // Welt
   for (const u of world.animated) u(t);
-  gear.update(dt, t, serverNow());
+  gear.update(dt, t, serverNow()); interaktiv.update(dt, t); fahrzeuge.update(dt, lodZoom);
   himmel.position.copy(camera.position); himmel.material.uniforms.time.value = t;
   effekte.update(dt); updateDamageNumbers(dt);
 
   // HUD
-  const stanceName = !me.alive ? 'Zuschauer' : me.down ? 'Am Boden' : me.air === 'bus' ? 'Im Luftschiff' : me.air ? '' : me.mantle ? 'Klettern' : me.swimming ? 'Schwimmen' : me.sliding ? 'Rutschen' : !me.grounded ? 'In der Luft' : { stand: me.moving ? (me.sprint && anlauf.anteil > 0.95 ? 'Sprinten' : laeuft() ? 'Anlauf' : 'Gehen') : Math.hypot(me.vel.x,me.vel.z)>1 ? 'Rutschen' : 'Stehen', crouch: 'Geduckt', prone: 'Liegend' }[haltung.jetzt];
-  const spd = Math.hypot(me.vel.x, me.vel.z);
-  $('status').textContent = [stanceName, me.surface.name, me.moving && me.slopeF < 0.95 && me.grounded ? 'bergauf' : me.moving && me.slopeF > 1.05 && me.grounded ? 'bergab' : '', `${spd.toFixed(1)} m/s`].filter(Boolean).join(' · ');
+  const stanceName = !me.alive ? 'Zuschauer' : me.sitz ? (fahrzeuge.faehrt ? 'Am Steuer' : 'Mitfahrt') : me.down ? 'Am Boden' : me.air === 'bus' ? 'Im Luftschiff' : me.air ? '' : me.mantle ? 'Klettern' : me.swimming ? 'Schwimmen' : me.sliding ? 'Rutschen' : !me.grounded ? 'In der Luft' : { stand: me.moving ? (me.sprint && anlauf.anteil > 0.95 ? 'Sprinten' : '') : Math.hypot(me.vel.x,me.vel.z)>1 ? 'Rutschen' : '', crouch: 'Geduckt', prone: 'Liegend' }[haltung.jetzt];
+  $('status').textContent = stanceName;
   const cw = currentWeapon();
-  $('crosshair').style.display = me.alive && !me.down && !me.air && !aimView.scoped ? 'block' : 'none';
+  $('crosshair').style.display = me.alive && !me.down && !me.air && !fahrzeuge.faehrt && !aimView.scoped ? 'block' : 'none';
   $('crosshair').style.setProperty('--s', (cw ? 6 + Math.min(40, cw.def.spread * (me.ads ? 0.35 : 1) * (me.moving ? 1.6 : 1) * 5) : 6) + 'px');
   hudReload(cw);
-  $('scoreboard').style.display = keys.Tab ? 'block' : 'none'; if (keys.Tab) hudScoreboard();
+  $('scoreboard').style.display = keys.Tab ? 'block' : 'none'; if (keys.Tab && !modus.aktiv) hudScoreboard();
   let top = '';
-  if (game.phase === 'match') {
+  if (modus.aktiv) modus.update(t, !!keys.Tab);
+  else if (game.phase === 'match') {
     const alivePlayers = (me.alive && me.inMatch ? 1 : 0) + [...remotes.values()].filter(r => !r.dummy && r.alive && r.inMatch).length;
     const teams = new Set([...(me.alive && me.inMatch ? [me.team] : []), ...[...remotes.values()].filter(r => !r.dummy && r.alive && r.inMatch).map(r => r.team)]);
-    const z = game.zone, now = serverNow();
-    const zt = !z ? '' : now < z.waitEnd ? `Zone schrumpft in ${fmtTime(z.waitEnd - now)}` : now < z.shrinkEnd ? `Zone schrumpft … ${fmtTime(z.shrinkEnd - now)}` : 'Letzte Zone';
+    const now = serverNow();
     const bs = busState();
-    top = `<span>${alivePlayers} übrig${game.teamSize > 1 ? ` · ${teams.size} Teams` : ''}</span><span>${me.kills} Eliminierung${me.kills === 1 ? '' : 'en'}</span><span>${zt}</span>` +
+    top = `<span>${alivePlayers} übrig${game.teamSize > 1 ? ` · ${teams.size} Teams` : ''}</span><span>${me.kills} Eliminierung${me.kills === 1 ? '' : 'en'}</span>` +
       (me.air === 'bus' ? `<div class="big">${bs.started ? '<kbd>Leertaste</kbd> Abspringen' : `Abflug in ${fmtTime(game.bus.t0 - now)}`}</div>` : '') +
       (me.air === 'fall' ? `<div class="big"><kbd>Leertaste</kbd> Schirm öffnen · WASD lenken · Automatik ab 48 m</div>` : '');
   } else if (game.phase === 'lobby') top = '<span>Übungsplatz</span>';
@@ -1510,16 +1572,75 @@ function update(dt, t) {
   if (net && me.id) sendState(dt);
 }
 function hudScoreboard() {
-  const rows = [{ name: me.name + ' (du)', kills: me.kills, alive: me.alive, team: me.team }, ...[...remotes.values()].filter(r => !r.dummy)];
-  rows.sort((a, b) => (a.team - b.team) || (b.kills - a.kills));
-  $('scoreboard').innerHTML = `<h3>Spieler (${rows.length})</h3>` + rows.map(r => `<div><i style="background:${teamCss(r.team)}"></i>${esc(r.name)}<span>${game.teamSize > 1 && r.team ? 'Team ' + r.team + ' · ' : ''}${r.kills} Kills${!r.alive ? ' · raus' : r.down ? ' · am Boden' : ''}</span></div>`).join('');
+  $('scoreboard').innerHTML = `<h3>Spieler <small>${spielerZeilen().length}</small></h3>${spielerTabelle(18)}`;
+}
+// Alle Spieler der Runde: eigenes Team zuerst, dann nach Eliminierungen; Ausgeschiedene am Ende
+function spielerZeilen() {
+  const rows = [{ ich: true, name: me.name, kills: me.kills, alive: me.alive, down: me.down, team: me.team }, ...[...remotes.values()].filter(r => !r.dummy)];
+  return rows.sort((a, b) => ((b.team === me.team) - (a.team === me.team)) || (b.alive - a.alive) || (b.kills - a.kills));
+}
+function spielerTabelle(max = 99) {
+  const rows = spielerZeilen(), teams = game.teamSize > 1;
+  return `<table class="spieler"><tr><th>Name</th><th>${teams ? 'Team' : ''}</th><th>Eliminierungen</th><th>Status</th></tr>` + rows.slice(0, max).map(r => `<tr class="${r.ich ? 'ich' : ''}${r.alive ? '' : ' raus'}" style="--c:${teamCss(r.team)}"><td>${esc(r.name)}</td><td>${teams && r.team ? r.team : ''}</td><td>${r.kills || 0}</td><td>${!r.alive ? 'Ausgeschieden' : r.down ? 'Am Boden' : 'Im Spiel'}</td></tr>`).join('') + '</table>' + (rows.length > max ? `<p>und ${rows.length - max} weitere</p>` : '');
+}
+// ---------- Pause, Rundenstart und Rundenende ----------
+const MODUS = { 1: 'Solo', 2: 'Duos', 3: 'Trios', 4: 'Squads' };
+let runde = { start: 0, ende: 0, platz: 0, ep: 0 }; // Zahlen der laufenden Runde für Pause und Rundenende
+const PFEIL = ['M10 1 2 7l8 6z', 'M2 1l8 6-8 6z'].map(d => `<svg viewBox="0 0 12 14" fill="currentColor" aria-hidden="true"><path d="${d}"/></svg>`);
+const zahl = (wert, name) => `<div><b>${wert}</b><small>${name}</small></div>`;
+const rundenZeit = () => fmtTime(Math.max(0, (runde.ende || serverNow()) - runde.start));
+function zeigeEinsatz() {
+  const el = $('einsatz'); el.querySelector('b').textContent = mapName(game.map); el.querySelector('span').textContent = `${artName()}, ${game.lobby.length + (game.lobby.some(p => p.bot) ? 0 : game.botCount || 0)} Spieler`;
+  el.classList.remove('an'); void el.offsetWidth; el.classList.add('an');
+}
+function rundenEnde(won, m) {
+  const st = Fortschritt.stats(), dabei = me.inMatch, platz = won ? 1 : runde.platz;
+  $('endscreen').classList.toggle('sieg', won); $('endort').textContent = `${mapName(game.map)}, ${artName()}`; $('endtabelle').innerHTML = '';
+  $('endtitle').textContent = won ? 'Sieg' : m.team == null ? 'Kein Sieger' : dabei && platz ? `Platz ${platz}` : 'Runde vorbei';
+  $('endtext').textContent = !won && m.winners?.length ? `Gewonnen: ${m.winners.join(', ')}` : '';
+  if (m.modus && modus.aktiv) { // Spielarten: Endstand als Tabelle
+    $('death').style.display = 'none'; if (!won) $('endtitle').textContent = m.team == null ? 'Unentschieden' : dabei && modus.aktiv.teams ? 'Niederlage' : 'Runde vorbei';
+    $('endtext').textContent = !won && !modus.aktiv.teams && m.winners?.length ? `Gewonnen: ${m.winners[0]}` : ''; $('endtabelle').innerHTML = modus.endtabelle(); runde.ende = 0;
+  }
+  $('endzahlen').innerHTML = dabei ? zahl(me.kills, me.kills === 1 ? 'Eliminierung' : 'Eliminierungen') + zahl(rundenZeit(), m.modus ? 'Rundenzeit' : 'überlebt') + zahl('+' + Math.max(0, st.ep - runde.ep), 'EP') : '';
+  $('endep').innerHTML = dabei ? `<div><b>Stufe ${st.level}</b><small>${st.stufe.rest} / ${st.stufe.noetig} EP</small></div><i class="bar"><i style="width:${(st.stufe.rest / st.stufe.noetig * 100).toFixed(1)}%"></i></i>` : '';
+}
+const menue = createMenue({
+  titel: () => (started && !lobby.visible ? (game.phase === 'lobby' ? 'Übungsplatz' : 'Pause') : 'Einstellungen'),
+  imSpiel: () => started && !lobby.visible,
+  aktionen() {
+    if (!started || lobby.visible) return [];
+    if (game.phase === 'lobby') return [{ name: 'Zur Lobby', fn: () => { lobby.show(); hudParty(); } }];
+    return me.alive && me.inMatch ? [{ name: 'Runde verlassen', frage: modus.aktiv ? 'Wirklich gehen?' : 'Wirklich ausscheiden?', fn: () => zurLobby(true) }] : [{ name: 'Zur Lobby', fn: () => zurLobby() }];
+  },
+  auf() { for (const k in keys) keys[k] = false; firing = fireHeld = adsHeld = dragging = false; closeWheel(); if (isLocked()) document.exitPointerLock(); },
+  zu(wie) {
+    if (!started || lobby.visible || wie === 'aktion' || !me.id) return;
+    if (dragMode) return;
+    lock(wie === true); if (wie === true && game.phase === 'match') $('paused').style.display = 'block'; // verschwindet, sobald die Maus gefangen ist
+  },
+});
+{
+  const el = document.createElement('section'); el.id = 'rundeSet'; let uhr = 0;
+  const fill = () => {
+    const live = game.phase !== 'lobby', n = spielerZeilen().filter(r => r.alive && (r.ich ? me.inMatch : r.inMatch)).length;
+    el.innerHTML = `<div class="karte"><img alt="" src="${kartenBild(game.map)}"><div><b>${esc(mapName(game.map))}</b><span class="info">${modusById(game.spielart).arena ? '' : 'Battle Royale, '}${artName()}</span></div></div>` +
+      (modus.aktiv ? modus.endtabelle() : live ? `<div class="zahlen">${zahl(n, 'übrig')}${zahl(me.kills, me.kills === 1 ? 'Eliminierung' : 'Eliminierungen')}${zahl(rundenZeit(), me.alive ? 'Rundenzeit' : 'überlebt')}</div>` : '<h3>Spieler</h3>') + (modus.aktiv ? '' : spielerTabelle());
+  };
+  menue.bereich({ id: 'runde', name: 'Runde', el, nur: () => started && !lobby.visible, auf() { fill(); clearInterval(uhr); uhr = setInterval(fill, 1000); }, zu() { clearInterval(uhr); } });
+}
+// Leise Klicks in allen Menüs
+{
+  let zuletzt = null; const knopf = (e) => e.target.closest?.('#intro button,#menue button,#vpn button,#emotewheel button,#lobbypanel button');
+  document.addEventListener('pointerover', (e) => { const k = knopf(e); if (k && k !== zuletzt && !k.disabled) sound.click(3200, 0.02, 0.05); zuletzt = k; });
+  document.addEventListener('click', (e) => { const k = knopf(e); if (k && !k.disabled) { sound.init(); sound.click(k.classList.contains('haupt') ? 700 : 1500, 0.06, 0.16); } }, true);
 }
 
 // ---------- Kompass (src/game/compass.js) ----------
 const compass = createCompass({ hud: $('hud'), camera, getPos: () => camera.position, markers: () => {
-  const list = teamMap.list();
+  const list = markierungen();
   if (game.phase !== 'lobby') for (const r of remotes.values()) if (isMate(r) && r.alive) list.push({ x: r.cur.x, z: r.cur.z, color: teamCss(r.team) });
-  if (game.zone && game.phase === 'match' && game.zone.ncx != null) list.push({ x: game.zone.ncx, z: game.zone.ncz, color: '#b07cff', label: 'Zone' });
+  if (game.zone && game.phase === 'match' && game.zone.ncx != null) list.push({ x: game.zone.ncx, z: game.zone.ncz, color: GAS_FARBE, label: 'Sicher' });
   return list;
 } });
 
@@ -1532,11 +1653,21 @@ sound.onEvent = (kind, at, loud, src) => {
   if (r && isMate(r) && kind !== 'shot' && kind !== 'energy' && kind !== 'boom') return;
   soundViz.add(kind, at, loud, src);
 };
-const audioSettings = createAudioSettings({ sound, viz: soundViz });
-const grafikSettings = createGrafikSettings({ grafik }); // F4 oder Knopf in der Lobby
+const grafikSettings = createGrafikSettings({ grafik, menue }); // Bereiche im Menü, Reihenfolge = Reihenfolge der Einträge
+const audioSettings = createAudioSettings({ sound, viz: soundViz, menue });
+const steuerungSettings = createSteuerung({ menue });
+$('lbEinst').addEventListener('click', () => grafikSettings.open());
 
 // ---------- Ausrüstung & Spezialitems ----------
 const gear = new GearClient({ scene, camera, me, remotes, isMate, toast, sound, col, heightAt, esc, $, get net() { return net; }, damageDummy: (r, dmg) => onHitRemote(r, dmg, false, 'glutregen') });
+const interaktiv = new InteraktivClient({ scene, camera, me, remotes, sound, col, effekte, grafik, boden: heightAt, bauCtx: () => ctx0(11), get net() { return net; }, get world() { return world; } });
+
+// ---------- Spielarten der kleinen Karte ----------
+const modus = createModusClient({ scene, camera, hud: $('hud'), esc, toast, sound, me, remotes, game, serverNow, send: m => net.send(m) });
+
+// ---------- Fahrzeuge (src/game/fahrzeugClient.js) ----------
+const fahrzeuge = new FahrzeugClient({ scene, camera, me, remotes, keys, col, sound, effekte, ctx0, esc, isMate, get net() { return net; }, phase: () => game.phase, melden: () => sendState(1), uhr: () => clockT, gesperrt: () => lobby.visible,
+  beben: k => { gear.shake = Math.max(gear.shake || 0, k); }, beimAussteigen: () => { haltung.setze('stand'); anlauf.tempo = 0; } });
 
 // ---------- Start ----------
 placeContainers();
@@ -1552,49 +1683,66 @@ function hudParty() {
   if (!lobby.active || !me.id) return;
   const others = game.lobby.filter(p => p.id !== me.id && !p.bot);
   lobby.setParty(others.map(p => ({ id: p.id, name: p.name, skin: p.skin, color: p.color, host: p.id === game.host })));
-  const modeName = { 1: 'Solo', 2: 'Duos', 3: 'Trios', 4: 'Squads' }[game.teamSize] || '';
+  const modeName = artName(), art = modusById(game.spielart);
   const skinName = (id) => (KATEGORIEN.skin.liste.find(s => s.id === id) || KATEGORIEN.skin.liste[0]).name;
   const own = me.id === game.host, live = game.phase !== 'lobby';
-  const mapRow = own && !live ? `<div class="lb-mappick"><button type="button" data-act="mapPrev" aria-label="Vorige Karte">‹</button><span>${esc(mapName(game.map))}</span><button type="button" data-act="mapNext" aria-label="Nächste Karte">›</button></div>` : `<p class="sub">Karte: ${esc(mapName(game.map))}</p>`;
-  $('lbParty').innerHTML = `<h2>Lobby</h2><p class="sub">${modeName} · ${game.lobby.length} Spieler · ${game.botCount ?? 0} Bots beim Start</p>${mapRow}
-    <ul>${game.lobby.filter(p => !p.bot).map(p => `<li><span>${p.id === game.host ? '★ ' : ''}${esc(p.name)}${p.id === me.id ? ' (du)' : ''}</span><small>${esc(skinName(p.skin))}</small></li>`).join('')}</ul>
-    ${live ? `<p class="sub">${me.alive ? 'Match läuft – du schaust zu.' : 'Match läuft noch – du kommst nach der Runde automatisch mit allen zurück.'}</p>` : own ? '<button type="button" class="go" data-act="start">Match starten<kbd>Enter</kbd></button>' : `<p class="sub">Warte auf ${esc(game.lobby.find(p => p.id === game.host)?.name || 'den Host')} …</p>`}
-    <button type="button" data-act="welt">${live ? 'Zum Spiel' : 'Zum Übungsplatz'}<kbd>O</kbd></button>`;
+  const waehlt = own && !live, menschen = game.lobby.filter(p => !p.bot);
+  $('lbParty').innerHTML = `<div class="karte"><img alt="" src="${kartenBild(game.map)}">${waehlt && !art.arena ? `<div class="schritt"><button type="button" data-act="mapPrev" aria-label="Vorige Karte">${PFEIL[0]}</button><button type="button" data-act="mapNext" aria-label="Nächste Karte">${PFEIL[1]}</button></div>` : ''}<div><b>${esc(mapName(game.map))}</b><span class="info sub">${art.arena ? esc(art.kurz) : `${modeName} mit ${game.botCount ?? 0} Bots`}</span></div></div>
+    ${waehlt ? artenListe(art.id) + `<div class="lb-wahl">${art.arena ? '<span class="sub">Kleine Karte, Wiedereinstieg</span>' : ''}<div class="reiter" ${art.arena ? 'hidden' : ''} role="radiogroup" aria-label="Teamgröße">${Object.entries(MODUS).map(([n, t]) => `<button type="button" role="radio" data-act="modus${n}" aria-checked="${+n === game.teamSize}">${t}</button>`).join('')}</div><div class="schritt"><label>Bots</label><button type="button" data-act="botsDown" aria-label="Ein Bot weniger">−</button><b>${game.botCount ?? 0}</b><button type="button" data-act="botsUp" aria-label="Ein Bot mehr">+</button></div></div>` : ''}
+    <ul>${menschen.map(p => `<li><b>${esc(p.name)}</b>${p.id === game.host && menschen.length > 1 ? '<em>Gastgeber</em>' : ''}<small>${esc(skinName(p.skin))}</small></li>`).join('')}</ul>
+    ${live ? `<p class="warten">${me.alive ? 'Die Runde läuft' : 'Die Runde läuft noch'}</p><p class="sub">${me.alive ? '' : 'Danach kommst du mit allen zurück.'}</p>` : own ? '<button type="button" class="haupt" data-act="start"><b>Runde starten</b><span>Oder mit Enter</span></button>' : `<p class="warten">Warte auf ${esc(game.lobby.find(p => p.id === game.host)?.name || 'den Gastgeber')}</p>`}
+    <button type="button" class="zeile" data-act="welt">${live ? 'Zum Spiel' : 'Zum Übungsplatz'}<kbd>O</kbd></button>`;
 }
 function partyAction(act) {
   if (act === 'start' && me.id === game.host && game.phase === 'lobby') { lobby.hide(); lock(); net.send({ t: 'start' }); }
-  if (act === 'welt') { lobby.hide(); lock(); }
+  if (act === 'welt') { lobby.hide(); lock(); if (modus.aktiv && !me.alive) net.send({ t: 'wieder' }); }
   if (act === 'mapPrev' || act === 'mapNext') { sendMap(act === 'mapNext' ? 1 : -1); return; }
+  if (act === 'botsDown' || act === 'botsUp') { sendBots(game.botCount + (act === 'botsUp' ? 1 : -1)); return; }
+  if (act.startsWith('modus')) { net.send({ t: 'settings', teamSize: +act.slice(5) }); return; }
   if (me.emote) stopEmote(); if (lobby.danceId) lobby.dance(null, true);
 }
-document.getElementById('lbParty').addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) partyAction(b.dataset.act); });
+document.getElementById('lbParty').addEventListener('click', e => { const a = e.target.closest('[data-art]'), b = e.target.closest('[data-act]'); if (a) sendArt(a.dataset.art); else if (b) partyAction(b.dataset.act); });
 // Fortschritt: Meldung bei Aufstieg und neuen Skins
 function fortschritt(r) {
-  if (r.aufstieg) toast(`Stufe ${r.aufstieg} erreicht!`, '#ffd34d');
-  for (const s of r.neu) toast(`Freigeschaltet (${s.katName}): ${s.name} – siehe Spind`, "#9dff7a");
+  if (r.aufstieg) toast(`Stufe ${r.aufstieg} erreicht`, '#ffd34d');
+  for (const s of r.neu) toast(`Freigeschaltet: ${s.name}`, "#9dff7a");
 }
 // Spielzeit zählt, solange eine Runde oder der Übungsplatz läuft und das Fenster sichtbar ist
 setInterval(() => { if (started && !document.hidden) fortschritt(Fortschritt.addZeit(15)); }, 15000);
 const onServer = !hasStarter && location.protocol.startsWith('http') && params.get('solo') == null && (location.port !== '' || /^(\d+\.){3}\d+$/.test(location.hostname) || location.hostname === 'localhost' || location.hostname.endsWith('.local'));
 $('mode').value=onServer?'2':'1';
-$('mpinfo').textContent = onServer ? 'LAN · Der erste Spieler legt Modus und Bot-Anzahl für alle fest.' : 'Lokales Spiel · Übe zuerst in der Lobby und starte die Runde, wenn du bereit bist.';
+$('mpinfo').textContent = onServer ? 'Spiel im WLAN. Der erste Spieler legt Karte, Modus und Bots für alle fest.' : '';
 try { $('pname').value = localStorage.getItem('ww-name') || ''; } catch (e) {}
+// Konto (Benutzername + Passwort): gilt für den eigenen Stand auf diesem Gerät und wird beim Beitreten vom Host geprüft
+const kontoUI = createKontoUI({
+  amHost: () => onServer || abgelehnt, onGast: name => melden(name),
+  onWechsel: () => { $('pname').dispatchEvent(new Event('input')); if (abgelehnt && Konto.kontoName()) melden(); },
+});
 $('pname').dispatchEvent(new Event('input')); // Namensschild in der Lobby
 $('vpnButton').hidden=onServer;
 const spielnetz = setupSpielnetz(factory=>start(null,factory),()=>started,info=>lobby.setFriends?.(info));
 if (spielnetz) lobby.setTailscale?.(spielnetz);
 // Modus und Bots im Startmenü mit Pfeilen / −+ umschalten
-const modeNames = { 1: 'Solo', 2: 'Duos', 3: 'Trios', 4: 'Squads' };
-const showMode = () => { $('lbModeName').textContent = modeNames[$('mode').value] || 'Solo'; };
+const showMode = () => {
+  for (const b of $('lbModi').children) b.setAttribute('aria-checked', String(b.dataset.mode === $('mode').value));
+  const art = modusById(chosenArt); $('lbArten').innerHTML = artenListe(art.id); $('lbModi').hidden = !!art.arena; $('lbKlein').hidden = !art.arena;
+  $('startInfo').textContent = `${art.arena ? art.name : MODUS[$('mode').value] || 'Solo'} mit ${clampBots(+$('bots').value)} Bots`;
+};
+$('lbModi').addEventListener('click', e => { const b = e.target.closest('[data-mode]'); if (b) { $('mode').value = b.dataset.mode; showMode(); } });
+$('lbArten').addEventListener('click', e => { const b = e.target.closest('[data-art]'); if (!b) return; rememberArt(b.dataset.art); showMode(); showMap(); $('lbArten').querySelector(`[data-art=${b.dataset.art}]`).focus({ focusVisible: false }); });
+$('bots').addEventListener('input', showMode);
 $('mode').addEventListener('change', showMode); showMode();
-function showMap() { const m = MAPS.find(x => x.id === (started ? game.map : chosenMap)) || MAPS[0]; $('lbMapName').textContent = m.name; $('lbMapPick').textContent = `Karte ${MAPS.indexOf(m) + 1} / ${MAPS.length}`; $('lbMapName').title = m.description; }
+function showMap() {
+  const art = modusById(chosenArt), m = art.arena ? ARENA : KARTEN.find(x => x.id === (started ? game.map : chosenMap)) || KARTEN[0];
+  $('lbMapName').textContent = m.name; $('lbMapPick').textContent = `${KARTEN.indexOf(m) + 1} / ${KARTEN.length}`; $('lbMapPick').parentElement.hidden = !!art.arena;
+  $('lbMapInfo').textContent = art.arena ? art.kurz : m.description; $('lbMapImg').src = kartenBild(m.id);
+}
 showMap();
 $('join').addEventListener('click', e => {
   const b = e.target.closest('[data-step]'); if (!b) return;
   const d = +b.dataset.dir;
-  if (b.dataset.step === 'mode') { $('mode').value = String((+$('mode').value - 1 + d + 4) % 4 + 1); showMode(); }
-  else if (b.dataset.step === 'map') rememberMap(stepMap(chosenMap, d)); // gebaut wird beim Beitreten
-  else $('bots').value = Math.max(0, Math.min(99, (+$('bots').value || 0) + d));
+  if (b.dataset.step === 'map') rememberMap(stepMap(chosenMap, d)); // gebaut wird beim Beitreten
+  else { $('bots').value = Math.max(0, Math.min(99, (+$('bots').value || 0) + d)); showMode(); }
 });
 $('vpn').addEventListener('close',()=>document.activeElement?.blur());
 $('vpn').addEventListener('toggle',()=>{
@@ -1602,28 +1750,36 @@ $('vpn').addEventListener('toggle',()=>{
 });
 function start(e,networkFactory) {
   e?.preventDefault();
+  if (started && abgelehnt) { kontoUI.open(); return; }
   if (started || (!networkFactory && $('startbtn').hidden)) return;
-  const name = $('pname').value.trim() || 'Spieler'; try { localStorage.setItem('ww-name', name); } catch (err) {}
-  if (Fortschritt.setName(name)) lobby.refreshProfil?.();
   document.activeElement?.blur();
   started = true; if (!lobby.active) intro.style.display = 'none'; $('hud').style.display = 'block'; sound.init();
   me.yaw=0; me.pitch=-.12;
   net = networkFactory ? networkFactory(onNet,col) : onServer ? createWsConnection(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`, onNet, () => toast('Verbindung zum Server verloren', '#e8483b')) : createLocalConnection(onNet,col);
-  net.hello(name, lobby.skin(), lobby.glider(), Fortschritt.profil());
+  melden();
 }
-// Jede Änderung am Profil (EP, Freischaltung, Skinwahl) geht gebündelt an den Host, der sie unter dem Namen speichert
+/** Beim Host melden. gast = Name ohne Konto (nach einer Ablehnung), sonst das angemeldete Konto bzw. der Name aus der Lobby */
+function melden(gast) {
+  const konto = gast ? null : Konto.kontoName(), name = helloName = gast || konto || $('pname').value.trim() || 'Spieler';
+  if (!gast) try { localStorage.setItem('ww-name', name); } catch (err) {}
+  if (Fortschritt.setName(name)) lobby.refreshProfil?.();
+  net.hello(name, lobby.skin(), lobby.glider(), Fortschritt.profil(), konto ? Konto.anmeldung() : undefined);
+}
+// Jede Änderung am Profil (EP, Freischaltung, Skinwahl) geht gebündelt an den Host, der sie im Konto speichert
 let profilTimer = 0;
 Fortschritt.onChange(() => { if (!profilTimer) profilTimer = setTimeout(() => { profilTimer = 0; if (net && me.id && !net.local) net.send({ t: 'profil', profil: Fortschritt.profil() }); }, 1000); });
 $('join').addEventListener('submit',start);
 document.addEventListener('pointerlockchange', () => {
-  if (isLocked()) dragMode=false;
-  $('paused').style.display = started && game.phase==='match' && !isLocked() && !teamMap.isOpen() ? 'block' : 'none';
+  if (isLocked()) { dragMode=false; $('paused').style.display='none'; } else lockFrei=performance.now();
+  // Maus frei mitten in der Runde (Esc oder Fensterwechsel): Pausemenü
+  if (!isLocked() && started && game.phase==='match' && !teamMap.isOpen() && !lobby.visible && !menue.isOpen() && !$('vpn').open) menue.open('runde');
   fireHeld=firing=false;
   if (!isLocked()) adsHeld=false;
 });
 
 // Testmodus: auf die Texturen warten, dann mehrere Bilder zeichnen (Umgebungskarte, Spiegelungen und Belichtung brauchen Vorlauf)
 async function testBild() {
+  for (const c of containers) if (Math.hypot(c.x - camera.position.x, c.z - camera.position.z) < (c.innen ? 75 : 160)) scene.add(c.group);
   await texturenBereit; await new Promise(f => setTimeout(f, 60));
   for (let i = 0; i < 3; i++) grafik.render(0.0001, i === 0);
 }
@@ -1635,7 +1791,7 @@ function finishShot() {
     document.body.prepend(img); renderer.domElement.style.visibility = 'hidden';
   }
 }
-if (params.has('test')) window.__ww = { me, game, remotes, grafik, renderer, scene, lobby, items, containers, heightAt, get net() { return net; }, get col() { return col; } }; // für tools/test-durchlauf.mjs
+if (params.has('test')) window.__ww = { schritt: (n) => { for (let i = 0; i < n; i++) update(1 / 30, 5 + i / 30); minimap.sofort(); }, karte: () => teamMap.open(), me, get modus() { return modus; }, game, remotes, grafik, renderer, scene, camera, fahrzeuge, lobby, items, containers, heightAt, keys, update, interaktiv, get world() { return world; }, get net() { return net; }, get col() { return col; } }; // für tools/test-durchlauf.mjs
 if (SHOT) {
   // Testmodus: ?shot=x,z,yaw,pitch,höhe[&demo=fp|bus|fall|glide][&sim=Tasten:Frames:yaw]
   const [x, z, yw, pt, hh] = SHOT.split(',').map(Number);
@@ -1663,7 +1819,7 @@ if (SHOT) {
             window.__audio = { sound, soundViz, audioSettings };
           }
           const gt = params.get('gear'); // Test: &gear=federstiefel,pulsorter legt Ausrüstung an und alle Teile auf den Boden
-          if (gt) { window.__gear = gear; window.__cont = containers; window.__pois = world.POIS; window.__step = (n, t0) => { for (let i = 0; i < n; i++) update(1 / 30, t0 + i / 30); drawMini(); grafik.render(1 / 30); }; gt.split(',').forEach(g => { const [id, r] = g.split(':'); if (GEAR[id]) gear.give(gearItem(id, r || 'legendary')); }); Object.keys(GEAR).forEach((g, i) => addItem({ id: 9300 + i, ...gearItem(g, GEAR[g].rarity), x: x - 5.5 + i, z: z - 6 })); }
+          if (gt) { window.__gear = gear; window.__cont = containers; window.__pois = world.POIS; window.__step = (n, t0) => { for (let i = 0; i < n; i++) update(1 / 30, t0 + i / 30); minimap.sofort(); grafik.render(1 / 30); }; gt.split(',').forEach(g => { const [id, r] = g.split(':'); if (GEAR[id]) gear.give(gearItem(id, r || 'legendary')); }); Object.keys(GEAR).forEach((g, i) => addItem({ id: 9300 + i, ...gearItem(g, GEAR[g].rarity), x: x - 5.5 + i, z: z - 6 })); }
         }
         adsHeld = params.has('ads');
         for (let i = 0; i < (adsHeld ? 10 : 4); i++) update(0.05, 1 + i * 0.05);
@@ -1722,13 +1878,13 @@ if (SHOT) {
           }
           for (let i = 0; i < 30; i++) update(1 / 30, 3 + i / 30);
         }
-        drawMini(); await testBild(); finishShot();
+        minimap.sofort(); await testBild(); finishShot();
         if (params.get('knock')) { renderer.domElement.style.opacity = 0; document.body.style.background = `url(${$('shotdata').textContent}) 0 0/100% 100%`; $('lobbypanel').style.display = 'none'; }
       }, 120);
     }, 60);
   } else {
     updateCamera(1, 1.3); himmel.position.copy(camera.position);
-    drawMini(); testBild().then(finishShot);
+    minimap.sofort(); testBild().then(finishShot);
   }
   // Der Testmodus zeichnet nur ein Bild. Größenänderung, Tabwechsel oder ein
   // verlorener WebGL-Kontext (Safari) leeren die Leinwand, daher neu zeichnen.
@@ -1749,6 +1905,6 @@ if (SHOT) {
       himmel.position.copy(camera.position); himmel.material.uniforms.time.value=t;
       for(const u of world.animated) u(t);
     }
-    drawMini(); grafik.render(dt);
+    minimap.draw(); grafik.render(dt);
   });
 }

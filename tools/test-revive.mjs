@@ -126,7 +126,10 @@ try {
     const h = { send() {} }; const human = g.join(h, 'Host');
     g.handle(h, { t: 'settings', teamSize: 2, botCount: 8 }); g.handle(h, { t: 'start' });
     const bots = [...g.players.values()].filter(b => b.bot);
+    // Bis zur Landung aller fliegen lassen, ohne dass unterwegs schon jemand ausscheidet (hing sonst am Zufall der Gefechte)
+    const schaden = g.damage; g.damage = () => null;
     for (let i = 0; i < 900; i++) { now += 100; g.tick(); }
+    g.damage = schaden;
     const [a, b] = bots.filter(x => x.team === bots[0].team);
     assert.ok(a && b && a.alive && b.alive && a.state.po !== 'bus');
     // Beide auf freien Platz, Gegner weit weg

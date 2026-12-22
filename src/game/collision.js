@@ -1,6 +1,8 @@
 // Kollision: Kapsel gegen statische Welt (BVH) + Strahltests für Schüsse.
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
+import { InstanzKollision } from '../world/instanzen.js';
+import { Navnetz } from '../net/navnetz.js';
 
 function mergePositions(geos) {
   let total = 0; const parts = geos.map(g => { const n = g.index ? g.toNonIndexed() : g; total += n.attributes.position.array.length; return n.attributes.position.array; });
@@ -10,15 +12,20 @@ function mergePositions(geos) {
 }
 
 export class Collision {
-  constructor(colliderGeos, terrainMesh) {
-    this.reset(colliderGeos, terrainMesh);
+  /** instanzen: Liste aus world.instanzen (Häuser und Straßenobjekte der Stadtkarten), sonst weglassen. netz: world.plan.netz (Wege für Bots). */
+  constructor(colliderGeos, terrainMesh, instanzen = null, netz = null) {
+    this.reset(colliderGeos, terrainMesh, instanzen, netz);
     this.seg = new THREE.Line3(); this.box = new THREE.Box3();
     this.v1 = new THREE.Vector3(); this.v2 = new THREE.Vector3();
     this.ray = new THREE.Ray();
   }
   /** Neue Welt (Kartenwechsel): alle Halter dieses Objekts sehen sofort die neue Geometrie. */
-  reset(colliderGeos, terrainMesh) {
+  reset(colliderGeos, terrainMesh, instanzen = null, netz = null) {
+    this.naviAus = netz && instanzen?.length ? () => new Navnetz(instanzen, netz, this) : null; this.naviNetz = null;
+    this.instanzen = instanzen?.length ? new InstanzKollision(instanzen) : null;
+    this.version = (this.version || 0) + 1; // der Server erkennt daran, dass die neue Welt steht
     if (this.geo) this.geo.dispose();
+    this.tueren = colliderGeos.tueren || null; this.glocken = colliderGeos.glocken || null; // bewegliche Türblätter und Bedienpunkte (world/interaktiv.js)
     // Oberfläche je Dreieck (userData.oberflaeche der Teile) für passende Einschläge
     this.teile = []; let n = 0;
     for (const g of colliderGeos) { n += g.index ? g.index.count : g.attributes.position.count; this.teile.push(n, g.userData.oberflaeche || null); }
@@ -26,6 +33,10 @@ export class Collision {
     this.bvh = new MeshBVH(this.geo, { maxLeafSize: 12 });
     this.terrainBvh = new MeshBVH(terrainMesh.geometry);
   }
+  /** Dieselbe Welt ohne bewegliche Türblätter: für Wegenetze, denn Bots öffnen Türen selbst. */
+  ohneTueren() { return Object.create(this, { tueren: { value: null } }); }
+  /** Wegenetz für Bots (nur Stadtkarten, sonst null); entsteht beim ersten Gebrauch. */
+  get navi() { return this.naviNetz ||= this.naviAus?.() || null; }
   /**
    * Schiebt eine senkrechte Kapsel (Fußpunkt feet, Höhe h, Radius r) aus der Geometrie.
    * Gibt { dx, dy, dz, ground } zurück: Korrektur und ob von unten gestützt (Boden/Treppe).
@@ -36,7 +47,8 @@ export class Collision {
     for (let it = 0; it < 3; it++) {
       this.box.makeEmpty(); this.box.expandByPoint(seg.start); this.box.expandByPoint(seg.end);
       this.box.min.addScalar(-r); this.box.max.addScalar(r);
-      let moved = false;
+      let moved = !!this.tueren?.schieben(seg, r);
+      if (moved) { this.box.makeEmpty(); this.box.expandByPoint(seg.start); this.box.expandByPoint(seg.end); this.box.min.addScalar(-r); this.box.max.addScalar(r); }
       this.bvh.shapecast({
         intersectsBounds: b => b.intersectsBox(this.box),
         intersectsTriangle: tri => {
@@ -48,6 +60,7 @@ export class Collision {
           }
         },
       });
+      if (this.instanzen?.kapsel(seg, r)) moved = true;
       if (!moved) break;
     }
     const dx = seg.start.x - sx, dy = seg.start.y - sy, dz = seg.start.z - sz;
@@ -59,9 +72,10 @@ export class Collision {
     let best = null;
     const a = this.bvh.raycastFirst(this.ray, THREE.DoubleSide, 0, far);
     if (a) { best = a; best.oberflaeche = this.oberflaeche(a.face.a); }
+    const c = this.instanzen?.strahl(this.ray, best ? best.distance : far); if (c) best = c;
     const b = this.terrainBvh.raycastFirst(this.ray, THREE.DoubleSide, 0, far);
     if (b && (!best || b.distance < best.distance)) { best = b; best.gelaende = true; }
-    return best;
+    return this.tueren?.strahl(origin, dir, best ? best.distance : far) || best;
   }
   oberflaeche(ecke) {
     const T = this.teile; let lo = 0, hi = T.length / 2 - 1;
@@ -72,6 +86,7 @@ export class Collision {
   floorBelow(x, y, z, maxDrop = 30) {
     this.ray.origin.set(x, y, z); this.ray.direction.set(0, -1, 0);
     const a = this.bvh.raycastFirst(this.ray, THREE.DoubleSide, 0, maxDrop);
-    return a ? a.point.y : null;
+    const b = this.instanzen?.strahl(this.ray, a ? a.distance : maxDrop);
+    return b ? b.point.y : a ? a.point.y : null;
   }
 }

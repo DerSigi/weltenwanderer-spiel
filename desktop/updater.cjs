@@ -2,7 +2,7 @@
 //
 // Die App selbst ist nur eine Hülle. Das eigentliche Spiel besteht aus zwei Dateien
 // (Weltenwanderer.html + weltenwanderer-server.cjs) und einer spiel-manifest.json:
-//   { "nummer": <Commit-Zeit in Sekunden>, "version": "2026.12.20-abc1234", "commit": "...",
+//   { "nummer": <Commit-Zeit in Sekunden>, "version": "2.0-abc1234", "name": "2.0", "neues": [["Titel", "Text"]], "commit": "...",
 //     "minApp": "1.0.0", "dateien": { "Weltenwanderer.html": { "sha256": "...", "groesse": 123 }, ... } }
 // Mitgeliefert liegt ein Stand in <resources>/spiel. Neuere Stände werden aus updateUrl
 // geladen, per SHA-256 geprüft und unter <userData>/spiel/<version>/ abgelegt.

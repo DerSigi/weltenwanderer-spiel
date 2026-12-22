@@ -112,13 +112,22 @@ function zeichnen() {
   $('lanInfo').textContent = z.serverPort && z.adressen.length ? `Beitreten unter ${z.adressen[0]}:${z.serverPort}` : 'Gegen Bots oder im selben WLAN';
   for (const b of $('modi').children) b.setAttribute('aria-checked', String(+b.dataset.modus === z.einstellungen.modus));
   $('status').textContent = z.status.text; $('status').title = z.status.detail || '';
-  $('versionen').textContent = `Spiel ${z.spiel ? z.spiel.version : '–'}, App ${z.appVersion}`;
+  $('versionen').textContent = `Spiel ${z.spiel ? z.spiel.name || z.spiel.version : '–'}, App ${z.appVersion}`; $('versionen').title = z.spiel ? z.spiel.version : '';
+  zeichneNeues(z.spiel);
   $('protokoll').textContent = z.protokoll.join('\n');
   $('vollbild').textContent = z.einstellungen.vollbild ? 'Fenstermodus' : 'Vollbild';
   const u = z.appUpdate;
   $('appUpdate').hidden = !(u && u.neu);
   if (u) { $('appUpdateText').textContent = u.text || ''; $('appUpdateKnopf').hidden = !(u.bereit || u.link); $('appUpdateKnopf').textContent = u.link ? 'Herunterladen' : 'Jetzt neu starten'; }
   zeichneFreunde();
+}
+let neuesKey = '';
+/** Was ist neu? Kommt mit dem Spielstand aus neuigkeiten.json. */
+function zeichneNeues(spiel) {
+  const punkte = spiel && Array.isArray(spiel.neues) ? spiel.neues : [], key = JSON.stringify([spiel && spiel.name, punkte]);
+  if (key === neuesKey) return; neuesKey = key;
+  $('neues').hidden = !punkte.length; $('neuesTitel').textContent = `Neu in Version ${spiel && spiel.name}`;
+  $('neuesListe').replaceChildren(...punkte.map(([titel, text]) => { const li = el('li'); li.append(el('b', '', titel), text); return li; }));
 }
 function neuerZustand(z) {
   const erster = !zustand; zustand = z;

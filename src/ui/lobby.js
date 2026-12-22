@@ -1,5 +1,5 @@
 // Startbildschirm „Lobby“: Hangar im Abendlicht (3D-Bühne in buehne.js), große Spielfigur, Menüleiste
-// (Spielen · Spind · Fortschritt), Stufe/EP oben rechts. Eigenes Design.
+// (Spielen, Spind, Fortschritt, Einstellungen), Stufe/EP oben rechts. Aussehen: src/ui/menue.css.
 // Die Figuren sind dieselben Modelle wie im Spiel. Gezeichnet wird mit dem Renderer des Spiels (createLobby({ renderer })).
 // Nach dem Beitreten bleibt die Lobby erreichbar (Taste O im Übungsplatz) und zeigt die Mitspieler neben dir.
 // Vor dem Beitreten stehen Freunde aus dem Tailscale-Netz als Hologramm auf den freien Plätzen (Einladen/Beitreten).
@@ -8,11 +8,13 @@ import * as THREE from 'three';
 import { toon, palette, mesh } from '../world/materials.js';
 import { makeRng } from '../world/noise.js';
 import { posePlayer } from '../characters/player.js';
+import { Leben } from '../characters/animation.js';
 import { buildSkinnedPlayer, skinById } from '../characters/skins/index.js';
 import { buildGlider } from '../vehicles/airship.js';
 import { KATEGORIEN, gleiterById, emoteById } from '../game/kosmetik.js';
 import { RARITIES } from '../game/weapons.js';
 import * as F from '../game/fortschritt.js';
+import { kontoName } from '../game/konto.js';
 import { createBuehne } from './buehne.js';
 
 const $ = (id) => document.getElementById(id);
@@ -54,7 +56,7 @@ export function createLobby({ onLook, onEmote, poseOf, renderer = null, grafik =
     let item = kat.liste.find(k => k.id === id), katId = lobby.kat;
     if (!item) { item = KATEGORIEN.skin.liste.find(k => k.id === s.skin); katId = 'skin'; }
     const r = RARITIES[item.rarity], info = F.unlockInfo(item.id, F.stats(), katId);
-    $('lbSkinName').innerHTML = `<small style="--rar:${r.css}">${esc(r.name)} · ${esc(KATEGORIEN[katId].name)}${info.frei ? '' : ' · gesperrt'}</small><b>${esc(item.name)}</b><span>${esc(item.desc || '')}</span>`;
+    $('lbSkinName').innerHTML = `<small style="--rar:${r.css}">${esc(r.name)}${info.frei ? '' : ', gesperrt'}</small><b>${esc(item.name)}</b><span>${esc(item.desc || '')}</span>`;
   }
   // Ziehen dreht die Figur
   canvas.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, s: spin }; canvas.setPointerCapture(e.pointerId); });
@@ -65,7 +67,7 @@ export function createLobby({ onLook, onEmote, poseOf, renderer = null, grafik =
   const party = new THREE.Group(); figuren.add(party);
   const tags = $('lbTags');
   let partyKey = '', partyList = [], friends = { available: false }, ts = null;
-  const SLOTS = [[-1.55, -0.7], [1.55, -0.7], [-2.9, -1.6], [2.9, -1.6], [-4.1, -2.6], [4.1, -2.6], [0, -3.2]];
+  const SLOTS = [[1.55, -0.7], [-1.55, -0.7], [2.9, -1.6], [4.1, -2.6], [0, -3.2], [-2.9, -1.6], [-4.1, -2.6]]; // rechts zuerst, links steht das Menü
   // Hologramm: nur die Kanten leuchten, feine Zeilen
   const holoMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { t: { value: 0 } },
     vertexShader: 'varying vec3 n,v; varying float y; void main(){ vec4 p=modelViewMatrix*vec4(position,1.0); n=normalMatrix*normal; v=-p.xyz; y=(modelMatrix*vec4(position,1.0)).y; gl_Position=projectionMatrix*p; }',
@@ -74,9 +76,9 @@ export function createLobby({ onLook, onEmote, poseOf, renderer = null, grafik =
   const myTag = tag('me', ''); myTag.hidden = true;
   function setMyTag() {
     const name = lobby.myName || $('pname')?.value.trim() || 'Du';
-    myTag.innerHTML = `${esc(name)}<small>Stufe ${F.stats().level}${lobby.danceId ? ' · tanzt' : ''}</small>`;
+    myTag.innerHTML = `${esc(name)}<small>Stufe ${F.stats().level}</small>`;
   }
-  $('pname')?.addEventListener('input', () => { if (!lobby.connected && F.setName($('pname').value)) lobby.refreshProfil(); else setMyTag(); });
+  $('pname')?.addEventListener('input', () => { if (!lobby.connected && F.setName(kontoName() || $('pname').value)) lobby.refreshProfil(); else setMyTag(); });
   /** Freunde aus dem Tailscale-Netz, die (noch) nicht in deiner Runde sind */
   const holoFriends = () => friends.available && friends.phase === 'online' && !friends.room && !lobby.connected ? friends.peers.filter(p => p.Online) : [];
   function buildParty() {
@@ -89,7 +91,7 @@ export function createLobby({ onLook, onEmote, poseOf, renderer = null, grafik =
       const [x, z] = SLOTS[i], g = sockel(false, party, x, z);
       const f = buildSkinnedPlayer(ctx(Math.abs(p.id) * 31 + 7), skinById(p.skin), p.color ?? JACKE);
       f.rotation.y = Math.PI - x * 0.12; g.add(f);
-      partyList.push({ id: p.id, f, tag: tag('', `${p.host ? '★ ' : ''}${esc(p.name)}<small>${p.host ? 'Gastgeber' : 'Bereit'}</small>`), t: i * 1.7, emoteKey: null, emoteT0: 0 });
+      partyList.push({ id: p.id, f, tag: tag('', `${esc(p.name)}<small>${p.host ? 'Gastgeber' : 'Bereit'}</small>`), t: i * 1.7, emoteKey: null, emoteT0: 0 });
       i++;
     }
     for (const p of holos.slice(0, Math.max(0, SLOTS.length - i))) {
@@ -97,7 +99,7 @@ export function createLobby({ onLook, onEmote, poseOf, renderer = null, grafik =
       const f = buildSkinnedPlayer(ctx(7), skinById('wanderer'), JACKE); if (g.userData.kontakt) g.userData.kontakt.visible = false;
       f.traverse(o => { if (o.isMesh) { o.material = holoMat; o.castShadow = false; } });
       f.rotation.y = Math.PI - x * 0.12; g.add(f);
-      const el = tag('holo', `${esc(p.Name || p.IP)}<small>Tailscale · online</small><button type="button" data-invite="${esc(p.ID)}">Einladen</button>`);
+      const el = tag('holo', `${esc(p.Name || p.IP)}<small>Online</small><button type="button" data-invite="${esc(p.ID)}">Einladen</button>`);
       partyList.push({ f, tag: el, t: i * 1.7, holo: true });
       i++;
     }
@@ -117,7 +119,6 @@ export function createLobby({ onLook, onEmote, poseOf, renderer = null, grafik =
   // ---------- Freundesliste (Tailscale) ----------
   const fBox = $('lbFriends'), fBtn = $('lbFriendsBtn');
   let fOpen = null; // null = automatisch: offen, solange Tailscale nicht verbunden ist (danach stehen die Freunde als Hologramm auf der Bühne)
-  const farbe = (s) => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return `hsl(${h % 360} 14% ${46 + h % 18}%)`; };
   function hudFriends() {
     const offen = fOpen ?? (friends.phase !== 'online' || !holoFriends().length);
     fBtn.hidden = !friends.available; fBox.hidden = !friends.available || !offen;
@@ -125,17 +126,17 @@ export function createLobby({ onLook, onEmote, poseOf, renderer = null, grafik =
     if (!friends.available) return;
     const peers = friends.peers || [], on = peers.filter(p => p.Online);
     $('lbFriendsCount').textContent = on.length; fBtn.classList.toggle('on', on.length > 0);
-    const head = `<header><h3>Freunde</h3><small>Tailscale</small></header>`;
+    const head = `<header><h3>Freunde</h3><small>${friends.phase === 'online' ? `${on.length} online` : 'Nicht verbunden'}</small></header>`;
     if (friends.phase !== 'online') {
-      fBox.innerHTML = head + `<p>${friends.phase === 'login' ? 'Tailscale wartet auf deine Anmeldung.' : 'Verbinde das Spielnetz, dann siehst du hier alle Geräte deiner Freunde und kannst sie in deine Lobby holen.'}</p><div class="foot"><button type="button" data-f="open">${friends.phase === 'login' ? 'Anmelden' : 'Tailscale verbinden'}</button></div>`;
+      fBox.innerHTML = head + `<p>${friends.phase === 'login' ? 'Tailscale wartet auf deine Anmeldung.' : 'Verbinde das Spielnetz, dann siehst du hier alle Geräte deiner Freunde und kannst sie in deine Lobby holen.'}</p><div class="foot"><button type="button" class="knopf" data-f="open">${friends.phase === 'login' ? 'Anmelden' : 'Tailscale verbinden'}</button></div>`;
       return;
     }
-    const li = (p) => `<li class="${p.Online ? 'on' : 'off'}"><span class="av" style="--c:${farbe(p.ID)}">${esc((p.Name || p.IP || '?')[0].toUpperCase())}</span><span class="who"><b>${esc(p.Name || p.IP)}</b><small>${esc([p.User, p.Online ? 'online' : 'offline'].filter(Boolean).join(' · '))}</small>${friends.room ? '' : `<span class="acts"><button type="button" data-f="invite" data-id="${esc(p.ID)}" title="In deine Lobby einladen">Einladen</button><button type="button" class="join" data-f="join" data-id="${esc(p.ID)}" title="Der Lobby dieses Geräts beitreten">Beitreten</button></span>`}</span></li>`;
+    const li = (p) => `<li class="${p.Online ? 'on' : 'off'}"><span class="who"><b>${esc(p.Name || p.IP)}</b><small>${esc([p.Online ? 'Online' : 'Offline', p.User].filter(Boolean).join(', '))}</small></span>${friends.room || !p.Online ? '' : `<span class="acts"><button type="button" class="knopf" data-f="invite" data-id="${esc(p.ID)}" title="In deine Lobby einladen">Einladen</button><button type="button" class="knopf" data-f="join" data-id="${esc(p.ID)}" title="Der Lobby dieses Geräts beitreten">Beitreten</button></span>`}</li>`;
     const off = peers.filter(p => !p.Online);
     fBox.innerHTML = head + (friends.room ? `<p>Du bist in einer Runde über Tailscale${friends.host ? ' und leitest sie' : ''}.</p>` : '') +
-      (peers.length ? `<h4>Online · ${on.length}</h4><ul>${on.map(li).join('') || '<li><span class="who"><small>Gerade niemand online.</small></span></li>'}</ul>${off.length ? `<h4>Offline · ${off.length}</h4><ul>${off.map(li).join('')}</ul>` : ''}`
+      (peers.length ? `<ul>${on.map(li).join('')}${off.map(li).join('')}</ul>`
         : '<p>Noch keine Geräte sichtbar. Teile dein Spielgerät mit Freunden (Link im Tailscale-Fenster).</p>') +
-      `<div class="foot"><button type="button" data-f="open">${friends.room ? 'Runde verwalten' : 'Tailscale-Menü'} <kbd>F8</kbd></button></div>`;
+      `<div class="foot"><button type="button" class="knopf" data-f="open">${friends.room ? 'Runde verwalten' : 'Tailscale-Menü'} <kbd>F8</kbd></button></div>`;
   }
   fBox.addEventListener('click', (e) => {
     const b = e.target.closest('[data-f]'); if (!b || !ts) return;
@@ -158,7 +159,7 @@ export function createLobby({ onLook, onEmote, poseOf, renderer = null, grafik =
     $('lbWheel').innerHTML = liste.slice(0, 8).map((e, i) => {
       const u = F.unlockInfo(e.id, st, 'emote');
       return `<button type="button" data-dance="${e.id}" style="--a:${i * 45}deg;--rar:${RARITIES[e.rarity].css}" ${u.frei ? '' : `disabled title="Gesperrt: ${esc(u.text)}"`}>${bildchen('emote', e.id)}<kbd>${i + 1}</kbd><b>${esc(e.name)}</b></button>`;
-    }).join('') + `<div class="mitte">Emotes<small>Klicken oder 1–8 · N/Esc schließt</small></div>` + (lobby.danceId ? '<button type="button" class="stopp" data-dance="">Stopp</button>' : '');
+    }).join('') + `<div class="mitte">Emotes<small>Anklicken oder Taste 1 bis 8</small></div>` + (lobby.danceId ? '<button type="button" class="stopp" data-dance="">Stopp</button>' : '');
     emBox.hidden = false;
   }
   const closeEmotes = () => { emBox.hidden = true; };
@@ -187,7 +188,7 @@ export function createLobby({ onLook, onEmote, poseOf, renderer = null, grafik =
     const w = innerWidth, h = innerHeight, narrow = w < 900 && h > 480;
     const wide = lobby.kat === 'gleiter' && intro.dataset.tab === 'spind', crowd = partyList.length > 0 && intro.dataset.tab === 'spielen';
     const zt = wide ? 15 : crowd ? 8.4 : 6.3, yt = wide ? 3.0 : 1.12, lt = wide ? 3.0 : 0.98;
-    const k = Math.min(1, dt * 4); camZ += (zt - camZ) * k; camY += (yt - camY) * k; lookY += (lt - lookY) * k; versatz += ((intro.dataset.tab === 'spind' ? (wide ? -0.04 : 0.01) : 0.1) - versatz) * k;
+    const k = Math.min(1, dt * 4); camZ += (zt - camZ) * k; camY += (yt - camY) * k; lookY += (lt - lookY) * k; versatz += ((intro.dataset.tab === 'spielen' ? (crowd ? 0.225 : 0.17) : wide ? -0.11 : -0.09) - versatz) * k;
     const x = narrow ? 0 : 0.95 * camZ / 6.3;
     const s = last * 0.001, hx = Math.sin(s * 0.31) * 0.022 + Math.sin(s * 0.83) * 0.007, hy = Math.sin(s * 0.43 + 1) * 0.013; // ruhige Handkamera
     camera.position.set(x + hx, camY + hy, camZ); camera.lookAt(x + hx * 0.4, lookY + hy * 0.4, 0);
@@ -197,6 +198,13 @@ export function createLobby({ onLook, onEmote, poseOf, renderer = null, grafik =
 
   const t0 = performance.now(); let last = t0, laeuft = 0;
   const weiter = () => { if (!laeuft && buehne) laeuft = requestAnimationFrame(frame); };
+  /** Figur auf der Bühne: tanzt oder steht lebendig da (Gewicht verlagern, umsehen, Gesten). Wer neu dazukommt, winkt. */
+  const ruhelage = { pose: 'idle', yaw: 0 };
+  function beleben(f, saat, dt, em, emT, pose) {
+    const parts = f.userData.parts; let l = f.userData.leben; if (!l) { l = f.userData.leben = new Leben(parts, saat, { buehne: true }); if (pose === 'idle') l.winken(); }
+    ruhelage.pose = pose; l.schritt(dt, ruhelage);
+    if (em) l.fremd(dt, em.id, () => em.pose(parts, emT)); else l.pose(dt, pose);
+  }
   function frame(now) {
     laeuft = 0; if (!lobby.visible || !buehne) return; weiter();
     const t = (now - t0) / 1000, dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); last = now;
@@ -205,8 +213,7 @@ export function createLobby({ onLook, onEmote, poseOf, renderer = null, grafik =
       if (!drag) spin += Math.sin(t * 0.5) * 0.0015;
       figure.rotation.y = Math.PI + spin;
       const em = (lobby.emoteId || (intro.dataset.tab === 'spielen' && lobby.danceId)) && emoteById(lobby.emoteId || lobby.danceId);
-      if (em) em.pose(figure.userData.parts, t - emoteT0);
-      else { posePlayer(figure.userData.parts, 'idle', t); figure.userData.parts.armL.rotation.z -= 0.12; figure.userData.parts.armR.rotation.z += 0.12; }
+      beleben(figure, 1, dt, em, t - emoteT0, glider ? 'glide' : 'idle');
       figure.position.y = 0;
       if (glider) { figure.position.y = 0.35 + Math.sin(t * 1.4) * 0.05; glider.userData.update?.(t); }
     }
@@ -215,8 +222,8 @@ export function createLobby({ onLook, onEmote, poseOf, renderer = null, grafik =
       if (!p.plus) {
         // Mitspieler tanzen mit, wenn sie im Spiel ein Emote machen (Pose 'emote:<id>' aus ihrem Zustand)
         const po = !p.holo && poseOf ? poseOf(p.id) : null, em = po && po.startsWith('emote:') && emoteById(po.slice(6));
-        if (em) { if (p.emoteKey !== po) { p.emoteKey = po; p.emoteT0 = t; } em.pose(p.f.userData.parts, t - p.emoteT0); }
-        else { p.emoteKey = null; posePlayer(p.f.userData.parts, 'idle', t + p.t); p.f.userData.parts.armL.rotation.z -= 0.12; p.f.userData.parts.armR.rotation.z += 0.12; }
+        if (em) { if (p.emoteKey !== po) { p.emoteKey = po; p.emoteT0 = t; } } else p.emoteKey = null;
+        beleben(p.f, p.id || p.t * 100, dt, em, t - p.emoteT0, 'idle');
         if (p.holo) p.f.position.y = 0.06 + Math.sin(t * 2 + p.t) * 0.04;
       }
       p.tag.hidden = !showTags;
@@ -232,7 +239,7 @@ export function createLobby({ onLook, onEmote, poseOf, renderer = null, grafik =
   // ---------- Kopfzeile: Stufe und EP ----------
   function hudLevel() {
     const st = F.stats();
-    $('lbLevel').innerHTML = `<span class="lvl" title="Stufe">${st.level}</span><div><div class="xp"><i style="width:${(st.stufe.rest / st.stufe.noetig * 100).toFixed(1)}%"></i></div><small>${st.stufe.rest} / ${st.stufe.noetig} EP</small></div>`;
+    $('lbLevel').innerHTML = `<span class="lvl">Stufe ${st.level}</span><div><div class="xp"><i style="width:${(st.stufe.rest / st.stufe.noetig * 100).toFixed(1)}%"></i></div><small>${st.stufe.rest} / ${st.stufe.noetig} EP</small></div>`;
   }
 
   // ---------- Spind: Vorschaubilder ----------
@@ -255,19 +262,20 @@ export function createLobby({ onLook, onEmote, poseOf, renderer = null, grafik =
       if (kat === 'emote') emoteById(id).pose(o.userData.parts, 0.55); else posePlayer(o.userData.parts, 'idle', 0);
       blick = kat === 'emote' ? { fov: 30, von: [0, 1.3, 4.4], auf: [0, 1.0, 0] } : { fov: 24, von: [0, 1.3, 4.6], auf: [0, 0.98, 0] };
     }
-    const url = buehne.fotografiere(o, blick); weg(o); return url;
+    const url = buehne.fotografiere(o, { W: 240, H: 300, ...blick }); weg(o); return url;
   }
   const equipped = (kat, id) => (kat === 'skin' ? lobby.skinId === id : kat === 'gleiter' ? lobby.gliderId === id : false);
+  const gesperrt = (u) => `Freischalten: ${u.text}${u.ziel > 1 ? ` (${u.wert} von ${u.ziel})` : ''}`;
   function hudSpind() {
     const st = F.stats(), kat = KATEGORIEN[lobby.kat], liste = kat.liste;
     for (const b of intro.querySelectorAll('[data-kat]')) b.setAttribute('aria-selected', b.dataset.kat === lobby.kat);
     const frei = liste.filter(s => F.unlockInfo(s.id, st, lobby.kat).frei).length;
-    $('lbSpindCount').textContent = `${kat.name}: ${frei} von ${liste.length} freigeschaltet`;
+    $('lbSpindCount').textContent = `${frei} von ${liste.length} freigeschaltet`;
     const sel = lobby.kat === 'emote' ? lobby.emoteId : (lobby.preview || (lobby.kat === 'skin' ? lobby.skinId : lobby.gliderId));
     $('lbSkins').innerHTML = liste.map(s => {
       const r = RARITIES[s.rarity], u = F.unlockInfo(s.id, st, lobby.kat);
       return `<button type="button" class="lb-card${u.frei ? '' : ' locked'}${s.id === sel ? ' prev' : ''}" data-item="${s.id}" style="--rar:${r.css}">
-        ${bildchen(lobby.kat, s.id)}<b>${esc(s.name)}</b><small>${esc(r.name)}</small>
+        ${bildchen(lobby.kat, s.id)}<b>${esc(s.name)}</b>
         ${u.frei ? (equipped(lobby.kat, s.id) ? '<em>Ausgerüstet</em>' : '') : `<span class="lock">${LOCK_SVG}${esc(u.text)}</span><i class="bar"><i style="width:${(u.anteil * 100).toFixed(0)}%"></i></i>`}
       </button>`;
     }).join('');
@@ -275,12 +283,12 @@ export function createLobby({ onLook, onEmote, poseOf, renderer = null, grafik =
     if (lobby.kat === 'emote') {
       const e = lobby.emoteId && liste.find(s => s.id === lobby.emoteId), u = e && F.unlockInfo(e.id, st, 'emote');
       btn.disabled = true;
-      btn.textContent = !e ? 'Emote anklicken zum Ansehen' : u.frei ? `${e.name} · im Spiel mit N tanzen` : `Gesperrt · ${u.text}${u.ziel ? ` (${u.wert}/${u.ziel})` : ''}`;
+      btn.textContent = !e ? 'Emote zum Ansehen anklicken' : u.frei ? 'Im Spiel mit N tanzen' : gesperrt(u);
       return;
     }
     const p = liste.find(s => s.id === sel), pu = F.unlockInfo(p.id, st, lobby.kat);
     btn.disabled = !pu.frei || equipped(lobby.kat, p.id);
-    btn.textContent = !pu.frei ? `Gesperrt · ${pu.text}${pu.ziel ? ` (${pu.wert}/${pu.ziel})` : ''}` : equipped(lobby.kat, p.id) ? 'Ausgerüstet' : `${p.name} ausrüsten`;
+    btn.textContent = !pu.frei ? gesperrt(pu) : equipped(lobby.kat, p.id) ? 'Ausgerüstet' : 'Ausrüsten';
   }
   $('lbSkins').addEventListener('click', (e) => {
     const b = e.target.closest('[data-item]'); if (!b) return;
@@ -305,12 +313,12 @@ export function createLobby({ onLook, onEmote, poseOf, renderer = null, grafik =
   // ---------- Fortschritt ----------
   function hudFortschritt() {
     const st = F.stats(), h = Math.floor(st.minuten / 60), m = st.minuten % 60;
-    const kacheln = [['Stufe', st.level], ['Spielzeit', h ? `${h} Std. ${m} Min.` : `${m} Min.`], ['Runden', st.matches], ['Eliminierungen', st.kills], ['Siege', st.siege], ['EP gesamt', st.ep]];
+    const kacheln = [['Stufe', st.level], ['Spielzeit', h ? `${h}:${String(m).padStart(2, '0')} h` : `${m} min`], ['Runden', st.matches], ['Eliminierungen', st.kills], ['Siege', st.siege], ['EP gesamt', st.ep.toLocaleString('de-DE')]];
     const naechste = Object.entries(KATEGORIEN).flatMap(([k, kat]) => kat.liste.map(s => ({ s, k, u: F.unlockInfo(s.id, st, k) })))
       .filter(x => !x.u.frei).sort((a, b) => b.u.anteil - a.u.anteil).slice(0, 5);
-    $('lbStats').innerHTML = kacheln.map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('');
-    $('lbNext').innerHTML = naechste.length ? naechste.map(({ s, k, u }) => `<li style="--rar:${RARITIES[s.rarity].css}"><b>${esc(s.name)}</b> <small>${esc(KATEGORIEN[k].name)}</small><span>${esc(u.text)} · ${u.wert}/${u.ziel}</span><i class="bar"><i style="width:${(u.anteil * 100).toFixed(0)}%"></i></i></li>`).join('') : '<li><b>Alles freigeschaltet!</b></li>';
-    $('lbEpInfo').textContent = `EP gibt es fürs Spielen: ${F.EP.minute} pro Minute, ${F.EP.match} pro Runde, ${F.EP.kill} pro Eliminierung, ${F.EP.sieg} für einen Sieg.`;
+    $('lbStats').innerHTML = kacheln.map(([k, v]) => `<div><b>${v}</b><small>${k}</small></div>`).join('');
+    $('lbNext').innerHTML = naechste.length ? naechste.map(({ s, k, u }) => `<li style="--rar:${RARITIES[s.rarity].css}">${bildchen(k, s.id)}<div><b>${esc(s.name)}</b><small>${esc({ skin: 'Outfit', gleiter: 'Gleiter', emote: 'Emote' }[k])}</small><i class="bar"><i style="width:${(u.anteil * 100).toFixed(0)}%"></i></i></div><span class="stand">${esc(u.text)}<br>${u.wert} von ${u.ziel}</span></li>`).join('') : '<li><b>Alles freigeschaltet</b></li>';
+    $('lbEpInfo').textContent = `EP pro Minute ${F.EP.minute}, pro Runde ${F.EP.match}, pro Eliminierung ${F.EP.kill}, pro Sieg ${F.EP.sieg}.`;
   }
 
   // ---------- Reiter ----------

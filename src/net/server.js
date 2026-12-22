@@ -4,11 +4,11 @@ import { WebSocketServer } from 'ws';
 import { GameServer } from './gamelogic.js';
 import { createProfilStore } from './profile.js';
 
-// Profile der Spieler (Skins, Freischaltungen, Fortschritt) nach Benutzername, als JSON neben dem Server.
+// Konten der Spieler (Passwort-Hash mit Salz, Skins, Freischaltungen, Fortschritt), als JSON neben dem Server. Nur für den Besitzer lesbar.
 const PROFIL_DATEI = process.env.WW_PROFILE || path.join(__dirname, 'weltenwanderer-profile.json');
 const profiles = createProfilStore({
   load: () => fs.existsSync(PROFIL_DATEI) ? JSON.parse(fs.readFileSync(PROFIL_DATEI, 'utf8')) : null,
-  write: (obj) => { const tmp = PROFIL_DATEI + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(obj, null, 1)); fs.renameSync(tmp, PROFIL_DATEI); },
+  write: (obj) => { const tmp = PROFIL_DATEI + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(obj, null, 1), { mode: 0o600 }); fs.renameSync(tmp, PROFIL_DATEI); },
 });
 
 const PORT = +(process.argv[2] || process.env.PORT || 8080);
@@ -24,8 +24,8 @@ const worlds = new Map();
 function botCollision(map) {
   let w = worlds.get(map);
   if (!w) {
-    const {colliders,terrain} = buildWorld(new Scene(), { collisionOnly:true, map });
-    w = { col: new Collision(colliders,terrain), roads: ROADS.slice(), pads: pads.slice() };
+    const {colliders,terrain,instanzen,plan} = buildWorld(new Scene(), { collisionOnly:true, map });
+    w = { col: new Collision(colliders,terrain,instanzen,plan?.netz), roads: ROADS.slice(), pads: pads.slice() };
     worlds.set(map, w);
   } else {
     setMap(map); ROADS.length = 0; ROADS.push(...w.roads); pads.length = 0; pads.push(...w.pads);
@@ -45,8 +45,8 @@ wss.on('connection', (ws) => {
   const conn = { send: (s) => { if (ws.readyState === 1) ws.send(s); } };
   ws.on('message', (data) => {
     let msg; try { msg = JSON.parse(data); } catch { return; }
-    if (msg.t === 'hello' && !conn.player) { const p = game.join(conn, msg.name, msg.skin, msg.glider, msg.profil); console.log(`+ ${p.name} ist beigetreten (${game.players.size} online)`); }
-    else game.handle(conn, msg);
+    if (msg?.t === 'hello') game.hello(conn, msg).then(p => { if (p) console.log(`+ ${p.name} ist beigetreten${p.konto ? '' : ' (Gast)'} (${game.players.size} online)`); });
+    else if (msg) game.handle(conn, msg);
   });
   ws.on('close', () => { if (conn.player) console.log(`- ${conn.player.name} hat das Spiel verlassen`); game.leave(conn); });
 });
@@ -56,7 +56,7 @@ server.listen(PORT, '0.0.0.0', () => {
   console.log(`  Auf diesem Rechner:  http://localhost:${PORT}`);
   for (const list of Object.values(os.networkInterfaces())) for (const a of list || [])
     if (a.family === 'IPv4' && !a.internal) console.log(`  Im Netzwerk (Freunde): http://${a.address}:${PORT}`);
-  console.log(`  Spielerprofile (Skins nach Name): ${PROFIL_DATEI} · ${profiles.size()} gespeichert`);
+  console.log(`  Konten und Fortschritt: ${PROFIL_DATEI} · ${profiles.size()} Konten`);
   console.log('\n  Beenden mit Ctrl+C.\n');
 });
 // Beim Beenden noch ausstehende Profiländerungen schreiben

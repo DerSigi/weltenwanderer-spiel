@@ -12,11 +12,15 @@ import * as nature from '../nature/nature.js';
 import { bodenTextur, createGras } from './gras.js';
 import { createWasser } from './wasser.js';
 import { wind } from '../nature/laub.js';
+import { baueStadt } from './stadt.js';
+import { Tueren } from './tueren.js';
+import { sammleInteraktives, inSchneise, PFOSTEN } from './interaktiv.js';
 
 // Pflanzenmenge je Karte (Faktor auf die Anzahl der Lindenau-Insel; fehlend = 1).
 const VEGETATION = {
   fjord: { oak: 0.2, birch: 0.7, pine: 1.7, pineMin: 6, bush: 0.7, rock: 1.5, flowers: 0.35, grass: 0.6 },
   mesa: { oak: 0.04, birch: 0, pine: 0.04, bush: 0.45, rock: 2.2, rockSmall: 1.6, flowers: 0.12, grass: 0.22 },
+  stadt: { oak: 0.34, birch: 0.25, pine: 0.02, bush: 0.3, rock: 0.02, rockSmall: 0.05, flowers: 0.12, grass: 0.8 },
   delta: { oak: 1.5, birch: 0.5, pine: 0.08, bush: 1.7, rock: 0.5, flowers: 1.1, grass: 1.1 },
 };
 
@@ -33,7 +37,7 @@ ROADS.length=0; pads.length=0;
 const ctxFor = (seed) => ({ THREE, toon, palette, mesh, rng: makeRng(seed), saat: seed, nurKollision: collisionOnly }); // nurKollision: Server baut ohne Zierde
 const animated = [];
 const POIS = []; const placed = []; const colliders = []; // Geometrien in Weltkoordinaten
-let seed = 100;
+let seed = 100, stadt = null;
 
 function place(fn, x, z, { rot = 0, face = null, y = null, pad = true, scale = 1, poi = null } = {}) {
   const g = fn(ctxFor(seed++));
@@ -93,7 +97,8 @@ place(outpost.buildCampfire, -300, 280, { face: [-380, 380], poi: 'Seelager' });
 {
   const cx = 115, cz = -85; const ax = Math.cos(-0.885), az = -Math.sin(-0.885);
   const len = 24 * 1.5 / 2 + 3, bankH = 3.2;
-  addPad(cx + ax * len, cz + az * len, 5, bankH); addPad(cx - ax * len, cz - az * len, 5, bankH);
+  // Ufer bis unter die Brückenköpfe einebnen, sonst ragt der Osthang durch die Planken (Bewuchs behält seinen Abstand)
+  for (const s of [1, -1]) { addPad(cx + s * ax * len, cz + s * az * len, 11, bankH); pads.at(-1).bewuchs = 5; }
   const b = place(outpost.buildBridge, cx, cz, { y: bankH, rot: -0.885, pad: false, poi: 'Flussbrücke' });
   b.scale.set(1.5, 1, 1.1);
 }
@@ -214,6 +219,10 @@ ROADS.push(
   [[130,500],[80,455],[40,418]],
   [[-80,330],[-70,280],[-60,250]]
 );
+} else if (EX.stadt) {
+  // Stadtkarte: Straßen, Häuser und Objekte aus dem Plan (src/world/stadt.js)
+  stadt = baueStadt(scene, EX, { ctxFor, collisionOnly }); colliders.push(...stadt.colliders);
+  for (const [name, x, z] of EX.pois) POIS.push({ name, x, z, kind: 'Viertel' });
 } else {
   // Zusatzkarte: Wege aus world.roads, Gebäude auf den 25-m-Bauplätzen der Orte.
   // Gebäude stehen außen (Tür zur Ortsmitte), Deckungen innen; Wegrichtungen bleiben frei.
@@ -242,11 +251,23 @@ ROADS.push(
         used.push(d); const a = d * Math.PI / 180;
         place(model, x + Math.sin(a) * r, z + Math.cos(a) * r, { y, pad: false, face: [x, z] }); break;
       }
+      return used;
     };
-    put(big, lobby ? 20 : 16, 62, (i * 67) % 360);
+    // Deckungen nicht vor die Türen der Gebäude stellen
+    for (const d of put(big, lobby ? 20 : 16, 62, (i * 67) % 360)) blocked.push([d, 26]);
     put(small, 8.5, 70, (i * 67 + 40) % 360);
     POIS.push({ name, x, z, kind: lobby ? 'Übungsplatz' : 'Siedlung' });
   });
+}
+
+// ---------- Türen, Winden, Seilrutschen, Glocken (Modelle: game/interaktivClient.js) ----------
+const interaktiv = sammleInteraktives(placed, POIS, heightAt, (x, z) => roadDist(x, z) > 4 && !placed.some(o => Math.hypot(o.position.x - x, o.position.z - z) < (o.userData.footprint || 0) + 5));
+if (stadt) interaktiv.tueren = new Tueren(stadt.tueren); // Stadtkarten: Türen aller Häuser
+colliders.tueren = interaktiv.tueren; colliders.glocken = interaktiv.glocken; // Collision übernimmt die beweglichen Blätter von hier
+{ // feste Teile: Motorkästen der Winden und Pfosten der unteren Seilböcke
+  const klotz = (w, h, d, x, y, z, ry, surf) => { const g = new THREE.BoxGeometry(w, h, d).rotateY(ry).translate(x, y + h / 2, z).toNonIndexed(); g.userData.oberflaeche = surf; colliders.push(g); };
+  for (const w of interaktiv.winden) klotz(0.8, 0.95, 0.6, w.oben[0] + w.dx * 1.15, w.fuss - 0.1, w.oben[2] + w.dz * 1.15, Math.atan2(w.dx, w.dz), 'metall');
+  for (const s of interaktiv.rutschen) for (const q of [-1, 1]) klotz(0.18, PFOSTEN + 0.4, 0.18, s.b[0] + s.dz * q * 0.95, s.b[1] - PFOSTEN - 0.3, s.b[2] - s.dx * q * 0.95, Math.atan2(s.dx, s.dz), 'holz');
 }
 
 // ---------- Gelände & Wasser ----------
@@ -265,7 +286,7 @@ scene.add(water);
 // ---------- Vegetation (instanziert) ----------
 const vn = makeNoise2D(77), vn2 = makeNoise2D(91);
 const slopeAt = (x, z) => { const e = 1.5; return Math.hypot(heightAt(x + e, z) - heightAt(x - e, z), heightAt(x, z + e) - heightAt(x, z - e)) / (2 * e); };
-const nearPad = (x, z, extra) => pads.some(p => Math.hypot(x - p.x, z - p.z) < p.r + extra);
+const nearPad = (x, z, extra) => pads.some(p => Math.hypot(x - p.x, z - p.z) < (p.bewuchs ?? p.r) + extra);
 
 // Pro Variante zwei Instanzpuffer statt eines eigenen LOD-Objekts je Pflanze.
 // Nicht sichtbare Fernmodelle ausblenden. Im Nahbereich bleiben auch
@@ -280,7 +301,7 @@ const nahTeile = collisionOnly ? [] : placed.map(g => { const l = []; g.traverse
 const beforeRender = target.onBeforeRender;
 const onRender = target.onBeforeRender = function(renderer, current, camera, ...args) {
   beforeRender.call(this, renderer, current, camera, ...args);
-  if (camera.userData.umgebung) return; // Aufnahme der Umgebungskarte: Pflanzen nicht umsortieren
+  if (camera.userData.umgebung) { if (stadt && lastEye.x === Infinity) stadt.inst.aktualisieren(camera.position, null); return; } // Aufnahme der Umgebungskarte: Pflanzen nicht umsortieren
   const eye = camera.position;
   const moved = lastEye.distanceToSquared(eye) >= 16;
   if (!moved && lastRotation.angleTo(camera.quaternion)<.055 && Math.abs(lastFov-camera.fov)<2) return;
@@ -288,6 +309,7 @@ const onRender = target.onBeforeRender = function(renderer, current, camera, ...
   lastRotation.copy(camera.quaternion);
   lastFov=camera.fov;
   viewFrustum.setFromProjectionMatrix(viewProj.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+  stadt?.inst.aktualisieren(eye, viewFrustum, Math.min(1, Math.tan(camera.fov * Math.PI / 360) / 0.7));
   for (const { matrices, near, far, cutoff, limit } of vegetation) {
     if (!moved && limit<=48**2) continue;
     let n=0, f=0;
@@ -332,13 +354,14 @@ function scatter(fn, variants, count, accept, { tilt = 0, minS = 0.8, maxS = 1.2
     const x = (rng() - 0.5) * WORLD_SIZE * 0.95, z = (rng() - 0.5) * WORLD_SIZE * 0.95;
     const h = heightAt(x, z);
     if (h < 1.8) continue;
-    if (!accept(x, z, h, rng)) continue;
+    if (EX?.frei ? !EX.frei(x, z, padGap > 8 ? 2 : 0.5) : !accept(x, z, h, rng)) continue; // Stadt: nur auf der Wiese im Park
     if (roadGap && roadDist(x, z) < roadGap) continue;
     if (nearPad(x, z, padGap)) continue;
     const sc = minS + rng() * (maxS - minS);
     e.set((rng() - 0.5) * tilt, rng() * Math.PI * 2, (rng() - 0.5) * tilt);
     m4.compose(p.set(x, h, z), q.setFromEuler(e), s.set(sc, sc, sc));
-    const vi = Math.floor(rng() * variants); mats[vi].push(m4.clone());
+    const vi = Math.floor(rng() * variants); if (collide && inSchneise(interaktiv.rutschen, x, z)) continue;
+    mats[vi].push(m4.clone());
     if (collide === 'trunk') { const c = new THREE.CylinderGeometry(trunkR * sc, trunkR * sc * 1.2, trunkH * sc, 7, 1, true); c.translate(x, h + trunkH * sc / 2 - 0.3, z); c.userData.oberflaeche = 'rinde'; colliders.push(c); }
     else if (collide === 'mesh') distant[vi].children.forEach(ch => { if (ch.isMesh) colliders.push(ch.geometry.clone().applyMatrix4(m4)); });
   }
@@ -378,7 +401,7 @@ scene.add(clouds);
   // Kollisionsgeometrie der Gebäude sammeln
   for (const g of placed) {
     g.updateMatrixWorld(true);
-    g.traverse(o => { if (o.isMesh && !o.userData.optik && !(o.material && o.material.emissive && o.material.emissive.getHex() !== 0)) { const c = o.geometry.clone().applyMatrix4(o.matrixWorld); c.userData = { oberflaeche: o.material?.userData?.surf }; colliders.push(c); } });
+    g.traverse(o => { if (o.isMesh && !o.userData.optik && !(o.material && o.material.emissive && o.material.emissive.getHex() !== 0)) { const c = o.geometry.clone().applyMatrix4(o.matrixWorld); c.userData = { oberflaeche: o.userData.oberflaeche || o.material?.userData?.surf }; colliders.push(c); } });
   }
   function dispose() {
     target.remove(scene);
@@ -389,5 +412,7 @@ scene.add(clouds);
   animated.push((t) => { wind.value = t; });
   // Diese Dinge erscheinen in Spiegelungen der Umgebungskarte
   for (const g of [terrain, water, ...placed]) g.traverse(o => o.layers.enable(1));
-  return { POIS, animated, clouds, gras, terrain, water, colliders, placed, map: MAP_ID, dispose };
+  return { POIS, interaktiv, tueren: interaktiv.tueren.liste, animated, clouds, gras, terrain, water, colliders, placed, map: MAP_ID, dispose,
+    // nur Stadtkarten: Instanzen (für Collision), Kistenplätze, Hausgrundrisse, Plan
+    instanzen: stadt?.inst.liste, beute: stadt?.beute, grundrisse: stadt?.grundrisse, plan: stadt ? EX : null };
 }

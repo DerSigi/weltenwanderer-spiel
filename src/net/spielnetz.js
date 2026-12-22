@@ -4,17 +4,17 @@ import { browserProfilStore } from './profile.js';
 // Die Spielleitung bleibt im Browser des Hosts. Die Verbindungsnummer
 // stammt ausschließlich vom lokalen Starter, niemals vom Gast.
 export function hostConnection(socket, onMessage, onClose, collision) {
-  // Profile (Skins, Fortschritt) der Mitspieler speichert der Gastgeber nach Benutzername in seinem Browser.
+  // Konten (Passwort-Hash mit Salz) und Fortschritt der Mitspieler speichert der Gastgeber in seinem Browser.
   const server = new GameServer(collision, { profiles: browserProfilStore() }), guests = new Map();
   const host = { send: data => queueMicrotask(() => onMessage(JSON.parse(data))) };
-  let timer;
+  let timer, hostDa; const nachHost = new Promise(r => { hostDa = r; }); // Gäste warten, bis der Gastgeber drin ist, sonst leitet einer von ihnen die Lobby
   const send = (id, data) => {
     if (socket.readyState === 1) socket.send(JSON.stringify({id, data}));
   };
   function remove(id) {
     const guest = guests.get(id);
     guests.delete(id);
-    if (guest?.player) server.leave(guest);
+    if (guest) server.leave(guest);
   }
   socket.onmessage = ({ data }) => {
     const frame = JSON.parse(data), id = frame.id;
@@ -22,10 +22,9 @@ export function hostConnection(socket, onMessage, onClose, collision) {
     try {
       const msg = JSON.parse(frame.data);
       let guest = guests.get(id);
-      if (!guest && msg.t === 'hello') {
-        guest = { send: payload => send(id, payload) };
-        guests.set(id, guest);
-        server.join(guest, msg.name, msg.skin, msg.glider, msg.profil);
+      if (msg.t === 'hello') {
+        if (!guest) { guest = { send: payload => send(id, payload) }; guests.set(id, guest); }
+        nachHost.then(() => server.hello(guest, msg)).catch(() => { remove(id); send(id); });
       } else if (guest) {
         if (msg.t === 'state') {
           const s = msg.s;
@@ -40,11 +39,9 @@ export function hostConnection(socket, onMessage, onClose, collision) {
   socket.onclose = () => { clearInterval(timer); onClose(); };
   return {
     local:false,
-    hello(name, skin, glider, profil) {
-      socket.onopen = () => {
-        server.join(host, name, skin, glider, profil);
-        timer = setInterval(() => server.tick(), 100);
-      };
+    hello(name, skin, glider, profil, konto) { // nach abgelehnter Anmeldung ein zweites Mal
+      const los = () => { server.hello(host, { name, skin, glider, profil, konto }).then(p => p && hostDa()); timer ??= setInterval(() => server.tick(), 100); };
+      if (socket.readyState === 1) los(); else socket.onopen = los;
     },
     send(msg) { server.handle(host, msg); },
   };
@@ -112,7 +109,7 @@ export function setupSpielnetz(enter, playing, onFriends) {
     text('Identity', online ? [s.Account || s.Network, s.Name, s.IP, Math.ceil(s.Remaining/60)+' Min.'].filter(Boolean).join(' · ') :
       login ? (s.Auth ? 'Anmeldung im Browser erforderlich' : 'Anmeldelink wird angefordert …') : '');
     document.getElementById('startbtn').hidden = !!(online || login || room);
-    document.getElementById('mpinfo').textContent = online ? 'Privates Spielnetz · Öffne Tailscale, um eine Lobby zu erstellen oder beizutreten.' : login ? 'Tailscale wartet auf deine Anmeldung.' : 'Lokales Spiel · Übe zuerst in der Lobby und starte die Runde, wenn du bereit bist.';
+    document.getElementById('mpinfo').textContent = online ? 'Öffne Tailscale, um eine Lobby zu erstellen oder beizutreten.' : login ? 'Tailscale wartet auf deine Anmeldung.' : '';
     show('Identity', online || login);
     show('Offline', !online && !login && !inGame);
     show('Login', login); show('Sign', login && s.Auth); show('CopyLogin', login && s.Auth);
@@ -167,7 +164,7 @@ export function setupSpielnetz(enter, playing, onFriends) {
         const url = 'ws://' + location.host + '/play';
         timer = setTimeout(connectionLost, 15000);
         enter((receive, collision) => {
-          const got = msg => { if (msg.t === 'welcome') clearTimeout(timer); if (!lost) receive(msg); };
+          const got = msg => { if (msg.t === 'welcome' || msg.t === 'anmeldung') clearTimeout(timer); if (!lost) receive(msg); };
           return mode === 'host' ? hostConnection(new WebSocket(url),got,connectionLost,collision) : createWsConnection(url,got,connectionLost);
         });
       }

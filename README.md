@@ -1,6 +1,6 @@
 # Weltenwanderer
 
-Open-Source-Battle-Royale aus der Ich-Perspektive, mit realistischer Grafik in der Anmutung von Bodycam-Aufnahmen (three.js). Solo oder im LAN spielbar. Alle Modelle, Texturen und Namen sind eigene Entwürfe. Lizenz: MIT.
+Open-Source-Battle-Royale aus der Ich-Perspektive, mit realistischer Grafik in der Anmutung von Bodycam-Aufnahmen (three.js). Solo oder im LAN spielbar. Alle Modelle, Texturen und Namen sind eigene Entwürfe, die Schüsse sind gemeinfreie Aufnahmen echter Waffen (`klaenge/README.md`). Lizenz: MIT.
 
 ## Schnellstart: Desktop-App für Windows und Mac
 1. Unter [Releases → desktop](https://github.com/DerSigi/weltenwanderer-spiel/releases/tag/desktop) für Windows **Weltenwanderer-Setup.exe** oder für Mac **Weltenwanderer-Mac.dmg** laden und installieren.
@@ -25,6 +25,10 @@ Oben in der Mitte zeigt ein **Kompass** die Blickrichtung, Team-Markierungen, Mi
 
 ## Solo spielen
 `Weltenwanderer.html` doppelklicken. Wähle die Bot-Anzahl (Standard 8) und klicke auf **Lobby betreten**. Starte mit **Match starten** oder **Enter**. Wenn du ausgeschieden bist, kannst du mit **Enter** direkt zur Lobby zurückkehren. Mit 0 Bots spielst du allein zum Üben.
+
+## Konto
+**Anmelden** neben dem Namensfeld in der Lobby: Mit Benutzername und Passwort gehören Stufe, Freischaltungen und Skins dir. Fortschritt, den es unter dem Namen schon gibt, wird beim Erstellen übernommen. Ohne Konto spielst du als Gast, dein Fortschritt bleibt dann nur auf diesem Gerät.
+Der Gastgeber speichert vom Passwort nur einen gesalzenen Hash. Es gibt keinen zentralen Server: Jeder Gastgeber führt seine eigenen Konten, auf einem Gerät, auf dem du angemeldet bist, kommt dein Fortschritt aber überallhin mit. Vergessenes Passwort: Server beenden und in `weltenwanderer-profile.json` beim Namen den Eintrag `konto` löschen.
 
 ## Grafik einstellen
 **F4** oder der Bildschirm-Knopf oben in der Lobby öffnet die Grafik-Einstellungen. Dort steht auch die aktuelle Bildrate.
@@ -52,12 +56,14 @@ Mit dem eingebauten Starter kann ein eigenes temporäres Spielgerät parallel zu
 
 ## Steuerung
 WASD laufen · Shift sprinten · Leertaste springen / klettern · C ducken (beim Sprinten: rutschen) · Y/Z hinlegen
-Linksklick schießen · Rechte Maustaste zum Zielen halten · R nachladen · E öffnen/aufheben (halten: Teammitglied wiederbeleben) · G wegwerfen · 1/2 Waffe wechseln
+Linksklick schießen · Rechte Maustaste zum Zielen halten · R nachladen · E öffnen/aufheben, Türen, Seilwinden, Seilrutschen (halten: Teammitglied wiederbeleben) · G wegwerfen · 1/2 Waffe wechseln
+Fahrzeuge: E ein-/aussteigen · V Platz wechseln · WASD fahren · Leertaste Handbremse (Helikopter: steigen) · C oder Shift sinken · G Hupe · Mitfahrer können schießen
 H automatisch behandeln · 4 Verband · 5 Aderpresse · 6 Medkit
-F1 Hilfe · F2 Geräusch-Anzeige · F3 Ton · F4 Grafik · N Emote · O Lobby und Spind (auf dem Übungsplatz) · Tab Spielerliste · F Erkundungsflug (nur Solo-Lobby)
+Esc Pause · F1 Steuerung (Maus und Tasten) · F2 Geräusch-Anzeige · F3 Ton · F4 Grafik · N Emote · O Lobby und Spind (auf dem Übungsplatz) · Tab Spielerliste · F Erkundungsflug (nur Solo-Lobby)
 Q (im Match; im Erkundungsflug sinken) oder mittlere Maustaste: Team-Markierung am Fadenkreuz setzen (erneut auf die eigene Markierung zielen löscht sie) · auf der großen Karte Linksklick markieren, Rechtsklick löschen. Jeder hat eine Markierung, nur das eigene Team sieht sie mit Entfernung, zum Rundenwechsel verschwinden alle.
 M oder Klick auf die Minikarte: große Inselkarte mit Orten, Zone, Team und Flugroute (schließen mit M oder Esc; in der Lobby wechselt der Host mit M den Modus)
-K (Host, in der Lobby): Karte wechseln, Umschalt+K zurück. Zur Wahl stehen Lindenau-Insel, Frostfjord, Rotfels und Mangrovendelta; die Pfeile auf der Modus-Karte und in der Lobby tun dasselbe.
+J (Host, in der Lobby): Spielart wechseln, Umschalt+J zurück. Neben Battle Royale gibt es auf der kleinen Häuserkampf-Karte Speicherviertel Deathmatch, Team-Deathmatch, Gungame, Capture the Flag, King of the Hill, Herrschaft und Marken sammeln, alle auch mit Bots (bis 23). Nach dem Tod steigst du nach wenigen Sekunden wieder ein und wählst mit 1 bis 5 deine Ausrüstung.
+K (Host, in der Lobby): Karte wechseln, Umschalt+K zurück. Zur Wahl stehen Lindenau-Insel, Frostfjord, Rotfels, Mangrovendelta und die Großstadt Eisenhafen (Häuserkampf: fast jedes Haus ist vom Erdgeschoss bis zum Dach begehbar, Fenster im Erdgeschoss lassen sich mit der Leertaste durchklettern); die Pfeile auf der Modus-Karte und in der Lobby tun dasselbe.
 
 **Bewegung:** Bunny-Hop (beim Springen strafen und die Maus mitziehen), Slide-Hop, an Kanten hochziehen, Tempo hängt von Untergrund und Steigung ab.
 

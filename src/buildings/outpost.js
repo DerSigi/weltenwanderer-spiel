@@ -239,6 +239,8 @@ export function buildWatchtower(ctx) {
   g.userData = {
     name: 'Wachturm',
     footprint: 4.2,
+    winden: [{ seil: [-1, -4.1], wand: half, oben: PY + 2.2, aus: [-1, PY + 0.06, -1.3] }],
+    seilpunkt: { y: PY + 2.25, boden: PY + 0.06, r: 2.6, eckig: true, seiten: [[1, 0], [-1, 0], [0, 1]] },
     update: (t) => {
       feuerZeit.value = t;
       const a = Math.sin(t * 2.3) * 0.25 + Math.sin(t * 5.1) * 0.08;
@@ -259,6 +261,24 @@ export function buildBridge(ctx) {
   const deckY = (x) => ARCH * (1 - (x / HL) * (x / HL)) + 0.25; // Oberseite Deck
   const slope = (x) => -2 * ARCH * x / (HL * HL);
 
+  // --- Kollision des Decks: eine durchgehende, glatte Fläche. Planken, Pfosten und Kreuze sind einzeln nur Optik bzw.
+  // liegen hinter dem Handlauf, sonst bleibt man an Fugen und Pfosten hängen und Strahlen fallen durch die Lücken.
+  K.S.als('nur', () => {
+    const m = 48, hw = W / 2 + 0.05;
+    for (let i = 0; i < m; i++) {
+      const xa = -HL + L * i / m, xb = xa + L / m, ya = deckY(xa), yb = deckY(xb), u = 0.3, p = [];
+      const q = (a, b, c, d) => p.push(...a, ...b, ...c, ...a, ...c, ...d);
+      q([xa, ya, -hw], [xa, ya, hw], [xb, yb, hw], [xb, yb, -hw]); q([xa, ya - u, hw], [xa, ya - u, -hw], [xb, yb - u, -hw], [xb, yb - u, hw]);
+      for (const z of [-hw, hw]) q([xa, ya, z], [xa, ya - u, z], [xb, yb - u, z], [xb, yb, z]);
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); K.S.add(P.wood, geo);
+    }
+    // Handlauf und Fußleiste (höher als eine Stufe, 0,45 m) durchgehend und so breit wie die Pfosten: man gleitet daran entlang, durch die Mitte kann man schießen
+    for (const z of [-W / 2 + 0.05, W / 2 - 0.05]) for (let i = 0; i < 24; i++) {
+      const xa = -HL + 0.5 + (L - 1) * i / 24, xb = xa + (L - 1) / 24;
+      for (const y of [0.1, 0.28, 0.46, 0.98]) K.beam(P.wood, [xa, deckY(xa) + y, z], [xb, deckY(xb) + y, z], 0.2);
+    }
+  });
+
   // --- Deckplanken ---
   const n = 44; const pw = L / n;
   for (let i = 0; i < n; i++) {
@@ -266,7 +286,8 @@ export function buildBridge(ctx) {
     const y = deckY(x) - 0.06; const a = Math.atan(slope(x));
     const shade = rng();
     const c = shade < 0.55 ? P.wood : shade < 0.9 ? P.woodLight : P.woodDark;
-    K.box(c, pw * 0.9, 0.12, W + 0.1 + (rng() - 0.5) * 0.12, [x, y, (rng() - 0.5) * 0.06], [0, 0, a]);
+    const lang = W + 0.1 + (rng() - 0.5) * 0.12, quer = (rng() - 0.5) * 0.06;
+    K.S.als('optik', () => K.box(c, pw * 0.9, 0.12, lang, [x, y, quer], [0, 0, a]));
   }
   // Längsträger unter dem Deck (Segmente)
   const seg = 12;
@@ -334,7 +355,7 @@ export function buildBridge(ctx) {
   const posts = 13;
   const railY = 1.05;
   const postX = []; for (let i = 0; i < posts; i++) postX.push(-HL + 0.6 + (L - 1.2) * i / (posts - 1));
-  for (const z of [-W / 2 + 0.05, W / 2 - 0.05]) {
+  K.S.als('optik', () => { for (const z of [-W / 2 + 0.05, W / 2 - 0.05]) {
     for (const x of postX) {
       const y = deckY(x);
       K.box(P.woodDark, 0.16, railY + 0.15, 0.16, [x, y + railY / 2 - 0.05, z]);
@@ -347,7 +368,7 @@ export function buildBridge(ctx) {
       K.beam(P.woodLight, [xa, deckY(xa) + 0.12, z], [xb, deckY(xb) + railY - 0.15, z], 0.07);
       K.beam(P.woodLight, [xa, deckY(xa) + railY - 0.15, z], [xb, deckY(xb) + 0.12, z], 0.07);
     }
-  }
+  } });
   // Laterne/Fackeln in Brückenmitte
   const flames = [];
   for (const z of [-W / 2 - 0.05, W / 2 + 0.05]) {
@@ -446,23 +467,15 @@ export function buildGate(ctx) {
   K.cyl(P.metal, 0.28, 0.28, 0.06, 12, [0, 4.45, 0.4], [Math.PI / 2, 0, 0]);
   K.cone(P.gold, 0.14, 0.3, 3, [0, 4.47, 0.44], [Math.PI / 2, 0, 0, 'ZXY']);
 
-  // Torflügel (halb offen nach innen)
+  // Torflügel sind beweglich (userData.tueren), bedient über je eine Handwinde auf beiden Seiten des rechten Pfostens
   for (const s of [-1, 1]) {
-    const leaf = new THREE.Group();
-    const LK = makeKit(ctx);
-    const lw = gw - 0.05;
-    for (let i = 0; i < 6; i++) {
-      const x = s * -(i + 0.5) * (lw / 6);
-      LK.box(i % 2 ? P.wood : P.woodLight, lw / 6 - 0.03, 3.6, 0.14, [x, 1.8, 0]);
-      LK.cone(P.woodLight, lw / 12, 0.3, 4, [x, 3.75, 0], [0, Math.PI / 4, 0]);
-    }
-    for (const y of [0.6, 2.9]) LK.box(P.woodDark, lw, 0.22, 0.1, [-s * lw / 2, y, -0.12]);
-    LK.beam(P.woodDark, [-s * 0.2, 0.7, -0.13], [-s * (lw - 0.2), 2.8, -0.13], 0.16);
-    for (const y of [0.6, 2.9]) LK.box(P.metal, 0.5, 0.12, 0.18, [-s * 0.25, y, 0]);
-    LK.finish(leaf);
-    leaf.position.set(s * (gw - 0.02), 0, -0.25);
-    leaf.rotation.y = -s * 1.15;
-    g.add(leaf);
+    const x = gw + 0.32, z = s * 0.72;
+    K.box(P.woodDark, 0.1, 1.25, 0.3, [x - 0.24, 0.62, z]); K.box(P.woodDark, 0.1, 1.25, 0.3, [x + 0.24, 0.62, z]);
+    K.S.als('optik', () => {
+      K.cyl(P.wood, 0.13, 0.13, 0.4, 12, [x, 1.05, z], [0, 0, Math.PI / 2]); K.cyl(P.sand, 0.155, 0.155, 0.24, 14, [x, 1.05, z], [0, 0, Math.PI / 2]);
+      K.cyl(P.metal, 0.23, 0.23, 0.035, 16, [x, 1.05, z + s * 0.2], [Math.PI / 2, 0, 0]); K.cyl(P.woodDark, 0.05, 0.05, 0.08, 10, [x, 1.05, z + s * 0.24], [Math.PI / 2, 0, 0]); K.beam(P.metal, [x - 0.08, 0.95, z + s * 0.26], [x + 0.16, 1.27, z + s * 0.26], 0.035); K.beam(P.woodLight, [x + 0.16, 1.27, z + s * 0.25], [x + 0.16, 1.27, z + s * 0.42], 0.035, true, 8);
+      K.beam(P.sand, [x, 1.15, z], [x - 0.1, 4.2, z * 0.5], 0.025, true, 5);
+    });
   }
   // Weg/Schwelle
   K.box(P.woodDark, 2 * gw, 0.12, 0.5, [0, 0.04, 0]);
@@ -501,6 +514,7 @@ export function buildGate(ctx) {
   K.finish(g);
   g.userData = {
     name: 'Palisadentor', footprint: 7,
+    tueren: [{ x: 0, y: 0.1, z: -0.25, b: gw * 2, h: 3.7, art: 'tor', fluegel: 2, griffe: [[gw + 0.2, 1.2], [gw + 0.2, -1.2]] }],
     update: (t) => (feuerZeit.value = t, flames.forEach((f, i) => f.scale.set(1, 1 + Math.sin(t * 12 + i * 3) * 0.15 + Math.sin(t * 5.3 + i) * 0.08, 1))),
   };
   return g;
