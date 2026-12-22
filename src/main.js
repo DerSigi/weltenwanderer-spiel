@@ -186,7 +186,7 @@ function tasteRunter(e) {
   if (started && e.code === 'F2') { e.preventDefault(); if (!e.repeat) soundViz.toggle(); return; }
   if (e.code === 'F3') { e.preventDefault(); if (!e.repeat) audioSettings.toggle(); return; }
   if (e.code === 'F4') { e.preventDefault(); if (!e.repeat) grafikSettings.toggle(); return; }
-  if (e.target.closest?.('input,select,button')) return;
+  if (e.target.closest?.(e.code === 'KeyT' ? 'input,select' : 'input,select,button')) return; // T öffnet den Chat auch, wenn zuletzt ein Knopf der Lobby geklickt wurde
   if (started && (e.roh === 'Tab' || (!lobby.visible && (/^(Space|Alt|Arrow|Quote|Slash|Backspace)/.test(e.roh) || (e.ctrlKey && isLocked()))))) e.preventDefault(); // sonst öffnet der Browser Menüs oder lädt neu
   if (!e.code) return;
   const was = keys[e.code]; keys[e.code] = true;
