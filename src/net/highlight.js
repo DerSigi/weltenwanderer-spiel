@@ -5,7 +5,7 @@
 
 export const VORSPANN_MS = 3000, ABSPANN_MS = 700; // Titel mit der Figur des Spielers, Ausblenden
 const VOR = 3200, NACH = 1900, SCHNITT_AB = 5000, SCHNITT_VOR = 2400, SCHNITT_NACH = 1100, HOECHSTENS = 19000;
-const LUPE_VOR = 300, LUPE_NACH = 600; export const LUPE_TEMPO = 0.35; // Zeitlupe um die letzte Tat
+const LUPE_VOR = 300, LUPE_NACH = 600; export const LUPE_TEMPO = 0.35, LUPE_ZEIT = LUPE_VOR + LUPE_NACH; // Zeitlupe um die letzte Tat
 const FOLGE = 4000; // so schnell hintereinander zählt als Serie
 const MITSCHNITT = new Set(['shot', 'hp', 'kill', 'bombe', 'aktion', 'smoke', 'tuer', 'respawn', 'leave']);
 

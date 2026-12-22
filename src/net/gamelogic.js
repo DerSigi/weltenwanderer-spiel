@@ -3,7 +3,7 @@ import { cleanSkin, cleanGlider, cleanSiegpose } from './skinIds.js';
 import { siegerehrung, beenden, willZurueck } from './siegerehrung.js';
 import { cleanProfil } from './profile.js';
 import { arenaNetz } from './botsArena.js';
-import { modusById, KLASSEN } from './modi.js';
+import { modusById, kleineKarte, KLASSEN } from './modi.js';
 import { neuerModus } from './bombe.js';
 import { botNachricht, botListe } from './botsVerwalten.js';
 import { createAnmeldung } from './konto.js';
@@ -42,6 +42,7 @@ export class GameServer {
    */
   constructor(collision = null, { collisionFor = null, profiles = null } = {}) {
     this.collision = collision; this.collisionFor = collisionFor; this.profiles = profiles; this.anmelden = profiles && createAnmeldung(profiles); this.botCount = collision ? 8 : 0;
+    this.vorschau = null; // Auswahl im Menü, bis Übungsplatz oder Runde die Welt wirklich brauchen
     this.map = DEFAULT_MAP; this.spielart = 'royale'; this.royaleMap = DEFAULT_MAP; this.zufall = false; this.gespielt = null; this.startWarten = null; this.modus = null; // Spielart (modi.js); modus = laufende Runde darin, null im Battle Royale
     this.players = new Map(); this.items = new Map(); this.opened = new Set();
     this.nextId = 1; this.nextItem = 1; this.timers = [];
@@ -55,9 +56,10 @@ export class GameServer {
   sendTeam(p, msg) { msg.now = this.now(); const s = JSON.stringify(msg); for (const o of this.players.values()) if (!o.bot && o.inMatch && o.team === p.team) o.conn.send(s); }
   lobbySpot() { const a = Math.random() * Math.PI * 2, r = 3 + Math.random() * LOBBY.r; return { x: LOBBY.x + Math.cos(a) * r, z: LOBBY.z + Math.sin(a) * r }; }
   /** So viele Bots spielen mit: die gewählte Zahl, bei festen Plätzen (Sprengsatz) füllen sie nur auf. */
-  arenaBots() { const n = modusById(this.spielart).plaetze; return n ? Math.max(0, n - [...this.players.values()].filter(p => !p.bot).length) : this.botCount; }
+  arenaBots() { const { plaetze: n, ohneBots } = modusById(this.spielart); return ohneBots ? 0 : n ? Math.max(0, n - [...this.players.values()].filter(p => !p.bot).length) : this.botCount; }
+  get lobbyKarte() { return this.vorschau || this.map; }
   lobbyInfo() {
-    return { t: 'lobby', map: this.map, zufall: this.zufall, spielart: this.spielart, botCount: this.botCount, maxBots: MAX_BOTS, teamSize: this.teamSize, host: this.host, phase: this.phase,
+    return { t: 'lobby', map: this.lobbyKarte, zufall: this.zufall, spielart: this.spielart, botCount: this.botCount, maxBots: MAX_BOTS, teamSize: this.teamSize, host: this.host, phase: this.phase,
       players: [...this.players.values()].map(p => ({ id: p.id, bot: !!p.bot, name: p.name, color: p.color, skin: p.skin, glider: p.glider, siegpose: p.siegpose, team: p.team, alive: p.alive, inMatch: p.inMatch, kills: p.kills })) };
   }
 
@@ -182,12 +184,12 @@ export class GameServer {
         if (msg.teamSize != null) this.teamSize = Math.max(1, Math.min(4, msg.teamSize | 0));
         if (this.collision && Number.isInteger(msg.botCount) && msg.botCount >= 0 && msg.botCount <= MAX_BOTS) this.botCount = msg.botCount;
         if (msg.map != null && !zufall) this.merkeKarte(msg.map); // vor der Spielart, damit nicht erst eine falsche Karte gebaut wird
-        if (msg.spielart != null) this.setSpielart(msg.spielart);
-        if (msg.map != null && !zufall) this.waehleKarte(msg.map);
+        if (msg.spielart != null) this.setSpielart(msg.spielart, msg.vorschau === true);
+        if (msg.map != null && !zufall) this.waehleKarte(msg.map, msg.vorschau === true);
         this.broadcast(this.lobbyInfo()); break;
       }
       case 'klasse': if (KLASSEN.some(k => k.id === msg.k)) p.klasse = msg.k; break; // Ausrüstung ab dem nächsten Einstieg
-      case 'kauf': case 'aktion': case 'ablegen': case 'weiter': this.modus?.nachricht?.(p, msg); break; // Bombenmodus (bombe.js)
+      case 'kauf': case 'aktion': case 'ablegen': case 'weiter': case 'surf': this.modus?.nachricht?.(p, msg); break; // Bombenmodus (bombe.js), Surf (surf.js)
       case 'bot': botNachricht(this, p, msg, MAX_BOTS); break; // Bots während der Runde (botsVerwalten.js)
       case 'wieder': if (this.modus && p.aus) { p.aus = false; p.wieder = Math.max(this.now() + 1000, Number.isFinite(p.wieder) ? p.wieder : 0); } break; // aus dem Lobby-Bildschirm zurück ins Spiel
       case 'returnLobby':
@@ -198,9 +200,12 @@ export class GameServer {
         if (!p.bot && ((this.phase==='end' && willZurueck(this, p)) || (this.phase==='match' &&
             ![...this.players.values()].some(o=>!o.bot && o.alive && o.inMatch)))) this.backToLobby();
         break;
+      case 'uebungsplatz': // Jeder darf die vom Host gewählte Karte betreten.
+        if (this.phase === 'lobby' && !this.startWarten && this.vorschau) this.setMap(this.vorschau);
+        break;
       case 'start': if (p.id !== this.host || this.phase !== 'lobby' || this.startWarten) break;
         if (this.startSperre) { this.sendTo(p, { t: 'toast', text: 'Gleich kommt ein Update, danach geht es weiter' }); break; } // update.js
-        if (this.zufall) this.auslosen(); else this.startMatch();
+        if (this.zufall) this.auslosen(); else this.startAufKarte(this.lobbyKarte);
         break;
       case 'karteFertig': if (p.baut === msg.map) p.baut = null; break; // Client hat die Karte aus „map“ gebaut
       case 'heal': {
@@ -235,17 +240,18 @@ export class GameServer {
   }
 
   /** Spielart wählen: die Modi laufen auf der zuletzt gewählten kleinen Karte, Battle Royale auf der zuletzt gewählten großen. */
-  setSpielart(id) {
+  setSpielart(id, vorschau = false) {
     const m = modusById(id), l = kartenFuer(m); if (!l.length) return;
     if (m.id !== this.spielart) for (const p of this.players.values()) p.team = p.teamWunsch = 0; // Teamwahl gilt nur für die Spielart, in der sie getroffen wurde
     this.spielart = m.id;
-    if (!l.some(k => k.id === this.map)) this.setMap((l.find(k => k.id === (m.arena ? this.arenaMap : this.royaleMap)) || l[0]).id);
+    const karte = l.find(k => k.id === this.lobbyKarte) || l.find(k => k.id === (kleineKarte(m) ? this.arenaMap : this.royaleMap)) || l[0];
+    this.setMap(karte.id, vorschau);
   }
   istArena(id) { return !!MAPS.find(k => k.id === id)?.arena; }
   merkeKarte(id) { id = cleanMap(id); if (this.istArena(id)) this.arenaMap = id; else this.royaleMap = id; return id; }
   /** Kartenwahl des Hosts: Große Karten gehören zum Battle Royale, kleine zu den Modi. */
-  waehleKarte(id) {
-    id = this.merkeKarte(id); if (kartenFuer(modusById(this.spielart)).some(k => k.id === id)) this.setMap(id);
+  waehleKarte(id, vorschau = false) {
+    id = this.merkeKarte(id); if (kartenFuer(modusById(this.spielart)).some(k => k.id === id)) this.setMap(id, vorschau);
   }
   /** Spielt kein Mensch mehr mit (alle im Lobby-Bildschirm), endet die Runde. */
   menschenWeg() {
@@ -256,8 +262,10 @@ export class GameServer {
   /** Zufällige Karte: auslosen (nie zweimal hintereinander dieselbe) und starten, sobald alle Menschen sie gebaut haben. */
   auslosen() {
     const alle = kartenFuer(modusById(this.spielart)), l = alle.length > 1 ? alle.filter(k => k.id !== this.gespielt) : alle;
-    const id = l[Math.floor(Math.random() * l.length)].id;
-    if (id === this.map) { this.startMatch(); return; }
+    this.startAufKarte(l[Math.floor(Math.random() * l.length)].id);
+  }
+  startAufKarte(id) {
+    if (id === this.map) { this.vorschau = null; this.startMatch(); return; }
     this.setMap(id); this.startWarten = this.now() + KARTE_WARTEN;
   }
   /** Wer nach KARTE_WARTEN noch baut, steigt später ein. Im Browser muss auch die Kollision der Bots schon getauscht sein (fzWarten). */
@@ -267,8 +275,10 @@ export class GameServer {
   }
 
   /** Kartenwechsel (nur in der Lobby): Gelände tauschen, alle auf den neuen Übungsplatz setzen. */
-  setMap(id) {
-    id = cleanMap(id); if (id === this.map) return;
+  setMap(id, vorschau = false) {
+    id = cleanMap(id);
+    this.vorschau = vorschau && id !== this.map ? id : null;
+    if (vorschau || id === this.map) return;
     this.map = id;
     if (this.collisionFor) this.collision = this.collisionFor(id); else setTerrainMap(id);
     this.items.clear(); this.opened.clear(); tuerenZu(this); kartenwechsel(this);
@@ -395,7 +405,7 @@ export class GameServer {
     this.botTakt = null; this.gespielt = this.map;
     if (modusById(this.spielart).arena) {
       this.items.clear(); this.opened.clear(); tuerenZu(this); this.bus = null; this.zone = null; this.phase = 'match'; this.lastBotTick = this.now();
-      this.modus = neuerModus(this, this.spielart, extraMap().arena); this.modus.start(); return;
+      this.modus = neuerModus(this, this.spielart, extraMap()?.arena); this.modus.start(); return;
     }
     this.teamsBilden(list);
     list.forEach(p => { p.inMatch = true; p.alive = true; p.hp = 100; p.shield = 0; p.kills = 0; p.ping = null; p.bleed = { light: false, heavy: false }; p.down = null; p.helping = 0; });

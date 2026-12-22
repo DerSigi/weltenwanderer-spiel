@@ -26,6 +26,7 @@ import { kontoName } from '../game/konto.js';
 import { createBuehne } from './buehne.js';
 import { klappe, klappKopf } from './freunde.js';
 import { createStatistik } from './statistik.js';
+import { zeigeNeues } from './neuigkeiten.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -406,12 +407,13 @@ export function createLobby({ onLook, onEmote, poseOf, sound = null, renderer = 
     sicher = null; if (auswahl()) hudSpind();
     if (name === 'fortschritt') hudFortschritt();
     if (name === 'statistik') statistik.zeigen();
+    if (name === 'neues') zeigeNeues($('lbNeues'), esc);
   }
   intro.querySelector('.lb-tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) tab(b.dataset.tab); });
 
   hudLevel(); rebuild(); setMyTag();
   const q = new URLSearchParams(location.search);
-  tab(['spind', 'shop', 'fortschritt', 'statistik'].includes(q.get('lobby')) ? q.get('lobby') : 'spielen');
+  tab(['spind', 'shop', 'fortschritt', 'statistik', 'neues'].includes(q.get('lobby')) ? q.get('lobby') : 'spielen');
   if (q.get('kat') === 'kiste') { waehleKiste(F.kisten()[0].id); rebuild(); hudSpind(); } else if (KATEGORIEN[q.get('kat')]) { lobby.kat = q.get('kat'); lobby.preview = null; vorwahl(); rebuild(); hudSpind(); }
   document.body.classList.toggle('lobby-offen', !!buehne); weiter();
   bereit?.then(() => { if (!buehne) return; buehne.neu(); offen.length = 0; for (const k of thumbs.keys()) offen.push(k); thumbs.clear(); if (auswahl()) hudSpind(); });

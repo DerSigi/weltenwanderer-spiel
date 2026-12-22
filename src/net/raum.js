@@ -46,7 +46,7 @@ export function raumStarten() {
   const senden = (c, s) => { if (!post) { post = []; setImmediate(() => { const l = post; post = null; anServer({ post: l }); }); } post.push([c, s]); };
   let game = null, takt = 0, gemeldet = '';
   melder = () => {
-    if (!game) return; const st = { phase: game.phase, map: game.map, spielart: game.spielart, botCount: game.botCount, teamSize: game.teamSize, host: game.host }, k = JSON.stringify(st);
+    if (!game) return; const st = { phase: game.phase, map: game.lobbyKarte, spielart: game.spielart, botCount: game.botCount, teamSize: game.teamSize, host: game.host }, k = JSON.stringify(st);
     if (k !== gemeldet) { gemeldet = k; anServer({ stand: st }); }
   };
   function neu(einst) {
