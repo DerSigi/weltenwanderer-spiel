@@ -17,7 +17,8 @@ export class Tueren {
     this.liste = liste; this.zustand = new Int8Array(liste.length); this.seit = new Float64Array(liste.length).fill(-1e9); this.raster = new Map();
     this.jetzt = () => performance.now();
     liste.forEach((t, id) => {
-      t.art ??= 'haus'; t.fluegel ??= 1; t.griffe ??= [[t.x, t.z]];
+      t.typ = TUER_ZEIT[t.art] ? t.art : 'haus'; t.fluegel ??= 1; // unbekannte Arten bedienen sich wie eine Haustür
+      t.griffe ??= [[t.x, t.z]];
       const r = t.b / 2 + (t.fluegel === 2 ? t.b / 2 : t.b) + 0.6;
       for (let i = Math.floor((t.x - r) / ZELLE); i <= Math.floor((t.x + r) / ZELLE); i++) for (let j = Math.floor((t.z - r) / ZELLE); j <= Math.floor((t.z + r) / ZELLE); j++) {
         const k = key(i, j); if (!this.raster.has(k)) this.raster.set(k, []); this.raster.get(k).push(id);
@@ -51,7 +52,7 @@ export class Tueren {
   naechste(x, y, z, passt = null) {
     let best = -1, bd = 1;
     for (const id of this.zelle(x, z) || []) {
-      const d = this.griffAbstand(id, x, y, z) / GRIFF_WEITE[this.liste[id].art]; if (d < bd && (!passt || passt(id))) { bd = d; best = id; }
+      const d = this.griffAbstand(id, x, y, z) / GRIFF_WEITE[this.liste[id].typ]; if (d < bd && (!passt || passt(id))) { bd = d; best = id; }
     }
     return best;
   }
@@ -68,7 +69,7 @@ export class Tueren {
     for (const id of l) {
       const t = this.liste[id]; if (p.y - r > t.y + t.h || seg.end.y + r < t.y) continue;
       if (Math.abs(p.x - t.x) + Math.abs(p.z - t.z) > t.b * 2.2 + 2) continue;
-      if (zeit < 0) zeit = this.jetzt(); if (zeit - this.seit[id] < TUER_ZEIT[t.art] * 1000) continue;
+      if (zeit < 0) zeit = this.jetzt(); if (zeit - this.seit[id] < TUER_ZEIT[t.typ] * 1000) continue;
       for (let n = 0; n < t.fluegel; n++) {
         const o = this.blatt(t, n, this.zustand[id] * WINKEL), ex = p.x - o.ax, ez = p.z - o.az, k = Math.max(0, Math.min(o.w, ex * o.dx + ez * o.dz));
         let nx = ex - o.dx * k, nz = ez - o.dz * k, d = Math.hypot(nx, nz); const R = r + DICK; if (d >= R) continue;

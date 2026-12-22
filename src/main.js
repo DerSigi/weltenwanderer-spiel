@@ -528,7 +528,7 @@ function closeWheel() { wheel.classList.remove('open'); }
 wheel.addEventListener('click', e => { const b = e.target.closest('[data-emote]'); if (b && !b.disabled) startEmote(b.dataset.emote); });
 function poseRemote(r, pose, t) {
   if (pose && pose.startsWith('emote:')) { if (r.emoteKey !== pose) { r.emoteKey = pose; r.emoteT0 = t; } playEmote(r.parts, pose.slice(6), t - r.emoteT0); }
-  else if (pose === 'seil') { r.emoteKey = pose; poseSeil(r.parts, posePlayer, t + r.id); }
+  else if (pose === 'seil') { r.emoteKey = pose; poseSeil(r.parts, posePlayer, t + r.id, r.root); }
   else { r.emoteKey = null; posePlayer(r.parts, pose === 'glide' ? 'idle' : pose, t + r.id, r.rl ? -0.55 : r.pitch * 0.8); }
   if (r.weapon) r.weapon.visible = !r.emoteKey;
 }
@@ -1403,7 +1403,7 @@ function update(dt, t) {
     if (me.emote && (me.moving || !canEmote() || me.stance !== 'stand' || firing || me.ads)) stopEmote();
     const pose = currentPose();
     if (me.collapse) updateCollapse(me, myModel.userData.parts, myModel, dt, me.bleedOut); else if (me.seil) poseSeil(myModel.userData.parts, posePlayer, t); else if (me.emote) playEmote(myModel.userData.parts, me.emote.id, nowS() - me.emote.t0); else posePlayer(myModel.userData.parts, pose === 'glide' ? 'idle' : pose, ['walk','run','crouchWalk'].includes(pose) ? (me.stepPhase||0)/(pose==='run'?9.5:pose==='walk'?6:5) : t, me.reloadT > 0 ? -0.55 : 0);
-    if (me.alive) koerperAnsAuge();
+    if (me.alive) koerperAnsAuge(); if (me.seil) interaktiv.greifeSelbst(myModel.userData.parts);
     myGlider.visible = pose === 'glide'; if (myGlider.visible) myGlider.userData.update?.(t);
     if (bodyWeapon) bodyWeapon.visible = !me.down && !me.emote && !me.air && !me.seil;
   }
@@ -1462,7 +1462,7 @@ function update(dt, t) {
     if (it.k === 'a' && d < 1.3 && (me.ammo[it.a] || 0) < AMMO[it.a].max * gear.capMult() && !autoPicked.has(it.id)) { autoPicked.add(it.id); net.send({ t: 'pickup', id: it.id }); }
     if (d < fd) { fd = d; focus = { type: 'item', obj: g }; }
   }
-  const welt = interaktiv.fokus(look); if (welt && welt.d < fd) focus = welt;
+  const welt = interaktiv.fokus(look, focus && (focus.obj.position || focus.obj), fd); if (welt) focus = welt;
   const pr = $('prompt');
   if (me.seil) { pr.innerHTML = '<kbd>Leertaste</kbd> loslassen'; pr.style.display = 'block'; }
   else if (focus && focus.type === 'welt') { pr.innerHTML = `<kbd>E</kbd> ${focus.text}`; pr.style.display = 'block'; }

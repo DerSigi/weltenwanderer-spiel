@@ -62,7 +62,7 @@ export function baueWinde(ctx) {
   for (const s of [-1, 1]) K.box(P.metal, 0.04, 0.42, 0.34, [s * 0.26, 0.3, 0.5]);
   K.rohr(P.metal, 0.12, 0.5, [0, 0.36, 0.5], [0, 0, Math.PI / 2], 16); K.rohr(P.sand, 0.15, 0.36, [0, 0.36, 0.5], [0, 0, Math.PI / 2], 18);
   K.rohr(P.metal, 0.02, 0.5, [0.44, 1.0, 1.05], [0.25, 0, 0], 8); K.rohr(ROST, 0.035, 0.1, [0.44, 1.26, 1.12], [0.25, 0, 0], 10); // Bedienhebel
-  K.rohr(P.metal, 0.06, 0.06, [0, 0.12, 0], null, 12);
+  K.rohr(P.metal, 0.06, 0.06, [0, 0.12, 0], undefined, 12);
   return K.S.fertig(g);
 }
 /** Seilbock: zwei Pfosten mit Querholz, Seil an der Mitte des Querholzes (Ursprung), Pfosten reichen tief hinunter. Seil läuft entlang Z. */
@@ -87,6 +87,6 @@ export function baueRolle(ctx) {
 /** Glockenseil im Inneren, Ursprung am Boden. */
 export function baueGlockenseil(ctx, h) {
   const { THREE, palette: P } = ctx, K = kasten(ctx), g = new THREE.Group();
-  K.rohr(P.sand, 0.016, h - 0.7, [0, 0.7 + (h - 0.7) / 2, 0], null, 6); K.rohr(P.cloth, 0.032, 0.42, [0, 1.35, 0], null, 8); K.S.setz(P.sand, new THREE.SphereGeometry(0.045, 8, 6), [0, 0.7, 0]);
+  K.rohr(P.sand, 0.016, h - 0.7, [0, 0.7 + (h - 0.7) / 2, 0], undefined, 6); K.rohr(P.cloth, 0.032, 0.42, [0, 1.35, 0], undefined, 8); K.S.setz(P.sand, new THREE.SphereGeometry(0.045, 8, 6), [0, 0.7, 0]);
   return K.S.fertig(g);
 }

@@ -469,11 +469,11 @@ export function buildGate(ctx) {
 
   // Torflügel sind beweglich (userData.tueren), bedient über je eine Handwinde auf beiden Seiten des rechten Pfostens
   for (const s of [-1, 1]) {
-    const x = gw + 0.3, z = s * 0.5;
+    const x = gw + 0.32, z = s * 0.72;
     K.box(P.woodDark, 0.1, 1.25, 0.3, [x - 0.24, 0.62, z]); K.box(P.woodDark, 0.1, 1.25, 0.3, [x + 0.24, 0.62, z]);
     K.S.als('optik', () => {
       K.cyl(P.wood, 0.13, 0.13, 0.4, 12, [x, 1.05, z], [0, 0, Math.PI / 2]); K.cyl(P.sand, 0.155, 0.155, 0.24, 14, [x, 1.05, z], [0, 0, Math.PI / 2]);
-      K.cyl(P.metal, 0.2, 0.2, 0.03, 14, [x + 0.31, 1.05, z], [0, 0, Math.PI / 2]); K.beam(P.metal, [x + 0.34, 1.05, z], [x + 0.34, 1.32, z + s * 0.1], 0.03); K.beam(P.woodLight, [x + 0.33, 1.32, z + s * 0.1], [x + 0.5, 1.32, z + s * 0.1], 0.04, true, 6);
+      K.cyl(P.metal, 0.23, 0.23, 0.035, 16, [x, 1.05, z + s * 0.2], [Math.PI / 2, 0, 0]); K.cyl(P.woodDark, 0.05, 0.05, 0.08, 10, [x, 1.05, z + s * 0.24], [Math.PI / 2, 0, 0]); K.beam(P.metal, [x - 0.08, 0.95, z + s * 0.26], [x + 0.16, 1.27, z + s * 0.26], 0.035); K.beam(P.woodLight, [x + 0.16, 1.27, z + s * 0.25], [x + 0.16, 1.27, z + s * 0.42], 0.035, true, 8);
       K.beam(P.sand, [x, 1.15, z], [x - 0.1, 4.2, z * 0.5], 0.025, true, 5);
     });
   }
@@ -514,7 +514,7 @@ export function buildGate(ctx) {
   K.finish(g);
   g.userData = {
     name: 'Palisadentor', footprint: 7,
-    tueren: [{ x: 0, y: 0.1, z: -0.25, b: gw * 2, h: 3.7, art: 'tor', fluegel: 2, griffe: [[gw + 0.1, 1.0], [gw + 0.1, -1.0]] }],
+    tueren: [{ x: 0, y: 0.1, z: -0.25, b: gw * 2, h: 3.7, art: 'tor', fluegel: 2, griffe: [[gw + 0.2, 1.2], [gw + 0.2, -1.2]] }],
     update: (t) => (feuerZeit.value = t, flames.forEach((f, i) => f.scale.set(1, 1 + Math.sin(t * 12 + i * 3) * 0.15 + Math.sin(t * 5.3 + i) * 0.08, 1))),
   };
   return g;

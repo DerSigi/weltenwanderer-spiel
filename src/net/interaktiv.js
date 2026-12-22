@@ -15,10 +15,10 @@ export function nutze(game, p, msg) {
     const g = game.collision?.glocken?.[id]; if (!g || Math.hypot(g[0] - x, g[1] - y, g[2] - z) > 3.5) return;
     p.genutzt = now; game.broadcast({ t: 'glocke', id, by: p.id }); return;
   }
-  const T = game.collision?.tueren, t = T?.liste[id]; if (!t || T.griffAbstand(id, x, y, z) > GRIFF_WEITE[t.art] + TOLERANZ) return;
+  const T = game.collision?.tueren, t = T?.liste[id]; if (!t || T.griffAbstand(id, x, y, z) > GRIFF_WEITE[t.typ] + TOLERANZ) return;
   p.genutzt = now;
   if (T.zustand[id]) {
-    for (const o of game.players.values()) if (o.alive && o.state?.p && T.versperrt(id, ...o.state.p)) { if (!p.bot) game.sendTo(p, { t: 'toast', text: t.art === 'haus' ? 'Die Tür ist blockiert' : 'Das Tor ist blockiert' }); return; }
+    for (const o of game.players.values()) if (o.alive && o.state?.p && T.versperrt(id, ...o.state.p)) { if (!p.bot) game.sendTo(p, { t: 'toast', text: t.typ === 'haus' ? 'Die Tür ist blockiert' : 'Das Tor ist blockiert' }); return; }
     schalte(game, T, id, 0, p.id);
   } else schalte(game, T, id, -T.seite(t, x, z), p.id); // schwingt vom Öffnenden weg
 }

@@ -108,7 +108,7 @@ function legIK(leg, shin, fz, fy) {
 // 2-Gelenk-IK für einen Arm im Torso-Raum: bringt das Handgelenk nach target, Ellbogen Richtung pole.
 const V3 = DREI.Vector3, Qt = DREI.Quaternion, X1 = new V3(1, 0, 0);
 const iD = new V3(), iU = new V3(), iF = new V3(), iX = new V3(), iZ = new V3(), iM = new DREI.Matrix4();
-function armIK(arm, fore, target, pole) {
+export function armIK(arm, fore, target, pole) {
   iD.subVectors(target, arm.position); const d = Math.min(iD.length(), (UPPER_ARM + WRIST) * 0.995); iD.normalize();
   const g = Math.acos(Math.max(-1, Math.min(1, (UPPER_ARM * UPPER_ARM + d * d - WRIST * WRIST) / (2 * UPPER_ARM * d))));
   iU.copy(pole).addScaledVector(iD, -pole.dot(iD)).normalize().multiplyScalar(Math.sin(g)).addScaledVector(iD, Math.cos(g)).normalize(); // Oberarm

@@ -6,8 +6,9 @@ import { TUER_ZEIT, TUER_WINKEL, GRIFF_WEITE } from '../world/tueren.js';
 import { SEIL_HANG, seilHoehe } from '../world/interaktiv.js';
 import { BLATT, baueBlatt, baueAusleger, baueWinde, baueSeilbock, baueRolle, baueGlockenseil } from '../buildings/beweglich.js';
 import { ART } from './effekte.js';
+import { armIK } from '../characters/player.js';
 
-const SICHT = 120, MAX_BLATT = 320, VOEGEL = 14, SCHWAERME = 3; // m, Blätter je Art, Vögel je Schwarm
+const SICHT = 120, MAX_BLATT = 600, VOEGEL = 14, SCHWAERME = 3; // m, Blätter je Art, Vögel je Schwarm
 const TOENE = [0xffffff, 0xd8cdbd, 0xb9c0b4, 0xe6d3b8].map(c => new THREE.Color(c));
 const OBEN = new THREE.Vector3(0, 1, 0), _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _e = new THREE.Euler(), _v = new THREE.Vector3();
 const sanft = (k) => k * k * (3 - 2 * k);
@@ -60,18 +61,18 @@ export class InteraktivClient {
   ort(p) { let n = null, d = 95; for (const o of this.world.POIS) { const e = Math.hypot(o.x - p[0], o.z - p[2]); if (e < d) { d = e; n = 'nach ' + o.name; } } return n; }
 
   // ---------- Bedienen ----------
-  /** Nächstes bedienbares Ding vor dem Spieler: { type: 'welt', d, text, tu } oder null. */
-  fokus(blick) {
+  /** Nächstes bedienbares Ding vor dem Spieler: { type: 'welt', d, text, tu } oder null. ort/weite = bisheriger Fokus (Kiste, Beute): was man ansieht, geht vor. */
+  fokus(blick, ort, weite) {
     const me = this.me; if (!me.alive || me.down || me.air || me.seil || me.mantle || me.swimming || me.fly) return null;
     const I = this.world.interaktiv, p = me.pos; let best = null;
     const nimm = (x, z, y, d, weit, text, tu, genau = 0.35) => {
       if (d > weit || best && d >= best.d) return; const dx = x - p.x, dz = z - p.z, l = Math.hypot(dx, dz), b = Math.hypot(blick.x, blick.z) || 1;
-      if (l > 0.7 && (dx * blick.x + dz * blick.z) / (l * b) < genau) return; best = { type: 'welt', d, text, tu };
+      if (l > 0.7 && (dx * blick.x + dz * blick.z) / (l * b) < genau) return; best = { type: 'welt', d, text, tu, x, z };
     };
     for (const id of this.T?.zelle(p.x, p.z) || []) {
-      const t = this.T.liste[id], d = this.T.griffAbstand(id, p.x, p.y, p.z); if (d > GRIFF_WEITE[t.art]) continue;
+      const t = this.T.liste[id], d = this.T.griffAbstand(id, p.x, p.y, p.z); if (d > GRIFF_WEITE[t.typ]) continue;
       const g = t.griffe.reduce((a, b) => Math.hypot(a[0] - p.x, a[1] - p.z) < Math.hypot(b[0] - p.x, b[1] - p.z) ? a : b), auf = this.T.zustand[id];
-      nimm(g[0], g[1], t.y, d, GRIFF_WEITE[t.art], t.art === 'tor' ? `<b>Torwinde</b> ${auf ? 'zudrehen' : 'aufdrehen'}` : `<b>${t.art === 'haus' ? 'Tür' : 'Scheunentor'}</b> ${auf ? 'schließen' : 'öffnen'}`, () => this.net.send({ t: 'nutze', was: 'tuer', id }), t.art === 'haus' ? 0.35 : 0.1);
+      nimm(g[0], g[1], t.y, d, GRIFF_WEITE[t.typ], t.typ === 'tor' ? `<b>Torwinde</b> ${auf ? 'zudrehen' : 'aufdrehen'}` : `<b>${t.typ === 'haus' ? 'Tür' : 'Scheunentor'}</b> ${auf ? 'schließen' : 'öffnen'}`, () => this.net.send({ t: 'nutze', was: 'tuer', id }), t.typ === 'haus' ? 0.35 : 0.1);
     }
     for (const w of I.winden) {
       const h = Math.hypot(w.oben[0] - p.x, w.oben[2] - p.z);
@@ -84,6 +85,7 @@ export class InteraktivClient {
       if (Math.abs(p.y - s.unten[1]) < 2.2) nimm(s.b[0], s.b[2], 0, u, 2.4, `<b>Seilrutsche</b> ${s.nameOben} hinaufziehen`, () => this.rutsche(s, false), -1);
     }
     I.glocken.forEach((g, id) => { if (Math.abs(p.y - g[1]) < 1.5) nimm(g[0], g[2], 0, Math.hypot(g[0] - p.x, g[2] - p.z), 1.8, '<b>Glocke</b> läuten', () => this.net.send({ t: 'nutze', was: 'glocke', id })); });
+    if (best && ort) { const zu = (o) => { const dx = o.x - p.x, dz = o.z - p.z; return (dx * blick.x + dz * blick.z) / ((Math.hypot(dx, dz) || 1e-3) * (Math.hypot(blick.x, blick.z) || 1)); }, a = zu(best), c = zu(ort); if (Math.abs(a - c) > 0.12 ? a < c : best.d >= weite) return null; }
     return best;
   }
 
@@ -103,6 +105,11 @@ export class InteraktivClient {
     const me = this.me, start = [me.pos.x, me.pos.y, me.pos.z];
     me.seil = { weg: [start, ...weg].map(p => new THREE.Vector3(...p)), tempo, i: 0, k: 0, v: 2, ...extra, seit: performance.now() };
     me.sliding = false; me.stance = 'stand'; me.vel.set(0, 0, 0); me.reloadT = 0; me.using = null; me.grounded = false; me.jumpBuf = -1; this.klick(me.pos, 1, 900);
+  }
+  /** Eigene Hände an die Griffstange, nachdem main.js den Körper unter die Kamera gestellt hat. */
+  greifeSelbst(parts) {
+    const p = this.me.pos, v = this.me.vel, s = this.me.seil, f = Math.hypot(v.x, v.z) || 1, y = p.y + GRIFF_HOCH;
+    if (s.rutsche) greifen(parts, p.x + v.x / f * 0.34, y + v.y / f * 0.34, p.z + v.z / f * 0.34, s.rutsche.dz, -s.rutsche.dx); else greifen(parts, s.winde.oben[0], y, s.winde.oben[2], s.winde.dz, -s.winde.dx);
   }
   loslassen() { const s = this.me.seil; this.me.seil = null; if (s?.winde) s.winde.griffZiel = s.winde.fuss + 2; if (this.rolle) this.rolle.visible = false; }
   /** Bewegung am Seil; true, solange gefahren wird (main.js überspringt dann das Laufen). */
@@ -132,14 +139,14 @@ export class InteraktivClient {
   dreheTuer(id, z, by) {
     const t = this.T?.liste[id]; if (!t) return; this.gezeigt ??= new Map();
     const a = this.anim.get(id), von = a ? a.jetzt : this.gezeigt.get(id) || 0; if (!a && von === z) return;
-    this.gezeigt.set(id, z); this.anim.set(id, { von, nach: z, jetzt: von, t: 0, dauer: TUER_ZEIT[t.art] }); this.schmutzig = true;
+    this.gezeigt.set(id, z); this.anim.set(id, { von, nach: z, jetzt: von, t: 0, dauer: TUER_ZEIT[t.typ] }); this.schmutzig = true;
     const at = { x: t.x, y: t.y + 1.2, z: t.z }, S = this.sound, k = 1 / (1 + S.dist(at) / 9); if (k < 0.05) return;
     if (by !== this.me.id) S.emit('door', at, k, 'tuer' + id);
-    if (t.art === 'tor') for (let i = 0; i < 13; i++) { S.click(1500 + (i % 3) * 500, 0.05, 0.3 * k, 'bandpass', 3, i * 0.18, at); if (i % 4 === 0) S.click(240, 0.3, 0.35 * k, 'lowpass', 1, i * 0.18, at); }
+    if (t.typ === 'tor') for (let i = 0; i < 13; i++) { S.click(1500 + (i % 3) * 500, 0.05, 0.3 * k, 'bandpass', 3, i * 0.18, at); if (i % 4 === 0) S.click(240, 0.3, 0.35 * k, 'lowpass', 1, i * 0.18, at); }
     else {
-      S.click(z ? 2100 : 1500, 0.05, 0.3 * k, 'bandpass', 2, 0, at); const gross = t.art === 'scheune';
+      S.click(z ? 2100 : 1500, 0.05, 0.3 * k, 'bandpass', 2, 0, at); const gross = t.typ === 'scheune';
       S.beep(gross ? 95 : 210 + (id * 37) % 90, gross ? 0.8 : 0.32, 'sawtooth', 0.05 * k, z ? 1.35 : 0.75, at); S.click(gross ? 260 : 420, gross ? 0.6 : 0.3, 0.16 * k, 'bandpass', 2.5, 0.04, at);
-      if (!z) { S.click(160, 0.16, 0.8 * k, 'lowpass', 0.8, t.art === 'haus' ? 0.36 : 0.85, at); S.click(1900, 0.04, 0.25 * k, 'bandpass', 2, t.art === 'haus' ? 0.4 : 0.9, at); }
+      if (!z) { S.click(160, 0.16, 0.8 * k, 'lowpass', 0.8, t.typ === 'haus' ? 0.36 : 0.85, at); S.click(1900, 0.04, 0.25 * k, 'bandpass', 2, t.typ === 'haus' ? 0.4 : 0.9, at); }
     }
   }
   glocke(id, by) {
@@ -162,11 +169,11 @@ export class InteraktivClient {
     // Zellen von innen nach außen, damit bei sehr vielen Türen die nahen Vorrang haben
     for (let r = 0; r <= n; r++) for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j += Math.abs(i) === r ? 1 : 2 * r || 1) {
       for (const id of T.zelle(cx + i * 16, cz + j * 16) || []) {
-        const t = T.liste[id]; if (this.gesehen.has(id) || Math.hypot(t.x - cx, t.z - cz) > SICHT || zahl[t.art] + t.fluegel > MAX_BLATT) continue; this.gesehen.add(id);
-        const netze = this.zeichne(t.art), w = (this.anim.get(id)?.jetzt ?? T.zustand[id]) * TUER_WINKEL, [bw, bh] = BLATT[t.art];
+        const t = T.liste[id]; if (this.gesehen.has(id) || Math.hypot(t.x - cx, t.z - cz) > SICHT || zahl[t.typ] + t.fluegel > MAX_BLATT) continue; this.gesehen.add(id);
+        const netze = this.zeichne(t.typ), w = (this.anim.get(id)?.jetzt ?? T.zustand[id]) * TUER_WINKEL, [bw, bh] = BLATT[t.typ];
         for (let b = 0; b < t.fluegel; b++) {
           const o = T.blatt(t, b, w); _m.compose(_p.set(o.ax, t.y + 0.01, o.az), _q.setFromAxisAngle(OBEN, T.drehung(t, b, w)), _s.set(o.w / bw, (t.h - 0.02) / bh, 1));
-          for (const im of netze) { im.setMatrixAt(zahl[t.art], _m); im.setColorAt(zahl[t.art], TOENE[id % TOENE.length]); } zahl[t.art]++;
+          for (const im of netze) { im.setMatrixAt(zahl[t.typ], _m); im.setColorAt(zahl[t.typ], TOENE[id % TOENE.length]); } zahl[t.typ]++;
         }
       }
     }
@@ -180,7 +187,8 @@ export class InteraktivClient {
     if (this.schmutzig || this.auge.distanceToSquared(c) > 36) { this.auge.copy(c); this.schmutzig = false; this.tuerenZeichnen(); }
     // Laufrolle über dem Fahrer, Griff der Winde fährt mit
     const s = me.seil; let rolle = false;
-    if (s?.rutsche && s.i >= s.haken && s.i < (s.bis ?? 99)) { const r = this.rolle ??= this.stelleRolle(); r.position.set(me.pos.x, me.pos.y + SEIL_HANG, me.pos.z); r.rotation.y = Math.atan2(s.rutsche.dx, s.rutsche.dz); rolle = true; }
+    if (s?.rutsche && s.i >= s.haken && s.i < (s.bis ?? 99)) { const r = this.rolle ??= this.stelleRolle(); const f = Math.hypot(me.vel.x, me.vel.z) || 1, vx = me.vel.x / f * 0.34, vz = me.vel.z / f * 0.34; r.position.set(me.pos.x + vx, me.pos.y + SEIL_HANG + me.vel.y / f * 0.34, me.pos.z + vz); // etwas voraus, damit man die Griffe sieht
+       r.rotation.y = Math.atan2(s.rutsche.dx, s.rutsche.dz); rolle = true; }
     if (this.rolle) this.rolle.visible = rolle;
     if (s?.winde) { if (s.i === s.haken) s.winde.griffZiel = null, s.winde.griffY = me.pos.y + SEIL_HANG; }
     for (const w of this.world.interaktiv?.winden || []) { if (w.griffZiel != null && w.griffY !== w.griffZiel) w.griffY += Math.max(-8 * dt, Math.min(8 * dt, w.griffZiel - w.griffY)); if (w.griff) w.griff.position.y = Math.min(w.griffY, w.oben[1] - 0.2); }
@@ -198,7 +206,7 @@ export class InteraktivClient {
   lebe(dt, t) {
     if ((this.rauchT -= dt) <= 0) {
       this.rauchT = 0.28; const c = this.camera.position, P = this.effekte.partikel; P.schatten = 0;
-      for (const p of this.schlote || []) if (p.distanceToSquared(c) < 210 * 210) P.setze(p.x, p.y, p.z, 0.15, 1.1, 0.1, 5.5, 0.22, 1.5, 0.35, -0.02, 0.46, 0.45, 0.44, 0.2, ART.RAUCH, 0, Math.sin(t * 7 + p.x) * 0.4);
+      for (const p of this.schlote || []) if (p.distanceToSquared(c) < 210 * 210) P.setze(p.x, p.y, p.z, 0.15, 1.1, 0.1, 7, 0.32, 2.2, 0.3, -0.02, 0.4, 0.4, 0.4, 0.5, ART.RAUCH, 0, Math.sin(t * 7 + p.x) * 0.4);
     }
     this.voegel(dt);
   }
@@ -229,9 +237,15 @@ export class InteraktivClient {
     this.schwaerme = this.schwaerme.filter(s => s.t < 11);
   }
 }
-/** Haltung am Seil für fremde Figuren und den eigenen Körper: gestreckt hängen, Arme oben am Griff. */
-export function poseSeil(parts, posePlayer, t) {
-  posePlayer(parts, 'idle', t); const { armL, armR, foreArmL, foreArmR, legL, legR, shinL, shinR } = parts, w = Math.sin(t * 2.3) * 0.05;
-  armL.rotation.set(2.95, 0, -0.12); armR.rotation.set(2.95, 0, 0.12); foreArmL.rotation.set(0.25, 0, 0); foreArmR.rotation.set(0.25, 0, 0);
+const POL = [new THREE.Vector3(-0.8, -1, 0.3), new THREE.Vector3(0.8, -1, 0.3)], GRIFF_HOCH = SEIL_HANG - 0.23, _t = new THREE.Vector3();
+/** Beide Hände an die Griffstange: Mitte in Weltkoordinaten, ax/az = Richtung der Stange. */
+export function greifen(parts, x, y, z, ax, az) {
+  parts.torso.updateWorldMatrix(true, false); const rechts = parts.torso.matrixWorld.elements, s = rechts[0] * ax + rechts[2] * az >= 0 ? 1 : -1; // linke Hand an das linke Ende
+  for (const [i, arm, fore] of [[0, parts.armL, parts.foreArmL], [1, parts.armR, parts.foreArmR]]) { const u = (i ? 0.16 : -0.16) * s; armIK(arm, fore, parts.torso.worldToLocal(_t.set(x + ax * u, y, z + az * u)), POL[i]); }
+}
+/** Haltung am Seil: gestreckt hängen, Beine pendeln. Fremde Figuren (wurzel gesetzt) greifen vor sich nach oben, die eigene danach über greifeSelbst(). */
+export function poseSeil(parts, posePlayer, t, wurzel = null) {
+  posePlayer(parts, 'idle', t); const { legL, legR, shinL, shinR } = parts, w = Math.sin(t * 2.3) * 0.05;
   if (legL) { legL.rotation.x = 0.22 + w; legR.rotation.x = 0.05 - w; shinL.rotation.x = -0.45; shinR.rotation.x = -0.3; }
+  if (wurzel) { const y = wurzel.rotation.y, p = wurzel.position; greifen(parts, p.x - Math.sin(y) * 0.2, p.y + GRIFF_HOCH, p.z - Math.cos(y) * 0.2, Math.cos(y), -Math.sin(y)); }
 }
