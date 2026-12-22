@@ -1,5 +1,5 @@
 // Warenliste des Bombenmodus „Sprengsatz“ (bombe.js). Vom Server (prüft und bucht) und vom Client (src/ui/shop.js) benutzt.
-// Währung: Sold. haupt/neben = Waffe im ersten/zweiten Platz, schutz = Schildpunkte, gadget = Spezialitem (Taste X), werkzeug = nur Verteidiger.
+// Währung: Sold. haupt/neben = Waffe im ersten/zweiten Platz, schutz = Schildpunkte, gadget = Spezialitem (Taste X), werkzeug = nur Verteidiger.
 import { WEAPONS } from '../game/weapons.js';
 import { GEAR, gearItem, gearTier } from '../game/gear.js';
 
@@ -19,8 +19,8 @@ export const SHOP = [
     { id: 'platten', art: 'schutz', preis: 1000, schutz: 50, name: 'Plattenträger', text: '50 Schild' },
     { id: 'zange', art: 'werkzeug', preis: 400, name: 'Entschärfzange', text: 'Entschärfen in 4 statt 7 Sekunden' }] },
   { name: 'Gadgets', waren: [
-    gadget('rauchtopf', 'uncommon', 400, 'Zwei Rauchwolken, Taste X'), gadget('wurfanker', 'uncommon', 500, 'Zieht dich zweimal hoch, Taste X'),
-    gadget('heilquelle', 'rare', 700, 'Heilt dein Team, Taste X'), gadget('spaeher', 'rare', 1000, 'Zeigt Gegner 12 Sekunden, Taste X')] },
+    gadget('rauchtopf', 'uncommon', 400, 'Zwei Rauchwolken, Taste X'), gadget('wurfanker', 'uncommon', 500, 'Zieht dich zweimal hoch, Taste X'),
+    gadget('heilquelle', 'rare', 700, 'Heilt dein Team, Taste X'), gadget('spaeher', 'rare', 1000, 'Zeigt Gegner 12 Sekunden, Taste X')] },
 ];
 export const WAREN = Object.fromEntries(SHOP.flatMap(g => g.waren).map(w => [w.id, w]));
 

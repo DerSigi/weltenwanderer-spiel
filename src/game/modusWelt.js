@@ -4,7 +4,7 @@ import { toon, mesh } from '../world/materials.js';
 
 const NEUTRAL = 0xd8d2c4;
 /** Farbiger Bodenring mit weichem Lichtschleier nach oben. */
-function ring(r) {
+export function ring(r) {
   const g = new THREE.Group(), u = { f: { value: new THREE.Color(NEUTRAL) }, k: { value: 0 }, t: { value: 0 } };
   const leucht = (frag, seite = THREE.DoubleSide) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: seite, blending: THREE.AdditiveBlending, uniforms: u,
     vertexShader: 'varying vec2 q; varying vec3 o; void main(){ q=uv; o=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }', fragmentShader: 'uniform vec3 f; uniform float k,t; varying vec2 q; varying vec3 o; void main(){' + frag + '}' });
