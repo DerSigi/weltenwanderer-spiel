@@ -42,6 +42,9 @@ import { createCompass } from './game/compass.js';
 import { createSoundViz } from './game/soundViz.js';
 import { createAudioSettings } from './ui/audioSettings.js';
 import { createMenue } from './ui/menue.js';
+import { createFps } from './ui/fps.js';
+import { createTrefferanzeige } from './ui/trefferanzeige.js';
+import { falle } from './game/sturz.js';
 import { createSteuerung, steuerung } from './ui/steuerung.js';
 import { kartenBild } from './ui/kartenBilder.js';
 import * as Konto from './game/konto.js';
@@ -434,7 +437,7 @@ const medProtos = {};
 function medModel(kind) { const m = (medProtos[kind] ??= C.buildMed(ctx0(4), kind)).clone(true); m.scale.setScalar(1.25); return m; }
 function itemGroundY(x, z, hint) {
   const g = heightAt(x, z);
-  if (hint != null) { const f = col.floorBelow(x, hint + 1.2, z, 3); return Math.max(f != null ? f : g, g, WATER_LEVEL); }
+  if (hint != null) { const f = col.floorBelow(x, hint + 1.2, z, 600); return Math.max(f != null ? f : g, g, WATER_LEVEL); }
   const f = col.floorBelow(x, g + 2.4, z, 2.6); return Math.max(f != null ? f : g, WATER_LEVEL);
 }
 function addItem(item) {
@@ -509,6 +512,9 @@ function startCollapse(ent, parts, fromYaw, killerPos, pos) {
 }
 function updateCollapse(ent, parts, root, dt, bleedOut) {
   const c = ent.collapse; if (!c) return false;
+  const pos = ent.cur || ent.pos, f = c.fall ||= { liegt: false }; // stirbt jemand in der Luft (Helikopter, Gleiter), fällt der Körper
+  if (ent.wurf) { [f.vx, , f.vz] = ent.wurf; f.liegt = false; ent.wurf = null; }
+  if (!f.liegt) { const v = falle(f, pos, dt, col); root.position.copy(pos); if (v > 6) { c.t = Math.max(c.t, 1.1); if (f.nass) effekte.treffer(pos.clone(), null, 'wasser'); else blood.spray(pos.clone().setY(pos.y + 0.3), null, 12, 1); } }
   if (c.t > 12) return true; // liegt still, nichts mehr zu rechnen
   c.t += dt; const T = targetPoses(parts);
   const A = 0.35, B = 0.75;
@@ -522,8 +528,8 @@ function updateCollapse(ent, parts, root, dt, bleedOut) {
     const s = c.t - A - B; if (s < 0.5) parts.hips.position.y += Math.abs(Math.sin(s * 14)) * 0.06 * (1 - s / 0.5);
     // schwache letzte Atemzüge
     if (c.t < 9) parts.torso.rotation.x += Math.sin(c.t * 2.4) * 0.012 * (1 - c.t / 9);
-    if (!c.pooled && c.t > A + B + 0.2) {
-      c.pooled = true; root.updateMatrixWorld(true);
+    if (!c.pooled && f.liegt && c.t > A + B + 0.2) {
+      c.pooled = true; if (f.nass) return true; root.updateMatrixWorld(true);
       const tp = new THREE.Vector3(); parts.torso.getWorldPosition(tp);
       blood.pool(tp.x, tp.y + 0.6, tp.z, bleedOut ? 1.1 : 0.9, bleedOut ? 22 : 30);
       for (let i = 0; i < 5; i++) blood.splat(tp.x + (Math.random() - 0.5) * 1.2, tp.y + 0.6, tp.z + (Math.random() - 0.5) * 1.2, 0.1 + Math.random() * 0.2);
@@ -615,7 +621,7 @@ function lageVon(l, pos, dx, dy, dz, yaw, neigung) {
   return l;
 }
 function applyRemoteState(r, s) {
-  r.tgt.set(s.p[0], s.p[1], s.p[2]); if (!r.hasPos || r.tgt.distanceTo(r.cur) > 30) { r.cur.copy(r.tgt); r.hasPos = true; }
+  r.tgt.set(s.p[0], s.p[1], s.p[2]); if (!r.hasPos || (r.alive && r.tgt.distanceTo(r.cur) > 30)) { r.cur.copy(r.tgt); r.hasPos = true; }
   r.yaw = s.y; r.pitch = s.pi; r.pose = s.po; r.luft = !!s.lu;
   const rl = !!s.rl; if (rl !== !!r.rl && r.hasPos && r.alive && !r.dummy) sound.reloadStep(rl ? 'out' : 'in', r.cur, r.id); r.rl = rl;
   if (s.w !== r.wid) {
@@ -1003,9 +1009,13 @@ function verarbeiten(m) {
     }
     case 'hp': {
       if (m.id === me.id) {
-        me.hp = m.hp; if (m.sh != null) me.shield = m.sh; hudHealth();
+        const hp0 = me.hp, sh0 = me.shield || 0; me.hp = m.hp; if (m.sh != null) me.shield = m.sh; hudHealth();
         if (m.br) { toast('Schild gebrochen!', '#69deff'); }
-        if (!m.heal && !m.bl && (m.hp < 100 || !m.sh)) hurtFlash(!m.by);
+        if (!m.heal && m.dmg > 0) {
+          treffer.verlust(hp0, m.hp, sh0, me.shield || 0);
+          if (m.gas) hurtFlash(true);
+          else if (!m.bl) { treffer.treffer({ von: m.o ? tmpV.fromArray(m.o) : remotes.get(m.by)?.cur, id: m.o ? null : m.by || null, leben: hp0 - m.hp, schild: sh0 - (me.shield || 0), bruch: !!m.br }); sound.hurt(); }
+        }
       }
       else { const r = remotes.get(m.id); if (r) { r.hp = m.hp; if (m.sh != null) r.shield = m.sh; if (m.dmg > 0 && !m.heal && !m.bl) r.leben.treffer(); } if (m.br && m.by === me.id) toast('Gegnerschild gebrochen', '#69deff'); }
       if (m.by && m.dmg > 0 && m.by !== me.id && !m.bl) {
@@ -1103,6 +1113,7 @@ function modusStart(m) {
 /** Feste Ausrüstung der Spielarten: volle Magazine und Vorrat. */
 function ausruesten(waffen, gadget) { const a = ausruestung(waffen); me.inv = a.inv; me.ammo = a.am; me.slot = me.inv[0] ? 0 : 1; if (gadget) gear.setze(gadget); refreshHeldModels(); hudInventory(); }
 function die(by, w, place, killerPos, bleedOut) {
+  treffer.leeren();
   if (myModel && !me.air) { me.bleedOut = bleedOut; startCollapse(me, myModel.userData.parts, me.yaw, killerPos, me.pos); me.collapse.blick = me.pitch; me.collapse.auge = me.eye; }
   me.deathT = 0; me.wantSpectate = true; me.spectate = null;
   me.alive = false; me.seil = null; me.down = null; me.helping = null; clearInventory(); firing = false; me.air = null; if (myGlider) myGlider.visible = false;
@@ -1546,7 +1557,7 @@ function update(dt, t) {
   const w = currentWeapon();
   if (me.reloadT > 0) { me.reloadT -= dt; if (me.reloadT <= 0) { me.reloadT = 0; finishReload(); } }
   me.ads = canAim(me, adsHeld && !me.down && !me.seil && !fahrzeuge.faehrt, w?.def);
-  updateCamera(dt, t); gear.applyShake(dt); camera.updateMatrixWorld(); sound.setListener(camera);
+  updateCamera(dt, t); gear.applyShake(dt); camera.updateMatrixWorld(); treffer.update(dt); sound.setListener(camera);
 
   // Modelle
   if (myModel) {
@@ -1770,7 +1781,8 @@ sound.onEvent = (kind, at, loud, src) => {
   if (r && isMate(r) && kind !== 'shot' && kind !== 'energy' && kind !== 'boom') return;
   soundViz.add(kind, at, loud, src);
 };
-const grafikSettings = createGrafikSettings({ grafik, menue }); // Bereiche im Menü, Reihenfolge = Reihenfolge der Einträge
+const treffer = createTrefferanzeige({ hud: $('hud'), camera });
+const grafikSettings = createGrafikSettings({ grafik, menue, fps: createFps() }); // Bereiche im Menü, Reihenfolge = Reihenfolge der Einträge
 const audioSettings = createAudioSettings({ sound, viz: soundViz, menue });
 const steuerungSettings = createSteuerung({ menue });
 $('lbEinst').addEventListener('click', () => grafikSettings.open());

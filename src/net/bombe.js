@@ -170,7 +170,7 @@ export class Bombenmodus extends Modus {
     const b = this.bombe; b.st = 'explodiert'; this.bombeMelden('explodiert', null); this.rundeEnde(this.angriff, 'explodiert');
     for (const p of this.spieler()) {
       if (!p.alive || !p.state?.p) continue; const d = Math.hypot(p.state.p[0] - b.p[0], p.state.p[1] - b.p[1], p.state.p[2] - b.p[2]);
-      if (d < SPRENG_R) this.game.damage(p, Math.round(260 * (1 - d / SPRENG_R)) + 1, null, 'bombe', false);
+      if (d < SPRENG_R) this.game.damage(p, Math.round(260 * (1 - d / SPRENG_R)) + 1, null, 'bombe', false, b.p);
     }
   }
   tickAufheben(now) {

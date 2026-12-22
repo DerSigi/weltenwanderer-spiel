@@ -87,7 +87,7 @@ export class FahrzeugClient {
     } else if (this.ich === f) {
       this.verlassen(); const a = m.aus?.[me.id]; if (a && me.alive) { me.pos.fromArray(a.p); me.vel.fromArray(a.v || [0, 0, 0]); me.eye = 1.65; me.air = null; if (a.luft) { me.air = 'fall'; me.pitch = Math.min(-0.24, me.pitch); } else me.vel.multiplyScalar(0.25); me.grounded = false; me.swimming = false; me.lastGround = this.uhr(); this.beimAussteigen?.(); }
     }
-    for (const id in m.aus || {}) { const r = this.remotes.get(+id); if (r) { r.cur.fromArray(m.aus[id].p); r.tgt.copy(r.cur); } }
+    for (const id in m.aus || {}) { const r = this.remotes.get(+id); if (r) { r.cur.fromArray(m.aus[id].p); r.tgt.copy(r.cur); if (!r.alive) r.wurf = m.aus[id].v; } else if (+id === me.id && !me.alive) { me.pos.fromArray(m.aus[id].p); me.wurf = m.aus[id].v; } } // Tote fallen mit dem Schwung des Fahrzeugs (sturz.js)
   }
 
   // ---------- Modelle ----------
