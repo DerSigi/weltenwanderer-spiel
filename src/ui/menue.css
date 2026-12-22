@@ -219,6 +219,11 @@ body.lobby-offen #intro:not([data-tab=spielen]){background:linear-gradient(270de
 .lb-friends h4{margin:.9em 0 .35em;font-size:1.05em;font-weight:600;color:var(--bern)}.lb-friends .code{float:right;color:var(--weiss);font-variant-numeric:tabular-nums}
 .lb-friends .foot{display:flex;flex-wrap:wrap;gap:.4em}#intro #lbHaus .foot button{font-size:.9em;padding:.4em .75em}
 .lb-friends form{display:flex;gap:.4em;margin:.5em 0 .2em}.lb-friends form input{flex:1;min-width:0;font:500 1em var(--tech);color:var(--weiss);background:var(--flaeche2);border:0;border-bottom:1px solid var(--bern);border-radius:0;padding:.35em .6em;user-select:text}.lb-friends form input:focus{outline:0;background:#ece7db26}#intro #lbHaus form button{font-size:.9em;padding:.4em .75em}
+/* Ein- und ausklappen: Pfeil am Knopf (zu: nach oben) und im Kopf der Liste (offen: nach unten) */
+:is(#lbHausBtn,#lbFriendsBtn,.lb-friends [data-klapp])::after{content:"";align-self:center;width:.45em;height:.45em;margin:.25em .15em 0;border:solid currentColor;border-width:2px 0 0 2px;transform:rotate(45deg);transition:transform .15s}
+:is(#lbHausBtn,#lbFriendsBtn,.lb-friends [data-klapp])[aria-expanded=true]::after{margin-top:-.2em;transform:rotate(225deg)}
+#lbHausBtn em{font-style:normal;color:var(--bern)}#lbHausBtn em:empty{display:none}
+#intro .lb-friends [data-klapp]{display:flex;align-items:baseline;gap:.7em;width:100%}.lb-friends [data-klapp] small{margin-left:auto}#intro .lb-friends [data-klapp]:hover{color:var(--bern)}
 #lbHaus input[name=code]{text-transform:uppercase}#lbHaus input::placeholder{text-transform:none;color:var(--leise)}
 #lbHaus .acts{flex-wrap:wrap;justify-content:flex-end;max-width:62%}
 #einladung{position:fixed;left:50%;top:5.5em;transform:translateX(-50%);z-index:96;padding:.9em 1.4em 1em;background:#070a0cf5;border-bottom:3px solid var(--bern);color:var(--weiss);font:500 clamp(15px,2vmin,26px) var(--tech);text-align:center;pointer-events:auto}#einladung[hidden]{display:none}

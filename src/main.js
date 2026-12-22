@@ -921,14 +921,16 @@ function syncTime(m) { if (m.now) { const off = m.now - Date.now(); game.timeOff
 // Der Bau einer Karte hält den Browser an. Davor erst die Ladeanzeige zeichnen lassen; was der Server inzwischen schickt, wartet in kartenbau.
 let kartenbau = null;
 function onNet(m) { syncTime(m); zustellen(m); }
+/** Im Lobby-Bildschirm läuft die Runde weiter, man hört sie aber nicht (sound.js). */
+const still = fn => sound.ohneTon(lobby.visible, fn);
 function zustellen(m) {
   if (kartenbau) { kartenbau.push(m); return; }
   const ziel = m.t === 'map' || m.t === 'welcome' && (!istHostWahl(m) || wunschKarte() === cleanMap(m.map)) ? cleanMap(m.map) : null;
-  if (!ziel || ziel === world.map || SHOT) { verarbeiten(m); return; }
+  if (!ziel || ziel === world.map || SHOT) { still(() => verarbeiten(m)); return; }
   kartenbau = []; $('laden').querySelector('b').textContent = mapName(ziel); $('laden').hidden = false;
   let los = () => {
     los = () => {}; const rest = kartenbau; kartenbau = null;
-    try { if (m.t !== 'map' || !rest.some(r => r.t === 'map')) verarbeiten(m); } // eine neuere Kartenwahl wartet schon: die alte gar nicht erst bauen
+    try { if (m.t !== 'map' || !rest.some(r => r.t === 'map')) still(() => verarbeiten(m)); } // eine neuere Kartenwahl wartet schon: die alte gar nicht erst bauen
     finally { $('laden').hidden = true; for (const r of rest) zustellen(r); }
   };
   requestAnimationFrame(() => setTimeout(() => los(), 0)); setTimeout(() => los(), 250); // im Hintergrund kommt kein Bild
@@ -2027,7 +2029,7 @@ if (SHOT) {
     clock.update();
     const dt = Math.min(clock.getDelta(), 0.08);
     // Lobby-Bühne zeichnet selbst; die Welt dahinter läuft nur logisch weiter (Netz, Zustand)
-    if (lobby.visible) { if (started) update(dt, clock.getElapsed()); return; }
+    if (lobby.visible) { if (started) still(() => update(dt, clock.getElapsed())); return; }
     if (started) update(dt, clock.getElapsed());
     else {
       const t=clock.getElapsed(), ground=heightAt(150,120);

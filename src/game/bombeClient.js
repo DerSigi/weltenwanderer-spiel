@@ -116,7 +116,7 @@ export function createBombeClient(o) {
           else if (r.phase === 'kampf') { oeffnen(false); kaufphase(); melde(angreift() ? 'Angriff' : 'Verteidigung', angreift() ? (traegt() ? `Du trägst den Sprengsatz. Leg ihn an Platz ${m.plaetze.map(z => z.name).join(' oder ')}` : 'Bringt den Sprengsatz zu einem der Plätze') : 'Lasst niemanden den Sprengsatz zünden', '#ece7db', 3200); sound.beep(620, 0.3, 'triangle', 0.18, 1.4); }
           else {
             hand = null; const g = r.letzte.grund, text = g === 'entschaerft' ? 'Sprengsatz entschärft' : g === 'explodiert' ? 'Der Sprengsatz ist explodiert' : g === 'zeit' ? 'Die Zeit ist abgelaufen' : eigen ? 'Alle Gegner ausgeschaltet' : 'Euer Team ist ausgeschaltet';
-            melde(eigen ? 'Runde gewonnen' : 'Runde verloren', `${text}, ${sold(r.sold[me.team])} Sold`, eigen ? o.farbe(me.team) : o.farbe(3 - me.team), 5000); if (eigen) [523, 784].forEach((f, i) => setTimeout(() => sound.beep(f, 0.3, 'triangle', 0.18), i * 150)); else sound.beep(300, 0.5, 'triangle', 0.16, 0.7);
+            melde(eigen ? 'Runde gewonnen' : 'Runde verloren', `${text}, ${sold(r.sold[me.team])} Sold`, eigen ? o.farbe(me.team) : o.farbe(3 - me.team), 5000); if (eigen) sound.melodie([523, 784], 150, 0.18); else sound.beep(300, 0.5, 'triangle', 0.16, 0.7);
           } return true;
         }
         case 'bombe': {
