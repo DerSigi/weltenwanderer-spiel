@@ -188,7 +188,9 @@ export class GameServer {
         if (!p.bot && (this.phase==='end' || (this.phase==='match' &&
             ![...this.players.values()].some(o=>!o.bot && o.alive && o.inMatch)))) this.backToLobby();
         break;
-      case 'start': if (p.id === this.host && this.phase === 'lobby') this.startMatch(); break;
+      case 'start': if (p.id !== this.host || this.phase !== 'lobby') break;
+        if (this.startSperre) { this.sendTo(p, { t: 'toast', text: 'Gleich kommt ein Update, danach geht es weiter' }); break; } // update.js
+        this.startMatch(); break;
       case 'heal': {
         if (!p.alive || p.down || !MEDS[msg.kind]) break;
         if (msg.kind === 'bandage') p.bleed.light = false;

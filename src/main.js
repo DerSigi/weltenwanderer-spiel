@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { createHimmel } from './render/himmel.js';
 import { createGrafik } from './render/grafik.js';
+import { updateNachricht, updateGetrennt, wiederBeitreten } from './ui/updateHinweis.js';
 import { ladeTexturen } from './render/texturen.js';
 import { TEXTUREN } from './render/texturDateien.js';
 import { toon, palette, mesh } from './world/materials.js';
@@ -1062,6 +1063,7 @@ function verarbeiten(m) {
     case 'opened': setOpened(m.cid); break;
     case 'got': give(m.item); break;
     case 'toast': toast(m.text); break;
+    case 'update': updateNachricht(m); break;
     case 'ping': teamMap.setPing(m.id, m.x, m.y, m.z); break;
     case 'unping': teamMap.delPing(m.id); break;
     case 'down': case 'reviving': case 'revived': onDownMsg(m); break;
@@ -1868,7 +1870,7 @@ function start(e,networkFactory) {
   document.activeElement?.blur();
   started = true; if (!lobby.active) intro.style.display = 'none'; $('hud').style.display = 'block'; sound.init();
   me.yaw=0; me.pitch=-.12;
-  net = networkFactory ? networkFactory(onNet,col) : onServer ? createWsConnection(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`, onNet, () => toast('Verbindung zum Server verloren', '#e8483b')) : createLocalConnection(onNet,col);
+  net = networkFactory ? networkFactory(onNet,col) : onServer ? createWsConnection(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`, onNet, () => { if (!updateGetrennt()) toast('Verbindung zum Server verloren', '#e8483b'); }) : createLocalConnection(onNet,col);
   melden();
 }
 /** Beim Host melden. gast = Name ohne Konto (nach einer Ablehnung), sonst das angemeldete Konto bzw. der Name aus der Lobby */
@@ -1882,6 +1884,7 @@ function melden(gast) {
 let profilTimer = 0;
 Fortschritt.onChange(() => { if (!profilTimer) profilTimer = setTimeout(() => { profilTimer = 0; if (net && me.id && !net.local) net.send({ t: 'profil', profil: Fortschritt.profil() }); }, 1000); });
 $('join').addEventListener('submit',start);
+if (onServer && wiederBeitreten()) setTimeout(start); // Seite hat sich nach einem Update selbst neu geladen
 document.addEventListener('pointerlockchange', () => {
   if (isLocked()) { dragMode=false; $('paused').style.display='none'; modus.bombe?.mausGefangen(); } else lockFrei=performance.now();
   // Maus frei mitten in der Runde (Esc oder Fensterwechsel): Pausemenü
