@@ -79,14 +79,22 @@ export class Modus {
     g.broadcast(g.lobbyInfo());
   }
   zahl(team) { return this.spieler().filter(p => p.team === team).length; }
-  /** Team zuteilen und Zähler nullen. Eine Teamwahl aus der Lobby (1 oder 2) gilt, solange die Teams etwa gleich groß bleiben. */
+  /**
+   * Seite für einen Menschen: die eigene Wahl aus der Lobby, sonst dort, wo die meisten Menschen sind; Bots füllen die andere Seite.
+   * Ganz ohne Bots gäbe es dann keine Gegner, deshalb bleiben die Seiten in dem Fall etwa gleich groß.
+   */
+  seite(p) {
+    const n = { 1: 0, 2: 0 }, w = p.teamWunsch;
+    for (const o of this.game.players.values()) if (o !== p && !o.bot) { const t = o.inMatch ? o.team : o.teamWunsch; if (n[t] != null) n[t]++; }
+    if (this.game.botCount > 0) return n[w] != null ? w : n[2] > n[1] ? 2 : 1;
+    const a = this.zahl(1), b = this.zahl(2);
+    return n[w] != null && (w === 1 ? a - b : b - a) <= 1 ? w : a <= b ? 1 : 2;
+  }
+  /** Team zuteilen und Zähler nullen. */
   aufnehmen(p) {
     p.inMatch = false;
     if (!this.teams) p.team = p.id;
-    else {
-      const a = this.zahl(1), b = this.zahl(2);
-      if (![1, 2].includes(p.team) || (p.team === 1 ? a - b : b - a) > 1) p.team = a <= b ? 1 : 2;
-    }
+    else p.team = p.bot ? (this.zahl(1) <= this.zahl(2) ? 1 : 2) : this.seite(p);
     Object.assign(p, { inMatch: true, alive: false, kills: 0, tode: 0, punkte: 0, stufe: 0, amStufe: 0, state: null, ping: null, down: null, helping: 0, aus: false, wieder: Infinity, bleed: { light: false, heavy: false } });
   }
   /** Spätbeitritt während der Runde: sofort mitspielen. */

@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { Scene } from 'three';
 import { GameServer } from '../src/net/gamelogic.js';
+import { Modus } from '../src/net/modi.js';
 import { Collision } from '../src/game/collision.js';
 import { buildWorld } from '../src/world/world.js';
 
@@ -39,6 +40,20 @@ pruefe('Eigene Wahl in der Lobby gilt, der Rest kommt dazu', () => {
   l = lobby(3); l.g.handle(l.c[0], { t: 'settings', teamSize: 3 }); [0, 1, 2].forEach(i => l.waehle(i, 1)); assert.deepEqual(l.start(2), [1, 1, 2]);
 });
 pruefe('Solo bleibt jeder gegen jeden', () => { const l = lobby(3); assert.equal(new Set(l.start(1)).size, 3); });
+pruefe('Spielarten mit zwei Teams: Menschen auf einer Seite, Bots gleichen aus', () => {
+  const runde = (n, bots, wahl = {}, spaeter = 0) => {
+    const l = lobby(n), g = l.g; g.botCount = bots; g.players.forEach(p => { p.team = p.id * 100; }); for (const i in wahl) l.waehle(+i, wahl[i]);
+    const m = Object.assign(Object.create(Modus.prototype), { game: g, teams: 2 }); l.p.forEach(p => m.aufnehmen(p));
+    const b = Array.from({ length: bots }, (_, i) => { const x = { id: 9000 + i, bot: true }; g.players.set(x.id, x); m.aufnehmen(x); return x; });
+    for (let i = 0; i < spaeter; i++) { const p = g.join({ send() {} }, 'S' + i); m.aufnehmen(p); l.p.push(p); }
+    return { menschen: l.p.map(p => p.team), seiten: [m.zahl(1), m.zahl(2)] };
+  };
+  let r = runde(3, 7); assert.deepEqual(r.menschen, [1, 1, 1]); assert.deepEqual(r.seiten, [5, 5]);
+  assert.deepEqual(runde(3, 8, { 1: 2 }).menschen, [2, 2, 2], 'der Rest folgt der Wahl');
+  assert.deepEqual(runde(3, 8, { 0: 1, 1: 2 }).menschen, [1, 2, 1]);
+  assert.deepEqual(runde(2, 8, {}, 1).menschen, [1, 1, 1], 'Spätbeitritt');
+  assert.deepEqual(runde(4, 0).seiten, [2, 2], 'ohne Bots gegeneinander');
+});
 pruefe('Wechsel der Spielart löscht die Teamwahl', () => {
   const l = lobby(2); l.g.setMap = () => {}; l.waehle(0, 1); l.waehle(1, 2); l.g.setSpielart('tdm'); l.g.setSpielart('royale'); assert.deepEqual(l.start(2), [1, 1]);
 });
