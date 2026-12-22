@@ -1,0 +1,27 @@
+// Startet alle Tests aus tools/tests.txt gleichzeitig: node tools/test-alle.mjs
+// Zeigt von jedem Test das Ende der Ausgabe, von fehlgeschlagenen mehr. Exit-Code 1, sobald einer scheitert.
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+
+const tests = fs.readFileSync(new URL('./tests.txt', import.meta.url), 'utf8')
+  .split('\n').map(z => z.trim()).filter(z => z && !z.startsWith('#'));
+if (!tests.length) { console.error('tools/tests.txt enthält keine Tests'); process.exit(1); }
+
+const lauf = datei => new Promise(fertig => {
+  let text = '';
+  const start = Date.now();
+  const kind = spawn(process.execPath, [datei], { stdio: ['ignore', 'pipe', 'pipe'] });
+  kind.stdout.on('data', d => { text += d; });
+  kind.stderr.on('data', d => { text += d; });
+  kind.on('close', code => fertig({ datei, ok: code === 0, text, s: ((Date.now() - start) / 1000).toFixed(0) }));
+});
+
+const ergebnisse = await Promise.all(tests.map(lauf));
+ergebnisse.sort((a, b) => b.ok - a.ok); // Fehler ans Ende, dort sucht man zuerst
+for (const e of ergebnisse) {
+  console.log(`\n${e.ok ? 'ok    ' : 'FEHLER'} ${e.datei} (${e.s} s)`);
+  console.log(e.text.trimEnd().split('\n').slice(e.ok ? -3 : -40).join('\n'));
+}
+const rot = ergebnisse.filter(e => !e.ok).map(e => e.datei);
+console.log(rot.length ? `\n${rot.length} von ${tests.length} Tests fehlgeschlagen: ${rot.join(', ')}` : `\nAlle ${tests.length} Tests bestanden`);
+process.exit(rot.length ? 1 : 0);

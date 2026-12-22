@@ -1,0 +1,20 @@
+# Tests, die vor jedem Merge und jeder Auslieferung laufen (node tools/test-alle.mjs).
+# Ein Test je Zeile. Neue Tests hier eintragen, nicht in .github/workflows.
+tools/test-animation.mjs
+tools/test-match.mjs
+tools/test-modi.mjs
+tools/test-orte.mjs
+tools/test-daecher.mjs
+tools/test-bombe.mjs
+tools/test-schild.mjs
+tools/test-revive.mjs
+tools/test-ping.mjs
+tools/test-karten.mjs
+tools/test-stadt.mjs
+tools/test-bruecke.mjs
+tools/test-interaktiv.mjs
+tools/test-fahrzeuge.mjs
+tools/test-profile.mjs
+tools/test-update.mjs
+src/world/extra-maps/test.mjs
+desktop/test-updater.mjs
