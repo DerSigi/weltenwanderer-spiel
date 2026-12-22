@@ -32,7 +32,7 @@ export default () => ({
     grenze: R, hoch: G + 10,
     spawns: {
       1: [...gruppe(-6, G, 53, SUED), ...gruppe(28, G, 52, SUED, 4, 1)], 2: [...gruppe(12, G, -52, NORD, 5, 1), ...gruppe(-18, G, -52, NORD, 4, 1), ...gruppe(40, G, -52, NORD, 4, 1)],
-      frei: [[-50, G, -52, NORD], [52, G, -30, WEST], [-52, G, 50, SUED], [52, G, 34, WEST], [-53, G, 8, OST], [44, G, -8, WEST], [-17, G, 9, SUED], [-17, G, -16, NORD], [-46, E0, 11, SUED], [-46, E0, -4, NORD], [-28, E0, -8, NORD], [-14, E0, -5, NORD], [-6, E0, 4, SUED], [30, E0, 9, SUED], [30, E0, -5, NORD], [-6, E0, -5, NORD], [12, E1, -5, NORD], [30, E1, -9, NORD], [-6, E1, 10, SUED], [-7, E1, -5, NORD], [20, E1, 3, SUED], [-6, E2, 10, SUED], [31, E2, 3, SUED], [30, E2, -5, NORD], [-6, E2, -5, NORD], [12, E2, 9, SUED], [12, G, 21, SUED], [36, G, -20, NORD]],
+      frei: [[-50, G, -52, NORD], [52, G, -30, WEST], [-52, G, 50, SUED], [52, G, 34, WEST], [-53, G, 8, OST], [44, G, -8, WEST], [-17, G, 9, SUED], [-17, G, -16, NORD], [-46, E0, 11, SUED], [-46, E0, -4, NORD], [-28, E0, -8.7, NORD], [-14, E0, -5, NORD], [-6, E0, 4, SUED], [30, E0, 9, SUED], [30, E0, -5, NORD], [-6, E0, -5, NORD], [12, E1, -5, NORD], [30, E1, -9, NORD], [-6, E1, 10, SUED], [-7, E1, -5, NORD], [20, E1, 3, SUED], [-6, E2, 10, SUED], [31, E2, 3, SUED], [30, E2, -5, NORD], [-6, E2, -5, NORD], [12, E2, 9, SUED], [12, G, 21, SUED], [36, G, -20, NORD]],
     },
     flaggen: { 1: [12, G, 31], 2: [12, G, -34] },
     huegel: [[12, E1, 6.5, 5], [-29, E0, 8, 5], [28, E1, 0, 6], [12, E1, -7, 6], [-38, E0, 7, 5.5]],

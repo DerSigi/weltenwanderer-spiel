@@ -17,7 +17,8 @@ const liste = [
   ...[[-52, 46], [-52, 26], [52, 26], [-52, 8], [52, -4], [-52, -30], [52, -34], [-36, 56], [36, 56], [-50, -54], [50, -54], [0, -56]].map(([x, z], i) => ['eiche', x, z, i]), ...[[-36, 30], [36, 30], [-14, 33], [14, 33], [-37, 0], [37, 0], [-37, -26], [37, -26], [-10, -30], [16, -40]].map(([x, z]) => ['laterne', x, z, 0]), ['fahnenmast', -21, 30, 0],
 ];
 const KULISSE = [['buero2', 18], ['eckHL', 15], ['reihe3', 9], ['buero2', 18], ['eckHR', 15], ['reihe3', 9], ['reihe3', 9]];
-for (let s = 0; s < 4; s++) for (let u = -76, k = s * 3; u < 70; k++) { const [typ, b] = KULISSE[k % KULISSE.length], m = u + b / 2; u += b; liste.push(s === 0 ? [typ, m, -80, 0] : s === 1 ? [typ, 80, m, 3] : s === 2 ? [typ, -m, 80, 2] : [typ, -80, -m, 1]); }
+// Häuserring als Windrad: Jede Reihe beginnt neben dem Ende der vorigen, so überschneidet sich an den Ecken nichts.
+for (let s = 0; s < 4; s++) for (let u = -70, k = s * 3; u < 80; k++) { const [typ, b] = KULISSE[k % KULISSE.length], m = u + b / 2; u += b; liste.push(s === 0 ? [typ, m, -80, 0] : s === 1 ? [typ, 80, m, 3] : s === 2 ? [typ, -m, 80, 2] : [typ, -80, -m, 1]); }
 
 export default () => ({
   id: 'louvre', size: 400, lobby: { x: -4, z: 56 }, pois: [['Ehrenhof', 0, 14], ['Saal der Staaten', -28, -2], ['Skulpturenhof', 23, -1], ['Triumphbogen', 0, 45], ['Rue de Rivoli', 0, -38]], roads: [],
