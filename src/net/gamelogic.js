@@ -4,6 +4,7 @@ import { cleanProfil } from './profile.js';
 import { arenaNetz } from './botsArena.js';
 import { modusById, KLASSEN } from './modi.js';
 import { neuerModus } from './bombe.js';
+import { botNachricht, botListe } from './botsVerwalten.js';
 import { createAnmeldung } from './konto.js';
 import { able, tryKnock, hurtDowned, teamWipe, clearDown, startRevive, stopHelping, tickDowned } from './revive.js';
 import { aufstellen, kartenwechsel, tickFahrzeuge, fahrNachricht, fahrzeugListe, schaden } from './fahrbetrieb.js';
@@ -181,6 +182,7 @@ export class GameServer {
       }
       case 'klasse': if (KLASSEN.some(k => k.id === msg.k)) p.klasse = msg.k; break; // Ausrüstung ab dem nächsten Einstieg
       case 'kauf': case 'aktion': case 'ablegen': this.modus?.nachricht?.(p, msg); break; // Bombenmodus (bombe.js)
+      case 'bot': botNachricht(this, p, msg, MAX_BOTS); break; // Bots während der Runde (botsVerwalten.js)
       case 'wieder': if (this.modus && p.aus) { p.aus = false; p.wieder = Math.max(this.now() + 1000, Number.isFinite(p.wieder) ? p.wieder : 0); } break; // aus dem Lobby-Bildschirm zurück ins Spiel
       case 'returnLobby':
         if (this.modus && this.phase === 'match') { if (msg.aufgeben && !p.bot) this.modus.tod(p, p, 'aufgabe'); if (!p.alive) { p.aus = true; this.menschenWeg(); } break; }
@@ -467,7 +469,7 @@ export function taktgeber(server) {
   return setInterval(() => {
     const t = performance.now(), pause = t - zuletzt > 300; zuletzt = t;
     if (pause) { n = 0; server.tick(); return; } // Tab im Hintergrund: der Browser weckt nur noch selten, dann alle auf einmal
-    const k = n++ % 4; if (!k) teile = server.arenaBots() > (server.modus ? 40 : 8) ? 4 : 1; if (k < teile) server.tick(k, teile);
+    const k = n++ % 4; if (!k) teile = (server.modus ? botListe(server).length > 40 : server.arenaBots() > 8) ? 4 : 1; if (k < teile) server.tick(k, teile);
   }, 25);
 }
 
