@@ -321,17 +321,18 @@ export class GameServer {
       if (!v.alive || !v.inMatch || !v.state || !v.state.p || v.state.po === 'bus') continue;
       if (v.team === by.team) continue; // kein Teamschaden, auch nicht für den Rufer
       const d = Math.hypot(v.state.p[0] - pt[0], (v.state.p[1] + 0.9) - pt[1], v.state.p[2] - pt[2]); if (d >= R) continue;
-      this.damage(v, Math.round(GEAR_FX.strikeDmg * (1 - d / R * 0.7)), by, 'glutregen', false);
+      this.damage(v, Math.round(GEAR_FX.strikeDmg * (1 - d / R * 0.7)), by, 'glutregen', false, pt.slice(0, 3));
     }
   }
-  damage(v, dmg, by, w, head) {
+  /** ort = Quelle des Schadens, wenn sie nicht beim Verursacher liegt (Explosionen), für die Richtungsanzeige. */
+  damage(v, dmg, by, w, head, ort = null) {
     if (this.modus) { if (!v.alive || this.modus.geschuetzt(v, by)) return; v.treffT = this.now(); }
     if (by && by !== v && !v.bleedTick) { v.treffT = this.now(); v.vonId = by.id; } // Bots merken, wer sie trifft
     if (v.down) { hurtDowned(this, v, dmg, by, w); return; }
     if (v.helping && by && by !== v && !v.bleedTick) stopHelping(this, v); // eigener Treffer bricht die Hilfe ab
     // Schild zuerst (src/game/field/vitals.mjs); Zone und Blutung gehen direkt aufs Leben.
     const res = hitVitals(v, dmg, v.bleedTick ? 'bleed' : !by && !w ? 'storm' : 'hit') || { hp: 0, shield: 0, broken: false };
-    this.broadcast({ t: 'hp', id: v.id, hp: v.hp, sh: v.shield, by: by ? by.id : 0, dmg, head, br: res.broken ? 1 : 0, bl: v.bledOut != null && v.bleedTick ? 1 : 0 });
+    this.broadcast({ t: 'hp', id: v.id, hp: v.hp, sh: v.shield, by: by ? by.id : 0, dmg, head, br: res.broken ? 1 : 0, bl: v.bledOut != null && v.bleedTick ? 1 : 0, ...(!by && !w && !v.bleedTick && { gas: 1 }), ...(ort && { o: ort.map(n => +n.toFixed(1)) }) });
     if (v.hp <= 0 && this.modus) this.modus.tod(v, by, w);
     else if (v.hp <= 0 && !tryKnock(this, v, by, w)) this.eliminate(v, by, w);
     return res;
