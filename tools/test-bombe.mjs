@@ -6,6 +6,7 @@ import { BoxGeometry, PlaneGeometry, Mesh, Scene, Vector3 } from 'three';
 import { GameServer } from '../src/net/gamelogic.js';
 import { Collision } from '../src/game/collision.js';
 import { Bombenmodus, bombenOrte, startKreis, JE_TEAM, HALBZEIT, KAUF_LANG_MS, LEGEN_MS, ENTSCHAERFEN_MS, ZANGE_MS, ZUENDER_MS, NACH_MS } from '../src/net/bombe.js';
+import { gesamtDauer, spielDauer, aufnahmeZeit, grund } from '../src/net/highlight.js';
 import { SOLD, START_SOLD, WAREN } from '../src/net/shop.js';
 import { modusById } from '../src/net/modi.js';
 import { arenaNetz } from '../src/net/botsArena.js';
@@ -21,6 +22,16 @@ function runde(welt, arena, name = 'Kai') {
   game.spielart = 'bombe'; game.phase = 'match'; game.lastBotTick = now; const M = game.modus = new Bombenmodus(game, arena); M.start();
   const tick = (ms = 100) => { for (let i = 0; i < ms / 100; i++) { now += 100; game.tick(); } };
   return { game, post, host, mensch, M, tick };
+}
+/** Jede Szene muss in sich stimmen: alle zehn Figuren, Taten des Spielers im Bild, Zeiten geordnet, nicht zu lang. */
+function pruefeSzene(h, post) {
+  assert(h, 'keine Szene'); assert.equal(h.spieler.length, 10); assert(h.spieler.some(p => p.id === h.id)); let kills = 0, bombe = 0;
+  for (const a of h.abschnitte) {
+    assert(a.dauer > 1000 && a.dauer < 20000, 'Dauer ' + a.dauer); assert(a.stand.p.length === 10 && a.stand.p.find(p => p[0][0] === h.id)[1] === 1, 'Spieler lebt zu Beginn');
+    let t = 0; for (const [z, e] of a.log) { assert(z >= t && z <= a.dauer); t = z; if (e.t === 'kill' && e.killer === h.id) kills++; if (e.t === 'bombe' && e.id === h.id && ['gelegt', 'entschaerft'].includes(e.was)) bombe++; assert(e.t !== 'respawn', 'Szene bleibt in einer Runde'); }
+    assert.equal(aufnahmeZeit(a, 0), 0); assert(Math.abs(aufnahmeZeit(a, spielDauer(a)) - a.dauer) < 1e-6); let v = -1; for (let i = 0; i <= 50; i++) { const x = aufnahmeZeit(a, spielDauer(a) * i / 50); assert(x > v); v = x; }
+  }
+  assert(kills >= h.kills, 'Abschüsse im Bild'); assert(bombe >= (h.gelegt ? 1 : 0) + (h.entschaerft ? 1 : 0)); assert(gesamtDauer(h) < 27000); assert(grund(h));
 }
 try {
   // ---------- Regeln ----------
@@ -59,6 +70,17 @@ try {
     while (M.nr <= HALBZEIT) { los(); M.rundeEnde(M.nr % 2 ? 1 : 2, 'ausgeschaltet'); weiter(); } assert.equal(M.angriff, 2); assert.equal(mensch.geld, START_SOLD); assert.equal(mensch.besitz.haupt, null); assert(mensch.state.p[2] < -30, 'steht jetzt auf der anderen Seite'); assert.equal(M.t0 - now > KAUF_LANG_MS - 200, true);
     // Zweiter Mensch steigt ein und ersetzt einen Bot; verlässt er das Spiel, kommt zur nächsten Runde wieder einer
     los(); const g2 = { send() {} }, gast = game.join(g2, 'Gast'); assert.equal(gast.team, 1, 'Freunde spielen zusammen'); assert(!gast.alive); weiter(); assert(gast.alive); assert.equal(game.players.size, 10); game.leave(g2); los(); M.rundeEnde(1, 'zeit'); weiter(); assert.equal(game.players.size, 10); assert.equal(bots().filter(b => b.team === 1).length, 4);
+    // Spielende: beste Szene (vier Abschüsse kurz nacheinander), erst Wiederholung, dann `end`; überspringen, wenn alle Menschen wollen
+    {
+      const e = runde(new Collision(teile, new Mesh(new PlaneGeometry(1, 1))), arena, 'Held'), E = e.M, halt = () => { for (const b of E.spieler()) if (b.bot) { b.ai.schussT = Infinity; b.ai.zielT = Infinity; b.ai.weg = []; } }, bis = (p) => { while (E.phase !== p) { halt(); e.tick(); } };
+      const z = { send() {} }, zwei = e.game.join(z, 'Zweiter'); bis('kampf'); assert.equal(zwei.team, e.mensch.team);
+      for (const g of E.lebende(3 - e.mensch.team).slice(0, 4)) { for (let i = 0; i < 15; i++) { halt(); e.game.handle(e.host, { t: 'state', s: { p: [i / 10, Y, 20], y: 0, pi: 0, po: 'walk', w: 'stechling' } }); e.tick(); } e.game.handle(e.host, { t: 'shot', a: [0, Y, 20], b: [0, Y, 0], w: 'stechling' }); e.game.damage(g, 500, e.mensch, 'stechling', true); }
+      e.tick(3000); E.rundeEnde(e.mensch.team, 'zeit'); while (E.nr === 1) { halt(); e.tick(); } bis('kampf'); e.game.damage(e.mensch, 500, E.lebende(3 - e.mensch.team)[0], 'x'); E.punkte[2] = E.ziel - 1; E.rundeEnde(2, 'zeit'); while (e.game.phase === 'match') { halt(); e.tick(); }
+      const h = e.post.find(x => x.t === 'highlight').h; pruefeSzene(h); assert.equal(h.id, e.mensch.id, 'beste Szene gewinnt, auch aus einer früheren Runde'); assert.equal(h.runde, 1); assert.equal(h.kills, 4); assert.equal(grund(h), 'Vierfachabschuss'); assert(!e.post.some(x => x.t === 'end'));
+      e.game.handle(e.host, { t: 'weiter' }); assert.deepEqual([e.post.at(-1).n, e.post.at(-1).von], [1, 2]); assert(!e.post.some(x => x.t === 'end')); e.game.leave(z); assert.equal(e.post.filter(x => x.t === 'end').length, 1, 'alle wollen weiter'); e.tick(11000); assert.equal(e.game.phase, 'end'); e.tick(1200); assert.equal(e.game.phase, 'lobby'); assert.equal(e.post.filter(x => x.t === 'end').length, 1);
+      const f = runde(new Collision(teile, new Mesh(new PlaneGeometry(1, 1))), arena); f.M.ende(1); assert(f.post.some(x => x.t === 'end') && !f.post.some(x => x.t === 'highlight'), 'ohne Tat keine Wiederholung');
+      console.log('Play of the Game: ok');
+    }
     // Runde verlassen und Lobby
     game.handle(host, { t: 'returnLobby', aufgeben: 1 }); assert.equal(game.phase, 'lobby'); assert.equal(game.players.size, 1); assert.equal(game.modus, null);
     console.log('Regeln: ok');
@@ -80,14 +102,15 @@ try {
     if (O.angreifer.some(a => O.verteidiger.some(b => sicht(a, b)))) hinweise.push('Sicht zwischen den Startbereichen');
     O.plaetze.forEach((z, i) => { if (wege.verteidiger[i] >= wege.angreifer[i]) hinweise.push(`Verteidiger brauchen zu ${z.name} nicht weniger Weg als Angreifer (${wege.verteidiger[i]} / ${wege.angreifer[i]} m)`); });
     console.log(`${id}: Angreifer zu ${O.plaetze.map((z, i) => `${z.name} ${wege.angreifer[i]} m`).join(', ')} · Verteidiger ${O.plaetze.map((z, i) => `${z.name} ${wege.verteidiger[i]} m`).join(', ')}`); for (const h of hinweise) console.log('  Hinweis: ' + h);
-    const gruende = {}, z = { runden: 0, angriff: 0, gelegt: 0, dauer: 0, kaeufe: {} }; let max = 0, t = performance.now(), takte = 0;
+    const gruende = {}, z = { runden: 0, angriff: 0, gelegt: 0, dauer: 0, kaeufe: {} }; const szenen = []; let max = 0, t = performance.now(), takte = 0;
     for (let k = 0; k < SPIELE; k++) {
       const { game, post, mensch, M, tick } = runde(welt, ar); mensch.aus = true; mensch.alive = false; M.auffuellen(); for (const p of M.spieler()) if (p.bot && !p.alive) { M.einsteigen(p); p.vorher = { geld: p.geld, besitz: p.besitz }; p.ai.kaufT = now + 2000; p.ai.posten = 0; p.ai.rolle = 4; }
       let nr = 0; while (game.phase === 'match' && takte < 200000) { const a = performance.now(); tick(); max = Math.max(max, performance.now() - a); takte++; if (M.nr !== nr) { nr = M.nr; assert.equal(M.spieler().filter(p => p.bot).length, 10); } }
+      const h = post.find(x => x.t === 'highlight')?.h; szenen.push(h); pruefeSzene(h, post); assert(!post.some(x => x.t === 'end'), 'erst die Wiederholung'); tick(gesamtDauer(h) + 600);
       const ende = post.find(x => x.t === 'end'); assert(ende, id + ': Spiel endet nicht'); assert.equal(Math.max(M.punkte[1], M.punkte[2]), modusById('bombe').ziel);
       for (const r of post.filter(x => x.t === 'runde' && x.r.phase === 'nach')) { z.runden++; gruende[r.r.letzte.grund] = (gruende[r.r.letzte.grund] || 0) + 1; if (r.r.letzte.team === r.r.angriff) z.angriff++; z.dauer += (r.now - r.r.t0) / 1000; }
       z.gelegt += post.filter(x => x.t === 'bombe' && x.was === 'gelegt').length; for (const x of post.filter(x => x.t === 'respawn')) for (const g of x.waffen) if (g && g !== 'stechling') z.kaeufe[g] = (z.kaeufe[g] || 0) + 1;
-      console.log(`  Spiel ${k + 1}: ${M.punkte[1]}:${M.punkte[2]}, ${post.filter(x => x.t === 'kill').length} Abschüsse`);
+      console.log(`  Spiel ${k + 1}: ${M.punkte[1]}:${M.punkte[2]}, ${post.filter(x => x.t === 'kill').length} Abschüsse · Play of the Game: Runde ${h.runde}, ${grund(h)} (${h.abschnitte.length} Schnitte, ${(gesamtDauer(h) / 1000).toFixed(0)} s, ${(JSON.stringify(h).length / 1024).toFixed(0)} KB)`);
     }
     console.log(`  ${z.runden} Runden, Angreifer gewinnen ${Math.round(100 * z.angriff / z.runden)} %, gelegt in ${Math.round(100 * z.gelegt / z.runden)} %, im Mittel ${(z.dauer / z.runden).toFixed(0)} s`, gruende, z.kaeufe, `${((performance.now() - t) / takte).toFixed(2)} ms/Takt, max ${max.toFixed(0)} ms`);
     assert(z.gelegt > 0, id + ': Bots legen nie'); assert(z.angriff > 0 && z.angriff < z.runden, id + ': eine Seite gewinnt immer'); assert(Object.keys(z.kaeufe).length > 2, 'Bots kaufen nicht ein');

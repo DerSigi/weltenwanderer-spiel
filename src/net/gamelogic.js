@@ -43,7 +43,7 @@ export class GameServer {
     this.fz = new Map(); this.plaetze = null; if (collision) aufstellen(this, true); // Fahrzeuge (fahrbetrieb.js)
   }
   now() { return Date.now(); }
-  broadcast(msg, except = null) { msg.now = this.now(); const s = JSON.stringify(msg); for (const p of this.players.values()) if (!p.bot && p !== except) p.conn.send(s); }
+  broadcast(msg, except = null) { msg.now = this.now(); this.modus?.mitschneiden?.(msg); const s = JSON.stringify(msg); for (const p of this.players.values()) if (!p.bot && p !== except) p.conn.send(s); }
   sendTo(p, msg) { msg.now = this.now(); p.conn.send(JSON.stringify(msg)); }
   // Nur an menschliche Mitspieler im selben Team (inkl. Absender) – Gegner erfahren nichts.
   sendTeam(p, msg) { msg.now = this.now(); const s = JSON.stringify(msg); for (const o of this.players.values()) if (!o.bot && o.inMatch && o.team === p.team) o.conn.send(s); }
@@ -178,7 +178,7 @@ export class GameServer {
         this.broadcast(this.lobbyInfo()); break;
       }
       case 'klasse': if (KLASSEN.some(k => k.id === msg.k)) p.klasse = msg.k; break; // Ausrüstung ab dem nächsten Einstieg
-      case 'kauf': case 'aktion': case 'ablegen': this.modus?.nachricht?.(p, msg); break; // Bombenmodus (bombe.js)
+      case 'kauf': case 'aktion': case 'ablegen': case 'weiter': this.modus?.nachricht?.(p, msg); break; // Bombenmodus (bombe.js)
       case 'wieder': if (this.modus && p.aus) { p.aus = false; p.wieder = Math.max(this.now() + 1000, Number.isFinite(p.wieder) ? p.wieder : 0); } break; // aus dem Lobby-Bildschirm zurück ins Spiel
       case 'returnLobby':
         if (this.modus && this.phase === 'match') { if (msg.aufgeben && !p.bot) this.modus.tod(p, p, 'aufgabe'); if (!p.alive) { p.aus = true; this.menschenWeg(); } break; }
@@ -416,7 +416,7 @@ export class GameServer {
   tick(teil = 0, teile = 1) {
     const now = this.now();
     if (teil) { if (this.phase === 'match') { if (this.modus) this.modus.tick(now, teil, teile); else updateBots(this, now, teil, teile); } return; }
-    this.timers = this.timers.filter(t => { if (t.at <= now) { t.fn(); return false; } return true; });
+    for (let i; (i = this.timers.findIndex(t => t.at <= now)) >= 0;) this.timers.splice(i, 1)[0].fn(); // fn darf selbst Timer anlegen oder alle löschen
     if (this.phase === 'lobby' && this.arenaBots() && this.istArena(this.map) && this.collision) arenaNetz(this, extraMap().arena).bauen(12); // Wege der Bots vorbereiten
     if (this.modus) { if (this.phase === 'match') this.modus.tick(now, teil, teile); return; }
     if (this.phase === 'match' && this.botCount) updateBots(this,now,teil,teile);
