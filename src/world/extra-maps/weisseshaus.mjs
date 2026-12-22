@@ -6,7 +6,7 @@ const E0 = G + 0.12, E1 = G + 4.12, E2 = G + 8.52, R = 58;
 const liste = [
   ['weisseshaus', 0, 0, 0], ...ring('zaun', -R - 1.5, -R - 1.5, R + 1.5, R + 1.5, 6),
   // Südrasen: Brunnen, Hecken, Rosengarten zwischen Westflügel und Residenz
-  ['brunnen', 12, 40, 0], ...reihe('heckehoch', -26, 47, 2, 47, 4, [[11, 17]]), ...reihe('heckehoch', 22, 47, 50, 47, 4, [[11, 17]]), ...reihe('hecke', -8, 28, 4, 28, 4), ...reihe('hecke', 20, 28, 32, 28, 4), ...reihe('hecke', -44, 24, -30, 24, 4),
+  ['brunnen', 12, 40, 0], ...reihe('heckehoch', -30, 47, 6, 47, 4, [[25, 31]]), ...reihe('heckehoch', -24, 44, -12, 44, 4), ...reihe('heckehoch', 22, 47, 50, 47, 4, [[11, 17]]), ...reihe('hecke', -8, 28, 4, 28, 4), ...reihe('hecke', 20, 28, 32, 28, 4), ...reihe('hecke', -44, 24, -30, 24, 4),
   ...reihe('hecke', -22, 14.5, -11, 14.5, 4), ['beet', -20, 5, 0], ['beet', -20, 10, 0], ['beet', -14, 5, 0], ['beet', -14, 10, 0], ['bank', -17, 7.5, 0], ['statue', -17, 12, 0],
   ['stellung', 14, 24, 0], ['stellung', -4, 36, 0], ['stellung', 30, 36, 0], ['stellung', -34, 34, 0], ['betonwand', -18, 24, 0], ['betonwand', 40, 20, 1], ['betonwand', 42, 4, 1], ['limo', -54, 30, 0], ['transporter', 48, 30, 0],
   ['eiche2', -48, 44, 0], ['eiche', -20, 37, 1], ['eiche2', 46, 42, 2], ['eiche', 38, 27, 3], ['eiche', -28, 53, 2], ['eiche', 53, 12, 1], ['eiche2', 54, 54, 0], ['birke', -55, 16, 0], ['birke', 24, 54, 1],
@@ -37,6 +37,6 @@ export default () => ({
     flaggen: { 1: [12, G, 31], 2: [12, G, -34] },
     huegel: [[12, E1, 6.5, 5], [-29, E0, 8, 5], [28, E1, 0, 6], [12, E1, -7, 6], [-38, E0, 7, 5.5]],
     punkte: [[-29, E0, 8, 5], [12, E1, 6.5, 5], [28, E1, 0, 6]],
-    bombe: { plaetze: [{ name: 'A', p: [-29, E0, 9, 4.5] }, { name: 'B', p: [12, E1, 5.5, 4.5] }], angreifer: gruppe(-6, G, 53, SUED), verteidiger: gruppe(-17, E0, -5, OST, 5, 2, 1.7) },
+    bombe: { plaetze: [{ name: 'A', p: [-29, E0, 9, 4.5] }, { name: 'B', p: [12, E1, 5.5, 4.5] }], angreifer: gruppe(-6, G, 53, SUED), verteidiger: gruppe(12, E0, -7.4, NORD, 4, 3, 1.7) },
   },
 });

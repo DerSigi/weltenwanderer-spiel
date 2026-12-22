@@ -6,7 +6,7 @@ import { ladeTexturen } from './render/texturen.js';
 import { TEXTUREN } from './render/texturDateien.js';
 import { toon, palette, mesh } from './world/materials.js';
 import { makeRng } from './world/noise.js';
-import { heightAt, roadDist, WORLD_SIZE, WATER_LEVEL, MAPS, cleanMap, mapName, extraMap } from './world/terrain.js';
+import { heightAt, roadDist, WORLD_SIZE, WATER_LEVEL, MAPS, kartenFuer, cleanMap, mapName, extraMap } from './world/terrain.js';
 import { buildWorld } from './world/world.js';
 import { Collision } from './game/collision.js';
 import { grundrisse, kartenBild as luftbildBauen } from './game/kartenbild.js';
@@ -77,8 +77,11 @@ const texturenBereit = ladeTexturen(TEXTUREN, grafik.qualitaet.textur).then(() =
 // Karte: ?karte=<id> für Testbilder, sonst die zuletzt gewählte. Der Server legt sie beim Beitreten fest.
 let chosenMap = cleanMap(params.get('karte') || (() => { try { return localStorage.getItem('ww-map'); } catch (e) { return null; } })());
 let chosenArt = modusById((() => { try { return localStorage.getItem('ww-spielart'); } catch (e) { return null; } })()).id;
-// Ist eine Spielart der kleinen Karte gemerkt, gleich diese bauen, sonst lädt das Spiel beim Beitreten ein zweites Mal
-let world = buildWorld(scene, { lowDetail: !!SHOT, map: !SHOT && !params.get('karte') && modusById(chosenArt).arena ? MAPS.find(m => m.arena).id : chosenMap });
+// Kleine Karte für die Runden-Modi, getrennt gemerkt
+let chosenArena = (() => { const l = MAPS.filter(m => m.arena), id = params.get('karte') || (() => { try { return localStorage.getItem('ww-arena-map'); } catch (e) { return null; } })(); return (l.find(m => m.id === id) || l[0]).id; })();
+const gemerkteKarte = (art) => { const l = kartenFuer(art); return (l.find(m => m.id === (art.arena ? chosenArena : chosenMap)) || l[0]).id; };
+// Ist eine Runden-Spielart gemerkt, gleich ihre Karte bauen, sonst lädt das Spiel beim Beitreten ein zweites Mal
+let world = buildWorld(scene, { lowDetail: !!SHOT, map: !SHOT && !params.get('karte') && modusById(chosenArt).arena ? gemerkteKarte(modusById(chosenArt)) : chosenMap });
 let maske = grundrisse(world.colliders, world.grundrisse), karte = null; // Luftbild für Minikarte und Inselkarte (kartenbild.js), entsteht beim ersten Zeichnen
 const luftbild = () => karte ||= luftbildBauen(world.terrain, maske);
 const col = new Collision(world.colliders, world.terrain, world.instanzen, world.plan?.netz);
@@ -771,11 +774,11 @@ function nextBotStep(dir) {
 }
 function sendBots(n) { net.send({ t: 'settings', botCount: clampBots(n) }); }
 // Karte wählen (nur Host, nur in der Lobby). Die Wahl wird für das nächste Spiel gemerkt.
-const KARTEN = MAPS.filter(m => !m.arena), ARENA = MAPS.find(m => m.arena); // Große Karten für Battle Royale, die kleine für alle anderen Spielarten
-const stepMap = (id, dir) => KARTEN[(KARTEN.findIndex(m => m.id === cleanMap(id)) + dir + KARTEN.length) % KARTEN.length].id;
-function rememberMap(id) { chosenMap = id; try { localStorage.setItem('ww-map', id); } catch (e) {} showMap(); }
-function sendMap(dir) { if (me.id !== game.host || game.phase !== 'lobby' || modusById(game.spielart).arena) return; 
-  const id = stepMap(game.map, dir); rememberMap(id); game.map = kartenWunsch = id; hudLobby(); hudParty();
+// Battle Royale und die Runden-Modi haben je eigene Karten (kartenFuer), beide Wahlen werden getrennt gemerkt.
+const stepMap = (id, dir, art) => { const l = kartenFuer(art), i = l.findIndex(m => m.id === cleanMap(id)); return l[(Math.max(0, i) + dir + l.length) % l.length].id; };
+function rememberMap(id) { const klein = MAPS.find(m => m.id === id)?.arena; if (klein) chosenArena = id; else chosenMap = id; try { localStorage.setItem(klein ? 'ww-arena-map' : 'ww-map', id); } catch (e) {} showMap(); }
+function sendMap(dir) { if (me.id !== game.host || game.phase !== 'lobby') return;
+  const id = stepMap(game.map, dir, modusById(game.spielart)); rememberMap(id); game.map = kartenWunsch = id; hudLobby(); hudParty();
   clearTimeout(kartenTimer); kartenTimer = setTimeout(karteSenden, 700);
 }
 // Beim Durchblättern zählt nur die letzte Karte: gebaut (und an den Server geschickt) wird erst nach kurzer Pause oder beim Start
@@ -784,7 +787,7 @@ function karteSenden() { clearTimeout(kartenTimer); if (!kartenWunsch) return; c
 function rundeStarten() { karteSenden(); net.send({ t: 'start' }); }
 // Spielart wählen (nur Host, nur in der Lobby), ebenfalls gemerkt. Der Server wechselt dazu selbst auf die passende Karte.
 function rememberArt(id) { chosenArt = id; try { localStorage.setItem('ww-spielart', id); } catch (e) {} }
-function sendArt(id) { if (me.id !== game.host || game.phase !== 'lobby') return; karteSenden(); rememberArt(id); net.send({ t: 'settings', spielart: id }); }
+function sendArt(id) { if (me.id !== game.host || game.phase !== 'lobby') return; karteSenden(); rememberArt(id); net.send({ t: 'settings', spielart: id, map: gemerkteKarte(modusById(id)) }); }
 const stepArt = (dir) => MODI[(MODI.findIndex(m => m.id === game.spielart) + dir + MODI.length) % MODI.length].id;
 /** „Trios“ im Battle Royale, sonst der Name der Spielart */
 const artName = () => { const a = modusById(game.spielart); return a.arena ? a.name : MODUS[game.teamSize] || 'Solo'; };
@@ -802,7 +805,7 @@ function hudLobby() {
     <p>${modeName} auf ${esc(mapName(game.map))}, ${modusById(game.spielart).plaetze ? 'Bots füllen auf' : `${game.botCount} Bots beim Start`}</p>` +
     Object.entries(teams).sort((a,b)=>a[0]-b[0]).map(([t,ps]) =>
       `<div class="team">${!mitTeams()?'':`<b style="color:${teamCss(+t)}">${+t?'Team '+t:'Automatische Zuteilung'}</b>`}${ps.map(p=>`<div>${esc(p.name)}${p.id===me.id?' (du)':''}${p.id===game.host&&game.lobby.length>1?', Gastgeber':''}</div>`).join('')}</div>`).join('') +
-    (own ? `<div class="botrow"><button data-action="artPrev" class="secondary step" title="Vorige Spielart">‹</button><button data-action="artNext" class="secondary" title="J: nächste Spielart">${esc(modusById(game.spielart).name)} <kbd>J</kbd></button><button data-action="artNext" class="secondary step" title="Nächste Spielart">›</button></div>` + (arena ? '' : `<div class="botrow"><button data-action="mapPrev" class="secondary step" title="Vorige Karte">‹</button><button data-action="mapNext" class="secondary" title="K: nächste Karte">${esc(mapName(game.map))} <kbd>K</kbd></button><button data-action="mapNext" class="secondary step" title="Nächste Karte">›</button></div>
+    (own ? `<div class="botrow"><button data-action="artPrev" class="secondary step" title="Vorige Spielart">‹</button><button data-action="artNext" class="secondary" title="J: nächste Spielart">${esc(modusById(game.spielart).name)} <kbd>J</kbd></button><button data-action="artNext" class="secondary step" title="Nächste Spielart">›</button></div>` + `<div class="botrow"><button data-action="mapPrev" class="secondary step" title="Vorige Karte">‹</button><button data-action="mapNext" class="secondary" title="K: nächste Karte">${esc(mapName(game.map))} <kbd>K</kbd></button><button data-action="mapNext" class="secondary step" title="Nächste Karte">›</button></div>` + (arena ? '' : `
     <button data-action="mode" class="secondary">${modeName} <kbd>M</kbd></button>`) + `
     <div class="botrow"><button data-action="botsDown" class="secondary step" title="Ein Bot weniger">−</button><button data-action="bots" class="secondary" title="B: nächste Stufe, Umschalt+B: vorige">${game.botCount} Bots <kbd>B</kbd></button><button data-action="botsUp" class="secondary step" title="Ein Bot mehr">+</button></div>` : `<p>Warte auf ${esc(host?.name||'den Host')} …</p>`) +
     (mitTeams() ? '<button data-action="team" class="secondary">Team wechseln <kbd>T</kbd></button>' : '') +
@@ -903,7 +906,7 @@ function verarbeiten(m) {
       if (m.phase === 'lobby' && me.id===game.host && !SHOT) {
         net.send({t:'settings',teamSize:+$('mode').value,botCount:clampBots(+$('bots').value)});
       }
-      if (hostPick) net.send({ t: 'settings', map: chosenMap, ...(!SHOT && { spielart: chosenArt }) });
+      if (hostPick) net.send({ t: 'settings', map: SHOT ? chosenMap : gemerkteKarte(modusById(chosenArt)), ...(!SHOT && { spielart: chosenArt }) });
       break;
     }
     case 'map': { // Host hat in der Lobby eine andere Karte gewählt
@@ -1729,7 +1732,7 @@ function hudParty() {
   const skinName = (id) => (KATEGORIEN.skin.liste.find(s => s.id === id) || KATEGORIEN.skin.liste[0]).name;
   const own = me.id === game.host, live = game.phase !== 'lobby';
   const waehlt = own && !live, menschen = game.lobby.filter(p => !p.bot);
-  $('lbParty').innerHTML = `<div class="karte"><img alt="" src="${kartenBild(game.map)}">${waehlt && !art.arena ? `<div class="schritt"><button type="button" data-act="mapPrev" aria-label="Vorige Karte">${PFEIL[0]}</button><button type="button" data-act="mapNext" aria-label="Nächste Karte">${PFEIL[1]}</button></div>` : ''}<div><b>${esc(mapName(game.map))}</b><span class="info sub">${art.arena ? esc(art.kurz) : `${modeName} mit ${game.botCount ?? 0} Bots`}</span></div></div>
+  $('lbParty').innerHTML = `<div class="karte"><img alt="" src="${kartenBild(game.map)}">${waehlt ? `<div class="schritt"><button type="button" data-act="mapPrev" aria-label="Vorige Karte">${PFEIL[0]}</button><button type="button" data-act="mapNext" aria-label="Nächste Karte">${PFEIL[1]}</button></div>` : ''}<div><b>${esc(mapName(game.map))}</b><span class="info sub">${art.arena ? esc(art.kurz) : `${modeName} mit ${game.botCount ?? 0} Bots`}</span></div></div>
     ${waehlt ? artenListe(art.id) + `<div class="lb-wahl">${art.arena ? '<span class="sub">' + (art.plaetze ? 'Fünf gegen fünf, Bots füllen auf' : 'Kleine Karte, Wiedereinstieg') + '</span>' : ''}<div class="reiter" ${art.arena ? 'hidden' : ''} role="radiogroup" aria-label="Teamgröße">${Object.entries(MODUS).map(([n, t]) => `<button type="button" role="radio" data-act="modus${n}" aria-checked="${+n === game.teamSize}">${t}</button>`).join('')}</div><div class="schritt" ${art.plaetze ? 'hidden' : ''}><label>Bots</label><button type="button" data-act="botsDown" aria-label="Ein Bot weniger">−</button><b>${game.botCount ?? 0}</b><button type="button" data-act="botsUp" aria-label="Ein Bot mehr">+</button></div></div>` : ''}
     <ul>${menschen.map(p => `<li><b>${esc(p.name)}</b>${p.id === game.host && menschen.length > 1 ? '<em>Gastgeber</em>' : ''}<small>${esc(skinName(p.skin))}</small></li>`).join('')}</ul>
     ${live ? `<p class="warten">${me.alive ? 'Die Runde läuft' : 'Die Runde läuft noch'}</p><p class="sub">${me.alive ? '' : 'Danach kommst du mit allen zurück.'}</p>` : own ? '<button type="button" class="haupt" data-act="start"><b>Runde starten</b><span>Oder mit Enter</span></button>' : `<p class="warten">Warte auf ${esc(game.lobby.find(p => p.id === game.host)?.name || 'den Gastgeber')}</p>`}
@@ -1776,15 +1779,15 @@ $('lbArten').addEventListener('click', e => { const b = e.target.closest('[data-
 $('bots').addEventListener('input', showMode);
 $('mode').addEventListener('change', showMode); showMode();
 function showMap() {
-  const art = modusById(chosenArt), m = art.arena ? ARENA : KARTEN.find(x => x.id === (started ? game.map : chosenMap)) || KARTEN[0];
-  $('lbMapName').textContent = m.name; $('lbMapPick').textContent = `${KARTEN.indexOf(m) + 1} / ${KARTEN.length}`; $('lbMapPick').parentElement.hidden = !!art.arena;
-  $('lbMapInfo').textContent = art.arena ? art.kurz : m.description; $('lbMapImg').src = kartenBild(m.id);
+  const art = modusById(chosenArt), l = kartenFuer(art), m = l.find(x => x.id === (started ? game.map : gemerkteKarte(art))) || l[0];
+  $('lbMapName').textContent = m.name; $('lbMapPick').textContent = `${l.indexOf(m) + 1} / ${l.length}`;
+  $('lbMapInfo').textContent = art.arena ? `${art.kurz} ${m.description}` : m.description; $('lbMapImg').src = kartenBild(m.id);
 }
 showMap();
 $('join').addEventListener('click', e => {
   const b = e.target.closest('[data-step]'); if (!b) return;
   const d = +b.dataset.dir;
-  if (b.dataset.step === 'map') rememberMap(stepMap(chosenMap, d)); // gebaut wird beim Beitreten
+  if (b.dataset.step === 'map') { const art = modusById(chosenArt); rememberMap(stepMap(gemerkteKarte(art), d, art)); } // gebaut wird beim Beitreten
   else { $('bots').value = Math.max(0, Math.min(99, (+$('bots').value || 0) + d)); showMode(); }
 });
 $('vpn').addEventListener('close',()=>document.activeElement?.blur());

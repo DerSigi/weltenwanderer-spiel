@@ -9,7 +9,7 @@ import { able, tryKnock, hurtDowned, teamWipe, clearDown, startRevive, stopHelpi
 import { aufstellen, kartenwechsel, tickFahrzeuge, fahrNachricht, fahrzeugListe, schaden } from './fahrbetrieb.js';
 // Spiel-Logik des Servers (Battle Royale). Läuft im LAN-Server (Node) und im Solo-Modus im Browser.
 import { nutze, tuerenZu } from './interaktiv.js';
-import { rawHeight, heightAt, LOBBY, WORLD_SIZE, DEFAULT_MAP, cleanMap, setMap as setTerrainMap, MAPS, extraMap } from '../world/terrain.js';
+import { rawHeight, heightAt, LOBBY, WORLD_SIZE, DEFAULT_MAP, cleanMap, setMap as setTerrainMap, MAPS, kartenFuer, extraMap } from '../world/terrain.js';
 import { randomWeaponId, WEAPONS, AMMO, AMMO_IDS } from '../game/weapons.js';
 import { GEAR, GEAR_FX, randomGear, gearItem, gearTier } from '../game/gear.js';
 import { damage as hitVitals, applyCare, MAX_SUPPLIES } from '../game/field/vitals.mjs';
@@ -172,6 +172,7 @@ export class GameServer {
         if (p.id !== this.host || this.phase !== 'lobby') break;
         if (msg.teamSize != null) this.teamSize = Math.max(1, Math.min(4, msg.teamSize | 0));
         if (this.collision && Number.isInteger(msg.botCount) && msg.botCount >= 0 && msg.botCount <= this.maxBots()) this.botCount = msg.botCount;
+        if (msg.map != null) this.merkeKarte(msg.map); // vor der Spielart, damit nicht erst eine falsche Karte gebaut wird
         if (msg.spielart != null) this.setSpielart(msg.spielart);
         if (msg.map != null) this.waehleKarte(msg.map);
         this.broadcast(this.lobbyInfo()); break;
@@ -219,19 +220,17 @@ export class GameServer {
     }
   }
 
-  /** Spielart wählen: die Modi laufen auf der kleinen Karte, Battle Royale auf der zuletzt gewählten großen. */
+  /** Spielart wählen: die Modi laufen auf der zuletzt gewählten kleinen Karte, Battle Royale auf der zuletzt gewählten großen. */
   setSpielart(id) {
-    const m = modusById(id); if (m.arena && !this.karten(true).length) return;
+    const m = modusById(id), l = kartenFuer(m); if (!l.length) return;
     this.spielart = m.id;
-    if (!!m.arena !== this.istArena(this.map)) this.setMap(m.arena ? this.karten(true)[0].id : this.royaleMap);
+    if (!l.some(k => k.id === this.map)) this.setMap((l.find(k => k.id === (m.arena ? this.arenaMap : this.royaleMap)) || l[0]).id);
   }
   istArena(id) { return !!MAPS.find(k => k.id === id)?.arena; }
-  karten(arena) { return MAPS.filter(k => !!k.arena === !!arena); }
+  merkeKarte(id) { id = cleanMap(id); if (this.istArena(id)) this.arenaMap = id; else this.royaleMap = id; return id; }
   /** Kartenwahl des Hosts: Große Karten gehören zum Battle Royale, kleine zu den Modi. */
   waehleKarte(id) {
-    id = cleanMap(id); const arena = !!modusById(this.spielart).arena;
-    if (!this.istArena(id)) this.royaleMap = id;
-    if (this.istArena(id) === arena) this.setMap(id);
+    id = this.merkeKarte(id); if (kartenFuer(modusById(this.spielart)).some(k => k.id === id)) this.setMap(id);
   }
   /** Spielt kein Mensch mehr mit (alle im Lobby-Bildschirm), endet die Runde. */
   menschenWeg() {

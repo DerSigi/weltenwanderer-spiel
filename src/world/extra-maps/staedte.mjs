@@ -2,11 +2,17 @@
 import stadt, { EBENE, GEHWEG } from './stadt.mjs';
 import viertel from './viertel.mjs';
 import weisseshaus from './weisseshaus.mjs';
+import bank from './bank.mjs';
+import alcatraz from './alcatraz.mjs';
+import louvre from './louvre.mjs';
 
 export const STADTKARTEN = [
   { id: 'stadt', name: 'Eisenhafen', description: 'Riesige Hafenstadt mit Hochhäusern und Hochbahn. Fast jedes Haus ist begehbar, gekämpft wird Zimmer für Zimmer.', plan: stadt },
-  { id: 'viertel', name: 'Speicherviertel', description: 'Kleine Häuserkampf-Karte für Deathmatch, Capture the Flag und die anderen Spielarten.', arena: true, plan: viertel },
+  { id: 'viertel', name: 'Speicherviertel', description: 'Kleine Häuserkampf-Karte für Deathmatch, Capture the Flag und die anderen Spielarten.', arena: true, bombe: true, plan: viertel },
   { id: 'weisseshaus', name: 'Weißes Haus', description: 'Residenz und Westflügel in Washington. Drei Etagen, enge Flure, Oval Office und viele Wege hinein.', arena: true, bombe: true, plan: weisseshaus },
+  { id: 'bank', name: 'Notenbank', description: 'Bank an der Wall Street in New York. Kassenhalle mit Galerie, darunter Tresor, Schließfächer und Geldverladung.', arena: true, bombe: true, plan: bank },
+  { id: 'alcatraz', name: 'Alcatraz', description: 'Gefängnisinsel vor San Francisco. Drei Etagen Zellen, Laufstege, Speisesaal, Hof und Wachtürme.', arena: true, bombe: true, plan: alcatraz },
+  { id: 'louvre', name: 'Louvre', description: 'Museum in Paris. Glaspyramide im Ehrenhof, Halle darunter, zwei Etagen Gemäldegalerien und Skulpturensäle.', arena: true, bombe: true, plan: louvre },
 ];
 const fertig = new Map();
 const glatt = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };

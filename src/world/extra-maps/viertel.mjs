@@ -2,8 +2,9 @@
 // Format wie stadt.mjs, dazu das Feld `arena`. Die Karte ist um die Mitte gedreht gleich (Punkt x,z ↔ -x,-z), damit beide Teams
 // dieselben Wege haben: Team 1 beginnt im Süden (+z), Team 2 im Norden. Nur die Nordhälfte wird beschrieben, gespiegelt wird unten.
 //   arena: grenze (halbe Seitenlänge des Spielfelds) · hoch (höchster Punkt im Wegenetz der Bots)
-//          spawns { frei, 1, 2 } [x, y, z, Blickrichtung] · flaggen { 1, 2 } · huegel, punkte [x, y, z, Radius]
+//          spawns { frei, 1, 2 } [x, y, z, Blickrichtung] · flaggen { 1, 2 } · huegel, punkte [x, y, z, Radius] · bombe { plaetze, angreifer, verteidiger }
 import { EBENE, GEHWEG } from './stadt.mjs';
+import { gruppe } from './ortsplan.mjs';
 
 const G = EBENE + GEHWEG, HAUS = G + 0.12, GRENZE = 63.5;                  // Höhe Gehweg, ungefähre Höhe Erdgeschoss
 const NORD = [ // [typ, x, z, rot]
@@ -41,5 +42,7 @@ export default () => ({
     flaggen: { 1: [0, EBENE, 54], 2: [0, EBENE, -54] },
     huegel: [[0, HAUS, 0, 6.5], [-36, HAUS, 0, 8], [36, HAUS, 0, 8], [-17, EBENE, -19, 6], [17, EBENE, 19, 6]],
     punkte: [[-36, HAUS, 0, 7], [0, HAUS, 0, 6], [36, HAUS, 0, 7]],
+    // Sprengsatz (src/net/bombe.js): genau zwei Plätze, je mindestens acht Startplätze
+    bombe: { plaetze: [{ name: 'A', p: [-36, HAUS, 0, 6] }, { name: 'B', p: [36, HAUS, 0, 6] }], angreifer: gruppe(0, EBENE, 60, 0), verteidiger: gruppe(0, EBENE, -22, S) },
   },
 });

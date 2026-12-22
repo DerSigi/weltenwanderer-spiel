@@ -9,6 +9,7 @@
 //   etagen [{ h, raeume, oeff, fenster?, ding?, luken? }] von unten nach oben
 //     raeume [{ n, r: [x0,z0,x1,z1] oder Liste davon, w Wandfarbe, boden, decke, f Fensterabstand (0 = keine), p Paneel unten, art Füllmöbel,
 //               menge, luft (kein Boden, Geländer ringsum; wand: true = Wände), oval (runde Ecken), licht 'kron'|'feld'|null }]
+//             bilder: [Abstand, Breite, Höhe] Gemälde ringsum
 //             Räume mit gemeinsamer Kante bekommen eine Wand. Ohne Nachbar entsteht eine Außenwand, über dem Dach der unteren Etage eine Fassade.
 //     oeff   [[art, x, z, breite?, { y0, y1, giebel }?]] auf einer Wand: t Tür · d Flügeltür · b Bogen · o ganz offen · l Mauerdurchbruch · g Tor ·
 //             f Fenster · s Schaufenster · v vergittert (zu)
@@ -51,7 +52,7 @@ export function bauwerk(ctx, o) {
   const loecher = (k) => [...treppen.filter(t => Math.abs(t.y1 - ET[k].y) < 0.02).map(t => t.r), ...(ET[k].luken || []).map(([x, q, b = 1.4]) => [x - b / 2, q - b / 2, x + b / 2, q + b / 2]), ...(ET[k].offen || [])];
   for (const e of ET) {
     const l = [...e.raeume, ...(ET[e.k - 1]?.raeume || [])].flatMap(r => r.rs);
-    e.xs = sortiert(l.flatMap(r => [r[0], r[2]])); e.zs = sortiert(l.flatMap(r => [r[1], r[3]])); e.loch = loecher(e.k); e.sperr = [];
+    e.xs = sortiert(l.flatMap(r => [r[0], r[2]])); e.zs = sortiert(l.flatMap(r => [r[1], r[3]])); e.loch = loecher(e.k); e.sperr = []; e.haengt = [];
   }
   const [X0, X1, Z0, Z1] = [ET[0].xs[0], ET[0].xs.at(-1), ET[0].zs[0], ET[0].zs.at(-1)];
 
@@ -113,6 +114,7 @@ export function bauwerk(ctx, o) {
         const e0 = achse === 'x' ? inn(0) : 0, e1 = achse === 'x' ? inn(1) : 0;
         schicht(achse, c - HALB, c, u0 - e0, u1 + e1, e.y, e.y + oben(-1), e.y, meine, A.w ?? F.wand, A, -1); schicht(achse, c, c + HALB, u0 - e0, u1 + e1, e.y, e.y + oben(1), e.y, meine, B.w ?? F.wand, B, 1);
       }
+      if (aus && k && stufe < 2 && o.band !== false) optik(() => { const p = c + aus * AUS, q = aus > 0 ? [p - 0.01, p + 0.09] : [p - 0.09, p + 0.01]; achse === 'x' ? kasten(u0 - 0.1, u1 + 0.1, e.y - 0.27, e.y - 0.03, ...q, zier) : kasten(...q, e.y - 0.27, e.y - 0.03, u0 - 0.1, u1 + 0.1, zier); }); // Gurtgesims
       for (const f of meine) oeffnung(s, f, aus, e, FN, r);
     }
     for (const f of frei) if (!f.da) fehler.push(`Öffnung ${f.art} bei ${f.x}, ${f.z} (Etage ${k}) liegt auf keiner Wand`);
@@ -141,8 +143,7 @@ export function bauwerk(ctx, o) {
       const [x, q] = ort(m), ry = (achse === 'x' ? 0 : Math.PI / 2) + (f.anschlag ? Math.PI : 0); tueren.push({ x, y: e.y, z: q, ry, b: +(f.b - 0.14).toFixed(2), h: +(f.y1 - 0.07).toFixed(2), art: 'haus', blatt: f.blatt ?? (aus ? o.haustuer : null) ?? o.tuer ?? 'edel', ...(f.art === 'd' ? { fluegel: 2 } : {}) });
       const [ax, az] = ort(m - 1.15), [bx, bz] = ort(m + 1.15), a = kn(ax, e.y, az), i = kn(x, e.y, q), b = kn(bx, e.y, bz); navi.k.push([a, i], [i, b]);
     }
-    if (f.art === 'v') nur(() => leg(l, h, y0, y1, m - 0.04, m + 0.04, F.stahl, 'nur'));
-    if (f.art === 'f' && FN.gitter) nur(() => leg(l, h, y0, y1, m - 0.04, m + 0.04, F.stahl, 'nur'));
+    if (f.art === 'v' || f.art === 'f' && FN.gitter) for (let u = l + 0.12; u < h - 0.05; u += 0.17) leg(u - 0.014, u + 0.014, y0, y1, m - 0.014, m + 0.014, F.stahl); // feste Stäbe: hindurchschießen geht, hindurchgehen nicht
     if (stufe > 1) return;
     optik(() => {
       { // Laibung
@@ -156,12 +157,12 @@ export function bauwerk(ctx, o) {
         if (f.giebel && nah) { leg(l - 0.26, h + 0.26, y1 + 0.2, y1 + 0.3, ...w(0.2), zier); const sh = new T.Shape(), b = f.b / 2 + 0.26; if (f.giebel === 'rund') { sh.moveTo(-b, 0); sh.quadraticCurveTo(0, b * 0.9, b, 0); } else { sh.moveTo(-b, 0); sh.lineTo(0, b * 0.5); sh.lineTo(b, 0); } const G = new T.ExtrudeGeometry(sh, { depth: 0.16, bevelEnabled: false }); const [x, q] = ort(p); S.setz(zier, G, [x, y1 + 0.3, q], [0, achse === 'x' ? (aus > 0 ? 0 : Math.PI) : (aus > 0 ? Math.PI / 2 : -Math.PI / 2), 0]); }
       }
       if (f.art === 'f') {
-        if (FN.gitter) { for (let u = l + 0.16; u < h - 0.05; u += 0.17) leg(u - 0.013, u + 0.013, y0, y1, m - 0.013, m + 0.013, F.stahl); for (const v of [0.3, 0.7]) leg(l, h, y0 + (y1 - y0) * v, y0 + (y1 - y0) * v + 0.035, m - 0.02, m + 0.02, F.stahl); }
+        if (FN.gitter) { for (const v of [0.3, 0.7]) leg(l, h, y0 + (y1 - y0) * v, y0 + (y1 - y0) * v + 0.035, m - 0.02, m + 0.02, F.stahl); }
         else { const mi = y0 + (y1 - y0) * 0.52, zu = S.z() < 0.7; leg(l, h, mi - 0.025, mi + 0.025, m - 0.035, m + 0.035, zier); leg(l + d, h - d, y0, y0 + 0.05, m - 0.04, m + 0.04, zier); leg(f.u - 0.018, f.u + 0.018, mi, y1 - d, m - 0.02, m + 0.02, zier); if (nah) leg(l + d, h - d, (mi + y1) / 2 - 0.015, (mi + y1) / 2 + 0.015, m - 0.02, m + 0.02, zier); if (zu) leg(l + d, h - d, mi, y1 - d, m - 0.005, m + 0.005, GLAS); } // unten hochgeschoben: Fenster sind immer Einstiege
         if (nah && aus && r?.vorhang != null) drinnen(() => { for (const v of [-1, 1]) { const u = v > 0 ? h + 0.02 : l - 0.02, i = c - aus * (INNEN + 0.09); for (let j = 0; j < 4; j++) { const p = u - v * j * 0.1; leg(p - 0.055, p + 0.055, e.y + 0.03, y1 + 0.2, i - 0.035 - (j % 2) * 0.03, i + 0.035 + (j % 2) * 0.02, r.vorhang); } if (v > 0) leg(l - 0.25, h + 0.25, y1 + 0.2, y1 + 0.34, i - 0.1, i + 0.1, r.vorhang); } });
       }
       if (f.art === 's') { for (const q of [-1, 1]) leg(f.u + q * f.b / 6 - 0.025, f.u + q * f.b / 6 + 0.025, y0, y1, m - 0.03, m + 0.03, F.stahl); leg(l, h, y1 - 0.62, y1 - 0.57, m - 0.03, m + 0.03, F.stahl); leg(l, h, y1 - 0.57, y1 - d, m - 0.005, m + 0.005, GLAS); }
-      if (f.art === 'v') { for (let u = l + 0.12; u < h; u += 0.13) leg(u - 0.015, u + 0.015, y0, y1, m - 0.015, m + 0.015, F.stahl); for (const v of [0.15, 1.1, 2.1]) if (y0 + v < y1) leg(l, h, y0 + v, y0 + v + 0.05, m - 0.025, m + 0.025, F.stahl); }
+      if (f.art === 'v') { for (const v of [0.15, 1.1, 2.1]) if (y0 + v < y1) leg(l, h, y0 + v, y0 + v + 0.05, m - 0.025, m + 0.025, F.stahl); }
       if (f.art === 'l' && nah) { for (let i = 0; i < 16; i++) { const v = i % 2 ? 1 : -1, yy = y0 + S.z() * f.y1 * 0.97, b = 0.08 + S.z() * 0.2; leg(v > 0 ? h - b : l, v > 0 ? h : l + b, yy, yy + 0.1 + S.z() * 0.16, q0 + S.z() * 0.05, q1 - S.z() * 0.05, i % 3 ? F.ziegel : F.beton); } for (let i = 0; i < 6; i++) { const u = l + S.z() * f.b * 0.8, b = 0.15 + S.z() * 0.25; leg(u, u + b, y1 - 0.08 - S.z() * 0.12, y1, q0 + 0.02, q1 - 0.02, F.ziegel); }
         for (let i = 0; i < 26; i++) { const u = l - 0.5 + S.z() * (f.b + 1), v = m + (S.z() - 0.5) * 2.6, [x, q] = achse === 'x' ? [u, v] : [v, u]; S.setz(i % 3 ? F.ziegel : F.beton, new T.DodecahedronGeometry(0.03 + S.z() * 0.07, 0), [x, y0 + 0.03, q], [S.z() * 3, S.z() * 6, 0], [1.4, 0.7, 1]); } }
     });
@@ -198,8 +199,8 @@ export function bauwerk(ctx, o) {
   for (const [x, q, r, y0, y1, f = zier] of o.saeulen || []) { const H = y1 - y0; S.add(f, new T.CylinderGeometry(r * 0.86, r, H, nah ? 20 : 10).translate(x, y0 + H / 2, q)); optik(() => { for (const [y, h, b] of [[y0, 0.18, 1.36], [y0 + 0.18, 0.12, 1.18], [y1 - 0.32, 0.12, 1.1], [y1 - 0.2, 0.2, 1.4]]) b > 1.3 ? kasten(x - r * b, x + r * b, y, y + h, q - r * b, q + r * b, f) : S.add(f, new T.CylinderGeometry(r * b, r * b, h, nah ? 20 : 10).translate(x, y + h / 2, q)); }); }
   const ding = (e, [name, x, q, rot = 0, ...mehr], still = false) => {
     const d = DINGE[name]; if (!d) throw new Error('Unbekanntes Ding: ' + name); const { b, t, h } = typeof d.mass === 'function' ? d.mass(...mehr) : d, quer = rot % 2, hx = (quer ? t : b) / 2, hz = (quer ? b : t) / 2, y = e.y + (d.auf || 0);
-    if (h && !still) for (const s of e.sperr) if (s[4] !== 'ding' && Math.abs(s[0] - x) < s[2] + hx - 0.45 && Math.abs(s[1] - q) < s[3] + hz - 0.45) hinweise.push(`${name} bei ${x}, ${q} (Etage ${e.k}) steht vor Tür oder Treppe bei ${s[0].toFixed(1)}, ${s[1].toFixed(1)}`);
-    if (h) e.sperr.push([x, q, hx, hz, 'ding']);
+    if (h && !still && !d.koerper) for (const s of e.sperr) if (s[4] !== 'ding' && Math.abs(s[0] - x) < s[2] + hx - 0.45 && Math.abs(s[1] - q) < s[3] + hz - 0.45) hinweise.push(`${name} bei ${x}, ${q} (Etage ${e.k}) steht vor Tür oder Treppe bei ${s[0].toFixed(1)}, ${s[1].toFixed(1)}`);
+    if (h) e.sperr.push([x, q, hx, hz, 'ding']); else if (name === 'bild' || name === 'schirmwand' || name === 'tafelschild') e.haengt.push([x, q, quer ? 0.4 : hx, quer ? hz : 0.4]);
     drinnen(() => stelle({ T, S, g, ctx, nah }, name, x, y, q, rot, mehr));
   };
   for (const e of ET) for (const d of e.ding || []) ding(e, d);
@@ -210,9 +211,19 @@ export function bauwerk(ctx, o) {
         for (let i = 0; i < n; i++) { const p = P(i), q = P(i + 1), l = Math.hypot(q[0] - p[0], q[1] - p[1]) + 0.05, ry = -Math.atan2(q[1] - p[1], q[0] - p[0]), m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], w = (h, d, y, fa) => S.setz(fa, new T.BoxGeometry(l, h, d), [m[0], e.y + y + h / 2, m[1]], [0, ry, 0]); w(H, 0.14, 0, r.w ?? F.wand); if (nah) optik(() => { w(0.13, 0.2, 0, r.leiste ?? zier); if (r.p != null) w(1, 0.18, 0, r.p); w(0.17, 0.26, H - 0.2, r.leiste ?? zier); }); }
         e.sperr.push([(cx + (sx < 0 ? a[0] : a[2])) / 2, (cz + (sz < 0 ? a[1] : a[3])) / 2, ax / 2 - 0.2, az / 2 - 0.2, 'ding']); }
     } });
-    if (r.art) fuelle(e, r);
+    if (r.bilder) gemaelde(e, r); if (r.art) fuelle(e, r);
     if (nah && r.licht !== null) optik(() => drinnen(() => lampen(e, r)));
     for (const a of r.rs) { const x = (a[0] + a[2]) / 2, q = (a[1] + a[3]) / 2; beute.push({ n: r.n, x, y: e.y, z: q, rot: 0 }); }
+  }
+  /** Bilder ringsum an Innenwänden (und an fensterlosen Außenwänden), Türen bleiben frei. bilder: [Abstand, Breite, Höhe] */
+  function gemaelde(e, r) {
+    const [ab, b, h] = r.bilder; let nr = Math.floor(z() * 7);
+    for (const a of r.rs) for (const [quer, w, rot] of [[0, a[1], 0], [0, a[3], 2], [1, a[0], 1], [1, a[2], 3]]) {
+      const [l0, l1] = quer ? [a[1], a[3]] : [a[0], a[2]], n = Math.floor((l1 - l0 - 1) / ab), ri = rot === 0 || rot === 1 ? 1 : -1, nb = (u, d) => quer ? wer(e.k, w - ri * d, u) : wer(e.k, u, w - ri * d);
+      for (let i = 0; i < n; i++) { const u = (l0 + l1) / 2 + (i - (n - 1) / 2) * ab, k = b * (0.75 + z() * 0.35), aussen = !(nb(u, 0.5) || {}).rs; nr++; if (nb(u, 0.5) === r || aussen && r.f !== 0) continue;
+        const [x, q] = quer ? [w + ri * ((aussen ? INNEN : HALB) + 0.01), u] : [u, w + ri * ((aussen ? INNEN : HALB) + 0.01)]; if (e.haengt.some(p => Math.abs(p[0] - x) < p[2] + (quer ? 0.3 : k / 2 + 0.2) && Math.abs(p[1] - q) < p[3] + (quer ? k / 2 + 0.2 : 0.3)) || e.sperr.some(p => !(p[4] === 'ding') && Math.abs(p[0] - x) < p[2] + (quer ? 0.3 : k / 2 - 0.3) && Math.abs(p[1] - q) < p[3] + (quer ? k / 2 - 0.3 : 0.3))) continue;
+        ding(e, ['bild', +x.toFixed(2), +q.toFixed(2), rot, nr, +k.toFixed(2), +(h * (0.8 + z() * 0.3)).toFixed(2)], true); }
+    }
   }
   /** Füllmöbel an den Wänden, nie vor Türen, Treppen und schon gestellten Dingen. */
   function fuelle(e, r) {
