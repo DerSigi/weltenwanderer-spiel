@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { toon, palette, mesh } from '../world/materials.js';
 import { makeRng } from '../world/noise.js';
 import { posePlayer } from '../characters/player.js';
+import { Leben } from '../characters/animation.js';
 import { buildSkinnedPlayer, skinById } from '../characters/skins/index.js';
 import { buildGlider } from '../vehicles/airship.js';
 import { KATEGORIEN, gleiterById, emoteById } from '../game/kosmetik.js';
@@ -197,6 +198,13 @@ export function createLobby({ onLook, onEmote, poseOf, renderer = null, grafik =
 
   const t0 = performance.now(); let last = t0, laeuft = 0;
   const weiter = () => { if (!laeuft && buehne) laeuft = requestAnimationFrame(frame); };
+  /** Figur auf der Bühne: tanzt oder steht lebendig da (Gewicht verlagern, umsehen, Gesten). Wer neu dazukommt, winkt. */
+  const ruhelage = { pose: 'idle', yaw: 0 };
+  function beleben(f, saat, dt, em, emT, pose) {
+    const parts = f.userData.parts; let l = f.userData.leben; if (!l) { l = f.userData.leben = new Leben(parts, saat, { buehne: true }); if (pose === 'idle') l.winken(); }
+    ruhelage.pose = pose; l.schritt(dt, ruhelage);
+    if (em) l.fremd(dt, em.id, () => em.pose(parts, emT)); else l.pose(dt, pose);
+  }
   function frame(now) {
     laeuft = 0; if (!lobby.visible || !buehne) return; weiter();
     const t = (now - t0) / 1000, dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); last = now;
@@ -205,8 +213,7 @@ export function createLobby({ onLook, onEmote, poseOf, renderer = null, grafik =
       if (!drag) spin += Math.sin(t * 0.5) * 0.0015;
       figure.rotation.y = Math.PI + spin;
       const em = (lobby.emoteId || (intro.dataset.tab === 'spielen' && lobby.danceId)) && emoteById(lobby.emoteId || lobby.danceId);
-      if (em) em.pose(figure.userData.parts, t - emoteT0);
-      else { posePlayer(figure.userData.parts, 'idle', t); figure.userData.parts.armL.rotation.z -= 0.12; figure.userData.parts.armR.rotation.z += 0.12; }
+      beleben(figure, 1, dt, em, t - emoteT0, glider ? 'glide' : 'idle');
       figure.position.y = 0;
       if (glider) { figure.position.y = 0.35 + Math.sin(t * 1.4) * 0.05; glider.userData.update?.(t); }
     }
@@ -215,8 +222,8 @@ export function createLobby({ onLook, onEmote, poseOf, renderer = null, grafik =
       if (!p.plus) {
         // Mitspieler tanzen mit, wenn sie im Spiel ein Emote machen (Pose 'emote:<id>' aus ihrem Zustand)
         const po = !p.holo && poseOf ? poseOf(p.id) : null, em = po && po.startsWith('emote:') && emoteById(po.slice(6));
-        if (em) { if (p.emoteKey !== po) { p.emoteKey = po; p.emoteT0 = t; } em.pose(p.f.userData.parts, t - p.emoteT0); }
-        else { p.emoteKey = null; posePlayer(p.f.userData.parts, 'idle', t + p.t); p.f.userData.parts.armL.rotation.z -= 0.12; p.f.userData.parts.armR.rotation.z += 0.12; }
+        if (em) { if (p.emoteKey !== po) { p.emoteKey = po; p.emoteT0 = t; } } else p.emoteKey = null;
+        beleben(p.f, p.id || p.t * 100, dt, em, t - p.emoteT0, 'idle');
         if (p.holo) p.f.position.y = 0.06 + Math.sin(t * 2 + p.t) * 0.04;
       }
       p.tag.hidden = !showTags;
