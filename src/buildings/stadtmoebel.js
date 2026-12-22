@@ -1,6 +1,7 @@
 // Straßenmöbel der Stadtkarten: Autos, Wracks, Barrikaden, Laternen, Container, Hochbahn … (eigenes Design, keine Marken).
 // Aufbau wie src/buildings/stadt.js: fn(ctx) → Group, ctx.stufe 0 nah, 1 mittel, 2 fern. Lange Seite entlang +Z.
 import { sammler, requisiten, alsStoff, GLAS, BETON, ROST, SACK, BLECH, GUMMI, TARN } from './baukasten.js';
+import { reklame } from './schilder.js';
 import { STAHL, RAHMEN, WEISS, KLINKER, DACHPAPPE, KALK } from './stadt.js';
 
 const lack = (c) => alsStoff(c, 'lack');
@@ -124,18 +125,22 @@ export function buildGeruest(ctx) {
   K.optik(() => { if (!K.nah) return; for (const q of [-1.2, 1.2]) for (const s of [-1, 1]) S.setz(STAHL, new T.BoxGeometry(0.04, 0.04, 3.9), [s * 1.45, 1.5, q], [0.75, s * Math.PI / 2, 0]); });
   return K.fertig('Bauschutzdach', 3.2);
 }
-export function buildPlakatwand(ctx) {
-  const K = start(ctx), { T, S } = K; for (const x of [-3.4, 3.4]) K.kasten(x - 0.12, x + 0.12, 0, 7.5, -0.12, 0.12, STAHL); K.kasten(-4.2, 4.2, 2.6, 7.4, 0.1, 0.35, STAHL);
-  K.optik(() => { const f = [ROT, CREME, BLAU, GELB, SCHWARZ]; K.kasten(-4.05, 4.05, 2.75, 7.25, 0.35, 0.38, CREME); if (K.fern) return; for (let i = 0; i < 7; i++) S.setz(f[i % 5], new T.BoxGeometry(0.5 + i * 0.13, 4.4, 0.012), [-3.2 + i * 1.07, 5, 0.386 + i * 0.001], [0, 0, 0]); S.add(GELB, new T.CylinderGeometry(1.35, 1.35, 0.02, 32).rotateX(Math.PI / 2).translate(1.2, 5.1, 0.405)); });
-  return K.fertig('Plakatwand', 4);
+export function buildPlakatwand(ctx, nr = 1) {
+  const K = start(ctx); for (const x of [-3.4, 3.4]) K.kasten(x - 0.12, x + 0.12, 0, 7.5, -0.12, 0.12, STAHL); K.kasten(-4.2, 4.2, 2.6, 7.4, 0.1, 0.35, STAHL);
+  K.optik(() => { if (K.fern) return; for (const y of [3.4, 5, 6.6]) K.kasten(-4.1, 4.1, y, y + 0.12, 0, 0.1, STAHL); for (const x of [-2.4, 0, 2.4]) { K.kasten(x - 0.03, x + 0.03, 7.4, 7.5, 0.2, 1.1, STAHL); K.kasten(x - 0.25, x + 0.25, 7.34, 7.44, 1, 1.2, RAHMEN); } });
+  K.fertig('Plakatwand', 4); for (const q of [0, 1]) { const b = reklame(ctx, nr + q, 4.02, 4.5, [q * 4.06 - 2.03, 5, 0.36]); if (b) K.g.add(b); } return K.g;
 }
-/** Leuchtwand am Neonplatz (Fassadenvorbau): leuchtende Farbflächen, kein Text. */
-export function buildLeuchtwand(ctx) {
-  const K = start(ctx), { T } = K; K.kasten(-5, 5, 0, 12, 0, 0.5, RAHMEN); const g = K.fertig('Leuchtwand', 5.2); if (ctx.nurKollision) return g;
-  const farben = [0x2c7fd1, 0xd13c5a, 0xe0a63a, 0x35b58a, 0x8a4fd0, 0xe8e2d0], l = farben.map(() => []);
-  let s = 71; const z = () => (s = (s * 48271) % 2147483647) / 2147483647; z(); z();
-  for (let y = 0.4; y < 11.4; y += 2.8) for (let x = -4.7; x < 4.6;) { const w = Math.min(4.7 - x, 1.4 + z() * 3); l[Math.floor(z() * 6)].push(new T.PlaneGeometry(w - 0.12, 2.6).translate(x + w / 2, y + 1.3, 0.53)); x += w; }
-  l.forEach((q, i) => { for (const p of q) { const m = ctx.mesh(p, ctx.toon(farben[i], { surf: false, emissive: farben[i], emissiveIntensity: 0.9 })); m.castShadow = false; m.userData.optik = true; g.add(m); } }); return g;
+/** Leuchttafel am Neonplatz: 10 × 12 m Bild auf einem Stahlgerüst mit Laufstegen. nr = Motiv (schilder.js). */
+export function buildLeuchtwand(ctx, nr = 0) {
+  const K = start(ctx), { T, S, g } = K; K.kasten(-5, 5, 2.6, 14, 0, 0.45, RAHMEN);
+  for (const x of [-4.4, 0, 4.4]) { K.kasten(x - 0.16, x + 0.16, 0, 14, -0.32, 0, STAHL); K.kasten(x - 0.16, x + 0.16, 0, 0.4, -2.2, 0.3, BETON); }
+  K.optik(() => {
+    if (K.fern) return; const rohr = (a, b, r, f) => { const A = new T.Vector3(...a), D = new T.Vector3(...b).sub(A), G = new T.CylinderGeometry(r, r, D.length(), 6).translate(0, D.length() / 2, 0).applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), D.clone().normalize())).translate(A.x, A.y, A.z); S.add(f, G); };
+    for (const x of [-4.4, 0, 4.4]) { rohr([x, 0.3, -2], [x, 9.5, -0.2], 0.07, STAHL); rohr([x, 5, -1.1], [x, 5, -0.2], 0.05, STAHL); rohr([x, 2.6, -1.6], [x, 5, -0.2], 0.04, STAHL); }
+    for (const y of [4.6, 8.4, 12]) { K.kasten(-4.9, 4.9, y, y + 0.05, -1, -0.3, STAHL); for (const d of [0.55, 1.05]) K.kasten(-4.9, 4.9, y + d, y + d + 0.035, -1, -0.965, STAHL); if (K.nah) for (let x = -4.9; x < 5; x += 1.6) K.kasten(x, x + 0.035, y, y + 1.08, -1, -0.965, STAHL); }
+    for (let i = 0; i < 8; i++) K.kasten(-4.7 + i * 1.2, -3.7 + i * 1.2, 5.3 + (i % 3) * 2.6, 6.9 + (i % 3) * 2.6, -0.14, 0, RAHMEN); K.kasten(-5.1, 5.1, 14, 14.15, -0.4, 0.6, STAHL); K.kasten(-5.1, 5.1, 2.45, 2.6, -0.3, 0.6, STAHL);
+  });
+  K.fertig('Leuchttafel', 5.2); const b = reklame(ctx, nr, 9.7, 11.1, [0, 8.3, 0.47], { leucht: 0.75 }); if (b) g.add(b); return g;
 }
 export function buildParkbank(ctx) {
   const K = start(ctx), P = K.P; K.nur(() => K.kasten(-0.95, 0.95, 0, 0.47, -0.28, 0.28, P.wood, 'nur'));
@@ -178,5 +183,5 @@ export function buildHaltestelle(ctx) {
 export const MOEBEL = {
   limo: buildLimousine, limo2: buildLimousineSilber, kombi: buildKombi, kombi2: buildKombiRot, taxi: buildTaxi, transporter: buildTransporter, wrack: buildWrack, bus: buildBus,
   seecontainer: buildSeecontainer, muell: buildMuellcontainer, sperre: buildSperre, stellung: buildStellung, truemmer: buildTruemmer, laterne: buildLaterne, ampel: buildAmpel, hydrant: buildHydrant,
-  kiosk: buildKiosk, geruest: buildGeruest, plakat: buildPlakatwand, leuchtwand: buildLeuchtwand, bank: buildParkbank, hochbahn: buildHochbahn, haltestelle: buildHaltestelle,
+  kiosk: buildKiosk, geruest: buildGeruest, plakat: (c) => buildPlakatwand(c, 1), plakat2: (c) => buildPlakatwand(c, 3), leuchtwand: (c) => buildLeuchtwand(c, 0), leuchtwand2: (c) => buildLeuchtwand(c, 1), leuchtwand3: (c) => buildLeuchtwand(c, 2), leuchtwand4: (c) => buildLeuchtwand(c, 3), bank: buildParkbank, hochbahn: buildHochbahn, haltestelle: buildHaltestelle,
 };

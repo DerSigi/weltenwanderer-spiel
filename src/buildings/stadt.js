@@ -7,6 +7,7 @@
 //   tueren  [{ x, y, z, ry, b, h, art }] Mitte der Öffnung auf Bodenhöhe, ry = Richtung der Wand
 //   beute   [{ x, y, z, rot }] freie Plätze für Kisten, von unten nach oben
 import { sammler, requisiten, alsStoff, GLAS, PUTZ, BETON, ROST, LEINEN, BLECH } from './baukasten.js';
+import { ladenschild, fahnenschild } from './schilder.js';
 
 export const KLINKER = alsStoff(0x7b4636, 'klinker'), FASSADE = alsStoff(0x9b9282, 'fassade'), KALK = alsStoff(0x9d9483, 'kalk'), FLIESE = alsStoff(0x8b8b84, 'fliese');
 export const STAHL = alsStoff(0x2e3431, 'stahl'), RAHMEN = alsStoff(0x3a3a36, 'glatt'), WEISS = alsStoff(0xa9a598, 'glatt'), DIELE = alsStoff(0x5b4433, 'holz'), DACHPAPPE = alsStoff(0x3b3a38, 'erde');
@@ -210,7 +211,13 @@ export function haus(ctx, o) {
   for (const [p, k] of navi.steigen) kante(p, treppenPunkt[k]);
   delete navi.steigen; delete navi.offen;
   gesims(); aufbau(); if (leiter) feuerleiter(leiter);
-  S.fertig(g); return fertig();
+  if (o.schild) optik(() => { const w = Math.min(b - 1, 1.5 + o.schild.length * 0.62) / 2 + 0.04; kasten(-w, w, Y(1) + 0.04, Y(1) + 0.62, ZT, ZT + 0.15, RAHMEN); });
+  if (o.fahne) optik(() => { const l = o.fahne.length * 0.72 + 0.4, x = seite * (X - 0.9), y = Y(1) + 0.7; kasten(x - 0.075, x + 0.075, y - 0.03, y + l + 0.03, ZT + 0.3, ZT + 1.2, RAHMEN); for (const q of [0.4, l - 0.4]) kasten(x - 0.03, x + 0.03, y + q, y + q + 0.06, ZT, ZT + 0.32, STAHL); });
+  S.fertig(g);
+  if (ctx.stufe !== 2) { const m = []; if (o.schild) m.push(ladenschild(ctx, o.schild, Math.min(b - 1, 1.5 + o.schild.length * 0.62), 0.5, [0, Y(1) + 0.33, ZT + 0.155], { grund: SCHILDFARBE[(o.plan ?? 0) % SCHILDFARBE.length] }));
+    if (o.fahne) { const l = o.fahne.length * 0.72 + 0.4, x = seite * (X - 0.9), y = Y(1) + 0.7 + l / 2; m.push(...fahnenschild(ctx, o.fahne, 0.85, l, [x, y, ZT + 0.75], { grund: SCHILDFARBE[((o.plan ?? 0) + 2) % SCHILDFARBE.length] })); }
+    for (const q of m) if (q) g.add(q); }
+  return fertig();
 
   function fertig() {
     const hoehe = turm.reduce((m, q) => Math.max(m, dachY + q[2] * h), dachY + 2.8);
@@ -326,26 +333,27 @@ export const HAUSTYPEN = {
   reihe1: { name: 'Reihenhaus', b: 9, t: 16, n: 4, sockel: 0.9, tuer: 0, plan: 3, leiter: null, raum: 20 },
   reihe2: { name: 'Reihenhaus', b: 9, t: 17, n: 3, sockel: 0.9, tuer: 2, seite: -1, plan: 8, raum: 24 },
   reihe3: { name: 'Reihenhaus', b: 9, t: 16, n: 5, stil: 'kalk', tuer: 1, plan: 21, raum: 22 },
-  miet1: { name: 'Mietshaus', b: 12, t: 19, n: 5, leiter: 'vorn', plan: 5, wasserturm: true, raum: 22 },
-  miet2: { name: 'Mietshaus mit Laden', b: 15, t: 19, n: 5, erd: 'laden', leiter: 'hinten', seite: -1, plan: 12, wasserturm: true, raum: 24 },
-  miet3: { name: 'Mietshaus mit Laden', b: 12, t: 18, n: 4, erd: 'laden', leiter: 'vorn', plan: 17, raum: 20, schaden: 0.4 },
-  eckL: { name: 'Eckhaus mit Laden', b: 18, t: 19, n: 4, erd: 'laden', seiten: L, seite: 1, leiter: 'hinten', plan: 31, wasserturm: true },
-  eckR: { name: 'Eckhaus mit Laden', b: 18, t: 19, n: 4, erd: 'laden', seiten: RE, seite: -1, leiter: 'hinten', plan: 34, wasserturm: true },
+  miet1: { name: 'Mietshaus', fahne: 'HOTEL', b: 12, t: 19, n: 5, leiter: 'vorn', plan: 5, wasserturm: true, raum: 22 },
+  miet2: { name: 'Mietshaus mit Laden', schild: 'BÄCKEREI HARTWIG', b: 15, t: 19, n: 5, erd: 'laden', leiter: 'hinten', seite: -1, plan: 12, wasserturm: true, raum: 24 },
+  miet3: { name: 'Mietshaus mit Laden', schild: 'WASCHSALON', b: 12, t: 18, n: 4, erd: 'laden', leiter: 'vorn', plan: 17, raum: 20, schaden: 0.4 },
+  eckL: { name: 'Eckhaus mit Laden', schild: 'FEINKOST AM ECK', b: 18, t: 19, n: 4, erd: 'laden', seiten: L, seite: 1, leiter: 'hinten', plan: 31, wasserturm: true },
+  eckR: { name: 'Eckhaus mit Laden', schild: 'EISENWAREN BRANDT', b: 18, t: 19, n: 4, erd: 'laden', seiten: RE, seite: -1, leiter: 'hinten', plan: 34, wasserturm: true },
   eckHL: { name: 'Eckhaus', b: 15, t: 19, n: 6, seiten: L, seite: 1, plan: 45, stil: 'kalk', raum: 22 },
   eckHR: { name: 'Eckhaus', b: 15, t: 19, n: 6, seiten: RE, seite: -1, plan: 46, stil: 'kalk', raum: 22 },
   buero1: { name: 'Bürohaus', b: 21, t: 19, n: 5, stil: 'beton', nutzung: 'buero', seiten: B2, plan: 52, raum: 60 },
-  buero2: { name: 'Bürohaus', b: 18, t: 20, n: 7, stil: 'kalk', nutzung: 'buero', erd: 'laden', seite: -1, plan: 57, raum: 45 },
+  buero2: { name: 'Bürohaus', schild: 'BUCHHANDLUNG', fahne: 'KONTOR', b: 18, t: 20, n: 7, stil: 'kalk', nutzung: 'buero', erd: 'laden', seite: -1, plan: 57, raum: 45 },
   hoch1: { name: 'Hochhaus', b: 24, t: 20, n: 4, stil: 'kalk', nutzung: 'buero', seiten: B2, plan: 61, raum: 60, turm: [[22, 12, 14, 3.5], [16, 9, 7, 3.5]] },
-  hoch2: { name: 'Hochhaus', b: 30, t: 20, n: 4, stil: 'beton', nutzung: 'buero', erd: 'laden', seiten: B2, seite: -1, plan: 66, raum: 70, turm: [[26, 12.5, 26, 3.5]] },
+  hoch2: { name: 'Hochhaus', schild: 'KAUFHAUS LINDEN', fahne: 'LINDEN', b: 30, t: 20, n: 4, stil: 'beton', nutzung: 'buero', erd: 'laden', seiten: B2, seite: -1, plan: 66, raum: 70, turm: [[26, 12.5, 26, 3.5]] },
   hoch3: { name: 'Hochhaus', b: 24, t: 20, n: 3, stil: 'beton', nutzung: 'buero', seiten: B2, plan: 69, raum: 60, turm: [[21, 12, 19, 3.6]] },
   nadel: { name: 'Eisenhafener Turm', b: 36, t: 24, n: 5, stil: 'kalk', nutzung: 'buero', seiten: B2, plan: 73, raum: 70, turm: [[32, 16, 12, 3.5], [24, 13, 12, 3.5], [16, 11, 8, 3.5], [10, 8, 4, 3.5]], spitze: 26 },
   lager1: { name: 'Lagerhaus', b: 24, t: 20, n: 2, h: 4.4, nutzung: 'lager', seiten: B2, plan: 81, leiter: 'hinten', schaden: 0.6 },
   lager2: { name: 'Lagerhaus', b: 30, t: 20, n: 3, h: 4.4, nutzung: 'lager', seite: -1, seiten: B2, plan: 84, leiter: 'hinten', schaden: 0.6 },
-  diner: { name: 'Imbiss', b: 15, t: 12, n: 1, stil: 'beton', nutzung: 'laden', erd: 'laden', seiten: B2, plan: 91 },
-  laden1: { name: 'Ladenzeile', b: 12, t: 16, n: 2, erd: 'laden', leiter: 'hinten', plan: 95, raum: 30 },
+  diner: { name: 'Imbiss', schild: 'IMBISS ZUR FÄHRE', fahne: 'IMBISS', b: 15, t: 12, n: 1, stil: 'beton', nutzung: 'laden', erd: 'laden', seiten: B2, plan: 91 },
+  laden1: { name: 'Ladenzeile', schild: 'PFANDLEIHE', fahne: 'PFAND', b: 12, t: 16, n: 2, erd: 'laden', leiter: 'hinten', plan: 95, raum: 30 },
   rohbau: { name: 'Rohbau', b: 24, t: 20, n: 6, stil: 'beton', nutzung: 'lager', skelett: true, plan: 101 },
   parkhaus: { name: 'Parkhaus', b: 30, t: 20, n: 4, stil: 'beton', nutzung: 'lager', skelett: true, seite: -1, bruestung: 1.05, plan: 105 },
 };
+const SCHILDFARBE = [0x2b3a35, 0x5a1614, 0x1f2f45, 0x3a2c1c, 0x1b1b1d];
 const bauer = (id) => (ctx) => haus(ctx, HAUSTYPEN[id]);
 /** Kürzel → Baufunktion fn(ctx). */
 export const HAEUSER = Object.fromEntries(Object.keys(HAUSTYPEN).map(id => [id, bauer(id)]));
