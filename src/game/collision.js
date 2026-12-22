@@ -18,6 +18,7 @@ export class Collision {
   }
   /** Neue Welt (Kartenwechsel): alle Halter dieses Objekts sehen sofort die neue Geometrie. */
   reset(colliderGeos, terrainMesh) {
+    this.version = (this.version || 0) + 1; // der Server erkennt daran, dass die neue Welt steht
     if (this.geo) this.geo.dispose();
     // Oberfläche je Dreieck (userData.oberflaeche der Teile) für passende Einschläge
     this.teile = []; let n = 0;

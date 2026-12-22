@@ -2,6 +2,7 @@
 
 ## In Arbeit
 _(Hier eintragen, bevor du anfängst: `- [Wer] Aufgabe – Dateien`. Danach wieder entfernen.)_
+- [Claude] Fahrzeuge (Geländewagen, Motorrad, Boot, Helikopter) mit Sitzen für Spieler und Bots – `src/net/fahrbetrieb.js`, `src/net/botfahrt.js`, `src/game/fahr*.js`, `src/vehicles/fahrzeuge/`, kleine Eingriffe in `main.js`, `bots.js`, `gamelogic.js`
 
 ## Offene Aufgaben
 - Synergien: Bots nutzen keine Gadgets und damit keine Synergien; Balance im echten Match prüfen

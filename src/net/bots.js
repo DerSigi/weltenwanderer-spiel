@@ -5,6 +5,8 @@ import { heightAt, LOBBY } from '../world/terrain.js';
 import { WEAPONS, fullReloadTime } from '../game/weapons.js';
 import { startRevive, stopHelping, REVIVE_RANGE } from './revive.js';
 import { cast } from '../game/field/tactics.mjs';
+import { zumFahrzeug, fahrtBot } from './botfahrt.js';
+import { schaden } from './fahrbetrieb.js';
 
 const names = ['Fink','Nebel','Rabe','Luchs','Kiesel','Frost','Esche','Komet',
   'Dachs','Lotse','Funke','Uhu','Farn','Birke','Milan','Stein'];
@@ -15,7 +17,7 @@ const airborne = new Set(['bus','fall','glide']);
 const at = (bus,k) => [bus.from[0]+(bus.to[0]-bus.from[0])*k, bus.from[1]+(bus.to[1]-bus.from[1])*k];
 
 // Neue Landepunkte liegen im Inneren der Insel und außerhalb von Wänden.
-function landing(x,z,col) {
+export function landing(x,z,col) {
   for (let i=0; i<72; i++) {
     const a=i*2.4, r=3+i*1.6;
     const px=x+r*Math.cos(a), pz=z+r*Math.sin(a), h=heightAt(px,pz);
@@ -27,13 +29,24 @@ function landing(x,z,col) {
   return [LOBBY.x,heightAt(LOBBY.x,LOBBY.z),LOBBY.z];
 }
 
+function wagenBei(game,x,z,belegt) {
+  const l=game.fz?[...game.fz.values()].filter(f=>!belegt.has(f.id) && Math.hypot(f.z.x-x,f.z.z-z)<260):[];
+  if (!l.length) return null;
+  const f=l[Math.floor(Math.random()*l.length)]; belegt.add(f.id); return f.z;
+}
+
 export function spawnBots(game,colors) {
   const maxTeam=Math.max(...Array.from(game.players.values(),p=>p.team));
+  let treff=null; const belegt=new Set();
   for (let i=0;i<game.botCount;i++) {
     const id=game.nextId++;
     const k=.23+.54*(i+.5)/game.botCount, [x,z]=at(game.bus,k);
     const a=i*2.4, radius=65+Math.random()*115;
-    const dest=landing(x+radius*Math.cos(a),z+radius*Math.sin(a),game.collision);
+    let dest=landing(x+radius*Math.cos(a),z+radius*Math.sin(a),game.collision);
+    // Ein Teil der Teams landet bei einem freien Fahrzeug, damit gefahren und geflogen wird.
+    const gruppe=Math.floor(i/game.teamSize);
+    if (i%game.teamSize===0) { treff=null; if (gruppe%5<2) treff=wagenBei(game,x,z,belegt); }
+    if (treff) dest=landing(treff.x,treff.z,game.collision);
     const w=weapons[i%weapons.length];
     const state={p:[x,game.bus.y,z],po:'bus',w:null,y:0,pi:0,inv:[],am:{}};
     const bot={id,bot:true,name:botName(i),color:colors[i%colors.length],skin:SKIN_IDS[(id*7+i)%SKIN_IDS.length],glider:GLIDER_IDS[(id*3+i)%GLIDER_IDS.length],
@@ -76,7 +89,7 @@ function descend(game,bot,now,dt) {
 
 // Suche eine freie Richtung vor dem Spieler. Kleine Schritte vermeiden das
 // Durchqueren schmaler Wände selbst bei niedriger Server-Frequenz.
-function walk(pos,angle,dist,col,ai) {
+export function walk(pos,angle,dist,col,ai) {
   const [x,y,z]=pos;
   for (const turn of [0,.48,-.48,1,-1,1.56,-1.56,2.1]) {
     const a=angle+turn*ai.turn;
@@ -94,19 +107,25 @@ function walk(pos,angle,dist,col,ai) {
   return false;
 }
 
-function hunt(game,bot,now,dt,zone) {
-  const {ai,state:s}=bot, [x,y,z]=s.p;
-  const eye=new Vector3(x,y+1.48,z);
+/** Nächster sichtbarer Gegner: { other, aim, real } oder null. hoch = Augenhöhe über dem Standpunkt (im Fahrzeug über dem Sitz). */
+export function sicht(game,bot,hoch=1.48) {
+  const [x,y,z]=bot.state.p;
+  const eye=new Vector3(x,y+hoch,z);
   let target=null, distance=Infinity;
   for(const other of game.players.values()) {
     if (!other.alive || !other.inMatch || other.team===bot.team || !other.state?.p || airborne.has(other.state.po)) continue;
     const [ox,oy,oz]=other.state.p;
-    const aim=new Vector3(ox,oy+(other.state.po==='prone' || String(other.state.po).startsWith('down') ? .35 : String(other.state.po).startsWith('crouch') ? .9 : 1.2),oz);
+    const aim=new Vector3(ox,oy+(other.state.po==='sitz' ? .5 : other.state.po==='prone' || String(other.state.po).startsWith('down') ? .35 : String(other.state.po).startsWith('crouch') ? .9 : 1.2),oz);
     const dir=aim.clone().sub(eye), real=dir.length(), d=real+(other.down?30:0); // Stehende Gegner zuerst
     if (d>=distance || real>125 || real<.01 || game.collision.raycast(eye,dir.normalize(),real)) continue;
     distance=d; target={other,aim,real};
   }
-  if (target) distance=target.real;
+  return target;
+}
+
+function hunt(game,bot,now,dt,zone) {
+  const {ai,state:s}=bot, [x,y,z]=s.p;
+  const target=sicht(game,bot), distance=target?target.real:Infinity;
   const flee=Math.hypot(x-zone.x,z-zone.z)>zone.r-25;
   // Niedergeschlagene Teammitglieder wiederbeleben, solange kein Gegner nah ist.
   let mate=(!target || distance>30) && !flee ? downedMate(game,bot) : null;
@@ -126,6 +145,7 @@ function hunt(game,bot,now,dt,zone) {
     ai.goal=[game.zone.ncx+r*Math.cos(a),game.zone.ncz+r*Math.sin(a)];
     ai.until=now+12000;
   }
+  if (!target && zumFahrzeug(game,bot,now,dt,flee?[game.zone.ncx,game.zone.ncz]:ai.goal)) return;
   const [gx,gz]=flee?[game.zone.ncx,game.zone.ncz]:target?[target.aim.x,target.aim.z]:ai.goal;
   s.y=Math.atan2(x-gx,z-gz);
   const advance=distance>22 || flee;
@@ -133,6 +153,13 @@ function hunt(game,bot,now,dt,zone) {
   const heading=s.y+(advance?0:side*1.67);
   s.po=walk(s.p,heading,Math.min(.31,dt*(advance?4.5:2.1)),game.collision,ai)?(advance?'run':'walk'):'idle';
   if (!target || flee || distance>72) return;
+  schiesse(game,bot,target,now,1,side);
+}
+
+/** Ein Schuss auf das Ziel, wenn die Waffe bereit ist. genau = Faktor auf die Trefferchance (aus dem Fahrzeug unruhiger). */
+export function schiesse(game,bot,target,now,genau=1,side=1) {
+  const {ai,state:s}=bot, distance=target.real, eye=new Vector3(s.p[0],s.p[1]+(bot.sitz?.8:1.48),s.p[2]);
+  if (distance>72) return;
   // Fähigkeiten (src/game/field/tactics.mjs, gemeinsame Abklingzeit 12 s):
   // Barriere bei schwachem Schild im Gefecht, sonst Fokus (+35 % Schaden für 3,5 s).
   bot.weapon=ai.w; bot.ammo=ai.mag;
@@ -140,14 +167,16 @@ function hunt(game,bot,now,dt,zone) {
   else if (distance<45 && cast(bot,'focus',now)) game.skillsUsed=(game.skillsUsed||0)+1;
   if (now<ai.nextShot) return;
   const w=WEAPONS[ai.w];
-  const hit=Math.random()<Math.max(.1,.55-distance*.006);
+  const wagen=target.other.sitz && game.fz.get(target.other.sitz.f), tempo=wagen?Math.hypot(wagen.z.vx,wagen.z.vz):0;
+  const hit=Math.random()<Math.max(.1,.55-distance*.006)*genau/(1+tempo*.05);
   const end=target.aim.clone();
   if (!hit) end.add(new Vector3(1.7*side,1.5,-side));
   game.broadcast({t:'shot',id:bot.id,a:eye.toArray(),b:end.toArray(),w:ai.w});
   ai.nextShot=now+640+Math.random()*730;
   if (--ai.mag===0) { ai.nextShot+=fullReloadTime(w)*1000; ai.mag=w.mag; }
   s.inv[0].m=ai.mag;
-  if(hit) game.damage(target.other,Math.round(w.dmg*(now<(bot.focusUntil||0)?1.35:1)),bot,ai.w,false);
+  if(hit && wagen && Math.random()<.6) schaden(game,wagen,w.dmg,bot,ai.w); // Blech fängt ab
+  else if(hit) game.damage(target.other,Math.round(w.dmg*(now<(bot.focusUntil||0)?1.35:1)),bot,ai.w,false);
 }
 
 function downedMate(game,bot) {
@@ -171,6 +200,7 @@ export function updateBots(game,now) {
     if(!bot.bot || !bot.alive || game.phase!=='match') continue;
     if(bot.down) { bot.state.po='down'; bot.state.w=null; if(now-(bot.ai.downSent||0)>1000) { bot.ai.downSent=now; list.push([bot.id,bot.state]); } continue; }
     if(airborne.has(bot.state.po)) descend(game,bot,now,dt);
+    else if(bot.sitz) fahrtBot(game,bot,now,dt,zone);
     else hunt(game,bot,now,dt,zone);
     if(bot.state.po!=='bus') list.push([bot.id,bot.state]);
   }
