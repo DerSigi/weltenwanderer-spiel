@@ -13,13 +13,13 @@ const leer = () => ({ sekunden: 0, matches: 0, kills: 0, siege: 0, ep: 0 });
 const ls = { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
 // Der Stand eines Kontos bleibt zu, solange es nicht angemeldet ist (man spielt dann als namenloser Gast)
 const lsKey = (name) => 'ww-profil:' + (gesperrt(name) ? '' : profilKey(name) || '');
-let data = leer(), wahl = { skin: null, gleiter: null, pose: null, ts: 0 }, kauf = [], aktiv = null;
+let data = leer(), wahl = { skin: null, gleiter: null, pose: null, messer: null, ts: 0 }, kauf = [], aktiv = null;
 const listeners = new Set();
 /** fn(profil) wird nach jeder Änderung aufgerufen (main.js schickt das Profil dann an den Host). */
 export const onChange = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
 const save = () => { ls.set(aktiv, JSON.stringify(profil())); for (const fn of listeners) fn(profil()); };
 /** Aktuelles Profil im Format von profile.js */
-export const profil = () => ({ d: { ...data }, skin: wahl.skin, glider: wahl.gleiter, siegpose: wahl.pose, kauf: [...kauf], ts: wahl.ts });
+export const profil = () => ({ d: { ...data }, skin: wahl.skin, glider: wahl.gleiter, siegpose: wahl.pose, messer: wahl.messer, kauf: [...kauf], ts: wahl.ts });
 
 /** Profil zum Benutzernamen laden (beim Tippen des Namens und beim Beitritt). Alter Stand ohne Namen wird einmalig übernommen. */
 export function setName(name) {
@@ -30,14 +30,14 @@ export function setName(name) {
     let alt = null; try { alt = JSON.parse(ls.get('ww-fortschritt') || 'null'); } catch (e) {}
     if (alt) { p = { d: alt, skin: ls.get('ww-skin'), glider: ls.get('ww-gleiter'), ts: 1 }; ls.set('ww-profil-migriert', '1'); }
   }
-  data = leer(); wahl = { skin: null, gleiter: null, pose: null, ts: 0 }; kauf = [];
-  if (p) { const c = cleanProfil(p); data = { ...leer(), ...c.d }; wahl = { skin: p.skin ? c.skin : null, gleiter: p.glider ? c.glider : null, pose: p.siegpose ? c.siegpose : null, ts: c.ts }; kauf = c.kauf; ls.set(k, JSON.stringify(profil())); }
+  data = leer(); wahl = { skin: null, gleiter: null, pose: null, messer: null, ts: 0 }; kauf = [];
+  if (p) { const c = cleanProfil(p); data = { ...leer(), ...c.d }; wahl = { skin: p.skin ? c.skin : null, gleiter: p.glider ? c.glider : null, pose: p.siegpose ? c.siegpose : null, messer: p.messer ? c.messer : null, ts: c.ts }; kauf = c.kauf; ls.set(k, JSON.stringify(profil())); }
   return true;
 }
 /** Profil vom Host übernehmen (Werte: jeweils das Größere, Käufe: alle, Auswahl: die neuere). */
 export function uebernehmen(p) {
   const m = mergeProfil(profil(), p);
-  data = { ...leer(), ...m.d }; wahl = { skin: m.skin, gleiter: m.glider, pose: m.siegpose, ts: m.ts }; kauf = m.kauf;
+  data = { ...leer(), ...m.d }; wahl = { skin: m.skin, gleiter: m.glider, pose: m.siegpose, messer: m.messer, ts: m.ts }; kauf = m.kauf;
   ls.set(aktiv, JSON.stringify(profil()));
 }
 setName(kontoName() || ls.get('ww-name') || '');
@@ -70,11 +70,12 @@ export function kaufen(kat, id) {
   const p = preisVon(kat, id); if (!p || gekauft(kat, id) || p > punkte()) return false;
   kauf = [...kauf, kat + ':' + id].sort(); save(); return true;
 }
-/** Freischaltstand: { frei, text, anteil (0..1), wert, ziel }, bei Shop-Ware zusätzlich preis. kat = 'skin' | 'gleiter' | 'emote' | 'pose' */
+/** Freischaltstand: { frei, text, anteil (0..1), wert, ziel }, bei Shop-Ware zusätzlich preis. kat = 'skin' | 'gleiter' | 'emote' | 'pose' | 'messer' */
 export function unlockInfo(id, st = stats(), kat = 'skin') {
   const u = KATEGORIEN[kat].unlocks[id];
   if (!u) return { frei: true, text: 'Startskin', anteil: 1 };
   if (u.preis) { const wert = Math.min(u.preis, punkte()); return { frei: gekauft(kat, id), text: punkteText(u.preis), anteil: wert / u.preis, wert, ziel: u.preis, art: 'preis', preis: u.preis }; }
+  if (u.kiste) return { frei: gekauft(kat, id), text: 'Nur aus Kisten', anteil: 0, wert: 0, ziel: 1, art: 'kiste' };
   const [art, ziel] = Object.entries(u)[0];
   const wert = Math.min(ziel, st[art] || 0);
   return { frei: wert >= ziel, text: BED[art](ziel), anteil: wert / ziel, wert, ziel, art };
@@ -86,14 +87,14 @@ export function emoteSeite(n = 0) {
   const st = stats(), alle = KATEGORIEN.emote.liste.filter(e => unlockInfo(e.id, st, 'emote').frei), seiten = Math.max(1, Math.ceil(alle.length / 8)), seite = ((n % seiten) + seiten) % seiten;
   return { liste: alle.slice(seite * 8, seite * 8 + 8), seite, seiten };
 }
-/** Gewählter Skin, Gleiter bzw. Siegespose (nur freigeschaltete, sonst Standard) */
+/** Gewählter Skin, Gleiter, Siegespose bzw. Messer (nur freigeschaltete, sonst Standard) */
 export function getAuswahl(kat) {
   const id = wahl[kat];
   return id && freieIds(kat).includes(id) ? id : KATEGORIEN[kat].standard;
 }
 export function setAuswahl(kat, id) {
   if (!(kat in wahl) || !freieIds(kat).includes(id)) return;
-  wahl = { skin: getAuswahl('skin'), gleiter: getAuswahl('gleiter'), pose: getAuswahl('pose'), ts: Math.max(Date.now(), wahl.ts + 1) }; wahl[kat] = id; save();
+  wahl = { skin: getAuswahl('skin'), gleiter: getAuswahl('gleiter'), pose: getAuswahl('pose'), messer: getAuswahl('messer'), ts: Math.max(Date.now(), wahl.ts + 1) }; wahl[kat] = id; save();
 }
 export const getSkin = () => getAuswahl('skin');
 export const setSkin = (id) => setAuswahl('skin', id);
