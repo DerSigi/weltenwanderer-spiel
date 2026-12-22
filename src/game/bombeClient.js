@@ -1,5 +1,6 @@
 // Client des Bombenmodus „Sprengsatz“ (Server: src/net/bombe.js): Shop, Sprengsatz und Bombenplätze in der Welt, Legen und Entschärfen,
 // Rundenmeldungen und eigenes Geld. Wird von modusClient.js benutzt; Punktestand und Tabelle zeichnet modusHud.js.
+import { kbd } from './tasten.js';
 import * as THREE from 'three';
 import { toon, mesh } from '../world/materials.js';
 import { ring } from './modusWelt.js';
@@ -96,8 +97,8 @@ export function createBombeClient(o) {
     },
     prompt(pr) {
       if (!m) return; if (hand) { pr.style.display = 'none'; return; } const a = C.angebot();
-      if (a) { pr.innerHTML = `<kbd>E</kbd> halten: ${a === 'legen' ? 'Sprengsatz legen' : 'Entschärfen'}`; pr.style.display = 'block'; }
-      else if (kauf() && me.alive && !shop.offen) { pr.innerHTML = '<kbd>B</kbd> einkaufen'; pr.style.display = 'block'; }
+      if (a) { pr.innerHTML = `${kbd('KeyE')} halten: ${a === 'legen' ? 'Sprengsatz legen' : 'Entschärfen'}`; pr.style.display = 'block'; }
+      else if (kauf() && me.alive && !shop.offen) { pr.innerHTML = kbd('KeyB') + ' einkaufen'; pr.style.display = 'block'; }
     },
     ziele() {
       const l = [], b = m.bombe, eigen = angreift(), nah = (p) => Math.hypot(me.pos.x - p[0], me.pos.z - p[2]) < 4; if (m.runde.phase === 'nach' || !me.alive && b.st !== 'gelegt') return l;

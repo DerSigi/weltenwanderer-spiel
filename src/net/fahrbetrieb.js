@@ -65,7 +65,7 @@ export function schaden(game, f, dmg, by = null, w = null) {
   game.broadcast({ t: 'fzknall', f: f.id, still: f.versunken ? 1 : 0 }); if (game.phase !== 'match' || f.versunken) return;
   for (const v of [...game.players.values()]) {
     if (!v.alive || !v.inMatch || !v.state?.p || v.state.po === 'bus') continue; const drin = leute.includes(v), r = Math.hypot(v.state.p[0] - x, v.state.p[1] - y, v.state.p[2] - z);
-    if (drin) game.damage(v, 130, taeter && taeter.team !== v.team ? taeter : null, 'explosion', false); else if (r < 8 && !(taeter && taeter.team === v.team && taeter !== v)) game.damage(v, Math.round(95 * (1 - r / 9)), taeter && taeter !== v ? taeter : null, 'explosion', false);
+    if (drin) game.damage(v, 130, taeter && taeter.team !== v.team ? taeter : null, 'explosion', false, [x, y, z]); else if (r < 8 && !(taeter && taeter.team === v.team && taeter !== v)) game.damage(v, Math.round(95 * (1 - r / 9)), taeter && taeter !== v ? taeter : null, 'explosion', false, [x, y, z]);
   }
 }
 /** Folgen eines Aufpralls mit Tempo h (m/s). */

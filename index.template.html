@@ -124,15 +124,15 @@ body.lobby-offen #hud,body.lobby-offen #teampanel,body.lobby-offen #downbanner,b
   <div id="topbar"></div><div id="lobbypanel"></div><div id="ammolist"></div><div id="medlist"></div><div id="medbar"><i></i><span></span></div><div id="bleedind"></div><div id="lowhp"></div><div id="emotewheel"></div>
   <div id="outzone">Du bist außerhalb der Zone!</div><div id="spectating"></div>
   <div id="einsatz"><div><b></b><span></span></div></div>
-  <div id="endscreen"><small id="endort"></small><b id="endtitle"></b><span id="endtext"></span><div id="endtabelle"></div><div class="zahlen" id="endzahlen"></div><div class="endep" id="endep"></div><small class="hinweis"><kbd>Enter</kbd> Zurück in die Lobby, sonst automatisch in wenigen Sekunden</small></div>
-  <div id="death"><b id="deathtitle">Eliminiert</b><small id="deathtext"></small><small class="deathkey"><kbd>Enter</kbd> Zurück in die Lobby &nbsp; <kbd>Leertaste</kbd> Anderen zuschauen</small></div>
+  <div id="endscreen"><small id="endort"></small><b id="endtitle"></b><span id="endtext"></span><div id="endtabelle"></div><div class="zahlen" id="endzahlen"></div><div class="endep" id="endep"></div><small class="hinweis" id="endhinweis"><kbd>Enter</kbd> Zurück in die Lobby, sonst automatisch in wenigen Sekunden</small></div>
+  <div id="death"><b id="deathtitle">Eliminiert</b><small id="deathtext"></small><small class="deathkey"><kbd>Enter</kbd> Zurück in die Lobby &nbsp; <kbd data-t="Space">Leertaste</kbd> Anderen zuschauen</small></div>
   <div id="paused">Klicke ins Bild, um weiterzuspielen</div>
 </div>
 <div id="intro">
   <canvas id="lobbyStage" aria-label="Deine Spielfigur, ziehen zum Drehen"></canvas>
   <header class="lb-top">
     <div class="lb-logo">Weltenwanderer</div>
-    <nav class="lb-tabs"><button type="button" role="tab" data-tab="spielen">Spielen</button><button type="button" role="tab" data-tab="spind">Spind</button><button type="button" role="tab" data-tab="fortschritt">Fortschritt</button><button type="button" id="lbEinst">Einstellungen</button></nav>
+    <nav class="lb-tabs"><button type="button" role="tab" data-tab="spielen">Spielen</button><button type="button" role="tab" data-tab="spind">Spind</button><button type="button" role="tab" data-tab="shop">Shop<i id="lbShopTab" aria-label="Siegpunkte"></i></button><button type="button" role="tab" data-tab="fortschritt">Fortschritt</button><button type="button" role="tab" data-tab="statistik">Statistiken</button><button type="button" id="lbEinst">Einstellungen</button></nav>
     <div id="lbLevel"></div>
     <div class="rufname lb-name"><label for="pname">Rufname</label><input id="pname" maxlength="16" placeholder="Name eingeben" spellcheck="false" autocomplete="off"></div>
   </header>
@@ -149,60 +149,15 @@ body.lobby-offen #hud,body.lobby-offen #teampanel,body.lobby-offen #downbanner,b
     <p id="mpinfo"></p>
   </form></section>
   <div class="lb-rechts"><aside class="lb-friends" id="lbHaus" hidden></aside><aside class="lb-friends" id="lbFriends" hidden></aside>
-    <div class="lb-knoepfe"><button type="button" id="lbFriendsBtn" title="Freunde über Tailscale ein- und ausklappen" hidden>Freunde <b id="lbFriendsCount">0</b></button><button type="button" id="lbHausBtn" title="Freunde und Lobbys ein- und ausklappen" hidden>Freunde <b>0</b><em></em></button><button type="button" class="lb-emotebtn" id="lbEmoteBtn" title="Emote in der Lobby (Taste N)"><kbd>N</kbd><span>Emote</span></button></div></div>
+    <div class="lb-knoepfe"><button type="button" id="lbFriendsBtn" title="Freunde über Tailscale ein- und ausklappen" hidden>Freunde <b id="lbFriendsCount">0</b></button><button type="button" id="lbHausBtn" title="Freunde und Lobbys ein- und ausklappen" hidden>Freunde <b>0</b><em></em></button><button type="button" class="lb-emotebtn" id="lbEmoteBtn" title="Emote in der Lobby"><kbd data-t="KeyN">N</kbd><span>Emote</span></button></div></div>
   <div class="lb-detail"><div id="lbSkinName"></div><button type="button" class="haupt" id="lbEquip">Ausrüsten</button></div>
-  <section class="lb-pane" data-pane="spind" hidden><div class="lb-kopf"><nav class="reiter lb-kats"><button type="button" data-kat="skin">Outfits</button><button type="button" data-kat="gleiter">Gleiter</button><button type="button" data-kat="emote">Emotes</button></nav><p class="sub" id="lbSpindCount"></p></div><div class="lb-grid" id="lbSkins"></div></section>
+  <section class="lb-pane" data-pane="spind shop" hidden><div class="lb-kopf"><nav class="reiter lb-kats"><button type="button" data-kat="kiste">Kisten</button><button type="button" data-kat="skin">Outfits</button><button type="button" data-kat="gleiter">Gleiter</button><button type="button" data-kat="emote">Emotes</button><button type="button" data-kat="pose">Siegesposen</button><button type="button" data-kat="messer">Messer</button></nav><p class="sub" id="lbSpindCount"></p></div><p class="sub" id="lbShopInfo" hidden></p><div class="lb-grid" id="lbSkins"></div></section>
   <section class="lb-pane" data-pane="fortschritt" hidden><div id="lbStats"></div><h2>Als Nächstes</h2><ul id="lbNext"></ul><p id="lbEpInfo"></p></section>
+  <section class="lb-pane" data-pane="statistik" id="lbStatistik" hidden></section>
+  <div class="lb-spinner" id="lbSpinner" role="dialog" aria-label="Kiste öffnen" hidden></div>
   <div class="lb-emotes" id="lbEmotes" hidden><div class="lb-wheel" id="lbWheel"></div></div>
 </div>
-<div id="help">
-  <section><h3>Bewegung</h3>
-    <div><span>Laufen</span><span><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></span></div>
-    <div><span>Sprinten</span><span><kbd>Umschalt</kbd></span></div>
-    <div><span>Springen, an Kanten klettern</span><span><kbd>Leertaste</kbd></span></div>
-    <div><span>Ducken, im Sprint rutschen</span><span><kbd>C</kbd></span></div>
-    <div><span>Hinlegen</span><span><kbd>Y</kbd></span></div>
-    <div><span>Schirm öffnen (im Flug)</span><span><kbd>Leertaste</kbd></span></div></section>
-  <section><h3>Kampf</h3>
-    <div><span>Schießen</span><span><kbd>Linksklick</kbd></span></div>
-    <div><span>Zielen</span><span><kbd>Rechtsklick</kbd></span></div>
-    <div><span>Nachladen</span><span><kbd>R</kbd></span></div>
-    <div><span>Waffe wechseln</span><span><kbd>1</kbd> <kbd>2</kbd> <kbd>Mausrad</kbd></span></div>
-    <div><span>Waffe wegwerfen</span><span><kbd>G</kbd></span></div>
-    <div><span>Spezialitem</span><span><kbd>X</kbd></span></div></section>
-  <section><h3>Behandeln</h3>
-    <div><span>Automatisch wählen</span><span><kbd>H</kbd></span></div>
-    <div><span>Verband</span><span><kbd>4</kbd></span></div>
-    <div><span>Aderpresse</span><span><kbd>5</kbd></span></div>
-    <div><span>Medkit</span><span><kbd>6</kbd></span></div>
-    <div><span>Versorgungspaket: bis 50 Leben, Rest als Schild</span><span><kbd>7</kbd></span></div></section>
-  <section><h3>Fahrzeuge</h3>
-    <div><span>Ein- und aussteigen</span><span><kbd>E</kbd></span></div>
-    <div><span>Platz wechseln</span><span><kbd>V</kbd></span></div>
-    <div><span>Fahren, fliegen</span><span><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></span></div>
-    <div><span>Handbremse, im Helikopter steigen</span><span><kbd>Leertaste</kbd></span></div>
-    <div><span>Im Helikopter sinken</span><span><kbd>C</kbd> <kbd>Umschalt</kbd></span></div>
-    <div><span>Hupe</span><span><kbd>G</kbd></span></div></section>
-  <section><h3>Welt und Team</h3>
-    <div><span>Aufheben, öffnen, Türen, Seile, wiederbeleben</span><span><kbd>E</kbd></span></div>
-    <div><span>Markieren</span><span><kbd>Q</kbd> <kbd>Mittelklick</kbd></span></div>
-    <div><span>Chat, auch mit Bots im Team</span><span><kbd>T</kbd></span></div>
-    <div><span>Karte</span><span><kbd>M</kbd></span></div>
-    <div><span>Spielerliste</span><span><kbd>Tab</kbd></span></div>
-    <div><span>Emotes</span><span><kbd>N</kbd></span></div>
-    <div><span>Spielart wechseln (Übungsplatz)</span><span><kbd>J</kbd></span></div>
-    <div><span>Ausrüstung wählen (vor dem Wiedereinstieg)</span><span><kbd>1</kbd> bis <kbd>5</kbd></span></div></section>
-  <section><h3>Sprengsatz</h3>
-    <div><span>Einkaufen (vor der Runde)</span><span><kbd>B</kbd></span></div>
-    <div><span>Legen, entschärfen</span><span><kbd>E</kbd> halten</span></div>
-    <div><span>Sprengsatz ablegen</span><span><kbd>G</kbd></span></div></section>
-  <section><h3>Anzeige</h3>
-    <div><span>Pause</span><span><kbd>Esc</kbd></span></div>
-    <div><span>Steuerung</span><span><kbd>F1</kbd></span></div>
-    <div><span>Geräusch-Anzeige</span><span><kbd>F2</kbd></span></div>
-    <div><span>Ton</span><span><kbd>F3</kbd></span></div>
-    <div><span>Grafik</span><span><kbd>F4</kbd></span></div></section>
-</div>
+<div id="help"></div>
 <button type="button" id="vpnQuick" hidden><kbd>F8</kbd> Tailscale</button>
 <dialog id="vpn" aria-labelledby="vpnTitle">
  <div class="row"><div><div id="vpnStatus">Spielnetz</div><h2 id="vpnTitle">Über Tailscale spielen</h2></div><button id="vpnClose" aria-label="Schließen">×</button></div>

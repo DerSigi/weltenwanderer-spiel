@@ -1,0 +1,118 @@
+# Merge Train: mergt Pull Requests mit dem Label "merge-train" nacheinander nach main.
+# Jeder wird vorher mit dem aktuellen main zusammengeführt, gebaut und getestet. Regeln: AGENTS.md, "Mergen".
+# Ein Lauf nimmt einen Pull Request und startet danach den nächsten Lauf, bis der Zug leer ist.
+name: Merge Train
+
+on:
+  pull_request:
+    types: [labeled]
+  workflow_dispatch:
+  schedule:
+    - cron: '7,27,47 * * * *'   # Auffangnetz: Bei Konflikten startet GitHub keinen Lauf durch das Label
+
+permissions: {}
+
+# Immer nur ein Zug. Läufe, die nur anstoßen, warten nicht mit.
+concurrency:
+  group: merge-train-${{ github.event_name == 'pull_request' && github.run_id || 'zug' }}
+  cancel-in-progress: false
+
+env:
+  GH_REPO: ${{ github.repository }}
+  LAUF: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+jobs:
+  # Label gesetzt: den Zug auf main starten. So gilt immer der Workflow von main, nie der aus dem Pull Request.
+  anstossen:
+    if: github.event.action == 'labeled' && github.event.label.name == 'merge-train' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions: { actions: write }
+    steps:
+      - env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh api "repos/$GH_REPO/actions/workflows/merge-train.yml/dispatches" -f ref=main
+
+  waehlen:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions: { contents: read, issues: write, pull-requests: write, actions: read }
+    outputs:
+      nr: ${{ steps.w.outputs.nr }}
+      kopf: ${{ steps.w.outputs.kopf }}
+      basis: ${{ steps.w.outputs.basis }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: w
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: tools/merge-train.sh waehle
+
+  # Führt Code aus dem Pull Request aus, deshalb ohne Schreibrechte.
+  pruefen:
+    needs: waehlen
+    if: needs.waehlen.outputs.nr != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions: { contents: read }
+    outputs:
+      baum: ${{ steps.z.outputs.baum }}
+      konflikt: ${{ steps.z.outputs.konflikt }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, persist-credentials: false }
+      - name: Mit aktuellem main zusammenführen
+        id: z
+        run: tools/merge-train.sh zusammen "${{ needs.waehlen.outputs.basis }}" "${{ needs.waehlen.outputs.kopf }}" "${{ needs.waehlen.outputs.nr }}"
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - name: Tests
+        run: node tools/test-alle.mjs
+      - name: Spiel bauen
+        run: |
+          node build.mjs
+          node tools/test-lobbys.mjs
+
+  mergen:
+    needs: [waehlen, pruefen]
+    runs-on: ubuntu-latest
+    permissions: { contents: write, issues: write, pull-requests: write, actions: write }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Nach main mergen
+        id: m
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: tools/merge-train.sh mergen "${{ needs.waehlen.outputs.basis }}" "${{ needs.waehlen.outputs.kopf }}" "${{ needs.waehlen.outputs.nr }}" "${{ needs.pruefen.outputs.baum }}"
+      - name: Spiel-Update anstoßen
+        if: steps.m.outputs.gemergt == 'ja'
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          git checkout -q origin/main
+          tools/merge-train.sh ausliefern
+
+  aussteigen:
+    needs: [waehlen, pruefen]
+    if: failure() && needs.pruefen.result == 'failure'
+    runs-on: ubuntu-latest
+    permissions: { contents: read, issues: write, pull-requests: write }
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          NR: ${{ needs.waehlen.outputs.nr }}
+          KONFLIKT: ${{ needs.pruefen.outputs.konflikt }}
+        run: |
+          if [ -n "$KONFLIKT" ]; then
+            tools/merge-train.sh raus "$NR" "Konflikt mit \`main\` in \`$KONFLIKT\`. Bitte \`main\` in den Branch mergen, den Konflikt lösen und das Label neu setzen."
+          else
+            tools/merge-train.sh raus "$NR" "Zusammen mit dem aktuellen \`main\` schlagen Tests oder Build fehl ([Protokoll]($LAUF)). Nach der Korrektur das Label neu setzen."
+          fi
+
+  # Nächster Pull Request. Nur nach einem sauberen Ende, sonst liefe der Zug bei einer Störung im Kreis.
+  weiter:
+    needs: [mergen, aussteigen]
+    if: always() && (needs.mergen.result == 'success' || needs.aussteigen.result == 'success')
+    runs-on: ubuntu-latest
+    permissions: { actions: write }
+    steps:
+      - env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh api "repos/$GH_REPO/actions/workflows/merge-train.yml/dispatches" -f ref=main

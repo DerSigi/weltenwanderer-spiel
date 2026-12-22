@@ -156,6 +156,18 @@ export class Sound {
     const f = c.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q; const g = c.createGain(); this.env(g, t, 0.002, dur, vol);
     src.connect(f).connect(g).connect(this.out(at, dur + delay)); src.start(t); src.stop(t + dur + 0.05);
   }
+  /** Messer: 'hieb' und 'stich' (Luft), 'treffer', 'wand', 'ziehen'. */
+  messer(art, at = null, src = null) {
+    const k = at ? 1 / (1 + this.dist(at) / 5) : 1; if (at) { if (k < 0.05) return; this.emit('step', at, k * 0.6, src); } if (!this.ctx) return;
+    const c = this.ctx, t = c.currentTime, click = (f, d, v, ty = 'bandpass', q = 1.2, de = 0) => this.click(f, d, v * k, ty, q, de, at);
+    if (art === 'hieb' || art === 'stich') { // Luftzug: Rauschen, dessen Tonhöhe an- und abschwillt
+      const d = art === 'hieb' ? 0.2 : 0.3, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; f.type = 'bandpass'; f.Q.value = 1.6;
+      f.frequency.setValueAtTime(500, t); f.frequency.exponentialRampToValueAtTime(art === 'hieb' ? 2600 : 1700, t + d * 0.45); f.frequency.exponentialRampToValueAtTime(600, t + d);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5 * k, t + d * 0.45); g.gain.exponentialRampToValueAtTime(0.0001, t + d); s.connect(f).connect(g).connect(this.out(at, d, 'weapons')); s.start(t, Math.random() * 0.3); s.stop(t + d + 0.02);
+    } else if (art === 'treffer') { click(420, 0.12, 0.9, 'lowpass'); click(2400, 0.06, 0.3, 'bandpass', 1, 0.01); }
+    else if (art === 'wand') { click(3400, 0.05, 0.5, 'bandpass', 4); this.beep(2100, 0.16, 'triangle', 0.05 * k, 0.92, at); }
+    else { click(5200, 0.09, 0.16, 'bandpass', 3); this.beep(3300, 0.14, 'sine', 0.018 * k, 1.15, at); click(1800, 0.04, 0.2, 'bandpass', 1.5, 0.16); }
+  }
   reloadStep(kind, at = null, src = null) {
     // Fremde Spieler: leiser nach Entfernung und aus ihrer Richtung
     const k = at ? 0.9 / (1 + this.dist(at) / 6) : 1; if (at) { if (k < 0.04) return; this.emit('reload', at, k, src); }
