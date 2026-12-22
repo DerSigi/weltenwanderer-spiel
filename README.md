@@ -57,7 +57,9 @@ H automatisch behandeln · 4 Verband · 5 Aderpresse · 6 Medkit
 Esc Pause · F1 Steuerung (Maus und Tasten) · F2 Geräusch-Anzeige · F3 Ton · F4 Grafik · N Emote · O Lobby und Spind (auf dem Übungsplatz) · Tab Spielerliste · F Erkundungsflug (nur Solo-Lobby)
 Q (im Match; im Erkundungsflug sinken) oder mittlere Maustaste: Team-Markierung am Fadenkreuz setzen (erneut auf die eigene Markierung zielen löscht sie) · auf der großen Karte Linksklick markieren, Rechtsklick löschen. Jeder hat eine Markierung, nur das eigene Team sieht sie mit Entfernung, zum Rundenwechsel verschwinden alle.
 M oder Klick auf die Minikarte: große Inselkarte mit Orten, Zone, Team und Flugroute (schließen mit M oder Esc; in der Lobby wechselt der Host mit M den Modus)
-K (Host, in der Lobby): Karte wechseln, Umschalt+K zurück. Zur Wahl stehen Lindenau-Insel, Frostfjord, Rotfels und Mangrovendelta; die Pfeile auf der Modus-Karte und in der Lobby tun dasselbe.
+J (Host, in der Lobby): Spielart wechseln, Umschalt+J zurück. Neben Battle Royale gibt es auf der kleinen Häuserkampf-Karte Speicherviertel Deathmatch, Team-Deathmatch, Gungame, Capture the Flag, King of the Hill, Herrschaft und Marken sammeln, alle auch mit Bots (bis 23). Nach dem Tod steigst du nach wenigen Sekunden wieder ein und wählst mit 1 bis 5 deine Ausrüstung.
+
+K (Host, in der Lobby): Karte wechseln, Umschalt+K zurück. Zur Wahl stehen Lindenau-Insel, Frostfjord, Rotfels, Mangrovendelta und Eisenhafen; die Pfeile auf der Modus-Karte und in der Lobby tun dasselbe.
 
 **Bewegung:** Bunny-Hop (beim Springen strafen und die Maus mitziehen), Slide-Hop, an Kanten hochziehen, Tempo hängt von Untergrund und Steigung ab.
 
