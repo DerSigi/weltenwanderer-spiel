@@ -5,6 +5,7 @@ import { arenaNetz } from './botsArena.js';
 import { Modus, modusById, MAX_ARENA_BOTS, KLASSEN } from './modi.js';
 import { createAnmeldung } from './konto.js';
 import { able, tryKnock, hurtDowned, teamWipe, clearDown, startRevive, stopHelping, tickDowned } from './revive.js';
+import { aufstellen, kartenwechsel, tickFahrzeuge, fahrNachricht, fahrzeugListe, schaden } from './fahrbetrieb.js';
 // Spiel-Logik des Servers (Battle Royale). Läuft im LAN-Server (Node) und im Solo-Modus im Browser.
 import { nutze, tuerenZu } from './interaktiv.js';
 import { rawHeight, heightAt, LOBBY, WORLD_SIZE, DEFAULT_MAP, cleanMap, setMap as setTerrainMap, MAPS, extraMap } from '../world/terrain.js';
@@ -38,6 +39,7 @@ export class GameServer {
     this.players = new Map(); this.items = new Map(); this.opened = new Set();
     this.nextId = 1; this.nextItem = 1; this.timers = [];
     this.phase = 'lobby'; this.teamSize = 2; this.host = null; this.bus = null; this.zone = null; this.startTeams = 0; this.lastZoneTick = 0;
+    this.fz = new Map(); this.plaetze = null; if (collision) aufstellen(this, true); // Fahrzeuge (fahrbetrieb.js)
   }
   now() { return Date.now(); }
   broadcast(msg, except = null) { msg.now = this.now(); const s = JSON.stringify(msg); for (const p of this.players.values()) if (!p.bot && p !== except) p.conn.send(s); }
@@ -76,7 +78,7 @@ export class GameServer {
     this.players.set(id, p); conn.player = p;
     if (!this.host || !this.players.has(this.host)) this.host = id;
     this.sendTo(p, { t: 'welcome', map: this.map, id, color: p.color, skin: p.skin, glider: p.glider, name: p.name, profil: saved || undefined, konto: p.konto ? (konto.neu ? 'neu' : 'ok') : undefined, spawn: this.lobbySpot(), phase: this.phase, teamSize: this.teamSize, host: this.host,
-      items: [...this.items.values()], opened: [...this.opened], tueren: this.collision?.tueren?.offene() || [], bus: this.bus, zone: this.zone, spielart: this.spielart, modus: this.modus ? this.modus.info() : undefined,
+      items: [...this.items.values()], opened: [...this.opened], tueren: this.collision?.tueren?.offene() || [], bus: this.bus, zone: this.zone, fahrzeuge: fahrzeugListe(this), spielart: this.spielart, modus: this.modus ? this.modus.info() : undefined,
       players: [...this.players.values()].filter(o => o !== p).map(o => ({ id: o.id, bot: !!o.bot, name: o.name, color: o.color, skin: o.skin, glider: o.glider, team: o.team, hp: o.hp, sh: o.shield || 0, alive: o.alive, inMatch: o.inMatch, kills: o.kills, state: o.state, down: o.down ? o.down.until : 0 })) });
     this.broadcast({ t: 'join', id, name: p.name, color: p.color, skin: p.skin, glider: p.glider, team: p.team, alive: p.alive }, p);
     if (this.modus && this.phase === 'match') this.modus.beitreten(p); // in den Spielarten steigt man mitten in der Runde ein
@@ -99,7 +101,7 @@ export class GameServer {
   ring(x, z, i, n, r = 0.9) { const a = (i / n) * Math.PI * 2 + 0.4; return { x: x + Math.cos(a) * r, z: z + Math.sin(a) * r }; }
 
   handle(conn, msg) {
-    const p = conn.player; if (!p) return;
+    const p = conn.player; if (!p || fahrNachricht(this, p, msg)) return;
     switch (msg.t) {
       case 'state': if (this.modus && (!p.alive || msg.s?.po === 'dead')) break; p.state = msg.s; this.broadcast({ t: 'state', id: p.id, s: msg.s }, p); break;
       case 'shot': p.schutz = 0; this.broadcast({ t: 'shot', id: p.id, a: msg.a, b: msg.b, w: msg.w }, p); break;
@@ -240,7 +242,7 @@ export class GameServer {
     id = cleanMap(id); if (id === this.map) return;
     this.map = id;
     if (this.collisionFor) this.collision = this.collisionFor(id); else setTerrainMap(id);
-    this.items.clear(); this.opened.clear(); tuerenZu(this);
+    this.items.clear(); this.opened.clear(); tuerenZu(this); kartenwechsel(this);
     for (const p of this.players.values()) { p.state = null; if (!p.bot) this.sendTo(p, { t: 'map', map: id, spawn: this.lobbySpot() }); }
   }
 
@@ -281,6 +283,7 @@ export class GameServer {
   strikeHit(by, pt) {
     if (this.phase !== 'match') return;
     const R = GEAR_FX.strikeRadius;
+    for (const f of this.fz.values()) { const d = Math.hypot(f.z.x - pt[0], f.z.y + 0.9 - pt[1], f.z.z - pt[2]); if (d < R + 1.5) schaden(this, f, GEAR_FX.strikeDmg * 3 * (1 - d / (R + 1.5) * 0.7), by, 'glutregen'); }
     for (const v of this.players.values()) {
       if (!v.alive || !v.inMatch || !v.state || !v.state.p || v.state.po === 'bus') continue;
       if (v.team === by.team) continue; // kein Teamschaden, auch nicht für den Rufer
@@ -316,7 +319,7 @@ export class GameServer {
     }
     const teamsAlive = this.aliveTeams();
     const teamOut = !teamsAlive.has(v.team);
-    this.broadcast({ t: 'kill', bleed: !!v.bledOut, killer: by && by !== v ? by.id : 0, victim: v.id, w: w || null, kills: by ? by.kills : 0, place: teamOut ? teamsAlive.size + 1 : 0, zone: !by });
+    this.broadcast({ t: 'kill', bleed: !!v.bledOut, killer: by && by !== v ? by.id : 0, victim: v.id, w: w || null, kills: by ? by.kills : 0, place: teamOut ? teamsAlive.size + 1 : 0, zone: !by && !w });
     teamWipe(this, v.team);
     this.checkWin();
   }
@@ -338,7 +341,7 @@ export class GameServer {
     this.phase = 'lobby'; this.items.clear(); this.opened.clear(); tuerenZu(this); this.bus = null; this.zone = null;
     for (const p of this.players.values()) { p.alive = true; p.hp = 100; p.shield = 0; p.state = null; p.kills = 0; p.inMatch = false; p.ping = null; p.bleed = { light: false, heavy: false }; p.down = null; p.helping = 0; p.aus = false; }
     for (const p of this.players.values()) this.sendTo(p, { t: 'phase', phase: 'lobby', spawn: this.lobbySpot() });
-    this.broadcast(this.lobbyInfo());
+    aufstellen(this); this.broadcast(this.lobbyInfo());
   }
 
   startMatch() {
@@ -378,7 +381,7 @@ export class GameServer {
     this.nextZone();
     this.phase = 'match';
     this.lastBotTick = this.now();
-    spawnBots(this,COLORS);
+    aufstellen(this); spawnBots(this,COLORS);
     this.startTeams = this.aliveTeams().size;
     this.broadcast({ t: 'phase', phase: 'bus', bus: this.bus, zone: this.zone, teamSize: this.teamSize });
     this.broadcast(this.lobbyInfo());
@@ -411,6 +414,7 @@ export class GameServer {
     if (this.phase === 'lobby' && this.botCount && this.istArena(this.map) && this.collision) arenaNetz(this, extraMap().arena).bauen(12); // Wege der Bots vorbereiten
     if (this.modus) { if (this.phase === 'match') this.modus.tick(now); return; }
     if (this.phase === 'match' && this.botCount) updateBots(this,now);
+    tickFahrzeuge(this, now);
     tickDowned(this, now);
     if (this.phase === 'match' && now - (this.lastBleed || 0) >= 1000) {
       this.lastBleed = now;

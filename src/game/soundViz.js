@@ -13,6 +13,7 @@ const KINDS = {
   boom:   { color: '#e0913f', life: 2.4, label: 'Explosion' },
   gadget: { color: '#93c3a2', life: 1.8, label: 'Gadget' },
   door:   { color: '#c9a97c', life: 1.8, label: 'Tür/Glocke' },
+  motor:  { color: '#c9b48a', life: 0.9, label: 'Motor' },
 };
 const CSS = `
 #soundviz{position:fixed;left:50%;top:50%;width:300px;height:300px;margin:-150px 0 0 -150px;pointer-events:none;z-index:4}
@@ -42,6 +43,8 @@ function glyph(c, kind) {
       c.closePath(); c.fill(); break;
     case 'door': // Türblatt im Rahmen
       c.rect(-5, -8, 10, 16); c.fill(); c.fillStyle = '#000a'; c.fillRect(1.5, -1, 2, 2); break;
+    case 'motor': // Lenkrad
+      c.lineWidth = 2; c.strokeStyle = c.fillStyle; c.arc(0, 0, 7, 0, Math.PI * 2); c.moveTo(-7, 0); c.lineTo(7, 0); c.moveTo(0, 0); c.lineTo(0, 7); c.stroke(); break;
     default: // Gadget: Raute
       c.moveTo(0, -8); c.lineTo(7, 0); c.lineTo(0, 8); c.lineTo(-7, 0); c.closePath(); c.fill();
   }

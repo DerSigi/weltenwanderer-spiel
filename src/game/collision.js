@@ -23,6 +23,7 @@ export class Collision {
   reset(colliderGeos, terrainMesh, instanzen = null, netz = null) {
     this.naviAus = netz && instanzen?.length ? () => new Navnetz(instanzen, netz, this) : null; this.naviNetz = null;
     this.instanzen = instanzen?.length ? new InstanzKollision(instanzen) : null;
+    this.version = (this.version || 0) + 1; // der Server erkennt daran, dass die neue Welt steht
     if (this.geo) this.geo.dispose();
     this.tueren = colliderGeos.tueren || null; this.glocken = colliderGeos.glocken || null; // bewegliche Türblätter und Bedienpunkte (world/interaktiv.js)
     // Oberfläche je Dreieck (userData.oberflaeche der Teile) für passende Einschläge

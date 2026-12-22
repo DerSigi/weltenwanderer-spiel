@@ -1,4 +1,4 @@
-// Rendert ein Modell zu PNG: node tools/preview.mjs src/buildings/xyz.js [exportName] [out.png]
+// Rendert ein Modell zu PNG: node tools/preview.mjs src/buildings/xyz.js [exportName] [out.png] ["x,y,z,zielX,zielY,zielZ[,Bildwinkel]"]
 import * as esbuild from 'esbuild';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { execFileSync } from 'node:child_process';
 const file = path.resolve(process.argv[2]); const exp = process.argv[3] || ''; 
@@ -25,6 +25,8 @@ for (const [, fn] of fns) { const g = fn({ THREE, toon, palette, mesh, rng: make
 const box = new THREE.Box3(); groups.forEach(g => box.expandByObject(g)); const c = box.getCenter(new THREE.Vector3()); const s = box.getSize(new THREE.Vector3()).length();
 if (s < 3) ground.position.y = box.min.y - 0.02; // Waffen und Kleinteile liegen nicht halb im Boden
 const cam = new THREE.PerspectiveCamera(40, 1000 / 700, 0.1, 2000); cam.position.set(c.x + s * 0.75, c.y + s * 0.5, c.z + s * 0.95); cam.lookAt(c);
+const K = ${JSON.stringify((process.argv[5] || '').split(',').filter(Boolean).map(Number))}; // eigene Kamera, z. B. Blick vom Fahrersitz
+if (K.length > 5) { if (K[6]) { cam.fov = K[6]; cam.near = 0.03; cam.updateProjectionMatrix(); } cam.position.set(K[0], K[1], K[2]); cam.lookAt(K[3], K[4], K[5]); groups.forEach(g => { g.position.x = 0; }); }
 ladeTexturen(TEXTUREN, 512).then(() => { r.render(scene, cam); document.title = 'done'; });
 `;
 const res = await esbuild.build({ stdin: { contents: entry, resolveDir: process.cwd() }, bundle: true, write: false, format: 'iife', loader: { '.webp': 'dataurl' } });

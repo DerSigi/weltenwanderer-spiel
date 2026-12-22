@@ -95,7 +95,7 @@ export function buildPlayer({ THREE = DREI, palette, mesh, rng, bodyColor, look 
 
 // 2-Gelenk-IK für ein Bein in der Sagittalebene (Hüfte unrotiert angenommen).
 // fz: Fußziel relativ zum Hüftgelenk (−Z = vorne), fy: Fußziel relativ zum Hüftgelenk (negativ = unten).
-function legIK(leg, shin, fz, fy) {
+export function legIK(leg, shin, fz, fy) {
   fy += ANKLE_H; // Ziel = Knöchel
   const d = Math.min(Math.hypot(fz, fy), (THIGH + SHIN) * 0.999);
   const beta = Math.atan2(-fz, -fy); // Winkel von "unten" Richtung vorne

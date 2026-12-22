@@ -29,13 +29,13 @@ try {
   assert.equal(bots.length, 4);
   const phases = new Set();
   for (let i=0; i<700; i++) {
-    phases.add(bots[0].state.po);
+    for (const b of bots) phases.add(b.state.po); // einer davon fährt vielleicht
     tick();
   }
   for (const pose of ['bus','fall','glide','idle','run']) assert(phases.has(pose), pose);
-  assert(bots.every(b=>b.state.w));
+  assert(bots.every(b=>b.state.w || b.sitz?.i === 0)); // am Steuer ist die Waffe weg
   // Auf dem freien Trainingsplatz muss ein Bot den Spieler treffen können.
-  const shooter = bots.find(p=>p.alive);
+  const shooter = bots.find(p=>p.alive && !p.sitz);
   const floor = heightAt(40,418);
   shooter.state.p = [40,floor,418];
   game.handle(host, {t:'state',s:{p:[40,floor,412],po:'idle'}});
