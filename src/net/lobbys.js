@@ -51,6 +51,8 @@ export class LobbyHaus {
   merken(l) { const s = l.stand; if (s && this.leute(l).length) this.freunde.merkeLobby(l.code, { besitzer: l.besitzer, offen: l.offen, einst: { map: s.map, spielart: s.spielart, botCount: s.botCount, teamSize: s.teamSize } }); }
   /** Alles belegt: in die leerste offene Lobby */
   ausweich(u) { const l = [...this.lobbys.values()].filter(x => x.offen).sort((a, b) => this.leute(a).length - this.leute(b).length)[0]; if (l) this.sag(u, 'Alle Lobbys sind belegt, du spielst in einer offenen mit'); return l || null; }
+  /** Leute auf dem ganzen Server. Ein Konto in zwei Fenstern zählt einmal. */
+  get online() { return new Set([...this.nutzer.values()].map(u => u.key)).size; }
   leute(l) { return [...this.nutzer.values()].filter(u => u.lobby === l); }
 
   // ---------- Beitreten, wechseln, gehen ----------
@@ -143,13 +145,13 @@ export class LobbyHaus {
   // ---------- Stand an alle ----------
   melden() { if (!this.meldung) this.meldung = setTimeout(() => { this.meldung = 0; this.verteilen(); }, 80); }
   verteilen() {
-    const F = this.freunde, t = Date.now(), belegung = new Map(), online = new Map();
+    const F = this.freunde, t = Date.now(), alle = this.online, belegung = new Map(), online = new Map();
     for (const u of this.nutzer.values()) { if (u.lobby) belegung.set(u.lobby, [...belegung.get(u.lobby) || [], u]); if (u.konto_) online.set(u.konto_, u); }
     const kopf = new Map([...belegung].map(([l, leute]) => [l, { code: l.code, n: leute.length, leiter: (leute.find(u => u.id && u.id === l.stand?.host) || leute[0]).name, laeuft: !!l.stand && l.stand.phase !== 'lobby', art: l.stand?.spielart || 'royale', map: l.stand?.map || 'insel' }]));
     for (const u of this.nutzer.values()) {
       const l = u.lobby, k = u.konto_; if (!l) continue;
       for (const [c, e] of u.einladungen) if (e.bis < t || !this.lobbys.has(c)) u.einladungen.delete(c);
-      const s = JSON.stringify({ t: 'haus', konto: !!k, lobby: { code: l.code, offen: l.offen },
+      const s = JSON.stringify({ t: 'haus', online: alle, konto: !!k, lobby: { code: l.code, offen: l.offen },
         leute: (belegung.get(l) || []).filter(o => o !== u && o.id).map(o => ({ id: o.id, c: o.c, name: o.name, freund: !k || !o.konto_ ? null : F.sind(k, o.konto_) ? 'ja' : F.wartet(o.konto_, k) ? 'angefragt' : 'nein' })),
         freunde: k ? F.freunde(k).map(f => { const o = online.get(f), h = o?.lobby && kopf.get(o.lobby); return { name: F.zeige(f), on: !!o, c: o?.c, hier: !!o && o.lobby === l, laeuft: !!h?.laeuft, code: h && o.lobby.offen && o.lobby !== l ? h.code : null }; }).sort((a, b) => b.on - a.on || a.name.localeCompare(b.name)) : [],
         anfragen: k ? F.anfragen(k).map(F.zeige) : [], gesendet: k ? F.gesendet(k).map(F.zeige) : [],
