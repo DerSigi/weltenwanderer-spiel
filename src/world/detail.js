@@ -114,7 +114,7 @@ export function finishSurface(mat, { surf = 'polymer', kachel = 1, staerke = 1, 
       .replace('#include <opaque_fragment>', wetter ? 'if(!(outgoingLight.r+outgoingLight.g+outgoingLight.b<4000.0)) outgoingLight=diffuseColor.rgb*.3; outgoingLight=min(outgoingLight,vec3(14.0));\n#include <opaque_fragment>' : '#include <opaque_fragment>') // einzelne ungültige Bildpunkte würden im Bloom das ganze Bild verderben, die Sonne in einer Pfütze die Umgebungskarte
       .replace('#include <aomap_fragment>', wetter ? `#include <aomap_fragment>
         { float wo=mix(1.0,.22,vZus.x); ${wetter === 'glas' ? 'wo*=1.0-wLoch*.8;' : ''} reflectedLight.indirectDiffuse*=wo*mix(vec3(1.0),vec3(1.25,1.0,.72),vZus.x); reflectedLight.indirectSpecular*=wo;
-          float lampe=step(.72,vZus.x)*step(vZus.x,.88); if(lampe>.5){ float hoch=dot(normal,normalize((viewMatrix*vec4(0.0,1.0,0.0,0.0)).xyz)), etage=floor((vOrt.y-.1)/3.4); reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(1.0,.88,.70)*(.24+.13*hoch+.10*fract((vOrt.y-.1)/3.4)*(1.0-abs(hoch)))*mix(1.0,1.45,wh(vec2(etage,vZf*57.0))); } } // Deckenlampen der Stadthäuser, ohne echte Lichtquellen
+          float lampe=step(.72,vZus.x)*step(vZus.x,.88); if(lampe>.5){ float hoch=dot(normal,normalize((viewMatrix*vec4(0.0,1.0,0.0,0.0)).xyz)), etage=floor((vOrt.y-.1)/3.4); reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(1.0,.88,.70)*(.20+.11*hoch+.10*fract((vOrt.y-.1)/3.4)*(1.0-abs(hoch)))*mix(1.0,1.45,wh(vec2(etage,vZf*57.0))); } } // Deckenlampen der Stadthäuser, ohne echte Lichtquellen
 ` : '#include <aomap_fragment>');
     if (spiegel) mitSpiegelung(sh, 'vWelt');
   };
