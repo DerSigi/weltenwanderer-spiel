@@ -32,6 +32,8 @@ type gameRoom struct {
 	guests   map[int]*playerSocket
 	next     int
 	html     []byte
+	open     bool   // alle Geräte im Tailscale-Netz dürfen beitreten
+	name     string // Name des Gastgebers für die Lobby-Anzeige
 }
 type frame struct {
 	ID   int    `json:"id"`
@@ -93,7 +95,7 @@ func (a *app) startGame(r request) error {
 	if len(a.html) == 0 {
 		return errors.New("Weltenwanderer.html fehlt. Bitte das vollständige Paket entpacken.")
 	}
-	g := &gameRoom{node: a.node, html: a.html, hostMode: r.Mode == "host", guests: map[int]*playerSocket{}, allowed: map[string]bool{}}
+	g := &gameRoom{node: a.node, html: a.html, hostMode: r.Mode == "host", open: r.Open, name: cleanName(r.Nick), guests: map[int]*playerSocket{}, allowed: map[string]bool{}}
 	g.ctx, g.cancel = context.WithCancel(context.Background())
 	if g.hostMode {
 		for _, ip := range r.Peers {
@@ -132,12 +134,26 @@ func gamePage(w http.ResponseWriter, html []byte, local bool) {
 }
 func (g *gameRoom) remote(w http.ResponseWriter, r *http.Request) {
 	ip, _, _ := net.SplitHostPort(r.RemoteAddr)
-	if !g.allowed[ip] || r.Method != "GET" || r.Host != g.address {
+	if !g.open && !g.allowed[ip] || r.Method != "GET" || r.Host != g.address {
 		http.Error(w, "Dieses Gerät ist nicht freigegeben.", 403)
 		return
 	}
 	if r.URL.Path == "/" {
 		gamePage(w, g.html, false)
+		return
+	}
+	if r.URL.Path == "/lobby" {
+		g.Lock()
+		info := lobbyInfo{Host: g.name, Players: len(g.guests) + 1}
+		ready := g.host != nil
+		g.Unlock()
+		if !ready {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		json.NewEncoder(w).Encode(info)
 		return
 	}
 	if r.URL.Path != "/ws" || r.Header.Get("Origin") != "http://"+g.address {

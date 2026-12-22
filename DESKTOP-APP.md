@@ -31,12 +31,21 @@ Zwei Update-Ebenen:
 1. **Spiel** (fast alles: `src/`, `index.template.html`, Server-Logik). Kommt bei jedem Start, auf beiden Systemen, ohne Signatur. Ein kaputter oder unvollständiger Download wird verworfen, dann läuft der vorherige Stand weiter.
 2. **App-Hülle** (`desktop/` und der Tailscale-Starter `Spielrunde/`). Ändert sich selten. Windows: `electron-updater` lädt im Hintergrund und installiert beim Beenden. Mac: ohne Apple-Entwicklerkonto gibt es kein stilles Update, die Startseite zeigt dann „Neue App-Version, Herunterladen“.
 
+## Launcher und Tailscale (ab App 1.2.0)
+- **„Lobby starten“** öffnet in einem Klick eine Lobby über Tailscale. Beim ersten Mal geht die Tailscale-Anmeldung im Browser auf, danach verbindet sich die App bei jedem Start von selbst.
+- **Gemerkte Anmeldung:** Die App übergibt dem Starter `SPIELRUNDE_DATEN` (`<Benutzerdaten>/tailscale`). Damit ist das Spielgerät dauerhaft (`weltenwanderer-<Rechnername>`) statt temporär. „Abmelden“ meldet es ab und löscht die Schlüssel. Ohne die Variable (Spielen.cmd/.command) bleibt alles temporär wie bisher.
+- **Wer darf beitreten:** Aus dem Launcher gestartete Lobbys lassen jedes Gerät zu, das das Spielgerät über Tailscale erreicht (`Open`), auch wenn es erst später dazukommt. Im Tailscale-Fenster des Spiels (F8) wählt man weiterhin einzelne Geräte aus.
+- **Offene Lobbys:** Ein Gastgeber beantwortet `GET /lobby` mit Name und Spielerzahl, aber nur zugelassenen Geräten. Der Starter fragt nur Geräte, deren Name mit `weltenwanderer-` oder `spielrunde-` beginnt (`Spielrunde/lobby.go`).
+- **Übergabe ans Spiel:** `#ww=host|join&geraet=<ID>&modus=1–4&name=<Rufname>`, gelesen von `readLaunch` in `src/net/spielnetz.js`. Ältere Spielstände ignorieren den Zusatz.
+- **Ein Port für beide Wege:** Spielserver und Starter laufen nie gleichzeitig und nutzen denselben Port (`SPIELRUNDE_PORT`). Dadurch bleiben Name, Skins und Fortschritt zwischen WLAN und Tailscale gleich.
+
 ## Dateien
 | Datei | Inhalt |
 |---|---|
 | `desktop/main.cjs` | Electron-Hauptprozess: Fenster, Menü, Spielserver starten/stoppen, Beitreten, App-Update |
 | `desktop/updater.cjs` | Spiel-Updates (reines Node, ohne Electron testbar) |
-| `desktop/start.html`, `desktop/preload.cjs` | Startseite: Spielen, Beitreten per IP, Versionen, Protokoll |
+| `desktop/start/`, `desktop/preload.cjs` | Launcher (HTML, CSS, JS, Hintergrundbild `kulisse.jpg`, Schrift Barlow Condensed, OFL). Zum Tauschen des Hintergrunds genügt ein neues 16:9-Bild; das rote Blinklicht am Turm (`.leuchtfeuer` in `start.css`) dann verschieben oder entfernen. |
+| `desktop/test-launcher.mjs` | Ende-zu-Ende-Test: zwei Apps in einem lokalen Test-Tailnet, vom Klick bis in die gemeinsame Lobby (Aufruf steht im Dateikopf) |
 | `desktop/package.json` | Version der App-Hülle, Update-Adresse (`weltenwanderer.updateUrl`), electron-builder-Einstellungen |
 | `desktop/test-updater.mjs` | 9 Prüfungen: offline, neu, aktuell, Prüfsumme falsch, App zu alt, Aufräumen |
 | `Spielrunde/` → `desktop/spielrunde/` | Tailscale-Starter (Go, tsnet). Die Action baut ihn für Windows (`Spielrunde.exe`) und Mac (`Spielrunde-Mac`, universal) und legt ihn der App bei. Die App startet ihn mit `--no-browser` und `SPIELRUNDE_HTML=<aktueller Spielstand>`, liest die Adresse `http://127.0.0.1:<port>/` aus der Ausgabe und zeigt sie im Fenster. |

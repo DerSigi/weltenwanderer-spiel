@@ -15,13 +15,18 @@ const pkg = require('./package.json');
 const UPDATE_URL = process.env.WW_UPDATE_URL || (pkg.weltenwanderer && pkg.weltenwanderer.updateUrl) || '';
 const MITGELIEFERT = app.isPackaged ? path.join(process.resourcesPath, 'spiel') : path.join(__dirname, 'spiel');
 const SPEICHER = path.join(app.getPath('userData'), 'spiel');
+const NETZ_DATEN = path.join(app.getPath('userData'), 'tailscale');           // gemerkte Tailscale-Anmeldung (Schlüssel des Spielgeräts)
+const EINSTELLUNGEN = path.join(app.getPath('userData'), 'einstellungen.json');
 
 let fenster = null;
 let server = null;            // { proc, port }
 let stand = null;             // aktueller Spielstand (Manifest + dir)
 let status = { schritt: 'start', text: 'Prüfe auf Updates …' };
-let appUpdate = null;
-let spielrunde = null;       // Tailscale-Starter (Spielrunde): { proc, url }         // Infos zum Hüllen-Update
+let appUpdate = null;         // Infos zum Hüllen-Update
+let spielrunde = null;        // Tailscale-Starter (Spielrunde): { proc, url, dir, bereit }
+let anmeldeLink = '';         // letzter Anmeldelink des Starters
+let einstellungen = { name: '', modus: 2, vollbild: false };
+try { einstellungen = { ...einstellungen, ...JSON.parse(fs.readFileSync(EINSTELLUNGEN, 'utf8')) }; } catch {}
 const protokoll = [];
 
 function log(t) {
@@ -38,8 +43,17 @@ function zustand() {
   return {
     appVersion: app.getVersion(), plattform: process.platform,
     spiel: stand && { version: stand.version, quelle: stand.quelle, commit: stand.commit },
-    status, appUpdate, serverPort: server && server.port, tailscale: fs.existsSync(spielrundeDatei()), adressen: lanAdressen(), protokoll: protokoll.slice(-12),
+    status, appUpdate, serverPort: server && server.port, tailscale: fs.existsSync(spielrundeDatei()), netzGemerkt: fs.existsSync(path.join(NETZ_DATEN, 'angemeldet')), einstellungen, adressen: lanAdressen(), protokoll: protokoll.slice(-12),
   };
+}
+function merke(neu) {
+  const e = { ...einstellungen };
+  if (typeof neu.name === 'string') e.name = neu.name.trim().slice(0, 16);
+  if ([1, 2, 3, 4].includes(neu.modus)) e.modus = neu.modus;
+  if (typeof neu.vollbild === 'boolean') e.vollbild = neu.vollbild;
+  if (JSON.stringify(e) === JSON.stringify(einstellungen)) return;
+  einstellungen = e;
+  try { fs.writeFileSync(EINSTELLUNGEN, JSON.stringify(e, null, 2)); } catch (f) { log('Einstellungen nicht gespeichert: ' + f.message); }
 }
 function lanAdressen() {
   const out = [];
@@ -108,8 +122,10 @@ function freierPort(start) {
 }
 async function starteServer() {
   if (!stand) throw new Error('Kein Spielstand vorhanden');
-  if (server && server.dir !== stand.dir) stoppeServer();   // neuer Spielstand → neuer Server
+  if (server && server.dir !== stand.dir) await stoppeServer();   // neuer Spielstand → neuer Server
   if (server) return server.port;
+  // Beide Wege nutzen nacheinander denselben Port: gleiche Adresse = gleicher Browserspeicher (Name, Skins, Fortschritt).
+  await stoppeSpielrunde();
   const port = await freierPort(8080);
   const datei = path.join(stand.dir, 'weltenwanderer-server.cjs');
   log(`Starte Spielserver ${stand.version} auf Port ${port} …`);
@@ -128,7 +144,16 @@ async function starteServer() {
   }
   throw new Error('Spielserver antwortet nicht');
 }
-function stoppeServer() { if (server) { try { server.proc.kill(); } catch {} server = null; } }
+function stoppeServer() { const s = server; server = null; return beende(s && s.proc); }
+// Prozess beenden und warten, bis er weg ist (höchstens 5 s), damit sein Port wieder frei ist.
+function beende(proc) {
+  if (!proc || proc.exitCode !== null || proc.signalCode !== null) return Promise.resolve();
+  return new Promise(ok => {
+    const t = setTimeout(() => { try { proc.kill('SIGKILL'); } catch {} ok(); }, 5000);
+    proc.once('exit', () => { clearTimeout(t); ok(); });
+    try { proc.kill(); } catch {}
+  });
+}
 
 // ---- Tailscale-Spielnetz (Spielrunde/, Go + tsnet) ----
 // Der Starter liegt der App bei (resources/spielrunde). Er bekommt den aktuellen Spielstand
@@ -138,39 +163,70 @@ function spielrundeDatei() {
   const basis = app.isPackaged ? path.join(process.resourcesPath, 'spielrunde') : path.join(__dirname, 'spielrunde');
   return process.env.WW_SPIELRUNDE || path.join(basis, name);
 }
-function starteSpielrunde() {
-  if (spielrunde && spielrunde.url) return Promise.resolve(spielrunde.url);
-  if (!stand) return Promise.reject(new Error('Kein Spielstand vorhanden'));
-  const datei = spielrundeDatei();
-  if (!fs.existsSync(datei)) return Promise.reject(new Error('Tailscale-Starter fehlt in dieser App-Version. Bitte die App aktualisieren.'));
+async function starteSpielrunde() {
+  if (!stand) throw new Error('Kein Spielstand vorhanden');
+  if (spielrunde && spielrunde.dir !== stand.dir) await stoppeSpielrunde();   // neuer Spielstand → neu starten
+  if (!spielrunde) {
+    const datei = spielrundeDatei();
+    if (!fs.existsSync(datei)) throw new Error('Tailscale-Starter fehlt in dieser App-Version. Bitte die App aktualisieren.');
+    const sr = { proc: null, url: null, dir: stand.dir };
+    spielrunde = sr;
+    sr.bereit = starteProzess(sr, datei).catch(e => { if (spielrunde === sr) spielrunde = null; throw e; });
+  }
+  return spielrunde.bereit;
+}
+async function starteProzess(sr, datei) {
+  await stoppeServer();
+  const port = await freierPort(8080);
+  if (spielrunde !== sr) throw new Error('Tailscale-Start abgebrochen');
   log('Starte Tailscale-Spielnetz …');
   return new Promise((ok, fehler) => {
-    const proc = spawn(datei, ['--no-browser'], { cwd: stand.dir, env: { ...process.env, SPIELRUNDE_HTML: path.join(stand.dir, 'Weltenwanderer.html') }, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
-    spielrunde = { proc, url: null };
-    const zeitlimit = setTimeout(() => fehler(new Error('Tailscale-Starter antwortet nicht')), 15000);
+    const proc = spawn(datei, ['--no-browser'], { cwd: sr.dir, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true,
+      env: { ...process.env, SPIELRUNDE_HTML: path.join(sr.dir, 'Weltenwanderer.html'), SPIELRUNDE_PORT: String(port), SPIELRUNDE_DATEN: NETZ_DATEN } });
+    sr.proc = proc;
+    const zeitlimit = setTimeout(() => { try { proc.kill(); } catch {} fehler(new Error('Tailscale-Starter antwortet nicht')); }, 15000);
     proc.stdout.on('data', d => {
       const t = String(d); t.split('\n').map(s => s.trim()).filter(Boolean).forEach(s => log('Spielnetz: ' + s));
-      const m = t.match(/http:\/\/127\.0\.0\.1:\d+\//);
-      if (m && !spielrunde.url) { spielrunde.url = m[0]; clearTimeout(zeitlimit); ok(m[0]); }
+      const m = t.match(/http:\/\/(?:127\.0\.0\.1|localhost):\d+\//);
+      if (m && !sr.url) { sr.url = m[0]; clearTimeout(zeitlimit); ok(m[0]); }
     });
     proc.stderr.on('data', d => log('Spielnetz-Fehler: ' + String(d).trim()));
-    proc.on('error', e => { clearTimeout(zeitlimit); spielrunde = null; fehler(e); });
-    proc.on('exit', c => { log(`Tailscale-Spielnetz beendet (${c})`); if (spielrunde && spielrunde.proc === proc) spielrunde = null; clearTimeout(zeitlimit); fehler(new Error('Tailscale-Starter wurde beendet')); senden(); });
+    proc.on('error', e => { clearTimeout(zeitlimit); fehler(e); });
+    proc.on('exit', c => { log(`Tailscale-Spielnetz beendet (${c})`); if (spielrunde === sr) spielrunde = null; clearTimeout(zeitlimit); fehler(new Error('Tailscale-Starter wurde beendet')); senden(); });
   });
 }
-function stoppeSpielrunde() { if (spielrunde) { try { spielrunde.proc.kill(); } catch {} spielrunde = null; } }
+function stoppeSpielrunde() { const s = spielrunde; spielrunde = null; return beende(s && s.proc); }
+// Steuerung des Starters (gleiche Schnittstelle wie das Tailscale-Fenster im Spiel): status, connect, disconnect, logout
+async function netz(aktion) {
+  if (aktion === 'status' && !spielrunde) return { Phase: 'offline' };
+  const url = await starteSpielrunde();
+  const r = await fetch(url + 'api', { method: 'POST', signal: AbortSignal.timeout(12000), body: JSON.stringify({ Action: aktion }),
+    headers: { 'Content-Type': 'application/json', Origin: url.slice(0, -1) } });
+  if (!r.ok) throw new Error((await r.text()).trim());
+  const s = await r.json();
+  anmeldeLink = s.Auth || '';
+  return s;
+}
+// Zusatz für die Spielseite, ausgewertet in src/net/spielnetz.js (readLaunch)
+function startZusatz(werte) {
+  const q = new URLSearchParams();
+  for (const [k, v] of Object.entries({ ...werte, name: einstellungen.name })) if (v) q.set(k, String(v));
+  const t = q.toString(); return t ? '#' + t : '';
+}
 
 // ---- Fenster ----
-function zeigeStart() { fenster.loadFile(path.join(__dirname, 'start.html')); }
+function zeigeStart() { fenster.loadFile(path.join(__dirname, 'start', 'start.html')); }
 
 function erstelleFenster() {
   fenster = new BrowserWindow({
-    width: 1440, height: 900, minWidth: 960, minHeight: 600, backgroundColor: '#0d1116', title: 'Weltenwanderer',
+    width: 1440, height: 900, minWidth: 960, minHeight: 600, backgroundColor: '#07090b', title: 'Weltenwanderer', fullscreen: !!einstellungen.vollbild,
     autoHideMenuBar: true,
-    webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false },
+    webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' },
   });
   fenster.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   fenster.webContents.on('did-finish-load', senden);
+  fenster.on('enter-full-screen', () => { merke({ vollbild: true }); senden(); });
+  fenster.on('leave-full-screen', () => { merke({ vollbild: false }); senden(); });
   zeigeStart();
 }
 
@@ -195,12 +251,34 @@ function menue() {
 // ---- Startseite → Hauptprozess ----
 ipcMain.handle('ww:zustand', () => zustand());
 ipcMain.handle('ww:spielen', async () => {
-  try { const port = await starteServer(); fenster.loadURL(`http://localhost:${port}/`); return { ok: true }; }
+  try { const port = await starteServer(); fenster.loadURL(`http://localhost:${port}/${startZusatz({ modus: einstellungen.modus })}`); return { ok: true }; }
   catch (e) { log(e.message); return { ok: false, fehler: e.message }; }
 });
-ipcMain.handle('ww:tailscale', async () => {
-  try { const url = await starteSpielrunde(); fenster.loadURL(url); return { ok: true }; }
-  catch (e) { log(e.message); return { ok: false, fehler: e.message }; }
+ipcMain.handle('ww:netz', async (_e, aktion) => {
+  if (!['status', 'connect', 'disconnect', 'logout'].includes(aktion)) return { fehler: 'Unbekannte Aktion' };
+  try { const s = await netz(aktion); senden(); return s; }
+  catch (e) { log('Tailscale: ' + e.message); return { fehler: e.message }; }
+});
+// Öffnet nur den Link, den der Starter selbst gemeldet und geprüft hat.
+ipcMain.handle('ww:anmelden', () => {
+  if (!/^https:\/\/(login|controlplane)\.tailscale\.com\//.test(anmeldeLink)) return false;
+  shell.openExternal(anmeldeLink); return true;
+});
+// art: 'host' (eigene Lobby) oder 'join' (Lobby des Geräts mit dieser ID)
+ipcMain.handle('ww:tailscale', async (_e, art, geraet) => {
+  try {
+    const url = await starteSpielrunde();
+    fenster.loadURL(url + startZusatz(art === 'join' ? { ww: 'join', geraet: String(geraet || '') } : { ww: 'host', modus: einstellungen.modus }));
+    return { ok: true };
+  } catch (e) { log(e.message); return { ok: false, fehler: e.message }; }
+});
+ipcMain.handle('ww:merken', (_e, neu) => { merke(neu || {}); return einstellungen; });
+ipcMain.handle('ww:vollbild', () => { fenster.setFullScreen(!fenster.isFullScreen()); });
+ipcMain.handle('ww:beenden', () => app.quit());
+// Name aus dem Spiel übernehmen, damit der Launcher ihn kennt (nur von den eigenen Spielseiten)
+ipcMain.on('ww:name', (e, name) => {
+  const eigene = [server && `http://localhost:${server.port}/`, spielrunde && spielrunde.url].filter(Boolean);
+  if (typeof name === 'string' && name.trim() && e.senderFrame && eigene.some(u => e.senderFrame.url.startsWith(u))) merke({ name });
 });
 ipcMain.handle('ww:beitreten', async (_e, adresse) => {
   let a = String(adresse || '').trim().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
@@ -208,7 +286,7 @@ ipcMain.handle('ww:beitreten', async (_e, adresse) => {
   if (!a.includes(':')) a += ':8080';
   try { const r = await fetch(`http://${a}/`, { signal: AbortSignal.timeout(4000) }); if (!r.ok) throw new Error('HTTP ' + r.status); }
   catch (e) { return { ok: false, fehler: `Kein Spiel unter ${a} erreichbar (${e.message})` }; }
-  fenster.loadURL(`http://${a}/`);
+  fenster.loadURL(`http://${a}/${startZusatz({})}`);
   return { ok: true };
 });
 ipcMain.handle('ww:nachUpdatesSuchen', async () => { await spielUpdate(); appHuellenUpdate(); return zustand(); });
