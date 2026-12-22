@@ -20,16 +20,16 @@ on:
 permissions:
   contents: write
 
-concurrency:
-  group: desktop-${{ github.ref }}
-  cancel-in-progress: false
-
 env:
   RELEASE_TAG: desktop
 
 jobs:
   spiel:
     runs-on: ubuntu-latest
+    # Spiel und App-Hülle stehen getrennt an: Fehlt GitHub gerade ein Mac-Rechner, kommt das nächste Spiel-Update trotzdem sofort.
+    concurrency:
+      group: desktop-spiel-${{ github.ref }}
+      cancel-in-progress: false
     outputs:
       app: ${{ steps.app.outputs.bauen }}
     steps:
@@ -86,6 +86,9 @@ jobs:
           - os: macos-latest
             ziel: mac
     runs-on: ${{ matrix.os }}
+    concurrency:
+      group: desktop-app-${{ matrix.ziel }}-${{ github.ref }}
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
