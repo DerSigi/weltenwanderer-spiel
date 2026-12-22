@@ -24,6 +24,7 @@ import { createLocalConnection, createWsConnection, LOBBY, TEAM_COLORS, MEDS } f
 import { hasStarter, setupSpielnetz } from './net/spielnetz.js';
 import { Blood } from './game/blood.js';
 import { BASE_FOV, AimView, canAim } from './game/aim.js';
+import { steige, setzeAuf } from './game/stufen.js';
 import { HALTUNG as STANCE, Haltung, Anlauf, tempoBei, rutschTempo } from './game/bewegung.js';
 import { Sichtfeld } from './game/sichtfeld.js';
 import { createEgoWaffe } from './game/egoWaffe.js';
@@ -1261,15 +1262,13 @@ function updateMovement(dt) {
   // erst nach einem fehlgeschlagenen Stufentest an die Wand projizieren.
   const pushH = Math.hypot(res.dx, res.dz);
   let stepped=false;
-  if (pushH>1e-4 && wasGrounded && me.moving && !me.sliding && !jumpedNow) {
-    const probe=R+.035;
-    const floor=col.floorBelow(targetX+wish.x*probe,oldY+.46,targetZ+wish.z*probe,.49);
-    if (floor!=null && floor>oldY+.005 && floor<=oldY+.45) {
-      const step=new THREE.Vector3(targetX,floor+.001,targetZ);
-      const test=col.capsule(step,h,R);
-      if (Math.hypot(test.dx,test.dy,test.dz)<.004) {
-        me.pos.copy(step); me.onFloor=me.grounded=stepped=true; me.vel.y=0;
-      }
+  if (pushH>1e-4 && wasGrounded && !me.sliding && !me.swimming && !jumpedNow) {
+    const st=steige(col,targetX,targetZ,oldY,g2,h,R,res,wish.x,wish.z);
+    if (st) {
+      me.stufe=Math.max(-.3,Math.min(.12,(me.stufe||0)+oldY-st.y)); // Kamera gleitet nach
+      me.pos.set(st.x,st.y,st.z); me.onFloor=me.grounded=stepped=true; me.vel.y=0;
+      const s=Math.hypot(st.dx,st.dz);
+      if (s>1e-4) { const nx=st.dx/s,nz=st.dz/s,into=me.vel.x*nx+me.vel.z*nz; if (into<0) { me.vel.x-=into*nx; me.vel.z-=into*nz; } }
     }
   }
   if (!stepped && pushH>1e-4) {
@@ -1280,11 +1279,8 @@ function updateMovement(dt) {
   // Beim Bergabgehen und an Türschwellen den Kontakt halten, ohne Sprünge
   // oder Stürze von Dächern auf den Boden zurückzuziehen.
   if (!me.grounded && wasGrounded && !jumpedNow && !me.swimming && me.vel.y<=0) {
-    const floor=col.floorBelow(me.pos.x,oldY+.04,me.pos.z,.36);
-    const support=Math.max(heightAt(me.pos.x,me.pos.z),floor??-Infinity);
-    if (support>=oldY-.32 && support<=oldY+.04) {
-      me.pos.y=support; me.vel.y=0; me.grounded=true; me.onFloor=support===floor;
-    }
+    const st=setzeAuf(col,me.pos.x,me.pos.z,oldY,heightAt(me.pos.x,me.pos.z),h,R);
+    if (st) { me.stufe=Math.max(-.3,Math.min(.12,(me.stufe||0)+oldY-st.y)); me.pos.y=st.y; me.vel.y=0; me.grounded=true; me.onFloor=st.gebaut; }
   }
   if (me.grounded) {
     if (!wasGrounded && impactSpeed>3 && clockT-me.lastGround>.14 && !me.swimming) sound.land();
@@ -1292,7 +1288,10 @@ function updateMovement(dt) {
   }
   const lim = extraMap()?.arena?.grenze || WORLD_SIZE / 2 - 5; me.pos.x = Math.max(-lim, Math.min(lim, me.pos.x)); me.pos.z = Math.max(-lim, Math.min(lim, me.pos.z));
   if (me.pos.y < -30) spawnAt({ x: LOBBY.x, z: LOBBY.z });
+  // Auge = Haltung + Nachgleiten auf Stufen (me.stufe), damit Treppen nicht ruckeln
+  const nach=(me.stufe||0)*Math.exp(-18*dt); me.eye-=me.stufeAlt||0;
   me.eye += ((me.swimming ? 1.5 : haltung.auge) - me.eye) * (1 - Math.exp(-(me.swimming ? 8 : 40) * dt));
+  me.eye+=me.stufeAlt=me.stufe=nach;
 }
 
 // ---------- Kamera ----------
