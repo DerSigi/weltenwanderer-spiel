@@ -16,10 +16,12 @@ const GLEITER_UNLOCKS = {
 const EMOTE_UNLOCKS = {
   winken: null, wackelpudding: null, hampelmann: { matches: 1 }, nudelarme: { level: 2 },
   blechschritt: { minuten: 20 }, pizzabaecker: { level: 5 }, windmuehle: { kills: 5 }, erntestampfer: { level: 10 },
-  applaus: { preis: 1 }, liegestuetze: { preis: 1 }, muskelspiel: { preis: 1 }, hueftkreisel: { preis: 1 }, luftgitarre: { preis: 1 }, rueckwaertsgleiter: { preis: 2 }, rundtritt: { preis: 2 }, torjubel: { preis: 3 },
+  applaus: { preis: 1 }, liegestuetze: { preis: 1 }, bizepsschau: { preis: 1 }, hueftkreisel: { preis: 1 }, luftgitarre: { preis: 1 }, rueckwaertsgleiter: { preis: 2 }, rundtritt: { preis: 2 }, torjubel: { preis: 3 },
 };
 const POSE_UNLOCKS = {
-  stolz: null,
+  stolz: null, siegesruf: null, wache: null, jubel: { matches: 3 }, salut: { level: 3 }, staubfrei: { preis: 1 }, herzensgruss: { preis: 1 },
+  schulterwaffe: { level: 6 }, verbeugung: { preis: 2 }, schattenboxen: { kills: 25 }, muskelspiel: { preis: 3 }, waffenhoch: { preis: 3 },
+  feierabend: { preis: 3 }, kniefall: { siege: 5 }, salto: { preis: 5 },
 };
 const ordne = (unlocks, liste) => Object.keys(unlocks).map(id => liste.find(x => x.id === id)).filter(Boolean);
 

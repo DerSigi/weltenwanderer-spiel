@@ -42,7 +42,7 @@ export function createLobby({ onLook, onEmote, poseOf, sound = null, renderer = 
   const intro = $('intro'), canvas = $('lobbyStage');
   const lobby = { active: true, visible: true, connected: false, skinId: F.getAuswahl('skin'), gliderId: F.getAuswahl('gleiter'), poseId: F.getAuswahl('pose'), emoteId: null, kat: 'skin', kiste: null, preview: null, danceId: null, myName: '' };
   let buehne = null;
-  try { buehne = renderer && createBuehne(renderer, () => grafik?.qualitaet); } catch (e) { console.error(e); }
+  try { buehne = lobby.buehne = renderer && createBuehne(renderer, () => grafik?.qualitaet); } catch (e) { console.error(e); }
   if (!buehne) lobby.active = false;
   const camera = buehne ? buehne.camera : new THREE.PerspectiveCamera(30, 1, 0.1, 80), figuren = buehne ? buehne.figuren : new THREE.Group();
   const sockel = (gross, parent, x = 0, z = 0) => { if (buehne) return buehne.platz(parent, x, z, gross); const g = new THREE.Group(); parent.add(g); return g; };

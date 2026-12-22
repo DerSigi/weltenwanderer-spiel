@@ -6,7 +6,8 @@ export const SKIN_IDS = ['wanderer', 'pfadfinderin', 'moos-laeufer', 'pilzpilot'
   'bob-moos', 'der-stein', 'roundhouse-karl', 'herr-docht', 'elan-rakete', 'chef-bruell', 'onkel-schnupp', 'billie-eilig', 'stahl-toni', 'kristallo-sieben', 'elwis', 'tayla-flink'];
 export const GLIDER_IDS = ['standard', 'pizza-schirm', 'melonensegel', 'papierflieger', 'ballonbuendel', 'blaetterdrache', 'sternenfaenger',
   'pfannenwender', 'spielzeugrakete', 'roter-teppich', 'e-gitarre', 'goldschirm'];
-export const SIEGPOSE_IDS = ['stolz'];
+export const SIEGPOSE_IDS = ['stolz', 'siegesruf', 'wache', 'jubel', 'salut', 'staubfrei', 'herzensgruss', 'schulterwaffe',
+  'verbeugung', 'schattenboxen', 'muskelspiel', 'waffenhoch', 'feierabend', 'kniefall', 'salto'];
 export const cleanSkin = (s) => (SKIN_IDS.includes(s) ? s : 'wanderer');
 export const cleanGlider = (g) => (GLIDER_IDS.includes(g) ? g : 'standard');
 export const cleanSiegpose = (p) => (SIEGPOSE_IDS.includes(p) ? p : 'stolz');

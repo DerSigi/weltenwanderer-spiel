@@ -53,7 +53,7 @@ export function spawnBots(game,colors) {
     if (treff) dest=landing(treff.x,treff.z,game.collision);
     const w=weapons[i%weapons.length];
     const state={p:[x,game.bus.y,z],po:'bus',w:null,y:0,pi:0,inv:[],am:{}};
-    const bot={id,bot:true,name:botName(i),color:colors[i%colors.length],skin:SKIN_IDS[(id*7+i)%SKIN_IDS.length],glider:GLIDER_IDS[(id*3+i)%GLIDER_IDS.length],siegpose:SIEGPOSE_IDS[(id * 5 + i) % SIEGPOSE_IDS.length],
+    const bot={id,bot:true,name:botName(i),color:colors[i%colors.length],skin:SKIN_IDS[(id*7+i)%SKIN_IDS.length],glider:GLIDER_IDS[(id*3+i)%GLIDER_IDS.length],siegpose:SIEGPOSE_IDS[(id * 7 + i) % SIEGPOSE_IDS.length],
       team:maxTeam+1+Math.floor(i/game.teamSize),hp:100,shield:0,alive:true,inMatch:true,kills:0,
       bleed:{},state,conn:{send(){}},ai:{dest,k,w,nextShot:0,turn:i%2?1:-1,mag:WEAPONS[w].mag}};
     game.players.set(id,bot);

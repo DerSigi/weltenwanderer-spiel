@@ -155,8 +155,8 @@ check('13 Sieger', 'beide erhalten end mit Team 1 und Sieger Anna', `A: Team ${e
 B.send({ t: 'hit', target: wa.id, dmg: 50, w: 'stechling' });
 await sleep(300);
 check('14 Kein Treffer nach dem Tod', 'ausgeschiedener B kann A nicht mehr treffen', `hp-Nachrichten für A=${A.since(i0, 'hp').filter(m => m.id === wa.id).length}`, !A.since(i0, 'hp').some(m => m.id === wa.id));
-const back = await Promise.all([A.wait(m => m.t === 'phase' && m.phase === 'lobby', 15000, i0), B.wait(m => m.t === 'phase' && m.phase === 'lobby', 15000, j0)]);
-check('15 Zurück in die Lobby', 'nach 12 s phase=lobby auf beiden', `A=${!!back[0]} B=${!!back[1]}`, back[0] && back[1]);
+const back = await Promise.all([A.wait(m => m.t === 'phase' && m.phase === 'lobby', 25000, i0), B.wait(m => m.t === 'phase' && m.phase === 'lobby', 25000, j0)]);
+check('15 Zurück in die Lobby', 'nach Siegerehrung und Tabelle (21 s) phase=lobby auf beiden', `A=${!!back[0]} B=${!!back[1]}`, back[0] && back[1]);
 
 A.ws.close(); B.ws.close();
 if (server) server.kill();

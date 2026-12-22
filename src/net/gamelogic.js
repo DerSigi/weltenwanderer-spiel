@@ -1,5 +1,6 @@
 import { spawnBots, updateBots, clearBots } from './bots.js';
 import { cleanSkin, cleanGlider, cleanSiegpose } from './skinIds.js';
+import { siegerehrung, beenden, willZurueck } from './siegerehrung.js';
 import { cleanProfil } from './profile.js';
 import { arenaNetz } from './botsArena.js';
 import { modusById, KLASSEN } from './modi.js';
@@ -185,7 +186,7 @@ export class GameServer {
         // aufgeben: Runde lebend verlassen (Pausemenü), man scheidet aus
         if (msg.aufgeben && !p.bot && p.alive && p.inMatch && this.phase === 'match') this.eliminate(p, p, 'aufgabe');
         // Jeder Mensch darf zurück, sobald die Runde vorbei ist oder kein Mensch mehr lebt (sonst nur Lobby-Bildschirm im Client)
-        if (!p.bot && (this.phase==='end' || (this.phase==='match' &&
+        if (!p.bot && ((this.phase==='end' && willZurueck(this, p)) || (this.phase==='match' &&
             ![...this.players.values()].some(o=>!o.bot && o.alive && o.inMatch)))) this.backToLobby();
         break;
       case 'start': if (p.id !== this.host || this.phase !== 'lobby') break;
@@ -334,8 +335,7 @@ export class GameServer {
     if ((this.startTeams >= 2 && teams.size <= 1) || teams.size === 0) {
       const team = teams.size ? [...teams][0] : null;
       const winners = [...this.players.values()].filter(p => p.inMatch && p.team === team).map(p => p.name);
-      this.phase = 'end'; this.broadcast({ t: 'end', team, winners });
-      this.timers.push({ at: this.now() + 12000, fn: () => this.backToLobby() });
+      beenden(this, { team, winners }, team != null && this.teamSize > 1 ? siegerehrung([...this.players.values()].filter(p => p.inMatch && p.team === team)) : null);
     }
   }
   backToLobby() {

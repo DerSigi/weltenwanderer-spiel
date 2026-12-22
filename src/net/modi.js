@@ -7,6 +7,7 @@ import { Vector3 } from 'three';
 import { WEAPONS } from '../game/weapons.js';
 import { heightAt } from '../world/terrain.js';
 import { spawnArenaBots, updateArenaBots } from './botsArena.js';
+import { siegerehrung, beenden } from './siegerehrung.js';
 
 /** teams: 0 = jeder gegen jeden, 2 = Blau gegen Rot. ziel = Punkte zum Sieg. plaetze = feste Spielerzahl, Bots füllen auf. */
 export const MODI = [
@@ -233,10 +234,9 @@ export class Modus {
     }
   }
   ende(team) {
-    const g = this.game; g.phase = 'end';
+    const g = this.game, sieger = team ? this.spieler().filter(p => p.team === team) : [];
     g.broadcast({ t: 'stand', ...this.stand() });
-    g.broadcast({ t: 'end', team, modus: this.id, winners: team ? this.spieler().filter(p => p.team === team).map(p => p.name) : [] });
-    g.timers.push({ at: g.now() + 12000, fn: () => g.backToLobby() });
+    beenden(g, { team, modus: this.id, winners: sieger.map(p => p.name) }, this.teams && team ? siegerehrung(sieger) : null);
   }
 }
 /** Volle Ausrüstung für den Client: Magazin voll, sechs Magazine Vorrat je Munitionsart. */
