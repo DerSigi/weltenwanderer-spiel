@@ -22,7 +22,11 @@ try {
   const vor = (t, d, q = 0) => [t.x + Math.sin(t.ry) * d + Math.cos(t.ry) * q, 0, t.z + Math.cos(t.ry) * d - Math.sin(t.ry) * q], auf = async (a) => { a[1] = await w(([x, , z]) => __ww.heightAt(x, z), a); return a; };
   const zu = (i) => w((i) => __ww.col.tueren.zustand[i], i);
   await stell(await auf(vor(D.h, 1.7)), [D.h.x, D.h.y + 1.3, D.h.z]); await bis(() => /Tür öffnen/.test(document.querySelector('#prompt').textContent), 'Hinweis an der Tür');
-  await p.keyboard.press('e'); await bis(() => __ww.col.tueren.offene().length === 1, 'Tür offen'); await p.waitForTimeout(600);
+  await p.keyboard.press('e'); await bis(() => __ww.col.tueren.offene().length === 1, 'Tür offen'); const klang = await w(() => __ww.interaktiv.tuerklang.stimmen.length); await p.waitForTimeout(600);
+  // Klang: jede Bauart hat geladene Dateien fürs Öffnen und Schließen, mit hörbarem Pegel; beim Schließen liegt der Aufprall am Ende der Bewegung
+  const T = await w(() => Object.entries(__ww.interaktiv.tuerklang.puffer).flatMap(([art, k]) => ['auf', 'zu'].flatMap(was => (k[was] || []).map(b => { const d = b.getChannelData(0); let m = 0, i = 0; d.forEach((v, n) => { if (Math.abs(v) > m) { m = Math.abs(v); i = n; } }); return { art, was, m, t: i / b.sampleRate }; }))));
+  pruef(klang === 1, 'Tür klingt beim Öffnen'); pruef(new Set(T.map(k => k.art + k.was)).size === 10 && T.every(k => k.m > 0.3), 'Türklänge geladen', `${T.length} Dateien`);
+  const ZU = { holz: 0.4, stahl: 0.4, gitter: 0.4, scheune: 0.9, tor: 2.4 }, spaet = T.filter(k => k.was === 'zu' && Math.abs(k.t - ZU[k.art]) > 0.15); pruef(!spaet.length, 'Aufprall passt zur Bewegung', spaet.map(k => `${k.art} ${k.t.toFixed(2)} s`).join(', '));
   await p.keyboard.down('w'); await p.waitForTimeout(900); await p.keyboard.up('w'); const drin = await w((h) => { const m = __ww.me.pos; return (m.x - h.x) * Math.sin(h.ry) + (m.z - h.z) * Math.cos(h.ry); }, D.h); pruef(drin < -0.3, 'durch die Tür gelaufen', drin.toFixed(2) + ' m');
   await stell([D.h.x - Math.sin(D.h.ry) * 1.4, D.h.y + 0.05, D.h.z - Math.cos(D.h.ry) * 1.4], [D.h.x, D.h.y + 1.2, D.h.z]); await p.waitForTimeout(400); await p.keyboard.press('e'); await bis(() => __ww.col.tueren.offene().length === 0, 'Tür wieder zu');
   await p.waitForTimeout(600); await p.keyboard.down('w'); await p.waitForTimeout(900); await p.keyboard.up('w'); pruef(await w((h) => { const m = __ww.me.pos; return (m.x - h.x) * Math.sin(h.ry) + (m.z - h.z) * Math.cos(h.ry); }, D.h) < -0.3, 'geschlossene Tür hält auf');

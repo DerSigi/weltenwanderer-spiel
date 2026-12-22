@@ -17,3 +17,20 @@ Lizenz **CC0 1.0** (gemeinfrei, Weitergabe ohne Auflagen): https://opengameart.o
 `_1` bis `_3` sind verschiedene Schüsse aus der Nähe, `_fern` ist eine eigene Aufnahme aus größerer Entfernung.
 Das Energiegewehr hat kein echtes Vorbild, sein Klang wird weiter live erzeugt.
 Neu erzeugen: Archiv entpacken, dann `python3 -I tools/klaenge.py "<Ordner>/Prepared SFX Library"`.
+
+# Türgeräusche
+`tuer_<bauart>_<auf|zu>_<n>` sind aus Aufnahmen echter Türen gemischt (Klinke, Scharnier, Aufprall, Schloss), alle von Wikimedia Commons und dort als gemeinfrei (Public Domain) bzw. CC0 ausgewiesen:
+
+| Aufnahme | Verwendet für |
+|---|---|
+| [Door handle creaking](https://commons.wikimedia.org/wiki/File:Door_handle_creaking.ogg) | Klinke, Knarren (Holz) |
+| [Springlocked cellar door](https://commons.wikimedia.org/wiki/File:Springlocked_cellar_door.ogg) | Schloss, Einrasten, Ratsche am Tor |
+| [Squeaky door](https://commons.wikimedia.org/wiki/File:Squeaky_door.ogg) | Knarren (Holz, Scheune) |
+| [Squeaky door hinge](https://commons.wikimedia.org/wiki/File:Squeaky_door_hinge.ogg) | Scharnier (Gitter) |
+| [Garage door closing](https://commons.wikimedia.org/wiki/File:Garage_door_closing.ogg), [Garage door opening](https://commons.wikimedia.org/wiki/File:Garage_door_opening.ogg) | Aufprall, Lauf des Tors |
+| [Dreadful jarring of dis](https://commons.wikimedia.org/wiki/File:Dreadful_jarring_of_dis.ogg) | Aufprall |
+| [Rusty metal door clasp](https://commons.wikimedia.org/wiki/File:Rusty_metal_door_clasp.ogg) | Riegel, Aufprall (Stahl, Gitter) |
+| [Metal cabinet door jarring](https://commons.wikimedia.org/wiki/File:Metal_cabinet_door_jarring.ogg), [Open metallic door](https://commons.wikimedia.org/wiki/File:Open_metallic_door.ogg) | Scharnier (Stahl, Gitter) |
+| [Portail du cimetière du Mas Rillier](https://commons.wikimedia.org/wiki/File:Son_de_l%27ouverture_et_fermeture_du_portail_du_cimeti%C3%A8re_du_Mas_Rillier.ogg) (CC0, als `Portail.ogg` speichern) | Scheune, Tor, Scheppern |
+
+Neu erzeugen: Aufnahmen in einen Ordner laden, dann `python3 -I tools/tuerklaenge.py <Ordner>`.

@@ -340,3 +340,5 @@ const TAYLA = {
 for (const S of [BILLIE, TAYLA]) { const h = S.look.skin, k = (c, f) => Math.min(255, Math.round(((h >> c) & 255) * f)) << c; S.farben.lippe = S.farben.haut = k(16, 0.84) | k(8, 0.75) | k(0, 0.69); }
 export const SKINS = [BOB, SCHNUPP, BILLIE, TAYLA];
 export const [vorschauBob, vorschauSchnupp, vorschauBillie, vorschauTayla] = SKINS.map(ansicht);
+// Bauteile für weitere Parodie-Skins (skins-promi-teile.js)
+export { glocke, kette, schlauch, klecks, auf, nackterArm, bund, turnschuh, straehnen, gewHaar, haarbahnen, ponyform, hauttiefe, lidhaut, schlafzimmerblick, zartform, lippen };
