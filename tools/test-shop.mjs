@@ -6,7 +6,7 @@ const { skinById } = await import('../src/characters/skins/index.js');
 
 // Jede Ware hat Modell bzw. Bewegung, der Server kennt jede ID
 const gleich = (a, b, was) => assert.deepEqual([...a].sort(), [...b].sort(), was);
-gleich(KATEGORIEN.skin.liste.map(s => s.id), ids.SKIN_IDS, 'SKIN_IDS'); gleich(KATEGORIEN.gleiter.liste.map(s => s.id), ids.GLIDER_IDS, 'GLIDER_IDS'); gleich(KATEGORIEN.pose.liste.map(s => s.id), ids.SIEGPOSE_IDS, 'SIEGPOSE_IDS');
+gleich(KATEGORIEN.skin.liste.map(s => s.id), ids.SKIN_IDS, 'SKIN_IDS'); gleich(KATEGORIEN.gleiter.liste.map(s => s.id), ids.GLIDER_IDS, 'GLIDER_IDS'); gleich(KATEGORIEN.pose.liste.map(s => s.id), ids.SIEGPOSE_IDS, 'SIEGPOSE_IDS'); gleich(KATEGORIEN.messer.liste.map(s => s.id), ids.MESSER_IDS, 'MESSER_IDS');
 const waren = [];
 for (const [kat, k] of Object.entries(KATEGORIEN)) {
   gleich(k.liste.map(s => s.id), Object.keys(k.unlocks), kat + ': Freischaltung ohne Eintrag');

@@ -109,12 +109,13 @@ body.lobby-offen #intro:not([data-tab=spielen]){background:linear-gradient(270de
 .lb-kats [data-kat=kiste]{display:none}#intro[data-tab=shop] .lb-kats [data-kat=kiste]{display:revert}
 .kistenreihe{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:.6em}.lb-card.kiste img{aspect-ratio:3/2;object-fit:contain}.lb-card.habich img{filter:grayscale(.8) brightness(.5)}
 .lb-grid h3{grid-column:1/-1;display:flex;justify-content:space-between;align-items:baseline;gap:1em;margin:.7em 0 .1em;font-size:1.45em;line-height:1;font-weight:700}.lb-grid h3 small{font-size:.69em;font-weight:500;color:var(--leise)}
-.lb-spinner{position:absolute;inset:0;z-index:7;display:flex;flex-direction:column;justify-content:center;background:#050709cc;animation:sicht .2s;font-size:inherit}.lb-spinner[hidden]{display:none}
+.lb-spinner{position:absolute;inset:0;z-index:7;display:flex;flex-direction:column;justify-content:center;background:#050709f0;animation:sicht .2s;font-size:inherit}.lb-spinner[hidden]{display:none}
 .lb-spinner h2{margin:0 0 .7em;padding:0 var(--rand);font-size:3em;line-height:.95;font-weight:700;text-transform:uppercase}
 .sp-band{position:relative;overflow:hidden;height:17em;background:#0a0e10;-webkit-mask:linear-gradient(90deg,#0000,#000 14%,#000 86%,#0000);mask:linear-gradient(90deg,#0000,#000 14%,#000 86%,#0000)}
 .sp-lauf{position:absolute;left:50%;top:1em;display:flex;will-change:transform}.sp-lauf .lb-card{flex:none;width:12em;height:15em;margin-right:.6em}.sp-lauf .lb-card img{height:100%;aspect-ratio:auto}
 .sp-marke{position:absolute;left:50%;top:0;bottom:0;width:3px;margin-left:-1.5px;background:var(--bern);z-index:2}
 .sp-lauf .lb-card{position:relative;overflow:hidden;background:linear-gradient(#20262a,#12171a)}.sp-lauf .lb-card::after{content:"";position:absolute;left:0;right:0;bottom:0;height:4px;background:var(--rar)}
+.sp-fertig .sp-marke{opacity:0;transition:opacity .35s}
 .sp-fertig .sp-lauf .lb-card{transition:opacity .35s,transform .35s;opacity:.18}.sp-fertig .sp-lauf .lb-card.treffer{opacity:1;transform:scale(1.06);outline:2px solid var(--rar)}
 .sp-fuss{min-height:9.5em;padding:1.5em var(--rand) 0;display:flex;justify-content:space-between;align-items:flex-start;gap:2em}.sp-fuss small{display:block;color:var(--rar);font-size:1.17em;font-weight:600}.sp-fuss b{display:block;font-size:3em;line-height:1;font-weight:700}.sp-fuss span{display:block;margin-top:.35em;font-size:1.1em;color:#d3d2ca}
 .sp-knoepfe{display:flex;gap:.7em;flex:none}#intro .sp-knoepfe button{font-size:1.25em;font-weight:600;padding:.6em 1.3em;background:var(--flaeche2);color:var(--weiss)}#intro .sp-knoepfe button:hover,#intro .sp-knoepfe button.an{background:var(--weiss);color:var(--tinte)}#intro .sp-knoepfe button.an:hover{background:var(--bern)}

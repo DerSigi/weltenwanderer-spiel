@@ -429,7 +429,7 @@ export const EMOTES = [
   { id: 'windmuehle', name: 'Windmühle', rarity: 'epic', desc: 'Arme kreisen wie Mühlenflügel im Sturm.', pose: windmuehle },
   { id: 'erntestampfer', name: 'Erntestampfer', rarity: 'epic', desc: 'Stampfen, klatschen, drehen – Volkstanz zum Erntefest.', pose: erntestampfer },
   { id: 'applaus', name: 'Langsamer Applaus', rarity: 'uncommon', desc: 'Ganz großes Kino. Wirklich. Bravo.', pose: applaus },
-  { id: 'liegestuetze', name: 'Liegestütze', rarity: 'uncommon', desc: 'Während die anderen nachladen, wird hier trainiert.', pose: liegestuetze },
+  { id: 'liegestuetze', tief: true, name: 'Liegestütze', rarity: 'uncommon', desc: 'Während die anderen nachladen, wird hier trainiert.', pose: liegestuetze },
   { id: 'bizepsschau', name: 'Bizepsschau', rarity: 'rare', desc: 'Links der Berg, rechts der Berg, dazwischen viel Selbstvertrauen.', pose: bizepsschau },
   { id: 'hueftkreisel', name: 'Hüftkreisel', rarity: 'rare', desc: 'Die Hüfte macht, was sie will, der Finger zeigt zur Decke.', pose: hueftkreisel },
   { id: 'luftgitarre', name: 'Luftgitarre', rarity: 'rare', desc: 'Kein Instrument, kein Verstärker, trotzdem viel zu laut.', pose: luftgitarre },

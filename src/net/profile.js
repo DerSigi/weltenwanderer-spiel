@@ -1,8 +1,8 @@
 // Spielerprofile nach Benutzername: Fortschritt (EP, Runden, …) und gewählter Skin/Gleiter.
 // Läuft im Browser (fortschritt.js, Browser-Host) und auf dem Node-Server (gamelogic.js).
-// Ein Profil: { d: { sekunden, matches, kills, siege, ep }, skin, glider, siegpose, kauf, ts } – ts = Zeitpunkt der letzten Auswahl (ms),
+// Ein Profil: { d: { sekunden, matches, kills, siege, ep }, skin, glider, siegpose, messer, kauf, ts } – ts = Zeitpunkt der letzten Auswahl (ms),
 // kauf = im Shop gekaufte Dinge ('skin:<id>', …). Der Punktestand steht nirgends: Punkte = Siege minus Preise der Käufe (fortschritt.js).
-import { cleanSkin, cleanGlider, cleanSiegpose, cleanKauf } from './skinIds.js';
+import { cleanSkin, cleanGlider, cleanSiegpose, cleanMesser, cleanKauf } from './skinIds.js';
 import { cleanKonto } from './konto.js';
 
 export const STAT_KEYS = ['sekunden', 'matches', 'kills', 'siege', 'ep'];
@@ -18,7 +18,7 @@ const zahl = (v, max = MAX_WERT) => { v = Math.floor(+v); return Number.isFinite
 export function cleanProfil(p) {
   p = p && typeof p === 'object' ? p : {};
   const d = {}; for (const k of STAT_KEYS) d[k] = zahl(p.d?.[k]);
-  return { d, skin: cleanSkin(p.skin), glider: cleanGlider(p.glider), siegpose: cleanSiegpose(p.siegpose), kauf: cleanKauf(p.kauf), ts: zahl(p.ts, 1e14) };
+  return { d, skin: cleanSkin(p.skin), glider: cleanGlider(p.glider), siegpose: cleanSiegpose(p.siegpose), messer: cleanMesser(p.messer), kauf: cleanKauf(p.kauf), ts: zahl(p.ts, 1e14) };
 }
 /** Zwei Stände zusammenführen: Werte können nur wachsen, Käufe werden vereinigt, die neuere Auswahl gewinnt. */
 export function mergeProfil(a, b) {
@@ -26,7 +26,7 @@ export function mergeProfil(a, b) {
   a = cleanProfil(a); b = cleanProfil(b);
   const d = {}; for (const k of STAT_KEYS) d[k] = Math.max(a.d[k], b.d[k]);
   const neu = b.ts > a.ts ? b : a;
-  return { d, skin: neu.skin, glider: neu.glider, siegpose: neu.siegpose, kauf: cleanKauf([...a.kauf, ...b.kauf]), ts: neu.ts };
+  return { d, skin: neu.skin, glider: neu.glider, siegpose: neu.siegpose, messer: neu.messer, kauf: cleanKauf([...a.kauf, ...b.kauf]), ts: neu.ts };
 }
 
 /**
