@@ -52,6 +52,7 @@ export const AKTIONEN = [
   { code: 'KeyK', name: 'Karte wechseln', gruppe: 'Übungsplatz' },
   { code: 'KeyL', name: 'Beute zum Üben', gruppe: 'Übungsplatz' },
   { code: 'KeyF', name: 'Erkundungsflug', gruppe: 'Übungsplatz' },
+  { code: 'KeyP', name: 'Schießstand oder Gelände', gruppe: 'Übungsplatz' },
 ];
 for (const a of AKTIONEN) { a.id = (a.ort ? a.ort + ':' : '') + a.code; a.standard = [a.code, a.zweit || '']; }
 const nachId = new Map(AKTIONEN.map(a => [a.id, a]));

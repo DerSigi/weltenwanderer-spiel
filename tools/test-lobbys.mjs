@@ -36,6 +36,11 @@ try {
   kai.tu('einladen', { name: 'Ben' }); kai.tu('anfrage', { name: 'ben' }); await bis(() => ben.haus.anfragen[0] === 'Kai' && kai.haus.gesendet[0] === 'Ben', 'Anfrage'); assert(!ben.letzte('einladung'), 'Fremde können nicht einladen');
   ben.tu('annehmen', { name: 'Kai' }); await bis(() => kai.haus.freunde[0]?.on && ben.haus.freunde[0]?.name === 'Kai', 'befreundet'); assert.equal(ben.haus.anfragen.length, 0);
 
+  // Rangliste: nur Freunde und man selbst, ohne deren Partner; Gäste bekommen keine
+  const gustav = await new Spieler('Gustav').rein(), dora = await new Spieler('Dora', 'd').rein(); ben.send({ t: 'profil', profil: { d: { matches: 4, siege: 2, kills: 9, stat: { m: { dm: { n: 3, s: 2, k: 9, t: 1, b: 5 } }, p: [['Geheim', 3, 1]] } }, ts: 1 } }); await schlaf(400);
+  for (const s of [kai, gustav, dora]) s.tu('rangliste'); await bis(() => kai.letzte('rangliste') && dora.letzte('rangliste'), 'Rangliste'); assert.deepEqual(kai.letzte('rangliste').l.map(z => [z.name, z.ich, z.n, z.s, z.k]), [['Kai', true, 0, 0, 0], ['Ben', false, 4, 2, 9]]);
+  assert.equal(kai.letzte('rangliste').l[1].m.dm.b, 5); assert(!kai.log.some(m => JSON.stringify(m).includes('Geheim')), 'Partner bleiben privat'); assert.deepEqual(dora.letzte('rangliste').l.map(z => z.name), ['Dora']); assert(!gustav.letzte('rangliste')); for (const s of [gustav, dora]) s.ws.close(); await schlaf(300);
+
   // Zwei Lobbys spielen gleichzeitig auf verschiedenen Karten
   kai.send({ t: 'settings', map: 'fjord', botCount: 3 }); ben.send({ t: 'settings', spielart: 'dm', botCount: 2 }); await bis(() => kai.lobby.map === 'fjord' && ben.lobby.spielart === 'dm', 'eigene Einstellungen');
   kai.send({ t: 'start' }); ben.send({ t: 'start' }); await bis(() => kai.lobby.phase === 'match' && ben.lobby.phase === 'match', 'beide Runden laufen'); await schlaf(800);

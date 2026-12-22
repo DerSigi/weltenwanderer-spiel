@@ -107,6 +107,10 @@ export class LobbyHaus {
   haus(u, m) {
     const F = this.freunde, k = u.konto_, l = u.lobby;
     const online = (key) => [...this.nutzer.values()].filter(o => o.konto_ === key);
+    if (m.was === 'rangliste') { // Zahlen der Freunde, nur auf Anfrage und höchstens einmal je Sekunde. Partner bleiben privat.
+      const jetzt = Date.now(); if (!k || jetzt - (u.rangT || 0) < 1000) return; u.rangT = jetzt;
+      u.conn.send(JSON.stringify({ t: 'rangliste', l: [k, ...F.freunde(k)].map(f => { const d = this.profiles.get(f)?.d; return { name: F.zeige(f), ich: f === k, n: d?.matches || 0, s: d?.siege || 0, k: d?.kills || 0, m: d?.stat.m || {} }; }) })); return;
+    }
     const mitglied = () => this.leute(l).find(o => o.id === m.id && o !== u);
     switch (m.was) {
       case 'anfrage': case 'annehmen': {
