@@ -59,6 +59,7 @@ node dist/weltenwanderer-server.cjs 8080   # Server, dann http://localhost:8080 
 | `src/main.js` | Spielschleife, Bewegung, Schießen, HUD, Netzwerk-Client, Tod/Blut-Anzeige |
 | `src/render/` | **Grafik.** `grafik.js`: einziger Zeichenweg des Spiels (`grafik.render(dt)`), Qualitätsstufen `STUFEN`, Sonne mit zwei Schattenkaskaden, Umgebungskarte. `texturen.js` + `texturDateien.js`: Texturstapel. `spiegelung.js`: Bildschirm-Spiegelungen (SSR). `gas.js`: Giftgas der Zone (Gasbank im Raum, `grafik.setGas({x,z,r})`, Schritte je Stufe in `STUFEN.gas`). `himmel.js`: Himmel und Sonnenstand |
 | `klaenge/` | Aufnahmen echter Schüsse (CC0, Herkunft in `klaenge/README.md`), geschnitten von `tools/klaenge.py`, eingebettet über `src/game/klangDateien.js` |
+| `src/game/tuerklang.js` | **Türgeräusche** je Bauart (`tuerBauart`: holz, stahl, gitter, scheune, tor) aus Aufnahmen echter Türen, `klaenge/tuer_*`, gemischt von `tools/tuerklaenge.py`, eingebettet über `tuerklangDateien.js`. Der Aufprall liegt in der Datei am Ende der Bewegung: Wer `TUER_ZEIT` ändert, mischt neu |
 | `texturen/` | Kachelbare PBR-Bilder (`_c` Farbe, `_n` Normale + Rauheit), erzeugt von `tools/texturen.py`, werden in die HTML-Datei eingebettet |
 | `src/net/gamelogic.js` | **Server-Logik** (läuft im Node-Server UND im Browser für Solo): Match, Zone, Truhen-Beute, Treffer, Blutung |
 | `src/net/bots.js` | Bots anlegen (auch als Mitspieler im Team eines Menschen), Absprung, Landung an Truhen, Takt (`updateBots`) |
