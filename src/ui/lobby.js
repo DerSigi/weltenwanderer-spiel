@@ -23,6 +23,8 @@ import { RARITIES } from '../game/weapons.js';
 import * as F from '../game/fortschritt.js';
 import { kontoName } from '../game/konto.js';
 import { createBuehne } from './buehne.js';
+import { klappe, klappKopf } from './freunde.js';
+import { createStatistik } from './statistik.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -141,15 +143,15 @@ export function createLobby({ onLook, onEmote, poseOf, sound = null, renderer = 
 
   // ---------- Freundesliste (Tailscale) ----------
   const fBox = $('lbFriends'), fBtn = $('lbFriendsBtn');
-  let fOpen = null; // null = automatisch: offen, solange Tailscale nicht verbunden ist (danach stehen die Freunde als Hologramm auf der Bühne)
+  let fOpen = klappe.offen; // null = automatisch: offen, solange Tailscale nicht verbunden ist (danach stehen die Freunde als Hologramm auf der Bühne)
   function hudFriends() {
     const offen = fOpen ?? (friends.phase !== 'online' || !holoFriends().length);
     fBtn.hidden = !friends.available; fBox.hidden = !friends.available || !offen;
-    fBtn.setAttribute('aria-pressed', String(offen && friends.available));
+    fBtn.setAttribute('aria-expanded', String(offen && friends.available));
     if (!friends.available) return;
     const peers = friends.peers || [], on = peers.filter(p => p.Online);
     $('lbFriendsCount').textContent = on.length; fBtn.classList.toggle('on', on.length > 0);
-    const head = `<header><h3>Freunde</h3><small>${friends.phase === 'online' ? `${on.length} online` : 'Nicht verbunden'}</small></header>`;
+    const head = klappKopf(friends.phase === 'online' ? `${on.length} online` : 'Nicht verbunden');
     if (friends.phase !== 'online') {
       fBox.innerHTML = head + `<p>${friends.phase === 'login' ? 'Tailscale wartet auf deine Anmeldung.' : 'Verbinde das Spielnetz, dann siehst du hier alle Geräte deiner Freunde und kannst sie in deine Lobby holen.'}</p><div class="foot"><button type="button" class="knopf" data-f="open">${friends.phase === 'login' ? 'Anmelden' : 'Tailscale verbinden'}</button></div>`;
       return;
@@ -161,11 +163,13 @@ export function createLobby({ onLook, onEmote, poseOf, sound = null, renderer = 
         : '<p>Noch keine Geräte sichtbar. Teile dein Spielgerät mit Freunden (Link im Tailscale-Fenster).</p>') +
       `<div class="foot"><button type="button" class="knopf" data-f="open">${friends.room ? 'Runde verwalten' : 'Tailscale-Menü'} <kbd>F8</kbd></button></div>`;
   }
+  const klappen = (an) => { klappe.offen = fOpen = an; hudFriends(); };
   fBox.addEventListener('click', (e) => {
+    if (e.target.closest('[data-klapp]')) { klappen(false); fBtn.focus({ focusVisible: false }); return; }
     const b = e.target.closest('[data-f]'); if (!b || !ts) return;
     if (b.dataset.f === 'open') ts.open(); else if (b.dataset.f === 'invite') ts.invite(b.dataset.id); else ts.join(b.dataset.id);
   });
-  fBtn.addEventListener('click', () => { fOpen = fBox.hidden; hudFriends(); });
+  fBtn.addEventListener('click', () => klappen(fBox.hidden));
   /** Zustand des Tailscale-Spielnetzes (aus spielnetz.js): { available, phase, peers, room, host } */
   lobby.setFriends = (info) => {
     const k = JSON.stringify(info);
@@ -389,6 +393,8 @@ export function createLobby({ onLook, onEmote, poseOf, sound = null, renderer = 
     $('lbEpInfo').textContent = `EP pro Minute ${F.EP.minute}, pro Runde ${F.EP.match}, pro Eliminierung ${F.EP.kill}, pro Sieg ${F.EP.sieg}. Jeder Sieg bringt außerdem einen Siegpunkt für den Shop.`;
   }
 
+  const statistik = lobby.statistik = createStatistik({ el: $('lbStatistik'), esc });
+
   // ---------- Reiter ----------
   function tab(name) {
     for (const b of intro.querySelectorAll('[data-tab]')) b.setAttribute('aria-selected', b.dataset.tab === name);
@@ -397,12 +403,13 @@ export function createLobby({ onLook, onEmote, poseOf, sound = null, renderer = 
     if (lobby.preview || lobby.emoteId || lobby.kat !== 'skin' || lobby.kiste || name === 'shop') { lobby.kiste = null; lobby.preview = null; lobby.emoteId = null; lobby.kat = 'skin'; vorwahl(); rebuild(); }
     sicher = null; if (auswahl()) hudSpind();
     if (name === 'fortschritt') hudFortschritt();
+    if (name === 'statistik') statistik.zeigen();
   }
   intro.querySelector('.lb-tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) tab(b.dataset.tab); });
 
   hudLevel(); rebuild(); setMyTag();
   const q = new URLSearchParams(location.search);
-  tab(['spind', 'shop', 'fortschritt'].includes(q.get('lobby')) ? q.get('lobby') : 'spielen');
+  tab(['spind', 'shop', 'fortschritt', 'statistik'].includes(q.get('lobby')) ? q.get('lobby') : 'spielen');
   if (q.get('kat') === 'kiste') { waehleKiste(F.kisten()[0].id); rebuild(); hudSpind(); } else if (KATEGORIEN[q.get('kat')]) { lobby.kat = q.get('kat'); lobby.preview = null; vorwahl(); rebuild(); hudSpind(); }
   document.body.classList.toggle('lobby-offen', !!buehne); weiter();
   bereit?.then(() => { if (!buehne) return; buehne.neu(); offen.length = 0; for (const k of thumbs.keys()) offen.push(k); thumbs.clear(); if (auswahl()) hudSpind(); });
@@ -410,7 +417,7 @@ export function createLobby({ onLook, onEmote, poseOf, sound = null, renderer = 
   /** Profil wurde gewechselt (anderer Name) oder vom Host übernommen: Auswahl, Stufe und Spind neu zeigen */
   lobby.refreshProfil = () => {
     lobby.skinId = F.getAuswahl('skin'); lobby.gliderId = F.getAuswahl('gleiter'); lobby.poseId = F.getAuswahl('pose'); lobby.messerId = F.getAuswahl('messer'); lobby.preview = null; vorwahl();
-    hudLevel(); setMyTag(); rebuild(); hudSpind(); if (intro.dataset.tab === 'fortschritt') hudFortschritt();
+    hudLevel(); setMyTag(); rebuild(); hudSpind(); if (intro.dataset.tab === 'fortschritt') hudFortschritt(); if (intro.dataset.tab === 'statistik') statistik.zeigen();
   };
   lobby.skin = () => lobby.skinId;
   lobby.glider = () => lobby.gliderId;
