@@ -29,7 +29,7 @@ export function createSchadenklang(sound) {
         rauschen(z, 0, 'highpass', 2600, 5200, 0.7, 0.22, 0.34); ton(z, 0, 'triangle', 900, 210, 0.3, 0.2);
         for (let i = 0; i < 12; i++) { const f = zufall(2300, 6200); ton(z, 0.02 + (i / 12) ** 1.4 * 0.42 + zufall(0, 0.02), 'sine', f, f * 0.97, zufall(0.07, 0.2), 0.13 * (1 - i / 16)); }
       } else if (schild > 0) { // Glockiger Schlag mit unreinen Obertönen
-        const f = zufall(1120, 1240); ton(z, 0, 'sine', f, f * 0.94, 0.24, 0.2 * k); ton(z, 0, 'sine', f * 1.51, f * 1.45, 0.17, 0.13 * k); ton(z, 0, 'sine', f * 2.76, f * 2.7, 0.1, 0.08 * k); rauschen(z, 0, 'bandpass', 4200, 3000, 1.2, 0.05, 0.22 * k);
+        const f = zufall(1120, 1240); ton(z, 0, 'sine', f, f * 0.94, 0.24, 0.36 * k); ton(z, 0, 'sine', f * 1.51, f * 1.45, 0.17, 0.23 * k); ton(z, 0, 'sine', f * 2.76, f * 2.7, 0.1, 0.13 * k); rauschen(z, 0, 'bandpass', 4200, 3000, 1.2, 0.05, 0.34 * k);
       }
       if (leben > 0) { // Schlag in den Körper
         ton(z, 0, 'sine', zufall(150, 175), 46, 0.2, 0.75 * k); rauschen(z, 0, 'lowpass', 900, 160, 0.6, 0.13, 0.85 * k); rauschen(z, 0, 'bandpass', 2100, 1200, 0.8, 0.06, 0.5 * k);
