@@ -13,6 +13,7 @@ tools/test-karten.mjs
 tools/test-stadt.mjs
 tools/test-bruecke.mjs
 tools/test-interaktiv.mjs
+tools/test-bots-ki.mjs
 tools/test-fahrzeuge.mjs
 tools/test-profile.mjs
 tools/test-update.mjs

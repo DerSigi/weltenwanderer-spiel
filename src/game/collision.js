@@ -27,6 +27,7 @@ export class Collision {
     this.version = (this.version || 0) + 1; // der Server erkennt daran, dass die neue Welt steht
     if (this.geo) this.geo.dispose();
     this.tueren = colliderGeos.tueren || null; this.glocken = colliderGeos.glocken || null; // bewegliche Türblätter und Bedienpunkte (world/interaktiv.js)
+    this.interaktiv = colliderGeos.interaktiv || null; this.kistenAus = colliderGeos.kisten || null; this.kistenListe = null;
     // Oberfläche je Dreieck (userData.oberflaeche der Teile) für passende Einschläge
     this.teile = []; let n = 0;
     for (const g of colliderGeos) { n += g.index ? g.index.count : g.attributes.position.count; this.teile.push(n, g.userData.oberflaeche || null); }
@@ -37,6 +38,8 @@ export class Collision {
   }
   /** Dieselbe Welt ohne bewegliche Türblätter: für Wegenetze, denn Bots öffnen Türen selbst. */
   ohneTueren() { return Object.create(this, { tueren: { value: null } }); }
+  /** Feste Kistenplätze der Karte (world/kisten.js), im Browser und auf dem Server gleich; entsteht beim ersten Gebrauch. */
+  get kisten() { if (!this.kistenListe) { this.kistenListe = this.kistenAus?.(this) || []; this.kistenAus = null; } return this.kistenListe; }
   /** Wegenetz für Bots (nur Stadtkarten, sonst null); entsteht beim ersten Gebrauch. */
   get navi() { return this.naviNetz ||= this.naviAus?.() || null; }
   /**
