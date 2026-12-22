@@ -3,7 +3,7 @@
 // Der Server legt <datei>.bereit an, sobald er neu gestartet werden darf. Löscht das Skript <datei>, geht das Spiel normal weiter.
 import fs from 'node:fs';
 
-export const WARNUNG_MS = 60000, GEDULD_MS = 120000;
+export const WARNUNG_MS = 60000, GEDULD_MS = 120000, RUNDEN_MS = 10 * 60000;
 
 export class UpdateWaechter {
   constructor(game, datei, { uhr = () => Date.now(), warnung = WARNUNG_MS, geduld = GEDULD_MS } = {}) {
@@ -22,6 +22,7 @@ export class UpdateWaechter {
     if (this.st === 'neustart') { if (t - this.ab > this.geduld) { console.log('Update nicht eingespielt, es geht normal weiter.'); this.aufraeumen(); this.setze(null); } return; }
     if (leer || this.st === 'countdown' && t - this.ab >= this.warnung) { this.setze('neustart'); try { fs.writeFileSync(this.datei + '.bereit', ''); } catch (e) { console.log('Update-Freigabe fehlgeschlagen: ' + e.message); this.aufraeumen(); this.setze(null); } return; }
     if (this.st !== 'countdown') { if (this.game.phase === 'lobby') return this.setze('countdown'); if (this.st !== 'wartet') return this.setze('wartet'); }
+    if (this.st === 'wartet' && t - this.ab >= RUNDEN_MS) this.game.startSperre = true; // bei mehreren Lobbys läuft sonst immer irgendwo eine Runde
     if (t - this.gemeldet >= 3000) this.melden();
   }
 }

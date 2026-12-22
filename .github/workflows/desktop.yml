@@ -49,6 +49,7 @@ jobs:
       - name: Spiel bauen
         run: |
           node build.mjs
+          node tools/test-lobbys.mjs
           mkdir -p spiel-out
           cp dist/index.html spiel-out/Weltenwanderer.html
           cp dist/weltenwanderer-server.cjs spiel-out/
