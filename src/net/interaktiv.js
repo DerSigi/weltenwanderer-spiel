@@ -3,7 +3,7 @@
 import { GRIFF_WEITE } from '../world/tueren.js';
 
 const TOLERANZ = 1.2, TAKT = 250; // m Zuschlag für die Netzverzögerung, ms zwischen zwei Handgriffen
-const luft = new Set(['bus', 'fall', 'glide', 'seil']);
+const luft = new Set(['bus', 'fall', 'glide', 'seil', 'sitz']);
 
 function schalte(game, T, id, zustand, by) { if (T.setze(id, zustand)) game.broadcast({ t: 'tuer', id, z: zustand, by }); }
 

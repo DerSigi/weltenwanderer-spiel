@@ -16,18 +16,36 @@ if (!karten.length) { // je Karte ein eigener Prozess, das Gelände ist global
   const codes = await Promise.all(MAPS.map(m => new Promise(f => spawn(process.execPath, [fileURLToPath(import.meta.url), m.id], { stdio: 'inherit' }).on('close', f))));
   process.exit(codes.some(Boolean) ? 1 : 0);
 }
-const map = karten[0], w = buildWorld(new Scene(), { collisionOnly: true, map }), col = new Collision(w.colliders, w.terrain), T = col.tueren, I = w.interaktiv;
+const map = karten[0], w = buildWorld(new Scene(), { collisionOnly: true, map }), col = new Collision(w.colliders, w.terrain, w.instanzen, w.plan?.netz), T = col.tueren, I = w.interaktiv;
 const fuss = new Vector3(); let zeit = 1e6; T.jetzt = () => zeit;
 const boden = (x, y, z) => Math.max(heightAt(x, z), col.floorBelow(x, y + 0.5, z, 1.4) ?? -Infinity);
-/** Läuft quer durch die Öffnung (von seite aus) und meldet, wie weit man auf der anderen Seite kommt. */
-function durch(t, seite, quer = 0) {
-  const c = Math.cos(t.ry), s = Math.sin(t.ry), nx = s * seite, nz = c * seite, p = new Vector3(t.x + nx * 1.5 + quer * c, 0, t.z + nz * 1.5 - quer * s); p.y = boden(p.x, t.y + 0.3, p.z);
-  for (let i = 0; i < 90; i++) { p.x -= nx * 0.05; p.z -= nz * 0.05; p.y = boden(p.x, p.y, p.z); fuss.set(p.x, p.y + 0.47, p.z); const r = col.capsule(fuss, 1.33, 0.35); p.x += r.dx; p.z += r.dz; } // Stufen bis 0,47 m wie im Spiel
+/** Läuft quer durch die Öffnung (von seite aus, Start im Abstand ab) und meldet, wie weit man auf der anderen Seite kommt. mitte = zur Türmitte halten. */
+function durch(t, seite, quer = 0, { welt = col, ab = 1.5, mitte = false } = {}) {
+  const c = Math.cos(t.ry), s = Math.sin(t.ry), nx = s * seite, nz = c * seite, p = new Vector3(t.x + nx * ab + quer * c, 0, t.z + nz * ab - quer * s); p.y = boden(p.x, t.y + 0.3, p.z);
+  for (let i = 0; i < 90; i++) {
+    if (mitte && Math.abs(p.y - t.y) > 0.5 && (p.x - t.x) * nx + (p.z - t.z) * nz > 0) return -ab; // Treppenloch oder Stufen vor der Tür: näher anfangen
+    if (mitte) { const k = Math.max(-0.03, Math.min(0.03, (t.x - p.x) * c - (t.z - p.z) * s)); p.x += k * c; p.z -= k * s; }
+    p.x -= nx * 0.05; p.z -= nz * 0.05; p.y = boden(p.x, p.y, p.z); fuss.set(p.x, p.y + 0.47, p.z); const r = welt.capsule(fuss, 1.33, 0.35); p.x += r.dx; p.z += r.dz; } // Stufen bis 0,47 m wie im Spiel
   return -((p.x - t.x) * nx + (p.z - t.z) * nz);
 }
 
 let n = 0;
-T.liste.forEach((t, id) => {
+if (w.instanzen) { // Stadtkarten: zehntausende Türen, aber jeder Haustyp ist gleich gebaut. Jede Tür jedes Haustyps einmal.
+  // In eingerichteten Häusern stehen Möbel und Wände nah an der Tür: offen heißt hier, sie versperrt nichts, was ohne sie frei wäre.
+  const ohne = col.ohneTueren(), da = new Set(); let id = 0;
+  for (const o of w.instanzen) for (let k = 0; k < (o.typ.daten.tueren || []).length; k++, id++) {
+    if (da.has(o.typ.id + k)) continue; da.add(o.typ.id + k); const t = T.liste[id], ort = `${map} ${o.typ.id} Tür ${k} bei ${t.x.toFixed(1)}, ${t.y.toFixed(1)}, ${t.z.toFixed(1)}`; let seiten = 0;
+    for (const seite of [1, -1]) {
+      let ab = 1.5, frei = 0; T.zuruecksetzen(); for (; ab > 0.55; ab -= 0.3) if ((frei = durch(t, seite, 0, { welt: ohne, ab, mitte: true })) > 0.4) break;
+      if (frei <= 0.4) continue; seiten++; const opt = { ab, mitte: true };
+      if (durch(t, seite, 0, opt) >= 0) assert.fail(ort + ': zu, aber man kommt durch');
+      for (const auf of [1, -1]) { T.setze(id, auf); zeit += 5000; const d = durch(t, seite, 0, opt); assert.ok(d > Math.min(1, frei - 0.15), `${ort}: offen (${auf}), aber versperrt von Seite ${seite}: ${d.toFixed(2)} statt ${frei.toFixed(2)}`); n++; }
+    }
+    assert.ok(seiten, ort + ': auch ohne Tür von keiner Seite begehbar');
+    for (const [gx, gz] of t.griffe) assert.ok(T.naechste(gx, t.y, gz) >= 0, ort + ': Griff unerreichbar');
+  }
+  assert.equal(id, T.liste.length, 'Reihenfolge der Türen');
+} else T.liste.forEach((t, id) => {
   const s = Math.sin(t.ry), c = Math.cos(t.ry), ort = `${map} Tür ${id} (${t.typ}) bei ${t.x.toFixed(1)}, ${t.z.toFixed(1)}`;
   for (const q of t.fluegel === 2 ? [-t.b / 4, t.b / 4] : [0]) for (const seite of [1, -1]) {
     const von = new Vector3(t.x + s * seite * 1.2 + q * c, t.y + 1.3, t.z + c * seite * 1.2 - q * s), dir = new Vector3(-s * seite, 0, -c * seite);
@@ -70,6 +88,8 @@ g.handle(conn, { t: 'settings', teamSize: 1, botCount: 1 }); g.handle(conn, { t:
 for (const q of g.players.values()) if (q !== bot) { q.state = { p: [3000, -50, 0], po: 'idle' }; q.alive = q === p; }
 bot.state.p = [t.x - s * 1.6, boden(t.x - s * 1.6, t.y + 0.3, t.z - c * 1.6), t.z - c * 1.6]; bot.state.po = 'idle'; bot.state.inv = [{ w: bot.ai.w, m: 5 }]; bot.ai.goal = [t.x + s * 9, t.z + c * 9];
 g.zone = { ...g.zone, cx: t.x, cz: t.z, ncx: t.x, ncz: t.z, r: 900, nr: 900, waitEnd: Infinity, shrinkEnd: Infinity }; g.lastBotTick = now; let weit = -9;
-for (let i = 0; i < 40; i++) { now += 100; zeit += 100; bot.ai.until = now + 9e4; updateBots(g, now); weit = Math.max(weit, (bot.state.p[0] - t.x) * s + (bot.state.p[2] - t.z) * c); }
+const N = col.navi; let drueben = -1; // Stadt: Bots folgen dem Wegenetz, Ziel ist der nächste Netzpunkt hinter der Tür
+if (N) for (let i = 0, bd = 9; i < N.p.length / 3; i++) { const dx = N.p[i * 3] - t.x, dz = N.p[i * 3 + 2] - t.z, d = Math.hypot(dx, dz); if (Math.abs(N.p[i * 3 + 1] - t.y) < 0.5 && dx * s + dz * c > 0.9 && d < bd) { bd = d; drueben = i; } }
+for (let i = 0; i < 40; i++) { now += 100; zeit += 100; bot.ai.until = now + 9e4; if (N) bot.ai.plan = { k: drueben, bis: now + 9e4 }; updateBots(g, now); weit = Math.max(weit, (bot.state.p[0] - t.x) * s + (bot.state.p[2] - t.z) * c); }
 assert.ok(T.zustand[id] !== 0 && weit > 0.8, `${map}: Bot kommt nicht durch die Tür (Zustand ${T.zustand[id]}, ${weit.toFixed(2)} m)`);
 console.log(`OK · ${map}: ${T.liste.length} Türen (${n} Durchgänge), ${I.winden.length} Winden, ${I.rutschen.length} Seilrutschen, ${I.glocken.length} Glocken, Server und Bots`);

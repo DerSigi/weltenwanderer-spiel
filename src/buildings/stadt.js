@@ -220,6 +220,7 @@ export function haus(ctx, o) {
   return fertig();
 
   function fertig() {
+    for (const i of o.scharnier || []) tueren[i].ry += Math.PI; // Tür schlägt an der anderen Seite an, sonst steht das offene Blatt im Weg (prüft tools/test-interaktiv.mjs)
     const hoehe = turm.reduce((m, q) => Math.max(m, dachY + q[2] * h), dachY + 2.8);
     g.userData = { name: o.name, footprint: Math.hypot(X, ZT), hoehe, masse: [b, t], navi, tueren, beute, stockwerke: n }; return g;
   }
@@ -332,18 +333,18 @@ const L = [true, false], RE = [false, true], B2 = [true, true];
 export const HAUSTYPEN = {
   reihe1: { name: 'Reihenhaus', b: 9, t: 16, n: 4, sockel: 0.9, tuer: 0, plan: 3, leiter: null, raum: 20 },
   reihe2: { name: 'Reihenhaus', b: 9, t: 17, n: 3, sockel: 0.9, tuer: 2, seite: -1, plan: 8, raum: 24 },
-  reihe3: { name: 'Reihenhaus', b: 9, t: 16, n: 5, stil: 'kalk', tuer: 1, plan: 21, raum: 22 },
+  reihe3: { name: 'Reihenhaus', b: 9, t: 16, n: 5, stil: 'kalk', tuer: 1, plan: 21, raum: 22, scharnier: [15] },
   miet1: { name: 'Mietshaus', fahne: 'HOTEL', b: 12, t: 19, n: 5, leiter: 'vorn', plan: 5, wasserturm: true, raum: 22 },
   miet2: { name: 'Mietshaus mit Laden', schild: 'BÄCKEREI HARTWIG', b: 15, t: 19, n: 5, erd: 'laden', leiter: 'hinten', seite: -1, plan: 12, wasserturm: true, raum: 24 },
   miet3: { name: 'Mietshaus mit Laden', schild: 'WASCHSALON', b: 12, t: 18, n: 4, erd: 'laden', leiter: 'vorn', plan: 17, raum: 20, schaden: 0.4 },
-  eckL: { name: 'Eckhaus mit Laden', schild: 'FEINKOST AM ECK', b: 18, t: 19, n: 4, erd: 'laden', seiten: L, seite: 1, leiter: 'hinten', plan: 31, wasserturm: true },
+  eckL: { name: 'Eckhaus mit Laden', schild: 'FEINKOST AM ECK', b: 18, t: 19, n: 4, erd: 'laden', seiten: L, seite: 1, leiter: 'hinten', plan: 31, wasserturm: true, scharnier: [46] },
   eckR: { name: 'Eckhaus mit Laden', schild: 'EISENWAREN BRANDT', b: 18, t: 19, n: 4, erd: 'laden', seiten: RE, seite: -1, leiter: 'hinten', plan: 34, wasserturm: true },
   eckHL: { name: 'Eckhaus', b: 15, t: 19, n: 6, seiten: L, seite: 1, plan: 45, stil: 'kalk', raum: 22 },
   eckHR: { name: 'Eckhaus', b: 15, t: 19, n: 6, seiten: RE, seite: -1, plan: 46, stil: 'kalk', raum: 22 },
   buero1: { name: 'Bürohaus', b: 21, t: 19, n: 5, stil: 'beton', nutzung: 'buero', seiten: B2, plan: 52, raum: 60 },
-  buero2: { name: 'Bürohaus', schild: 'BUCHHANDLUNG', fahne: 'KONTOR', b: 18, t: 20, n: 7, stil: 'kalk', nutzung: 'buero', erd: 'laden', seite: -1, plan: 57, raum: 45 },
-  hoch1: { name: 'Hochhaus', b: 24, t: 20, n: 4, stil: 'kalk', nutzung: 'buero', seiten: B2, plan: 61, raum: 60, turm: [[22, 12, 14, 3.5], [16, 9, 7, 3.5]] },
-  hoch2: { name: 'Hochhaus', schild: 'KAUFHAUS LINDEN', fahne: 'LINDEN', b: 30, t: 20, n: 4, stil: 'beton', nutzung: 'buero', erd: 'laden', seiten: B2, seite: -1, plan: 66, raum: 70, turm: [[26, 12.5, 26, 3.5]] },
+  buero2: { name: 'Bürohaus', schild: 'BUCHHANDLUNG', fahne: 'KONTOR', b: 18, t: 20, n: 7, stil: 'kalk', nutzung: 'buero', erd: 'laden', seite: -1, plan: 57, raum: 45, scharnier: [14] },
+  hoch1: { name: 'Hochhaus', b: 24, t: 20, n: 4, stil: 'kalk', nutzung: 'buero', seiten: B2, plan: 61, raum: 60, scharnier: [37], turm: [[22, 12, 14, 3.5], [16, 9, 7, 3.5]] },
+  hoch2: { name: 'Hochhaus', schild: 'KAUFHAUS LINDEN', fahne: 'LINDEN', b: 30, t: 20, n: 4, stil: 'beton', nutzung: 'buero', erd: 'laden', seiten: B2, seite: -1, plan: 66, raum: 70, turm: [[26, 10, 26, 4.75]] },
   hoch3: { name: 'Hochhaus', b: 24, t: 20, n: 3, stil: 'beton', nutzung: 'buero', seiten: B2, plan: 69, raum: 60, turm: [[21, 12, 19, 3.6]] },
   nadel: { name: 'Eisenhafener Turm', b: 36, t: 24, n: 5, stil: 'kalk', nutzung: 'buero', seiten: B2, plan: 73, raum: 70, turm: [[32, 16, 12, 3.5], [24, 13, 12, 3.5], [16, 11, 8, 3.5], [10, 8, 4, 3.5]], spitze: 26 },
   lager1: { name: 'Lagerhaus', b: 24, t: 20, n: 2, h: 4.4, nutzung: 'lager', seiten: B2, plan: 81, leiter: 'hinten', schaden: 0.6 },
