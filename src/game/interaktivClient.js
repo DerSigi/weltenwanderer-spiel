@@ -8,7 +8,7 @@ import { BLATT, baueBlatt, baueAusleger, baueWinde, baueSeilbock, baueRolle, bau
 import { ART } from './effekte.js';
 import { armIK } from '../characters/player.js';
 
-const SICHT = 120, MAX_BLATT = 600, VOEGEL = 14, SCHWAERME = 3; // m, Blätter je Art, Vögel je Schwarm
+const SICHT = 120, MAX_BLATT = 600, VOEGEL = 14, SCHWAERME = 3; // m, Blätter zusammen, Vögel je Schwarm
 const TOENE = [0xffffff, 0xd8cdbd, 0xb9c0b4, 0xe6d3b8].map(c => new THREE.Color(c));
 const OBEN = new THREE.Vector3(0, 1, 0), _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _e = new THREE.Euler(), _v = new THREE.Vector3();
 const sanft = (k) => k * k * (3 - 2 * k);
@@ -165,12 +165,12 @@ export class InteraktivClient {
     });
   }
   tuerenZeichnen() {
-    const T = this.T, zahl = {}, cx = this.auge.x, cz = this.auge.z, n = Math.ceil(SICHT / 16); if (!T) return;
+    const T = this.T, zahl = {}, cx = this.auge.x, cz = this.auge.z, n = Math.ceil(SICHT / 16); let summe = 0; if (!T) return;
     this.gesehen ??= new Set(); this.gesehen.clear();
     // Zellen von innen nach außen, damit bei sehr vielen Türen die nahen Vorrang haben
     for (let r = 0; r <= n; r++) for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j += Math.abs(i) === r ? 1 : 2 * r || 1) {
       for (const id of T.zelle(cx + i * 16, cz + j * 16) || []) {
-        const t = T.liste[id], bl = BLATT[t.blatt] ? t.blatt : t.typ; zahl[bl] ??= 0; if (this.gesehen.has(id) || Math.hypot(t.x - cx, t.z - cz) > SICHT || zahl[bl] + t.fluegel > MAX_BLATT) continue; this.gesehen.add(id);
+        const t = T.liste[id], bl = BLATT[t.blatt] ? t.blatt : t.typ; zahl[bl] ??= 0; if (this.gesehen.has(id) || Math.hypot(t.x - cx, t.z - cz) > SICHT || summe + t.fluegel > MAX_BLATT) continue; this.gesehen.add(id); summe += t.fluegel;
         const netze = this.zeichne(bl), w = (this.anim.get(id)?.jetzt ?? T.zustand[id]) * TUER_WINKEL, [bw, bh] = BLATT[bl];
         for (let b = 0; b < t.fluegel; b++) {
           const o = T.blatt(t, b, w); _m.compose(_p.set(o.ax, t.y + 0.01, o.az), _q.setFromAxisAngle(OBEN, T.drehung(t, b, w)), _s.set(o.w / bw, (t.h - 0.02) / bh, 1));

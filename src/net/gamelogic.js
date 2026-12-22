@@ -11,7 +11,7 @@ import { aufstellen, kartenwechsel, tickFahrzeuge, fahrNachricht, fahrzeugListe,
 import { nutze, tuerenZu } from './interaktiv.js';
 import { laerm } from './botKampf.js';
 import { hoertPing, hoertChat } from './botTeam.js';
-import { rawHeight, heightAt, LOBBY, WORLD_SIZE, DEFAULT_MAP, cleanMap, setMap as setTerrainMap, MAPS, kartenFuer, extraMap } from '../world/terrain.js';
+import { rawHeight, heightAt, LOBBY, WORLD_SIZE, DEFAULT_MAP, cleanMap, setMap as setTerrainMap, MAPS, ZUFALL, kartenFuer, extraMap } from '../world/terrain.js';
 import { randomWeaponId, WEAPONS, AMMO, AMMO_IDS } from '../game/weapons.js';
 import { GEAR, GEAR_FX, randomGear, gearItem, gearTier } from '../game/gear.js';
 import { damage as hitVitals, applyCare, MAX_SUPPLIES } from '../game/field/vitals.mjs';
@@ -30,6 +30,8 @@ export const MEDS = { bandage: { name: 'Verband', max: 8, time: 2.5 }, tournique
   supply: { name: 'Versorgungspaket', max: MAX_SUPPLIES, time: 1.8 } };
 function randomMed() { const r = Math.random(); return r < 0.55 ? 'bandage' : r < 0.8 ? 'tourniquet' : 'medkit'; }
 
+const KARTE_WARTEN = 20000; // ms, so lange wartet der Start höchstens auf Spieler, die die ausgeloste Karte noch bauen
+
 export class GameServer {
   /**
    * collision: Hinderniswelt für Bots. collisionFor(mapId) (nur Node-Server) baut sie bei einem
@@ -38,7 +40,7 @@ export class GameServer {
    */
   constructor(collision = null, { collisionFor = null, profiles = null } = {}) {
     this.collision = collision; this.collisionFor = collisionFor; this.profiles = profiles; this.anmelden = profiles && createAnmeldung(profiles); this.botCount = collision ? 8 : 0;
-    this.map = DEFAULT_MAP; this.spielart = 'royale'; this.royaleMap = DEFAULT_MAP; this.modus = null; // Spielart (modi.js); modus = laufende Runde darin, null im Battle Royale
+    this.map = DEFAULT_MAP; this.spielart = 'royale'; this.royaleMap = DEFAULT_MAP; this.zufall = false; this.gespielt = null; this.startWarten = null; this.modus = null; // Spielart (modi.js); modus = laufende Runde darin, null im Battle Royale
     this.players = new Map(); this.items = new Map(); this.opened = new Set();
     this.nextId = 1; this.nextItem = 1; this.timers = [];
     this.phase = 'lobby'; this.teamSize = 2; this.host = null; this.bus = null; this.zone = null; this.startTeams = 0; this.lastZoneTick = 0;
@@ -53,7 +55,7 @@ export class GameServer {
   /** So viele Bots spielen mit: die gewählte Zahl, bei festen Plätzen (Sprengsatz) füllen sie nur auf. */
   arenaBots() { const n = modusById(this.spielart).plaetze; return n ? Math.max(0, n - [...this.players.values()].filter(p => !p.bot).length) : this.botCount; }
   lobbyInfo() {
-    return { t: 'lobby', map: this.map, spielart: this.spielart, botCount: this.botCount, maxBots: MAX_BOTS, teamSize: this.teamSize, host: this.host, phase: this.phase,
+    return { t: 'lobby', map: this.map, zufall: this.zufall, spielart: this.spielart, botCount: this.botCount, maxBots: MAX_BOTS, teamSize: this.teamSize, host: this.host, phase: this.phase,
       players: [...this.players.values()].map(p => ({ id: p.id, bot: !!p.bot, name: p.name, color: p.color, skin: p.skin, glider: p.glider, team: p.team, alive: p.alive, inMatch: p.inMatch, kills: p.kills })) };
   }
 
@@ -172,11 +174,13 @@ export class GameServer {
       }
       case 'settings': {
         if (p.id !== this.host || this.phase !== 'lobby') break;
+        if (this.startWarten) { this.sendTo(p, this.lobbyInfo()); break; } // die ausgeloste Karte wird gerade gebaut
+        const zufall = msg.map === ZUFALL.id; if (msg.map != null) this.zufall = zufall;
         if (msg.teamSize != null) this.teamSize = Math.max(1, Math.min(4, msg.teamSize | 0));
         if (this.collision && Number.isInteger(msg.botCount) && msg.botCount >= 0 && msg.botCount <= MAX_BOTS) this.botCount = msg.botCount;
-        if (msg.map != null) this.merkeKarte(msg.map); // vor der Spielart, damit nicht erst eine falsche Karte gebaut wird
+        if (msg.map != null && !zufall) this.merkeKarte(msg.map); // vor der Spielart, damit nicht erst eine falsche Karte gebaut wird
         if (msg.spielart != null) this.setSpielart(msg.spielart);
-        if (msg.map != null) this.waehleKarte(msg.map);
+        if (msg.map != null && !zufall) this.waehleKarte(msg.map);
         this.broadcast(this.lobbyInfo()); break;
       }
       case 'klasse': if (KLASSEN.some(k => k.id === msg.k)) p.klasse = msg.k; break; // Ausrüstung ab dem nächsten Einstieg
@@ -190,9 +194,11 @@ export class GameServer {
         if (!p.bot && (this.phase==='end' || (this.phase==='match' &&
             ![...this.players.values()].some(o=>!o.bot && o.alive && o.inMatch)))) this.backToLobby();
         break;
-      case 'start': if (p.id !== this.host || this.phase !== 'lobby') break;
+      case 'start': if (p.id !== this.host || this.phase !== 'lobby' || this.startWarten) break;
         if (this.startSperre) { this.sendTo(p, { t: 'toast', text: 'Gleich kommt ein Update, danach geht es weiter' }); break; } // update.js
-        this.startMatch(); break;
+        if (this.zufall) this.auslosen(); else this.startMatch();
+        break;
+      case 'karteFertig': if (p.baut === msg.map) p.baut = null; break; // Client hat die Karte aus „map“ gebaut
       case 'heal': {
         if (!p.alive || p.down || !MEDS[msg.kind]) break;
         if (msg.kind === 'bandage') p.bleed.light = false;
@@ -246,13 +252,26 @@ export class GameServer {
     else this.broadcast(this.lobbyInfo());
   }
 
+  /** Zufällige Karte: auslosen (nie zweimal hintereinander dieselbe) und starten, sobald alle Menschen sie gebaut haben. */
+  auslosen() {
+    const alle = kartenFuer(modusById(this.spielart)), l = alle.length > 1 ? alle.filter(k => k.id !== this.gespielt) : alle;
+    const id = l[Math.floor(Math.random() * l.length)].id;
+    if (id === this.map) { this.startMatch(); return; }
+    this.setMap(id); this.startWarten = this.now() + KARTE_WARTEN;
+  }
+  /** Wer nach KARTE_WARTEN noch baut, steigt später ein. Im Browser muss auch die Kollision der Bots schon getauscht sein (fzWarten). */
+  pruefeStart(now) {
+    if (now < this.startWarten && (this.fzWarten || [...this.players.values()].some(p => !p.bot && p.baut))) return;
+    this.startWarten = null; if (!this.startSperre) this.startMatch();
+  }
+
   /** Kartenwechsel (nur in der Lobby): Gelände tauschen, alle auf den neuen Übungsplatz setzen. */
   setMap(id) {
     id = cleanMap(id); if (id === this.map) return;
     this.map = id;
     if (this.collisionFor) this.collision = this.collisionFor(id); else setTerrainMap(id);
     this.items.clear(); this.opened.clear(); tuerenZu(this); kartenwechsel(this);
-    for (const p of this.players.values()) { p.state = null; if (!p.bot) this.sendTo(p, { t: 'map', map: id, spawn: this.lobbySpot() }); }
+    for (const p of this.players.values()) { p.state = null; p.baut = p.bot ? null : id; if (!p.bot) this.sendTo(p, { t: 'map', map: id, spawn: this.lobbySpot() }); }
   }
 
   /** Spezialitems: Späherdrohne (Team sieht Gegner) und Glutregen-Luftschlag. */
@@ -347,7 +366,7 @@ export class GameServer {
     }
   }
   backToLobby() {
-    this.timers.length = 0; this.modus = null;
+    this.timers.length = 0; this.modus = null; this.startWarten = null;
     clearBots(this);
     this.phase = 'lobby'; this.items.clear(); this.opened.clear(); tuerenZu(this); this.bus = null; this.zone = null;
     for (const p of this.players.values()) { p.alive = true; p.hp = 100; p.shield = 0; p.state = null; p.kills = 0; p.inMatch = false; p.ping = null; p.bleed = { light: false, heavy: false }; p.down = null; p.helping = 0; p.aus = false; p.getarnt = 0; }
@@ -358,7 +377,7 @@ export class GameServer {
   startMatch() {
     const list = [...this.players.values()];
     if (!list.length) return;
-    this.botTakt = null;
+    this.botTakt = null; this.gespielt = this.map;
     if (modusById(this.spielart).arena) {
       this.items.clear(); this.opened.clear(); tuerenZu(this); this.bus = null; this.zone = null; this.phase = 'match'; this.lastBotTick = this.now();
       this.modus = neuerModus(this, this.spielart, extraMap().arena); this.modus.start(); return;
@@ -430,6 +449,7 @@ export class GameServer {
     if (this.modus) { if (this.phase === 'match') this.modus.tick(now, teil, teile); return; }
     if (this.phase === 'match' && this.botCount) updateBots(this,now,teil,teile);
     tickFahrzeuge(this, now);
+    if (this.startWarten) this.pruefeStart(now);
     tickDowned(this, now);
     if (this.phase === 'match' && now - (this.lastBleed || 0) >= 1000) {
       this.lastBleed = now;
@@ -485,5 +505,5 @@ export function createWsConnection(url, onMessage, onClose) {
   ws.onclose = () => onClose && onClose();
   ws.onopen = () => { queue.forEach(m => ws.send(m)); queue.length = 0; };
   const send = (msg) => { const s = JSON.stringify(msg); ws.readyState === 1 ? ws.send(s) : queue.push(s); };
-  return { local: false, hello(name, skin, glider, profil, konto) { send({ t: 'hello', name, skin, glider, profil, konto }); }, send };
+  return { local: false, hello(name, skin, glider, profil, konto, zusatz) { send({ t: 'hello', name, skin, glider, profil, konto, ...zusatz }); }, send }; // zusatz: Lobbycode und Sitz (ui/freunde.js)
 }
