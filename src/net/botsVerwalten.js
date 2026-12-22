@@ -1,11 +1,11 @@
 // Bots während einer laufenden Runde hinzufügen und kicken. Nur der Gastgeber, nur in den Runden-Modi mit Wiedereinstieg (modi.js):
 // Im Battle Royale gibt es keinen Einstieg mitten in der Runde, im Sprengsatz sind die Plätze fest und Bots füllen auf.
 // Gilt für die laufende Runde, die Bot-Zahl aus der Lobby (`botCount`) bleibt für die nächste stehen.
-import { modusById } from './modi.js';
+import { modusById, mitBots } from './modi.js';
 import { neuerBot } from './botsArena.js';
 
 /** Darf man in dieser Spielart mitten in der Runde Bots verwalten? (auch der Client fragt hier) */
-export const botsFrei = (spielart) => { const m = modusById(spielart); return !!m.arena && !m.plaetze; };
+export const botsFrei = (spielart) => { const m = modusById(spielart); return !!m.arena && mitBots(m); };
 export const botListe = (game) => [...game.players.values()].filter(p => p.bot);
 
 /** Nachricht `bot {was:'dazu', team?}`, `bot {was:'weg', id}` oder `bot {was:'alle'}` vom Gastgeber. */

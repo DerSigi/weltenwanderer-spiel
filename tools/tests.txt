@@ -8,6 +8,7 @@ tools/test-bots-verwalten.mjs
 tools/test-daecher.mjs
 tools/test-teams.mjs
 tools/test-modi.mjs
+tools/test-surf.mjs
 tools/test-orte.mjs
 tools/test-bombe.mjs
 tools/test-bombenklang.mjs
@@ -18,6 +19,8 @@ tools/test-ansehen.mjs
 tools/test-revive.mjs
 tools/test-ping.mjs
 tools/test-karten.mjs
+tools/test-kisten-raster.mjs
+tools/test-kapsel.mjs
 tools/test-stadt.mjs allein
 tools/test-bruecke.mjs
 tools/test-interaktiv.mjs

@@ -1,3 +1,4 @@
+import { kistenBei } from '../world/kistenRaster.js';
 import { SKIN_IDS, GLIDER_IDS, SIEGPOSE_IDS } from './skinIds.js';
 // Gegner werden genau einmal auf dem Server simuliert, auch im lokalen Spiel. Hier stehen Absprung, Landung und der Takt;
 // Entscheidungen: botHirn.js, Persönlichkeiten: botTypen.js, Wege: botWege.js + wegsuche.js, Beute: botBeute.js, Gefecht: botKampf.js, Team: botTeam.js.
@@ -40,7 +41,7 @@ function wagenBei(game,x,z,belegt) {
 
 /** Landeplatz bei einer Truhe: Mutige springen dorthin, wo schon andere landen, Vorsichtige und Sammler an ruhige Ecken. */
 function truhenplatz(game,x,z,weit,typ,ziele) {
-  const l=game.collision.kisten.filter(k=>k.kind==='chest' && Math.hypot(k.x-x,k.z-z)<weit); if (!l.length) return landing(x,z,game.collision);
+  const l=kistenBei(game.collision.kisten,x,z,weit).filter(k=>k.kind==='chest' && Math.hypot(k.x-x,k.z-z)<weit); if (!l.length) return landing(x,z,game.collision);
   let best=null, bw=-1e9;
   for (let i=0;i<8;i++) { const k=l[Math.floor(Math.random()*l.length)]; let n=0, voll=0; for (const p of ziele) { const L=Math.hypot(p[0]-k.x,p[2]-k.z); if (L<45) n++; if (L<12) voll++; } const w=(typ.mut+typ.neugier>1.4?1:-1.5)*Math.min(n,3)+Math.random()-voll*4; // möglichst jeder eine eigene Truhe
     if (w>bw) { bw=w; best=k; } }
