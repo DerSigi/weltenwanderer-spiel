@@ -118,7 +118,22 @@ function teilnetz(g, test) { // Dreiecke nach Schwerpunkt auswählen, Eckpunkte 
 }
 const aufdicken = (g, d) => { const P = g.attributes.position, N = g.attributes.normal; for (let i = 0; i < P.count; i++) { const k = typeof d === 'function' ? d(P.getX(i), P.getY(i), P.getZ(i)) : d; P.setXYZ(i, P.getX(i) + N.getX(i) * k, P.getY(i) + N.getY(i) * k, P.getZ(i) + N.getZ(i) * k); } return g; };
 /** Haut des Kopfes (Kopie), dicke = Abstand über der Haut, test = Ausschnitt. Für Sturmhauben, Kapuzen, Masken. */
-export const kopfhaut = (test, dicke = 0) => aufdicken(weich ? glaetten(verforme(teilnetz(kopfNetz(), test), zart, false)) : teilnetz(kopfNetz(), test), dicke);
+export const kopfhaut = (test, dicke = 0) => { const g = weich ? glaetten(verforme(teilnetz(kopfNetz(), test), zart, false)) : teilnetz(kopfNetz(), test); return aufdicken(gesicht ? umformen(g, gesicht) : g, dicke); };
+// Eigene Gesichtsform eines Kostüms: gesicht(x, y, z) → [x, y, z] in Koordinaten des Kopfgelenks (kopf(b, { gesicht })). Ausschnitte (test) gelten weiter für das unverformte Gesicht.
+let gesicht = null;
+const amGesicht = (p) => (gesicht ? gesicht(...p) : p);
+/** Führt fn mit der Gesichtsform aus, damit eigene Bärte, Frisuren und Masken aus kopfhaut() mitgeformt werden. */
+export function mitGesicht(form, fn) { const alt = gesicht; gesicht = form; try { return fn(); } finally { gesicht = alt; } }
+function umformen(g, f) { // Punkte und Normalen (über zwei verschobene Tangenten)
+  const P = g.attributes.position, N = g.attributes.normal, e = 0.0008;
+  for (let i = 0; i < P.count; i++) {
+    const p = [P.getX(i), P.getY(i), P.getZ(i)], n = [N.getX(i), N.getY(i), N.getZ(i)], h = Math.abs(n[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+    const kreuz = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], norm = (a) => { const l = len(...a) || 1; return a.map((v) => v / l); };
+    const t = norm(kreuz(h, n)), b = kreuz(n, t), q = f(...p), r = (d) => f(p[0] + d[0] * e, p[1] + d[1] * e, p[2] + d[2] * e).map((v, k) => v - q[k]), m = norm(kreuz(r(t), r(b)));
+    P.setXYZ(i, ...q); N.setXYZ(i, ...m);
+  }
+  return g;
+}
 // Zarteres Gesicht: schmalerer Kiefer und Hals, kleinere Nase, flachere Brauen (nur Formänderung unterhalb der Augen)
 let weich = false;
 const glaetten = (g) => { const p = g.attributes.position, n = g.attributes.normal, h = g.attributes.hell; for (let i = 0; i < p.count; i++) { const x = p.getX(i) / 0.0058, y = (p.getY(i) - 0.16) / 0.0095, z = (p.getZ(i) - 0.0) / 0.0095, l = len(x, y, z) || 1, k = p.getY(i) > 0.05 ? 0.38 : 0, a = [n.getX(i) * (1 - k) + x / l * k, n.getY(i) * (1 - k) + y / l * k, n.getZ(i) * (1 - k) + z / l * k], q = len(...a); n.setXYZ(i, a[0] / q, a[1] / q, a[2] / q); h.setX(i, 0.5 + h.getX(i) * 0.5); } return g; };
@@ -128,8 +143,8 @@ const gewHals = (x, y, z) => { const k = stufe(-0.04, 0.035, y); return ['torso'
 const istLippe = (x, y, z) => z < -0.07 && Math.abs(x) < 0.0235 - Math.abs(y - 0.1018) * 0.9 && y > 0.0918 && y < 0.1112 - Math.abs(Math.abs(x) - 0.005) * 0.12;
 /** haaransatz: true, wenn Kopfhaut mit Haar bedeckt ist */
 export const imHaar = (x, y, z) => y > 0.222 - 0.03 * stufe(0.03, 0.07, Math.abs(x)) - stufe(-0.05, 0.02, z) * 0.1 + (z < -0.02 && z > -0.05 && Math.abs(x) > 0.055 ? -0.02 : 0);
-export function kopf(bau, { haare = 1, bart = 0.5, sturmhaube = false, saat = 1, wimpern = false, unterHut = false, zartesGesicht = false } = {}) {
-  weich = zartesGesicht;
+export function kopf(bau, { haare = 1, bart = 0.5, sturmhaube = false, saat = 1, wimpern = false, unterHut = false, zartesGesicht = false, gesicht: form = null, brauen = 1 } = {}) {
+  weich = zartesGesicht; gesicht = form;
   if (sturmhaube) { // Haut nur um die Augen, darüber Strick
     bau.add('head', 'haut', 'haut', kopfhaut((x, y, z) => z < -0.02 && y > 0.138 && y < 0.2));
     const offen = (x, y, z) => z < -0.03 && ((y - 0.167) / 0.0215) ** 2 + (Math.max(0, Math.abs(x) - 0.028) / 0.028) ** 2 < 1;
@@ -141,24 +156,24 @@ export function kopf(bau, { haare = 1, bart = 0.5, sturmhaube = false, saat = 1,
   // Augen: Lederhaut, Iris, Pupille als Ringe einer Kugel; Lider als Kugelstreifen darüber
   const [ax, ay, az, ar] = AUGE;
   for (const s of [-1, 1]) {
-    const o = [s * ax, ay, az], um = (t0, tl, seg, r) => xf(schale(r, 0, PI * 2, t0, tl, 14, seg), ...o, -PI / 2, 0, 0);
+    const o = amGesicht([s * ax, ay, az]), um = (t0, tl, seg, r) => xf(schale(r, 0, PI * 2, t0, tl, 14, seg), ...o, -PI / 2, 0, 0);
     bau.add('head', 'weiss_auge', 'auge', um(0.5, 1.1, 4, ar)); bau.add('head', 'iris', 'auge', um(0.22, 0.29, 2, ar + 0.0003)); bau.add('head', 0x050505, 'auge', um(0, 0.23, 2, ar + 0.0005));
     const lid = (oben) => flaeche(12, 4, (u, v) => {
       const w = (u - 0.5) * 2, az_ = w * 1.18, kante = oben ? 0.27 * Math.sqrt(Math.max(0, 1 - w * w)) + 0.02 * w * s - 0.06 : -0.25 * Math.sqrt(Math.max(0, 1 - w * w)) + 0.02 * w * s - 0.03, e = misch(kante, oben ? 1.05 : -0.95, v), r = ar + 0.0016 + (v < 0.1 ? -0.0006 : 0) + v * 0.0016;
       return [o[0] + r * sin(az_) * cos(e), o[1] + r * sin(e), o[2] - r * cos(az_) * cos(e), v < 0.1 ? 0.34 : 0.7 + 0.3 * v];
     }, { offen: true, dreh: !oben });
     bau.add('head', 'haut', 'haut', lid(true), lid(false));
-    const braue = flaeche(8, 2, (u, v) => { const x = 0.011 + u * 0.04, y = 0.1835 + 0.0055 * sin(u * 2.3) - u * u * 0.004 + (v - 0.5) * 0.0065 * (1 - u * 0.55); let z = -0.12; for (let i = 0; i < 30; i++) z += kopfSdf(x, y, z) * 0.8; return [s * x, y, z - 0.0004]; }, { offen: true, dreh: s > 0 });
-    if (!sturmhaube) bau.add('head', 'haar', 'haar', fell(braue, { n: 60, lang: 0.0075, dick: 0.0007, neig: [s * 1.3, 0.35, 0.1], streu: 0.25, saat: 9 + s }));
+    const braue = flaeche(8, 2, (u, v) => { const x = 0.011 + u * 0.04, y = 0.1835 + 0.0055 * sin(u * 2.3) - u * u * 0.004 + (v - 0.5) * 0.0065 * brauen * (1 - u * 0.55); let z = -0.12; for (let i = 0; i < 30; i++) z += kopfSdf(x, y, z) * 0.8; return amGesicht([s * x, y, z - 0.0004]); }, { offen: true, dreh: s > 0 });
+    if (!sturmhaube && brauen) bau.add('head', 'braue', 'haar', fell(braue, { n: Math.round(60 * brauen), lang: 0.0075, dick: 0.0007, neig: [s * 1.3, 0.35, 0.1], streu: 0.25, saat: 9 + s }));
     if (wimpern) bau.add('head', 0x0c0a09, 'haar', fell(flaeche(8, 1, (u, v) => { const w = (u - 0.5) * 1.9, e = 0.30 * Math.sqrt(1 - w * w) - 0.02 + v * 0.04, r = ar + 0.002; return [o[0] + r * sin(w * 1.18) * cos(e), o[1] + r * sin(e), o[2] - r * cos(w * 1.18) * cos(e)]; }, { offen: true, dreh: false }), { n: 40, lang: 0.006, dick: 0.0004, neig: [s * 0.3, 0.5, 0], streu: 0.1 }));
     if (!sturmhaube) { // Ohr: Muschel mit Rand
       const ohr = flaeche(14, 6, (u, v) => { const a = u * PI * 2, k = sin(v * PI / 2), rr = 0.95 + 0.05 * cos(a), tief = (v < 0.55 ? 0.0085 * stufe(0, 0.5, v) : 0.0085 - 0.006 * stufe(0.6, 1, v)) + 0.0015 * sin(a * 2 + 1) * (1 - v); const R = 1 - v; return [tief, sin(a) * 0.031 * R * rr + (sin(a) < 0 ? 0.004 * R : 0), cos(a) * 0.0175 * R * (1 + 0.18 * sin(a)), v > 0.62 ? 0.62 : 1 - 0.1 * k]; }, { dreh: null });
-      bau.add('head', 'haut', 'haut', xf(xf(ohr, 0, 0, 0, 0, 0, 0, s, 1, 1), s * 0.0725, 0.152, 0.018, 0.18, -s * 0.42, s * 0.08));
+      bau.add('head', 'haut', 'haut', xf(xf(ohr, 0, 0, 0, 0, 0, 0, s, 1, 1), ...amGesicht([s * 0.0725, 0.152, 0.018]), 0.18, -s * 0.42, s * 0.08));
       if (s < 0) ohr.index.array.reverse();
     }
   }
   if (haare && !sturmhaube) haarschnitt(bau, haare, saat, unterHut ? (x, y, z) => imHaar(x, y, z) && y < 0.2 : imHaar);
-  weich = false;
+  weich = false; gesicht = null;
 }
 /** Kurzhaar: Kappe über der Kopfhaut plus Haarspitzen. lang 1 = Kurzhaar, 0.4 = geschoren, 2 = voll. */
 export function haarschnitt(bau, lang = 1, saat = 1, test = imHaar) {

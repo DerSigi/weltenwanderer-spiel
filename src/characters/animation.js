@@ -28,7 +28,7 @@ const dreh = (q, nick, gier, roll) => q.setFromEuler(E.set(nick, gier, roll, 'YX
 const WAFFE = { aim: 0, liegt: false, pitch: 0, gier: 0, roll: 0, dy: 0, rueck: 0 };
 
 /** Bein so stellen, dass der Knöchel bei (x, y, z) im Raum der Figur steht; Knie zeigt nach vorn (gier), Fuß bekommt nick/gier. */
-function stelleBein(p, L, x, y, z, nick, gier) {
+export function stelleBein(p, L, x, y, z, nick, gier) {
   const leg = L ? p.legL : p.legR, shin = L ? p.shinL : p.shinR, foot = L ? p.footL : p.footR;
   qA.copy(p.hips.quaternion).invert(); vZ.set(x, y, z).sub(p.hips.position).applyQuaternion(qA).sub(leg.position);
   const d = klemm(vZ.length(), 0.18, BEIN * 0.997); vD.copy(vZ).normalize();
@@ -91,6 +91,8 @@ export class Leben {
   zufall() { this.z = (this.z + 0x6d2b79f5) >>> 0; let t = Math.imul(this.z ^ (this.z >>> 15), 1 | this.z); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
   /** Hat geschossen: Waffe in Anschlag, Rückstoß, eine Weile wachsam bleiben. */
   schuss(kraft = 1) { this.aim = Math.max(this.aim, 0.85); this.kampf = 3.5; this.stand = 0; this.stoss = Math.min(1.3, this.stoss + 0.7 * kraft); this.geste = null; }
+  /** Messerangriff: kurzer Hieb zur Seite oder Stich nach vorn. */
+  hieb(stich) { this.hiebT = 0; this.stich = !!stich; this.hiebSeite = -(this.hiebSeite || -1); this.kampf = 3; this.stand = 0; this.geste = null; }
   /** Wurde getroffen: kurzes Zusammenzucken. */
   treffer() { this.treff = 1; this.treffSeite = this.zufall() < 0.5 ? -1 : 1; this.kampf = Math.max(this.kampf, 3); this.stand = 0; this.geste = null; }
   winken() { if (!this.geste && !this.bewaffnet) { this.geste = WINKEN; this.gesteT = 0; } }
@@ -123,6 +125,7 @@ export class Leben {
     this.luft += ((luft ? 1 : 0) - this.luft) * nach(dt, luft ? 11 : 18);
     for (let n = Math.ceil(dt / 0.02), h = dt / n; n > 0; n--) { this.federV += (-this.feder * 190 - this.federV * 19) * h; this.feder += this.federV * h; }
     this.feder = klemm(this.feder, -0.3, 0.05);
+    if (this.hiebT != null && (this.hiebT += dt / (this.stich ? 0.7 : 0.42)) >= 1) this.hiebT = null;
     this.stoss *= Math.exp(-dt * 13); this.treff *= Math.exp(-dt * 6);
 
     // Schrittphase aus dem zurückgelegten Weg, Zähler für Schrittgeräusche
@@ -291,6 +294,7 @@ export class Leben {
       WAFFE.aim = a; WAFFE.pitch = this.nick * (1 - ruhig * 0.6) * (1 - lad * 0.6) - ruhig * 0.55 - sp * 0.42 + lad * 0.28 + this.stoss * 0.07 + o.wPitch + 0.02 * wippe * (1 - a);
       WAFFE.gier = ruhig * 0.42 + sp * 0.75 + l * g * (1 - sp) * (1 - a) * 0.16 + 0.05 * q * (1 - a) + o.wGier + lad * 0.15; WAFFE.roll = -sp * 0.2 + lad * 0.4 + o.wRoll - 0.04 * q * (1 - a);
       WAFFE.dy = -0.03 * l * g * (1 - a) + atem * 0.004 + 0.012 * wippe * (1 - a * 0.7) + o.wy - ruhig * 0.02 + this.feder * 0.15; WAFFE.rueck = this.stoss * 0.045;
+      WAFFE.hieb = this.hiebT ?? 0; WAFFE.stich = this.stich; WAFFE.seite = this.hiebSeite || 1;
       halteWaffe(p, WAFFE);
       if (lad > 0.02) { // linke Hand holt ein Magazin vom Gürtel und führt es zur Waffe
         const c = (u * 0.75) % 1, k = c < 0.5 ? stufe(0.05, 0.4, c) : 1 - stufe(0.55, 0.9, c);
