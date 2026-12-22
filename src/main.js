@@ -366,6 +366,8 @@ const containers = []; // { cid, kind, group, lid, x, y, z, opened }
 function placeContainers() {
   if (extraMap()?.arena) return; // kleine Karte der Spielarten: feste Ausrüstung statt Kisten
   const rng = makeRng(4242); const chestProto = C.buildChest(ctx0(1)), crateProto = C.buildAmmoCrate(ctx0(2));
+  // clone() kopiert userData über JSON: Ein Verweis auf den Deckel würde je Kiste Geometrie und Texturen als Text mitkopieren (Eisenhafen: 30 s und 2 GB).
+  const deckel = { chest: chestProto.userData.lid, crate: crateProto.userData.lid }; chestProto.userData.lid = crateProto.userData.lid = null;
   const free = (x, z, hoehe) => { // hoehe: Stockwerk (Stadtkarten)
     let y = hoehe ?? heightAt(x, z); if (y < 1.5) return null;
     const f = hoehe != null ? null : col.floorBelow(x, y + 3, z, 3.5); if (f != null && f > y && f - y < 1.2) y = f; // Holzboden in Gebäuden
@@ -378,7 +380,7 @@ function placeContainers() {
     if (containers.some(c => Math.hypot(c.x - x, c.z - z) < 1.8 && (hoehe == null || Math.abs(c.y - hoehe) < 2))) return false;
     const y = free(x, z, hoehe); if (y == null) return false;
     const g = (kind === 'chest' ? chestProto : crateProto).clone(true); g.position.set(x, y, z); g.rotation.y = rot;
-    const lid = g.getObjectByName(kind === 'chest' ? chestProto.userData.lid.name : crateProto.userData.lid.name) || findLid(g, kind === 'chest' ? chestProto : crateProto);
+    const lid = (deckel[kind].name && g.getObjectByName(deckel[kind].name)) || findLid(g, kind === 'chest' ? chestProto : crateProto, deckel[kind]);
     g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
     containers.push({ innen: hoehe != null, cid: (kind === 'chest' ? 'c' : 'a') + containers.filter(c => c.kind === kind).length, kind, group: g, lid, x, y, z, opened: false });
     return true;
@@ -386,7 +388,7 @@ function placeContainers() {
   // feste, sinnvolle Plätze; in die Szene kommen sie erst in der Nähe (siehe world/lootSpots.js)
   for (const spot of lootSpots(world, { roadDist, heightAt })) for (const c of spot.cands) if (put(spot.kind, c.x, c.z, c.rot, c.y)) break;
 }
-function findLid(g, proto) { let idx = 0, found = null; proto.traverse(o => { if (o === proto.userData.lid) found = idx; idx++; }); idx = 0; let res = null; g.traverse(o => { if (idx === found) res = o; idx++; }); return res; }
+function findLid(g, proto, lid) { let idx = 0, found = null; proto.traverse(o => { if (o === lid) found = idx; idx++; }); idx = 0; let res = null; g.traverse(o => { if (idx === found) res = o; idx++; }); return res; }
 const myOpens = new Set(); // eigene Truhen (Ton spielt schon beim Öffnen)
 function setOpened(cid) {
   const c = containers.find(c => c.cid === cid); if (!c || c.opened) return;
