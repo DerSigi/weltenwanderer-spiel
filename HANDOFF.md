@@ -2,6 +2,7 @@
 
 ## In Arbeit
 _(Hier eintragen, bevor du anfängst: `- [Wer] Aufgabe – Dateien`. Danach wieder entfernen.)_
+- [Claude] Spielarten auf kleiner Häuserkampf-Karte – `src/net/modi.js`, `botsArena.js`, `rasternetz.js`, `src/game/modusClient.js`, `modusWelt.js`, `src/ui/modusHud.js`, Verzweigungen in `gamelogic.js` und `main.js`
 
 ## Offene Aufgaben
 - Synergien: Bots nutzen keine Gadgets und damit keine Synergien; Balance im echten Match prüfen
