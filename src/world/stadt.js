@@ -63,7 +63,9 @@ export function baueStadt(szene, plan, { ctxFor, collisionOnly = false } = {}) {
 function kistenplaetze(liste, plan, objekte) {
   const out = [], menge = plan.beuteDichte ?? 1; let n = 0; if (!menge) return out;
   for (const { i, plaetze, haus } of liste) {
-    const r = makeRng(9100 + n++ * 13), nimm = new Set(), auf = (kind, k) => { if (k < 0 || nimm.has(k)) return; nimm.add(k); const p = plaetze[k], [x, y, z] = inWelt(i, p.x, p.y, p.z); out.push({ kind, cands: [{ x, y, z, rot: p.rot + i.rot * Math.PI / 2, inside: true }] }); };
+    // Im offenen Rohbau sieht man vom Gehweg bis zur anderen Gebäudeseite und über mehrere Etagen.
+    const sicht = i.typ.id === 'rohbau' ? { weit: Math.hypot(...i.typ.daten.masse) + 8, hoch: i.typ.daten.hoehe } : null;
+    const r = makeRng(9100 + n++ * 13), nimm = new Set(), auf = (kind, k) => { if (k < 0 || nimm.has(k)) return; nimm.add(k); const p = plaetze[k], [x, y, z] = inWelt(i, p.x, p.y, p.z); out.push({ kind, cands: [{ x, y, z, rot: p.rot + i.rot * Math.PI / 2, inside: true, sicht }] }); };
     if (!haus) { for (let k = 0; k < plaetze.length; k++) auf(r() < 0.4 ? 'chest' : 'crate', k); continue; }
     const etagen = new Map(); plaetze.forEach((p, k) => { const e = Math.round(p.y * 2); if (!etagen.has(e)) etagen.set(e, []); etagen.get(e).push(k); });
     for (const l of etagen.values()) {

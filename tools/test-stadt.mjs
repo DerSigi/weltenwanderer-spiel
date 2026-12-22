@@ -5,6 +5,7 @@ import { GameServer } from '../src/net/gamelogic.js';
 import { Collision } from '../src/game/collision.js';
 import { buildWorld } from '../src/world/world.js';
 import { heightAt, LOBBY } from '../src/world/terrain.js';
+import { kistenUmfeld } from '../src/world/kistenRaster.js';
 import { lootSpots } from '../src/world/lootSpots.js';
 import { makeRng } from '../src/world/noise.js';
 
@@ -25,6 +26,25 @@ for (const t of world.interaktiv.tueren.liste.filter((_, i) => i % 97 === 0)) as
 // Kisten: genug, nie in Wänden und auf festem Boden
 const spots = lootSpots(world, {}), schlecht = spots.filter(({ cands }) => cands.every(c => { const f = col.floorBelow(c.x, c.y + 0.5, c.z, 1), k = col.capsule(v.set(c.x, c.y + 0.03, c.z), 0.9, 0.3); return f == null || Math.abs(f - c.y) > 0.25 || Math.hypot(k.dx, k.dz) > 0.02; })).length;
 assert.ok(spots.length > 12000 && schlecht < spots.length * 0.02, `${schlecht} von ${spots.length} Kisten stehen schlecht`);
+
+// Offene Rohbauten: Beim Eintreten und auf dem Weg zum Dach bleibt der ganze Bau im Sichtbereich.
+const bauten = world.instanzen.filter(i => i.typ.id === 'rohbau');
+assert.ok(bauten.length);
+const umfeld = kistenUmfeld(col.kisten, () => {});
+for (const i of bauten) {
+  const [b, t] = i.typ.daten.masse, dx = (i.rot % 2 ? t : b) / 2, dz = (i.rot % 2 ? b : t) / 2;
+  const kisten = col.kisten.filter(k => Math.abs(k.x - i.x) < dx && Math.abs(k.z - i.z) < dz);
+  assert.ok(kisten.length > 0);
+  const dach = Math.max(...kisten.map(k => k.y));
+  for (const [x, z] of [[i.x - dx - 4, i.z - dz], [i.x, i.z], [i.x + dx, i.z + dz]]) {
+    const nah = umfeld.bei(x, z);
+    for (const k of kisten) {
+      assert.ok(nah.includes(k) && Math.hypot(k.x - x, k.z - z) < k.weit, k.cid + ' beim Betreten');
+      assert.ok(Math.max(k.y - i.y, dach - k.y) < k.hoch, k.cid + ' beim Etagenwechsel');
+    }
+  }
+}
+assert.ok(col.kisten.some(k => k.weit === 32 && k.hoch === 7), 'geschlossene Zimmer behalten die kurze Sichtweite');
 
 // Räume: Wohnungen, Läden, Büros, Lager und Hotel kommen mit ihren Nebenräumen vor
 const arten = {}, gesehen = new Set();
