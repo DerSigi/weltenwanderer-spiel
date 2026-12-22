@@ -10,6 +10,7 @@ tools/test-teams.mjs
 tools/test-modi.mjs
 tools/test-orte.mjs
 tools/test-bombe.mjs
+tools/test-bombenklang.mjs
 tools/test-siegerehrung.mjs
 tools/test-schild.mjs
 tools/test-messer.mjs

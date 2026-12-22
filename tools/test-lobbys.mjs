@@ -31,6 +31,12 @@ try {
   const kai = new Spieler('Kai', 'a'), ben = new Spieler('Ben', 'b'), gast = new Spieler('Gustav'); await Promise.all([kai.rein(), ben.rein()]);
   assert.notEqual(kai.code, ben.code); assert(kai.leitet && ben.leitet, 'jeder leitet seine eigene Lobby'); assert.deepEqual([kai.mit, ben.mit], ['Kai', 'Ben']);
 
+  // Wie viele online sind: alle Lobbys zusammen, auch Fremde; ein Konto in zwei Fenstern zählt einmal
+  const online = async () => (await (await fetch(`http://127.0.0.1:${port}/online`)).json()).n;
+  await bis(() => kai.haus.online === 2 && ben.haus.online === 2, 'zwei online'); assert.equal(await online(), 2);
+  const kai2 = await new Spieler('Kai', 'a').rein(kai.code), fremd = await new Spieler('Fremder').rein(kai.code); await bis(() => ben.haus.online === 3 && fremd.haus.online === 3, 'Gast zählt, zweites Fenster nicht'); assert.equal(await online(), 3);
+  for (const s of [kai2, fremd]) s.ws.close(); await bis(() => ben.haus.online === 2, 'wer geht, zählt nicht mehr'); await bis(() => kai.mit === 'Kai', 'Kais Lobby wieder leer');
+
   // Freunde
   kai.tu('anfrage', { name: 'Niemand' }); await bis(() => kai.sagt(/kein Konto/), 'unbekannter Name');
   kai.tu('einladen', { name: 'Ben' }); kai.tu('anfrage', { name: 'ben' }); await bis(() => ben.haus.anfragen[0] === 'Kai' && kai.haus.gesendet[0] === 'Ben', 'Anfrage'); assert(!ben.letzte('einladung'), 'Fremde können nicht einladen');

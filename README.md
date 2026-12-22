@@ -38,7 +38,7 @@ Der Gastgeber speichert vom Passwort nur einen gesalzenen Hash. Es gibt keinen z
 | Auto (Standard) | Beginnt mit „Hoch“ und geht herunter, wenn die Bildrate dauerhaft unter 45 fällt |
 | Niedrig | Ältere Rechner: geringere Auflösung, wenig Gras, keine Spiegelungen |
 | Mittel | Volle Auflösung, Spiegelungen, mittlere Grasdichte |
-| Hoch | Aktuelle Macs und Spiele-PCs: dichtes Gras, feine Schatten, Bewegungsunschärfe |
+| Hoch | Aktuelle Macs und Spiele-PCs: dichtes Gras, feine Schatten |
 | Ultra | Starke Grafikkarten: höhere Auflösung als der Bildschirm, größte Sichtweite der Schatten |
 
 ## Mit Freunden spielen (LAN)
