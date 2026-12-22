@@ -4,6 +4,7 @@ import { Vector3 } from 'three';
 import { heightAt, LOBBY } from '../world/terrain.js';
 import { WEAPONS, fullReloadTime } from '../game/weapons.js';
 import { startRevive, stopHelping, REVIVE_RANGE } from './revive.js';
+import { botTuer } from './interaktiv.js';
 import { cast } from '../game/field/tactics.mjs';
 
 const names = ['Fink','Nebel','Rabe','Luchs','Kiesel','Frost','Esche','Komet',
@@ -86,7 +87,8 @@ function walk(pos,angle,dist,col,ai) {
     const floor=col.floorBelow(px,y+.42,pz,1.12);
     const py=Math.max(ground,floor??-Infinity);
     if (py<-.5 || Math.abs(py-y)>.62) continue;
-    const hit=col.capsule(new Vector3(px,py+.01,pz),1.8,.36);
+    // Kapsel ab Stufenhöhe: Schwellen und Stufen halten nicht auf (Bots kommen so durch Haustüren)
+    const hit=col.capsule(new Vector3(px,py+.45,pz),1.36,.36);
     if (Math.hypot(hit.dx,hit.dz)>.04 || Math.abs(hit.dy)>.04) continue;
     pos[0]=px; pos[1]=py; pos[2]=pz;
     return true;
@@ -97,7 +99,7 @@ function walk(pos,angle,dist,col,ai) {
 
 // ---------- Stadtkarten: Bots gehen auf dem Wegenetz (navnetz.js) durch Haustüren, über Treppen und Höfe ----------
 /** Zum Netzpunkt ziel laufen. Gibt true zurück, wenn der Bot dort steht. */
-function folge(bot,ziel,now,dt,N,tempo=4.5) {
+function folge(game,bot,ziel,now,dt,N,tempo=4.5) {
   const {ai,state:s}=bot;
   if (ai.zielPunkt!==ziel || !ai.weg) {
     const von=N.naechster(s.p[0],s.p[1],s.p[2],{sicht:true,weit:1}), a=von<0?N.naechster(...s.p):von;
@@ -111,7 +113,7 @@ function folge(bot,ziel,now,dt,N,tempo=4.5) {
     const k=ai.weg[ai.schritt], tx=N.p[k*3], ty=N.p[k*3+1], tz=N.p[k*3+2], [x,y,z]=s.p, d=Math.hypot(tx-x,tz-z);
     if (d<.02) { s.p=[tx,ty,tz]; ai.schritt++; continue; }
     const m=Math.min(d,rest), px=x+(tx-x)*m/d, pz=z+(tz-z)*m/d; rest-=m;
-    s.p=[px,N.col.floorBelow(px,y+.75,pz,1.7)??y+(ty-y)*m/d,pz]; s.y=Math.atan2(x-tx,z-tz);
+    botTuer(game,bot,Math.atan2(x-tx,z-tz)); s.p=[px,N.col.floorBelow(px,y+.75,pz,1.7)??y+(ty-y)*m/d,pz]; s.y=Math.atan2(x-tx,z-tz);
   }
   s.po=tempo>3?'run':'walk'; return false;
 }
@@ -131,7 +133,7 @@ function haeuserkampf(game,bot,now,dt,zone,target,distance,flee,mate,N) {
     const [mx,my,mz]=mate.state.p; if (Math.hypot(x-mx,z-mz)<REVIVE_RANGE*.7 && Math.abs(my-y)<1.2) { s.po='crouch'; s.y=Math.atan2(x-mx,z-mz); if (bot.helping!==mate.id) startRevive(game,bot,mate.id); return; }
     if (bot.helping) stopHelping(game,bot);
     if (now>=(ai.mateAb||0)) { ai.mateAb=now+1500; ai.matePunkt=N.naechster(mx,my,mz,{weit:1}); }
-    if (ai.matePunkt>=0) { if (folge(bot,ai.matePunkt,now,dt,N)) { if (!walk(s.p,Math.atan2(s.p[0]-mx,s.p[2]-mz),Math.min(.25,dt*3),game.collision,ai)) ai.mateSince-=dt*4000; } return; }
+    if (ai.matePunkt>=0) { if (folge(game,bot,ai.matePunkt,now,dt,N)) { if (!walk(s.p,Math.atan2(s.p[0]-mx,s.p[2]-mz),Math.min(.25,dt*3),game.collision,ai)) ai.mateSince-=dt*4000; } return; }
   }
   if (bot.helping) stopHelping(game,bot);
   if (flee) { if (!ai.flucht) { ai.flucht=true; ai.plan={k:N.zufall(zone.x+(game.zone.ncx-zone.x)*.8,zone.z+(game.zone.ncz-zone.z)*.8,Math.max(25,game.zone.nr*.5),Math.random()<.7?'fenster':'frei'),bis:now+90000}; if (ai.plan.k<0) ai.plan=null; } }
@@ -144,7 +146,7 @@ function haeuserkampf(game,bot,now,dt,zone,target,distance,flee,mate,N) {
         if (drin ? wurf<.6 : wurf<.25) ai.halt=now+1100;
         else { const deckung=!drin && wurf<.85, k=deckung?N.zufall(x,z,40,'fenster'):N.naechster(tx,ty,tz,{weit:1}); if (deckung) ai.neuAb=now+7000; if (k>=0) ai.plan={k,bis:now+8000}; }
       }
-      if (ai.plan && !(ai.halt>now)) folge(bot,ai.plan.k,now,dt,N,distance>35?4.5:3.2); else s.po='idle';
+      if (ai.plan && !(ai.halt>now)) folge(game,bot,ai.plan.k,now,dt,N,distance>35?4.5:3.2); else s.po='idle';
     } else if (distance<=13) { // Nahkampf: zur Seite ausweichen
       const side=Math.sin(now*.0016+bot.id)>0?1:-1; ai.weg=null; s.po=walk(s.p,Math.atan2(x-tx,z-tz)+side*1.67,Math.min(.31,dt*2.1),game.collision,ai)?'walk':'idle';
     } else s.po='idle';
@@ -155,7 +157,7 @@ function haeuserkampf(game,bot,now,dt,zone,target,distance,flee,mate,N) {
   }
   if (ai.wache>now && !flee) { s.po='idle'; s.y=ai.blick+Math.sin(now*.0007+bot.id)*.5; return; }
   if (!ai.plan || ai.plan.k<0 || now>=ai.plan.bis || ai.wache) vorhaben(game,bot,now,N);
-  if (ai.plan?.k>=0 && folge(bot,ai.plan.k,now,dt,N)) { const b=N.fenster.get(ai.plan.k); ai.spur=null; ai.blick=b??s.y; ai.wache=now+(b!=null?4000+Math.random()*7000:700); }
+  if (ai.plan?.k>=0 && folge(game,bot,ai.plan.k,now,dt,N)) { const b=N.fenster.get(ai.plan.k); ai.spur=null; ai.blick=b??s.y; ai.wache=now+(b!=null?4000+Math.random()*7000:700); }
 }
 
 function hunt(game,bot,now,dt,zone) {
@@ -184,7 +186,7 @@ function hunt(game,bot,now,dt,zone) {
     s.y=Math.atan2(x-mx,z-mz);
     if (md<REVIVE_RANGE*.7) { s.po='crouch'; if (bot.helping!==mate.id) startRevive(game,bot,mate.id); return; }
     if (bot.helping) stopHelping(game,bot);
-    s.po=walk(s.p,s.y,Math.min(.31,dt*4.5),game.collision,ai)?'run':'idle';
+    botTuer(game,bot,s.y); s.po=walk(s.p,s.y,Math.min(.31,dt*4.5),game.collision,ai)?'run':'idle';
     return;
   }
   const side=Math.sin(now*.0016+bot.id)>0?1:-1;
@@ -199,6 +201,7 @@ function hunt(game,bot,now,dt,zone) {
   s.y=Math.atan2(x-gx,z-gz);
   const advance=distance>22 || flee;
   const heading=s.y+(advance?0:side*1.67);
+  botTuer(game,bot,heading);
   s.po=walk(s.p,heading,Math.min(.31,dt*(advance?4.5:2.1)),game.collision,ai)?(advance?'run':'walk'):'idle';
   }
   if (bot.helping || !target || flee || distance>72) return;

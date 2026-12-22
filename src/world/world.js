@@ -13,6 +13,8 @@ import { bodenTextur, createGras } from './gras.js';
 import { createWasser } from './wasser.js';
 import { wind } from '../nature/laub.js';
 import { baueStadt } from './stadt.js';
+import { Tueren } from './tueren.js';
+import { sammleInteraktives, inSchneise, PFOSTEN } from './interaktiv.js';
 
 // Pflanzenmenge je Karte (Faktor auf die Anzahl der Lindenau-Insel; fehlend = 1).
 const VEGETATION = {
@@ -95,7 +97,8 @@ place(outpost.buildCampfire, -300, 280, { face: [-380, 380], poi: 'Seelager' });
 {
   const cx = 115, cz = -85; const ax = Math.cos(-0.885), az = -Math.sin(-0.885);
   const len = 24 * 1.5 / 2 + 3, bankH = 3.2;
-  addPad(cx + ax * len, cz + az * len, 5, bankH); addPad(cx - ax * len, cz - az * len, 5, bankH);
+  // Ufer bis unter die Brückenköpfe einebnen, sonst ragt der Osthang durch die Planken (Bewuchs behält seinen Abstand)
+  for (const s of [1, -1]) { addPad(cx + s * ax * len, cz + s * az * len, 11, bankH); pads.at(-1).bewuchs = 5; }
   const b = place(outpost.buildBridge, cx, cz, { y: bankH, rot: -0.885, pad: false, poi: 'Flussbrücke' });
   b.scale.set(1.5, 1, 1.1);
 }
@@ -248,11 +251,23 @@ ROADS.push(
         used.push(d); const a = d * Math.PI / 180;
         place(model, x + Math.sin(a) * r, z + Math.cos(a) * r, { y, pad: false, face: [x, z] }); break;
       }
+      return used;
     };
-    put(big, lobby ? 20 : 16, 62, (i * 67) % 360);
+    // Deckungen nicht vor die Türen der Gebäude stellen
+    for (const d of put(big, lobby ? 20 : 16, 62, (i * 67) % 360)) blocked.push([d, 26]);
     put(small, 8.5, 70, (i * 67 + 40) % 360);
     POIS.push({ name, x, z, kind: lobby ? 'Übungsplatz' : 'Siedlung' });
   });
+}
+
+// ---------- Türen, Winden, Seilrutschen, Glocken (Modelle: game/interaktivClient.js) ----------
+const interaktiv = sammleInteraktives(placed, POIS, heightAt, (x, z) => roadDist(x, z) > 4 && !placed.some(o => Math.hypot(o.position.x - x, o.position.z - z) < (o.userData.footprint || 0) + 5));
+if (stadt) interaktiv.tueren = new Tueren(stadt.tueren); // Stadtkarten: Türen aller Häuser
+colliders.tueren = interaktiv.tueren; colliders.glocken = interaktiv.glocken; // Collision übernimmt die beweglichen Blätter von hier
+{ // feste Teile: Motorkästen der Winden und Pfosten der unteren Seilböcke
+  const klotz = (w, h, d, x, y, z, ry, surf) => { const g = new THREE.BoxGeometry(w, h, d).rotateY(ry).translate(x, y + h / 2, z).toNonIndexed(); g.userData.oberflaeche = surf; colliders.push(g); };
+  for (const w of interaktiv.winden) klotz(0.8, 0.95, 0.6, w.oben[0] + w.dx * 1.15, w.fuss - 0.1, w.oben[2] + w.dz * 1.15, Math.atan2(w.dx, w.dz), 'metall');
+  for (const s of interaktiv.rutschen) for (const q of [-1, 1]) klotz(0.18, PFOSTEN + 0.4, 0.18, s.b[0] + s.dz * q * 0.95, s.b[1] - PFOSTEN - 0.3, s.b[2] - s.dx * q * 0.95, Math.atan2(s.dx, s.dz), 'holz');
 }
 
 // ---------- Gelände & Wasser ----------
@@ -271,7 +286,7 @@ scene.add(water);
 // ---------- Vegetation (instanziert) ----------
 const vn = makeNoise2D(77), vn2 = makeNoise2D(91);
 const slopeAt = (x, z) => { const e = 1.5; return Math.hypot(heightAt(x + e, z) - heightAt(x - e, z), heightAt(x, z + e) - heightAt(x, z - e)) / (2 * e); };
-const nearPad = (x, z, extra) => pads.some(p => Math.hypot(x - p.x, z - p.z) < p.r + extra);
+const nearPad = (x, z, extra) => pads.some(p => Math.hypot(x - p.x, z - p.z) < (p.bewuchs ?? p.r) + extra);
 
 // Pro Variante zwei Instanzpuffer statt eines eigenen LOD-Objekts je Pflanze.
 // Nicht sichtbare Fernmodelle ausblenden. Im Nahbereich bleiben auch
@@ -345,7 +360,8 @@ function scatter(fn, variants, count, accept, { tilt = 0, minS = 0.8, maxS = 1.2
     const sc = minS + rng() * (maxS - minS);
     e.set((rng() - 0.5) * tilt, rng() * Math.PI * 2, (rng() - 0.5) * tilt);
     m4.compose(p.set(x, h, z), q.setFromEuler(e), s.set(sc, sc, sc));
-    const vi = Math.floor(rng() * variants); mats[vi].push(m4.clone());
+    const vi = Math.floor(rng() * variants); if (collide && inSchneise(interaktiv.rutschen, x, z)) continue;
+    mats[vi].push(m4.clone());
     if (collide === 'trunk') { const c = new THREE.CylinderGeometry(trunkR * sc, trunkR * sc * 1.2, trunkH * sc, 7, 1, true); c.translate(x, h + trunkH * sc / 2 - 0.3, z); c.userData.oberflaeche = 'rinde'; colliders.push(c); }
     else if (collide === 'mesh') distant[vi].children.forEach(ch => { if (ch.isMesh) colliders.push(ch.geometry.clone().applyMatrix4(m4)); });
   }
@@ -385,7 +401,7 @@ scene.add(clouds);
   // Kollisionsgeometrie der Gebäude sammeln
   for (const g of placed) {
     g.updateMatrixWorld(true);
-    g.traverse(o => { if (o.isMesh && !o.userData.optik && !(o.material && o.material.emissive && o.material.emissive.getHex() !== 0)) { const c = o.geometry.clone().applyMatrix4(o.matrixWorld); c.userData = { oberflaeche: o.material?.userData?.surf }; colliders.push(c); } });
+    g.traverse(o => { if (o.isMesh && !o.userData.optik && !(o.material && o.material.emissive && o.material.emissive.getHex() !== 0)) { const c = o.geometry.clone().applyMatrix4(o.matrixWorld); c.userData = { oberflaeche: o.userData.oberflaeche || o.material?.userData?.surf }; colliders.push(c); } });
   }
   function dispose() {
     target.remove(scene);
@@ -396,7 +412,7 @@ scene.add(clouds);
   animated.push((t) => { wind.value = t; });
   // Diese Dinge erscheinen in Spiegelungen der Umgebungskarte
   for (const g of [terrain, water, ...placed]) g.traverse(o => o.layers.enable(1));
-  return { POIS, animated, clouds, gras, terrain, water, colliders, placed, map: MAP_ID, dispose,
-    // nur Stadtkarten: Instanzen (für Collision), Türöffnungen, Kistenplätze, Hausgrundrisse, Plan
-    instanzen: stadt?.inst.liste, tueren: stadt?.tueren || [], beute: stadt?.beute, grundrisse: stadt?.grundrisse, plan: stadt ? EX : null };
+  return { POIS, interaktiv, tueren: interaktiv.tueren.liste, animated, clouds, gras, terrain, water, colliders, placed, map: MAP_ID, dispose,
+    // nur Stadtkarten: Instanzen (für Collision), Kistenplätze, Hausgrundrisse, Plan
+    instanzen: stadt?.inst.liste, beute: stadt?.beute, grundrisse: stadt?.grundrisse, plan: stadt ? EX : null };
 }

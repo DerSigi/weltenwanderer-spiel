@@ -287,23 +287,9 @@ export function buildBarn(ctx) {
   // Großes Doppeltor (+z)
   const fz = hd;
 
-  K.box(P.thatch, 1.6, 0.9, 0.06, -0.8, y0 + 0.45, fz + 0.02);
   for (const sx of [-1, 1]) K.box(P.woodLight, 0.3, doorTop - y0 + 0.3, 0.26, sx * (doorHalf + 0.15), (doorTop + y0 + 0.3) / 2, fz + 0.05);
   K.box(P.woodLight, doorHalf * 2 + 0.6, 0.35, 0.26, 0, doorTop + 0.15, fz + 0.05);
-  const leafW = doorHalf, leafH = doorTop - y0 - 0.1;
-  const leaf = (hx, open, side) => {
-    // side=-1: linker Flügel (Scharnier links), +1: rechts
-    const ry = side * open, cx = hx, cz = fz + 0.12, cy = y0 + 0.05 + leafH / 2;
-    const ox = -side * leafW / 2;
-    K.loc(P.wood, new THREE.BoxGeometry(leafW - 0.04, leafH, 0.12), ox, 0, 0, cx, cy, cz, ry);
-    for (let x = -leafW / 2 + 0.3; x < leafW / 2 - 0.1; x += 0.45) K.loc(P.woodDark, new THREE.BoxGeometry(0.05, leafH - 0.2, 0.14), ox + x, 0, 0, cx, cy, cz, ry);
-    for (const y of [-leafH / 2 + 0.15, 0, leafH / 2 - 0.15]) K.loc(P.woodLight, new THREE.BoxGeometry(leafW - 0.1, 0.18, 0.18), ox, y, 0.02, cx, cy, cz, ry);
-    const diag = Math.hypot(leafW - 0.3, leafH / 2 - 0.3), dang = Math.atan2(leafH / 2 - 0.3, leafW - 0.3);
-    for (const y of [-leafH / 4, leafH / 4]) K.loc(P.woodLight, new THREE.BoxGeometry(diag, 0.16, 0.16).rotateZ(side * dang), ox, y, 0.03, cx, cy, cz, ry);
-    for (const y of [-leafH / 2 + 0.4, leafH / 2 - 0.4]) K.loc(P.metal, new THREE.BoxGeometry(0.5, 0.1, 0.2), side * -0.2 + 0 * ox, y, 0.03, cx, cy, cz, ry);
-  };
-  leaf(-doorHalf, 0, -1);
-  leaf(doorHalf, 0.8, 1);
+  // Die beiden Flügel sind beweglich: userData.tueren
   K.box(P.stone, doorHalf * 2 + 0.4, 0.22, 0.9, 0, 0.0, fz + 0.45);
 
   // Heuboden-Luke mit offenem Laden
@@ -362,7 +348,7 @@ export function buildBarn(ctx) {
   const lamp = mesh(new THREE.BoxGeometry(0.2, 0.28, 0.2), toon(0xffd27a, { emissive: 0xffd27a, emissiveIntensity: 0.8 }));
   lamp.position.set(0, doorTop + 0.55, fz + 0.45); g.add(lamp);
 
-  g.userData = { name: 'Scheune', footprint: 9.8 };
+  g.userData = { name: 'Scheune', footprint: 9.8, tueren: [{ x: 0, y: y0, z: fz + 0.1, b: doorHalf * 2, h: doorTop - y0, art: 'scheune', fluegel: 2 }] };
   return g;
 }
 

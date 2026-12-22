@@ -158,8 +158,9 @@ function windowUnit(B, rng, { x, y, w = 0.9, h = 1.1, shutter, flowers = false }
 // Holztür mit Rahmen, Beschlägen und Knauf.
 function doorUnit(B, { x, y = 0, w = 1.1, h = 2.2, color, arch = false, open = false }) {
   const P = B.P, c = color ?? P.wood;
-  B.at([x-w/2,y,0],[0,open ? Math.PI/2 : 0,0],()=>{
-    const x=w/2, y=open ? .11 : 0;
+  // open: nur der Rahmen, das bewegliche Blatt steht in userData.tueren (world/tueren.js)
+  if (!open) B.at([x-w/2,y,0],[0,0,0],()=>{
+    const x=w/2, y=0;
     B.box(w,h-y,.1,c,[x,(y+h)/2,.02]);
     const n = 4;
     for (let i = 1; i < n; i++) B.box(0.025, h - 2*y - 0.05, 0.12, B.shade(c, 0.7), [x - w / 2 + (i * w) / n, y + h / 2, 0.03]);
@@ -416,7 +417,7 @@ export function buildCottage(ctx) {
   });
 
   B.finish(g);
-  g.userData = { name: 'Wohnhaus', footprint: annex ? 6.5 : 5.5 };
+  g.userData = { name: 'Wohnhaus', footprint: annex ? 6.5 : 5.5, rauch: [chX, chTop + 0.5, chZ], tueren: [{ x: doorX, y: S, z: D / 2 + 0.02, b: 1.1, h: 2.2 }] };
   return g;
 }
 
@@ -584,7 +585,7 @@ export function buildInn(ctx) {
   });
 
   B.finish(g);
-  g.userData = { name: 'Gasthaus „Zum Goldenen Krug“', footprint: 8 };
+  g.userData = { name: 'Gasthaus „Zum Goldenen Krug“', footprint: 8, rauch: [-3.6, H + rise + 1.4, -1.4], tueren: [{ x: 0, y: 0.3, z: D / 2 + 0.02, b: 1.5, h: 2.2, fluegel: 2 }] };
   return g;
 }
 

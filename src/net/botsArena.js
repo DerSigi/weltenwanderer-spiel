@@ -4,6 +4,7 @@ import { Vector3 } from 'three';
 import { WEAPONS, fullReloadTime } from '../game/weapons.js';
 import { SKIN_IDS, GLIDER_IDS } from './skinIds.js';
 import { Rasternetz } from './rasternetz.js';
+import { botTuer } from './interaktiv.js';
 import { heightAt } from '../world/terrain.js';
 
 const NAMEN = ['Fink', 'Nebel', 'Rabe', 'Luchs', 'Kiesel', 'Frost', 'Esche', 'Komet', 'Dachs', 'Lotse', 'Funke', 'Uhu', 'Farn', 'Birke', 'Milan', 'Stein', 'Otter', 'Distel', 'Falter', 'Iltis', 'Krähe', 'Marder', 'Quarz'];
@@ -138,6 +139,7 @@ export function updateArenaBots(game, modus, now) {
     // Mit einem Ziel vor Augen laufen die meisten weiter und schießen dabei, statt stehen zu bleiben
     const kampf = z && !traegt && !(ai.weiter && ai.weg.length) && z.d < 32 && !(modus.marken && z.d > 12 && ai.weg.length < 6);
     if (kampf && (!ai.weg.length || now > (ai.seiteT || 0))) { ai.seiteT = now + 700 + Math.random() * 900; if (Math.random() < 0.4) ai.seite *= -1; seitwaerts(bot, netz, z.o.state.p); ai.zielT = Math.max(ai.zielT, now + 900); }
+    if (!warten && ai.weg.length && ai.dreh != null) botTuer(game, bot, ai.dreh);
     const strecke = warten ? 0 : laufen(bot, netz, dt * TEMPO * (kampf ? 0.55 : z ? 0.85 : 1));
     if (z) s.y = Math.atan2(s.p[0] - z.o.state.p[0], s.p[2] - z.o.state.p[2]); else if (strecke > 0.01 && ai.dreh != null) s.y = ai.dreh;
     s.pi = z ? Math.atan2(z.o.state.p[1] - s.p[1], Math.max(1, z.d)) : 0;

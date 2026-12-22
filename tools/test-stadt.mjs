@@ -10,14 +10,17 @@ import { makeRng } from '../src/world/noise.js';
 
 Math.random = makeRng(77);
 const world = buildWorld(new Scene(), { collisionOnly: true, map: 'stadt' });
-const col = new Collision(world.colliders, world.terrain, world.instanzen, world.plan.netz), v = new Vector3();
+const col = new Collision(world.colliders, world.terrain, world.instanzen, world.plan.netz), offen = col.ohneTueren(), v = new Vector3();
 const E = world.plan.ebene;
 
 // Straßen, Gehwege, Häuser und Türen
 assert.ok(world.grundrisse.length > 1000, world.grundrisse.length + ' Häuser');
 for (const [x, z] of world.plan.netz.punkte) assert.ok(heightAt(x, z) >= E - 0.01 && heightAt(x, z) < E + 0.2, `Weg an Land bei ${x}/${z}`);
 assert.ok(col.capsule(v.set(LOBBY.x, heightAt(LOBBY.x, LOBBY.z) + 0.02, LOBBY.z), 1.8, 0.4).dx === 0, 'Übungsplatz ist frei');
-for (const t of world.tueren.filter((_, i) => i % 97 === 0)) assert.ok(!col.raycast(v.set(t.x + Math.sin(t.ry) * 0.4, t.y + 1, t.z + Math.cos(t.ry) * 0.4), new Vector3(-Math.sin(t.ry), 0, -Math.cos(t.ry)), 0.8), `Türöffnung frei bei ${t.x}/${t.y}/${t.z}`);
+for (const t of world.interaktiv.tueren.liste.filter((_, i) => i % 97 === 0)) assert.ok(!offen.raycast(v.set(t.x + Math.sin(t.ry) * 0.4, t.y + 1, t.z + Math.cos(t.ry) * 0.4), new Vector3(-Math.sin(t.ry), 0, -Math.cos(t.ry)), 0.8), `Türöffnung frei bei ${t.x}/${t.y}/${t.z}`);
+
+// Türflügel: geschlossen halten sie Schüsse auf
+for (const t of world.interaktiv.tueren.liste.filter((_, i) => i % 97 === 0)) assert.ok(col.raycast(v.set(t.x + Math.sin(t.ry) * 0.4, t.y + 1, t.z + Math.cos(t.ry) * 0.4), new Vector3(-Math.sin(t.ry), 0, -Math.cos(t.ry)), 0.8)?.tuer != null, `Tür zu bei ${t.x}/${t.y}/${t.z}`);
 
 // Kisten: genug, nie in Wänden und auf festem Boden
 const spots = lootSpots(world, {}), schlecht = spots.filter(({ cands: [c] }) => { const f = col.floorBelow(c.x, c.y + 0.5, c.z, 1), k = col.capsule(v.set(c.x, c.y + 0.03, c.z), 0.9, 0.3); return f == null || Math.abs(f - c.y) > 0.25 || Math.hypot(k.dx, k.dz) > 0.02; }).length;
@@ -33,7 +36,7 @@ assert.ok(eng < kanten * 0.02, `${eng} von ${kanten} Wegen in Häusern sind eng`
 const start = N.naechster(LOBBY.x, heightAt(LOBBY.x, LOBBY.z), LOBBY.z, { weit: 6 }); let da = 0;
 for (let i = 0; i < 300; i++) { const h = N.haeuser[(i * 37) % N.haeuser.length]; if (N.weg(start, h.von + (i * 71) % (h.bis - h.von))) da++; }
 assert.ok(da >= 294, `${da} von 300 Zimmern erreichbar`);
-console.log(`${world.grundrisse.length} Häuser · ${world.tueren.length} Türen · ${spots.length} Kisten · ${N.anzahl} Wegpunkte · ${da}/300 Zimmer erreichbar`);
+console.log(`${world.grundrisse.length} Häuser · ${col.tueren.liste.length} Türen · ${spots.length} Kisten · ${N.anzahl} Wegpunkte · ${da}/300 Zimmer erreichbar`);
 
 // Runde mit vielen Bots: sie gehen in Häuser, steigen Treppen, stecken nicht in Wänden und kämpfen bis zum Sieg
 const count = +(process.argv[2] || 60), game = new GameServer(col); let now = 100000; game.now = () => now;
@@ -54,4 +57,5 @@ console.log(`${count} Bots · ${(zeiten.length / 600).toFixed(1)} min · Phase $
 console.log(`in Häusern ${pro(innen)} · über dem Erdgeschoss ${pro(oben)} · in Wänden ${pro(wand)} · ${tode} Ausschaltungen, davon ${nah} unter 20 m`);
 assert.equal(game.phase, 'end', 'Match endet mit einem Sieger'); assert.ok(innen > boden * 0.25, 'Bots kämpfen in Häusern'); assert.ok(oben > boden * 0.08, 'Bots nutzen Treppen');
 assert.ok(wand < boden * 0.02, 'Bots stecken nicht in Wänden'); assert.equal(sprung, 0, 'Bots springen nicht'); assert.ok(zeiten[Math.floor(zeiten.length * 0.95)] < 50, 'Tick bleibt unter 50 ms');
+const auf = col.tueren.offene().length; assert.ok(auf > count, `${auf} Türen von Bots geöffnet`); console.log(auf, 'Türen geöffnet');
 console.log('OK · Stadtkarte');

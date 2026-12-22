@@ -10,7 +10,7 @@ const schluessel = (x, z) => Math.floor(x / ZELLE) * 4096 + Math.floor(z / ZELLE
 
 export class Navnetz {
   constructor(instanzen, netz, col) {
-    this.col = col; const P = [], haus = [], kanten = [], raster = new Map(); this.fenster = new Map(); this.haeuser = [];
+    this.col = col = col.ohneTueren(); const P = [], haus = [], kanten = [], raster = new Map(); this.fenster = new Map(); this.haeuser = [];
     const pt = (x, y, z, h) => { P.push(x, y, z); haus.push(h); return haus.length - 1; };
     for (const [x, z] of netz.punkte) pt(x, col.floorBelow(x, heightAt(x, z) + 1, z, 1.2) ?? heightAt(x, z), z, 0);
     // Kanten im Freien ins Raster, damit Türen schnell die nächste finden

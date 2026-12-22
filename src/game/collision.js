@@ -24,6 +24,7 @@ export class Collision {
     this.naviAus = netz && instanzen?.length ? () => new Navnetz(instanzen, netz, this) : null; this.naviNetz = null;
     this.instanzen = instanzen?.length ? new InstanzKollision(instanzen) : null;
     if (this.geo) this.geo.dispose();
+    this.tueren = colliderGeos.tueren || null; this.glocken = colliderGeos.glocken || null; // bewegliche Türblätter und Bedienpunkte (world/interaktiv.js)
     // Oberfläche je Dreieck (userData.oberflaeche der Teile) für passende Einschläge
     this.teile = []; let n = 0;
     for (const g of colliderGeos) { n += g.index ? g.index.count : g.attributes.position.count; this.teile.push(n, g.userData.oberflaeche || null); }
@@ -31,6 +32,8 @@ export class Collision {
     this.bvh = new MeshBVH(this.geo, { maxLeafSize: 12 });
     this.terrainBvh = new MeshBVH(terrainMesh.geometry);
   }
+  /** Dieselbe Welt ohne bewegliche Türblätter: für Wegenetze, denn Bots öffnen Türen selbst. */
+  ohneTueren() { return Object.create(this, { tueren: { value: null } }); }
   /** Wegenetz für Bots (nur Stadtkarten, sonst null); entsteht beim ersten Gebrauch. */
   get navi() { return this.naviNetz ||= this.naviAus?.() || null; }
   /**
@@ -43,7 +46,8 @@ export class Collision {
     for (let it = 0; it < 3; it++) {
       this.box.makeEmpty(); this.box.expandByPoint(seg.start); this.box.expandByPoint(seg.end);
       this.box.min.addScalar(-r); this.box.max.addScalar(r);
-      let moved = false;
+      let moved = !!this.tueren?.schieben(seg, r);
+      if (moved) { this.box.makeEmpty(); this.box.expandByPoint(seg.start); this.box.expandByPoint(seg.end); this.box.min.addScalar(-r); this.box.max.addScalar(r); }
       this.bvh.shapecast({
         intersectsBounds: b => b.intersectsBox(this.box),
         intersectsTriangle: tri => {
@@ -70,7 +74,7 @@ export class Collision {
     const c = this.instanzen?.strahl(this.ray, best ? best.distance : far); if (c) best = c;
     const b = this.terrainBvh.raycastFirst(this.ray, THREE.DoubleSide, 0, far);
     if (b && (!best || b.distance < best.distance)) { best = b; best.gelaende = true; }
-    return best;
+    return this.tueren?.strahl(origin, dir, best ? best.distance : far) || best;
   }
   oberflaeche(ecke) {
     const T = this.teile; let lo = 0, hi = T.length / 2 - 1;

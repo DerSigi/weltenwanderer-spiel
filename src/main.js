@@ -45,6 +45,7 @@ import { GEAR, gearModel, gearRarity, gearItem } from './game/gear.js';
 import { GearClient } from './game/gearClient.js';
 import { createModusClient } from './game/modusClient.js';
 import { ausruestung, MODI, modusById } from './net/modi.js';
+import { InteraktivClient, poseSeil } from './game/interaktivClient.js';
 import { lootSpots } from './world/lootSpots.js';
 import { createTeamMap } from './game/map.js';
 import { findDownedMate, updateReviveHud } from './game/revive.js';
@@ -86,7 +87,7 @@ function switchWorld(id) {
   for (const c of containers) scene.remove(c.group); containers.length = 0; placeContainers();
   for (const iid of [...items.keys()]) removeItem(iid);
   for (const [rid, r] of remotes) if (r.dummy) removeRemote(rid);
-  teamMap.refresh(); blood.clear(); grafik.neueWelt(world.terrain); world.gras?.userData.dichte(grafik.qualitaet.gras);
+  teamMap.refresh(); blood.clear(); interaktiv.neueWelt(); grafik.neueWelt(world.terrain); world.gras?.userData.dichte(grafik.qualitaet.gras);
   return true;
 }
 const _bo = new THREE.Vector3(), _bd = new THREE.Vector3(0, -1, 0);
@@ -435,6 +436,7 @@ function removeItem(id) { const g = items.get(id); if (g) { scene.remove(g); ite
 let focus = null; let pendingPickup = 0; const autoPicked = new Set();
 function interact() {
   if (!focus || !me.alive) return;
+  if (focus.type === 'welt') { stopEmote(); focus.tu(); return; }
   if (focus.type === 'item') { if (clockT - pendingPickup > 0.4) { pendingPickup = clockT; net.send({ t: 'pickup', id: focus.obj.userData.item.id }); } }
   else if (focus.type === 'container' && !focus.obj.opened) {
     const c = focus.obj; const f = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), c.group.rotation.y);
@@ -534,7 +536,7 @@ function restyleMe(skin, glider) {
 const nowS = () => performance.now() / 1000;
 const emoteFrei = () => { const st = Fortschritt.stats(); return new Set(EMOTES.filter(e => Fortschritt.unlockInfo(e.id, st, 'emote').frei).map(e => e.id)); };
 function playEmote(parts, id, t) { const e = emoteById(id); if (e) e.pose(parts, t); else posePlayer(parts, 'idle', t); }
-const canEmote = () => me.alive && !me.down && !me.air && !me.sliding && !me.mantle && !me.helping;
+const canEmote = () => me.alive && !me.down && !me.air && !me.sliding && !me.mantle && !me.seil && !me.helping;
 function startEmote(id) {
   closeWheel(); if (!canEmote() || !emoteFrei().has(id)) return;
   me.emote = { id, t0: nowS() }; me.stance = 'stand';
@@ -550,6 +552,7 @@ function closeWheel() { wheel.classList.remove('open'); }
 wheel.addEventListener('click', e => { const b = e.target.closest('[data-emote]'); if (b && !b.disabled) startEmote(b.dataset.emote); });
 function poseRemote(r, pose, t, dt) {
   if (pose && pose.startsWith('emote:')) { if (r.emoteKey !== pose) { r.emoteKey = pose; r.emoteT0 = t; } r.leben.fremd(dt, pose, () => playEmote(r.parts, pose.slice(6), t - r.emoteT0)); }
+  else if (pose === 'seil') { r.emoteKey = pose; r.leben.fremd(dt, pose, () => poseSeil(r.parts, posePlayer, t + r.id, r.root)); }
   else { r.emoteKey = null; r.leben.pose(dt, pose); }
   if (r.weapon) r.weapon.visible = !r.emoteKey && pose !== 'glide' && pose !== 'fall';
 }
@@ -655,7 +658,7 @@ function hitRemote(origin, dir, maxDist) {
   return best;
 }
 const RECOIL = { pistol: 0.012, revolver: 0.04, shotgun: 0.05, smg: 0.006, rifle: 0.009, lmg: 0.008, sniper: 0.07, energy: 0.004 };
-function canShoot() { return !modus.gesperrt() && me.alive && !me.down && !me.helping && !me.swimming && !me.air && !me.mantle && me.reloadT <= 0 && !me.using; }
+function canShoot() { return !modus.gesperrt() && me.alive && !me.down && !me.helping && !me.swimming && !me.air && !me.mantle && !me.seil && me.reloadT <= 0 && !me.using; }
 function fire() {
   const w = currentWeapon();
   if (w && me.reloadT > 0 && w.def.rl === 'shell' && w.ammo > 0) me.reloadT = 0; // Patronen-Nachladen abbrechen
@@ -687,7 +690,7 @@ function fire() {
   }
   egoWaffe.schuss(); effekte.feuer(muzzle, camDir, { energie: d.energy, art: d.sound, ego: true });
   if (!d.energy && !['revolver', 'break'].includes(d.rl)) { egoWaffe.auswurf(mP, mR); effekte.huelse(mP, mR, d.ammo); }
-  sound.shot(d.klang || d.sound, 0);
+  sound.shot(d.klang || d.sound, 0); interaktiv.aufscheuchen(me.pos);
   me.pitch = Math.min(1.45, me.pitch + (RECOIL[d.sound] || 0.01) * (haltung.jetzt === 'prone' ? 0.5 : haltung.jetzt === 'crouch' ? 0.75 : 1));
   if (anyHit) showHitmarker(); hudInventory();
   return true;
@@ -849,7 +852,7 @@ function onNet(m) {
       myModel.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(myModel);
       me.skin = m.skin; me.glider = m.glider; setMyGlider(m.color, m.glider);
       lobby.setConnected(m.name); hudParty();
-      m.players.forEach(p => { const r = addRemote(p); if (p.down) r.down = { until: p.down }; }); m.items.forEach(addItem); m.opened.forEach(setOpened);
+      m.players.forEach(p => { const r = addRemote(p); if (p.down) r.down = { until: p.down }; }); m.items.forEach(addItem); m.opened.forEach(setOpened); interaktiv.stand(m.tueren);
       game.phase = m.phase === 'match' ? 'match' : m.phase; game.teamSize = m.teamSize; game.host = m.host; game.bus = m.bus; game.zone = m.zone; game.spielart = m.spielart || 'royale'; if (m.modus && m.phase === 'match') modusStart(m.modus);
       if (m.phase === 'lobby') { me.alive = true; spawnAt(m.spawn); }
       else { me.alive = false; me.inMatch = false; if (!m.modus) toast('Match läuft – du schaust zu bis zur nächsten Runde'); }
@@ -886,7 +889,7 @@ function onNet(m) {
       const def = WEAPONS[m.w], dir = tmpV.subVectors(b, a), weit = dir.length(); dir.divideScalar(weit || 1);
       effekte.leuchtspur(a, b, def?.energy); if (r) fernFeuer(r, def, dir);
       if (b.distanceTo(camera.position) < 140) { const h = col.raycast(tmpV2.copy(b).addScaledVector(dir, -0.4), dir, 0.8); if (h) einschlag(h); }
-      sound.shot(def?.klang || def?.sound || 'rifle', a.distanceTo(me.pos), a, m.id); break;
+      sound.shot(def?.klang || def?.sound || 'rifle', a.distanceTo(me.pos), a, m.id); interaktiv.aufscheuchen(a); break;
     }
     case 'hp': {
       if (m.id === me.id) {
@@ -918,7 +921,7 @@ function onNet(m) {
       break;
     }
     case 'phase': {
-      teamMap.clearPings();
+      teamMap.clearPings(); if (m.phase === 'bus' || m.phase === 'arena' || m.phase === 'lobby') interaktiv.stand();
       if (m.phase === 'bus' || m.phase === 'lobby') { gear.clearDeployables(); $('spectating').textContent=''; blood.clear(); effekte.leeren(); me.collapse = null; me.deathT = -1; me.wantSpectate = false; me.down = null; me.helping = null; for (const r of remotes.values()) { r.collapse = null; r.bleed = null; r.down = null; } }
       if (m.phase === 'bus') {
         $('paused').style.display='none'; runde = { start: serverNow(), ende: 0, platz: 0, ep: Fortschritt.stats().ep }; zeigeEinsatz();
@@ -973,13 +976,13 @@ function onNet(m) {
       } else { const r = remotes.get(m.id); if (r) r.bleed = b; }
       break;
     }
-    default: gear.onNet(m, serverNow());
+    default: if (!interaktiv.onNet(m)) gear.onNet(m, serverNow());
   }
 }
 function spawnAt(s) {
   me.pos.set(s.x, (s.y ?? heightAt(s.x, s.z)) + 0.05, s.z);
   const f = s.y != null ? null : col.floorBelow(s.x, me.pos.y + 3, s.z, 3.2); if (f != null && f > me.pos.y) me.pos.y = f + 0.05;
-  me.jumpBuf=-1; me.lastGround=clockT; me.fly=false; me.swimming=false; me.grounded=false; me.onFloor=false;
+  me.seil = null; me.jumpBuf=-1; me.lastGround=clockT; me.fly=false; me.swimming=false; me.grounded=false; me.onFloor=false;
   me.vel.set(0, 0, 0); me.stance = 'stand'; me.sliding = false; me.air = null; me.mantle = null; haltung.setze('stand'); anlauf.tempo = 0; me.eye = haltung.auge;
 }
 function modusStart(m) {
@@ -991,7 +994,7 @@ function ausruesten(waffen) { const a = ausruestung(waffen); me.inv = a.inv; me.
 function die(by, w, place, killerPos, bleedOut) {
   if (myModel && !me.air) { me.bleedOut = bleedOut; startCollapse(me, myModel.userData.parts, me.yaw, killerPos, me.pos); me.collapse.blick = me.pitch; me.collapse.auge = me.eye; }
   me.deathT = 0; me.wantSpectate = true; me.spectate = null;
-  me.alive = false; me.down = null; me.helping = null; clearInventory(); firing = false; me.air = null; if (myGlider) myGlider.visible = false;
+  me.alive = false; me.seil = null; me.down = null; me.helping = null; clearInventory(); firing = false; me.air = null; if (myGlider) myGlider.visible = false;
   $('death').style.display = 'flex';
   runde.ende = serverNow(); runde.platz = place || 0;
   $('deathtitle').textContent = modus.aktiv ? 'Ausgeschaltet' : place ? `Platz ${place}` : 'Eliminiert';
@@ -1053,6 +1056,7 @@ function currentPose() {
   if (!me.alive) return 'dead';
   if (me.down) return me.moving ? 'downCrawl' : 'down';
   if (me.air) return me.air;
+  if (me.seil) return 'seil';
   if (me.emote) return 'emote:' + me.emote.id;
   if (me.helping) return 'crouch';
   if (me.mantle) return 'crouch';
@@ -1133,7 +1137,7 @@ function tryMantle() {
     o.set(me.pos.x - f.z * sd, me.pos.y + hy, me.pos.z + f.x * sd); const h = col.raycast(o, f, 1.0);
     if (h && (!hit || h.distance < hit.distance)) hit = h;
   }
-  if (!hit) { me.mdbg = 'nohit'; return false; }
+  if (!hit || hit.tuer != null) { me.mdbg = 'nohit'; return false; } // geschlossene Türen sind keine Kante
   let ax, az, top = null; // hinter der Kante stehen; bei dünnen Wänden (Fensterbank) direkt darauf
   for (const tief of [0.45, 0.16]) { ax = me.pos.x + f.x * (hit.distance + tief); az = me.pos.z + f.z * (hit.distance + tief); top = col.floorBelow(ax, me.pos.y + 2.2, az, 2.2); if (top != null && top - me.pos.y >= 0.45) break; }
   if (top == null) { me.mdbg = 'notop'; return false; }
@@ -1159,6 +1163,7 @@ function updateMovement(dt) {
     me.pos.y = Math.max(me.pos.y, heightAt(me.pos.x, me.pos.z)); me.grounded = false; me.surface = { name: 'Erkundungsflug' };
     return;
   }
+  if (interaktiv.bewege(dt)) return; // Seilwinde/Seilrutsche
   if (me.mantle) {
     const m = me.mantle; m.t += dt; const k = Math.min(1, m.t / m.dur);
     const up = Math.min(1, k * 1.6), fw = Math.max(0, (k - 0.35) / 0.65);
@@ -1332,11 +1337,11 @@ function updateCamera(dt, t) {
   const z = zustand; z.t = t; z.zielen = r ? (r.pose === 'aim' ? 1 : 0) : blend; z.tempo = r ? r.blick.tempo : tempo; z.sprint = r ? (r.pose === 'run' ? 1 : 0) : me.reloadT > 0 || !me.sprint ? 0 : anlauf.anteil;
   z.ducken = r ? (String(r.pose).startsWith('crouch') ? 1 : 0) : Math.max(0, Math.min(1, (STANCE.stand.h - haltung.h) / 0.6)); z.boden = r ? true : me.grounded; z.yaw = r ? r.blick.yaw : me.yaw; z.pitch = r ? r.blick.pitch : me.pitch;
   z.phase = r ? (r.phase = ((r.phase || 0) + r.blick.tempo * dt * 2.2) % (2 * Math.PI)) : ph; z.laden = !r && me.reloadT > 0 && me.reloadDur ? 1 - me.reloadT / me.reloadDur : null;
-  z.sichtbar = r ? !!r.wid && r.alive && !r.emoteKey && !['fall', 'glide', 'bus', 'down', 'downCrawl'].includes(r.pose) : lebt && !scoped && !me.down && !me.air && !me.emote && !me.fly && !me.mantle && !me.swimming;
+  z.sichtbar = r ? !!r.wid && r.alive && !r.emoteKey && !['fall', 'glide', 'bus', 'down', 'downCrawl'].includes(r.pose) : lebt && !scoped && !me.down && !me.air && !me.emote && !me.fly && !me.mantle && !me.seil && !me.swimming;
   if (r && z.zielen !== me.fremdZiel) { me.fremdZiel = (me.fremdZiel ?? 0) + (z.zielen - (me.fremdZiel ?? 0)) * (1 - Math.exp(-14 * dt)); z.zielen = me.fremdZiel; }
   egoWaffe.update(dt, z);
   grafik.ziel = !r && scoped ? 0 : z.zielen; grafik.unterWasser = camera.position.y < WATER_LEVEL && heightAt(camera.position.x, camera.position.z) < WATER_LEVEL;
-  koerper(!lebt ? (me.collapse && me.inMatch !== false ? (r ? 'voll' : 'schatten') : 'aus') : me.fly || me.air === 'bus' ? 'aus' : me.emote ? 'emote' : me.down || me.sliding || me.swimming || me.mantle || me.air === 'fall' || haltung.h < 1 ? 'schatten' : 'ego');
+  koerper(!lebt ? (me.collapse && me.inMatch !== false ? (r ? 'voll' : 'schatten') : 'aus') : me.fly || me.air === 'bus' ? 'aus' : me.emote || me.seil ? 'emote' : me.down || me.sliding || me.swimming || me.mantle || me.air === 'fall' || haltung.h < 1 ? 'schatten' : 'ego');
   $('scope').style.display = scoped && me.alive ? 'block' : 'none';
   const label = me.ads && def ? String(def.zoom).replace('.', ',') + '×' : '';
   if ($('magnification').textContent !== label) $('magnification').textContent = label;
@@ -1399,7 +1404,7 @@ const clock = new THREE.Timer(); clock.connect(document); let clockT = 0;
 function update(dt, t) {
   clockT = t;
   // Zielen unterbricht einen Sprint, auch bei weiter gedrückter Umschalttaste.
-  me.ads = canAim(me, adsHeld && !me.down, currentWeapon()?.def);
+  me.ads = canAim(me, adsHeld && !me.down && !me.seil, currentWeapon()?.def);
   if (me.alive && me.id) {
     if (me.air === 'bus') { const b = busState(); if (b && b.k >= .83) jumpFromAirship(); }
     else if (me.air) {
@@ -1424,7 +1429,7 @@ function update(dt, t) {
   // Waffe
   const w = currentWeapon();
   if (me.reloadT > 0) { me.reloadT -= dt; if (me.reloadT <= 0) { me.reloadT = 0; finishReload(); } }
-  me.ads = canAim(me, adsHeld && !me.down, w?.def);
+  me.ads = canAim(me, adsHeld && !me.down && !me.seil, w?.def);
   updateCamera(dt, t); gear.applyShake(dt); camera.updateMatrixWorld(); sound.setListener(camera);
 
   // Modelle
@@ -1436,11 +1441,11 @@ function update(dt, t) {
       if (meinLeben?.parts !== myModel.userData.parts) meinLeben = new Leben(myModel.userData.parts, me.id, { ruhig: true });
       LAGE.pose = pose; LAGE.pitch = 0; LAGE.laden = me.reloadT > 0; LAGE.luft = inLuft();
       meinLeben.schritt(dt, lageVon(LAGE, me.pos, me.vel.x * dt, me.vel.y * dt, me.vel.z * dt, me.yaw, true));
-      if (me.emote) meinLeben.fremd(dt, pose, () => playEmote(myModel.userData.parts, me.emote.id, nowS() - me.emote.t0)); else meinLeben.pose(dt, pose);
+      if (me.seil) meinLeben.fremd(dt, 'seil', () => poseSeil(myModel.userData.parts, posePlayer, t)); else if (me.emote) meinLeben.fremd(dt, pose, () => playEmote(myModel.userData.parts, me.emote.id, nowS() - me.emote.t0)); else meinLeben.pose(dt, pose);
     }
-    if (me.alive) koerperAnsAuge();
+    if (me.alive) koerperAnsAuge(); if (me.seil) interaktiv.greifeSelbst(myModel.userData.parts);
     myGlider.visible = pose === 'glide'; if (myGlider.visible) myGlider.userData.update?.(t);
-    if (bodyWeapon) bodyWeapon.visible = !me.down && !me.emote && !me.air;
+    if (bodyWeapon) bodyWeapon.visible = !me.down && !me.emote && !me.air && !me.seil;
   }
   // Schussrichtung und Mündung aus dem aktuellen Bild übernehmen.
   me.fireCd -= dt;
@@ -1500,8 +1505,11 @@ function update(dt, t) {
     if (it.k === 'a' && d < 1.3 && (me.ammo[it.a] || 0) < AMMO[it.a].max * gear.capMult() && !autoPicked.has(it.id)) { autoPicked.add(it.id); net.send({ t: 'pickup', id: it.id }); }
     if (d < fd) { fd = d; focus = { type: 'item', obj: g }; }
   }
+  const welt = interaktiv.fokus(look, focus && (focus.obj.position || focus.obj), fd); if (welt) focus = welt;
   const pr = $('prompt');
-  if (focus && focus.type === 'item') {
+  if (me.seil) { pr.innerHTML = '<kbd>Leertaste</kbd> loslassen'; pr.style.display = 'block'; }
+  else if (focus && focus.type === 'welt') { pr.innerHTML = `<kbd>E</kbd> ${focus.text}`; pr.style.display = 'block'; }
+  else if (focus && focus.type === 'item') {
     const it = focus.obj.userData.item;
     if (it.k === 'w') { const d = WEAPONS[it.w], r = RARITIES[d.rarity]; pr.innerHTML = `<kbd>E</kbd> <b style="color:${r.css}">${esc(d.name)}</b> aufheben <small>${r.name}, ${AMMO[d.ammo].name}</small>`; }
     else if (it.k === 'g') pr.innerHTML = gear.prompt(it);
@@ -1521,7 +1529,7 @@ function update(dt, t) {
 
   // Welt
   for (const u of world.animated) u(t);
-  gear.update(dt, t, serverNow());
+  gear.update(dt, t, serverNow()); interaktiv.update(dt, t);
   himmel.position.copy(camera.position); himmel.material.uniforms.time.value = t;
   effekte.update(dt); updateDamageNumbers(dt);
 
@@ -1640,6 +1648,7 @@ $('lbEinst').addEventListener('click', () => grafikSettings.open());
 
 // ---------- Ausrüstung & Spezialitems ----------
 const gear = new GearClient({ scene, camera, me, remotes, isMate, toast, sound, col, heightAt, esc, $, get net() { return net; }, damageDummy: (r, dmg) => onHitRemote(r, dmg, false, 'glutregen') });
+const interaktiv = new InteraktivClient({ scene, camera, me, remotes, sound, col, effekte, grafik, boden: heightAt, bauCtx: () => ctx0(11), get net() { return net; }, get world() { return world; } });
 
 // ---------- Spielarten der kleinen Karte ----------
 const modus = createModusClient({ scene, camera, hud: $('hud'), esc, toast, sound, me, remotes, game, serverNow, send: m => net.send(m) });
@@ -1766,7 +1775,7 @@ function finishShot() {
     document.body.prepend(img); renderer.domElement.style.visibility = 'hidden';
   }
 }
-if (params.has('test')) window.__ww = { schritt: (n) => { for (let i = 0; i < n; i++) update(1 / 30, 5 + i / 30); minimap.sofort(); }, karte: () => teamMap.open(), me, get modus() { return modus; }, game, remotes, grafik, renderer, scene, lobby, items, containers, heightAt, keys, update, get net() { return net; }, get col() { return col; } }; // für tools/test-durchlauf.mjs
+if (params.has('test')) window.__ww = { schritt: (n) => { for (let i = 0; i < n; i++) update(1 / 30, 5 + i / 30); minimap.sofort(); }, karte: () => teamMap.open(), me, get modus() { return modus; }, game, remotes, grafik, renderer, scene, lobby, items, containers, heightAt, keys, update, interaktiv, get world() { return world; }, get net() { return net; }, get col() { return col; } }; // für tools/test-durchlauf.mjs
 if (SHOT) {
   // Testmodus: ?shot=x,z,yaw,pitch,höhe[&demo=fp|bus|fall|glide][&sim=Tasten:Frames:yaw]
   const [x, z, yw, pt, hh] = SHOT.split(',').map(Number);

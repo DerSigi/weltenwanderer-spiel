@@ -61,8 +61,10 @@ export function sammler(ctx) {
   const S = {
     z, tausch: new Map(), innen: null, licht: false, mauer: true, // licht: Räume mit Deckenlampen (Stadt), sonst dunkel; mauer: hohe Steinflächen zeigen Mauerwerk mit Fugen
     get modus() { return modus; },
-    /** Führt fn aus; alle Teile darin bekommen den Modus. */
-    als(neu, fn) { if (neu === 'optik' && nurKollision) return; const alt = modus; modus = alt === 'nur' ? alt : neu; fn(); modus = alt; },
+    /** Führt fn aus; alle Teile darin bekommen den Modus. Auch der Server läuft durch 'optik': Zufall und feste Requisiten (S.fest) müssen dort gleich sein. */
+    als(neu, fn) { const alt = modus; modus = alt === 'nur' ? alt : neu; fn(); modus = alt; },
+    /** Unsichtbarer Kollisionsquader für Requisiten, gilt auch innerhalb von 'optik'. Zählt nicht zur Gebäudegröße (Kistenplätze). surf = Einschlagsgeräusch/-staub. */
+    fest(surf, w, h, d, [x, y, zz], ry = 0) { const geo = new THREE.BoxGeometry(w, h, d); geo.rotateY(ry); geo.translate(x, y + h / 2, zz); teile.push([0x808080, geo, 'fest|' + surf]); },
     /** Fertig gedrehtes Teil ablegen (Box-/Zylindergeometrien nicht vorher in „nonIndexed“ umwandeln, sonst fehlt die Faserrichtung). */
     add(farbe, geo, mod = modus) { if (mod === 'optik' && nurKollision) return; teile.push([farbe, geo, mod]); },
     /** Teil mit Lage und Drehung ablegen (YXZ). */
@@ -72,6 +74,7 @@ export function sammler(ctx) {
       const in_ = (k, n) => { if (!eimer.has(k)) eimer.set(k, { art: k.split('|')[0], mod: k.split('|')[1] || '', l: [], n: 0 }); const E = eimer.get(k); E.n += n; return E.l; };
       for (const [farbe, geo, mod] of teile) {
         const f0 = S.tausch.get(farbe) ?? farbe, art = mod === 'nur' || nurKollision ? 'kollision' : ART.get(f0) || 'glatt', g = geo.index ? geo.toNonIndexed() : geo, P0 = g.attributes.position.array, c0 = P0.length / 3;
+        if (mod.startsWith('fest')) { in_('kollision|' + mod.slice(5), c0).push([P0]); continue; }
         if (art === 'kollision') { in_(art, c0).push([P0]); continue; }
         const f = BLASS.get(f0) ?? f0, N0 = g.attributes.normal.array, L = lage(geo, geo.attributes.position.array), rund = RUND.test(geo.type), faser = art === 'holz', zf = z();
         let mx = 0, my = 0, mz = 0, y0 = 1e9, y1 = -1e9; for (let i = 0; i < P0.length; i += 3) { mx += P0[i]; my += P0[i + 1]; mz += P0[i + 2]; y0 = Math.min(y0, P0[i + 1]); y1 = Math.max(y1, P0[i + 1]); } mx /= c0; my /= c0; mz /= c0;
@@ -106,7 +109,7 @@ export function sammler(ctx) {
       for (const { art, mod, l, n } of eimer.values()) {
         const pos = new Float32Array(n * 3), geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); let o = 0;
         for (const [p] of l) { pos.set(p, o); o += p.length; }
-        if (art === 'kollision') { const k = mesh(geo, ctx.toon(0x808080, { surf: false })); k.visible = false; k.userData.kollision = true; gruppe.add(k); continue; }
+        if (art === 'kollision') { const k = mesh(geo, ctx.toon(0x808080, { surf: false })); k.visible = false; k.userData.kollision = true; if (mod) { k.userData.oberflaeche = mod; geo.boundingBox = new THREE.Box3(); geo.computeBoundingBox = () => {}; } gruppe.add(k); continue; }
         const nor = new Int8Array(n * 4), col = new Uint8Array(n * 4), zus = new Uint8Array(n * 4), uv = new Int16Array(n * 2); o = 0;
         for (const [p, N0, u, zu, f, zf] of l) {
           const c0 = p.length / 3, ton = 0.9 + 0.2 * zf; if (!_farben.has(f)) _farben.set(f, natuerlich(f)); const F = _farben.get(f), r = Math.min(255, F.r * ton * 255), g = Math.min(255, F.g * ton * 255), b = Math.min(255, F.b * ton * 255);
@@ -125,13 +128,13 @@ export function sammler(ctx) {
   return S;
 }
 
-// ---------- Requisiten (nur Optik) ----------
+// ---------- Requisiten (Optik; was im Weg steht, bekommt über S.fest einen einfachen Quader als Kollision) ----------
 const box = (T, w, h, d) => new T.BoxGeometry(w, h, d);
 export function requisiten(ctx, S) {
   const T = ctx.THREE, z = S.z, R = {
     /** Sandsackwall: len Meter, Lagen */
     sandsaecke(x, zz, ry, len = 2, lagen = 3) {
-      const c = Math.cos(ry), s = Math.sin(ry);
+      const c = Math.cos(ry), s = Math.sin(ry); S.fest('stoff', len + 0.04, lagen * 0.165, 0.34, [x, 0, zz], ry);
       for (let l = 0; l < lagen; l++) { const n = Math.max(1, Math.round(len / 0.52) - (l % 2)); for (let i = 0; i < n; i++) {
         const u = (i - (n - 1) / 2) * 0.52 + (z() - 0.5) * 0.05, g = new T.SphereGeometry(1, 9, 6), p = g.attributes.position;
         for (let k = 0; k < p.count; k++) { const X = p.getX(k), Y = p.getY(k), Z = p.getZ(k), f = (a) => Math.sign(a) * Math.abs(a) ** 0.55; p.setXYZ(k, f(X) * 0.3, f(Y) * 0.095, f(Z) * 0.19 * (1 + 0.12 * Math.sin(X * 5 + i))); }
@@ -140,15 +143,18 @@ export function requisiten(ctx, S) {
     },
     /** Betonsperre mit Fuß */
     sperre(x, zz, ry, len = 2) {
+      S.fest('beton', len, 0.81, 0.3, [x, 0, zz], ry);
       const sh = new T.Shape(); for (const [i, [a, b]] of [[-0.3, 0], [0.3, 0], [0.3, 0.08], [0.13, 0.3], [0.08, 0.8], [-0.08, 0.8], [-0.13, 0.3], [-0.3, 0.08]].entries()) i ? sh.lineTo(a, b) : sh.moveTo(a, b);
       S.setz(BETON, new T.ExtrudeGeometry(sh, { depth: len, bevelEnabled: true, bevelSize: 0.015, bevelThickness: 0.015, bevelSegments: 1 }).translate(0, 0, -len / 2), [x, 0, zz], [0, ry + Math.PI / 2, 0]);
       for (const u of [-1, 1]) S.setz(ROST, new T.TorusGeometry(0.07, 0.012, 5, 10), [x + Math.cos(ry) * u * len * 0.3, 0.83, zz - Math.sin(ry) * u * len * 0.3], [0, ry, 0]);
     },
     fass(x, zz, farbe = ROST, liegt = false, y = 0) {
+      liegt ? S.fest('metall', 0.52, 0.52, 0.86, [x, y, zz]) : S.fest('metall', 0.52, 0.87, 0.52, [x, y, zz]);
       const h = 0.88, r = 0.29, pr = [[0, 0], [r - 0.01, 0], [r, 0.02], [r - 0.012, 0.03], [r - 0.012, 0.28], [r, 0.3], [r - 0.012, 0.32], [r - 0.012, 0.57], [r, 0.59], [r - 0.012, 0.61], [r - 0.012, 0.85], [r, 0.87], [r - 0.012, h], [r - 0.03, h - 0.02], [0, h - 0.02]];
       S.setz(farbe, new T.LatheGeometry(pr.map(p => new T.Vector2(...p)), 18), liegt ? [x, y + r, zz] : [x, y, zz], liegt ? [Math.PI / 2, z() * 6, 0] : [0, z() * 6, 0]);
     },
     palette(x, zz, ry = 0, n = 1, y = 0) {
+      S.fest('holz', 1.2, n * 0.15, 0.8, [x, y, zz], ry);
       for (let k = 0; k < n; k++) { const c = Math.cos(ry), s = Math.sin(ry), t = (u, v, w, h, d, yy) => S.setz(k % 2 ? 0x9a7c5a : 0x73543a, box(T, w, h, d), [x + u * c + v * s, y + k * 0.15 + yy, zz - u * s + v * c], [0, ry, 0]);
         for (const v of [-0.36, 0, 0.36]) { t(0, v, 1.2, 0.022, 0.1, 0.011); for (const u of [-0.53, 0, 0.53]) t(u, v, 0.14, 0.08, 0.1, 0.062); } for (let i = 0; i < 6; i++) t(-0.54 + i * 0.216, 0, 0.12, 0.022, 0.8, 0.114); }
     },
@@ -162,8 +168,8 @@ export function requisiten(ctx, S) {
     bretter(x, y, zz, ry, w, h, n = 4) { const c = Math.cos(ry), s = Math.sin(ry); for (let i = 0; i < n; i++) { const u = (z() - 0.5) * 0.1; S.setz(i % 2 ? P.woodLight : P.wood, box(T, w + 0.24 + z() * 0.14, h / n * 0.8, 0.026), [x + u * c + s * i * 0.006, y - h / 2 + (i + 0.5) * h / n, zz - u * s + c * i * 0.006], [0, ry, (z() - 0.5) * 0.16]); } },
     /** Wellblech-Tafel */
     blech(x, y, zz, rot, w = 0.9, h = 1.9, farbe = BLECH) { const g = new T.PlaneGeometry(w, h, 36, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(p.getX(i) / 0.076 * 6.283) * 0.016); g.computeVertexNormals(); const b = g.clone().toNonIndexed(), a = b.attributes.position.array, n = b.attributes.normal.array; for (let i = 0; i < a.length; i += 9) for (let k = 0; k < 3; k++) { const t = a[i + k]; a[i + k] = a[i + 6 + k]; a[i + 6 + k] = t; const u = n[i + k]; n[i + k] = -n[i + 6 + k]; n[i + 6 + k] = -u; n[i + 3 + k] *= -1; } S.setz(farbe, g, [x, y, zz], rot); S.setz(farbe, b, [x, y, zz], rot); },
-    reifen(x, zz, n = 1) { for (let i = 0; i < n; i++) S.setz(GUMMI, new T.TorusGeometry(0.27, 0.1, 7, 18), [x + (z() - 0.5) * 0.06, 0.1 + i * 0.19, zz + (z() - 0.5) * 0.06], [Math.PI / 2, 0, 0]); },
-    kiste(x, zz, ry, y = 0, farbe = TARN) { S.setz(farbe === TARN ? LACK : farbe, box(T, 0.82, 0.3, 0.38), [x, y + 0.17, zz], [0, ry, 0]); S.setz(LACK, box(T, 0.84, 0.05, 0.4), [x, y + 0.33, zz], [0, ry, 0]); for (const u of [-0.25, 0.25]) S.setz(P.woodDark, box(T, 0.06, 0.03, 0.42), [x + Math.cos(ry) * u, y + 0.015, zz - Math.sin(ry) * u], [0, ry, 0]); },
+    reifen(x, zz, n = 1) { S.fest('stoff', 0.62, n * 0.19, 0.62, [x, 0, zz]); for (let i = 0; i < n; i++) S.setz(GUMMI, new T.TorusGeometry(0.27, 0.1, 7, 18), [x + (z() - 0.5) * 0.06, 0.1 + i * 0.19, zz + (z() - 0.5) * 0.06], [Math.PI / 2, 0, 0]); },
+    kiste(x, zz, ry, y = 0, farbe = TARN) { S.fest('metall', 0.84, 0.355, 0.4, [x, y, zz], ry); S.setz(farbe === TARN ? LACK : farbe, box(T, 0.82, 0.3, 0.38), [x, y + 0.17, zz], [0, ry, 0]); S.setz(LACK, box(T, 0.84, 0.05, 0.4), [x, y + 0.33, zz], [0, ry, 0]); for (const u of [-0.25, 0.25]) S.setz(P.woodDark, box(T, 0.06, 0.03, 0.42), [x + Math.cos(ry) * u, y + 0.015, zz - Math.sin(ry) * u], [0, ry, 0]); },
     /** Zeltbahn/Tarnnetz als durchhängende Fläche zwischen vier Punkten */
     plane(a, b, c, d, tief = 0.25, farbe = TARN) {
       const n = 7, p = [], idx = []; for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const u = i / n, w = j / n; for (let k = 0; k < 3; k++) p.push((a[k] * (1 - u) + b[k] * u) * (1 - w) + (d[k] * (1 - u) + c[k] * u) * w - (k === 1 ? tief * 16 * u * (1 - u) * w * (1 - w) + 0.03 * Math.sin(i * 2.3 + j * 1.7) : 0)); if (i < n && j < n) { const q = j * (n + 1) + i; idx.push(q, q + n + 1, q + 1, q + 1, q + n + 1, q + n + 2); } }
@@ -173,9 +179,9 @@ export function requisiten(ctx, S) {
     duerr(x, y, zz, n = 5, h = 0.35, r = 0.12) { for (let i = 0; i < n; i++) { const a = z() * 6.28, d = z() * r, l = h * (0.6 + z() * 0.7); S.setz(i % 2 ? 0x59503a : 0x6d6246, new T.ConeGeometry(0.007 + h * 0.012, l, 3), [x + Math.cos(a) * d, y + l / 2, zz + Math.sin(a) * d], [(z() - 0.5) * 0.7, a, (z() - 0.5) * 0.7]); } },
     kanister(x, zz, ry = 0, y = 0) { const c = Math.cos(ry), s = Math.sin(ry); S.setz(LACK, box(T, 0.34, 0.42, 0.15), [x, y + 0.21, zz], [0, ry, 0]); for (const v of [-0.04, 0, 0.04]) S.setz(LACK, box(T, 0.2, 0.025, 0.02), [x + v * s, y + 0.46, zz + v * c], [0, ry, 0]); S.setz(LACK, new T.CylinderGeometry(0.03, 0.03, 0.07, 8), [x + 0.13 * c, y + 0.45, zz - 0.13 * s], [0, ry, -0.5]); },
     /** Tisch, stehend oder umgeworfen */
-    tisch(x, y, zz, ry, um = false, w = 1.3, d = 0.7) { const g = (f, W, H, D, u, v, t) => { const X = u, Y = um ? t + d / 2 : v, Z = um ? 0.74 - v : t; const c = Math.cos(ry), s = Math.sin(ry); S.setz(f, um ? box(T, W, D, H) : box(T, W, H, D), [x + X * c + Z * s, y + Y, zz - X * s + Z * c], [0, ry, 0]); }; g(P.wood, w, 0.04, d, 0, 0.74, 0); for (const a of [-1, 1]) { for (const b of [-1, 1]) g(P.woodDark, 0.06, 0.72, 0.06, a * (w / 2 - 0.07), 0.36, b * (d / 2 - 0.07)); g(P.woodDark, 0.03, 0.09, d - 0.2, a * (w / 2 - 0.07), 0.67, 0); } },
+    tisch(x, y, zz, ry, um = false, w = 1.3, d = 0.7) { um ? S.fest('holz', w, d, 0.08, [x, y, zz], ry) : S.fest('holz', w, 0.76, d, [x, y, zz], ry); const g = (f, W, H, D, u, v, t) => { const X = u, Y = um ? t + d / 2 : v, Z = um ? 0.74 - v : t; const c = Math.cos(ry), s = Math.sin(ry); S.setz(f, um ? box(T, W, D, H) : box(T, W, H, D), [x + X * c + Z * s, y + Y, zz - X * s + Z * c], [0, ry, 0]); }; g(P.wood, w, 0.04, d, 0, 0.74, 0); for (const a of [-1, 1]) { for (const b of [-1, 1]) g(P.woodDark, 0.06, 0.72, 0.06, a * (w / 2 - 0.07), 0.36, b * (d / 2 - 0.07)); g(P.woodDark, 0.03, 0.09, d - 0.2, a * (w / 2 - 0.07), 0.67, 0); } },
     stuhl(x, y, zz, ry, um = false) { const M4 = new T.Matrix4().compose(new T.Vector3(x, y + (um ? 0.2 : 0), zz), new T.Quaternion().setFromEuler(new T.Euler(um ? -Math.PI / 2 : 0, ry, 0, 'YXZ')), new T.Vector3(1, 1, 1)), t = (w, h, d, a, b, c) => S.add(P.woodDark, box(T, w, h, d).translate(a, b, c).applyMatrix4(M4)); t(0.4, 0.035, 0.4, 0, 0.45, 0); for (const a of [-0.17, 0.17]) { t(0.04, 0.45, 0.04, a, 0.22, 0.17); t(0.04, 0.95, 0.04, a, 0.47, -0.18); } t(0.36, 0.1, 0.02, 0, 0.86, -0.18); t(0.36, 0.08, 0.02, 0, 0.68, -0.18); },
-    regal(x, y, zz, ry, w = 1.2) { const c = Math.cos(ry), s = Math.sin(ry), t = (f, W, H, D, u, v, k = 0, r = 0) => S.setz(f, box(T, W, H, D), [x + u * c + k * s, y + v, zz - u * s + k * c], [0, ry, r]); for (const u of [-w / 2, w / 2]) t(P.wood, 0.03, 1.8, 0.3, u, 0.9); for (const v of [0.12, 0.62, 1.12, 1.6]) t(P.wood, w, 0.025, 0.3, 0, v, 0, v > 1 && v < 1.2 ? 0.05 : 0); for (let i = 0; i < 7; i++) { const u = (z() - 0.5) * (w - 0.2), v = [0.14, 0.64, 1.62][i % 3]; i % 2 ? t(LACK, 0.14, 0.16, 0.14, u, v + 0.09) : S.setz(0x4a4a3c, new T.CylinderGeometry(0.045, 0.045, 0.2, 9), [x + u * c, y + v + 0.1, zz - u * s]); } },
+    regal(x, y, zz, ry, w = 1.2) { S.fest('holz', w + 0.03, 1.8, 0.3, [x, y, zz], ry); const c = Math.cos(ry), s = Math.sin(ry), t = (f, W, H, D, u, v, k = 0, r = 0) => S.setz(f, box(T, W, H, D), [x + u * c + k * s, y + v, zz - u * s + k * c], [0, ry, r]); for (const u of [-w / 2, w / 2]) t(P.wood, 0.03, 1.8, 0.3, u, 0.9); for (const v of [0.12, 0.62, 1.12, 1.6]) t(P.wood, w, 0.025, 0.3, 0, v, 0, v > 1 && v < 1.2 ? 0.05 : 0); for (let i = 0; i < 7; i++) { const u = (z() - 0.5) * (w - 0.2), v = [0.14, 0.64, 1.62][i % 3]; i % 2 ? t(LACK, 0.14, 0.16, 0.14, u, v + 0.09) : S.setz(0x4a4a3c, new T.CylinderGeometry(0.045, 0.045, 0.2, 9), [x + u * c, y + v + 0.1, zz - u * s]); } },
     matratze(x, y, zz, ry) { const c = Math.cos(ry), s = Math.sin(ry); S.setz(LEINEN, box(T, 0.9, 0.16, 1.9), [x, y + 0.09, zz], [0, ry, 0]); S.setz(TARN, box(T, 0.94, 0.05, 1.1), [x + 0.3 * s, y + 0.19, zz + 0.3 * c], [0.02, ry, 0]); S.setz(LEINEN, box(T, 0.5, 0.1, 0.3), [x - 0.75 * s, y + 0.21, zz - 0.75 * c], [0.1, ry + 0.2, 0]); },
     /** Lose Bretter, Papier und Putzbrocken auf dem Boden */
     unrat(x, y, zz, w, d, n = 14) { for (let i = 0; i < n; i++) { const a = x + (z() - 0.5) * w, b = zz + (z() - 0.5) * d, k = i % 4; k === 0 ? S.setz(P.wood, box(T, 0.1, 0.02, 0.5 + z() * 0.7), [a, y + 0.014, b], [0, z() * 6, 0]) : k === 1 ? S.setz(LEINEN, box(T, 0.2, 0.003, 0.28), [a, y + 0.006, b], [0, z() * 6, 0]) : S.setz(k === 2 ? PUTZ[2] : ZIEGELROT, new T.DodecahedronGeometry(0.03 + z() * 0.05, 0), [a, y + 0.02, b], [z() * 3, z() * 6, 0], [1.4, 0.6, 1]); } },

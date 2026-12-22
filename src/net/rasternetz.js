@@ -10,7 +10,7 @@ const v = new Vector3();
 export class Rasternetz {
   /** starts = [[x, y, z], …]; grenze = halbe Seitenlänge des erlaubten Gebiets; hoch = höchster erlaubter Punkt; heightAt = Geländehöhe */
   constructor(col, heightAt, starts, grenze, hoch = Infinity, max = 60000) {
-    Object.assign(this, { col, heightAt, grenze, hoch }); this.x = []; this.y = []; this.z = []; this.kanten = []; this.zellen = new Map();
+    Object.assign(this, { col: col.ohneTueren(), heightAt, grenze, hoch }); this.x = []; this.y = []; this.z = []; this.kanten = []; this.zellen = new Map();
     this.offen = []; this.i = 0; this.max = max; this.fertig = false; const offen = this.offen;
     for (const s of starts) { const y = this.boden(s[0], s[1] + 0.3, s[2], 2.5); if (y == null) continue; this.knoten(Math.round(s[0] / ZELLE), Math.round(s[2] / ZELLE), y, offen); }
   }

@@ -99,7 +99,8 @@ export function buildLighthouse(ctx) {
   K.geo(P.gold, new THREE.SphereGeometry(0.2, 10, 8), [0, H1 + 4.8, 0]);
   K.S.als('optik', () => { const R = requisiten(ctx, K.S); R.sandsaecke(-2.6, 3.6, -0.5, 2, 3); R.sperre(3.9, 2.2, 1.1); R.schutt(-3.9, -1.6, 1.1); R.fass(3.6, -2.2); R.fass(4.1, -1.7, ROST, true); R.kiste(-3.4, 2.2, 0.9); R.palette(1.6, -4.3, 0.2, 4); R.kabel([0.4, H1 + 0.1, 2.3], [2.6, 1.5, 2.7], -0.15); for (let i = 0; i < 9; i++) K.plain(ROST, 0.5, 0.03, 0.03, [-1.2 - 0.02 * i, 2.2 + i * 1.35, 2.72 - i * 0.085], [0, -0.42, 0]); });
   K.finish(g, { [LAMP]: 0.9 });
-  g.userData = { name: 'Leuchtturm', footprint: 5 };
+  g.userData = { name: 'Leuchtturm', footprint: 5, winden: [{ seil: [0, -4.5], wand: 2.85, oben: H1 + 2.6, aus: [0, H1 + 0.45, -2.25] }],
+    seilpunkt: { y: H1 + 2.7, boden: H1 + 0.45, r: 3.2, seiten: [[1, 0], [-1, 0], [0, 1]] } };
   return g;
 }
 
@@ -120,7 +121,6 @@ export function buildChapel(ctx) {
   K.box(P.ancientStone, 0.3, 2.9, 0.34, [0.9, S + 1.45, D / 2]);
   K.box(P.ancientStone, 2.1, 0.36, 0.36, [0, S + 2.8, D / 2]);
   K.box(P.stone, 2.4, 0.3, 0.8, [0, 0.15, D / 2 + 0.5]);
-  K.box(P.woodDark, 0.1, 2.5, 0.75, [-0.75, S + 1.25, D / 2 + 0.38], [0, 0, 0]); // offener Türflügel
   // schmale Fenster an den Seiten
   for (const sx of [-1, 1]) for (const z of [-2.2, 0.6]) {
     K.box(GLASS, 0.1, 1.3, 0.5, [sx * (W / 2 + 0.02), 2.6, z]);
@@ -151,7 +151,7 @@ export function buildChapel(ctx) {
   K.cyl(LAMP, 0.05, 0.05, 0.25, 6, [0.5, S + 1.13, -D / 2 + 0.9]);
   K.S.als('optik', () => { const R = requisiten(ctx, K.S); K.plain(P.wood, W - 0.46, 0.012, D - 0.46, [0, S + 0.006, 0]); for (let i = 0; i < 5; i++) K.plain(P.woodDark, W - 0.44, 0.2, 0.18, [0, H - 0.22, -3.2 + i * 1.6]); R.schutt(1.9, -3.1, 0.7); R.unrat(0, S + 0.012, 0, 4.4, 6.6, 26); R.matratze(-2.0, S, -2.9, 0.05); R.kiste(2.1, 2.9, 1.5, S); R.sandsaecke(-1.95, D / 2 + 0.38, 0, 1.4, 4); R.sandsaecke(1.95, D / 2 + 0.38, 0, 1.4, 3); R.schutt(W / 2 + 0.7, -2.6, 1.0); R.fass(-W / 2 - 0.55, -1.2); R.kabel([-W / 2, 3.9, D / 2 + 0.1], [W / 2, 3.7, D / 2 + 0.1], 0.2); for (const [s, u, z, f] of [[1, 1.5, 1.6, ROST], [-1, 1.7, -1.4, BLECH]]) R.blech(s * u, H + Math.tan(pitch) * (half - u) + 0.17, z, [-Math.PI / 2 + pitch, s * Math.PI / 2, 0], 1.1, 2.0, f); });
   K.finish(g, { [LAMP]: 0.8 });
-  g.userData = { name: 'Feldkapelle', footprint: 5.5 };
+  g.userData = { name: 'Feldkapelle', footprint: 5.5, tueren: [{ x: 0, y: S, z: D / 2 - 0.02, b: 1.5, h: 2.62, fluegel: 2 }], glocken: [{ x: 1.75, y: S, z: D / 2 - 0.75 }] };
   return g;
 }
 
