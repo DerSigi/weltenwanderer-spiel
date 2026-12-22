@@ -18,6 +18,8 @@ tools/test-ansehen.mjs
 tools/test-revive.mjs
 tools/test-ping.mjs
 tools/test-karten.mjs
+tools/test-kisten-raster.mjs
+tools/test-kapsel.mjs
 tools/test-stadt.mjs allein
 tools/test-bruecke.mjs
 tools/test-interaktiv.mjs
