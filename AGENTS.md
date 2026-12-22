@@ -163,6 +163,7 @@ Neue Nachrichten in **beiden** Dateien (`gamelogic.js` und `main.js` → `onNet`
    **Patch Notes sind Pflicht** (Torbens Wunsch vom 22.12.2026), sobald ein Pull Request etwas am Spiel ändert: `**Titel** (auf … Wunsch, #Nr): **Patch Notes:** Text. **Technik:** …`. Titel und Text zeigt der Lobby-Reiter „Neuigkeiten“ allen Spielern, `tools/neues.mjs` holt sie beim Bauen.
    Ein bis drei einfache Sätze: was neu ist, was man davon hat, welche Taste oder welches Menü. Keine Dateinamen, keine internen Begriffe, keine `**` im Text. Bei Fehlern sagen, was vorher schiefging. Geänderte Spielwerte mit alt und neu nennen.
    Steht in der Klammer „auf Torbens Wunsch“, unterschreibt `tools/neues.mjs` den Text von selbst mit „– Krewan“ (Torbens Wunsch). Die Patch Notes von Kais Seite bleiben ohne Unterschrift.
+   Steht in der Klammer „auf Torbens Wunsch“, unterschreibt `tools/neues.mjs` den Text von selbst mit „– Krewan“ (Torbens Wunsch). Die Patch Notes von Kais Seite bleiben ohne Unterschrift.
    Ändert sich für Spieler nichts, statt der Patch Notes `Kein Spielcode.` schreiben, dann fehlt die Zeile dort. Vorschau der ganzen Liste nach dem Merge: `node tools/neues.mjs`. Den Wortlaut kann man später verbessern, es gilt immer der heutige Stand der Zeile.
 7. Bestehende Spielwerte (Waffenschaden, Zonenzeiten …) nur ändern, wenn Kai es verlangt; dann im Protokoll nennen.
 
