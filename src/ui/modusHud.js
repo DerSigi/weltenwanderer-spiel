@@ -6,7 +6,7 @@ import { KLASSEN, LEITER, modusById } from '../net/modi.js';
 
 export const WIR = '#6db3ee', GEGNER = '#e8604c', NIEMAND = '#d8d2c4';
 const CSS = `
-#modus{position:fixed;left:50%;top:calc(var(--hud-edge,12px) + 48px);transform:translateX(-50%);display:none;flex-direction:column;align-items:center;gap:6px;font-variant-numeric:tabular-nums}
+#modus{position:fixed;left:50%;top:calc(var(--hud-edge,12px) + 48px);transform:translateX(-50%);display:none;flex-direction:column;align-items:center;gap:6px;padding:5px 46px 7px;background:linear-gradient(90deg,#070a0c00,#070a0cb8 16% 84%,#070a0c00);font-variant-numeric:tabular-nums}
 #modus.an{display:flex}#modus .reihe{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:14px}
 #modus .seite{display:flex;align-items:center;gap:10px;min-width:clamp(96px,13vmin,150px)}#modus .seite.r{flex-direction:row-reverse}
 #modus .zahl{font-size:var(--hud-fs-1);font-weight:600;line-height:1;color:var(--f)}
@@ -22,6 +22,7 @@ const CSS = `
 .modustabelle{display:grid;gap:4px 26px;text-align:left;text-transform:none;letter-spacing:.02em;color:var(--hud-text);font-size:var(--hud-fs-3);font-weight:500;min-width:min(420px,86vw)}.modustabelle.zwei{grid-template-columns:1fr 1fr;min-width:min(720px,92vw)}
 .modustabelle table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;align-self:start}.modustabelle caption{text-align:left;color:var(--f);font-size:var(--hud-fs-2);font-weight:600;padding-bottom:4px}.modustabelle th{font-weight:400;color:var(--hud-text-dim);text-align:right;padding:2px 0 4px 14px}.modustabelle th:first-child,.modustabelle td:first-child{text-align:left;padding-left:8px}
 .modustabelle td{padding:4px 0 4px 14px;text-align:right;border-top:1px solid #ffffff17}.modustabelle tr.ich td{background:#ffffff14;color:#fff;font-weight:600}.modustabelle tr.raus td{opacity:.55}
+#endtabelle .modustabelle:has(tr:nth-child(9)) td{padding-block:1px}@media(max-height:640px){#endtabelle{max-height:34vh;overflow:auto}}
 #hud.modus :is(#topbar,#outzone,#medlist,#shwrap,#gearlist,#synlist){display:none!important}#hud.modus #death{top:max(24%,calc(var(--hud-edge) + 128px))}#hud.modus #scoreboard{min-width:0;top:max(20%,calc(var(--hud-edge) + 124px))}#hud.modus #scoreboard .modustabelle{border:0;padding:0}#hud.modus #scoreboard div{border:0}
 @media(max-width:700px){#einstieg li{min-width:0;padding:6px}#einstieg li span{display:none}.modustabelle.zwei{grid-template-columns:1fr}}`;
 
@@ -58,7 +59,10 @@ export function createModusHud({ hud, camera, esc }) {
   function tabelle(m, ich, namen, team) {
     const kopf = m.id === 'gungame' ? 'Stufe' : 'Punkte', l = sortiert(m);
     const eine = (zeilen, titel, f) => `<table style="--f:${f}">${titel ? `<caption>${titel}</caption>` : ''}<tr><th>Spieler</th>${m.id === 'dm' ? '' : `<th>${kopf}</th>`}<th>Abschüsse</th><th>Tode</th></tr>${zeilen.map(z => `<tr class="${z[0] === ich.id ? 'ich' : ''}"><td>${esc(namen(z[0]))}</td>${m.id === 'dm' ? '' : `<td>${m.id === 'gungame' ? Math.min(z[4] + 1, LEITER.length) : z[1]}</td>`}<td>${z[2]}</td><td>${z[3]}</td></tr>`).join('')}</table>`;
-    if (!m.teams) return `<div class="modustabelle">${eine(l, '', WIR)}</div>`;
+    if (!m.teams) { // ab elf Leuten zwei Spalten, damit alle ins Bild passen
+      const h = l.length > 10 ? Math.ceil(l.length / 2) : 0;
+      return h ? `<div class="modustabelle zwei">${eine(l.slice(0, h), '', WIR)}${eine(l.slice(h), '', WIR)}</div>` : `<div class="modustabelle">${eine(l, '', WIR)}</div>`;
+    }
     return `<div class="modustabelle zwei">${eine(l.filter(z => team(z[0]) === ich.team), `Dein Team · ${m.stand.p[ich.team] || 0}`, WIR)}${eine(l.filter(z => team(z[0]) !== ich.team), `Gegner · ${m.stand.p[3 - ich.team] || 0}`, GEGNER)}</div>`;
   }
 

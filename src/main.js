@@ -32,6 +32,9 @@ import { reloadDuration } from './game/reloadAnim.js';
 import { createCompass } from './game/compass.js';
 import { createSoundViz } from './game/soundViz.js';
 import { createAudioSettings } from './ui/audioSettings.js';
+import { createMenue } from './ui/menue.js';
+import { createSteuerung, steuerung } from './ui/steuerung.js';
+import { kartenBild } from './ui/kartenBilder.js';
 import { GEAR, gearModel, gearRarity, gearItem } from './game/gear.js';
 import { GearClient } from './game/gearClient.js';
 import { createModusClient } from './game/modusClient.js';
@@ -62,6 +65,7 @@ const texturenBereit = ladeTexturen(TEXTUREN, grafik.qualitaet.textur).then(() =
 // ---------- Welt ----------
 // Karte: ?karte=<id> für Testbilder, sonst die zuletzt gewählte. Der Server legt sie beim Beitreten fest.
 let chosenMap = cleanMap(params.get('karte') || (() => { try { return localStorage.getItem('ww-map'); } catch (e) { return null; } })());
+let chosenArt = modusById((() => { try { return localStorage.getItem('ww-spielart'); } catch (e) { return null; } })()).id;
 let world = buildWorld(scene, { lowDetail: !!SHOT, map: chosenMap });
 const col = new Collision(world.colliders, world.terrain, world.instanzen);
 world.colliders.length = 0;
@@ -120,22 +124,26 @@ const keys = {}; let firing = false, fireHeld = false, adsHeld = false, dragging
 const isLocked = () => document.pointerLockElement === renderer.domElement;
 let dragMode = false;
 function useDrag() { dragMode=true; $('paused').style.display='none'; }
-document.addEventListener('pointerlockerror',useDrag);
-function lock() {
-  try { renderer.domElement.requestPointerLock()?.catch(useDrag); }
-  catch { useDrag(); }
+// Nach Esc sperrt der Browser die Maus gut eine Sekunde lang nicht wieder: dann einmal später versuchen statt auf Ziehen umzustellen.
+let lockFrei = 0, lockUhr = 0, lockSanft = false;
+function lockFehler() {
+  if (lockSanft) return;
+  const rest = lockFrei + 1500 - performance.now(); clearTimeout(lockUhr);
+  if (rest > 0) lockUhr = setTimeout(() => { if (!isLocked() && !menue.isOpen() && !lobby.visible) lock(); }, rest); else useDrag();
+}
+document.addEventListener('pointerlockerror',lockFehler);
+/** sanft = nur versuchen (z. B. nach Esc, das der Browser nicht als Klick wertet) */
+function lock(sanft = false) {
+  lockSanft = sanft; $('paused').style.display = 'none';
+  try { renderer.domElement.requestPointerLock()?.catch(lockFehler); }
+  catch { lockFehler(); }
 }
 addEventListener('keydown', e => {
   if ($('vpn').open) return;
-  if (started && e.code === 'F1') {
-    e.preventDefault();
-    if (!e.repeat) $('help').style.display=$('help').style.display==='block'?'none':'block';
-    return;
-  }
+  if (e.code === 'F1') { e.preventDefault(); if (!e.repeat) steuerungSettings.toggle(); return; }
   if (started && e.code === 'F2') { e.preventDefault(); if (!e.repeat) soundViz.toggle(); return; }
   if (e.code === 'F3') { e.preventDefault(); if (!e.repeat) audioSettings.toggle(); return; }
   if (e.code === 'F4') { e.preventDefault(); if (!e.repeat) grafikSettings.toggle(); return; }
-  if (audioSettings.isOpen() || grafikSettings.isOpen()) return;
   if (e.target.closest?.('input,select,button')) return;
   if (started && e.code === 'Tab') e.preventDefault();
   const was = keys[e.code]; keys[e.code] = true;
@@ -154,6 +162,7 @@ addEventListener('keydown', e => {
   }
   if (e.code === 'KeyN') { if (me.emote) stopEmote(); else if (canEmote()) openWheel(); return; }
   if (teamMap.isOpen() && (e.code === 'Escape' || e.code === 'KeyM')) { teamMap.close(); return; }
+  if (e.code === 'Escape') { menue.open('runde'); return; }
   if (e.code === 'KeyM' && !(game.phase === 'lobby' && me.id === game.host)) { teamMap.open(); return; }
   if (e.code === 'Space') {
     e.preventDefault();
@@ -166,8 +175,9 @@ addEventListener('keydown', e => {
   if (game.phase === 'lobby') {
     if (e.code === 'KeyB' && me.id === game.host) sendBots(nextBotStep(e.shiftKey ? -1 : 1));
     if (e.code === 'KeyK' && me.id === game.host) sendMap(e.shiftKey ? -1 : 1);
-    if (e.code === 'KeyT') net.send({ t: 'team', team: nextTeam() });
-    if (e.code === 'KeyM' && me.id === game.host) net.send({ t: 'settings', teamSize: game.teamSize % 4 + 1 });
+    if (e.code === 'KeyJ' && me.id === game.host) sendArt(stepArt(e.shiftKey ? -1 : 1));
+    if (e.code === 'KeyT' && mitTeams()) net.send({ t: 'team', team: nextTeam() });
+    if (e.code === 'KeyM' && me.id === game.host && !modusById(game.spielart).arena) net.send({ t: 'settings', teamSize: game.teamSize % 4 + 1 });
     if (e.code === 'Enter' && me.id === game.host) { lock(); net.send({ t: 'start' }); }
   }
   if (e.code === 'KeyQ' && me.alive && game.phase !== 'lobby' && !teamMap.isOpen()) { teamMap.pingCrosshair(rayFromCamera); return; }
@@ -212,13 +222,13 @@ renderer.domElement.addEventListener('mousedown', e => {
 addEventListener('mouseup', e => { dragging = false; if (e.button === 0) fireHeld = false; if (e.button === 2) adsHeld = false; });
 addEventListener('mousemove', e => {
   if (!started || $('vpn').open || (!isLocked() && !dragging)) return;
-  const sens = 0.0022 / Math.max(1, aimView.factor);
-  me.yaw -= e.movementX * sens; me.pitch = Math.max(-1.5, Math.min(1.45, me.pitch - e.movementY * sens));
+  const sens = 0.0022 / Math.max(1, aimView.factor) * steuerung.maus * (me.ads ? steuerung.zielen : 1);
+  me.yaw -= e.movementX * sens; me.pitch = Math.max(-1.5, Math.min(1.45, me.pitch - e.movementY * sens * (steuerung.umkehren ? -1 : 1)));
 });
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
 
 function nextTeam() {
-  const max = Math.max(2, Math.ceil(game.lobby.length / Math.max(1, game.teamSize)) + 1);
+  const max = modusById(game.spielart).arena ? 2 : Math.max(2, Math.ceil(game.lobby.length / Math.max(1, game.teamSize)) + 1);
   return (me.team % max) + 1;
 }
 function setStance(s) {
@@ -525,7 +535,7 @@ function stopEmote() { if (!me.emote) return; me.emote = null; }
 const wheel = document.getElementById('emotewheel');
 function openWheel() {
   const frei = emoteFrei();
-  wheel.innerHTML = '<h4>Emotes · Taste 1–8</h4>' + EMOTES.map((e, i) => `<button type="button" data-emote="${e.id}" style="--rar:${RARITIES[e.rarity].css}" ${frei.has(e.id) ? '' : 'disabled title="Noch gesperrt – siehe Spind"'}><kbd>${i + 1}</kbd>${esc(e.name)}</button>`).join('');
+  wheel.innerHTML = '<h4>Emotes<small>Taste 1 bis 8, N schließt</small></h4>' + EMOTES.map((e, i) => `<button type="button" data-emote="${e.id}" style="--rar:${RARITIES[e.rarity].css}" ${frei.has(e.id) ? '' : 'disabled title="Noch gesperrt, siehe Spind"'}><kbd>${i + 1}</kbd>${esc(e.name)}</button>`).join('');
   wheel.classList.add('open');
 }
 function closeWheel() { wheel.classList.remove('open'); }
@@ -684,7 +694,7 @@ let reloadShown = '';
 function hudReload(cw) {
   const on = me.reloadT > 0 && cw && me.alive, el = $('reload');
   if (!on) { if (reloadShown) { el.style.display = 'none'; reloadShown = ''; } return; }
-  const text = cw.def.rl === 'shell' ? `Lädt nach · ${cw.ammo}/${cw.def.mag}` : me.reloadDur < cw.def.reload ? 'Schnelles Nachladen' : 'Lädt nach';
+  const text = cw.def.rl === 'shell' ? `Lädt nach ${cw.ammo}/${cw.def.mag}` : me.reloadDur < cw.def.reload ? 'Schnelles Nachladen' : 'Lädt nach';
   if (text !== reloadShown) { el.innerHTML = `${text}<i><b></b></i>`; el.style.display = 'block'; reloadShown = text; }
   el.querySelector('b').style.width = (cw.def.rl === 'shell' ? cw.ammo / cw.def.mag : 1 - me.reloadT / me.reloadDur) * 100 + '%';
 }
@@ -704,17 +714,17 @@ function updateDamageNumbers(dt) {
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function hudInventory() {
   $('slots').innerHTML = me.inv.map((it, i) => {
-    if (!it) return `<div class="slot${i === me.slot ? ' active' : ''}"><span class="key">${i + 1}</span><span class="wn">–</span></div>`;
+    if (!it) return ''; // leerer Platz: nichts anzeigen
     const d = WEAPONS[it.w], r = RARITIES[d.rarity];
-    return `<div class="slot${i === me.slot ? ' active' : ''}" style="--rc:${r.css}"><span class="key">${i + 1}</span><span class="wn">${esc(d.name)}</span><span class="wr">${r.name} · ${AMMO[d.ammo].name}</span><span class="am">${it.ammo}<small>/${me.ammo[d.ammo] || 0}</small></span></div>`;
+    return `<div class="slot${i === me.slot ? ' active' : ''}" style="--rc:${r.css}"><span class="key">${i + 1}</span><span class="wn">${esc(d.name)}</span><span class="wr">${AMMO[d.ammo].name}</span><span class="am">${it.ammo}<small>/${me.ammo[d.ammo] || 0}</small></span></div>`;
   }).join('');
   $('ammolist').innerHTML = Object.entries(me.ammo).filter(([, n]) => n > 0).map(([a, n]) => `<span>${AMMO[a].name} <b>${n}</b></span>`).join('');
   $('medlist').innerHTML = [['bandage', 4], ['tourniquet', 5], ['medkit', 6], ['supply', 7]].map(([m, k]) => `<span class="${me.meds[m] > 0 ? '' : 'none'}"><kbd>${k}</kbd> ${MEDS[m].name} <b>${me.meds[m] || 0}</b></span>`).join('') + `<span class="hint"><kbd>H</kbd> automatisch behandeln</span>`;
 }
-function hudHealth() { $('shbar').style.width = (me.shield || 0) + '%'; $('shwrap').style.opacity = me.shield > 0 ? 1 : .45; $('shtext').textContent = Math.ceil(me.shield || 0); $('hpbar').style.width = me.hp + '%'; $('hpbar').style.background = me.hp > 50 ? '#e9f1e4' : me.hp > 25 ? '#f2c14e' : '#e8483b'; $('hptext').textContent = Math.ceil(me.hp); }
+function hudHealth() { $('shbar').style.width = (me.shield || 0) + '%'; $('shwrap').style.opacity = me.shield > 0 ? 1 : .45; $('shtext').textContent = Math.ceil(me.shield || 0); $('hpbar').style.width = me.hp + '%'; $('hpbar').style.background = me.hp > 50 ? 'var(--weiss)' : me.hp > 25 ? '#f2c14e' : '#e8483b'; $('hptext').textContent = Math.ceil(me.hp); }
 function addKill(killer, victim, w, zone) {
   const d = w && (WEAPONS[w] || GEAR[w]); const el = document.createElement('div');
-  el.innerHTML = zone ? `<b>${esc(victim)}</b> <span style="color:#b996e8">Zone</span>` : `<b>${esc(killer)}</b> <span style="color:${d ? RARITIES[d.rarity].css : '#ccc'}">[${d ? esc(d.name) : '?'}]</span> <b>${esc(victim)}</b>`;
+  el.innerHTML = w === 'aufgabe' ? `<b>${esc(victim)}</b> hat aufgegeben` : zone ? `<b>${esc(victim)}</b> <span style="color:#b996e8">Zone</span>` : `<b>${esc(killer)}</b> <span style="color:${d ? RARITIES[d.rarity].css : '#ccc'}">[${d ? esc(d.name) : '?'}]</span> <b>${esc(victim)}</b>`;
   $('killfeed').prepend(el); setTimeout(() => el.remove(), 6000);
 }
 // Bots frei wählbar (0 bis maxBots vom Server). B springt durch grobe Stufen, −/+ ändern um eins.
@@ -728,28 +738,37 @@ function nextBotStep(dir) {
 }
 function sendBots(n) { net.send({ t: 'settings', botCount: clampBots(n) }); }
 // Karte wählen (nur Host, nur in der Lobby). Die Wahl wird für das nächste Spiel gemerkt.
-const stepMap = (id, dir) => MAPS[(MAPS.findIndex(m => m.id === cleanMap(id)) + dir + MAPS.length) % MAPS.length].id;
+const KARTEN = MAPS.filter(m => !m.arena), ARENA = MAPS.find(m => m.arena); // Große Karten für Battle Royale, die kleine für alle anderen Spielarten
+const stepMap = (id, dir) => KARTEN[(KARTEN.findIndex(m => m.id === cleanMap(id)) + dir + KARTEN.length) % KARTEN.length].id;
 function rememberMap(id) { chosenMap = id; try { localStorage.setItem('ww-map', id); } catch (e) {} showMap(); }
-function sendMap(dir) { if (me.id !== game.host || game.phase !== 'lobby') return; const id = stepMap(game.map, dir); rememberMap(id); net.send({ t: 'settings', map: id }); }
+function sendMap(dir) { if (me.id !== game.host || game.phase !== 'lobby' || modusById(game.spielart).arena) return; const id = stepMap(game.map, dir); rememberMap(id); net.send({ t: 'settings', map: id }); }
+// Spielart wählen (nur Host, nur in der Lobby), ebenfalls gemerkt. Der Server wechselt dazu selbst auf die passende Karte.
+function rememberArt(id) { chosenArt = id; try { localStorage.setItem('ww-spielart', id); } catch (e) {} }
+function sendArt(id) { if (me.id !== game.host || game.phase !== 'lobby') return; rememberArt(id); net.send({ t: 'settings', spielart: id }); }
+const stepArt = (dir) => MODI[(MODI.findIndex(m => m.id === game.spielart) + dir + MODI.length) % MODI.length].id;
+/** „Trios“ im Battle Royale, sonst der Name der Spielart */
+const artName = () => { const a = modusById(game.spielart); return a.arena ? a.name : MODUS[game.teamSize] || 'Solo'; };
+const mitTeams = () => { const a = modusById(game.spielart); return a.arena ? a.teams > 0 : game.teamSize > 1; };
+const artenListe = (an) => `<div class="arten" role="radiogroup" aria-label="Spielart">${MODI.map(m => `<button type="button" role="radio" data-art="${m.id}" aria-checked="${m.id === an}">${esc(m.name)}</button>`).join('')}</div>`;
 function hudLobby() {
   const el = $('lobbypanel');
   if (game.phase !== 'lobby') { el.style.display = 'none'; return; }
   el.style.display = 'block';
-  const teams = {}; game.lobby.forEach(p => { (teams[p.team || 0] ||= []).push(p); });
+  const teams = {}; game.lobby.forEach(p => { if (!p.bot) (teams[p.team || 0] ||= []).push(p); });
   const host = game.lobby.find(p => p.id === game.host);
-  const modeName = { 1: 'Solo', 2: 'Duos', 3: 'Trios', 4: 'Squads' }[game.teamSize];
+  const modeName = artName(), arena = modusById(game.spielart).arena;
   const own=me.id===game.host;
-  el.innerHTML = `<h3>Lobby · ${modeName}</h3>
-    <p>${game.lobby.length} Spieler · ${game.botCount} Bots beim Start · Karte ${esc(mapName(game.map))}</p>` +
+  el.innerHTML = `<h3>Übungsplatz</h3>
+    <p>${modeName} auf ${esc(mapName(game.map))}, ${game.botCount} Bots beim Start</p>` +
     Object.entries(teams).sort((a,b)=>a[0]-b[0]).map(([t,ps]) =>
-      `<div class="team">${game.teamSize===1?'':`<b style="color:${teamCss(+t)}">${+t?'Team '+t:'Automatische Zuteilung'}</b>`}${ps.map(p=>`<div>${esc(p.name)}${p.id===me.id?' (du)':''}${p.id===game.host?' ★':''}</div>`).join('')}</div>`).join('') +
-    (own ? `<div class="botrow"><button data-action="mapPrev" class="secondary step" title="Vorige Karte">‹</button><button data-action="mapNext" class="secondary" title="K: nächste Karte">Karte · ${esc(mapName(game.map))} <kbd>K</kbd></button><button data-action="mapNext" class="secondary step" title="Nächste Karte">›</button></div>
-    <button data-action="mode" class="secondary">Modus wechseln <kbd>M</kbd></button>
-    <div class="botrow"><button data-action="botsDown" class="secondary step" title="Ein Bot weniger">−</button><button data-action="bots" class="secondary" title="B: nächste Stufe, Umschalt+B: vorige">Bots · ${game.botCount} <kbd>B</kbd></button><button data-action="botsUp" class="secondary step" title="Ein Bot mehr">+</button></div>` : `<p>Warte auf ${esc(host?.name||'den Host')} …</p>`) +
-    (game.teamSize>1 ? '<button data-action="team" class="secondary">Team wechseln <kbd>T</kbd></button>' : '') +
-    (own ? '<button data-action="start">Match starten <span>Enter ↵</span></button>' : '') +
-    '<button data-action="lobby" class="secondary">Lobby &amp; Spind <kbd>O</kbd></button>' +
-    '<p>Ins Bild klicken und mit WASD üben. <kbd>N</kbd> tanzen. <kbd>L</kbd> gibt dir Beute. Mit <kbd>Esc</kbd> wird die Maus frei.</p>';
+      `<div class="team">${!mitTeams()?'':`<b style="color:${teamCss(+t)}">${+t?'Team '+t:'Automatische Zuteilung'}</b>`}${ps.map(p=>`<div>${esc(p.name)}${p.id===me.id?' (du)':''}${p.id===game.host&&game.lobby.length>1?', Gastgeber':''}</div>`).join('')}</div>`).join('') +
+    (own ? `<div class="botrow"><button data-action="artPrev" class="secondary step" title="Vorige Spielart">‹</button><button data-action="artNext" class="secondary" title="J: nächste Spielart">${esc(modusById(game.spielart).name)} <kbd>J</kbd></button><button data-action="artNext" class="secondary step" title="Nächste Spielart">›</button></div>` + (arena ? '' : `<div class="botrow"><button data-action="mapPrev" class="secondary step" title="Vorige Karte">‹</button><button data-action="mapNext" class="secondary" title="K: nächste Karte">${esc(mapName(game.map))} <kbd>K</kbd></button><button data-action="mapNext" class="secondary step" title="Nächste Karte">›</button></div>
+    <button data-action="mode" class="secondary">${modeName} <kbd>M</kbd></button>`) + `
+    <div class="botrow"><button data-action="botsDown" class="secondary step" title="Ein Bot weniger">−</button><button data-action="bots" class="secondary" title="B: nächste Stufe, Umschalt+B: vorige">${game.botCount} Bots <kbd>B</kbd></button><button data-action="botsUp" class="secondary step" title="Ein Bot mehr">+</button></div>` : `<p>Warte auf ${esc(host?.name||'den Host')} …</p>`) +
+    (mitTeams() ? '<button data-action="team" class="secondary">Team wechseln <kbd>T</kbd></button>' : '') +
+    (own ? '<button data-action="start">Runde starten <kbd>Enter</kbd></button>' : '') +
+    '<button data-action="lobby" class="secondary">Zur Lobby <kbd>O</kbd></button>' +
+    '<p>Klick ins Bild zum Üben. <kbd>L</kbd> gibt dir Beute, <kbd>Esc</kbd> macht die Maus frei.</p>';
 }
 $('lobbypanel').addEventListener('click',e=>{
   const button=e.target.closest('button');
@@ -761,6 +780,8 @@ $('lobbypanel').addEventListener('click',e=>{
     case 'bots': sendBots(nextBotStep(1)); break;
     case 'botsDown': sendBots(game.botCount - 1); break;
     case 'botsUp': sendBots(game.botCount + 1); break;
+    case 'artPrev': sendArt(stepArt(-1)); break;
+    case 'artNext': sendArt(stepArt(1)); break;
     case 'mapPrev': sendMap(-1); break;
     case 'mapNext': sendMap(1); break;
     case 'team': net.send({t:'team',team:nextTeam()}); break;
@@ -854,7 +875,7 @@ function onNet(m) {
       if (m.phase === 'lobby' && me.id===game.host && !SHOT) {
         net.send({t:'settings',teamSize:+$('mode').value,botCount:clampBots(+$('bots').value)});
       }
-      if (hostPick) net.send({ t: 'settings', map: chosenMap });
+      if (hostPick) net.send({ t: 'settings', map: chosenMap, ...(!SHOT && { spielart: chosenArt }) });
       break;
     }
     case 'map': { // Host hat in der Lobby eine andere Karte gewählt
@@ -902,7 +923,7 @@ function onNet(m) {
       if (m.id !== me.id) { const r = remotes.get(m.id); if (r) { Object.assign(r, { alive: true, inMatch: true, hp: 100, collapse: null, killerPos: null, hasPos: false }); applyRemoteState(r, { p: m.p, y: m.y, pi: 0, po: 'idle', w: m.waffen[0] }); } break; }
       Object.assign(me, { alive: true, inMatch: true, hp: 100, shield: 0, collapse: null, deathT: -1, wantSpectate: false, spectate: null, yaw: m.y, pitch: 0, slot: 0 }); modus.wieder = 0;
       spawnAt({ x: m.p[0], y: m.p[1], z: m.p[2] }); clearInventory(); ausruesten(m.waffen); hudHealth();
-      $('death').style.display = 'none'; $('spectating').textContent = ''; break;
+      $('death').style.display = 'none'; $('spectating').textContent = ''; runde.ende = 0; break;
     }
     case 'stufe': if (m.id === me.id && me.alive) { clearInventory(); ausruesten([m.w]); toast(`Nächste Waffe: ${WEAPONS[m.w].name}`, '#7fe0ff'); sound.pickup(); } break;
     case 'kill': {
@@ -918,7 +939,7 @@ function onNet(m) {
       teamMap.clearPings();
       if (m.phase === 'bus' || m.phase === 'lobby') { gear.clearDeployables(); $('spectating').textContent=''; blood.clear(); effekte.leeren(); me.collapse = null; me.deathT = -1; me.wantSpectate = false; me.down = null; me.helping = null; for (const r of remotes.values()) { r.collapse = null; r.bleed = null; r.down = null; } }
       if (m.phase === 'bus') {
-        $('paused').style.display='none'; $('help').style.display='none';
+        $('paused').style.display='none'; runde = { start: serverNow(), ende: 0, platz: 0, ep: Fortschritt.stats().ep }; zeigeEinsatz();
         me.jumpBuf=-1; me.mantle=null; me.swimming=false; me.sprint=false; me.vel.set(0,0,0);
         me.yaw=Math.atan2(m.bus.from[0]-m.bus.to[0],m.bus.from[1]-m.bus.to[1]); me.pitch=-.26;
         game.phase = 'match'; game.bus = m.bus; game.zone = m.zone; game.endInfo = null;
@@ -934,9 +955,9 @@ function onNet(m) {
         for (const [id, r] of remotes) if (r.dummy) removeRemote(id);
         for (const id of [...items.keys()]) removeItem(id);
         $('death').style.display = 'none'; $('endscreen').style.display = 'none';
-        modusStart(m.modus); hudLobby(); fortschritt(Fortschritt.addMatch()); stopEmote(); closeWheel(); if (lobby.visible) lobby.hide();
+        runde = { start: serverNow(), ende: 0, platz: 0, ep: Fortschritt.stats().ep }; modusStart(m.modus); hudLobby(); fortschritt(Fortschritt.addMatch()); stopEmote(); closeWheel(); if (lobby.visible) lobby.hide();
       } else if (m.phase === 'lobby') {
-        modus.ende(); $('endtabelle')?.remove(); for (const r of remotes.values()) r.tagKey = null; game.phase = 'lobby'; game.bus = null; game.zone = null; me.air = null; me.alive = true; me.inMatch = false; me.hp = 100; me.shield = 0; hudHealth();
+        modus.ende(); for (const r of remotes.values()) r.tagKey = null; game.phase = 'lobby'; game.bus = null; game.zone = null; me.air = null; me.alive = true; me.inMatch = false; me.hp = 100; me.shield = 0; hudHealth();
         clearInventory(); for (const id of [...items.keys()]) removeItem(id);
         containers.forEach(c => { c.opened = false; c.openT = null; if (c.lid) c.lid.rotation.x = 0; });
         $('death').style.display = 'none'; $('endscreen').style.display = 'none'; me.spectate = null;
@@ -950,13 +971,8 @@ function onNet(m) {
     case 'end': {
       game.phase = 'end'; game.endInfo = m; const won = m.team != null && m.team === me.team && me.inMatch;
       $('endscreen').style.display = 'flex';
-      $('endtitle').textContent = won ? '#1 · SIEG!' : m.team == null ? 'Niemand hat überlebt' : 'Match vorbei';
-      $('endtext').textContent = m.winners && m.winners.length ? `Gewonnen: ${m.winners.join(', ')}` : '';
-      if (m.modus && modus.aktiv) { // Tabelle statt „Überlebt“
-        $('endtitle').textContent = won ? 'Sieg!' : m.team == null ? 'Unentschieden' : modus.aktiv.teams ? 'Niederlage' : `${m.winners[0]} gewinnt`; $('endtext').textContent = ''; $('death').style.display = 'none';
-        $('endtabelle')?.remove(); const el = document.createElement('div'); el.id = 'endtabelle'; el.style.marginTop = '22px'; el.innerHTML = modus.endtabelle(); $('endtext').after(el);
-      }
       if (won) { sound.win(); fortschritt(Fortschritt.addSieg()); }
+      menue.close('aktion'); rundenEnde(won, m);
       break;
     }
     case 'items': m.items.forEach(addItem); break;
@@ -995,15 +1011,16 @@ function die(by, w, place, killerPos, bleedOut) {
   me.deathT = 0; me.wantSpectate = true; me.spectate = null;
   me.alive = false; me.down = null; me.helping = null; clearInventory(); firing = false; me.air = null; if (myGlider) myGlider.visible = false;
   $('death').style.display = 'flex';
+  runde.ende = serverNow(); runde.platz = place || 0;
+  $('deathtitle').textContent = modus.aktiv ? 'Ausgeschaltet' : place ? `Platz ${place}` : 'Eliminiert';
+  $('deathtext').textContent = w === 'aufgabe' ? 'Du hast die Runde verlassen' : bleedOut ? `Verblutet an einer Wunde von ${by}` : `Eliminiert von ${by}${w && (WEAPONS[w] || GEAR[w]) ? ' mit ' + (WEAPONS[w] || GEAR[w]).name : ''}`;
   document.querySelector('#death .deathkey').style.display = modus.aktiv ? 'none' : '';
-  $('deathtitle').textContent = modus.aktiv ? 'Ausgeschaltet' : place ? `Platz ${place}` : 'Du wurdest eliminiert';
-  $('deathtext').textContent = bleedOut ? `Verblutet · Wunde von ${by}` : `Eliminiert von ${by}${w && (WEAPONS[w] || GEAR[w]) ? ' mit ' + (WEAPONS[w] || GEAR[w]).name : ''}`;
   if (!me.collapse) { me.wantSpectate = false; cycleSpectate(1); }
 }
 // Nach dem Tod (oder am Rundenende) mit Enter zurück in die Lobby. Der Server beendet die Runde sofort,
 // wenn kein Mensch mehr lebt; sonst wartet man im Lobby-Bildschirm, bis die anderen fertig sind.
-function zurLobby() {
-  net.send({ t: 'returnLobby' });
+function zurLobby(aufgeben = false) {
+  net.send({ t: 'returnLobby', ...(aufgeben && { aufgeben: 1 }) });
   if (game.phase === 'end' || SHOT) return;
   if (isLocked()) document.exitPointerLock();
   stopEmote(); closeWheel(); if (!lobby.visible) lobby.show(); hudParty();
@@ -1014,7 +1031,7 @@ function cycleSpectate(dir) {
   if (!alive.length) { me.spectate = null; $('spectating').textContent = ''; return; }
   const i = Math.max(0, alive.findIndex(r => r.id === me.spectate));
   me.spectate = alive[(i + dir + alive.length) % alive.length].id;
-  const r = remotes.get(me.spectate); $('spectating').textContent = r ? `Du schaust ${r.name} zu · Klick: nächster Spieler · Enter: Lobby` : '';
+  const r = remotes.get(me.spectate); $('spectating').textContent = r ? `Du siehst ${r.name} zu. Klick: nächster Spieler, Enter: Lobby` : '';
 }
 function bleedTrail(ent, pos, dt) {
   ent.trailT = (ent.trailT || 0) - dt; if (ent.trailT > 0) return;
@@ -1493,7 +1510,7 @@ function update(dt, t) {
   const pr = $('prompt');
   if (focus && focus.type === 'item') {
     const it = focus.obj.userData.item;
-    if (it.k === 'w') { const d = WEAPONS[it.w], r = RARITIES[d.rarity]; pr.innerHTML = `<kbd>E</kbd> <b style="color:${r.css}">${esc(d.name)}</b> aufheben <small>${r.name} · ${d.type} · ${AMMO[d.ammo].name}</small>`; }
+    if (it.k === 'w') { const d = WEAPONS[it.w], r = RARITIES[d.rarity]; pr.innerHTML = `<kbd>E</kbd> <b style="color:${r.css}">${esc(d.name)}</b> aufheben <small>${r.name}, ${AMMO[d.ammo].name}</small>`; }
     else if (it.k === 'g') pr.innerHTML = gear.prompt(it);
     else if (it.k === 'm') pr.innerHTML = `<kbd>E</kbd> <b style="color:#9fe3a0">${it.n}× ${MEDS[it.m].name}</b> aufheben`;
     else pr.innerHTML = `<kbd>E</kbd> <b>${it.n}× ${AMMO[it.a].name}</b> aufheben`;
@@ -1516,9 +1533,8 @@ function update(dt, t) {
   effekte.update(dt); updateDamageNumbers(dt);
 
   // HUD
-  const stanceName = !me.alive ? 'Zuschauer' : me.down ? 'Am Boden' : me.air === 'bus' ? 'Im Luftschiff' : me.air ? '' : me.mantle ? 'Klettern' : me.swimming ? 'Schwimmen' : me.sliding ? 'Rutschen' : !me.grounded ? 'In der Luft' : { stand: me.moving ? (me.sprint && anlauf.anteil > 0.95 ? 'Sprinten' : laeuft() ? 'Anlauf' : 'Gehen') : Math.hypot(me.vel.x,me.vel.z)>1 ? 'Rutschen' : 'Stehen', crouch: 'Geduckt', prone: 'Liegend' }[haltung.jetzt];
-  const spd = Math.hypot(me.vel.x, me.vel.z);
-  $('status').textContent = [stanceName, me.surface.name, me.moving && me.slopeF < 0.95 && me.grounded ? 'bergauf' : me.moving && me.slopeF > 1.05 && me.grounded ? 'bergab' : '', `${spd.toFixed(1)} m/s`].filter(Boolean).join(' · ');
+  const stanceName = !me.alive ? 'Zuschauer' : me.down ? 'Am Boden' : me.air === 'bus' ? 'Im Luftschiff' : me.air ? '' : me.mantle ? 'Klettern' : me.swimming ? 'Schwimmen' : me.sliding ? 'Rutschen' : !me.grounded ? 'In der Luft' : { stand: me.moving ? (me.sprint && anlauf.anteil > 0.95 ? 'Sprinten' : '') : Math.hypot(me.vel.x,me.vel.z)>1 ? 'Rutschen' : '', crouch: 'Geduckt', prone: 'Liegend' }[haltung.jetzt];
+  $('status').textContent = stanceName;
   const cw = currentWeapon();
   $('crosshair').style.display = me.alive && !me.down && !me.air && !aimView.scoped ? 'block' : 'none';
   $('crosshair').style.setProperty('--s', (cw ? 6 + Math.min(40, cw.def.spread * (me.ads ? 0.35 : 1) * (me.moving ? 1.6 : 1) * 5) : 6) + 'px');
@@ -1544,9 +1560,68 @@ function update(dt, t) {
   if (net && me.id) sendState(dt);
 }
 function hudScoreboard() {
-  const rows = [{ name: me.name + ' (du)', kills: me.kills, alive: me.alive, team: me.team }, ...[...remotes.values()].filter(r => !r.dummy)];
-  rows.sort((a, b) => (a.team - b.team) || (b.kills - a.kills));
-  $('scoreboard').innerHTML = `<h3>Spieler (${rows.length})</h3>` + rows.map(r => `<div><i style="background:${teamCss(r.team)}"></i>${esc(r.name)}<span>${game.teamSize > 1 && r.team ? 'Team ' + r.team + ' · ' : ''}${r.kills} Kills${!r.alive ? ' · raus' : r.down ? ' · am Boden' : ''}</span></div>`).join('');
+  $('scoreboard').innerHTML = `<h3>Spieler <small>${spielerZeilen().length}</small></h3>${spielerTabelle(18)}`;
+}
+// Alle Spieler der Runde: eigenes Team zuerst, dann nach Eliminierungen; Ausgeschiedene am Ende
+function spielerZeilen() {
+  const rows = [{ ich: true, name: me.name, kills: me.kills, alive: me.alive, down: me.down, team: me.team }, ...[...remotes.values()].filter(r => !r.dummy)];
+  return rows.sort((a, b) => ((b.team === me.team) - (a.team === me.team)) || (b.alive - a.alive) || (b.kills - a.kills));
+}
+function spielerTabelle(max = 99) {
+  const rows = spielerZeilen(), teams = game.teamSize > 1;
+  return `<table class="spieler"><tr><th>Name</th><th>${teams ? 'Team' : ''}</th><th>Eliminierungen</th><th>Status</th></tr>` + rows.slice(0, max).map(r => `<tr class="${r.ich ? 'ich' : ''}${r.alive ? '' : ' raus'}" style="--c:${teamCss(r.team)}"><td>${esc(r.name)}</td><td>${teams && r.team ? r.team : ''}</td><td>${r.kills || 0}</td><td>${!r.alive ? 'Ausgeschieden' : r.down ? 'Am Boden' : 'Im Spiel'}</td></tr>`).join('') + '</table>' + (rows.length > max ? `<p>und ${rows.length - max} weitere</p>` : '');
+}
+// ---------- Pause, Rundenstart und Rundenende ----------
+const MODUS = { 1: 'Solo', 2: 'Duos', 3: 'Trios', 4: 'Squads' };
+let runde = { start: 0, ende: 0, platz: 0, ep: 0 }; // Zahlen der laufenden Runde für Pause und Rundenende
+const PFEIL = ['M10 1 2 7l8 6z', 'M2 1l8 6-8 6z'].map(d => `<svg viewBox="0 0 12 14" fill="currentColor" aria-hidden="true"><path d="${d}"/></svg>`);
+const zahl = (wert, name) => `<div><b>${wert}</b><small>${name}</small></div>`;
+const rundenZeit = () => fmtTime(Math.max(0, (runde.ende || serverNow()) - runde.start));
+function zeigeEinsatz() {
+  const el = $('einsatz'); el.querySelector('b').textContent = mapName(game.map); el.querySelector('span').textContent = `${artName()}, ${game.lobby.length + (game.lobby.some(p => p.bot) ? 0 : game.botCount || 0)} Spieler`;
+  el.classList.remove('an'); void el.offsetWidth; el.classList.add('an');
+}
+function rundenEnde(won, m) {
+  const st = Fortschritt.stats(), dabei = me.inMatch, platz = won ? 1 : runde.platz;
+  $('endscreen').classList.toggle('sieg', won); $('endort').textContent = `${mapName(game.map)}, ${artName()}`; $('endtabelle').innerHTML = '';
+  $('endtitle').textContent = won ? 'Sieg' : m.team == null ? 'Kein Sieger' : dabei && platz ? `Platz ${platz}` : 'Runde vorbei';
+  $('endtext').textContent = !won && m.winners?.length ? `Gewonnen: ${m.winners.join(', ')}` : '';
+  if (m.modus && modus.aktiv) { // Spielarten: Endstand als Tabelle
+    $('death').style.display = 'none'; if (!won) $('endtitle').textContent = m.team == null ? 'Unentschieden' : dabei && modus.aktiv.teams ? 'Niederlage' : 'Runde vorbei';
+    $('endtext').textContent = !won && !modus.aktiv.teams && m.winners?.length ? `Gewonnen: ${m.winners[0]}` : ''; $('endtabelle').innerHTML = modus.endtabelle(); runde.ende = 0;
+  }
+  $('endzahlen').innerHTML = dabei ? zahl(me.kills, me.kills === 1 ? 'Eliminierung' : 'Eliminierungen') + zahl(rundenZeit(), m.modus ? 'Rundenzeit' : 'überlebt') + zahl('+' + Math.max(0, st.ep - runde.ep), 'EP') : '';
+  $('endep').innerHTML = dabei ? `<div><b>Stufe ${st.level}</b><small>${st.stufe.rest} / ${st.stufe.noetig} EP</small></div><i class="bar"><i style="width:${(st.stufe.rest / st.stufe.noetig * 100).toFixed(1)}%"></i></i>` : '';
+}
+const menue = createMenue({
+  titel: () => (started && !lobby.visible ? (game.phase === 'lobby' ? 'Übungsplatz' : 'Pause') : 'Einstellungen'),
+  imSpiel: () => started && !lobby.visible,
+  aktionen() {
+    if (!started || lobby.visible) return [];
+    if (game.phase === 'lobby') return [{ name: 'Zur Lobby', fn: () => { lobby.show(); hudParty(); } }];
+    return me.alive && me.inMatch ? [{ name: 'Runde verlassen', frage: modus.aktiv ? 'Wirklich gehen?' : 'Wirklich ausscheiden?', fn: () => zurLobby(true) }] : [{ name: 'Zur Lobby', fn: () => zurLobby() }];
+  },
+  auf() { for (const k in keys) keys[k] = false; firing = fireHeld = adsHeld = dragging = false; closeWheel(); if (isLocked()) document.exitPointerLock(); },
+  zu(wie) {
+    if (!started || lobby.visible || wie === 'aktion' || !me.id) return;
+    if (dragMode) return;
+    lock(wie === true); if (wie === true && game.phase === 'match') $('paused').style.display = 'block'; // verschwindet, sobald die Maus gefangen ist
+  },
+});
+{
+  const el = document.createElement('section'); el.id = 'rundeSet'; let uhr = 0;
+  const fill = () => {
+    const live = game.phase !== 'lobby', n = spielerZeilen().filter(r => r.alive && (r.ich ? me.inMatch : r.inMatch)).length;
+    el.innerHTML = `<div class="karte"><img alt="" src="${kartenBild(game.map)}"><div><b>${esc(mapName(game.map))}</b><span class="info">${modusById(game.spielart).arena ? '' : 'Battle Royale, '}${artName()}</span></div></div>` +
+      (modus.aktiv ? modus.endtabelle() : live ? `<div class="zahlen">${zahl(n, 'übrig')}${zahl(me.kills, me.kills === 1 ? 'Eliminierung' : 'Eliminierungen')}${zahl(rundenZeit(), me.alive ? 'Rundenzeit' : 'überlebt')}</div>` : '<h3>Spieler</h3>') + (modus.aktiv ? '' : spielerTabelle());
+  };
+  menue.bereich({ id: 'runde', name: 'Runde', el, nur: () => started && !lobby.visible, auf() { fill(); clearInterval(uhr); uhr = setInterval(fill, 1000); }, zu() { clearInterval(uhr); } });
+}
+// Leise Klicks in allen Menüs
+{
+  let zuletzt = null; const knopf = (e) => e.target.closest?.('#intro button,#menue button,#vpn button,#emotewheel button,#lobbypanel button');
+  document.addEventListener('pointerover', (e) => { const k = knopf(e); if (k && k !== zuletzt && !k.disabled) sound.click(3200, 0.02, 0.05); zuletzt = k; });
+  document.addEventListener('click', (e) => { const k = knopf(e); if (k && !k.disabled) { sound.init(); sound.click(k.classList.contains('haupt') ? 700 : 1500, 0.06, 0.16); } }, true);
 }
 
 // ---------- Kompass (src/game/compass.js) ----------
@@ -1566,8 +1641,10 @@ sound.onEvent = (kind, at, loud, src) => {
   if (r && isMate(r) && kind !== 'shot' && kind !== 'energy' && kind !== 'boom') return;
   soundViz.add(kind, at, loud, src);
 };
-const audioSettings = createAudioSettings({ sound, viz: soundViz });
-const grafikSettings = createGrafikSettings({ grafik }); // F4 oder Knopf in der Lobby
+const grafikSettings = createGrafikSettings({ grafik, menue }); // Bereiche im Menü, Reihenfolge = Reihenfolge der Einträge
+const audioSettings = createAudioSettings({ sound, viz: soundViz, menue });
+const steuerungSettings = createSteuerung({ menue });
+$('lbEinst').addEventListener('click', () => grafikSettings.open());
 
 // ---------- Ausrüstung & Spezialitems ----------
 const gear = new GearClient({ scene, camera, me, remotes, isMate, toast, sound, col, heightAt, esc, $, get net() { return net; }, damageDummy: (r, dmg) => onHitRemote(r, dmg, false, 'glutregen') });
@@ -1589,49 +1666,61 @@ function hudParty() {
   if (!lobby.active || !me.id) return;
   const others = game.lobby.filter(p => p.id !== me.id && !p.bot);
   lobby.setParty(others.map(p => ({ id: p.id, name: p.name, skin: p.skin, color: p.color, host: p.id === game.host })));
-  const modeName = { 1: 'Solo', 2: 'Duos', 3: 'Trios', 4: 'Squads' }[game.teamSize] || '';
+  const modeName = artName(), art = modusById(game.spielart);
   const skinName = (id) => (KATEGORIEN.skin.liste.find(s => s.id === id) || KATEGORIEN.skin.liste[0]).name;
   const own = me.id === game.host, live = game.phase !== 'lobby';
-  const mapRow = own && !live ? `<div class="lb-mappick"><button type="button" data-act="mapPrev" aria-label="Vorige Karte">‹</button><span>${esc(mapName(game.map))}</span><button type="button" data-act="mapNext" aria-label="Nächste Karte">›</button></div>` : `<p class="sub">Karte: ${esc(mapName(game.map))}</p>`;
-  $('lbParty').innerHTML = `<h2>Lobby</h2><p class="sub">${modeName} · ${game.lobby.length} Spieler · ${game.botCount ?? 0} Bots beim Start</p>${mapRow}
-    <ul>${game.lobby.filter(p => !p.bot).map(p => `<li><span>${p.id === game.host ? '★ ' : ''}${esc(p.name)}${p.id === me.id ? ' (du)' : ''}</span><small>${esc(skinName(p.skin))}</small></li>`).join('')}</ul>
-    ${live ? `<p class="sub">${me.alive ? 'Match läuft – du schaust zu.' : 'Match läuft noch – du kommst nach der Runde automatisch mit allen zurück.'}</p>` : own ? '<button type="button" class="go" data-act="start">Match starten<kbd>Enter</kbd></button>' : `<p class="sub">Warte auf ${esc(game.lobby.find(p => p.id === game.host)?.name || 'den Host')} …</p>`}
-    <button type="button" data-act="welt">${live ? 'Zum Spiel' : 'Zum Übungsplatz'}<kbd>O</kbd></button>`;
+  const waehlt = own && !live, menschen = game.lobby.filter(p => !p.bot);
+  $('lbParty').innerHTML = `<div class="karte"><img alt="" src="${kartenBild(game.map)}">${waehlt && !art.arena ? `<div class="schritt"><button type="button" data-act="mapPrev" aria-label="Vorige Karte">${PFEIL[0]}</button><button type="button" data-act="mapNext" aria-label="Nächste Karte">${PFEIL[1]}</button></div>` : ''}<div><b>${esc(mapName(game.map))}</b><span class="info sub">${art.arena ? esc(art.kurz) : `${modeName} mit ${game.botCount ?? 0} Bots`}</span></div></div>
+    ${waehlt ? artenListe(art.id) + `<div class="lb-wahl">${art.arena ? '<span class="sub">Kleine Karte, Wiedereinstieg</span>' : ''}<div class="reiter" ${art.arena ? 'hidden' : ''} role="radiogroup" aria-label="Teamgröße">${Object.entries(MODUS).map(([n, t]) => `<button type="button" role="radio" data-act="modus${n}" aria-checked="${+n === game.teamSize}">${t}</button>`).join('')}</div><div class="schritt"><label>Bots</label><button type="button" data-act="botsDown" aria-label="Ein Bot weniger">−</button><b>${game.botCount ?? 0}</b><button type="button" data-act="botsUp" aria-label="Ein Bot mehr">+</button></div></div>` : ''}
+    <ul>${menschen.map(p => `<li><b>${esc(p.name)}</b>${p.id === game.host && menschen.length > 1 ? '<em>Gastgeber</em>' : ''}<small>${esc(skinName(p.skin))}</small></li>`).join('')}</ul>
+    ${live ? `<p class="warten">${me.alive ? 'Die Runde läuft' : 'Die Runde läuft noch'}</p><p class="sub">${me.alive ? '' : 'Danach kommst du mit allen zurück.'}</p>` : own ? '<button type="button" class="haupt" data-act="start"><b>Runde starten</b><span>Oder mit Enter</span></button>' : `<p class="warten">Warte auf ${esc(game.lobby.find(p => p.id === game.host)?.name || 'den Gastgeber')}</p>`}
+    <button type="button" class="zeile" data-act="welt">${live ? 'Zum Spiel' : 'Zum Übungsplatz'}<kbd>O</kbd></button>`;
 }
 function partyAction(act) {
   if (act === 'start' && me.id === game.host && game.phase === 'lobby') { lobby.hide(); lock(); net.send({ t: 'start' }); }
   if (act === 'welt') { lobby.hide(); lock(); if (modus.aktiv && !me.alive) net.send({ t: 'wieder' }); }
   if (act === 'mapPrev' || act === 'mapNext') { sendMap(act === 'mapNext' ? 1 : -1); return; }
+  if (act === 'botsDown' || act === 'botsUp') { sendBots(game.botCount + (act === 'botsUp' ? 1 : -1)); return; }
+  if (act.startsWith('modus')) { net.send({ t: 'settings', teamSize: +act.slice(5) }); return; }
   if (me.emote) stopEmote(); if (lobby.danceId) lobby.dance(null, true);
 }
-document.getElementById('lbParty').addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) partyAction(b.dataset.act); });
+document.getElementById('lbParty').addEventListener('click', e => { const a = e.target.closest('[data-art]'), b = e.target.closest('[data-act]'); if (a) sendArt(a.dataset.art); else if (b) partyAction(b.dataset.act); });
 // Fortschritt: Meldung bei Aufstieg und neuen Skins
 function fortschritt(r) {
-  if (r.aufstieg) toast(`Stufe ${r.aufstieg} erreicht!`, '#ffd34d');
-  for (const s of r.neu) toast(`Freigeschaltet (${s.katName}): ${s.name} – siehe Spind`, "#9dff7a");
+  if (r.aufstieg) toast(`Stufe ${r.aufstieg} erreicht`, '#ffd34d');
+  for (const s of r.neu) toast(`Freigeschaltet: ${s.name}`, "#9dff7a");
 }
 // Spielzeit zählt, solange eine Runde oder der Übungsplatz läuft und das Fenster sichtbar ist
 setInterval(() => { if (started && !document.hidden) fortschritt(Fortschritt.addZeit(15)); }, 15000);
 const onServer = !hasStarter && location.protocol.startsWith('http') && params.get('solo') == null && (location.port !== '' || /^(\d+\.){3}\d+$/.test(location.hostname) || location.hostname === 'localhost' || location.hostname.endsWith('.local'));
 $('mode').value=onServer?'2':'1';
-$('mpinfo').textContent = onServer ? 'LAN · Der erste Spieler legt Modus und Bot-Anzahl für alle fest.' : 'Lokales Spiel · Übe zuerst in der Lobby und starte die Runde, wenn du bereit bist.';
+$('mpinfo').textContent = onServer ? 'Spiel im WLAN. Der erste Spieler legt Karte, Modus und Bots für alle fest.' : '';
 try { $('pname').value = localStorage.getItem('ww-name') || ''; } catch (e) {}
 $('pname').dispatchEvent(new Event('input')); // Namensschild in der Lobby
 $('vpnButton').hidden=onServer;
 const spielnetz = setupSpielnetz(factory=>start(null,factory),()=>started,info=>lobby.setFriends?.(info));
 if (spielnetz) lobby.setTailscale?.(spielnetz);
 // Modus und Bots im Startmenü mit Pfeilen / −+ umschalten
-const modeNames = { 1: 'Solo', 2: 'Duos', 3: 'Trios', 4: 'Squads' };
-const showMode = () => { $('lbModeName').textContent = modeNames[$('mode').value] || 'Solo'; };
+const showMode = () => {
+  for (const b of $('lbModi').children) b.setAttribute('aria-checked', String(b.dataset.mode === $('mode').value));
+  const art = modusById(chosenArt); $('lbArten').innerHTML = artenListe(art.id); $('lbModi').hidden = !!art.arena; $('lbKlein').hidden = !art.arena;
+  $('startInfo').textContent = `${art.arena ? art.name : MODUS[$('mode').value] || 'Solo'} mit ${clampBots(+$('bots').value)} Bots`;
+};
+$('lbModi').addEventListener('click', e => { const b = e.target.closest('[data-mode]'); if (b) { $('mode').value = b.dataset.mode; showMode(); } });
+$('lbArten').addEventListener('click', e => { const b = e.target.closest('[data-art]'); if (!b) return; rememberArt(b.dataset.art); showMode(); showMap(); $('lbArten').querySelector(`[data-art=${b.dataset.art}]`).focus({ focusVisible: false }); });
+$('bots').addEventListener('input', showMode);
 $('mode').addEventListener('change', showMode); showMode();
-function showMap() { const m = MAPS.find(x => x.id === (started ? game.map : chosenMap)) || MAPS[0]; $('lbMapName').textContent = m.name; $('lbMapPick').textContent = `Karte ${MAPS.indexOf(m) + 1} / ${MAPS.length}`; $('lbMapName').title = m.description; }
+function showMap() {
+  const art = modusById(chosenArt), m = art.arena ? ARENA : KARTEN.find(x => x.id === (started ? game.map : chosenMap)) || KARTEN[0];
+  $('lbMapName').textContent = m.name; $('lbMapPick').textContent = `${KARTEN.indexOf(m) + 1} / ${KARTEN.length}`; $('lbMapPick').parentElement.hidden = !!art.arena;
+  $('lbMapInfo').textContent = art.arena ? art.kurz : m.description; $('lbMapImg').src = kartenBild(m.id);
+}
 showMap();
 $('join').addEventListener('click', e => {
   const b = e.target.closest('[data-step]'); if (!b) return;
   const d = +b.dataset.dir;
-  if (b.dataset.step === 'mode') { $('mode').value = String((+$('mode').value - 1 + d + 4) % 4 + 1); showMode(); }
-  else if (b.dataset.step === 'map') rememberMap(stepMap(chosenMap, d)); // gebaut wird beim Beitreten
-  else $('bots').value = Math.max(0, Math.min(99, (+$('bots').value || 0) + d));
+  if (b.dataset.step === 'map') rememberMap(stepMap(chosenMap, d)); // gebaut wird beim Beitreten
+  else { $('bots').value = Math.max(0, Math.min(99, (+$('bots').value || 0) + d)); showMode(); }
 });
 $('vpn').addEventListener('close',()=>document.activeElement?.blur());
 $('vpn').addEventListener('toggle',()=>{
@@ -1653,8 +1742,9 @@ let profilTimer = 0;
 Fortschritt.onChange(() => { if (!profilTimer) profilTimer = setTimeout(() => { profilTimer = 0; if (net && me.id && !net.local) net.send({ t: 'profil', profil: Fortschritt.profil() }); }, 1000); });
 $('join').addEventListener('submit',start);
 document.addEventListener('pointerlockchange', () => {
-  if (isLocked()) dragMode=false;
-  $('paused').style.display = started && game.phase==='match' && !isLocked() && !teamMap.isOpen() ? 'block' : 'none';
+  if (isLocked()) { dragMode=false; $('paused').style.display='none'; } else lockFrei=performance.now();
+  // Maus frei mitten in der Runde (Esc oder Fensterwechsel): Pausemenü
+  if (!isLocked() && started && game.phase==='match' && !teamMap.isOpen() && !lobby.visible && !menue.isOpen() && !$('vpn').open) menue.open('runde');
   fireHeld=firing=false;
   if (!isLocked()) adsHeld=false;
 });

@@ -144,8 +144,8 @@ export class GameServer {
       }
       case 'team': {
         if (this.phase !== 'lobby') break;
-        const t = Math.max(0, Math.min(12, msg.team | 0));
-        if (t && [...this.players.values()].filter(o => o.team === t && o !== p).length >= this.teamSize) { this.sendTo(p, { t: 'toast', text: `Team ${t} ist voll` }); break; }
+        const klein = modusById(this.spielart).arena, t = Math.max(0, Math.min(klein ? 2 : 12, msg.team | 0));
+        if (t && [...this.players.values()].filter(o => o.team === t && o !== p).length >= (klein ? 12 : this.teamSize)) { this.sendTo(p, { t: 'toast', text: `Team ${t} ist voll` }); break; }
         p.team = t; this.broadcast(this.lobbyInfo()); break;
       }
       case 'settings': {
@@ -159,7 +159,9 @@ export class GameServer {
       case 'klasse': if (KLASSEN.some(k => k.id === msg.k)) p.klasse = msg.k; break; // Ausrüstung ab dem nächsten Einstieg
       case 'wieder': if (this.modus && p.aus) { p.aus = false; p.wieder = Math.max(this.now() + 1000, Number.isFinite(p.wieder) ? p.wieder : 0); } break; // aus dem Lobby-Bildschirm zurück ins Spiel
       case 'returnLobby':
-        if (this.modus && this.phase === 'match') { if (!p.alive) { p.aus = true; this.menschenWeg(); } break; }
+        if (this.modus && this.phase === 'match') { if (msg.aufgeben && !p.bot) this.modus.tod(p, p, 'aufgabe'); if (!p.alive) { p.aus = true; this.menschenWeg(); } break; }
+        // aufgeben: Runde lebend verlassen (Pausemenü), man scheidet aus
+        if (msg.aufgeben && !p.bot && p.alive && p.inMatch && this.phase === 'match') this.eliminate(p, p, 'aufgabe');
         // Jeder Mensch darf zurück, sobald die Runde vorbei ist oder kein Mensch mehr lebt (sonst nur Lobby-Bildschirm im Client)
         if (!p.bot && (this.phase==='end' || (this.phase==='match' &&
             ![...this.players.values()].some(o=>!o.bot && o.alive && o.inMatch)))) this.backToLobby();
@@ -424,7 +426,7 @@ export function createLocalConnection(onMessage, collision) {
   const server = new GameServer(collision); server.teamSize = 1;
   const conn = { local: true, send: (s) => setTimeout(() => onMessage(JSON.parse(s)), 0) };
   setInterval(() => server.tick(), 100);
-  return { local: true, hello(name, skin, glider, profil) { server.join(conn, name, skin, glider, profil); }, send(msg) { server.handle(conn, msg); } };
+  return { local: true, server, hello(name, skin, glider, profil) { server.join(conn, name, skin, glider, profil); }, send(msg) { server.handle(conn, msg); } };
 }
 
 export function createWsConnection(url, onMessage, onClose) {

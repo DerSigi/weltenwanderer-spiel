@@ -74,5 +74,11 @@ try {
   game.eliminate(a, bot, 'p9');
   game.handle(g2, { t:'returnLobby' });
   assert.equal(game.phase,'lobby');
-  console.log('OK · Lobby, Flug, Bot-Treffer, Teams, Sieg, Neustart ohne Bots und Enter nach dem Tod');
+  // Pausemenü „Runde verlassen“: ein Mensch scheidet aus, die Runde läuft für den anderen weiter; gibt auch der auf, ist sie vorbei
+  game.handle(h2, { t:'start' });
+  game.handle(g2, { t:'returnLobby', aufgeben:1 });
+  assert.equal(b.alive,false); assert.equal(game.phase,'match'); assert.equal(a.alive,true);
+  game.handle(h2, { t:'returnLobby', aufgeben:1 });
+  assert.equal(game.phase,'lobby');
+  console.log('OK · Lobby, Flug, Bot-Treffer, Teams, Sieg, Neustart ohne Bots und Enter nach dem Tod, Aufgeben');
 } finally { Math.random=random; }
