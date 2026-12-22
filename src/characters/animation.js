@@ -139,7 +139,7 @@ export class Leben {
 
     // Füße bleiben im Stand am Boden stehen, auch wenn sich der Blick dreht
     if (sprung || weit) this.fuesseSetzen(); else for (const f of [this.fl, this.fr]) { const cc = cos(dreht), ss = sin(dreht), x = f.x - lx, z = f.z - lz; f.x = x * cc - z * ss; f.z = x * ss + z * cc; f.g -= dreht; if (f.t >= 0) { const a = f.vx - lx, b = f.vz - lz; f.vx = a * cc - b * ss; f.vz = a * ss + b * cc; f.vg -= dreht; } }
-    if (this.luft > 0.3) for (const f of [this.fl, this.fr]) { const z = this.fussZiel(f === this.fl); f.x = z[0]; f.z = z[1]; f.g = z[2]; f.t = -1; } // in der Luft wandern die Füße mit
+    if (this.luft > 0.3 || pose === 'glide' || pose === 'fall') for (const f of [this.fl, this.fr]) { const z = this.fussZiel(f === this.fl); f.x = z[0]; f.z = z[1]; f.g = z[2]; f.t = -1; } // in der Luft wandern die Füße mit
     if (this.gang > 0.5 && Math.hypot(this.fl.x, this.fl.z) > 1.5) this.fuesseSetzen(); // Figur war nicht zu sehen
     this.stehen(dt, pose);
   }
@@ -231,7 +231,8 @@ export class Leben {
     const hr = -sin(w1 + 0.3) * 0.045 * g * (1 - d * 0.5) - gew * 0.055 + this.bank * 0.5;
     dreh(qH, (-0.05 * l - 0.05 * d) * g, hg, hr); p.hips.quaternion.copy(qH);
     const fx = (this.fl.x + this.fr.x) / 2, fz = (this.fl.z + this.fr.z) / 2;
-    const hx = misch(fx + gew * 0.055 + 0.006 * sin(u * 0.63), -sin(w1) * misch(0.022, 0.012, l), g), hz = misch(fz, 0, g);
+    // Am Gleiter hängt der Körper fest im Gurt (Ursprung der Figur)
+    const hx = haengt ? 0 : misch(fx + gew * 0.055 + 0.006 * sin(u * 0.63), -sin(w1) * misch(0.022, 0.012, l), g), hz = haengt ? 0 : misch(fz, 0, g);
     let hy = misch(misch(0.935, 0.905, l * g) - sp * 0.02 + mitte * misch(0.014, -0.036, l) * g, 0.6 + mitte * 0.012 * g, d) + this.feder - Math.abs(gew) * 0.008 + atem * 0.002 + o.hoch - this.treff * 0.03;
 
     // --- Füße: Gangbahn und fester Stand gemischt ---
@@ -281,7 +282,10 @@ export class Leben {
 
     // --- Arme ---
     const heb = atem * 0.0035 + o.heben + this.luft * 0.03; p.armL.position.y += heb; p.armR.position.y += heb;
-    if (haengt) { p.armL.rotation.set(0.15, 0, -2.75); p.armR.rotation.set(0.15, 0, 2.75); p.foreArmL.rotation.x = p.foreArmR.rotation.x = 0.35; return; }
+    if (haengt) { // Hände in den Steuerschlaufen (tragegurte in vehicles/schirm.js, Gleiter sitzt 1,45 m über den Füßen)
+      const y = 1.87 - p.hips.position.y - p.torso.position.y + 0.012 * sin(u * 1.1);
+      hand(o.l, 1, -0.3, y, -0.19, -1, -0.35, -0.1); hand(o.r, 1, 0.3, y, -0.19, 1, -0.35, -0.1); this.fuehre(p, true, o.l); this.fuehre(p, false, o.r); return;
+    }
     if (w) {
       const wippe = sin(w1 * 2 + 0.6) * g, q = cos(w1) * g, lad = this.laden;
       WAFFE.aim = a; WAFFE.pitch = this.nick * (1 - ruhig * 0.6) * (1 - lad * 0.6) - ruhig * 0.55 - sp * 0.42 + lad * 0.28 + this.stoss * 0.07 + o.wPitch + 0.02 * wippe * (1 - a);
