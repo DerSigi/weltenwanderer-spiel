@@ -4,6 +4,7 @@
 // speichert zusätzlich der Host das Profil, wenn man mit einem Konto angemeldet ist (konto.js); beim Beitritt kommt es mit 'welcome' zurück.
 import { KATEGORIEN } from './kosmetik.js';
 import { profilKey, cleanProfil, mergeProfil } from '../net/profile.js';
+import { KISTEN, kisteById, inhalt, ziehe } from './kisten.js';
 import { gesperrt, kontoName } from './konto.js';
 
 // EP pro Ereignis
@@ -62,19 +63,32 @@ const BED = {
   matches: (n) => `${n} Runden spielen`, kills: (n) => `${n} Eliminierungen`, siege: (n) => n === 1 ? '1 Sieg' : `${n} Siege`,
 };
 const preisVon = (kat, id) => KATEGORIEN[kat]?.unlocks[id]?.preis || 0;
+/** Was ein Eintrag aus kauf gekostet hat: 'skin:x' den Preis der Ware, 'skin:x@star' den der Kiste. */
+const kosten = (k) => { const [ware, kiste] = k.split('@'); return kiste ? kisteById(kiste)?.preis || 0 : preisVon(...ware.split(':')); };
 /** Siegpunkte, die noch auszugeben sind. Auf zwei Geräten getrennt Gekauftes kann mehr kosten als verdient, dann bleibt es bei 0. */
-export const punkte = () => Math.max(0, data.siege - kauf.reduce((s, k) => s + preisVon(...k.split(':')), 0));
-export const gekauft = (kat, id) => kauf.includes(kat + ':' + id);
+export const punkte = () => Math.max(0, data.siege - kauf.reduce((s, k) => s + kosten(k), 0));
+export const gekauft = (kat, id) => { const k = kat + ':' + id; return kauf.some(x => x === k || x.startsWith(k + '@')); };
 /** Im Shop kaufen. true, wenn es geklappt hat. */
 export function kaufen(kat, id) {
   const p = preisVon(kat, id); if (!p || gekauft(kat, id) || p > punkte()) return false;
   kauf = [...kauf, kat + ':' + id].sort(); save(); return true;
 }
-/** Freischaltstand: { frei, text, anteil (0..1), wert, ziel }, bei Shop-Ware zusätzlich preis. kat = 'skin' | 'gleiter' | 'emote' | 'pose' */
+/** Kisten, in denen überhaupt etwas steckt. */
+export const kisten = () => KISTEN.filter(k => inhalt(k, KATEGORIEN).length);
+/** Inhalt einer Kiste: { alle, offen } – offen = was man noch nicht hat. */
+export function kistenInhalt(id) { const alle = inhalt(kisteById(id), KATEGORIEN); return { alle, offen: alle.filter(({ kat, s }) => !gekauft(kat, s.id)) }; }
+/** Kiste bezahlen und ziehen. Der Gewinn ist sofort gespeichert, die Anzeige läuft danach nur noch ab. → { kat, s } oder null */
+export function kisteOeffnen(id, z) {
+  const k = kisteById(id); if (!k || k.preis > punkte()) return null;
+  const g = ziehe(kistenInhalt(id).offen, z); if (!g) return null;
+  kauf = [...kauf, `${g.kat}:${g.s.id}@${id}`].sort(); save(); return g;
+}
+/** Freischaltstand: { frei, text, anteil (0..1), wert, ziel }, bei Shop-Ware zusätzlich ware und preis (nur aus einer Kiste: kiste). kat = 'skin' | 'gleiter' | 'emote' | 'pose' */
 export function unlockInfo(id, st = stats(), kat = 'skin') {
   const u = KATEGORIEN[kat].unlocks[id];
   if (!u) return { frei: true, text: 'Startskin', anteil: 1 };
-  if (u.preis) { const wert = Math.min(u.preis, punkte()); return { frei: gekauft(kat, id), text: punkteText(u.preis), anteil: wert / u.preis, wert, ziel: u.preis, art: 'preis', preis: u.preis }; }
+  if (u.kiste) { const da = gekauft(kat, id); return { frei: da, text: `Nur aus der ${kisteById(u.kiste)?.name || 'Kiste'}`, anteil: +da, wert: +da, ziel: 1, art: 'kiste', kiste: u.kiste, ware: true }; }
+  if (u.preis) { const wert = Math.min(u.preis, punkte()); return { frei: gekauft(kat, id), text: punkteText(u.preis), anteil: wert / u.preis, wert, ziel: u.preis, art: 'preis', preis: u.preis, ware: true }; }
   const [art, ziel] = Object.entries(u)[0];
   const wert = Math.min(ziel, st[art] || 0);
   return { frei: wert >= ziel, text: BED[art](ziel), anteil: wert / ziel, wert, ziel, art };

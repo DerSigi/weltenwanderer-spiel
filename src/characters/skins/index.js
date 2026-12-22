@@ -5,12 +5,15 @@ import { SKINS as ELEMENT } from './skins-element.js';
 import { SKINS as SPASS } from './skins-spass.js';
 import { SKINS as MEME_A } from './skins-meme-a.js';
 import { SKINS as MEME_B } from './skins-meme-b.js';
+import { SKINS as PROMI_A } from './skins-promi-a.js';
+import { SKINS as PROMI_B } from './skins-promi-b.js';
+import { SKINS as PROMI_C } from './skins-promi-c.js';
 export { buildSkinnedPlayer } from './apply.js';
 
 // Grundfigur ohne Zusatzteile (Farben wie bisher: Jacke in Teamfarbe)
 const WANDERER = { id: 'wanderer', name: 'Wanderer', rarity: 'common', desc: 'Der Klassiker: Rucksack, Weste und viel Fernweh.', look: null, dress: null };
 
-// Freischalten: level = Stufe, minuten = Spielzeit, matches = gespielte Runden, kills = Eliminierungen, siege = Siege.
+// Freischalten: level = Stufe, minuten = Spielzeit, matches = gespielte Runden, kills = Eliminierungen, siege = Siege, preis = Shop (Siegpunkte).
 // Reihenfolge = Reihenfolge im Spind.
 export const UNLOCKS = {
   wanderer: null,
@@ -35,9 +38,22 @@ export const UNLOCKS = {
   'tostapane-turbo': { level: 8 },
   'formaggio-fortezza': { siege: 3 },
   'spaghettone-spaziale': { level: 12 },
+  // Shop: Parodien bekannter Leute mit eigenen Namen, bezahlt mit Siegpunkten
+  'bob-moos': { preis: 2 },
+  'der-stein': { preis: 3 },
+  'roundhouse-karl': { preis: 3 },
+  'herr-docht': { preis: 3 },
+  'elan-rakete': { preis: 3 },
+  'chef-bruell': { preis: 3 },
+  'onkel-schnupp': { preis: 3 },
+  'billie-eilig': { preis: 3 },
+  'stahl-toni': { preis: 5 },
+  'kristallo-sieben': { preis: 5 },
+  elwis: { preis: 5 },
+  'tayla-flink': { preis: 5 },
 };
 
-const ALL = [WANDERER, ...WALD, ...ELEMENT, ...SPASS, ...MEME_A, ...MEME_B];
+const ALL = [WANDERER, ...WALD, ...ELEMENT, ...SPASS, ...MEME_A, ...MEME_B, ...PROMI_A, ...PROMI_B, ...PROMI_C];
 export const SKINS = Object.keys(UNLOCKS).map(id => ALL.find(s => s.id === id)).filter(Boolean);
 const BY_ID = new Map(SKINS.map(s => [s.id, s]));
 /** Skin zu einer ID, unbekannte IDs → null (Grundfigur). */

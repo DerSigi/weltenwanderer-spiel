@@ -1784,7 +1784,7 @@ const fahrzeuge = new FahrzeugClient({ scene, camera, me, remotes, keys, col, so
 placeContainers();
 const intro = $('intro');
 const lobby = SHOT && !params.get('lobby') ? { active: false, visible: false, skin: () => params.get('skin') || 'wanderer', glider: () => params.get('glider') || 'standard', siegpose: () => 'stolz', close() {}, show() {}, hide() {}, setConnected() {}, setParty() {} }
-  : createLobby({ renderer, grafik, bereit: texturenBereit, onLook: (skin, glider, siegpose) => { if (net && me.id) { net.send({ t: 'look', skin, glider, siegpose }); restyleMe(skin, glider, siegpose); } },
+  : createLobby({ renderer, grafik, sound, bereit: texturenBereit, onLook: (skin, glider, siegpose) => { if (net && me.id) { net.send({ t: 'look', skin, glider, siegpose }); restyleMe(skin, glider, siegpose); } },
     // Emote in der Lobby: läuft als Pose 'emote:<id>' im normalen Zustand, Mitspieler sehen es auf ihrer Lobby-Bühne
     onEmote: (id) => { if (!net || !me.id) return; if (id) startEmote(id); else stopEmote(); },
     poseOf: (id) => remotes.get(id)?.pose });

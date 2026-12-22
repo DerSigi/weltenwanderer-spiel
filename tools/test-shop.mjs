@@ -27,6 +27,16 @@ assert.equal(F.kaufen('skin', 'wanderer'), false); assert.equal(F.kaufen('skin',
 F.setName('Lea'); assert.equal(F.gekauft(kat, id), false); F.setName('Kai'); assert.equal(F.gekauft(kat, id), true);
 F.uebernehmen({ d: { siege: preis + 4 }, kauf: ['emote:von-anderem-geraet'], ts: 1 });
 assert.equal(F.gekauft(kat, id), true); assert.equal(F.gekauft('emote', 'von-anderem-geraet'), true); assert.equal(F.punkte(), 4);
+// Kisten: Chancen ergeben 1, nichts doppelt, Preis der Kiste zählt statt des Ladenpreises, Gewinn übersteht den Host-Abgleich
+const K = await import('../src/game/kisten.js');
+for (const k of F.kisten()) { const { alle } = F.kistenInhalt(k.id), c = K.chancen(alle); assert.ok(Math.abs(c.reduce((a, b) => a + b, 0) - 1) < 1e-9); assert.equal(K.ziehe(alle, 0), alle[0]); assert.ok(K.ziehe(alle, 0.9999999999));  }
+F.setName('Kiste'); assert.equal(F.kisteOeffnen('star'), null, 'ohne Punkte keine Kiste');
+const star = K.kisteById('star'), n = F.kistenInhalt('star').alle.length, gezogen = new Set();
+for (let i = 0; i < n * star.preis + 1; i++) F.addSieg();
+for (let i = 0; i < n; i++) { const g = F.kisteOeffnen('star'), q = g.kat + ':' + g.s.id; assert.ok(!gezogen.has(q), 'doppelt: ' + q); gezogen.add(q); assert.equal(F.unlockInfo(g.s.id, F.stats(), g.kat).frei, true); assert.equal(F.kaufen(g.kat, g.s.id), false); }
+assert.equal(F.punkte(), 1); assert.equal(F.kisteOeffnen('star'), null, 'leere Kiste kostet nichts');
+F.uebernehmen(JSON.parse(JSON.stringify(F.profil()))); assert.equal(F.punkte(), 1); F.setName('Kai');
+{ const { alle } = F.kistenInhalt('star'), c = K.chancen(alle), zahl = new Map(), N = 60000; for (let i = 0; i < N; i++) { const g = K.ziehe(alle); zahl.set(g, (zahl.get(g) || 0) + 1); } alle.forEach((g, i) => assert.ok(Math.abs(zahl.get(g) / N - c[i]) < 0.01, g.s.id)); }
 // Emote-Rad: höchstens acht je Seite, nur eigene, läuft im Kreis
 const s0 = F.emoteSeite(0); assert.ok(s0.liste.length && s0.liste.length <= 8); assert.deepEqual(F.emoteSeite(s0.seiten), s0); assert.deepEqual(F.emoteSeite(-s0.seiten), s0);
 console.log(`test-shop ok: ${waren.length} Waren, zusammen ${waren.reduce((s, w) => s + w[2], 0)} Siegpunkte`);

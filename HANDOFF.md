@@ -2,7 +2,6 @@
 
 ## In Arbeit
 _(Hier eintragen, bevor du anfängst: `- [Wer] Aufgabe – Dateien`. Danach wieder entfernen.)_
-- [Claude, Shop-Thread] Shop mit Siegpunkten, neue Skins, Gleiter, Emotes – `src/ui/lobby.js`, `src/game/{kosmetik,fortschritt}.js`, `src/net/{profile,skinIds}.js`, `src/characters/skins/`, `emotes.js`, `src/vehicles/gliders*.js`
 
 ## Offene Aufgaben
 - Synergien: Bots nutzen keine Gadgets und damit keine Synergien; Balance im echten Match prüfen
