@@ -379,7 +379,7 @@ scene.add(clouds);
   // Kollisionsgeometrie der Gebäude sammeln
   for (const g of placed) {
     g.updateMatrixWorld(true);
-    g.traverse(o => { if (o.isMesh && !o.userData.optik && !(o.material && o.material.emissive && o.material.emissive.getHex() !== 0)) { const c = o.geometry.clone().applyMatrix4(o.matrixWorld); c.userData = { oberflaeche: o.material?.userData?.surf }; colliders.push(c); } });
+    g.traverse(o => { if (o.isMesh && !o.userData.optik && !(o.material && o.material.emissive && o.material.emissive.getHex() !== 0)) { const c = o.geometry.clone().applyMatrix4(o.matrixWorld); c.userData = { oberflaeche: o.userData.oberflaeche || o.material?.userData?.surf }; colliders.push(c); } });
   }
   function dispose() {
     target.remove(scene);
