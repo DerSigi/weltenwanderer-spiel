@@ -3,7 +3,7 @@
 //   x,y,z Ort · ya,ni,ro Gier-, Nick-, Rollwinkel (Drehfolge YXZ wie die Kamera) · vx,vy,vz Tempo · st Lenkeinschlag -1..1
 //   n Drehzahl 0..1 (Rotor) · b am Boden · nass steht zu tief im Wasser
 // eingabe: gas -1..1, lenk -1..1 (rechts +), hoch -1..1 (Helikopter), bremse, an (jemand steuert)
-import { heightAt, roadDist, ROADS, pads, LOBBY, WORLD_SIZE, MAP_ID, WATER_LEVEL } from '../world/terrain.js';
+import { heightAt, roadDist, ROADS, pads, LOBBY, WORLD_SIZE, MAP_ID, WATER_LEVEL, extraMap } from '../world/terrain.js';
 import { makeRng } from '../world/noise.js';
 import { FAHRZEUGE } from './fahrzeugDaten.js';
 
@@ -187,6 +187,20 @@ export function stellplaetze(col) {
   let nr = 0; for (const weg of ROADS) for (let i = 0; i < weg.length - 1; i++) {
     const [ax, az] = weg[i], [bx, bz] = weg[i + 1], l = Math.hypot(bx - ax, bz - az), tx = (bx - ax) / l, tz = (bz - az) / l;
     for (let s = 35 + rng() * 30; s < l - 10; s += 95 + rng() * 60) { const a = nr % 5 < 3 ? 'auto' : 'motorrad'; for (let j = 0; j < 10; j++) { const q = (j % 2 ? 1 : -1) * (3.6 + j * 0.25), t = s + j * 1.5, x = ax + tx * t + tz * q, z = az + tz * t - tx * q, ya = Math.atan2(-tx, -tz) + (rng() < 0.5 ? Math.PI : 0) + (rng() - 0.5) * 0.3; if (roadDist(x, z) > 2.6 && frei(a, x, z, ya)) { stelle(a, x, z, ya); nr++; break; } } }
+  }
+  // Stadtkarten: am Bordstein, dazu Helikopter auf Kreuzungen und Plätzen. Der Boden ist dort Kollision auf fester Höhe, nicht das Gelände.
+  const stadt = extraMap()?.stadt && col ? extraMap() : null;
+  if (stadt) {
+    const y = stadt.ebene, leer = (x, z, r, u, o) => { const q = col.capsule({ x, y: y + u, z }, o - u, r); return Math.abs(q.dx) + Math.abs(q.dy) + Math.abs(q.dz) < 1e-3; };
+    const eben = (x, z) => { const f = col.floorBelow(x, y + 1, z, 2); return f != null && Math.abs(f - y) < 0.05; }, weg = (x, z, min) => !aus.some(p => Math.hypot(p.x - x, p.z - z) < min);
+    for (const b of stadt.bloecke) for (let v = 0, da = 0; v < 6 && !da; v++) {
+      const a = nr % 5 < 3 ? 'auto' : 'motorrad', d = FAHRZEUGE[a], laengs = rng() < 0.5, s = rng() < 0.5 ? 1 : -1, t = (rng() - 0.5) * ((laengs ? b.d : b.w) - 14), q = s * ((laengs ? b.w : b.d) / 2 + d.breite / 2 + 0.45);
+      const x = b.x + (laengs ? q : t), z = b.z + (laengs ? t : q), ya = (laengs ? 0 : Math.PI / 2) + (rng() < 0.5 ? Math.PI : 0), sn = Math.sin(ya), c = Math.cos(ya); if (!weg(x, z, 75)) continue;
+      if (!eben(x, z) || !d.koerper.every(([kx, kz, r, u, o]) => { const px = x + kx * c + kz * sn, pz = z - kx * sn + kz * c; return eben(px, pz) && leer(px, pz, r + 0.2, Math.max(u, 0.12), o); })) continue;
+      if (![3, 5, 7].every(l => leer(x - sn * l, z - c * l, 0.8, 0.2, 1.4))) continue; // nach vorn frei zum Losfahren
+      stelle(a, x, z, ya, y); nr++; da = 1;
+    }
+    for (let i = 0, da = 0; i < 400 && da < 4; i++) { const g = stadt.zellen[Math.floor(rng() * stadt.zellen.length)], x = g.x + (rng() - 0.5) * g.w, z = g.z + (rng() - 0.5) * g.d; if (weg(x, z, 14) && !aus.some(p => p.a === 'heli' && Math.hypot(p.x - x, p.z - z) < 220) && eben(x, z) && leer(x, z, 4.9, 0.12, 14)) { stelle('heli', x, z, Math.round(rng() * 4) * Math.PI / 2, y); da++; } }
   }
   // Helikopter: neben Orten auf freier, ebener Fläche
   let helis = 0; const orte = pads.filter(p => p.r > 20).map(p => [rng(), p]).sort((a, b) => a[0] - b[0]);

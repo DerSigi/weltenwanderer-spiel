@@ -31,7 +31,7 @@ const bild = async (p, n) => { if (!ORDNER) return; await p.evaluate(() => { win
 const drin = (p) => p.waitForFunction(() => __ww.me.id && document.querySelector('#intro.connected'));
 const fuelle = async (p, name, pw, wdh) => { await p.fill('#kontoSet [name=username]', name); await p.fill('#kontoSet [name=password]', pw); if (wdh != null) await p.fill('#kontoSet [name=wdh]', wdh); await p.click('#kontoSet [type=submit]'); };
 const zu = (p) => p.waitForSelector('#kontoSet', { state: 'hidden' }), meldung = async (p, re) => { await p.waitForFunction(s => new RegExp(s).test(document.querySelector('#kontoSet .fehler:not([hidden])')?.textContent || ''), re.source); };
-const stufe = (p) => p.textContent('#lbLevel .lvl');
+const stufe = async (p) => (await p.textContent('#lbLevel .lvl')).replace('Stufe ', '');
 try {
   let p = await geraet();
   if (TEIL === 'neu') {
