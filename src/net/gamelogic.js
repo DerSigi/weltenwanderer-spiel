@@ -2,7 +2,8 @@ import { spawnBots, updateBots, clearBots } from './bots.js';
 import { cleanSkin, cleanGlider } from './skinIds.js';
 import { cleanProfil } from './profile.js';
 import { arenaNetz } from './botsArena.js';
-import { Modus, modusById, MAX_ARENA_BOTS, KLASSEN } from './modi.js';
+import { modusById, MAX_ARENA_BOTS, KLASSEN } from './modi.js';
+import { neuerModus } from './bombe.js';
 import { createAnmeldung } from './konto.js';
 import { able, tryKnock, hurtDowned, teamWipe, clearDown, startRevive, stopHelping, tickDowned } from './revive.js';
 import { aufstellen, kartenwechsel, tickFahrzeuge, fahrNachricht, fahrzeugListe, schaden } from './fahrbetrieb.js';
@@ -48,7 +49,7 @@ export class GameServer {
   sendTeam(p, msg) { msg.now = this.now(); const s = JSON.stringify(msg); for (const o of this.players.values()) if (!o.bot && o.inMatch && o.team === p.team) o.conn.send(s); }
   lobbySpot() { const a = Math.random() * Math.PI * 2, r = 3 + Math.random() * LOBBY.r; return { x: LOBBY.x + Math.cos(a) * r, z: LOBBY.z + Math.sin(a) * r }; }
   maxBots() { return modusById(this.spielart).arena ? MAX_ARENA_BOTS : MAX_BOTS; }
-  arenaBots() { return Math.min(this.botCount, this.maxBots()); }
+  arenaBots() { const n = modusById(this.spielart).plaetze; return n ? Math.max(0, n - [...this.players.values()].filter(p => !p.bot).length) : Math.min(this.botCount, this.maxBots()); }
   lobbyInfo() {
     return { t: 'lobby', map: this.map, spielart: this.spielart, botCount: this.arenaBots(), maxBots: this.maxBots(), teamSize: this.teamSize, host: this.host, phase: this.phase,
       players: [...this.players.values()].map(p => ({ id: p.id, bot: !!p.bot, name: p.name, color: p.color, skin: p.skin, glider: p.glider, team: p.team, alive: p.alive, inMatch: p.inMatch, kills: p.kills })) };
@@ -176,6 +177,7 @@ export class GameServer {
         this.broadcast(this.lobbyInfo()); break;
       }
       case 'klasse': if (KLASSEN.some(k => k.id === msg.k)) p.klasse = msg.k; break; // Ausrüstung ab dem nächsten Einstieg
+      case 'kauf': case 'aktion': case 'ablegen': this.modus?.nachricht?.(p, msg); break; // Bombenmodus (bombe.js)
       case 'wieder': if (this.modus && p.aus) { p.aus = false; p.wieder = Math.max(this.now() + 1000, Number.isFinite(p.wieder) ? p.wieder : 0); } break; // aus dem Lobby-Bildschirm zurück ins Spiel
       case 'returnLobby':
         if (this.modus && this.phase === 'match') { if (msg.aufgeben && !p.bot) this.modus.tod(p, p, 'aufgabe'); if (!p.alive) { p.aus = true; this.menschenWeg(); } break; }
@@ -248,7 +250,7 @@ export class GameServer {
 
   /** Spezialitems: Späherdrohne (Team sieht Gegner) und Glutregen-Luftschlag. */
   special(p, msg) {
-    if (!p.alive || p.down) return;
+    if (!p.alive || p.down || this.modus?.spezial && !this.modus.spezial(p, msg.s)) return;
     if (msg.s === 'spaeher') {
       const r = Math.max(50, Math.min(GEAR_FX.max.uavRange, +msg.range || 160)), time = Math.max(5000, Math.min(GEAR_FX.max.uavTime, +msg.time || 15000));
       this.broadcast({ t: 'uav', by: p.id, team: p.team, x: +msg.x || 0, z: +msg.z || 0, r, until: this.now() + time });
@@ -349,7 +351,7 @@ export class GameServer {
     if (!list.length) return;
     if (modusById(this.spielart).arena) {
       this.items.clear(); this.opened.clear(); tuerenZu(this); this.bus = null; this.zone = null; this.phase = 'match'; this.lastBotTick = this.now();
-      this.modus = new Modus(this, this.spielart, extraMap().arena); this.modus.start(); return;
+      this.modus = neuerModus(this, this.spielart, extraMap().arena); this.modus.start(); return;
     }
     // Teams auffüllen
     if (this.teamSize === 1) list.forEach(p => p.team = p.id);
@@ -411,7 +413,7 @@ export class GameServer {
   tick() {
     const now = this.now();
     this.timers = this.timers.filter(t => { if (t.at <= now) { t.fn(); return false; } return true; });
-    if (this.phase === 'lobby' && this.botCount && this.istArena(this.map) && this.collision) arenaNetz(this, extraMap().arena).bauen(12); // Wege der Bots vorbereiten
+    if (this.phase === 'lobby' && this.arenaBots() && this.istArena(this.map) && this.collision) arenaNetz(this, extraMap().arena).bauen(12); // Wege der Bots vorbereiten
     if (this.modus) { if (this.phase === 'match') this.modus.tick(now); return; }
     if (this.phase === 'match' && this.botCount) updateBots(this,now);
     tickFahrzeuge(this, now);

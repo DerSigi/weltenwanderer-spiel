@@ -8,7 +8,7 @@ import { WEAPONS } from '../game/weapons.js';
 import { heightAt } from '../world/terrain.js';
 import { spawnArenaBots, updateArenaBots } from './botsArena.js';
 
-/** teams: 0 = jeder gegen jeden, 2 = Blau gegen Rot. ziel = Punkte zum Sieg. */
+/** teams: 0 = jeder gegen jeden, 2 = Blau gegen Rot. ziel = Punkte zum Sieg. plaetze = feste Spielerzahl, Bots füllen auf. */
 export const MODI = [
   { id: 'royale', name: 'Battle Royale', kurz: 'Absprung, Beute, schrumpfende Zone. Wer übrig bleibt, gewinnt.' },
   { id: 'dm', name: 'Deathmatch', arena: true, teams: 0, ziel: 25, minuten: 10, kurz: 'Jeder gegen jeden. Wer zuerst 25 Gegner erledigt, gewinnt.' },
@@ -18,6 +18,7 @@ export const MODI = [
   { id: 'koth', name: 'King of the Hill', arena: true, teams: 2, ziel: 150, minuten: 10, kurz: 'Haltet den Hügel allein. Er wandert jede Minute, 150 Sekunden gewinnen.' },
   { id: 'herrschaft', name: 'Herrschaft', arena: true, teams: 2, ziel: 200, minuten: 12, kurz: 'Erobert die Punkte A, B und C. Jeder gehaltene Punkt zählt für euch.' },
   { id: 'marken', name: 'Marken sammeln', arena: true, teams: 2, ziel: 40, minuten: 10, kurz: 'Ein Abschuss zählt erst, wenn dein Team die Marke des Gegners aufhebt.' },
+  { id: 'bombe', name: 'Sprengsatz', arena: true, teams: 2, ziel: 7, minuten: 60, plaetze: 10, kurz: 'Fünf gegen fünf, ein Leben je Runde. Legt den Sprengsatz oder entschärft ihn, dazwischen kauft ihr ein. Sieben Runden gewinnen.' },
 ];
 export const modusById = (id) => MODI.find(m => m.id === id) || MODI[0];
 /** Höchstens so viele Bots auf der kleinen Karte. */
@@ -240,6 +241,6 @@ export class Modus {
 }
 /** Volle Ausrüstung für den Client: Magazin voll, sechs Magazine Vorrat je Munitionsart. */
 export function ausruestung(waffen) {
-  const am = {}; for (const w of waffen) { const d = WEAPONS[w]; am[d.ammo] = Math.max(am[d.ammo] || 0, d.mag * (d.mag < 10 ? 8 : 6)); }
+  const am = {}; for (const w of waffen) if (w) { const d = WEAPONS[w]; am[d.ammo] = Math.max(am[d.ammo] || 0, d.mag * (d.mag < 10 ? 8 : 6)); }
   return { inv: [0, 1].map(i => waffen[i] ? { w: waffen[i], ammo: WEAPONS[waffen[i]].mag } : null), am };
 }

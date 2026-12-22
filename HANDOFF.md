@@ -2,6 +2,7 @@
 
 ## In Arbeit
 _(Hier eintragen, bevor du anfängst: `- [Wer] Aufgabe – Dateien`. Danach wieder entfernen.)_
+- [Claude] Bombenmodus „Sprengsatz“ (5 gegen 5, Shop) – `src/net/bombe.js`, `botsBombe.js`, `shop.js`, `modi.js`, `botsArena.js`, `src/game/bombeClient.js`, `src/ui/shop.js`, `modusHud.js`, kleine Hooks in `gamelogic.js` und `main.js`
 
 ## Offene Aufgaben
 - Synergien: Bots nutzen keine Gadgets und damit keine Synergien; Balance im echten Match prüfen

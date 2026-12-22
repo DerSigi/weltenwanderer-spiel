@@ -5,7 +5,7 @@
 import { heightAt, WATER_LEVEL, MAP_ID, extraMap } from '../world/terrain.js';
 import { FAHRZEUGE, stellplaetze, neuerZustand, simuliere, ruht, packen, entpacken, zurWelt, insFahrzeug, bodenUnter, RUHE } from '../game/fahrphysik.js';
 
-export const TODESART = { unfall: 'Unfall', ueberfahren: 'Überfahren', explosion: 'Fahrzeugexplosion' };
+export const TODESART = { unfall: 'Unfall', ueberfahren: 'Überfahren', explosion: 'Fahrzeugexplosion', bombe: 'Sprengsatz' };
 const info = (f) => ({ id: f.id, a: f.a, z: packen(f.z), hp: Math.ceil(f.hp), s: f.s, w: f.wrack ? 1 : 0 });
 export const fahrzeugListe = (game) => [...game.fz.values()].map(info);
 export const andere = (game, f) => [...game.fz.values()].filter(o => o !== f);
