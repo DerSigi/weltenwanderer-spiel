@@ -106,6 +106,8 @@ export class GearClient {
     this.toast(`${def.name} (${RARITIES[r].name}): ${def.desc(tier)}`, RARITIES[r].css); this.sound.pickup();
     this.updateSyns(); this.hud();
   }
+  /** Gadget ohne Meldung anlegen (Shop und Rundenbeginn im Bombenmodus). */
+  setze(it) { const slot = GEAR[it.g].slot; this.slots[slot] = { g: it.g, r: it.r, n: it.n, max: it.n }; this.updateSyns(true); this.hud(); }
   dropSlot(slot) {
     const s = this.slots[slot]; if (!s) return;
     if (slot === 'special') this.pulseOn = false;
@@ -309,14 +311,14 @@ export class GearClient {
     m.position.copy(p); m.scale.setScalar(size); this.scene.add(m);
     this.fx.push({ obj: m, t: 0, life, s0: size, grow: size * grow, vel: vel || new THREE.Vector3((Math.random() - 0.5) * 2, 1 + Math.random(), (Math.random() - 0.5) * 2), rise, o0 });
   }
-  explode(p, mine) {
+  explode(p, mine, stumm = false) {
     const R = GEAR_FX.strikeRadius;
     this.puff(p.clone().setY(p.y + 0.8), 0xfff0a0, 0.18, R * 0.2, new THREE.Vector3(), 0, 1.6, 1); // Blitz
     for (let i = 0; i < 6; i++) this.puff(p.clone().add(_v.set((Math.random() - 0.5) * 2, 0.4 + Math.random(), (Math.random() - 0.5) * 2)), i < 3 ? 0xff7a2a : 0xffb347, 0.4 + Math.random() * 0.2, 0.5 + Math.random() * 0.4, new THREE.Vector3((Math.random() - 0.5) * 8, 3 + Math.random() * 5, (Math.random() - 0.5) * 8), -6, 1.2);
     for (let i = 0; i < 4; i++) this.puff(p.clone().add(_v.set((Math.random() - 0.5) * 3, 0.8, (Math.random() - 0.5) * 3)), 0x55504a, 2 + Math.random(), 0.6 + Math.random() * 0.4, new THREE.Vector3((Math.random() - 0.5) * 3, 1.5 + Math.random() * 1.5, (Math.random() - 0.5) * 3), 0.4, 1.8, 0.55);
     for (let i = 0; i < 8; i++) this.puff(p.clone().setY(p.y + 0.3), 0x6a5a48, 0.9, 0.1, new THREE.Vector3((Math.random() - 0.5) * 16, 6 + Math.random() * 6, (Math.random() - 0.5) * 16), -18, 0.2, 1); // Erdbrocken
     const d = p.distanceTo(this.me.pos);
-    this.sound.boom(p);
+    if (!stumm) this.sound.boom(p);
     if (d < 40) this.shake = Math.max(this.shake || 0, (1 - d / 40) * 0.6);
     // Übungspuppen (nur lokal) nehmen Schaden durch eigene Luftschläge
     if (mine && this.damageDummy) for (const r of this.remotes.values()) if (r.dummy && r.alive) {
