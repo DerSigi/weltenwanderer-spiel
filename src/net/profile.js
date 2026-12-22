@@ -2,6 +2,7 @@
 // Läuft im Browser (fortschritt.js, Browser-Host) und auf dem Node-Server (gamelogic.js).
 // Ein Profil: { d: { sekunden, matches, kills, siege, ep }, skin, glider, ts } – ts = Zeitpunkt der letzten Skin-/Gleiterwahl (ms).
 import { cleanSkin, cleanGlider } from './skinIds.js';
+import { cleanKonto } from './konto.js';
 
 export const STAT_KEYS = ['sekunden', 'matches', 'kills', 'siege', 'ep'];
 const MAX_WERT = 1e9, MAX_PROFILE = 2000;
@@ -29,24 +30,33 @@ export function mergeProfil(a, b) {
 
 /**
  * Profilspeicher des Hosts. load() → { key: profil } (oder null), write(obj) speichert alles (verzögert gebündelt).
+ * Zu einem Profil gehört ein Konto (`konto` = gehashter, gesalzener Anmeldeschlüssel, siehe konto.js). Es bleibt im Speicher des Hosts
+ * und steht nie in get()/update(). Profile ohne Konto stammen von vor der Anmeldung; wer den Namen zuerst anlegt, übernimmt sie.
  * get(name) / update(name, profil) → zusammengeführtes Profil oder null (ohne gültigen Namen).
  */
 export function createProfilStore({ load = () => null, write = () => {}, delay = 1500 } = {}) {
-  const map = new Map();
-  try { for (const [k, v] of Object.entries(load() || {})) if (profilKey(k) === k) map.set(k, cleanProfil(v)); } catch (e) {}
+  const map = new Map(), konten = new Map();
+  try { for (const [k, v] of Object.entries(load() || {})) if (profilKey(k) === k) { map.set(k, cleanProfil(v)); const c = cleanKonto(v?.konto); if (c) konten.set(k, c); } } catch (e) {}
   let timer = null;
-  const flush = () => { timer = null; try { write(Object.fromEntries(map)); } catch (e) {} };
+  const flush = () => { timer = null; try { write(Object.fromEntries([...map].map(([k, p]) => [k, konten.has(k) ? { ...p, konto: konten.get(k) } : p]))); } catch (e) {} };
+  const spaeter = () => { if (!timer) timer = setTimeout(flush, delay); };
   return {
     get(name) { const k = profilKey(name); return k ? map.get(k) || null : null; },
     update(name, profil) {
       const k = profilKey(name); if (!k) return null;
       if (!map.has(k) && map.size >= MAX_PROFILE) return cleanProfil(profil);
       const p = mergeProfil(map.get(k), profil); map.set(k, p);
-      if (!timer) timer = setTimeout(flush, delay);
-      return p;
+      spaeter(); return p;
+    },
+    konto(name) { return konten.get(profilKey(name)) || null; },
+    /** Konto anlegen; false, wenn der Speicher voll ist */
+    setKonto(name, konto) {
+      const k = profilKey(name), c = cleanKonto(konto); if (!k || !c || (!map.has(k) && map.size >= MAX_PROFILE)) return false;
+      if (!map.has(k)) map.set(k, cleanProfil(null));
+      konten.set(k, c); spaeter(); return true;
     },
     flush() { if (timer) { clearTimeout(timer); flush(); } },
-    size: () => map.size,
+    size: () => konten.size,
   };
 }
 
