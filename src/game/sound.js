@@ -6,6 +6,7 @@ const PROFILES = {
   pistol: { dur: 0.12, freq: 1800, q: 0.8, vol: 0.5, thump: 140 }, revolver: { dur: 0.25, freq: 1200, q: 0.7, vol: 0.8, thump: 90 },
   shotgun: { dur: 0.35, freq: 900, q: 0.5, vol: 0.9, thump: 70 }, smg: { dur: 0.08, freq: 2200, q: 0.9, vol: 0.35, thump: 160 },
   rifle: { dur: 0.14, freq: 1500, q: 0.8, vol: 0.55, thump: 110 }, lmg: { dur: 0.13, freq: 1300, q: 0.8, vol: 0.55, thump: 100 },
+  battle: { dur: 0.16, freq: 1300, q: 0.8, vol: 0.62, thump: 95 }, doppel: { dur: 0.38, freq: 850, q: 0.5, vol: 0.95, thump: 65 },
   sniper: { dur: 0.5, freq: 1000, q: 0.6, vol: 1.0, thump: 60 }, energy: { dur: 0.16, freq: 600, q: 6, vol: 0.4, zap: true },
 };
 export class Sound {
