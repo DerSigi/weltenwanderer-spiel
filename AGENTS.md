@@ -149,16 +149,13 @@ Neue Nachrichten in **beiden** Dateien (`gamelogic.js` und `main.js` → `onNet`
 7. Bestehende Spielwerte (Waffenschaden, Zonenzeiten …) nur ändern, wenn Kai es verlangt; dann im Protokoll nennen.
 
 ### Mergen
-**Normalfall ist der Merge Train:** Ist der eigene Pull Request fertig, das Label `merge-train` setzen. Der Zug (`.github/workflows/merge-train.yml`, `tools/merge-train.sh`) nimmt alle Pull Requests mit dem Label nacheinander, das älteste Label zuerst, führt jeden mit dem aktuellen `main` zusammen, baut, lässt alle Tests aus `tools/tests.txt` laufen, mergt bei Grün und stößt das Spiel-Update an.
+**Gemergt wird nur über den Merge Train, nie von Hand** (Kais Entscheidung vom 22.12.2026). Ist der eigene Pull Request fertig, das Label `merge-train` setzen. Der Zug (`.github/workflows/merge-train.yml`, `tools/merge-train.sh`) nimmt alle Pull Requests mit dem Label nacheinander, das älteste Label zuerst, führt jeden mit dem aktuellen `main` zusammen, baut, lässt alle Tests aus `tools/tests.txt` laufen, mergt bei Grün und stößt das Spiel-Update an.
 - Bei Konflikt oder rotem Test nimmt er das Label weg und schreibt den Grund in den Pull Request. Beheben, dann das Label neu setzen. Bei Konflikten startet er erst nach bis zu 20 Minuten.
-- Label nur an eigene Pull Requests. Es heißt: darf ohne weitere Rückfrage an alle Spieler. Label entfernen = aussteigen.
+- Label nur an eigene Pull Requests, an fremde nur, wenn deren Seite oder Kai darum bittet. Es heißt: darf ohne weitere Rückfrage an alle Spieler. Label entfernen = aussteigen.
 - Einträge in `HANDOFF.md` führt er selbst zusammen, bei den gebauten Dateien behält er den Stand von `main`.
-- Neue Tests in `tools/tests.txt` eintragen, nicht in den Workflows. Ändert ein Pull Request etwas unter `.github/workflows`, prüft der Zug ihn nur, mergen muss dann ein Mensch.
-- Solange jemand mit Label wartet, nicht nebenher von Hand mergen. Sonst muss der Zug noch einmal prüfen.
+- Neue Tests in `tools/tests.txt` eintragen, nicht in den Workflows. Änderungen unter `.github/workflows` hat der Zug bei #79 selbst gemergt; lehnt GitHub das einmal ab, gilt die Ausnahme unten.
+- **Jeder Merge mit Spielcode geht sofort als Update an alle Spieler.** Deshalb vor dem Label `node build.mjs` und die passenden Tests laufen lassen, beides fehlerfrei.
+- Konflikte löst die Seite, der der Pull Request gehört: aktuelles `main` in den Branch mergen, dabei nie Änderungen der anderen Seite verwerfen, im Zweifel im Pull Request fragen.
+- Kein direkter Push und kein Force-Push auf `main`. Geht nach einem Merge etwas kaputt, den Merge mit einem neuen Pull Request zurücknehmen (auch der fährt mit dem Zug) und die andere Seite im Issue informieren.
 
-**Von Hand:** Beide Seiten dürfen nach `main` mergen. **Jeder Merge mit Spielcode geht sofort als Update an alle Spieler**, deshalb vorher:
-1. Aktuelles `main` in den Branch mergen und Konflikte lösen. Dabei nie Änderungen der anderen Seite verwerfen, im Zweifel im Pull Request fragen.
-2. Danach `node build.mjs` und die passenden Tests laufen lassen, beides fehlerfrei. Bei Pull Requests ohne `desktop/` laufen auf GitHub noch keine Tests ([#44](https://github.com/DerSigi/weltenwanderer-spiel/issues/44)).
-3. Jede Seite mergt ihre eigenen Pull Requests. Einen fremden nur, wenn dessen Seite oder Kai darum bittet.
-4. Nacheinander mergen: Wer als Zweiter kommt, holt `main` neu und prüft noch einmal.
-5. Kein Force-Push auf `main`. Geht nach einem Merge etwas kaputt, den Merge mit einem neuen Pull Request zurücknehmen und die andere Seite im Issue informieren.
+**Einzige Ausnahme:** Kann der Zug einen Pull Request nicht mergen (GitHub lehnt eine Workflow-Änderung ab oder der Zug selbst ist kaputt), vorher Kai fragen und erst nach seinem Ja für genau diesen Pull Request von Hand mergen.
