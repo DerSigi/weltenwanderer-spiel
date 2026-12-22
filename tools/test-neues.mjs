@@ -27,6 +27,7 @@ try {
   schreib('HANDOFF.md', fs.readFileSync(path.join(o, 'HANDOFF.md'), 'utf8').replace('**Eins**: a.', '**Eins**: a.\n- 2026-12-22 · Claude · **Eins**: **Patch Notes:** Besser erklärt.')); assert.equal(neues(o)[1].punkte[0][1], 'Besser erklärt.', 'nachträglich verbessert, auch bei doppelter Zeile'); git('checkout', '-q', 'HANDOFF.md');
   git('checkout', '-q', '-b', 'arbeit', 'main~1'); git('merge', '-q', '--no-ff', '-m', 'main übernommen', 'main'); assert.equal(titel()[0], 'Sprung', 'gilt auch auf einem Arbeitsbranch');
   fs.rmSync(path.join(o, '.git'), { recursive: true }); assert.deepEqual(titel(), ['1.1: Punkt 1.1', '1.0: Punkt 1.0'], 'ohne Git bleiben die Versionen');
+  assert.equal(protokoll('- 2026-12-22 · ChatGPT · **Menü** (auf Kais Wunsch, #1). Alle sehen die Karte. Offen bleibt ein Test.').get('Menü'), 'Alle sehen die Karte.', 'Punkt statt Doppelpunkt');
   assert(protokoll(fs.readFileSync(new URL('../HANDOFF.md', import.meta.url), 'utf8')).size > 20, 'Format der Protokollzeilen in HANDOFF.md');
   console.log('Neuigkeiten: Updates, Protokollzeilen und Versionen stimmen');
 } finally { fs.rmSync(o, { recursive: true, force: true }); }

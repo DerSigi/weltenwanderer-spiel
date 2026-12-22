@@ -19,9 +19,9 @@ export function protokoll(md) {
   return aus;
 }
 function kurz(text) {
-  const t = text.replace(/\*\*(Neu|Geändert|Offen)\b.*|\b(Dateien|Geändert|Neu|Offen):.*/s, '').replace(/^\s*(\([^)]*\))?[^:(]{0,40}(\([^)]*\))?\s*:\s*/, '').replace(/\s*\([^()]*[#`][^()]*\)/g, '').replace(/\*\*/g, '').trim();
+  const t = text.replace(/\*\*(Neu|Geändert|Offen)\b.*|\b(Dateien|Geändert|Neu|Offen):.*/s, '').replace(/^\s*(\([^)]*\))?[^:(]{0,40}(\([^)]*\))?\s*:\s*/, '').replace(/\s*\([^()]*[#`][^()]*\)/g, '').replace(/\*\*/g, '').replace(/^[\s.:,]+/, '').trim();
   let aus = '';
-  for (const s of t.split(/(?<=[.!?])\s+(?=[A-ZÄÖÜ„])/)) { if (/`|\.m?js\b|\bClaude\b|unverändert\.$/.test(s)) continue; if (aus && aus.length + s.length > 260) break; aus += (aus ? ' ' : '') + s; }
+  for (const s of t.split(/(?<=[.!?])\s+(?=[A-ZÄÖÜ„])/)) { if (/`|\.m?js\b|\bClaude\b|unverändert\.$|^Offen\b/.test(s)) continue; if (aus && aus.length + s.length > 260) break; aus += (aus ? ' ' : '') + s; }
   return aus;
 }
 const punkt = ([titel, text]) => [titel, text && text[0].toUpperCase() + text.slice(1)];
