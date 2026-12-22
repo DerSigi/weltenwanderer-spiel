@@ -1,1 +1,1 @@
-{"name":"goty-world","version":"0.1.0","private":true,"type":"module","license":"MIT","dependencies":{"esbuild":"*","three":"*","three-mesh-bvh":"^0.10.1","ws":"^8.23.2"}}
+{"name":"goty-world","version":"0.1.0","private":true,"type":"module","license":"MIT","dependencies":{"@noble/hashes":"^2.5.1","esbuild":"*","three":"*","three-mesh-bvh":"^0.10.1","ws":"^8.23.2"}}

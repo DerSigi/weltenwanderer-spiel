@@ -3,6 +3,7 @@ import { cleanSkin, cleanGlider } from './skinIds.js';
 import { cleanProfil } from './profile.js';
 import { arenaNetz } from './botsArena.js';
 import { Modus, modusById, MAX_ARENA_BOTS, KLASSEN } from './modi.js';
+import { createAnmeldung } from './konto.js';
 import { able, tryKnock, hurtDowned, teamWipe, clearDown, startRevive, stopHelping, tickDowned } from './revive.js';
 // Spiel-Logik des Servers (Battle Royale). Läuft im LAN-Server (Node) und im Solo-Modus im Browser.
 import { rawHeight, heightAt, LOBBY, WORLD_SIZE, DEFAULT_MAP, cleanMap, setMap as setTerrainMap, MAPS, extraMap } from '../world/terrain.js';
@@ -31,7 +32,7 @@ export class GameServer {
    * profiles: Profilspeicher nach Benutzername (createProfilStore aus profile.js), nur beim Host einer LAN-/Tailscale-Runde.
    */
   constructor(collision = null, { collisionFor = null, profiles = null } = {}) {
-    this.collision = collision; this.collisionFor = collisionFor; this.profiles = profiles; this.botCount = collision ? 8 : 0;
+    this.collision = collision; this.collisionFor = collisionFor; this.profiles = profiles; this.anmelden = profiles && createAnmeldung(profiles); this.botCount = collision ? 8 : 0;
     this.map = DEFAULT_MAP; this.spielart = 'royale'; this.royaleMap = DEFAULT_MAP; this.modus = null; // Spielart (modi.js); modus = laufende Runde darin, null im Battle Royale
     this.players = new Map(); this.items = new Map(); this.opened = new Set();
     this.nextId = 1; this.nextItem = 1; this.timers = [];
@@ -50,15 +51,30 @@ export class GameServer {
       players: [...this.players.values()].map(p => ({ id: p.id, bot: !!p.bot, name: p.name, color: p.color, skin: p.skin, glider: p.glider, team: p.team, alive: p.alive, inMatch: p.inMatch, kills: p.kills })) };
   }
 
-  join(conn, name, skin, glider, profil) {
+  /**
+   * Beitritt mit Anmeldung (hello). Ohne Profilspeicher (Solo) sofort. Sonst prüft der Host das Konto; lehnt er ab, bekommt der
+   * Client 'anmeldung {grund}' und darf auf derselben Verbindung ein neues hello schicken. conn.zu = Verbindung inzwischen getrennt.
+   */
+  async hello(conn, { name, skin, glider, profil, konto }) {
+    if (conn.player || conn.pruefung) return null;
+    if (!this.anmelden) return this.join(conn, name, skin, glider, profil);
+    name = String(name || '').slice(0, 16); conn.pruefung = true;
+    let r; try { r = await this.anmelden(name, konto); } catch (e) { r = { ok: false, grund: 'passwort' }; } finally { conn.pruefung = false; }
+    if (conn.zu) return null;
+    if (!r.ok) { conn.send(JSON.stringify({ t: 'anmeldung', grund: r.grund, warte: r.warte })); return null; }
+    return this.join(conn, name, skin, glider, profil, r.gast ? null : { neu: r.neu });
+  }
+  /** konto: { neu } bei geprüfter Anmeldung (nur aus hello), sonst Gast ohne gespeicherten Fortschritt */
+  join(conn, name, skin, glider, profil, konto = null) {
     const id = this.nextId++;
     const p = { id, conn, name: String(name || 'Spieler ' + id).slice(0, 16), color: COLORS[(id - 1) % COLORS.length], skin: cleanSkin(skin), glider: cleanGlider(glider), team: 0, hp: 100, shield: 0, alive: this.phase === 'lobby', inMatch: false, kills: 0, state: null, bleed: { light: false, heavy: false } };
-    // Gespeichertes Profil zum Namen: mit dem Stand des Clients zusammenführen, Skin/Gleiter daraus übernehmen
-    const saved = this.profiles && this.profiles.update(p.name, { ...cleanProfil(profil), skin: p.skin, glider: p.glider, ts: profil?.ts });
+    p.konto = !!(konto && this.profiles);
+    // Gespeichertes Profil des Kontos: mit dem Stand des Clients zusammenführen, Skin/Gleiter daraus übernehmen
+    const saved = p.konto && this.profiles.update(p.name, { ...cleanProfil(profil), skin: p.skin, glider: p.glider, ts: profil?.ts });
     if (saved) { p.skin = saved.skin; p.glider = saved.glider; }
     this.players.set(id, p); conn.player = p;
     if (!this.host || !this.players.has(this.host)) this.host = id;
-    this.sendTo(p, { t: 'welcome', map: this.map, id, color: p.color, skin: p.skin, glider: p.glider, name: p.name, profil: saved || undefined, spawn: this.lobbySpot(), phase: this.phase, teamSize: this.teamSize, host: this.host,
+    this.sendTo(p, { t: 'welcome', map: this.map, id, color: p.color, skin: p.skin, glider: p.glider, name: p.name, profil: saved || undefined, konto: p.konto ? (konto.neu ? 'neu' : 'ok') : undefined, spawn: this.lobbySpot(), phase: this.phase, teamSize: this.teamSize, host: this.host,
       items: [...this.items.values()], opened: [...this.opened], bus: this.bus, zone: this.zone, spielart: this.spielart, modus: this.modus ? this.modus.info() : undefined,
       players: [...this.players.values()].filter(o => o !== p).map(o => ({ id: o.id, bot: !!o.bot, name: o.name, color: o.color, skin: o.skin, glider: o.glider, team: o.team, hp: o.hp, sh: o.shield || 0, alive: o.alive, inMatch: o.inMatch, kills: o.kills, state: o.state, down: o.down ? o.down.until : 0 })) });
     this.broadcast({ t: 'join', id, name: p.name, color: p.color, skin: p.skin, glider: p.glider, team: p.team, alive: p.alive }, p);
@@ -67,7 +83,7 @@ export class GameServer {
     return p;
   }
   leave(conn) {
-    const p = conn.player; if (!p) return;
+    conn.zu = true; const p = conn.player; if (!p) return;
     clearDown(this, p); this.modus?.weg(p);
     this.players.delete(p.id);
     if (this.host === p.id) this.host = [...this.players.values()].find(o=>!o.bot)?.id ?? null;
@@ -191,8 +207,8 @@ export class GameServer {
       case 'look': // Skin/Gleiter wechseln (Spind in der Lobby)
         p.skin = cleanSkin(msg.skin); p.glider = cleanGlider(msg.glider);
         this.broadcast({ t: 'look', id: p.id, skin: p.skin, glider: p.glider }, p); this.broadcast(this.lobbyInfo()); break;
-      case 'profil': // Fortschritt/Auswahl des Spielers unter seinem Namen speichern (Werte können nur wachsen)
-        if (this.profiles && msg.profil) this.profiles.update(p.name, msg.profil); break;
+      case 'profil': // Fortschritt/Auswahl des Spielers in seinem Konto speichern (Werte können nur wachsen)
+        if (p.konto && msg.profil) this.profiles.update(p.name, msg.profil); break;
       case 'chat': this.broadcast({ t: 'chat', id: p.id, text: String(msg.text).slice(0, 120) }); break;
     }
   }
@@ -435,5 +451,5 @@ export function createWsConnection(url, onMessage, onClose) {
   ws.onclose = () => onClose && onClose();
   ws.onopen = () => { queue.forEach(m => ws.send(m)); queue.length = 0; };
   const send = (msg) => { const s = JSON.stringify(msg); ws.readyState === 1 ? ws.send(s) : queue.push(s); };
-  return { local: false, hello(name, skin, glider, profil) { send({ t: 'hello', name, skin, glider, profil }); }, send };
+  return { local: false, hello(name, skin, glider, profil, konto) { send({ t: 'hello', name, skin, glider, profil, konto }); }, send };
 }

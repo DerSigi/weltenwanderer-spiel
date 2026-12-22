@@ -36,6 +36,8 @@ import { createAudioSettings } from './ui/audioSettings.js';
 import { createMenue } from './ui/menue.js';
 import { createSteuerung, steuerung } from './ui/steuerung.js';
 import { kartenBild } from './ui/kartenBilder.js';
+import * as Konto from './game/konto.js';
+import { createKontoUI } from './ui/konto.js';
 import { GEAR, gearModel, gearRarity, gearItem } from './game/gear.js';
 import { GearClient } from './game/gearClient.js';
 import { createModusClient } from './game/modusClient.js';
@@ -852,18 +854,20 @@ const teamMap = createTeamMap({
 });
 
 // ---------- Netzwerk ----------
-let net = null;
+let net = null, abgelehnt = false, helloName = '';
 function syncTime(m) { if (m.now) { const off = m.now - Date.now(); game.timeOffset = game.timeOffset ? game.timeOffset * 0.9 + off * 0.1 : off; } }
 function onNet(m) {
   syncTime(m);
   if (modus.onNet(m) && m.t !== 'stufe') return;
   switch (m.t) {
+    case 'anmeldung': abgelehnt = true; kontoUI.abgelehnt(m, helloName); break; // Host lehnt ab: neu anmelden, dann zweites hello
     case 'welcome': {
       // Der Host bringt seine Kartenwahl mit (settings unten, Antwort „map“); alle anderen übernehmen die des Servers.
       const hostPick = m.phase === 'lobby' && m.host === m.id;
       game.map = cleanMap(m.map); if (!hostPick) switchWorld(game.map);
       me.id = m.id; me.color = m.color; me.name = m.name;
-      if (m.profil) { Fortschritt.uebernehmen(m.profil); lobby.refreshProfil?.(); } // Skins/Fortschritt, die der Host unter diesem Namen kennt
+      abgelehnt = false; if (m.konto) { Konto.bestaetigt(); if (m.konto === 'neu') toast('Dein Konto ist bei diesem Gastgeber gespeichert'); }
+      if (m.profil) { Fortschritt.uebernehmen(m.profil); lobby.refreshProfil?.(); } // Skins/Fortschritt, die der Host in diesem Konto kennt
       myModel = buildSkinnedPlayer(ctx0(m.id * 31 + 7), skinById(m.skin), m.color);
       myModel.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(myModel);
       me.skin = m.skin; me.glider = m.glider; setMyGlider(m.color, m.glider);
@@ -1698,6 +1702,11 @@ const onServer = !hasStarter && location.protocol.startsWith('http') && params.g
 $('mode').value=onServer?'2':'1';
 $('mpinfo').textContent = onServer ? 'Spiel im WLAN. Der erste Spieler legt Karte, Modus und Bots für alle fest.' : '';
 try { $('pname').value = localStorage.getItem('ww-name') || ''; } catch (e) {}
+// Konto (Benutzername + Passwort): gilt für den eigenen Stand auf diesem Gerät und wird beim Beitreten vom Host geprüft
+const kontoUI = createKontoUI({
+  amHost: () => onServer || abgelehnt, onGast: name => melden(name),
+  onWechsel: () => { $('pname').dispatchEvent(new Event('input')); if (abgelehnt && Konto.kontoName()) melden(); },
+});
 $('pname').dispatchEvent(new Event('input')); // Namensschild in der Lobby
 $('vpnButton').hidden=onServer;
 const spielnetz = setupSpielnetz(factory=>start(null,factory),()=>started,info=>lobby.setFriends?.(info));
@@ -1730,16 +1739,22 @@ $('vpn').addEventListener('toggle',()=>{
 });
 function start(e,networkFactory) {
   e?.preventDefault();
+  if (started && abgelehnt) { kontoUI.open(); return; }
   if (started || (!networkFactory && $('startbtn').hidden)) return;
-  const name = $('pname').value.trim() || 'Spieler'; try { localStorage.setItem('ww-name', name); } catch (err) {}
-  if (Fortschritt.setName(name)) lobby.refreshProfil?.();
   document.activeElement?.blur();
   started = true; if (!lobby.active) intro.style.display = 'none'; $('hud').style.display = 'block'; sound.init();
   me.yaw=0; me.pitch=-.12;
   net = networkFactory ? networkFactory(onNet,col) : onServer ? createWsConnection(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`, onNet, () => toast('Verbindung zum Server verloren', '#e8483b')) : createLocalConnection(onNet,col);
-  net.hello(name, lobby.skin(), lobby.glider(), Fortschritt.profil());
+  melden();
 }
-// Jede Änderung am Profil (EP, Freischaltung, Skinwahl) geht gebündelt an den Host, der sie unter dem Namen speichert
+/** Beim Host melden. gast = Name ohne Konto (nach einer Ablehnung), sonst das angemeldete Konto bzw. der Name aus der Lobby */
+function melden(gast) {
+  const konto = gast ? null : Konto.kontoName(), name = helloName = gast || konto || $('pname').value.trim() || 'Spieler';
+  if (!gast) try { localStorage.setItem('ww-name', name); } catch (err) {}
+  if (Fortschritt.setName(name)) lobby.refreshProfil?.();
+  net.hello(name, lobby.skin(), lobby.glider(), Fortschritt.profil(), konto ? Konto.anmeldung() : undefined);
+}
+// Jede Änderung am Profil (EP, Freischaltung, Skinwahl) geht gebündelt an den Host, der sie im Konto speichert
 let profilTimer = 0;
 Fortschritt.onChange(() => { if (!profilTimer) profilTimer = setTimeout(() => { profilTimer = 0; if (net && me.id && !net.local) net.send({ t: 'profil', profil: Fortschritt.profil() }); }, 1000); });
 $('join').addEventListener('submit',start);

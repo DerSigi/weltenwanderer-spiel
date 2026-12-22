@@ -13,6 +13,7 @@ import { buildGlider } from '../vehicles/airship.js';
 import { KATEGORIEN, gleiterById, emoteById } from '../game/kosmetik.js';
 import { RARITIES } from '../game/weapons.js';
 import * as F from '../game/fortschritt.js';
+import { kontoName } from '../game/konto.js';
 import { createBuehne } from './buehne.js';
 
 const $ = (id) => document.getElementById(id);
@@ -76,7 +77,7 @@ export function createLobby({ onLook, onEmote, poseOf, renderer = null, grafik =
     const name = lobby.myName || $('pname')?.value.trim() || 'Du';
     myTag.innerHTML = `${esc(name)}<small>Stufe ${F.stats().level}</small>`;
   }
-  $('pname')?.addEventListener('input', () => { if (!lobby.connected && F.setName($('pname').value)) lobby.refreshProfil(); else setMyTag(); });
+  $('pname')?.addEventListener('input', () => { if (!lobby.connected && F.setName(kontoName() || $('pname').value)) lobby.refreshProfil(); else setMyTag(); });
   /** Freunde aus dem Tailscale-Netz, die (noch) nicht in deiner Runde sind */
   const holoFriends = () => friends.available && friends.phase === 'online' && !friends.room && !lobby.connected ? friends.peers.filter(p => p.Online) : [];
   function buildParty() {

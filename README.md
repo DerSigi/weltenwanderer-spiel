@@ -26,6 +26,10 @@ Oben in der Mitte zeigt ein **Kompass** die Blickrichtung, Team-Markierungen, Mi
 ## Solo spielen
 `Weltenwanderer.html` doppelklicken. Wähle die Bot-Anzahl (Standard 8) und klicke auf **Lobby betreten**. Starte mit **Match starten** oder **Enter**. Wenn du ausgeschieden bist, kannst du mit **Enter** direkt zur Lobby zurückkehren. Mit 0 Bots spielst du allein zum Üben.
 
+## Konto
+**Anmelden** neben dem Namensfeld in der Lobby: Mit Benutzername und Passwort gehören Stufe, Freischaltungen und Skins dir. Fortschritt, den es unter dem Namen schon gibt, wird beim Erstellen übernommen. Ohne Konto spielst du als Gast, dein Fortschritt bleibt dann nur auf diesem Gerät.
+Der Gastgeber speichert vom Passwort nur einen gesalzenen Hash. Es gibt keinen zentralen Server: Jeder Gastgeber führt seine eigenen Konten, auf einem Gerät, auf dem du angemeldet bist, kommt dein Fortschritt aber überallhin mit. Vergessenes Passwort: Server beenden und in `weltenwanderer-profile.json` beim Namen den Eintrag `konto` löschen.
+
 ## Grafik einstellen
 **F4** oder der Bildschirm-Knopf oben in der Lobby öffnet die Grafik-Einstellungen. Dort steht auch die aktuelle Bildrate.
 

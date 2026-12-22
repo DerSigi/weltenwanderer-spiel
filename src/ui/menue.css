@@ -185,6 +185,21 @@ body.lobby-offen #intro:not([data-tab=spielen]){background:linear-gradient(270de
 #vpn #vpnError{color:var(--rot)}#vpn #vpnError:empty{display:none}
 #vpnAddr{font-size:24px;font-weight:600;color:var(--bern);overflow-wrap:anywhere}#vpn .foot{align-items:center;margin-top:16px;padding-top:12px;border-top:1px solid var(--linie)}#vpn .note{font-size:15px;color:var(--leise)}
 
+/* ---------- Anmeldung (src/ui/konto.js): gleiche Fläche wie das Tailscale-Fenster ---------- */
+#intro .rufname .kontoBtn{align-self:center;white-space:nowrap;color:var(--weiss)}#intro .rufname .kontoBtn.noetig{background:var(--bern);color:var(--tinte)}#intro .rufname input:read-only{border-color:#0000}
+#kontoSet{position:fixed;inset:0;z-index:70;display:grid;place-items:center;overflow:auto;background:#030506cc;font:500 17px/1.4 var(--tech);color:var(--weiss);text-shadow:none;animation:sicht .14s}
+#kontoSet[hidden],#kontoSet [hidden]{display:none!important}
+#kontoSet .box{box-sizing:border-box;width:min(480px,90vw);padding:26px 30px;background:#0b0f12}
+#kontoSet h2{margin:0;font-size:32px;line-height:1;font-weight:700}#kontoSet p{margin:12px 0 16px;color:#c9cbc5}
+#kontoSet .feld{display:block;margin:0 0 12px;color:var(--leise)}
+#kontoSet .feld input{display:block;box-sizing:border-box;width:100%;margin-top:4px;padding:9px 12px;border:0;border-bottom:2px solid var(--linie);border-radius:0;background:var(--flaeche2);color:var(--weiss);font:600 20px var(--tech);user-select:text}
+#kontoSet .feld input:focus{outline:0;border-color:var(--bern)}#kontoSet .fehler{color:var(--rot)}
+#kontoSet .foot{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+#kontoSet button{flex:1;border:0;padding:9px 16px;font:600 17px var(--tech);color:var(--weiss);background:var(--flaeche2);cursor:pointer}
+#kontoSet [type=submit]{order:-1;flex:1 0 100%;padding:14px 18px;font-size:22px;font-weight:700;background:var(--weiss);color:var(--tinte)}
+#kontoSet button:hover:enabled{background:var(--bern);color:var(--tinte)}#kontoSet button:disabled{opacity:.55;cursor:default}
+#kontoSet :focus-visible{outline:2px solid var(--bern);outline-offset:3px}
+
 /* ---------- Kleine Fenster ---------- */
 @media(max-width:1150px){.lb-top{gap:1.4em}.lb-logo,#lbLevel>div{display:none}}
 @media(max-width:900px){.lb-top{gap:1em;padding-top:1.2em;flex-wrap:wrap}.lb-tabs{gap:1em}#intro .lb-tabs button{font-size:1.2em}.rufname{order:3}

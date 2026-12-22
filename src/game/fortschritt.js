@@ -1,15 +1,17 @@
 // Fortschritt des Spielers: Spielzeit, Runden, Eliminierungen, Siege, Erfahrung (EP) und Stufe.
 // Gespeichert je Benutzername (localStorage 'ww-profil:<name>' mit Stand, Skin und Gleiter). In einer LAN-/Tailscale-Runde
-// speichert zusätzlich der Host das Profil unter dem Namen (src/net/profile.js); beim Beitritt kommt es mit 'welcome' zurück.
+// speichert zusätzlich der Host das Profil, wenn man mit einem Konto angemeldet ist (konto.js); beim Beitritt kommt es mit 'welcome' zurück.
 import { KATEGORIEN } from './kosmetik.js';
 import { profilKey, cleanProfil, mergeProfil } from '../net/profile.js';
+import { gesperrt, kontoName } from './konto.js';
 
 // EP pro Ereignis
 export const EP = { minute: 10, match: 100, kill: 50, sieg: 250 };
 
 const leer = () => ({ sekunden: 0, matches: 0, kills: 0, siege: 0, ep: 0 });
 const ls = { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
-const lsKey = (name) => 'ww-profil:' + (profilKey(name) || '');
+// Der Stand eines Kontos bleibt zu, solange es nicht angemeldet ist (man spielt dann als namenloser Gast)
+const lsKey = (name) => 'ww-profil:' + (gesperrt(name) ? '' : profilKey(name) || '');
 let data = leer(), wahl = { skin: null, gleiter: null, ts: 0 }, aktiv = null;
 const listeners = new Set();
 /** fn(profil) wird nach jeder Änderung aufgerufen (main.js schickt das Profil dann an den Host). */
@@ -37,7 +39,7 @@ export function uebernehmen(p) {
   data = { ...leer(), ...m.d }; wahl = { skin: m.skin, gleiter: m.glider, ts: m.ts };
   ls.set(aktiv, JSON.stringify(profil()));
 }
-setName(ls.get('ww-name') || '');
+setName(kontoName() || ls.get('ww-name') || '');
 
 /** EP, die man für den Aufstieg von Stufe n auf n+1 braucht. */
 export const epFuerStufe = (n) => 300 + 50 * n;
