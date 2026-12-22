@@ -27,6 +27,7 @@ import * as Fortschritt from './game/fortschritt.js';
 import { buildAirship, buildGlider } from './vehicles/airship.js';
 import { zeigeGleiter } from './vehicles/schirm.js';
 import * as C from './items/containers.js';
+import { kistenUmfeld } from './world/kistenRaster.js';
 import { createLocalConnection, createWsConnection, LOBBY, TEAM_COLORS, MEDS, MAX_BOTS } from './net/gamelogic.js';
 import { hasStarter, setupSpielnetz } from './net/spielnetz.js';
 import { Blood } from './game/blood.js';
@@ -42,6 +43,8 @@ import { Sound } from './game/sound.js';
 import { KLAENGE } from './game/klangDateien.js';
 import { TUERKLAENGE } from './game/tuerklangDateien.js';
 import { Tuerklang } from './game/tuerklang.js';
+import { BOMBENKLAENGE } from './game/bombenklangDateien.js';
+import { Bombenklang } from './game/bombenklang.js';
 import { reloadDuration } from './game/reloadAnim.js';
 import { createCompass } from './game/compass.js';
 import { createSoundViz } from './game/soundViz.js';
@@ -431,7 +434,8 @@ function setMyGlider(farbe, gid) { myGlider = makeGliderFor(farbe, gid); myGlide
 // ---------- Kisten & Munitionskisten (feste, für alle gleiche Plätze) ----------
 const containers = []; // { cid, kind, rot, weit, group, lid, x, y, z, opened }; group und lid erst, wenn die Kiste zum ersten Mal in die Nähe kommt
 // clone() kopiert userData über JSON: Ein Verweis auf den Deckel würde je Kiste Geometrie und Texturen als Text mitkopieren (Eisenhafen: 30 s und 2 GB). Der Deckel heißt in beiden Modellen „Deckel“.
-let kistenVorlagen = null;
+let kistenVorlagen = null, kistenSicht;
+const bewegteDeckel = new Set();
 const kistenVorlage = (g) => { g.userData = {}; g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); return g; };
 /** Kiste in die Szene holen oder herausnehmen. weit = Sichtweite: Häuser der Stadtkarten kürzer, dort sind es tausende. */
 function kisteZeigen(c, d, auge) {
@@ -445,11 +449,15 @@ function kisteZeigen(c, d, auge) {
   if (!c.group.parent) scene.add(c.group);
 }
 /** Plätze wie auf dem Server (world/kisten.js); in die Szene kommen die Kisten erst in der Nähe. */
-function placeContainers() { for (const k of col.kisten) containers.push({ ...k, group: null, lid: null, opened: false }); }
+function placeContainers() {
+  bewegteDeckel.clear();
+  for (const k of col.kisten) containers.push({ ...k, group: null, lid: null, opened: false });
+  kistenSicht = kistenUmfeld(containers, g => scene.remove(g));
+}
 const myOpens = new Set(); // eigene Truhen (Ton spielt schon beim Öffnen)
 function setOpened(cid) {
-  const c = containers.find(c => c.cid === cid); if (!c || c.opened) return;
-  c.opened = true; c.openT = 0;
+  const c = kistenSicht.nachId.get(cid); if (!c || c.opened) return;
+  c.opened = true; c.openT = 0; if (c.lid) bewegteDeckel.add(c);
   if (!myOpens.delete(cid) && game.phase !== 'lobby') sound.open(new THREE.Vector3(c.x, c.y + 0.5, c.z), 'kiste' + cid);
 }
 
@@ -1740,9 +1748,13 @@ function update(dt, t) {
   // Kisten (nur in der Nähe zeichnen), Beute, Fokus
   focus = null; let fd = 2.4;
   const look = new THREE.Vector3(); camera.getWorldDirection(look);
-  for (const c of containers) {
+  // Auch außerhalb der Sichtweite zu Ende öffnen, falls man später zurückkehrt.
+  for (const c of bewegteDeckel) {
+    if (c.openT != null) { c.openT = Math.min(1, c.openT + dt * 3); c.lid.rotation.x = -1.75 * c.openT; }
+    if (c.openT == null || c.openT >= 1) bewegteDeckel.delete(c);
+  }
+  for (const c of kistenSicht.bei(me.pos.x, me.pos.z)) {
     const d = Math.hypot(c.x - me.pos.x, c.z - me.pos.z); kisteZeigen(c, d, me.pos);
-    if (c.opened && c.lid && c.openT != null && c.openT < 1) { c.openT = Math.min(1, c.openT + dt * 3); c.lid.rotation.x = -1.75 * c.openT; }
     if (!c.opened && d < fd && Math.abs(c.y - me.pos.y) < 1.6 && me.alive && !me.down && !me.air && !me.sitz) { fd = d; focus = { type: 'container', obj: c }; }
   }
   for (const g of items.values()) {
@@ -1905,13 +1917,14 @@ const interaktiv = new InteraktivClient({ scene, camera, me, remotes, sound, tue
 // ---------- Spielarten der kleinen Karte ----------
 const modusAufraeumen = () => { gear.clearDeployables(); blood.clear(); effekte.leeren(); };
 const modusKnall = p => { for (let i = 0; i < 6; i++) gear.explode(i ? p.clone().add(new THREE.Vector3(Math.cos(i * 1.26) * 4, 0.3, Math.sin(i * 1.26) * 4)) : p, false, i > 0); };
-const modus = createModusClient({ scene, camera, hud: $('hud'), esc, toast, sound, me, remotes, game, serverNow, send: m => net.send(m),
+const bombenklang = new Bombenklang(sound, BOMBENKLAENGE);
+const modus = createModusClient({ bombenklang, scene, camera, hud: $('hud'), esc, toast, sound, me, remotes, game, serverNow, send: m => net.send(m),
   ausruesten: b => { clearInventory(); ausruesten([b.haupt, b.neben], b.gadget); }, verdeckt: () => lobby.visible || menue.isOpen() || teamMap.isOpen(),
   maus: frei => { firing = fireHeld = adsHeld = dragging = false; if (frei) { if (isLocked()) document.exitPointerLock(); } else if (!dragMode && !lobby.visible && !menue.isOpen()) lock(true); },
   aufraeumen: modusAufraeumen, knall: modusKnall });
 
 // ---------- Play of the Game (src/game/wiederholung.js) ----------
-const wiederholung = createWiederholung({ me, remotes, col, sound, serverNow, send: m => net.send(m), modus: () => modus, farbe: team => modus.farbe(team), addRemote, removeRemote, applyRemoteState, empfangen: verarbeiten,
+const wiederholung = createWiederholung({ bombenklang, me, remotes, col, sound, serverNow, send: m => net.send(m), modus: () => modus, farbe: team => modus.farbe(team), addRemote, removeRemote, applyRemoteState, empfangen: verarbeiten,
   tueren: l => interaktiv.stand(l), tuerenJetzt: () => col.tueren?.offene() || [], aufraeumen: modusAufraeumen, knall: modusKnall, verdeckt: () => lobby.visible,
   loslassen: () => { firing = fireHeld = adsHeld = false; for (const k in keys) keys[k] = false; me.using = null; me.reloadT = 0; me.ads = false; stopEmote(); closeWheel(); teamMap.close(); } });
 
@@ -2053,7 +2066,7 @@ document.addEventListener('pointerlockchange', () => {
 
 // Testmodus: auf die Texturen warten, dann mehrere Bilder zeichnen (Umgebungskarte, Spiegelungen und Belichtung brauchen Vorlauf)
 async function testBild() {
-  for (const c of containers) kisteZeigen(c, Math.hypot(c.x - camera.position.x, c.z - camera.position.z), camera.position);
+  for (const c of kistenSicht.bei(camera.position.x, camera.position.z)) kisteZeigen(c, Math.hypot(c.x - camera.position.x, c.z - camera.position.z), camera.position);
   await texturenBereit; await new Promise(f => setTimeout(f, 60));
   for (let i = 0; i < 3; i++) grafik.render(0.0001, i === 0);
 }
@@ -2065,7 +2078,7 @@ function finishShot() {
     document.body.prepend(img); renderer.domElement.style.visibility = 'hidden';
   }
 }
-if (params.has('test')) window.__ww = { schiessstand, sound, schadenklang, onNet, egoWaffe, nahkampf, switchSlot, currentWeapon, schritt: (n) => { for (let i = 0; i < n; i++) update(1 / 30, 5 + i / 30); minimap.sofort(); }, karte: () => teamMap.open(), me, get modus() { return modus; }, game, remotes, grafik, renderer, scene, camera, fahrzeuge, lobby, ehrung, wiederholung, items, containers, heightAt, keys, update, interaktiv, get world() { return world; }, get net() { return net; }, get col() { return col; } }; // für tools/test-durchlauf.mjs
+if (params.has('test')) window.__ww = { schiessstand, sound, bombenklang, schadenklang, onNet, egoWaffe, nahkampf, switchSlot, currentWeapon, schritt: (n) => { for (let i = 0; i < n; i++) update(1 / 30, 5 + i / 30); minimap.sofort(); }, karte: () => teamMap.open(), me, get modus() { return modus; }, game, remotes, grafik, renderer, scene, camera, fahrzeuge, lobby, ehrung, wiederholung, items, containers, heightAt, keys, update, interaktiv, get world() { return world; }, get net() { return net; }, get col() { return col; } }; // für tools/test-durchlauf.mjs
 if (SHOT) {
   // Testmodus: ?shot=x,z,yaw,pitch,höhe[&demo=fp|bus|fall|glide][&sim=Tasten:Frames:yaw]
   const [x, z, yw, pt, hh] = SHOT.split(',').map(Number);

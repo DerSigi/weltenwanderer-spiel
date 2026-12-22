@@ -1,6 +1,7 @@
 // Kollision: Kapsel gegen statische Welt (BVH) + Strahltests für Schüsse.
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
+import { ausserhalb } from './kapselTest.js';
 import { Hoehenfeld } from './hoehenfeld.js';
 import { InstanzKollision } from '../world/instanzen.js';
 import { Navnetz } from '../net/navnetz.js';
@@ -57,6 +58,7 @@ export class Collision {
       this.bvh.shapecast({
         intersectsBounds: b => b.intersectsBox(this.box),
         intersectsTriangle: tri => {
+          if (ausserhalb(tri, seg, r)) return;
           const d = tri.closestPointToSegment(seg, this.v1, this.v2);
           if (d < r) {
             const depth = r - d; const dir = this.v2.sub(this.v1).normalize();
