@@ -6,9 +6,11 @@ import { ladeTexturen } from './render/texturen.js';
 import { TEXTUREN } from './render/texturDateien.js';
 import { toon, palette, mesh } from './world/materials.js';
 import { makeRng } from './world/noise.js';
-import { heightAt, roadDist, WORLD_SIZE, WATER_LEVEL, MAPS, cleanMap, mapName, extraMapColor, extraMap } from './world/terrain.js';
+import { heightAt, roadDist, WORLD_SIZE, WATER_LEVEL, MAPS, cleanMap, mapName, extraMap } from './world/terrain.js';
 import { buildWorld } from './world/world.js';
 import { Collision } from './game/collision.js';
+import { grundrisse, kartenBild as luftbildBauen } from './game/kartenbild.js';
+import { createMinimap, GAS_FARBE } from './game/minimap.js';
 import { WEAPONS, RARITIES, AMMO, weaponModel } from './game/weapons.js';
 import { posePlayer } from './characters/player.js';
 import { buildSkinnedPlayer, skinById } from './characters/skins/index.js';
@@ -63,13 +65,15 @@ scene.add(camera);
 const himmel = createHimmel(); scene.add(himmel);
 const grafik = createGrafik(renderer, scene, camera, himmel);
 if (params.get('grafik')) grafik.setStufe(params.get('grafik'), false);
-const texturenBereit = ladeTexturen(TEXTUREN, grafik.qualitaet.textur).then(() => grafik.neueWelt());
+const texturenBereit = ladeTexturen(TEXTUREN, grafik.qualitaet.textur).then(() => grafik.neueWelt(world.terrain));
 
 // ---------- Welt ----------
 // Karte: ?karte=<id> für Testbilder, sonst die zuletzt gewählte. Der Server legt sie beim Beitreten fest.
 let chosenMap = cleanMap(params.get('karte') || (() => { try { return localStorage.getItem('ww-map'); } catch (e) { return null; } })());
 let chosenArt = modusById((() => { try { return localStorage.getItem('ww-spielart'); } catch (e) { return null; } })()).id;
 let world = buildWorld(scene, { lowDetail: !!SHOT, map: chosenMap });
+let maske = grundrisse(world.colliders, world.grundrisse), karte = null; // Luftbild für Minikarte und Inselkarte (kartenbild.js), entsteht beim ersten Zeichnen
+const luftbild = () => karte ||= luftbildBauen(world.terrain, maske);
 const col = new Collision(world.colliders, world.terrain, world.instanzen, world.plan?.netz);
 world.colliders.length = 0;
 grafik.onStufe(q => world.gras?.userData.dichte(q.gras));
@@ -77,11 +81,11 @@ grafik.onStufe(q => world.gras?.userData.dichte(q.gras));
 function switchWorld(id) {
   id = cleanMap(id); if (id === world.map) return false;
   world.dispose(); world = buildWorld(scene, { lowDetail: !!SHOT, map: id });
-  col.reset(world.colliders, world.terrain, world.instanzen, world.plan?.netz); world.colliders.length = 0;
+  maske = grundrisse(world.colliders, world.grundrisse); karte = null; col.reset(world.colliders, world.terrain, world.instanzen, world.plan?.netz); world.colliders.length = 0;
   for (const c of containers) scene.remove(c.group); containers.length = 0; placeContainers();
   for (const iid of [...items.keys()]) removeItem(iid);
   for (const [rid, r] of remotes) if (r.dummy) removeRemote(rid);
-  drawMapImg(); teamMap.refresh(); blood.clear(); grafik.neueWelt(); world.gras?.userData.dichte(grafik.qualitaet.gras);
+  teamMap.refresh(); blood.clear(); grafik.neueWelt(world.terrain); world.gras?.userData.dichte(grafik.qualitaet.gras);
   return true;
 }
 const _bo = new THREE.Vector3(), _bd = new THREE.Vector3(0, -1, 0);
@@ -590,14 +594,6 @@ function busState(t = serverNow()) {
   const x = b.from[0] + (b.to[0] - b.from[0]) * k, z = b.from[1] + (b.to[1] - b.from[1]) * k;
   return { x, z, y: b.y, yaw: Math.atan2(-(b.to[0] - b.from[0]), -(b.to[1] - b.from[1])), k, started: t >= b.t0, done: k >= 1 };
 }
-const zoneMat = new THREE.ShaderMaterial({
-  transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, uniforms: { time: { value: 0 } },
-  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-  fragmentShader: `uniform float time; varying vec2 vUv;
-    void main(){ float s = sin((vUv.x * 600.0 + vUv.y * 40.0) + time * 2.0) * 0.5 + 0.5; float a = 0.12 + 0.08 * s;
-      a *= smoothstep(1.0, 0.75, vUv.y); gl_FragColor = vec4(mix(vec3(0.45,0.25,0.85), vec3(0.75,0.55,1.0), s), a); }`,
-});
-const zoneWall = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 700, 128, 1, true), zoneMat); zoneWall.position.y = 250; zoneWall.visible = false; zoneWall.renderOrder = 5; scene.add(zoneWall);
 function zoneNow(t = serverNow()) {
   const z = game.zone; if (!z) return null;
   if (t <= z.waitEnd) return { x: z.cx, z: z.cz, r: z.r };
@@ -727,7 +723,7 @@ function hudInventory() {
 function hudHealth() { $('shbar').style.width = (me.shield || 0) + '%'; $('shwrap').style.opacity = me.shield > 0 ? 1 : .45; $('shtext').textContent = Math.ceil(me.shield || 0); $('hpbar').style.width = me.hp + '%'; $('hpbar').style.background = me.hp > 50 ? 'var(--weiss)' : me.hp > 25 ? '#f2c14e' : '#e8483b'; $('hptext').textContent = Math.ceil(me.hp); }
 function addKill(killer, victim, w, zone) {
   const d = w && (WEAPONS[w] || GEAR[w]); const el = document.createElement('div');
-  el.innerHTML = w === 'aufgabe' ? `<b>${esc(victim)}</b> hat aufgegeben` : zone ? `<b>${esc(victim)}</b> <span style="color:#b996e8">Zone</span>` : `<b>${esc(killer)}</b> <span style="color:${d ? RARITIES[d.rarity].css : '#ccc'}">[${d ? esc(d.name) : '?'}]</span> <b>${esc(victim)}</b>`;
+  el.innerHTML = w === 'aufgabe' ? `<b>${esc(victim)}</b> hat aufgegeben` : zone ? `<b>${esc(victim)}</b> <span style="color:var(--gas)">Giftgas</span>` : `<b>${esc(killer)}</b> <span style="color:${d ? RARITIES[d.rarity].css : '#ccc'}">[${d ? esc(d.name) : '?'}]</span> <b>${esc(victim)}</b>`;
   $('killfeed').prepend(el); setTimeout(() => el.remove(), 6000);
 }
 // Bots frei wählbar (0 bis maxBots vom Server). B springt durch grobe Stufen, −/+ ändern um eins.
@@ -793,42 +789,20 @@ $('lobbypanel').addEventListener('click',e=>{
 });
 function fmtTime(ms) { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
 
-// Minikarte
-const mini = $('minimap'), mctx = mini.getContext('2d');
-const mapImg = document.createElement('canvas'); mapImg.width = mapImg.height = 200;
-function drawMapImg() {
-  const c = mapImg.getContext('2d'), img = c.createImageData(200, 200);
-  for (let j = 0; j < 200; j++) for (let i = 0; i < 200; i++) {
-    const x = (i / 200 - 0.5) * WORLD_SIZE, z = (j / 200 - 0.5) * WORLD_SIZE, h = heightAt(x, z);
-    let cc = extraMapColor(h) || (h < 0 ? [79, 163, 199] : h < 2 ? [227, 211, 160] : h < 60 ? [143, 191, 90] : h < 130 ? [120, 140, 90] : h < 160 ? [154, 151, 143] : [244, 246, 248]);
-    if (h > 0 && roadDist(x, z) < 4) cc = [180, 149, 100];
-    img.data.set([...cc, 255], (j * 200 + i) * 4);
-  }
-  c.putImageData(img, 0, 0);
+// Minikarte (src/game/minimap.js) und große Inselkarte (src/game/map.js), beide mit demselben Zustand
+function kartenZustand() {
+  const live = game.phase !== 'lobby', z = live && game.zone, b = live && game.bus ? busState() : null, r = me.zuschau ? remotes.get(me.zuschau) : null; // beim Zuschauen dessen Standort
+  return {
+    phase: game.phase, me: r ? { x: r.cur.x, z: r.cur.z, yaw: r.yaw } : { x: me.pos.x, z: me.pos.z, yaw: me.yaw }, luft: !r && !!me.air, klein: !!modus.aktiv,
+    mates: [...remotes.values()].filter(q => q !== r && isMate(q) && q.alive && q.hasPos).map(q => ({ name: q.name, css: teamCss(q.team), x: q.cur.x, z: q.cur.z, yaw: q.yaw, down: !!q.down })),
+    zone: z ? zoneNow() : null, next: z && z.idx >= 0 ? { x: z.ncx, z: z.ncz, r: z.nr } : null, plan: z || null, jetzt: serverNow(),
+    bus: b && !b.done ? { from: game.bus.from, to: game.bus.to, x: b.x, z: b.z } : null,
+  };
 }
-drawMapImg();
-function drawMini() {
-  const W = mini.width; mctx.drawImage(mapImg, 0, 0, W, W);
-  const toM = (v) => (v / WORLD_SIZE + 0.5) * W, s = W / WORLD_SIZE;
-  mctx.fillStyle = '#fff'; mctx.strokeStyle = '#333'; mctx.lineWidth = 1.5;
-  world.POIS.forEach(p => { mctx.beginPath(); mctx.arc(toM(p.x), toM(p.z), 2.5, 0, 7); mctx.fill(); mctx.stroke(); });
-  if (game.bus && (me.air === 'bus' || game.phase === 'match' && busState().k < 1)) {
-    mctx.strokeStyle = '#ffffffaa'; mctx.setLineDash([4, 3]); mctx.beginPath(); mctx.moveTo(toM(game.bus.from[0]), toM(game.bus.from[1])); mctx.lineTo(toM(game.bus.to[0]), toM(game.bus.to[1])); mctx.stroke(); mctx.setLineDash([]);
-    const b = busState(); mctx.fillStyle = '#f2c14e'; mctx.beginPath(); mctx.arc(toM(b.x), toM(b.z), 4, 0, 7); mctx.fill();
-  }
-  const zn = zoneNow();
-  if (zn && game.phase !== 'lobby') {
-    mctx.save(); mctx.fillStyle = '#6a3cc055'; mctx.beginPath(); mctx.rect(0, 0, W, W); mctx.arc(toM(zn.x), toM(zn.z), zn.r * s, 0, 7, true); mctx.fill('evenodd'); mctx.restore();
-    mctx.strokeStyle = '#b07cff'; mctx.lineWidth = 2; mctx.beginPath(); mctx.arc(toM(zn.x), toM(zn.z), zn.r * s, 0, 7); mctx.stroke();
-    mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.5; mctx.beginPath(); mctx.arc(toM(game.zone.ncx), toM(game.zone.ncz), game.zone.nr * s, 0, 7); mctx.stroke();
-  }
-  for (const r of remotes.values()) if (isMate(r) && r.alive) { mctx.fillStyle = r.down && Math.sin(clockT * 8) > 0 ? '#ff4b3b' : teamCss(r.team); mctx.beginPath(); mctx.arc(toM(r.cur.x), toM(r.cur.z), 3.5, 0, 7); mctx.fill(); }
-  teamMap.drawMini(mctx, toM);
-  gear.drawMini(mctx, toM, serverNow());
-  mctx.save(); mctx.translate(toM(me.pos.x), toM(me.pos.z)); mctx.rotate(-me.yaw);
-  mctx.fillStyle = '#e8483b'; mctx.beginPath(); mctx.moveTo(0, -8); mctx.lineTo(5, 6); mctx.lineTo(-5, 6); mctx.fill(); mctx.restore();
-}
-
+const mini = $('minimap');
+/** Team-Markierungen und Ziele der Spielart (Flaggen, Zonen, Marken) für Minikarte und Kompass */
+const markierungen = () => { const l = teamMap.list(); for (const z of modus.ziele()) l.push({ x: z.p[0], z: z.p[2], color: z.f, label: /^[A-C]$/.test(z.zeichen) ? z.zeichen : '' }); return l; };
+const minimap = createMinimap({ canvas: mini, hud: $('hud'), bild: luftbild, view: kartenZustand, pings: markierungen, extras: [(c, toM) => gear.drawMini(c, toM, serverNow())] });
 // Große Inselkarte (src/game/map.js): gibt die Maus frei und stellt den Pointer-Lock danach wieder her
 let mapRelock = false;
 const rayFromCamera = (o, d, far) => col.raycast(o, d, far);
@@ -836,15 +810,7 @@ const teamMap = createTeamMap({
   THREE, scene, camera, hud: $('hud'), minimap: mini, pois: () => world.POIS, toast,
   myId: () => me.id, send: msg => net && net.send(msg),
   who: id => { const p = id === me.id ? me : remotes.get(id); return p ? { name: p.name, color: p.color } : null; },
-  view: () => {
-    const live = game.phase !== 'lobby', z = live && game.zone, b = live && game.bus ? busState() : null;
-    return {
-      phase: game.phase, me: { x: me.pos.x, z: me.pos.z, yaw: me.yaw },
-      mates: [...remotes.values()].filter(r => isMate(r) && r.alive && r.hasPos).map(r => ({ name: r.name, css: teamCss(r.team), x: r.cur.x, z: r.cur.z })),
-      zone: z ? zoneNow() : null, next: z && z.idx >= 0 ? { x: z.ncx, z: z.ncz, r: z.nr } : null,
-      bus: b && !b.done ? { from: game.bus.from, to: game.bus.to, x: b.x, z: b.z } : null,
-    };
-  },
+  view: kartenZustand, bild: luftbild,
   onToggle: open => {
     firing = fireHeld = adsHeld = dragging = false;
     if (open) { mapRelock = isLocked() && !dragMode; if (isLocked()) document.exitPointerLock(); }
@@ -936,7 +902,7 @@ function onNet(m) {
       if (k) k.kills = m.kills; addKill(k ? k.name : '?', v ? v.name : '?', m.w, m.zone);
       const kp = k === me ? me.pos.clone() : k && k.cur ? k.cur.clone() : null;
       if (m.victim === me.id && m.wieder) modus.wieder = m.wieder;
-      if (m.victim === me.id) die(m.zone ? 'der Zone' : k ? k.name : 'jemand', m.w, m.place, kp, m.bleed);
+      if (m.victim === me.id) die(m.zone ? 'dem Giftgas' : k ? k.name : 'jemand', m.w, m.place, kp, m.bleed);
       else { if (m.killer === me.id && me.inMatch) fortschritt(Fortschritt.addKill()); const r = remotes.get(m.victim); if (r) { r.killerPos = kp; r.bleedOut = m.bleed; r.alive = false; r.bleed = null; r.down = null; } if (me.helping && me.helping.id === m.victim) me.helping = null; if (m.killer === me.id) toast(`Du hast ${v ? v.name : 'jemanden'} eliminiert`, '#f5a623'); }
       break;
     }
@@ -972,7 +938,7 @@ function onNet(m) {
       }
       break;
     }
-    case 'zone': game.zone = m.zone; toast('Die Zone zieht sich zusammen!', '#b07cff'); break;
+    case 'zone': game.zone = m.zone; toast('Neuer sicherer Bereich: Das Giftgas rückt nach', GAS_FARBE); break;
     case 'end': {
       game.phase = 'end'; game.endInfo = m; const won = m.team != null && m.team === me.team && me.inMatch;
       $('endscreen').style.display = 'flex';
@@ -1527,10 +1493,10 @@ function update(dt, t) {
 
   // Zone
   const zn = zoneNow();
-  zoneWall.visible = !!zn && game.phase !== 'lobby';
-  if (zn) { zoneWall.position.set(zn.x, 250, zn.z); zoneWall.scale.set(Math.max(zn.r, 0.1), 1, Math.max(zn.r, 0.1)); zoneMat.uniforms.time.value = t; }
-  const outside = zn && game.phase === 'match' && me.alive && me.air !== 'bus' && Math.hypot(me.pos.x - zn.x, me.pos.z - zn.z) > zn.r;
-  $('outzone').style.display = outside ? 'block' : 'none';
+  grafik.setGas(game.phase === 'match' ? zn : null);
+  const blick = zn && game.phase === 'match' ? Math.hypot(camera.position.x - zn.x, camera.position.z - zn.z) - zn.r : -1; grafik.imGas = blick > 0; // Kamera: gilt auch beim Zuschauen
+  const tief = zn && game.phase === 'match' && me.alive && me.air !== 'bus' ? Math.hypot(me.pos.x - zn.x, me.pos.z - zn.z) - zn.r : -1, og = $('outzone');
+  og.style.display = tief > 0 ? 'block' : 'none'; if (tief > 0) { const s = zn.r > 0 ? `Im Giftgas: ${Math.ceil(tief)} m bis zur sauberen Luft` : 'Alles im Giftgas'; if (og.textContent !== s) og.textContent = s; }
 
   // Welt
   for (const u of world.animated) u(t);
@@ -1551,10 +1517,9 @@ function update(dt, t) {
   else if (game.phase === 'match') {
     const alivePlayers = (me.alive && me.inMatch ? 1 : 0) + [...remotes.values()].filter(r => !r.dummy && r.alive && r.inMatch).length;
     const teams = new Set([...(me.alive && me.inMatch ? [me.team] : []), ...[...remotes.values()].filter(r => !r.dummy && r.alive && r.inMatch).map(r => r.team)]);
-    const z = game.zone, now = serverNow();
-    const zt = !z ? '' : now < z.waitEnd ? `Zone schrumpft in ${fmtTime(z.waitEnd - now)}` : now < z.shrinkEnd ? `Zone schrumpft … ${fmtTime(z.shrinkEnd - now)}` : 'Letzte Zone';
+    const now = serverNow();
     const bs = busState();
-    top = `<span>${alivePlayers} übrig${game.teamSize > 1 ? ` · ${teams.size} Teams` : ''}</span><span>${me.kills} Eliminierung${me.kills === 1 ? '' : 'en'}</span><span>${zt}</span>` +
+    top = `<span>${alivePlayers} übrig${game.teamSize > 1 ? ` · ${teams.size} Teams` : ''}</span><span>${me.kills} Eliminierung${me.kills === 1 ? '' : 'en'}</span>` +
       (me.air === 'bus' ? `<div class="big">${bs.started ? '<kbd>Leertaste</kbd> Abspringen' : `Abflug in ${fmtTime(game.bus.t0 - now)}`}</div>` : '') +
       (me.air === 'fall' ? `<div class="big"><kbd>Leertaste</kbd> Schirm öffnen · WASD lenken · Automatik ab 48 m</div>` : '');
   } else if (game.phase === 'lobby') top = '<span>Übungsplatz</span>';
@@ -1632,9 +1597,9 @@ const menue = createMenue({
 
 // ---------- Kompass (src/game/compass.js) ----------
 const compass = createCompass({ hud: $('hud'), camera, getPos: () => camera.position, markers: () => {
-  const list = teamMap.list(); for (const z of modus.ziele()) list.push({ x: z.p[0], z: z.p[2], color: z.f, label: /^[A-C]$/.test(z.zeichen) ? z.zeichen : '' });
+  const list = markierungen();
   if (game.phase !== 'lobby') for (const r of remotes.values()) if (isMate(r) && r.alive) list.push({ x: r.cur.x, z: r.cur.z, color: teamCss(r.team) });
-  if (game.zone && game.phase === 'match' && game.zone.ncx != null) list.push({ x: game.zone.ncx, z: game.zone.ncz, color: '#b07cff', label: 'Zone' });
+  if (game.zone && game.phase === 'match' && game.zone.ncx != null) list.push({ x: game.zone.ncx, z: game.zone.ncz, color: GAS_FARBE, label: 'Sicher' });
   return list;
 } });
 
@@ -1780,7 +1745,7 @@ function finishShot() {
     document.body.prepend(img); renderer.domElement.style.visibility = 'hidden';
   }
 }
-if (params.has('test')) window.__ww = { me, get modus() { return modus; }, game, remotes, grafik, renderer, scene, lobby, items, containers, heightAt, keys, update, get net() { return net; }, get col() { return col; } }; // für tools/test-durchlauf.mjs
+if (params.has('test')) window.__ww = { schritt: (n) => { for (let i = 0; i < n; i++) update(1 / 30, 5 + i / 30); minimap.sofort(); }, karte: () => teamMap.open(), me, get modus() { return modus; }, game, remotes, grafik, renderer, scene, lobby, items, containers, heightAt, keys, update, get net() { return net; }, get col() { return col; } }; // für tools/test-durchlauf.mjs
 if (SHOT) {
   // Testmodus: ?shot=x,z,yaw,pitch,höhe[&demo=fp|bus|fall|glide][&sim=Tasten:Frames:yaw]
   const [x, z, yw, pt, hh] = SHOT.split(',').map(Number);
@@ -1808,7 +1773,7 @@ if (SHOT) {
             window.__audio = { sound, soundViz, audioSettings };
           }
           const gt = params.get('gear'); // Test: &gear=federstiefel,pulsorter legt Ausrüstung an und alle Teile auf den Boden
-          if (gt) { window.__gear = gear; window.__cont = containers; window.__pois = world.POIS; window.__step = (n, t0) => { for (let i = 0; i < n; i++) update(1 / 30, t0 + i / 30); drawMini(); grafik.render(1 / 30); }; gt.split(',').forEach(g => { const [id, r] = g.split(':'); if (GEAR[id]) gear.give(gearItem(id, r || 'legendary')); }); Object.keys(GEAR).forEach((g, i) => addItem({ id: 9300 + i, ...gearItem(g, GEAR[g].rarity), x: x - 5.5 + i, z: z - 6 })); }
+          if (gt) { window.__gear = gear; window.__cont = containers; window.__pois = world.POIS; window.__step = (n, t0) => { for (let i = 0; i < n; i++) update(1 / 30, t0 + i / 30); minimap.sofort(); grafik.render(1 / 30); }; gt.split(',').forEach(g => { const [id, r] = g.split(':'); if (GEAR[id]) gear.give(gearItem(id, r || 'legendary')); }); Object.keys(GEAR).forEach((g, i) => addItem({ id: 9300 + i, ...gearItem(g, GEAR[g].rarity), x: x - 5.5 + i, z: z - 6 })); }
         }
         adsHeld = params.has('ads');
         for (let i = 0; i < (adsHeld ? 10 : 4); i++) update(0.05, 1 + i * 0.05);
@@ -1867,13 +1832,13 @@ if (SHOT) {
           }
           for (let i = 0; i < 30; i++) update(1 / 30, 3 + i / 30);
         }
-        drawMini(); await testBild(); finishShot();
+        minimap.sofort(); await testBild(); finishShot();
         if (params.get('knock')) { renderer.domElement.style.opacity = 0; document.body.style.background = `url(${$('shotdata').textContent}) 0 0/100% 100%`; $('lobbypanel').style.display = 'none'; }
       }, 120);
     }, 60);
   } else {
     updateCamera(1, 1.3); himmel.position.copy(camera.position);
-    drawMini(); testBild().then(finishShot);
+    minimap.sofort(); testBild().then(finishShot);
   }
   // Der Testmodus zeichnet nur ein Bild. Größenänderung, Tabwechsel oder ein
   // verlorener WebGL-Kontext (Safari) leeren die Leinwand, daher neu zeichnen.
@@ -1894,6 +1859,6 @@ if (SHOT) {
       himmel.position.copy(camera.position); himmel.material.uniforms.time.value=t;
       for(const u of world.animated) u(t);
     }
-    drawMini(); grafik.render(dt);
+    minimap.draw(); grafik.render(dt);
   });
 }

@@ -8,11 +8,11 @@ canvas{display:block}
 /* Gemeinsame Gestaltung (wie der Launcher der Desktop-App): schmale kräftige Schrift, Knochenweiß, dunkle Flächen ohne Rahmen,
    Dämmerungsorange als einziger Akzent. Hier steht das HUD, die Menüs stehen in src/ui/menue.css (build.mjs setzt sie unten ein).
    Neue HUD-Elemente bitte mit .hud-panel / var(--hud-*) gestalten. */
-:root{--tech:"Barlow Condensed","Avenir Next Condensed","Roboto Condensed",Bahnschrift,"Arial Narrow","Liberation Sans Narrow","Helvetica Neue",system-ui,sans-serif;--weiss:#ece7db;--leise:#aeb2ae;--tinte:#14110c;--bern:#e6a765;--bern2:#f0bd85;--gruen:#8fc79a;--rot:#ff9a86;--linie:#ece7db2e;--linie2:#ece7db59;--flaeche:#070a0cbd;--flaeche2:#ece7db29;--matt:var(--leise);
+:root{--tech:"Barlow Condensed","Avenir Next Condensed","Roboto Condensed",Bahnschrift,"Arial Narrow","Liberation Sans Narrow","Helvetica Neue",system-ui,sans-serif;--weiss:#ece7db;--leise:#aeb2ae;--tinte:#14110c;--bern:#e6a765;--bern2:#f0bd85;--gruen:#8fc79a;--rot:#ff9a86;--linie:#ece7db2e;--linie2:#ece7db59;--flaeche:#070a0cbd;--flaeche2:#ece7db29;--matt:var(--leise);--gas:#b9e233;
   --hud-bg:#070a0c80;--hud-bg-strong:var(--flaeche);--hud-blur:blur(5px);--hud-border:0;--hud-radius:0;--hud-text:var(--weiss);--hud-text-dim:#c3c5bf;
   --hud-shadow:0 0 2px #000c,0 1px 3px #000a;--hud-outline:0 0 2px #000,0 0 3px #000;--hud-edge:clamp(12px,2.2vmin,30px);
   --hud-fs-1:clamp(28px,4.1vmin,58px);--hud-fs-2:clamp(16px,2vmin,28px);--hud-fs-3:clamp(14px,1.6vmin,22px);
-  --hud-mm:clamp(108px,16vmin,200px);--hud-hp:clamp(170px,24vmin,270px)}
+  --hud-mm:clamp(144px,25vmin,300px);--hud-hp:clamp(170px,24vmin,270px)}
 kbd{display:inline-block;font:600 .86em/1.35 var(--tech);color:var(--tinte);background:var(--weiss);padding:0 .42em;text-shadow:none;text-transform:none}
 /* ---------- HUD ---------- */
 #hud{display:none;position:fixed;inset:0;pointer-events:none;color:var(--hud-text);text-shadow:var(--hud-shadow);font-family:var(--tech)}
@@ -32,7 +32,7 @@ body.lobby-offen #hud,body.lobby-offen #teampanel,body.lobby-offen #downbanner,b
 .dmg{position:fixed;transform:translate(-50%,-50%);font:600 16px var(--tech);color:#fff;text-shadow:var(--hud-outline)}.dmg.head{color:var(--bern2);font-size:19px}
 #toast{position:fixed;left:50%;top:21%;transform:translateX(-50%);font-size:clamp(18px,2.6vmin,36px);font-weight:600;max-width:90vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:.2em .6em;text-shadow:0 0 .5em #000,0 1px 2px #000;opacity:0}#toast.show{animation:toast 2.5s}
 @keyframes toast{0%{opacity:0}8%{opacity:1}75%{opacity:1}100%{opacity:0}}
-#outzone{display:none;position:fixed;left:50%;top:28%;transform:translateX(-50%);font-size:var(--hud-fs-2);font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:#f0e6ff;background:#4a2c74b8;border-left:2px solid #b996e8;padding:.35em 1em}
+#outzone{display:none;position:fixed;left:50%;top:28%;transform:translateX(-50%);font-size:var(--hud-fs-2);font-weight:600;color:var(--gas);background:#10150299;border-left:2px solid var(--gas);padding:.35em 1em}
 #reload{display:none;position:fixed;left:50%;top:calc(50% + 46px);transform:translateX(-50%);font-size:var(--hud-fs-3);font-weight:600;min-width:9em;text-align:center}
 #reload i{display:block;height:3px;margin:5px 0 0;background:#ece7db4d;overflow:hidden}#reload i b{display:block;height:100%;width:0;background:var(--weiss)}
 #medbar{display:none;position:fixed;left:50%;top:calc(50% + 78px);transform:translateX(-50%);width:clamp(210px,28vmin,400px);height:calc(var(--hud-fs-3)*1.6);overflow:hidden}#medbar i{position:absolute;left:0;top:0;bottom:0;background:#5f8f6acc}#medbar span{position:absolute;inset:0;text-align:center;font-size:var(--hud-fs-3);line-height:1.55;font-weight:600}
@@ -74,10 +74,10 @@ body.lobby-offen #hud,body.lobby-offen #teampanel,body.lobby-offen #downbanner,b
 #topbar{position:fixed;left:50%;top:var(--hud-edge);transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;width:min(48vw,720px);font-size:var(--hud-fs-3);font-weight:600;pointer-events:none}
 #topbar span{padding:0 1em;border-left:1px solid #ffffff40;line-height:1.3}#topbar span:first-child{border-left:0}#topbar span:empty{display:none}
 #topbar .big{flex-basis:100%;text-align:center;margin-top:10px;font-size:var(--hud-fs-2);line-height:1.7}
-#minimap{position:fixed;top:var(--hud-edge);right:var(--hud-edge);width:var(--hud-mm);height:var(--hud-mm);box-sizing:border-box;border:1px solid #ffffff59;border-radius:2px;box-shadow:0 0 0 1px #0006;filter:saturate(.45) contrast(1.06) brightness(.88);opacity:.92}
+#minimap{position:fixed;top:var(--hud-edge);right:var(--hud-edge);width:var(--hud-mm);height:var(--hud-mm);box-sizing:border-box;border:1px solid #ffffff59;border-radius:2px;box-shadow:0 0 0 1px #0006;font-family:var(--tech)}
 #poiName{position:fixed;top:calc(var(--hud-edge) + var(--hud-mm) + 6px);right:var(--hud-edge);max-width:var(--hud-mm);text-align:right;font-size:var(--hud-fs-3);font-weight:600;letter-spacing:.12em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#poiName:empty{display:none}
 #killfeed{position:fixed;right:var(--hud-edge);top:calc(var(--hud-edge) + var(--hud-mm) + var(--hud-fs-3) + 22px);display:flex;flex-direction:column;gap:3px;align-items:flex-end;font-size:var(--hud-fs-3);max-width:min(40vw,420px)}#killfeed div{padding:.1em .5em;background:#070a0c8c}#killfeed b{font-weight:600}#killfeed span{opacity:.9;margin:0 .2em}
-#vignette{position:fixed;inset:0;box-shadow:inset 0 0 170px 30px #7d140ecc;opacity:0}#vignette.show{animation:fade .6s}#vignette.zone{box-shadow:inset 0 0 170px 30px #573285cc}
+#vignette{position:fixed;inset:0;box-shadow:inset 0 0 170px 30px #7d140ecc;opacity:0}#vignette.show{animation:fade .6s}#vignette.zone{box-shadow:inset 0 0 170px 30px #5f7a0ccc}
 #lowhp{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(circle at center,transparent 35%,#2a0202 100%)}
 /* Spielerliste, Übungsplatz, Tod und Rundenende */
 #scoreboard{display:none;position:fixed;left:50%;top:15%;transform:translateX(-50%);width:min(46em,94vw);max-height:68vh;overflow:hidden;padding:1.2em 1.5em;font-size:var(--hud-fs-3);text-shadow:none}
