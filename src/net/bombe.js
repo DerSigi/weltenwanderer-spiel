@@ -6,6 +6,7 @@ import { heightAt } from '../world/terrain.js';
 import { Modus } from './modi.js';
 import { neuerBot, updateArenaBots } from './botsArena.js';
 import { planen, einkaufen, ziel, handeln } from './botsBombe.js';
+import { Highlight, gesamtDauer } from './highlight.js';
 import { WAREN, SOLD, START_SOLD, MAX_SOLD, neuerBesitz, hindernis, einpacken } from './shop.js';
 
 export const JE_TEAM = 5, HALBZEIT = 6; // Seitenwechsel nach sechs Runden, bei 6:6 folgt eine Entscheidungsrunde
@@ -31,7 +32,8 @@ export class Bombenmodus extends Modus {
   constructor(game, arena) {
     super(game, 'bombe', arena); this.orteB = bombenOrte(arena); this.plaetze = this.orteB.plaetze;
     this.kreise = { angreifer: startKreis(this.orteB.angreifer), verteidiger: startKreis(this.orteB.verteidiger) };
-    Object.assign(this, { nr: 0, angriff: 2, phase: 'kauf', serie: { 1: 0, 2: 0 }, botNr: 0, letzte: null, sichtPunkte: new Map() });
+    Object.assign(this, { nr: 0, angriff: 2, phase: 'kauf', serie: { 1: 0, 2: 0 }, botNr: 0, letzte: null, sichtPunkte: new Map(), vorfuehrung: null, rundenStart: 0 });
+    this.highlight = new Highlight(this);
   }
   seite(team) { return team === this.angriff ? 'angreifer' : 'verteidiger'; }
   info() { return { ...super.info(), plaetze: this.plaetze, kreise: this.kreise, runde: this.rundeInfo(), bombe: this.bombeInfo() }; }
@@ -69,6 +71,7 @@ export class Bombenmodus extends Modus {
     this.geldMelden(); g.broadcast(g.lobbyInfo());
   }
   neueRunde() {
+    this.highlight.auswerten();
     const now = this.game.now(), wechsel = this.nr === 0 || this.nr === HALBZEIT || this.nr === HALBZEIT * 2;
     this.nr++; this.phase = 'kauf'; this.verteilt = new Map();
     if (wechsel) { // Seiten tauschen, alle beginnen wieder mit der Pistole
@@ -84,7 +87,7 @@ export class Bombenmodus extends Modus {
     for (const s of ['angreifer', 'verteidiger']) this.verteilt.set(s, mischen(this.orteB[s]));
     const traeger = mischen(this.spieler().filter(p => p.team === this.angriff && !p.aus))[0];
     this.bombe = { st: 'getragen', by: traeger?.id || 0, p: null, platz: null, bis: 0, ab: 0, abT: 0 };
-    planen(this, now);
+    this.highlight.neueRunde(this.bombeInfo()); this.rundenStart = this.t0; planen(this, now);
   }
   /** Zum Rundenbeginn stellt sich jeder an einen eigenen Platz seiner Seite. */
   einsteigen(p) {
@@ -99,7 +102,7 @@ export class Bombenmodus extends Modus {
     if (this.phase === 'kauf') { this.auffuellen(); this.einsteigen(p); }
     this.neu = true; this.geldMelden();
   }
-  weg(p) { p.alive = false; p.inMatch = false; this.abbrechen(p); this.bombeFallen(p); this.neu = true; this.pruefen(); }
+  weg(p) { p.alive = false; p.inMatch = false; this.abbrechen(p); this.bombeFallen(p); this.neu = true; this.pruefen(); this.stimmenZaehlen(); }
 
   bezahlen(p, n) { p.geld = Math.max(0, Math.min(MAX_SOLD, p.geld + n)); }
   geldMelden(nur) {
@@ -121,6 +124,21 @@ export class Bombenmodus extends Modus {
     else if (liegt && now >= this.bombe.bis) this.explodieren();
     else if (!liegt && now >= this.bis) this.rundeEnde(3 - this.angriff, 'zeit');
   }
+
+  // ---------- Spielende: erst das „Play of the Game“, dann der Endbildschirm ----------
+  /** Der Server schickt `end` erst nach der Wiederholung. Überspringen alle Menschen, geht es sofort weiter. */
+  ende(team) {
+    const g = this.game, h = this.highlight.ergebnis(); if (!h) { super.ende(team); return; }
+    g.phase = 'end'; const dauer = Math.round(gesamtDauer(h)); this.vorfuehrung = { team, weiter: new Set() };
+    h.menschen = this.menschen().length; g.broadcast({ t: 'highlight', h }); g.timers.push({ at: g.now() + dauer + 400, fn: () => this.abspann() }); // etwas Luft für langsame Rechner
+  }
+  abspann() { const v = this.vorfuehrung; if (!v) return; this.vorfuehrung = null; super.ende(v.team); }
+  stimmenZaehlen() {
+    const v = this.vorfuehrung; if (!v) return; const da = this.menschen(), n = da.filter(p => v.weiter.has(p.id)).length;
+    if (da.length && n === da.length) this.abspann(); else this.game.broadcast({ t: 'weiter', n, von: da.length });
+  }
+  /** Hört die Nachrichten der Runde mit (gamelogic.js → broadcast). */
+  mitschneiden(m) { if (!this.vorfuehrung) this.highlight.hoeren(m); }
 
   // ---------- Tod ----------
   tod(v, by, w) {
@@ -198,6 +216,7 @@ export class Bombenmodus extends Modus {
   nachricht(p, m) {
     if (m.t === 'kauf') { if (m.k === 'zurueck') this.zurueckgeben(p); else this.kaufen(p, String(m.k)); }
     else if (m.t === 'aktion') this.handanlegen(p, !!m.an);
+    else if (m.t === 'weiter') { if (this.vorfuehrung && !this.vorfuehrung.weiter.has(p.id)) { this.vorfuehrung.weiter.add(p.id); this.stimmenZaehlen(); } }
     else if (m.t === 'ablegen' && this.phase === 'kampf' && p.alive && !p.aktion) this.bombeFallen(p);
   }
 
