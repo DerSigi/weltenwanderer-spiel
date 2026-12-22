@@ -7,14 +7,14 @@ export const COS = [1, 0, -1, 0], SIN = [0, 1, 0, -1]; // rot 0–3 = Drehung um
 /** Punkt eines Modells in Weltkoordinaten. */
 export const inWelt = (o, x, y, z) => [o.x + x * COS[o.rot] + z * SIN[o.rot], o.y + y, o.z - x * SIN[o.rot] + z * COS[o.rot]];
 
-/** Kollisionsdreiecke eines Modells zusammenfassen; teile = Oberfläche je Dreiecksbereich (für Einschläge). */
+/** Kollisionsdreiecke eines Modells zusammenfassen; teile = Oberfläche je Dreiecksbereich (für Einschläge), glas = hält nur Spieler auf, keine Strahlen (userData.durchschuss). */
 function kollision(gruppe) {
-  const l = [], teile = []; let n = 0; gruppe.updateMatrixWorld(true);
-  gruppe.traverse(o => { if (!o.isMesh || o.userData.optik) return; const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(o.matrixWorld), a = g.attributes.position; l.push(a.array); n += a.count; teile.push(n, o.material?.userData?.surf || null); });
+  const l = [], glas = [], teile = []; let n = 0; gruppe.updateMatrixWorld(true);
+  gruppe.traverse(o => { if (!o.isMesh || o.userData.optik && !o.userData.durchschuss) return; const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(o.matrixWorld), a = g.attributes.position; if (o.userData.durchschuss) { glas.push(a.array); return; } l.push(a.array); n += a.count; teile.push(n, o.material?.userData?.surf || null); });
   if (!n) return null;
-  const p = new Float32Array(n * 3); let o = 0; for (const a of l) { p.set(a, o); o += a.length; }
-  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(p, 3)); geo.computeBoundingBox();
-  return { geo, bvh: new MeshBVH(geo, { maxLeafSize: 8 }), box: geo.boundingBox.clone(), teile };
+  const netz = (l) => { const p = new Float32Array(l.reduce((s, a) => s + a.length, 0)); let o = 0; for (const a of l) { p.set(a, o); o += a.length; }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(p, 3)); geo.computeBoundingBox(); return { geo, bvh: new MeshBVH(geo, { maxLeafSize: 8 }) }; };
+  const k = { ...netz(l), teile, glas: glas.length ? netz(glas) : null }; k.box = k.geo.boundingBox.clone(); if (k.glas) k.box.union(k.glas.geo.boundingBox); return k;
 }
 
 const kolCache = new Map(); // Typ → fertige Kollision und Daten: beim nächsten Kartenwechsel sofort da
@@ -40,7 +40,7 @@ export class Instanzen {
       for (let s = 0; s < 3; s++) {
         const g = this.bauer[t.id]({ ...this.ctxFor(7), stufe: s }); g.updateMatrixWorld(true); const m = [];
         g.traverse(o => { if (!o.isMesh || !o.visible) return; const geo = o.matrixWorld.equals(EINS) ? o.geometry : o.geometry.clone().applyMatrix4(o.matrixWorld);
-          const im = new THREE.InstancedMesh(geo, o.material, t.liste.length); im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.name = t.id + '/' + s; im.count = 0; im.visible = false; im.frustumCulled = false; im.castShadow = o.castShadow && !(s === 0 && o.userData.fein); im.receiveShadow = true; im.layers.enable(1); szene.add(im); m.push(im); });
+          const im = new THREE.InstancedMesh(geo, o.material, t.liste.length); im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.name = t.id + '/' + s; im.nahbei = !!o.userData.nahbei; im.count = 0; im.visible = false; im.frustumCulled = false; im.castShadow = o.castShadow && !(s === 0 && o.userData.fein); im.receiveShadow = true; im.layers.enable(1); szene.add(im); m.push(im); });
         t.stufen.push(m);
       }
       for (const o of t.liste) o.m = new THREE.Matrix4().makeRotationY(o.rot * Math.PI / 2).setPosition(o.x, o.y, o.z);
@@ -49,18 +49,19 @@ export class Instanzen {
   /** Instanzen nach Entfernung und Blickfeld auf die Stufen verteilen. Zielfernrohr: Entfernung schrumpft mit dem Bildwinkel. */
   aktualisieren(auge, frustum, zoom = 1) {
     for (const t of this.typen.values()) {
-      if (!t.stufen.length) continue; const n = [0, 0, 0], [g0, g1, g2] = t.grenzen;
+      if (!t.stufen.length) continue; const n = [0, 0, 0], [g0, g1, g2] = t.grenzen; let drin = 0; // drin: so nah, dass man die Einrichtung sieht
       for (const o of t.liste) {
         const dx = o.x - auge.x, dz = o.z - auge.z, d = Math.max(0, Math.hypot(dx, dz) - t.radius * 0.6), e = d * zoom;
         if (e > g2) continue;
         if (frustum && d > 90) { KUGEL.center.set(o.x, o.y + t.mitte, o.z); KUGEL.radius = t.radius + 2 + d * 0.06; if (!frustum.intersectsSphere(KUGEL)) continue; } // in der Nähe bleiben Schattenwerfer hinter der Kamera
-        const s = e < g0 ? 0 : e < g1 ? 1 : 2, i = n[s]++; for (const im of t.stufen[s]) o.m.toArray(im.instanceMatrix.array, i * 16);
+        const s = e < g0 ? 0 : e < g1 ? 1 : 2, i = n[s]++, j = s === 0 && e < INNEN && imBild(o, t, frustum) ? drin++ : -1; for (const im of t.stufen[s]) if (!im.nahbei) o.m.toArray(im.instanceMatrix.array, i * 16); else if (j >= 0) o.m.toArray(im.instanceMatrix.array, j * 16);
       }
-      for (let s = 0; s < 3; s++) for (const im of t.stufen[s]) { im.count = n[s]; im.visible = n[s] > 0; if (n[s]) { im.instanceMatrix.clearUpdateRanges(); im.instanceMatrix.addUpdateRange(0, n[s] * 16); im.instanceMatrix.needsUpdate = true; } }
+      for (let s = 0; s < 3; s++) for (const im of t.stufen[s]) { const k = im.nahbei ? drin : n[s]; im.count = k; im.visible = k > 0; if (k) { im.instanceMatrix.clearUpdateRanges(); im.instanceMatrix.addUpdateRange(0, k * 16); im.instanceMatrix.needsUpdate = true; } }
     }
   }
 }
-const EINS = new THREE.Matrix4(), KUGEL = new THREE.Sphere();
+const imBild = (o, t, frustum) => { if (!frustum) return true; KUGEL.center.set(o.x, o.y + t.mitte, o.z); KUGEL.radius = t.radius + 1; return frustum.intersectsSphere(KUGEL); }; // Einrichtung wirft keinen Schatten, hinter der Kamera fällt sie weg
+const INNEN = 9, EINS = new THREE.Matrix4(), KUGEL = new THREE.Sphere();
 
 /** Kollision aller Instanzen: Raster aus Zellen, darin die Suchbäume der Typen. Von src/game/collision.js benutzt. */
 export class InstanzKollision {
@@ -79,7 +80,7 @@ export class InstanzKollision {
       if (e.lauf === lauf || !e.box.intersectsBox(B)) continue; e.lauf = lauf;
       const L = this.seg, { o, c, s } = e, rein = (v, w) => { const x = w.x - o.x, z = w.z - o.z; v.set(x * c - z * s, w.y - o.y, x * s + z * c); }; rein(L.start, seg.start); rein(L.end, seg.end);
       const lb = LB.makeEmpty().expandByPoint(L.start).expandByPoint(L.end).expandByScalar(r); let hier = false;
-      e.k.bvh.shapecast({ intersectsBounds: b => b.intersectsBox(lb), intersectsTriangle: tri => {
+      for (const { bvh } of e.k.glas ? [e.k, e.k.glas] : [e.k]) bvh.shapecast({ intersectsBounds: b => b.intersectsBox(lb), intersectsTriangle: tri => {
         const d = tri.closestPointToSegment(L, this.a, this.b); if (d >= r) return; const dir = this.b.sub(this.a).normalize(); if (!isFinite(dir.x)) return;
         L.start.addScaledVector(dir, r - d); L.end.addScaledVector(dir, r - d); hier = true; } });
       if (hier) { bewegt = true; for (const [w, v] of [[seg.start, L.start], [seg.end, L.end]]) w.set(o.x + v.x * c + v.z * s, o.y + v.y, o.z - v.x * s + v.z * c); }

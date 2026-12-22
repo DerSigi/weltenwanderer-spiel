@@ -18,6 +18,7 @@ import { posePlayer } from './characters/player.js';
 import { Leben } from './characters/animation.js';
 import { buildSkinnedPlayer, skinById } from './characters/skins/index.js';
 import { createLobby } from './ui/lobby.js';
+import { createFreunde, helloZusatz, eingeladen } from './ui/freunde.js';
 import { KATEGORIEN, EMOTES, gleiterById, emoteById } from './game/kosmetik.js';
 import * as Fortschritt from './game/fortschritt.js';
 import { buildAirship, buildGlider } from './vehicles/airship.js';
@@ -381,10 +382,10 @@ let kistenVorlagen = null;
 const kistenVorlage = (g) => { g.userData = {}; g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); return g; };
 /** Kiste in die Szene holen oder herausnehmen. weit = Sichtweite: Häuser der Stadtkarten kürzer, dort sind es tausende. */
 function kisteZeigen(c, d, auge) {
-  const nah = d < c.weit && Math.abs(c.y - auge.y) < (c.weit < 60 ? 14 : 90);
+  const nah = d < c.weit && Math.abs(c.y - auge.y) < (c.weit < 60 ? 7 : 90);
   if (!nah) { if (c.group?.parent) scene.remove(c.group); return; }
   if (!c.group) {
-    const V = (kistenVorlagen ||= { chest: kistenVorlage(C.buildChest(ctx0(1))), crate: kistenVorlage(C.buildAmmoCrate(ctx0(2))) })[c.kind], g = c.group = V.clone(true); g.position.set(c.x, c.y, c.z); g.rotation.y = c.rot;
+    const V = (kistenVorlagen ||= { chest: kistenVorlage(C.buildChest(ctx0(1))), crate: kistenVorlage(C.buildAmmoCrate(ctx0(2))) })[c.kind], g = c.group = V.clone(true); g.position.set(c.x, c.y, c.z); g.rotation.y = c.rot; if (c.weit < 60) g.traverse(o => { o.castShadow = false; }); // im Zimmer: kein Sonnenschatten, spart die Hälfte der Aufrufe
     c.lid = g.getObjectByName('Deckel');
     if (c.opened && c.lid) { c.openT = 1; c.lid.rotation.x = -1.75; }
   }
@@ -404,7 +405,7 @@ function placeContainers() {
   const put = (kind, x, z, rot, hoehe, inside) => {
     for (const a of [-4, 0, 4]) for (const b of [-4, 0, 4]) if (raster.get(feld(x + a, z + b))?.some(c => Math.hypot(c.x - x, c.z - z) < 1.8 && (hoehe == null || Math.abs(c.y - hoehe) < 2))) return false;
     const y = free(x, z, hoehe); if (y == null) return false;
-    const c = { cid: (kind === 'chest' ? 'c' : 'a') + anzahl[kind]++, kind, rot, weit: hoehe == null ? 160 : inside ? 45 : 100, group: null, lid: null, x, y, z, opened: false }, f = feld(x, z);
+    const c = { cid: (kind === 'chest' ? 'c' : 'a') + anzahl[kind]++, kind, rot, weit: hoehe == null ? 160 : inside ? 32 : 100, group: null, lid: null, x, y, z, opened: false }, f = feld(x, z);
     containers.push(c); if (!raster.has(f)) raster.set(f, []); raster.get(f).push(c);
     return true;
   };
@@ -862,10 +863,10 @@ function hudLobby() {
   mitBotFeld(el, () => { el.innerHTML = `<h3>Übungsplatz</h3>
     <p>${modeName}${game.zufall ? ', zufällige Karte' : ` auf ${esc(mapName(game.map))}`}, ${modusById(game.spielart).plaetze ? 'Bots füllen auf' : `${game.botCount} Bots beim Start`}</p>` +
     Object.entries(teams).sort((a,b)=>a[0]-b[0]).map(([t,ps]) =>
-      `<div class="team">${!mitTeams()?'':`<b style="color:${teamCss(+t)}">${+t?'Team '+t:'Automatische Zuteilung'}</b>`}${ps.map(p=>`<div>${esc(p.name)}${p.id===me.id?' (du)':''}${p.id===game.host&&game.lobby.length>1?', Gastgeber':''}</div>`).join('')}</div>`).join('') +
+      `<div class="team">${!mitTeams()?'':`<b style="color:${teamCss(+t)}">${+t?'Team '+t:'Automatische Zuteilung'}</b>`}${ps.map(p=>`<div>${esc(p.name)}${p.id===me.id?' (du)':''}${p.id===game.host&&game.lobby.length>1?', Anführer':''}</div>`).join('')}</div>`).join('') +
     (own ? `<div class="botrow"><button data-action="artPrev" class="secondary step" title="Vorige Spielart">‹</button><button data-action="artNext" class="secondary" title="J: nächste Spielart">${esc(modusById(game.spielart).name)} <kbd>J</kbd></button><button data-action="artNext" class="secondary step" title="Nächste Spielart">›</button></div>` + `<div class="botrow"><button data-action="mapPrev" class="secondary step" title="Vorige Karte">‹</button><button data-action="mapNext" class="secondary" title="K: nächste Karte">${esc(mapName(lobbyKarte()))} <kbd>K</kbd></button><button data-action="mapNext" class="secondary step" title="Nächste Karte">›</button></div>` + (arena ? '' : `
     <button data-action="mode" class="secondary">${modeName} <kbd>M</kbd></button>`) + `
-    <div class="botrow"><button data-action="botsDown" class="secondary step" title="Ein Bot weniger">−</button><label class="secondary">${botFeld()} Bots <kbd title="B: nächste Stufe, Umschalt+B: vorige">B</kbd></label><button data-action="botsUp" class="secondary step" title="Ein Bot mehr">+</button></div>${warnung ? `<p>${warnung}</p>` : ''}` : `<p>Warte auf ${esc(host?.name||'den Host')} …</p>`) +
+    <div class="botrow"><button data-action="botsDown" class="secondary step" title="Ein Bot weniger">−</button><label class="secondary">${botFeld()} Bots <kbd title="B: nächste Stufe, Umschalt+B: vorige">B</kbd></label><button data-action="botsUp" class="secondary step" title="Ein Bot mehr">+</button></div>${warnung ? `<p>${warnung}</p>` : ''}` : `<p>Warte auf ${esc(host?.name||'den Anführer')} …</p>`) +
     (mitTeams() ? '<button data-action="team" class="secondary">Team wechseln <kbd>T</kbd></button>' : '') +
     (own ? '<button data-action="start">Runde starten <kbd>Enter</kbd></button>' : '') +
     '<button data-action="lobby" class="secondary">Zur Lobby <kbd>O</kbd></button>' +
@@ -928,7 +929,7 @@ let kartenbau = null;
 function onNet(m) { syncTime(m); zustellen(m); }
 function zustellen(m) {
   if (kartenbau) { kartenbau.push(m); return; }
-  const ziel = m.t === 'map' || m.t === 'welcome' && !istHostWahl(m) ? cleanMap(m.map) : null;
+  const ziel = m.t === 'map' || m.t === 'welcome' && (!istHostWahl(m) || wunschKarte() === cleanMap(m.map)) ? cleanMap(m.map) : null;
   if (!ziel || ziel === world.map || SHOT) { verarbeiten(m); return; }
   kartenbau = []; $('laden').querySelector('b').textContent = mapName(ziel); $('laden').hidden = false;
   let los = () => {
@@ -939,14 +940,25 @@ function zustellen(m) {
   requestAnimationFrame(() => setTimeout(() => los(), 0)); setTimeout(() => los(), 250); // im Hintergrund kommt kein Bild
 }
 /** Der Host bringt seine Kartenwahl mit (settings unten, Antwort „map“); alle anderen übernehmen die des Servers. */
-const istHostWahl = (m) => m.phase === 'lobby' && m.host === m.id;
+const istHostWahl = (m) => m.phase === 'lobby' && m.host === m.id && !m.fest; // fest: die Lobby lief schon, ihre Einstellungen bleiben
+const wunschKarte = () => (SHOT ? chosenMap : gemerkteKarte(modusById(chosenArt)));
+/** Wechsel in eine andere Lobby desselben Servers: alles aus der alten wegräumen, dann kommt das neue welcome wie beim ersten Beitritt. */
+function lobbyRaeumen(m) {
+  clearTimeout(kartenTimer); kartenWunsch = null; game.lobby = []; stopHelp();
+  verarbeiten({ t: 'phase', phase: 'lobby', spawn: m.spawn });
+  for (const rid of [...remotes.keys()]) removeRemote(rid);
+  fahrzeuge.leeren(); if (myModel) { figurWeg(myModel, bodyWeapon); myModel = null; }
+  me.team = 0; me.kills = 0; game.timeOffset = 0; syncTime(m);
+}
 function verarbeiten(m) {
+  if (freunde.onNet(m)) return;
   if (modus.onNet(m) && m.t !== 'stufe') return;
   switch (m.t) {
     case 'anmeldung': abgelehnt = true; kontoUI.abgelehnt(m, helloName); break; // Host lehnt ab: neu anmelden, dann zweites hello
     case 'welcome': {
+      if (me.id) lobbyRaeumen(m);
       const hostPick = istHostWahl(m);
-      game.map = cleanMap(m.map); if (!hostPick) switchWorld(game.map);
+      game.map = cleanMap(m.map); if (!hostPick || wunschKarte() === game.map) switchWorld(game.map);
       me.id = m.id; me.color = m.color; me.name = m.name;
       abgelehnt = false; if (m.konto) { Konto.bestaetigt(); if (m.konto === 'neu') toast('Dein Konto ist bei diesem Gastgeber gespeichert'); }
       if (m.profil) { Fortschritt.uebernehmen(m.profil); lobby.refreshProfil?.(); } // Skins/Fortschritt, die der Host in diesem Konto kennt
@@ -960,10 +972,10 @@ function verarbeiten(m) {
       if (m.phase === 'lobby') { me.alive = true; spawnAt(m.spawn); }
       else { me.alive = false; me.inMatch = false; if (!m.modus) toast('Match läuft – du schaust zu bis zur nächsten Runde'); }
       refreshHeldModels(); hudInventory(); hudHealth(); if (m.phase==='lobby') addDummies(); else cycleSpectate(1);
-      if (m.phase === 'lobby' && me.id===game.host && !SHOT) {
+      if (hostPick && !SHOT) {
         net.send({t:'settings',teamSize:+$('mode').value,botCount:clampBots(+$('bots').value)});
       }
-      if (hostPick) net.send({ t: 'settings', map: SHOT ? chosenMap : gemerkteKarte(modusById(chosenArt)), ...(!SHOT && { spielart: chosenArt }) });
+      if (hostPick) net.send({ t: 'settings', map: wunschKarte(), ...(!SHOT && { spielart: chosenArt }) });
       break;
     }
     case 'map': { // Host hat in der Lobby eine andere Karte gewählt
@@ -1793,9 +1805,11 @@ const lobby = SHOT && !params.get('lobby') ? { active: false, visible: false, sk
     onEmote: (id) => { if (!net || !me.id) return; if (id) startEmote(id); else stopEmote(); },
     poseOf: (id) => remotes.get(id)?.pose });
 if (lobby.active) texturenBereit.then(() => new Promise(f => setTimeout(f, 400))).then(() => { if (lobby.visible) return grafik.vorwaermen(); }).catch(e => console.warn('Vorwärmen', e));
+const freunde = createFreunde({ esc, toast, send: m => net.send(m), leitet: () => !!me.id && me.id === game.host, inRunde: () => game.phase !== 'lobby' && !lobby.visible });
 // Mitspieler-Karte in der Lobby (rechts) und Mitspieler auf der Bühne
 function hudParty() {
   if (!lobby.active || !me.id) return;
+  freunde.neu();
   const others = game.lobby.filter(p => p.id !== me.id && !p.bot);
   lobby.setParty(others.map(p => ({ id: p.id, name: p.name, skin: p.skin, color: p.color, host: p.id === game.host })));
   const modeName = artName(), art = modusById(game.spielart);
@@ -1805,8 +1819,8 @@ function hudParty() {
   const warnung = waehlt && !art.plaetze && vieleBots(game.botCount, art.arena);
   mitBotFeld($('lbParty'), () => { $('lbParty').innerHTML = `<div class="karte"><img alt="" src="${wahlBild(lobbyKarte(), art)}">${waehlt ? `<div class="schritt"><button type="button" data-act="mapPrev" aria-label="Vorige Karte">${PFEIL[0]}</button><button type="button" data-act="mapNext" aria-label="Nächste Karte">${PFEIL[1]}</button></div>` : ''}<div><b>${esc(mapName(lobbyKarte()))}</b><span class="info sub">${art.arena ? esc(art.kurz) : `${modeName} mit ${game.botCount ?? 0} Bots`}</span></div></div>
     ${waehlt ? artenListe(art.id) + `<div class="lb-wahl">${art.arena ? '<span class="sub">' + (art.plaetze ? 'Fünf gegen fünf, Bots füllen auf' : 'Kleine Karte, Wiedereinstieg') + '</span>' : ''}<div class="reiter" ${art.arena ? 'hidden' : ''} role="radiogroup" aria-label="Teamgröße">${Object.entries(MODUS).map(([n, t]) => `<button type="button" role="radio" data-act="modus${n}" aria-checked="${+n === game.teamSize}">${t}</button>`).join('')}</div><div class="schritt" ${art.plaetze ? 'hidden' : ''}><label>Bots</label><button type="button" data-act="botsDown" aria-label="Ein Bot weniger">−</button>${botFeld()}<button type="button" data-act="botsUp" aria-label="Ein Bot mehr">+</button></div></div>${warnung ? `<p class="sub botwarnung">${warnung}</p>` : ''}` : ''}
-    <ul>${menschen.map(p => `<li><b>${esc(p.name)}</b>${p.id === game.host && menschen.length > 1 ? '<em>Gastgeber</em>' : ''}<small>${esc(skinName(p.skin))}</small></li>`).join('')}</ul>
-    ${live ? `<p class="warten">${me.alive ? 'Die Runde läuft' : 'Die Runde läuft noch'}</p><p class="sub">${me.alive ? '' : 'Danach kommst du mit allen zurück.'}</p>` : own ? '<button type="button" class="haupt" data-act="start"><b>Runde starten</b><span>Oder mit Enter</span></button>' : `<p class="warten">Warte auf ${esc(game.lobby.find(p => p.id === game.host)?.name || 'den Gastgeber')}</p>`}
+    <ul>${menschen.map(p => `<li><b>${esc(p.name)}</b>${p.id === game.host && menschen.length > 1 ? '<em>Anführer</em>' : ''}<small>${esc(skinName(p.skin))}</small></li>`).join('')}</ul>
+    ${live ? `<p class="warten">${me.alive ? 'Die Runde läuft' : 'Die Runde läuft noch'}</p><p class="sub">${me.alive ? '' : 'Danach kommst du mit allen zurück.'}</p>` : own ? '<button type="button" class="haupt" data-act="start"><b>Runde starten</b><span>Oder mit Enter</span></button>' : `<p class="warten">Warte auf ${esc(game.lobby.find(p => p.id === game.host)?.name || 'den Anführer')}</p><p class="sub">Nur der Anführer wählt Modus und Karte und startet die Runde.</p>`}
     <button type="button" class="zeile" data-act="welt">${live ? 'Zum Spiel' : 'Zum Übungsplatz'}<kbd>O</kbd></button>`; });
 }
 function partyAction(act) {
@@ -1827,7 +1841,8 @@ function fortschritt(r) {
 setInterval(() => { if (started && !document.hidden) fortschritt(Fortschritt.addZeit(15)); }, 15000);
 const onServer = !hasStarter && location.protocol.startsWith('http') && params.get('solo') == null && (location.port !== '' || /^(\d+\.){3}\d+$/.test(location.hostname) || location.hostname === 'localhost' || location.hostname.endsWith('.local'));
 $('mode').value=onServer?'2':'1';
-$('mpinfo').textContent = onServer ? 'Spiel im WLAN. Der erste Spieler legt Karte, Modus und Bots für alle fest.' : '';
+$('mpinfo').textContent = onServer ? 'Spiel im WLAN. Du bekommst eine eigene Lobby und leitest sie. Freunde lädst du danach ein.' : '';
+if (onServer && eingeladen()) $('mpinfo').textContent = `Du bist in die Lobby ${eingeladen()} eingeladen. Klicke auf Spielen, um beizutreten.`;
 try { $('pname').value = localStorage.getItem('ww-name') || ''; } catch (e) {}
 // Konto (Benutzername + Passwort): gilt für den eigenen Stand auf diesem Gerät und wird beim Beitreten vom Host geprüft
 const kontoUI = createKontoUI({
@@ -1885,7 +1900,7 @@ function melden(gast) {
   const konto = gast ? null : Konto.kontoName(), name = helloName = gast || konto || $('pname').value.trim() || 'Spieler';
   if (!gast) try { localStorage.setItem('ww-name', name); } catch (err) {}
   if (Fortschritt.setName(name)) lobby.refreshProfil?.();
-  net.hello(name, lobby.skin(), lobby.glider(), Fortschritt.profil(), konto ? Konto.anmeldung() : undefined);
+  net.hello(name, lobby.skin(), lobby.glider(), Fortschritt.profil(), konto ? Konto.anmeldung() : undefined, onServer ? helloZusatz() : undefined);
 }
 // Jede Änderung am Profil (EP, Freischaltung, Skinwahl) geht gebündelt an den Host, der sie im Konto speichert
 let profilTimer = 0;

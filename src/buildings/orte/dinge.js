@@ -100,9 +100,9 @@ export const FUELLUNG = {
   wache: ['waffenschrank', 'spind', 'schreibtisch', 'waffenschrank', 'akten'], kabinett: ['regal', 'kommode', 'bueste', 'pflanze', 'fahne'], flur: ['kommode', 'pflanze', 'bueste', 'bank'], fach: ['schliessfach', 'schliessfach', 'schliessfach'], tresor: ['goldregal', 'goldregal', 'goldregal', 'geldwagen'], geld: ['lagerregal', 'geldwagen', 'akten', 'geldwagen', 'lagerregal'], bad: ['toilette', 'waschbecken', 'toilette', 'waschbecken', 'spind'], kranken: ['pritsche', 'schrank', 'pritsche', 'waschbecken', 'pritsche'], museum: ['bueste', 'bank', 'bueste'],
 };
 
-/** Ding aufstellen: Kollision als Quader, in der Nähe das Modell. y = Fuß des Dings. */
+/** Ding aufstellen: Kollision als Quader, in der Nähe das Modell. y = Fuß des Dings. name = Eintrag aus DINGE oder ein eigenes Ding im selben Format. */
 export function stelle({ T, S, g, ctx, nah }, name, x, y, q, rot = 0, mehr = []) {
-  const d = DINGE[name], { b, t, h } = typeof d.mass === 'function' ? d.mass(...mehr) : d, quer = rot % 2, c = [1, 0, -1, 0][rot % 4], s = [0, 1, 0, -1][rot % 4], ry = rot * Math.PI / 2;
+  const d = DINGE[name] || name, { b, t, h } = typeof d.mass === 'function' ? d.mass(...mehr) : d, quer = rot % 2, c = [1, 0, -1, 0][rot % 4], s = [0, 1, 0, -1][rot % 4], ry = rot * Math.PI / 2;
   const fest = (u, v, l, w, H, D) => S.add(F.eiche, new T.BoxGeometry(quer ? D : w, H, quer ? w : D).translate(x + u * c + l * s, y + v + H / 2, q - u * s + l * c), 'nur');
   if (h) d.koerper ? d.koerper(...mehr).forEach(([u, v, w, H, D, l]) => fest(u, v, l, w, H, D)) : fest(0, 0, 0, b, h, t);
   if (nah) S.als('optik', () => {

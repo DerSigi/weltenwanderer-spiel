@@ -1,7 +1,9 @@
-// LAN-Server: liefert das Spiel aus und verbindet die Spieler.  Start: node weltenwanderer-server.cjs [port]
+// Hauptteil des LAN-Servers (Einstieg in start.js): liefert das Spiel aus und verbindet die Spieler.  Jede Lobby läuft als eigener Prozess derselben Datei.
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os';
 import { WebSocketServer } from 'ws';
-import { GameServer, taktgeber } from './gamelogic.js';
+import { fork } from 'node:child_process';
+import { LobbyHaus } from './lobbys.js';
+import { createFreunde } from './freunde.js';
 import { createProfilStore } from './profile.js';
 import { UpdateWaechter } from './update.js';
 
@@ -14,26 +16,15 @@ const profiles = createProfilStore({
 
 const PORT = +(process.argv[2] || process.env.PORT || 8080);
 const HTML = [path.join(__dirname, 'Weltenwanderer.html'), path.join(__dirname, 'dist', 'index.html'), path.join(__dirname, 'index.html')].find(f => fs.existsSync(f));
-import { Scene } from 'three';
-import { buildWorld } from '../world/world.js';
-import { ROADS, pads, setMap } from '../world/terrain.js';
-import { Collision } from '../game/collision.js';
-
-// Gleiche Hindernisse wie im Browser, ohne sichtbare Vegetation und Texturen.
-// Je Karte einmal gebaut; Wege und Bauplätze werden beim erneuten Wechsel wiederhergestellt.
-const worlds = new Map();
-function botCollision(map) {
-  let w = worlds.get(map);
-  if (!w) {
-    const {colliders,terrain,instanzen,plan} = buildWorld(new Scene(), { collisionOnly:true, map });
-    w = { col: new Collision(colliders,terrain,instanzen,plan?.netz), roads: ROADS.slice(), pads: pads.slice() };
-    worlds.set(map, w);
-  } else {
-    setMap(map); ROADS.length = 0; ROADS.push(...w.roads); pads.length = 0; pads.push(...w.pads);
-  }
-  return w.col;
-}
-const game = new GameServer(botCollision('insel'), { collisionFor: botCollision, profiles });
+const FREUNDE_DATEI = path.join(path.dirname(PROFIL_DATEI), 'weltenwanderer-freunde.json');
+const freunde = createFreunde({ kennt: (k) => !!profiles.konto(k),
+  load: () => fs.existsSync(FREUNDE_DATEI) ? JSON.parse(fs.readFileSync(FREUNDE_DATEI, 'utf8')) : null,
+  write: (obj) => { const tmp = FREUNDE_DATEI + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(obj, null, 1), { mode: 0o600 }); fs.renameSync(tmp, FREUNDE_DATEI); },
+});
+// Jede Lobby braucht rund 450 MB, beim Bau der Karte kurz 700 (gemessen am 22.12.2026). Grenze aus dem Speicher (auch dem eines Containers), fest über WW_LOBBYS.
+const speicher = Math.min(os.totalmem(), process.constrainedMemory?.() || Infinity) / 2 ** 20;
+const MAX_LOBBYS = Math.max(2, +process.env.WW_LOBBYS || Math.min(24, Math.floor((speicher - 450) / 500)));
+const haus = new LobbyHaus({ raumBauen: () => fork(__filename, ['lobby'], { env: { ...process.env, WW_RAUM: '1', MALLOC_MMAP_THRESHOLD_: '131072', MALLOC_TRIM_THRESHOLD_: '131072', MALLOC_ARENA_MAX: '2' } }), profiles, freunde, max: MAX_LOBBYS, log: console.log });
 
 const server = http.createServer((req, res) => {
   if (req.url === '/' || req.url.startsWith('/?') || req.url.startsWith('/index.html')) {
@@ -43,24 +34,25 @@ const server = http.createServer((req, res) => {
 });
 const wss = new WebSocketServer({ server, path: '/ws' });
 wss.on('connection', (ws) => {
-  const conn = { send: (s) => { if (ws.readyState === 1) ws.send(s); } };
+  const conn = { send: (s) => { if (ws.readyState === 1) ws.send(s); }, zumachen: () => ws.close() };
   ws.on('message', (data) => {
     let msg; try { msg = JSON.parse(data); } catch { return; }
-    if (msg?.t === 'hello') game.hello(conn, msg).then(p => { if (p) console.log(`+ ${p.name} ist beigetreten${p.konto ? '' : ' (Gast)'} (${game.players.size} online)`); });
-    else if (msg) game.handle(conn, msg);
+    if (msg?.t === 'hello') haus.hello(conn, msg).then(u => { if (u) console.log(`+ ${u.name} ist beigetreten${u.konto ? '' : ' (Gast)'} (${haus.nutzer.size} online, ${haus.lobbys.size} Lobbys)`); });
+    else if (msg && typeof msg === 'object') haus.handle(conn, msg);
   });
-  ws.on('close', () => { if (conn.player) console.log(`- ${conn.player.name} hat das Spiel verlassen`); game.leave(conn); });
+  ws.on('close', () => { if (conn.nutzer) console.log(`- ${conn.nutzer.name} hat das Spiel verlassen`); haus.leave(conn); });
 });
-taktgeber(game);
 // Dauerserver mit Update-Skript: zwischen den Runden warnen und den Neustart freigeben (Ablauf in update.js)
-if (process.env.WW_UPDATE_DATEI) { const w = new UpdateWaechter(game, process.env.WW_UPDATE_DATEI); setInterval(() => w.pruefen(), 1000); }
-server.listen(PORT, '0.0.0.0', () => {
+if (process.env.WW_UPDATE_DATEI) { const w = new UpdateWaechter(haus, process.env.WW_UPDATE_DATEI); setInterval(() => w.pruefen(), 1000); }
+// Erst öffnen, wenn die erste Lobby bereitsteht
+haus.vorrat().then(() => server.listen(PORT, '0.0.0.0', () => {
   console.log('\n  Weltenwanderer LAN-Server läuft.\n');
   console.log(`  Auf diesem Rechner:  http://localhost:${PORT}`);
   for (const list of Object.values(os.networkInterfaces())) for (const a of list || [])
     if (a.family === 'IPv4' && !a.internal) console.log(`  Im Netzwerk (Freunde): http://${a.address}:${PORT}`);
   console.log(`  Konten und Fortschritt: ${PROFIL_DATEI} · ${profiles.size()} Konten`);
+  console.log(`  Bis zu ${MAX_LOBBYS} Lobbys gleichzeitig`);
   console.log('\n  Beenden mit Ctrl+C.\n');
-});
+}));
 // Beim Beenden noch ausstehende Profiländerungen schreiben
-for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { profiles.flush(); process.exit(0); });
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { haus.schliessen(); process.exit(0); });
