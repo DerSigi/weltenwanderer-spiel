@@ -446,7 +446,7 @@ export class GameServer {
     const now = this.now();
     if (teil) { if (this.phase === 'match') { if (this.modus) this.modus.tick(now, teil, teile); else updateBots(this, now, teil, teile); } return; }
     this.timers = this.timers.filter(t => { if (t.at <= now) { t.fn(); return false; } return true; });
-    if (this.phase === 'lobby' && this.arenaBots() && this.istArena(this.map) && this.collision) arenaNetz(this, extraMap().arena).bauen(12); // Wege der Bots vorbereiten
+    if ((this.phase === 'lobby' || this.modus && !botListe(this).length) && this.istArena(this.map) && this.collision) arenaNetz(this, extraMap().arena).bauen(12); // Wege der Bots vorbereiten, auch ohne Bots: sie können mitten in der Runde dazukommen
     if (this.modus) { if (this.phase === 'match') this.modus.tick(now, teil, teile); return; }
     if (this.phase === 'match' && this.botCount) updateBots(this,now,teil,teile);
     tickFahrzeuge(this, now);

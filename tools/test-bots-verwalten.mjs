@@ -5,6 +5,8 @@ import { GameServer } from '../src/net/gamelogic.js';
 import { Collision } from '../src/game/collision.js';
 import { buildWorld } from '../src/world/world.js';
 import { RESPAWN_MS } from '../src/net/modi.js';
+import { arenaNetz } from '../src/net/botsArena.js';
+import { extraMap } from '../src/world/terrain.js';
 
 const w = buildWorld(new Scene(), { collisionOnly: true, map: 'viertel' }), welt = new Collision(w.colliders, w.terrain, w.instanzen);
 let now = 1e6;
@@ -15,7 +17,8 @@ function runde(art, bots) {
   return { g, post, host, gast, ich, er, bots: () => [...g.players.values()].filter(p => p.bot), tick: (n = 1) => { while (n--) { now += 100; g.tick(); } } };
 }
 { // Deathmatch: mit null Bots beginnen, zwei dazu, sie laufen, einen kicken
-  const { g, post, host, gast, bots, tick } = runde('dm', 0); tick(60);
+  const { g, post, host, gast, bots, tick } = runde('dm', 0), netz = arenaNetz(g, extraMap().arena); assert(!netz.fertig); const vorher = netz.i; tick(60);
+  assert(netz.fertig || netz.i > vorher, 'Wegenetz entsteht schon ohne Bots'); netz.bauen(); // Rest sofort: gebaut wird nach echter Zeit, auf einem vollen Rechner dauert das länger als der Test
   g.handle(gast, { t: 'bot', was: 'dazu' }); assert.equal(bots().length, 0, 'Gäste dürfen nicht');
   g.handle(host, { t: 'bot', was: 'dazu' }); g.handle(host, { t: 'bot', was: 'dazu' }); assert.equal(bots().length, 2);
   const [a, b] = bots(); assert(a.alive && a.inMatch && a.state.p && a.team !== b.team); assert.notEqual(a.name, b.name);
