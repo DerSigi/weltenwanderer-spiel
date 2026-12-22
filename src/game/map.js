@@ -17,7 +17,7 @@ const CSS = `
 #pings .pg b{display:block;width:9px;height:9px;transform:rotate(45deg);border:1px solid #fff;background:var(--c);box-shadow:0 0 3px #000a;margin-top:4px}
 #pings .pg.edge{opacity:.8}
 `;
-const FONT = '"Avenir Next Condensed","Roboto Condensed",Bahnschrift,"Arial Narrow","Helvetica Neue",system-ui,sans-serif'; // wie --tech im Template
+const FONT = '"Barlow Condensed","Avenir Next Condensed","Roboto Condensed",Bahnschrift,"Arial Narrow","Helvetica Neue",system-ui,sans-serif'; // wie --tech im Template
 
 const css = (c) => '#' + ((c >>> 0) & 0xffffff).toString(16).padStart(6, '0');
 

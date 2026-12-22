@@ -149,6 +149,8 @@ export class GameServer {
         this.broadcast(this.lobbyInfo()); break;
       }
       case 'returnLobby':
+        // aufgeben: Runde lebend verlassen (Pausemenü), man scheidet aus
+        if (msg.aufgeben && !p.bot && p.alive && p.inMatch && this.phase === 'match') this.eliminate(p, p, 'aufgabe');
         // Jeder Mensch darf zurück, sobald die Runde vorbei ist oder kein Mensch mehr lebt (sonst nur Lobby-Bildschirm im Client)
         if (!p.bot && (this.phase==='end' || (this.phase==='match' &&
             ![...this.players.values()].some(o=>!o.bot && o.alive && o.inMatch)))) this.backToLobby();

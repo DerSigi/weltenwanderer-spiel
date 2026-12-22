@@ -112,7 +112,7 @@ export function setupSpielnetz(enter, playing, onFriends) {
     text('Identity', online ? [s.Account || s.Network, s.Name, s.IP, Math.ceil(s.Remaining/60)+' Min.'].filter(Boolean).join(' · ') :
       login ? (s.Auth ? 'Anmeldung im Browser erforderlich' : 'Anmeldelink wird angefordert …') : '');
     document.getElementById('startbtn').hidden = !!(online || login || room);
-    document.getElementById('mpinfo').textContent = online ? 'Privates Spielnetz · Öffne Tailscale, um eine Lobby zu erstellen oder beizutreten.' : login ? 'Tailscale wartet auf deine Anmeldung.' : 'Lokales Spiel · Übe zuerst in der Lobby und starte die Runde, wenn du bereit bist.';
+    document.getElementById('mpinfo').textContent = online ? 'Öffne Tailscale, um eine Lobby zu erstellen oder beizutreten.' : login ? 'Tailscale wartet auf deine Anmeldung.' : '';
     show('Identity', online || login);
     show('Offline', !online && !login && !inGame);
     show('Login', login); show('Sign', login && s.Auth); show('CopyLogin', login && s.Auth);

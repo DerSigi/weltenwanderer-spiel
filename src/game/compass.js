@@ -9,7 +9,7 @@ const CSS = `
   background:linear-gradient(90deg,transparent,#0a0d1070 22%,#0a0d1070 78%,transparent)}
 #compass canvas{width:100%;height:100%;display:block}
 #hud #topbar{top:calc(var(--hud-edge,12px) + 46px)}`;
-const FONT = '"Avenir Next Condensed","Roboto Condensed",Bahnschrift,"Arial Narrow","Helvetica Neue",system-ui,sans-serif'; // wie --tech im Template
+const FONT = '"Barlow Condensed","Avenir Next Condensed","Roboto Condensed",Bahnschrift,"Arial Narrow","Helvetica Neue",system-ui,sans-serif'; // wie --tech im Template
 
 const wrap = (d) => ((d % 360) + 540) % 360 - 180; // -180..180
 
