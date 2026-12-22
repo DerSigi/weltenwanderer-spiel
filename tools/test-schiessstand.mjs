@@ -57,7 +57,7 @@ try {
   const st = await p.textContent('#schiess dl'); pruef(/Letzter Treffer100 m/.test(st), 'Gong auf 100 m getroffen', st);
   await w(() => __ww.schiessstand.stahl.slice(0, 5).forEach(s => { s.um = true; })); await schritt(30); pruef(await w(() => __ww.schiessstand.stahl.slice(0, 5).every(s => s.w > 1)), 'Platten liegen'); await schritt(120); pruef(await w(() => __ww.schiessstand.stahl.slice(0, 5).every(s => s.w < 0.05)), 'Platten stellen sich wieder auf'); await bild('4-stahl');
   // Klappscheiben: 100 Leben, dann fallen sie und kommen wieder
-  await w(() => { const s = __ww.schiessstand; __ww.me.inv = [null, null]; __ww.me.slot = 0; s.nimm('stechling'); }); const auf = [10.8, 1.2, -12]; let schuesse = 0;
+  await w(() => { const s = __ww.schiessstand; __ww.me.inv = [null, null]; __ww.me.slot = 0; s.nimm('stechling'); }); const auf = [10.8, 1.0, -12]; let schuesse = 0;
   for (; schuesse < 12 && await w(() => __ww.schiessstand.klapp[1].soll === 0); schuesse++) { await stell([10.4, 0, 0.6], auf); await schuss(1); } pruef(schuesse >= 5 && schuesse < 12, 'Klappscheibe fällt nach 100 Schaden', `${schuesse} Schuss Pistole, ${await p.textContent('#schiess dl')}`); await bild('5-klappscheiben');
   await schritt(100); pruef(await w(() => __ww.schiessstand.klapp[1].soll === 0 && __ww.schiessstand.klapp[1].hp === 100), 'Klappscheibe steht wieder');
   // Übung auf Zeit: Zielen übernimmt der Test

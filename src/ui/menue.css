@@ -196,7 +196,7 @@ body.lobby-offen #intro:not([data-tab=spielen]){background:linear-gradient(270de
 #endscreen .hinweis{margin-top:2.6em;font-size:1.05em;color:var(--leise)}
 
 /* ---------- Siegerehrung (siegerehrung.js) ---------- */
-body.ehrung-an #hud>:not(#endscreen,#toast){visibility:hidden}
+body.ehrung-an :is(#hud>:not(#endscreen,#toast),#chat){visibility:hidden}
 body.ehrung-an #endscreen{background:linear-gradient(90deg,#050709f2 0,#050709d9 52%,#05070900 72%)}
 #ehrung{position:fixed;inset:0;z-index:4;pointer-events:none;font:500 clamp(14px,min(.95vw,1.69vh),30px)/1.3 var(--tech);color:var(--weiss)}#ehrung[hidden]{display:none}
 #ehrung::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#050709b3 0,#05070900 34%,#05070900 72%,#050709a6 100%)}
@@ -285,3 +285,17 @@ body.ehrung-an #endscreen{background:linear-gradient(90deg,#050709f2 0,#050709d9
 .st-rolle h2{margin:1.3em 0 .5em}.st-rolle p{margin:.6em 0 0;color:#c9cbc5}.st-rolle p.klein{font-size:.92em;color:var(--leise)}
 #intro .st-arten{display:flex;flex-wrap:wrap;gap:.35em;margin-bottom:1.1em}#intro .st-arten button{padding:.35em .8em;font-weight:600;background:var(--flaeche2);color:#d3d2ca}#intro .st-arten button:hover{color:var(--weiss)}#intro .st-arten button[aria-pressed=true]{background:var(--weiss);color:var(--tinte)}
 @media(max-width:900px){.st-zahlen{grid-template-columns:repeat(4,auto)}.st-tab :is(th,td){padding-left:.6em}}
+/* ---------- Chat (src/ui/chat.js): in der Runde links im Bild, im Lobby-Bildschirm unten in der Mitte ---------- */
+#chat{--rand:clamp(16px,4.2vw,120px);position:fixed;z-index:3;left:var(--hud-edge);bottom:calc(var(--hud-edge) + 30vh);width:min(34vw,460px);display:flex;flex-direction:column;gap:.35em;font:500 var(--hud-fs-3)/1.3 var(--tech);color:var(--weiss);text-shadow:var(--hud-shadow);pointer-events:none}body.wiederholung #chat,#chat[hidden],#chat form[hidden],#chat .wem[hidden]{display:none}
+#chat .zeilen{display:flex;flex-direction:column;align-items:flex-start;gap:3px;max-height:11.5em;overflow:hidden}#chat .zeilen>div{flex:none;max-width:100%;box-sizing:border-box;padding:.15em .5em;background:#070a0c8c;overflow-wrap:anywhere;transition:opacity .6s}
+#chat:not(.offen) .alt{opacity:0}#chat.offen .zeilen{overflow-y:auto;pointer-events:auto;scrollbar-width:thin;scrollbar-color:#ece7db40 #0000}
+#chat .zeilen i{font-style:normal;color:var(--leise)}#chat .alle i{color:var(--bern)}#chat .team i{color:var(--gruen)}#chat .privat,#chat .privat i{color:#d9b3f2}#chat .info{color:var(--leise)}
+#chat .wer{font:inherit;font-weight:600;filter:brightness(1.5)}#chat button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-shadow:inherit}#chat.offen button.wer:hover{text-decoration:underline}
+#chat form{margin:0;background:#070a0cf7;pointer-events:auto}#chat :is(.kanaele,.wem){display:flex;gap:1.1em;padding:.4em .7em 0}#chat .wem{overflow-x:auto;scrollbar-width:none;white-space:nowrap}
+#chat form button{font-weight:600;color:var(--leise);border-bottom:2px solid #0000}#chat form button:hover{color:var(--weiss)}#chat form button[aria-checked=true]{color:var(--weiss);border-color:var(--bern)}#chat .wem button[aria-checked=true]{color:#d9b3f2;border-color:#d9b3f2}
+#chat input{width:100%;box-sizing:border-box;padding:.45em .7em .5em;font:inherit;color:var(--weiss);background:none;border:0;border-radius:0;outline:0;user-select:text}#chat input::placeholder{color:var(--leise)}
+body.lobby-offen #chat{left:calc(var(--rand) + 30em);right:calc(var(--rand) + 24em);width:auto;max-width:34em;margin:0 auto;bottom:1.2em;font-size:clamp(14px,min(.95vw,1.69vh),30px)}
+body.lobby-offen #chat form{display:block}body.lobby-offen #chat:not(.offen) form{background:#070a0c99}body.lobby-offen #chat:not(.offen) .kanaele,body.lobby-offen #chat:not(.offen) .wem{display:none}
+body.lobby-offen #chat:not(.offen) .alt{opacity:1}body.lobby-offen #chat:not(.offen) .zeilen>div:not(:nth-last-child(-n+3)){display:none}body.lobby-offen #chat .zeilen button{pointer-events:auto}
+body.lobby-offen:has(#intro:not([data-tab=spielen]),#lbEmotes:not([hidden])) #chat{display:none}
+@media(max-width:900px){body.lobby-offen #chat{display:none}}

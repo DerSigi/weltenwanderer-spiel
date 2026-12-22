@@ -29,6 +29,10 @@ await seite.keyboard.type('folgt mir'); if (bilder) await bild('chat-offen'); aw
 await seite.waitForFunction(() => /Tester folgt mir/.test(document.querySelector('#chat .zeilen').textContent));
 await seite.waitForFunction(() => /(Ich folge dir|Bin direkt hinter dir)/.test(document.querySelector('#chat .zeilen').textContent));
 assert(await seite.evaluate(() => document.querySelector('#chat form').hidden), 'Enter schließt die Zeile');
+// Tab wechselt den Kanal, beim nächsten Öffnen bleibt er; Kurzbefehl zurück ins Team
+const an = () => seite.textContent('#chat .kanaele [aria-checked=true]'); await seite.keyboard.press('t'); assert.equal(await an(), 'Team'); await seite.keyboard.press('Tab'); assert.equal(await an(), 'Lobby'); await seite.keyboard.type('alle da?'); await seite.keyboard.press('Enter');
+await seite.waitForFunction(() => /Lobby Tester alle da\?/.test(document.querySelector('#chat .zeilen').textContent)); await seite.waitForTimeout(500); await seite.keyboard.press('t'); assert.equal(await an(), 'Lobby'); await seite.keyboard.type('/t zurück im Team'); await seite.keyboard.press('Enter');
+await seite.waitForFunction(() => /Team Tester zurück im Team/.test(document.querySelector('#chat .zeilen').textContent));
 await seite.keyboard.press('t'); await seite.keyboard.type('m'); await seite.keyboard.press('Escape');
 assert(await seite.evaluate(() => document.querySelector('#chat form').hidden && document.querySelector('#menue').hidden), 'Esc schließt nur die Zeile'); assert.equal(await seite.evaluate(() => document.querySelectorAll('#chat .zeilen div').length > 1), true);
 if (bilder) { await seite.evaluate(() => { const s = __ww.net.server, b = [...s.players.values()].find(p => p.bot && p.team === s.players.get(__ww.me.id).team), g = [...s.players.values()].find(p => p.bot && p.team !== b.team); s.handle(b.conn, { t: 'ping', x: b.state.p[0] + 12, y: b.state.p[1], z: b.state.p[2] + 6 }); s.handle(b.conn, { t: 'chat', text: 'Gegner gesichtet, 40 Meter im Norden!' }); const m = __ww.me; m.yaw = Math.atan2(m.pos.x - b.state.p[0], m.pos.z - b.state.p[2]); m.pitch = -0.1; }); await seite.waitForTimeout(400); await bild('chat'); }

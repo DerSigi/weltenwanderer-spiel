@@ -53,6 +53,15 @@ try {
   kai.send({ t: 'returnLobby', aufgeben: 1 }); await bis(() => kai.lobby.phase === 'lobby', 'Kais Runde ist aus'); await bis(() => stand(kai) === 'countdown' && stand(ben) === 'countdown', 'Countdown für alle');
   ben.send({ t: 'start' }); await bis(() => ben.sagt(/Update/), 'Startsperre'); fs.rmSync(datei); await bis(() => stand(ben) === null, 'Update abgesagt');
 
+  // Chat: „alle“ geht an den ganzen Server, „lobby“ nur an die eigene, geflüstert liest nur der Empfänger
+  const chat = (s, text) => s.log.filter(m => m.t === 'chat' && m.text === text), sage = async (s, kanal, text, an) => { await schlaf(450); s.send({ t: 'chat', kanal, text, an }); await bis(() => s.log.some(m => m.t === 'chat' && (m.text === text || m.kanal === 'info')), 'Chat ' + text); await schlaf(150); };
+  await sage(kai, 'alle', 'an alle'); assert.deepEqual([chat(ben, 'an alle')[0]?.kanal, chat(ben, 'an alle')[0]?.name, chat(kai, 'an alle')[0]?.ich], ['alle', 'Kai', 1]);
+  await sage(kai, 'lobby', 'nur hier'); assert.equal(chat(kai, 'nur hier')[0].id, kai.ich); assert.equal(chat(ben, 'nur hier').length, 0, 'andere Lobby liest nicht mit');
+  await sage(kai, 'privat', 'psst', kai.haus.freunde[0].c); assert.deepEqual([chat(ben, 'psst')[0]?.kanal, chat(ben, 'psst')[0]?.name, chat(kai, 'psst')[0]?.name], ['privat', 'Kai', 'Ben']);
+  await sage(ben, 'privat', 'zurück', chat(ben, 'psst')[0].von); assert.equal(chat(kai, 'zurück')[0]?.name, 'Ben', 'Antwort über die Nummer'); await sage(ben, 'privat', 'über den Namen', 'KAI'); assert.equal(chat(kai, 'über den Namen').length, 1);
+  await sage(ben, 'privat', 'hallo?', 'Niemand'); assert(chat(ben, 'Niemand ist nicht online').length && !chat(kai, 'hallo?').length, 'unbekannter Empfänger');
+  for (let i = 0; i < 12; i++) { ben.send({ t: 'chat', kanal: 'alle', text: 'flut ' + i }); await schlaf(20); } await schlaf(300); assert(kai.log.filter(m => m.t === 'chat' && /^flut/.test(m.text)).length < 3, 'Flut wird gebremst');
+
   // Einladen, geschlossene Lobby, Anführer
   kai.tu('offen', { an: false }); await bis(() => ben.haus.lobbys.length === 0 && ben.haus.freunde[0].code === null, 'geschlossene Lobby ist nicht zu sehen');
   kai.tu('einladen', { name: 'Ben' }); const e = await bis(() => ben.letzte('einladung'), 'Einladung'); assert.deepEqual([e.von, e.code], ['Kai', kai.code]); await bis(() => ben.haus.einladungen[0]?.code === kai.code, 'Einladung steht in der Liste');
@@ -61,6 +70,7 @@ try {
 
   // Gast mit Link; Verbindungsabbruch des Anführers: er bekommt die Leitung zurück
   await gast.rein(kai.code); assert.equal(gast.mit, 'Ben,Gustav,Kai'); assert.equal(gast.haus.konto, false); gast.tu('anfrage', { name: 'Kai' }); await bis(() => gast.sagt(/Konto/), 'Gäste haben keine Freunde');
+  await sage(gast, 'lobby', 'hallo ihr'); assert(chat(kai, 'hallo ihr').length && chat(ben, 'hallo ihr').length); await sage(kai, 'privat', 'nur Gustav', kai.haus.leute.find(p => p.name === 'Gustav').c); assert(chat(gast, 'nur Gustav').length && !chat(ben, 'nur Gustav').length, 'Mitspieler lesen Geflüstertes nicht');
   assert(!JSON.stringify([...kai.log, ...ben.log]).includes(gast.sitz), 'Kennzeichen des Gasts bleibt geheim');
   const code = kai.code; kai.ws.close(); await bis(() => ben.leitet, 'Ben vertritt'); await kai.rein(code); await bis(() => kai.leitet && !ben.leitet, 'Kai leitet wieder'); assert.equal(kai.lobby.map, 'fjord');
   kai.tu('leitung', { id: kai.id(ben) }); await bis(() => ben.leitet, 'Leitung übergeben'); ben.tu('raus', { id: ben.id(gast) }); await bis(() => gast.mit === 'Gustav' && gast.leitet, 'Gast hat jetzt eine eigene'); await bis(() => ben.mit === 'Ben,Kai', 'Gast ist weg');
