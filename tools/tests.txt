@@ -12,6 +12,7 @@ tools/test-bombe.mjs
 tools/test-siegerehrung.mjs
 tools/test-schild.mjs
 tools/test-messer.mjs
+tools/test-ansehen.mjs
 tools/test-revive.mjs
 tools/test-ping.mjs
 tools/test-karten.mjs
@@ -19,6 +20,7 @@ tools/test-stadt.mjs
 tools/test-bruecke.mjs
 tools/test-interaktiv.mjs
 tools/test-fahrzeuge.mjs
+tools/test-sturz.mjs
 tools/test-profile.mjs
 tools/test-shop.mjs
 tools/test-emotes.mjs

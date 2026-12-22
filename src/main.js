@@ -31,7 +31,7 @@ import { hasStarter, setupSpielnetz } from './net/spielnetz.js';
 import { Blood } from './game/blood.js';
 import { BASE_FOV, AimView, canAim } from './game/aim.js';
 import { steige, setzeAuf } from './game/stufen.js';
-import { HALTUNG as STANCE, Haltung, Anlauf, tempoBei, rutschTempo } from './game/bewegung.js';
+import { HALTUNG as STANCE, Haltung, Anlauf, tempoBei, rutschTempo, KRIECHEN } from './game/bewegung.js';
 import { Sichtfeld } from './game/sichtfeld.js';
 import { createEgoWaffe } from './game/egoWaffe.js';
 import { createEffekte } from './game/effekte.js';
@@ -39,11 +39,17 @@ import { egoKoerper, jackenFarbe } from './characters/skins/apply.js';
 import { createGrafikSettings } from './ui/grafikSettings.js';
 import { Sound } from './game/sound.js';
 import { KLAENGE } from './game/klangDateien.js';
+import { TUERKLAENGE } from './game/tuerklangDateien.js';
+import { Tuerklang } from './game/tuerklang.js';
 import { reloadDuration } from './game/reloadAnim.js';
 import { createCompass } from './game/compass.js';
 import { createSoundViz } from './game/soundViz.js';
 import { createAudioSettings } from './ui/audioSettings.js';
 import { createMenue } from './ui/menue.js';
+import { createFps } from './ui/fps.js';
+import { createTrefferanzeige } from './ui/trefferanzeige.js';
+import { falle } from './game/sturz.js';
+import { createSchadenklang } from './game/schadenklang.js';
 import { createBotsMenue } from './ui/botsMenue.js';
 import * as Tasten from './game/tasten.js';
 import { kbd, kbdLaufen } from './game/tasten.js';
@@ -230,7 +236,8 @@ function tasteRunter(e) {
   switch (e.code) {
     case 'KeyC': if (me.air) break; if (me.sprint && me.grounded && me.stance === 'stand' && !me.sliding) startSlide(); else setStance(me.stance === 'crouch' ? 'stand' : 'crouch'); break;
     case 'KeyZ': case 'KeyY': if (!me.air) setStance(me.stance === 'prone' ? 'stand' : 'prone'); break;
-    case 'KeyR': if (haltMesser()) nahkampf.ansehen(); else startReload(); break;
+    case 'KeyR': { const w = currentWeapon(); if (!w || w.ammo >= w.def.mag) waffeAnsehen(); else startReload(); break; }
+    case 'KeyI': waffeAnsehen(); break;
     case 'KeyE': if (!startHelp() && (focus || me.seil || !fahrzeuge.einsteigen())) interact(); break;
     case 'KeyG': dropCurrent(); break;
     case 'KeyX': if (!modus.gesperrt()) gear.useSpecial(); break;
@@ -313,6 +320,8 @@ function haltMesser() { return !me.inv[me.slot] && !me.sitz; }
 const inHand = () => me.inv[me.slot]?.w ?? (haltMesser() ? 'messer:' + messerSkin() : null);
 const messerSkin = () => params.get('messer') || Fortschritt.getAuswahl('messer');
 function switchSlot(i) { if (me.slot === i) return; me.slot = i; me.reloadT = 0; me.burst = 0; refreshHeldModels(); hudInventory(); }
+/** Waffe oder Messer in Ruhe ansehen (Bewegungen: src/game/ansehen.js) */
+function waffeAnsehen() { if (me.reloadT > 0 || me.using || me.helping || me.emote) return; if (haltMesser()) nahkampf.ansehen(); else if (currentWeapon()) egoWaffe.ansehen(); }
 function startReload() {
   const w = currentWeapon(); if (!w || me.reloadT > 0 || w.ammo >= w.def.mag) return;
   if (!(me.ammo[w.def.ammo] > 0)) { toast(`Keine ${AMMO[w.def.ammo].name} Munition`, '#e8a03b'); return; }
@@ -458,7 +467,7 @@ const medProtos = {};
 function medModel(kind) { const m = (medProtos[kind] ??= C.buildMed(ctx0(4), kind)).clone(true); m.scale.setScalar(1.25); return m; }
 function itemGroundY(x, z, hint) {
   const g = heightAt(x, z);
-  if (hint != null) { const f = col.floorBelow(x, hint + 1.2, z, 3); return Math.max(f != null ? f : g, g, WATER_LEVEL); }
+  if (hint != null) { const f = col.floorBelow(x, hint + 1.2, z, 600); return Math.max(f != null ? f : g, g, WATER_LEVEL); }
   const f = col.floorBelow(x, g + 2.4, z, 2.6); return Math.max(f != null ? f : g, WATER_LEVEL);
 }
 function addItem(item) {
@@ -533,6 +542,9 @@ function startCollapse(ent, parts, fromYaw, killerPos, pos) {
 }
 function updateCollapse(ent, parts, root, dt, bleedOut) {
   const c = ent.collapse; if (!c) return false;
+  const pos = ent.cur || ent.pos, f = c.fall ||= { liegt: false }; // stirbt jemand in der Luft (Helikopter, Gleiter), fällt der Körper
+  if (ent.wurf) { [f.vx, , f.vz] = ent.wurf; f.liegt = false; ent.wurf = null; }
+  if (!f.liegt) { const v = falle(f, pos, dt, col); root.position.copy(pos); if (v > 6) { c.t = Math.max(c.t, 1.1); if (f.nass) effekte.treffer(pos.clone(), null, 'wasser'); else blood.spray(pos.clone().setY(pos.y + 0.3), null, 12, 1); } }
   if (c.t > 12) return true; // liegt still, nichts mehr zu rechnen
   c.t += dt; const T = targetPoses(parts);
   const A = 0.35, B = 0.75;
@@ -546,8 +558,8 @@ function updateCollapse(ent, parts, root, dt, bleedOut) {
     const s = c.t - A - B; if (s < 0.5) parts.hips.position.y += Math.abs(Math.sin(s * 14)) * 0.06 * (1 - s / 0.5);
     // schwache letzte Atemzüge
     if (c.t < 9) parts.torso.rotation.x += Math.sin(c.t * 2.4) * 0.012 * (1 - c.t / 9);
-    if (!c.pooled && c.t > A + B + 0.2) {
-      c.pooled = true; root.updateMatrixWorld(true);
+    if (!c.pooled && f.liegt && c.t > A + B + 0.2) {
+      c.pooled = true; if (f.nass) return true; root.updateMatrixWorld(true);
       const tp = new THREE.Vector3(); parts.torso.getWorldPosition(tp);
       blood.pool(tp.x, tp.y + 0.6, tp.z, bleedOut ? 1.1 : 0.9, bleedOut ? 22 : 30);
       for (let i = 0; i < 5; i++) blood.splat(tp.x + (Math.random() - 0.5) * 1.2, tp.y + 0.6, tp.z + (Math.random() - 0.5) * 1.2, 0.1 + Math.random() * 0.2);
@@ -641,7 +653,7 @@ function lageVon(l, pos, dx, dy, dz, yaw, neigung) {
   return l;
 }
 function applyRemoteState(r, s) {
-  r.tgt.set(s.p[0], s.p[1], s.p[2]); if (!r.hasPos || r.tgt.distanceTo(r.cur) > 30) { r.cur.copy(r.tgt); r.hasPos = true; }
+  r.tgt.set(s.p[0], s.p[1], s.p[2]); if (!r.hasPos || (r.alive && r.tgt.distanceTo(r.cur) > 30)) { r.cur.copy(r.tgt); r.hasPos = true; }
   r.yaw = s.y; r.pitch = s.pi; r.pose = s.po; r.luft = !!s.lu;
   const rl = !!s.rl; if (rl !== !!r.rl && r.hasPos && r.alive && !r.dummy) sound.reloadStep(rl ? 'out' : 'in', r.cur, r.id); r.rl = rl;
   if (s.w !== r.wid) {
@@ -701,7 +713,7 @@ function einschlag(h) {
 
 // ---------- Schießen ----------
 const sound = new Sound(KLAENGE); sound.unlock(); // Ton beim ersten Klick bzw. Tastendruck freischalten
-const egoWaffe = createEgoWaffe({ camera, scene, sound });
+const egoWaffe = createEgoWaffe({ camera, scene, sound, partikel: () => effekte.partikel });
 const nahkampf = createNahkampf({ me, camera, get col() { return col; }, get fahrzeuge() { return fahrzeuge; }, ego: egoWaffe, sound, darf: () => canShoot() && !me.emote,
   strahl: (o, d, weit) => hitRemote(o, d, weit), senden: m => net.send(m), treffer: () => showHitmarker(), wand: h => einschlag(h), funken: p => effekte.treffer(p, null, 'metall'),
   getroffen(r, dmg, ort, dir, hinten) { onHitRemote(r, dmg, hinten, 'messer'); effekte.treffer(ort, null, 'koerper'); blood.spray(ort, dir, hinten ? 18 : 10, 0.9); } });
@@ -1054,9 +1066,13 @@ function verarbeiten(m) {
     }
     case 'hp': {
       if (m.id === me.id) {
-        me.hp = m.hp; if (m.sh != null) me.shield = m.sh; hudHealth();
+        const hp0 = me.hp, sh0 = me.shield || 0; me.hp = m.hp; if (m.sh != null) me.shield = m.sh; hudHealth();
         if (m.br) { toast('Schild gebrochen!', '#69deff'); }
-        if (!m.heal && !m.bl && (m.hp < 100 || !m.sh)) hurtFlash(!m.by);
+        if (!m.heal && m.dmg > 0) {
+          treffer.verlust(hp0, m.hp, sh0, me.shield || 0);
+          if (m.gas) { hurtFlash(true); schadenklang.gas(); }
+          else if (!m.bl) { const t = { von: m.o ? tmpV.fromArray(m.o) : remotes.get(m.by)?.cur, id: m.o ? null : m.by || null, leben: hp0 - m.hp, schild: sh0 - (me.shield || 0), bruch: !!m.br }; treffer.treffer(t); schadenklang.treffer(t); }
+        }
       }
       else { const r = remotes.get(m.id); if (r) { r.hp = m.hp; if (m.sh != null) r.shield = m.sh; if (m.dmg > 0 && !m.heal && !m.bl) r.leben.treffer(); } if (m.br && m.by === me.id) toast('Gegnerschild gebrochen', '#69deff'); }
       if (m.by && m.dmg > 0 && m.by !== me.id && !m.bl) {
@@ -1161,6 +1177,7 @@ function modusStart(m) {
 /** Feste Ausrüstung der Spielarten: volle Magazine und Vorrat. */
 function ausruesten(waffen, gadget) { const a = ausruestung(waffen); me.inv = a.inv; me.ammo = a.am; me.slot = me.inv[0] ? 0 : 1; if (gadget) gear.setze(gadget); refreshHeldModels(); hudInventory(); }
 function die(by, w, place, killerPos, bleedOut) {
+  treffer.leeren();
   if (myModel && !me.air) { me.bleedOut = bleedOut; startCollapse(me, myModel.userData.parts, me.yaw, killerPos, me.pos); me.collapse.blick = me.pitch; me.collapse.auge = me.eye; }
   me.deathT = 0; me.wantSpectate = true; me.spectate = null;
   me.alive = false; me.seil = null; me.down = null; me.helping = null; clearInventory(); firing = false; me.air = null; if (myGlider) myGlider.visible = false;
@@ -1322,7 +1339,7 @@ function tryMantle() {
 function updateMovement(dt) {
   fwd.set(-Math.sin(me.yaw), 0, -Math.cos(me.yaw)); right.set(-fwd.z, 0, fwd.x);
   wish.set(0, 0, 0);
-  if (me.alive) {
+  if (me.alive && !me.down?.revive) { // wem gerade aufgeholfen wird, der bleibt liegen
     if (keys.KeyW || keys.ArrowUp) wish.add(fwd); if (keys.KeyS || keys.ArrowDown) wish.sub(fwd);
     if (keys.KeyD || keys.ArrowRight) wish.add(right); if (keys.KeyA || keys.ArrowLeft) wish.sub(right);
   }
@@ -1351,7 +1368,7 @@ function updateMovement(dt) {
 
   // Sprung: Puffer (kurz vor der Landung gedrückt) und Coyote-Zeit (kurz nach Verlassen der Kante)
   const wantJump = me.alive && me.jumpBuf > 0 && clockT - me.jumpBuf < 0.15;
-  const umgebung = me.surface.mult * (me.ads ? 0.6 : 1) * (me.using ? 0.45 : 1) * (me.hp < 30 && !me.down ? 0.75 : 1) * (me.down ? 0.55 : 1) * gear.speedMult();
+  const umgebung = me.surface.mult * (me.ads ? 0.6 : 1) * (me.using ? 0.45 : 1) * (me.hp < 30 && !me.down ? 0.75 : 1) * gear.speedMult();
   if (!me.grounded || me.sliding) anlauf.halten(Math.hypot(me.vel.x, me.vel.z), me.sprint || me.sliding);
   const canGroundJump = me.grounded || (clockT - me.lastGround < 0.1 && !me.jumped);
   let jumpedNow = false;
@@ -1386,9 +1403,9 @@ function updateMovement(dt) {
     }
     me.slopeF = slopeF;
     // Sprint baut sich über 0,8 s auf, geduckt und liegend richtet sich das Tempo nach der tatsächlichen Höhe
-    const speed = anlauf.update(dt, tempoBei(haltung.h), me.sprint && haltung.h > 1.6, me.moving ? Math.hypot(me.vel.x, me.vel.z) / Math.max(0.05, umgebung * slopeF) : 0) * umgebung;
+    const speed = anlauf.update(dt, me.down ? KRIECHEN.tempo : tempoBei(haltung.h), me.sprint && haltung.h > 1.6, me.moving ? Math.hypot(me.vel.x, me.vel.z) / Math.max(0.05, umgebung * slopeF) : 0) * umgebung;
     friction(dt, me.surface.fric);
-    accelerate(wish, speed * slopeF, GROUND_ACCEL, dt);
+    accelerate(wish, speed * slopeF, me.down ? KRIECHEN.schub : GROUND_ACCEL, dt);
     if (me.surface !== SURFACES.floor) { // zu steiler Hang: abrutschen
       const [gx, gz] = terrainGrad(me.pos.x, me.pos.z); const sl = Math.hypot(gx, gz);
       if (sl > 1.25) { me.vel.x -= gx / sl * 9 * dt * sl; me.vel.z -= gz / sl * 9 * dt * sl; }
@@ -1605,7 +1622,7 @@ function update(dt, t) {
   const w = currentWeapon();
   if (me.reloadT > 0) { me.reloadT -= dt; if (me.reloadT <= 0) { me.reloadT = 0; finishReload(); } }
   me.ads = canAim(me, adsHeld && !me.down && !me.seil && !fahrzeuge.faehrt, w?.def);
-  updateCamera(dt, t); wiederholung.kamera(camera); gear.applyShake(dt); camera.updateMatrixWorld(); sound.setListener(camera);
+  updateCamera(dt, t); wiederholung.kamera(camera); gear.applyShake(dt); camera.updateMatrixWorld(); treffer.update(dt); sound.setListener(camera);
 
   // Modelle
   if (myModel) {
@@ -1832,14 +1849,15 @@ sound.onEvent = (kind, at, loud, src) => {
   if (r && isMate(r) && kind !== 'shot' && kind !== 'energy' && kind !== 'boom') return;
   soundViz.add(kind, at, loud, src);
 };
-const grafikSettings = createGrafikSettings({ grafik, menue }); // Bereiche im Menü, Reihenfolge = Reihenfolge der Einträge
+const treffer = createTrefferanzeige({ hud: $('hud'), camera }), schadenklang = createSchadenklang(sound);
+const grafikSettings = createGrafikSettings({ grafik, menue, fps: createFps() }); // Bereiche im Menü, Reihenfolge = Reihenfolge der Einträge
 const audioSettings = createAudioSettings({ sound, viz: soundViz, menue });
 const steuerungSettings = createSteuerung({ menue });
 $('lbEinst').addEventListener('click', () => grafikSettings.open());
 
 // ---------- Ausrüstung & Spezialitems ----------
 const gear = new GearClient({ scene, camera, me, remotes, isMate, toast, sound, col, heightAt, esc, $, get net() { return net; }, damageDummy: (r, dmg) => onHitRemote(r, dmg, false, 'glutregen') });
-const interaktiv = new InteraktivClient({ scene, camera, me, remotes, sound, col, effekte, grafik, boden: heightAt, bauCtx: () => ctx0(11), get net() { return net; }, get world() { return world; } });
+const interaktiv = new InteraktivClient({ scene, camera, me, remotes, sound, tuerklang: new Tuerklang(sound, TUERKLAENGE), col, effekte, grafik, boden: heightAt, bauCtx: () => ctx0(11), get net() { return net; }, get world() { return world; } });
 
 // ---------- Spielarten der kleinen Karte ----------
 const modusAufraeumen = () => { gear.clearDeployables(); blood.clear(); effekte.leeren(); };
@@ -1994,7 +2012,7 @@ function finishShot() {
     document.body.prepend(img); renderer.domElement.style.visibility = 'hidden';
   }
 }
-if (params.has('test')) window.__ww = { onNet, egoWaffe, nahkampf, switchSlot, currentWeapon, schritt: (n) => { for (let i = 0; i < n; i++) update(1 / 30, 5 + i / 30); minimap.sofort(); }, karte: () => teamMap.open(), me, get modus() { return modus; }, game, remotes, grafik, renderer, scene, camera, fahrzeuge, lobby, ehrung, wiederholung, items, containers, heightAt, keys, update, interaktiv, get world() { return world; }, get net() { return net; }, get col() { return col; } }; // für tools/test-durchlauf.mjs
+if (params.has('test')) window.__ww = { schadenklang, onNet, egoWaffe, nahkampf, switchSlot, currentWeapon, schritt: (n) => { for (let i = 0; i < n; i++) update(1 / 30, 5 + i / 30); minimap.sofort(); }, karte: () => teamMap.open(), me, get modus() { return modus; }, game, remotes, grafik, renderer, scene, camera, fahrzeuge, lobby, ehrung, wiederholung, items, containers, heightAt, keys, update, interaktiv, get world() { return world; }, get net() { return net; }, get col() { return col; } }; // für tools/test-durchlauf.mjs
 if (SHOT) {
   // Testmodus: ?shot=x,z,yaw,pitch,höhe[&demo=fp|bus|fall|glide][&sim=Tasten:Frames:yaw]
   const [x, z, yw, pt, hh] = SHOT.split(',').map(Number);

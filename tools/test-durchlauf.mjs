@@ -45,7 +45,8 @@ try {
   await p.waitForFunction(() => !__ww.me.sprint && !__ww.me.moving); // aus dem Sprint heraus wäre C Rutschen statt Ducken
   await p.keyboard.press('c'); await p.waitForTimeout(700); pruef(await w(() => __ww.me.stance) === 'crouch', 'ducken'); await bild('ducken'); await p.keyboard.press('c'); await p.waitForTimeout(500);
   await p.keyboard.press('y'); await p.waitForTimeout(700); pruef(await w(() => __ww.me.stance) === 'prone', 'hinlegen'); await p.keyboard.press('y'); await p.waitForTimeout(500);
-  await p.mouse.move(320, 180); await p.mouse.down({ button: 'right' }); await p.waitForTimeout(1200); pruef(await w(() => __ww.me.ads), 'zielen'); await bild('zielen');
+  await p.keyboard.press('i'); await p.waitForTimeout(300); pruef(await w(() => __ww.egoWaffe.siehtAn), 'Waffe ansehen mit I'); await bild('ansehen');
+  await p.mouse.move(320, 180); await p.mouse.down({ button: 'right' }); await p.waitForTimeout(1200); pruef(await w(() => __ww.me.ads && !__ww.egoWaffe.siehtAn), 'zielen, Ansehen bricht ab'); await bild('zielen');
   const m0 = (await inv())[await w(() => __ww.me.slot)]?.ammo; await p.mouse.down(); await p.waitForTimeout(900); await bild('schuss'); await p.mouse.up(); await p.mouse.up({ button: 'right' });
   const m1 = (await inv())[await w(() => __ww.me.slot)]?.ammo; pruef(m1 < m0, 'schießen', `${m0} → ${m1}`);
   await w(() => { const m = __ww.me; for (const a of ['9mm', '12g', '556', '762', '44', '300', 'cell']) m.ammo[a] = Math.max(m.ammo[a] || 0, 60); }); // Vorrat sichern, die Übungsbeute gibt nicht immer passende Munition

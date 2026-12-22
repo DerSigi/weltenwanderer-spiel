@@ -1,6 +1,8 @@
 // Niederschlagen und Wiederbeleben in Teamrunden (Server-Logik, läuft im Node-Server und im Browser).
 // Ein Spieler auf 0 HP geht zu Boden, solange ein handlungsfähiges Teammitglied lebt.
 // Am Boden läuft eine Ausblutzeit; Schaden, Zone und Blutungen verkürzen sie.
+import { falle } from '../game/sturz.js';
+
 export const DOWN_TIME = 40000;      // ms bis zum Ausbluten
 export const DOWN_DMG_MS = 250;      // jeder Schadenspunkt am Boden kostet 0,25 s
 export const REVIVE_TIME = 5000;     // ms Taste halten
@@ -105,6 +107,12 @@ function revive(game, p, h) {
   game.broadcast({ t: 'bleed', id: p.id, light: false, heavy: false });
 }
 
+/** In der Luft getroffene Bots (Helikopter, Gleiter) fallen zu Boden, dort kann man ihnen helfen. */
+function sinke(game, p, dt) {
+  const f = p.down.fall ||= { liegt: false }; if (f.liegt) return; const [x, y, z] = p.state.p, o = { x, y, z };
+  falle(f, o, dt, game.collision); p.state.p = [+o.x.toFixed(2), +o.y.toFixed(2), +o.z.toFixed(2)];
+}
+
 /** Alle 100 ms aus GameServer.tick: Fortschritt, Abbruch bei Entfernung, Ausbluten. */
 export function tickDowned(game, now) {
   const dt = Math.max(0, Math.min(1000, now - (game.lastDownTick || now)));
@@ -113,6 +121,7 @@ export function tickDowned(game, now) {
   for (const p of game.players.values()) {
     if (!p.down || !p.alive) continue;
     const d = p.down;
+    if (p.bot && !p.sitz && p.state?.p) sinke(game, p, dt / 1000);
     if (d.helper) {
       const h = game.players.get(d.helper);
       if (!able(h) || h.helping !== p.id || dist(h, p) > REVIVE_RANGE) cancel(game, p);
