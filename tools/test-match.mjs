@@ -54,7 +54,7 @@ try {
   assert.equal(game.startTeams,9);
   for (const b of game.players.values()) if(b.bot) game.eliminate(b,human,'stechling');
   assert.equal(game.phase,'end');
-  for(let i=0;i<121;i++) tick();
+  for(let i=0;i<211;i++) tick(); // 9 s Siegerehrung, 12 s Tabelle
   assert.equal(game.phase,'lobby');
   game.handle(host,{t:'settings',botCount:0});
   game.handle(host,{t:'start'});

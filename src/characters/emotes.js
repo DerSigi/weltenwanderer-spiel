@@ -40,7 +40,7 @@ function quat(obj, schritte) {
   }
   return q;
 }
-function dreh(obj, ...schritte) { obj.quaternion.copy(quat(obj, schritte)); }
+export function dreh(obj, ...schritte) { obj.quaternion.copy(quat(obj, schritte)); }
 // Mischt zwei Armhaltungen (Listen wie bei dreh) per Slerp
 function drehMisch(obj, a, b, f) {
   const qa = quat(obj, a);
@@ -49,7 +49,7 @@ function drehMisch(obj, a, b, f) {
 
 // Bein per IK: Fuß (Sohle) an Position fx (seitlich), fz (vorne = −), Höhe h über Boden.
 // Koordinaten im Raum der Hüfte (Drehung um y wird mitgenommen). zehen: − = Zehen nach unten.
-function bein(p, s, fx, fz, h = 0, zehen = 0) {
+export function bein(p, s, fx, fz, h = 0, zehen = 0) {
   const leg = s < 0 ? p.legL : p.legR, shin = s < 0 ? p.shinL : p.shinR, foot = s < 0 ? p.footL : p.footR;
   const hp = p.hips.position;
   const dx = fx - s * HUEFT_X; // seitlicher Versatz relativ zum Hüftgelenk
@@ -75,7 +75,7 @@ function beineFest(p, breite = 0.12, vorR = 0, vorL = 0) {
   bein(p, 1, breite - x, vorR);
 }
 // Kopf hält den Blick grob waagerecht, plus Zusatz
-function kopf(p, ex = 0, ey = 0, ez = 0) {
+export function kopf(p, ex = 0, ey = 0, ez = 0) {
   const { hips, torso, head } = p;
   head.rotation.set(-(hips.rotation.x + torso.rotation.x) * 0.8 + ex, ey, -(hips.rotation.z + torso.rotation.z) * 0.6 + ez);
 }

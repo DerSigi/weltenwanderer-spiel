@@ -320,7 +320,7 @@ const WAFFE = { aim: 0, liegt: false, pitch: 0, gier: 0, roll: 0, dy: 0, rueck: 
  * dy/rueck = Versatz nach oben/hinten, liegt = Bauchlage.
  */
 export function halteWaffe(parts, o) {
-  const { hips, torso, armL, armR, foreArmL, foreArmR, palmL, palmR, handR } = parts;
+  const { hips, torso, armL, armR, foreArmL, palmL, handR } = parts;
   // qW: Waffe → Torso
   const w = handR.children[0].userData, zwei = w.hand2 === 'pistole', a = o.aim, mi = (x, y) => x + (y - x) * a;
   qHT.copy(hips.quaternion).multiply(torso.quaternion);
@@ -331,15 +331,24 @@ export function halteWaffe(parts, o) {
   pW.y += o.dy; pW.z += o.rueck;
   pW.applyQuaternion(qW).add(armR.position);
 
-  // rechte Hand am Griff
-  qP.copy(qW).multiply(GRIFF_R); pH.copy(HOHL_R).applyQuaternion(GRIFF_R).negate().add(MITTE_R).applyQuaternion(qW).add(pW);
-  armIK(armR, foreArmR, pH, POL_R); qK.copy(armR.quaternion).multiply(foreArmR.quaternion).invert();
-  palmR.quaternion.copy(qK).multiply(qP); handR.quaternion.copy(qK).multiply(qW);
-  handR.position.copy(pW).sub(armR.position).applyQuaternion(qP.copy(armR.quaternion).invert()).sub(foreArmR.position).applyQuaternion(qP.copy(foreArmR.quaternion).invert());
+  greifeRechts(parts);
   // linke Hand am Vorderschaft bzw. um die rechte
   const G = zwei ? GRIFF_P : GRIFF_L; if (w.hand) pV.fromArray(w.hand); else pV.copy(VORN); if (!zwei) pV.z = Math.max(pV.z, -0.34);
   pH.copy(zwei ? HOHL_P : HOHL_L).applyQuaternion(G).negate().add(pV).applyQuaternion(qW).add(pW);
   armIK(armL, foreArmL, pH, POL_L); palmL.quaternion.copy(qK.copy(armL.quaternion).multiply(foreArmL.quaternion).invert()).multiply(qP.copy(qW).multiply(G));
+}
+/** Waffe nur mit der rechten Hand halten: Griff bei (x, y, z) im Raum des Oberkörpers, Richtung wie in halteWaffe im Raum der Figur. */
+export function halteEinhand(parts, [x, y, z], { pitch = 0, gier = 0, roll = 0 }, pol = POL_R) {
+  qHT.copy(parts.hips.quaternion).multiply(parts.torso.quaternion);
+  qW.copy(qHT).invert().multiply(qPitch.setFromEuler(eW.set(pitch, gier, roll, 'YXZ'))); pW.set(x, y, z);
+  greifeRechts(parts, pol);
+}
+/** Rechte Hand an den Griff der Waffe, die bei pW mit Drehung qW liegt (beide im Raum des Oberkörpers). */
+function greifeRechts({ armR, foreArmR, palmR, handR }, pol = POL_R) {
+  qP.copy(qW).multiply(GRIFF_R); pH.copy(HOHL_R).applyQuaternion(GRIFF_R).negate().add(MITTE_R).applyQuaternion(qW).add(pW);
+  armIK(armR, foreArmR, pH, pol); qK.copy(armR.quaternion).multiply(foreArmR.quaternion).invert();
+  palmR.quaternion.copy(qK).multiply(qP); handR.quaternion.copy(qK).multiply(qW);
+  handR.position.copy(pW).sub(armR.position).applyQuaternion(qP.copy(armR.quaternion).invert()).sub(foreArmR.position).applyQuaternion(qP.copy(foreArmR.quaternion).invert());
 }
 const eW = new DREI.Euler();
 const qHT = new Qt(), qW = new Qt(), qPitch = new Qt(), qP = new Qt(), qK = new Qt(), pW = new V3(), pH = new V3(), pV = new V3();
