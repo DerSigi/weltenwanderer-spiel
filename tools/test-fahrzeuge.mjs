@@ -12,7 +12,7 @@ import { makeRng } from '../src/world/noise.js';
 const karte = process.argv[3] || 'insel', viel = process.argv[2] === 'bots';
 const w = buildWorld(new Scene(), { collisionOnly: true, map: karte }), col = new Collision(w.colliders, w.terrain);
 Math.random = makeRng(+process.env.SAAT || 11);
-let now = 100000; const netz = (n) => { const l = []; return { n, l, send: s => l.push(JSON.parse(s)), letzte: t => l.filter(m => m.t === t).at(-1) }; };
+let now = 100000; const uhr = performance.now.bind(performance); performance.now = () => now; /* Spielzeit statt Rechneruhr: sonst hängt die Wegsuche der Bots von der Auslastung ab */ const netz = (n) => { const l = []; return { n, l, send: s => l.push(JSON.parse(s)), letzte: t => l.filter(m => m.t === t).at(-1) }; };
 const neu = () => { const g = new GameServer(col); g.map = karte; g.now = () => now; g.botCount = 0; return g; }, tick = (g, n = 1) => { while (n--) { now += 100; g.tick(); } };
 
 // Umrechnung hin und zurück
@@ -45,7 +45,7 @@ const neu = () => { const g = new GameServer(col); g.map = karte; g.now = () => 
 { // Bots: eine Runde, Fahrer und Piloten zählen
   const g = neu(); g.botCount = 24; g.teamSize = 2; const a = netz('Mensch'), p = g.join(a, 'M'); g.startMatch(); p.state = { p: [700, 300, 700], po: 'bus' }; const e = { fahrten: 0, mitfahrer: 0, arten: {}, weg: {}, hoehe: 0, knall: 0, vmax: 0, zeit: 0 }, alt = new Map(), art = new Map(); let ms = 0, max = 0;
   for (let i = 0; i < 2600 && g.phase === 'match'; i++) {
-    const t = performance.now(); a.l.length = 0; tick(g); const d = performance.now() - t; ms += d; max = Math.max(max, d); p.hp = 100; e.zeit = i / 10;
+    const t = uhr(); a.l.length = 0; tick(g); const d = uhr() - t; ms += d; max = Math.max(max, d); p.hp = 100; e.zeit = i / 10;
     for (const m of a.l) { if (m.t === 'fzknall') e.knall++; if (m.t === 'kill' && !g.players.get(m.killer)) e.tod = (e.tod || 0) + 1; if (m.t === 'kill' && m.w) e['w_' + m.w] = (e['w_' + m.w] || 0) + 1; }
     for (const f of g.fz.values()) { const b = g.players.get(f.s[0]); if (b) { if (art.get(f.id) !== b.id) { art.set(f.id, b.id); e.fahrten++; e.arten[f.a] = (e.arten[f.a] || 0) + 1; } const v = Math.hypot(f.z.vx, f.z.vz); e.weg[f.a] = (e.weg[f.a] || 0) + v * 0.1; e.vmax = Math.max(e.vmax, v); if (f.a === 'heli') e.hoehe = Math.max(e.hoehe, f.z.y - heightAt(f.z.x, f.z.z)); } const n = f.s.slice(1).filter(Boolean).length; e.mitfahrer = Math.max(e.mitfahrer, n); assert.ok(Number.isFinite(f.z.x + f.z.y + f.z.ya), 'Zustand gültig'); }
     if (viel && i % 100 === 0) for (const f of g.fz.values()) if (f.s.some(Boolean)) console.log((i / 10).toFixed(0).padStart(4), f.a, f.s.join(), 'v', Math.hypot(f.z.vx, f.z.vz).toFixed(1), 'ort', f.z.x.toFixed(0), f.z.y.toFixed(1), f.z.z.toFixed(0), 'h', (f.z.y - heightAt(f.z.x, f.z.z)).toFixed(1), g.players.get(f.s[0])?.ai.flug || '', 'steckt', g.players.get(f.s[0])?.ai.steckt, 'hp', f.hp | 0);

@@ -97,7 +97,7 @@ export function createKillcam(o) {
       else schreib(t, m, m.t === 'tuer' ? o.col.tueren?.zustand[m.id] || 0 : m.t === 'sitz' ? o.fahrzeuge().liste.get(m.f)?.s : undefined);
       // Der Niederschlag kann länger her sein als der Mitschnitt reicht: Szene gleich danach schneiden und aufheben
       if (nieder && !nieder.fertig && t > nieder.t + NACH) { nieder.fertig = true; nieder.szene = nieder.by && nieder.by !== me.id ? schneiden(nieder.t, nieder.by, nieder.w, Infinity) : null; }
-      if (m.t !== 'kill' || m.victim !== me.id || !m.killer || m.killer === me.id || o.modus().bombe) return;
+      if (m.t !== 'kill' || m.victim !== me.id || !m.killer || m.killer === me.id || o.modus().kauf) return;
       const vom = nieder && nieder.by === m.killer, mitte = vom ? nieder.t : m.bleed ? wunde(m.killer) : t;
       if (mitte != null) tod = { ab: t, t: mitte, by: m.killer, w: m.w, wieder: m.wieder ? t + m.wieder - m.now : 0, szene: vom ? nieder.szene : null };
     },

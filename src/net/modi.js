@@ -10,6 +10,7 @@ import { spawnArenaBots, updateArenaBots } from './botsArena.js';
 import { siegerehrung, beenden } from './siegerehrung.js';
 
 /** teams: 0 = jeder gegen jeden, 2 = Blau gegen Rot. ziel = Punkte zum Sieg. plaetze = feste Spielerzahl, Bots füllen auf.
+ *  koop = alle Menschen in einem Team gegen den Server, Bots füllen es höchstens bis zu dieser Zahl auf.
  *  gross = läuft auf den großen Karten, ohneBots = nur Menschen. */
 export const MODI = [
   { id: 'royale', name: 'Battle Royale', kurz: 'Absprung, Beute, schrumpfende Zone. Wer übrig bleibt, gewinnt.' },
@@ -21,6 +22,7 @@ export const MODI = [
   { id: 'herrschaft', name: 'Herrschaft', arena: true, teams: 2, ziel: 200, minuten: 12, kurz: 'Erobert die Punkte A, B und C. Jeder gehaltene Punkt zählt für euch.' },
   { id: 'marken', name: 'Marken sammeln', arena: true, teams: 2, ziel: 40, minuten: 10, kurz: 'Ein Abschuss zählt erst, wenn dein Team die Marke des Gegners aufhebt.' },
   { id: 'bombe', name: 'Sprengsatz', arena: true, teams: 2, ziel: 7, minuten: 60, plaetze: 10, kurz: 'Fünf gegen fünf, ein Leben je Runde. Legt den Sprengsatz oder entschärft ihn, dazwischen kauft ihr ein. Sieben Runden gewinnen.' },
+  { id: 'zombies', name: 'Zombies', arena: true, teams: 2, ziel: 10, minuten: 0, koop: 4, kurz: 'Haltet gemeinsam immer stärkere Wellen auf. Zwischen den Wellen kauft ihr ein, ab zehn überstandenen zählt es als Sieg.' },
   { id: 'surf', name: 'Surf', arena: true, gross: true, ohneBots: true, teams: 0, ziel: Infinity, minuten: 1440, kurz: 'Endloser Surf-Parcours hoch über der Karte, jede Runde neu. Nur mit Messer, ohne Zeitlimit.' }, // surf.js
 ];
 export const modusById = (id) => MODI.find(m => m.id === id) || MODI[0];
