@@ -96,6 +96,8 @@ export function createGrafik(renderer, scene, camera, himmel) {
       return clamp(mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602)*v,0.,1.); }
     float h1(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
     vec3 hol(vec2 uv){ return textureLod(tC,uv,0.).rgb; }
+    vec4 giftBei(float z){ vec2 gs=vec2(textureSize(tGas,0)),gp=vUv*gs-.5,gf=fract(gp); ivec2 gi=ivec2(floor(gp)); float gw=0.; vec4 s=vec4(0.);
+      for(int i=0;i<4;i++){ ivec2 e=ivec2(i&1,i>>1),q=clamp(gi+e,ivec2(0),ivec2(gs)-1); float w=(e.x==1?gf.x:1.-gf.x)*(e.y==1?gf.y:1.-gf.y)/(.02+abs(texelFetch(tH,q,0).a-z)/z)+1e-5; s+=texelFetch(tGas,q,0)*w; gw+=w; } return s/gw; }
     void main(){ vec2 m=vUv-.5; float r2=dot(m,m); float d=textureLod(tD,vUv,0.).r; vec3 v=blick(vUv,d); vec3 c;
       vec2 ca=m*r2*.006; c=vec3(hol(vUv+ca).r,hol(vUv).g,hol(vUv-ca).b);
       #if BLUR_N>0
@@ -106,7 +108,11 @@ export function createGrafik(renderer, scene, camera, himmel) {
       vec3 nb=(hol(vUv+vec2(uPx.x,0.))+hol(vUv-vec2(uPx.x,0.))+hol(vUv+vec2(0.,uPx.y))+hol(vUv-vec2(0.,uPx.y)))*.25; c=max(c+clamp(c-nb,-.12*c,.12*c)*.4,0.);
       if(d<1.){ c*=mix(1.,textureLod(tAO,vUv,0.).r,smoothstep(300.,60.,-v.z)*.85); if(v.z<-1.2) c=nebel(c,v); }
       // Giftgas: vier Nachbarn aus dem halben Bild, nach Tiefe gewichtet (sonst Säume an Hauskanten)
-      vec4 gift=vec4(0.,0.,0.,1.); if(uImGas>=0.){ vec2 gs=vec2(textureSize(tGas,0)),gp=vUv*gs-.5,gf=fract(gp); ivec2 gi=ivec2(floor(gp)); float gw=0.; gift=vec4(0.); for(int i=0;i<4;i++){ ivec2 e=ivec2(i&1,i>>1),q=clamp(gi+e,ivec2(0),ivec2(gs)-1); float zt=d<1.?-v.z:5000.,w=(e.x==1?gf.x:1.-gf.x)*(e.y==1?gf.y:1.-gf.y)/(.02+abs(texelFetch(tH,q,0).a-zt)/zt)+1e-5; gift+=texelFetch(tGas,q,0)*w; gw+=w; } gift/=gw; c=c*gift.a+gift.rgb; }
+      // Kantenpunkte sind durch die Kantenglättung aus Vorder- und Hintergrund gemischt: wieder trennen und jeden Teil mit seinem Gas belegen, sonst leuchten Dachkanten
+      vec4 gift=vec4(0.,0.,0.,1.); if(uImGas>=0.){ float zn=d<1.?-v.z:5000.,zf=zn; vec2 fern=vec2(0.); for(int i=0;i<4;i++){ vec2 u=vec2(i==0?1:i==1?-1:0,i==2?1:i==3?-1:0)*uPx; float e=textureLod(tD,vUv+u,0.).r,z=e<1.?-blick(vUv+u,e).z:5000.; if(z>zf){ zf=z; fern=u; } }
+        gift=giftBei(zn); vec3 davor=c*gift.a+gift.rgb;
+        if(zf>zn*1.25+1.){ vec3 cf=hol(vUv+fern),cn=hol(vUv-fern),q=cf-cn; float k=clamp(dot(hol(vUv)-cn,q)/max(dot(q,q),1e-4),0.,1.); vec4 gf=giftBei(zf); davor=mix(cn*gift.a+gift.rgb,cf*gf.a+gf.rgb,k); }
+        c=davor; }
       if(uUnter>.5) c=mix(c*vec3(.35,.62,.62),vec3(.02,.09,.1),1.-exp(v.z*.16));
       // Lichtschein der Sonne durch Lücken
       if(uSonneUv.z>0.){ vec2 u=vUv,s=(uSonneUv.xy-vUv)/14.; float a=0.; for(int i=0;i<14;i++){ u+=s*(.7+.6*h1(gl_FragCoord.xy)); a+=step(2000.,textureLod(tH,clamp(u,0.,1.),0.).a); } c+=vec3(1.,.74,.46)*a/14.*uSonneUv.z*.34*gift.a*exp(-length((uSonneUv.xy-vUv)*vec2(uPx.y/uPx.x,1.))*2.3); }

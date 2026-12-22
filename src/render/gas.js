@@ -38,8 +38,8 @@ float dichte(vec3 p, out float hoch){
   float r=length(p.xz-uGas.xy)-uGas.z, h=p.y-textureLod(tBoden,p.xz/uWelt+.5,0.).r;
   float a=textureLod(tWolke,p*.0062+vec3(uGasZeit*.006,-uGasZeit*.004,uGasZeit*.003),0.).r;
   float b=textureLod(tWolke,p*vec3(.021,.027,.021)+vec3(-uGasZeit*.011,-uGasZeit*.02,uGasZeit*.013),0.).r;
-  float oben=14.+62.*a+16.*b; hoch=clamp(h/oben,0.,1.);
-  return smoothstep(-2.5,5.,r+(b-.5)*13.)*smoothstep(1.,.45,hoch)*(.22+2.1*b*b+.5*a);
+  float oben=10.+58.*a*a+30.*b; hoch=clamp(h/oben,0.,1.);
+  return smoothstep(-2.5,5.,r+(b-.5)*13.)*smoothstep(1.,.6,hoch)*(.12+3.2*b*b*b+.75*a*a+1.3*b*smoothstep(0.,7.,r)*smoothstep(40.,14.,r)*smoothstep(.85,.25,hoch)); // vorne eine dichtere Front, damit die Grenze klar lesbar ist
 }
 void main(){
   float weit=textureLod(tH,vUv,0.).a; vec3 v=blick(vUv,.5); v/=-v.z; float lang=length(v), ende=min(weit*lang,1500.); vec3 r=mat3(uInvV)*v/lang;
@@ -53,8 +53,8 @@ void main(){
   for(int i=0;i<GAS_N;i++){
     float s0=pow(float(i)/float(GAS_N),1.7)*L, s1=pow(float(i+1)/float(GAS_N),1.7)*L, s=mix(s0,s1,j), t=s<vorn?von+s:start+s-vorn; vec3 p=uAuge+r*t;
     float d=dichte(p,hoch)*uGas.w; if(d<.0008) continue;
-    float schatten=exp(-dichte(p+uSonne*11.,hs)*uGas.w*16.);
-    vec3 farbe=mix(vec3(.085,.115,.008),vec3(.50,.60,.045),clamp(hoch*.55+schatten*.62,0.,1.))+vec3(.75,.68,.10)*pow(sonne,6.)*schatten*.5;
+    float schatten=exp(-(dichte(p+uSonne*7.,hs)*13.+dichte(p+uSonne*20.,hs)*18.)*uGas.w);
+    vec3 farbe=mix(vec3(.050,.066,.007),vec3(.47,.50,.055),clamp(hoch*hoch*.3+schatten*.9,0.,1.))+vec3(.75,.62,.12)*pow(sonne,6.)*schatten*.45;
     float w=1.-exp(-d*(s1-s0)); c+=T*w*farbe; tief+=T*w*t; T*=1.-w; if(T<.012) break;
   }
   if(T<.999){ float g=1.-T; vec3 k=c/g; c=mix(k,nebel(k,v/lang*(tief/g)),.62)*g; }

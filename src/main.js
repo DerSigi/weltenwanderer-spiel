@@ -63,7 +63,7 @@ const texturenBereit = ladeTexturen(TEXTUREN, grafik.qualitaet.textur).then(() =
 // Karte: ?karte=<id> für Testbilder, sonst die zuletzt gewählte. Der Server legt sie beim Beitreten fest.
 let chosenMap = cleanMap(params.get('karte') || (() => { try { return localStorage.getItem('ww-map'); } catch (e) { return null; } })());
 let world = buildWorld(scene, { lowDetail: !!SHOT, map: chosenMap });
-let maske = grundrisse(world.colliders), karte = null; // Luftbild für Minikarte und Inselkarte (kartenbild.js), entsteht beim ersten Zeichnen
+let maske = grundrisse(world.colliders, world.grundrisse), karte = null; // Luftbild für Minikarte und Inselkarte (kartenbild.js), entsteht beim ersten Zeichnen
 const luftbild = () => karte ||= kartenBild(world.terrain, maske);
 const col = new Collision(world.colliders, world.terrain);
 world.colliders.length = 0;
@@ -72,7 +72,7 @@ grafik.onStufe(q => world.gras?.userData.dichte(q.gras));
 function switchWorld(id) {
   id = cleanMap(id); if (id === world.map) return false;
   world.dispose(); world = buildWorld(scene, { lowDetail: !!SHOT, map: id });
-  maske = grundrisse(world.colliders); karte = null; col.reset(world.colliders, world.terrain); world.colliders.length = 0;
+  maske = grundrisse(world.colliders, world.grundrisse); karte = null; col.reset(world.colliders, world.terrain); world.colliders.length = 0;
   for (const c of containers) scene.remove(c.group); containers.length = 0; placeContainers();
   for (const iid of [...items.keys()]) removeItem(iid);
   for (const [rid, r] of remotes) if (r.dummy) removeRemote(rid);

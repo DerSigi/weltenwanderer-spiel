@@ -75,7 +75,7 @@ export function createTeamMap(o) {
     // Giftgas außerhalb des sicheren Kreises, nächster Kreis weiß
     if (v.zone) {
       const x = toMap(v.zone.x), z = toMap(v.zone.z), r = Math.max(0, v.zone.r * k), t = performance.now();
-      muster ||= cx.createPattern(gasKachel(), 'repeat'); muster.setTransform?.(new DOMMatrix().translate(t * 0.004 % (128 * u), t * 0.0026 % (128 * u)).scale(u));
+      muster ||= cx.createPattern(gasKachel(), 'repeat'); muster.setTransform?.(new DOMMatrix().translate(t * 0.004 % (384 * u), t * 0.0026 % (384 * u)).scale(3 * u));
       cx.fillStyle = muster; cx.beginPath(); cx.rect(0, 0, W, W); if (r > 0) { cx.moveTo(x + r, z); cx.arc(x, z, r, 0, Math.PI * 2, true); } cx.fill('evenodd');
       if (r > 0) { cx.beginPath(); cx.arc(x, z, r, 0, 7); cx.strokeStyle = '#141a02c0'; cx.lineWidth = 7 * u; cx.stroke(); cx.strokeStyle = GAS_FARBE; cx.lineWidth = 3.5 * u; cx.stroke(); }
     }

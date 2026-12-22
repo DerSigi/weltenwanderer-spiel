@@ -5,16 +5,17 @@ import { WORLD_SIZE, WATER_LEVEL, ROADS, heightAt, extraMapColor } from '../worl
 const N = 1024, M = 2048; // Gelände / fertiges Bild (Kantenlänge in Punkten)
 const misch = (a, b, t) => { t = Math.max(0, Math.min(1, t)); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; };
 const FLACH = [58, 92, 104], TIEF = [22, 42, 54], SAND = [164, 150, 116], WIESE = [92, 104, 66], HOCH = [84, 88, 66], FELS = [122, 118, 108], SCHNEE = [214, 219, 222];
-function farbe(h) {
+function farbe(h, x, z) {
   if (h < WATER_LEVEL) return misch(FLACH, TIEF, -h / 9);
-  const e = extraMapColor(h); if (e) { const g = (e[0] + e[1] + e[2]) / 3; return misch(e, [g, g, g], 0.4).map(v => v * 0.68); }
+  const e = extraMapColor(h, x, z); if (e) { const g = (e[0] + e[1] + e[2]) / 3; return misch(e, [g, g, g], 0.4).map(v => v * 0.68); }
   return h < 2 ? SAND : h < 60 ? misch(WIESE, HOCH, h / 60) : h < 130 ? misch(HOCH, FELS, (h - 60) / 60) : misch(FELS, SCHNEE, (h - 135) / 25);
 }
 
-/** Punkte über Kopfhöhe je Rasterzelle merken. Muss laufen, bevor die Kollisionsformen freigegeben werden. */
-export function grundrisse(colliders) {
+/** Punkte über Kopfhöhe je Rasterzelle merken. rechtecke (optional): Häuser ohne Kollisionsform als [x, z, breite, tiefe] in Metern. Muss laufen, bevor die Kollisionsformen freigegeben werden. */
+export function grundrisse(colliders, rechtecke = []) {
   const maske = new Uint8Array(M * M), s = M / WORLD_SIZE, h = M / 2;
   const punkt = (x, z) => { const i = x * s + h | 0, j = z * s + h | 0; if (i >= 0 && j >= 0 && i < M && j < M) maske[j * M + i] = 1; };
+  for (const [x, z, b, t] of rechtecke) for (let v = -t / 2; v <= t / 2; v += 1 / s) for (let u = -b / 2; u <= b / 2; u += 1 / s) punkt(x + u, z + v);
   for (const g of colliders) {
     if (g.userData.oberflaeche === 'rinde' || !g.attributes.position) continue;
     const p = g.attributes.position, idx = g.index, n = idx ? idx.count : p.count; if (p.count > 200000) continue;
@@ -39,7 +40,7 @@ export function kartenBild(terrain, maske) {
   }
   const grob = document.createElement('canvas'); grob.width = grob.height = N; const gc = grob.getContext('2d'), img = gc.createImageData(N, N), D = img.data;
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-    const o = j * N + i, h = H[o], c = farbe(h); let l = 1;
+    const o = j * N + i, h = H[o], c = farbe(h, (i + 0.5) * m - WORLD_SIZE / 2, (j + 0.5) * m - WORLD_SIZE / 2); let l = 1;
     if (h > WATER_LEVEL) {
       const dx = (H[o + (i < N - 1 ? 1 : 0)] - H[o - (i ? 1 : 0)]) / (2 * m), dz = (H[o + (j < N - 1 ? N : 0)] - H[o - (j ? N : 0)]) / (2 * m);
       l = 1 + Math.max(-0.5, Math.min(0.42, (dx + dz) * 0.75)); // Licht von Nordwesten
