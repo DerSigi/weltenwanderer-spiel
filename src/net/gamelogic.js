@@ -168,7 +168,7 @@ export class GameServer {
         if (this.phase !== 'lobby') break;
         const klein = modusById(this.spielart).arena, t = Math.max(0, Math.min(klein ? 2 : 12, msg.team | 0));
         if (t && [...this.players.values()].filter(o => o.team === t && o !== p).length >= (klein ? 12 : this.teamSize)) { this.sendTo(p, { t: 'toast', text: `Team ${t} ist voll` }); break; }
-        p.team = t; this.broadcast(this.lobbyInfo()); break;
+        p.team = p.teamWunsch = t; this.broadcast(this.lobbyInfo()); break;
       }
       case 'settings': {
         if (p.id !== this.host || this.phase !== 'lobby') break;
@@ -227,6 +227,7 @@ export class GameServer {
   /** Spielart wählen: die Modi laufen auf der zuletzt gewählten kleinen Karte, Battle Royale auf der zuletzt gewählten großen. */
   setSpielart(id) {
     const m = modusById(id), l = kartenFuer(m); if (!l.length) return;
+    if (m.id !== this.spielart) for (const p of this.players.values()) p.team = p.teamWunsch = 0; // Teamwahl gilt nur für die Spielart, in der sie getroffen wurde
     this.spielart = m.id;
     if (!l.some(k => k.id === this.map)) this.setMap((l.find(k => k.id === (m.arena ? this.arenaMap : this.royaleMap)) || l[0]).id);
   }
@@ -343,11 +344,25 @@ export class GameServer {
     this.timers.length = 0; this.modus = null;
     clearBots(this);
     this.phase = 'lobby'; this.items.clear(); this.opened.clear(); tuerenZu(this); this.bus = null; this.zone = null;
-    for (const p of this.players.values()) { p.alive = true; p.hp = 100; p.shield = 0; p.state = null; p.kills = 0; p.inMatch = false; p.ping = null; p.bleed = { light: false, heavy: false }; p.down = null; p.helping = 0; p.aus = false; }
+    for (const p of this.players.values()) { p.alive = true; p.hp = 100; p.shield = 0; p.state = null; p.kills = 0; p.inMatch = false; p.ping = null; p.bleed = { light: false, heavy: false }; p.down = null; p.helping = 0; p.aus = false; p.team = p.teamWunsch || 0; }
     for (const p of this.players.values()) this.sendTo(p, { t: 'phase', phase: 'lobby', spawn: this.lobbySpot() });
     aufstellen(this); this.broadcast(this.lobbyInfo());
   }
 
+  /**
+   * Battle Royale: Menschen aus einer Lobby spielen zusammen. Es zählt nur die eigene Teamwahl aus der Lobby, nie das Team der letzten Runde.
+   * Wer nichts gewählt hat, kommt in das vollste Team mit freiem Platz; passen nicht alle in eines, füllt sich in Beitrittsreihenfolge das nächste.
+   */
+  teamsBilden(list) {
+    if (this.teamSize === 1) { list.forEach(p => p.team = p.id); return; }
+    const zahl = new Map(), rein = (p, t) => { p.team = t; zahl.set(t, (zahl.get(t) || 0) + 1); }, offen = [];
+    for (const p of list) if (p.teamWunsch && (zahl.get(p.teamWunsch) || 0) < this.teamSize) rein(p, p.teamWunsch); else offen.push(p);
+    for (const p of offen) {
+      let t = [...zahl].filter(([, n]) => n < this.teamSize).sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]?.[0];
+      if (!t) for (t = 1; zahl.has(t);) t++;
+      rein(p, t);
+    }
+  }
   startMatch() {
     const list = [...this.players.values()];
     if (!list.length) return;
@@ -356,14 +371,7 @@ export class GameServer {
       this.items.clear(); this.opened.clear(); tuerenZu(this); this.bus = null; this.zone = null; this.phase = 'match'; this.lastBotTick = this.now();
       this.modus = neuerModus(this, this.spielart, extraMap().arena); this.modus.start(); return;
     }
-    // Teams auffüllen
-    if (this.teamSize === 1) list.forEach(p => p.team = p.id);
-    else {
-      const count = (t) => list.filter(p => p.team === t).length;
-      for (const p of list) if (!p.team || count(p.team) > this.teamSize) {
-        p.team = 0; let t = 1; while (count(t) >= this.teamSize) t++; p.team = t;
-      }
-    }
+    this.teamsBilden(list);
     list.forEach(p => { p.inMatch = true; p.alive = true; p.hp = 100; p.shield = 0; p.kills = 0; p.ping = null; p.bleed = { light: false, heavy: false }; p.down = null; p.helping = 0; });
     for (const p of list) p.state = null;
     this.items.clear(); this.opened.clear(); tuerenZu(this);
