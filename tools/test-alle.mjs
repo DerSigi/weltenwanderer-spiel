@@ -1,10 +1,13 @@
 // Startet alle Tests aus tools/tests.txt gleichzeitig: node tools/test-alle.mjs
+// Tests mit dem Zusatz „allein“ messen echte Rechenzeit und laufen danach einzeln, sonst bremsen die anderen sie aus.
 // Zeigt von jedem Test das Ende der Ausgabe, von fehlgeschlagenen mehr. Exit-Code 1, sobald einer scheitert.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 
 const tests = fs.readFileSync(new URL('./tests.txt', import.meta.url), 'utf8')
   .split('\n').map(z => z.trim()).filter(z => z && !z.startsWith('#'));
+const allein = tests.filter(z => / allein$/.test(z)).map(z => z.replace(/ allein$/, ''));
+const zusammen = tests.filter(z => !/ allein$/.test(z));
 if (!tests.length) { console.error('tools/tests.txt enthält keine Tests'); process.exit(1); }
 
 const lauf = datei => new Promise(fertig => {
@@ -16,7 +19,8 @@ const lauf = datei => new Promise(fertig => {
   kind.on('close', code => fertig({ datei, ok: code === 0, text, s: ((Date.now() - start) / 1000).toFixed(0) }));
 });
 
-const ergebnisse = await Promise.all(tests.map(lauf));
+const ergebnisse = await Promise.all(zusammen.map(lauf));
+for (const t of allein) ergebnisse.push(await lauf(t));
 ergebnisse.sort((a, b) => b.ok - a.ok); // Fehler ans Ende, dort sucht man zuerst
 for (const e of ergebnisse) {
   console.log(`\n${e.ok ? 'ok    ' : 'FEHLER'} ${e.datei} (${e.s} s)`);

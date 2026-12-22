@@ -1,5 +1,6 @@
 # Tests, die vor jedem Merge und jeder Auslieferung laufen (node tools/test-alle.mjs).
 # Ein Test je Zeile. Neue Tests hier eintragen, nicht in .github/workflows.
+# Zusatz „allein“: Der Test misst echte Rechenzeit und läuft nach den anderen einzeln.
 tools/test-animation.mjs
 tools/test-match.mjs
 tools/test-bots-ki.mjs
@@ -15,7 +16,7 @@ tools/test-messer.mjs
 tools/test-revive.mjs
 tools/test-ping.mjs
 tools/test-karten.mjs
-tools/test-stadt.mjs
+tools/test-stadt.mjs allein
 tools/test-bruecke.mjs
 tools/test-interaktiv.mjs
 tools/test-fahrzeuge.mjs
