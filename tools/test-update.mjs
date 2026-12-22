@@ -15,20 +15,20 @@ try {
   game.handle(conn, { t: 'start' }); assert.equal(game.phase, 'match'); fs.writeFileSync(datei, '{"version":"9.9"}'); sek(200);
   assert.deepEqual([letzte().st, letzte().version], ['wartet', '9.9']); assert(!da() && !game.startSperre, 'mitten in der Runde passiert nichts');
   game.phase = 'end'; sek(5); assert.equal(letzte().st, 'wartet', 'Siegerbildschirm gehört zur Runde');
-  game.phase = 'lobby'; sek(1); assert.deepEqual([letzte().st, letzte().rest], ['countdown', 60000]); sek(30); assert(letzte().rest <= 33000 && letzte().rest >= 28000, 'Restzeit läuft');
-  game.handle(conn, { t: 'start' }); assert.equal(game.phase, 'lobby', 'keine neue Runde im Countdown'); assert(/Update/.test(post.at(-1).text)); sek(29); assert(!da()); sek(1); assert(da(), 'nach 60 s frei'); assert.equal(letzte().st, 'neustart');
+  game.phase = 'lobby'; sek(1); assert(da(), 'Runde aus: sofort frei'); assert.equal(letzte().st, 'neustart');
+  game.handle(conn, { t: 'start' }); assert.equal(game.phase, 'lobby', 'keine neue Runde vor dem Neustart'); assert(/Update/.test(post.at(-1).text));
   sek(121); assert(!da() && !fs.existsSync(datei) && !game.startSperre, 'Skript meldet sich nicht: normal weiter'); assert.equal(letzte().st, null);
-  fs.writeFileSync(datei, '{"version":"9.9"}'); sek(3); assert(game.startSperre); fs.rmSync(datei); sek(1); assert(!game.startSperre && letzte().st === null, 'abgesagt'); game.handle(conn, { t: 'start' }); assert.equal(game.phase, 'match', 'danach startet wieder eine Runde');
+  fs.writeFileSync(datei, '{"version":"9.9"}'); sek(1); assert(game.startSperre && da()); fs.rmSync(datei); sek(1); assert(!game.startSperre && !da() && letzte().st === null, 'abgesagt'); game.handle(conn, { t: 'start' }); assert.equal(game.phase, 'match', 'danach startet wieder eine Runde');
   game.leave(conn); fs.writeFileSync(datei, 'kaputt'); sek(1); assert(da(), 'niemand da: sofort'); fs.rmSync(datei); fs.rmSync(bereit);
 
   const port = 20000 + Math.floor(Math.random() * 20000), prog = ['../dist/weltenwanderer-server.cjs', '../weltenwanderer-server.cjs'].map(f => fileURLToPath(new URL(f, import.meta.url))).find(f => fs.existsSync(f));
   const s = spawn(process.execPath, [prog, String(port)], { env: { ...process.env, WW_UPDATE_DATEI: datei, WW_PROFILE: path.join(ordner, 'profile.json') }, stdio: 'ignore' });
   try {
     let a; await bis(async () => a = await new Promise(f => { const x = new WebSocket(`ws://localhost:${port}/ws`); x.on('open', () => f(x)); x.on('error', () => f(null)); }), 'Server läuft');
-    const b = [], spaet = [], hat = (l, st) => l.some(m => m.t === 'update' && m.st === st); a.on('message', d => b.push(JSON.parse(d))); a.send('{"t":"hello","name":"A"}'); await bis(() => b.some(m => m.t === 'welcome'), 'beigetreten');
-    fs.writeFileSync(datei, '{"version":"9.9"}'); await bis(() => hat(b, 'countdown'), 'Countdown');
-    const c = new WebSocket(`ws://localhost:${port}/ws`); c.on('message', d => spaet.push(JSON.parse(d))); await new Promise(f => c.on('open', f)); c.send('{"t":"hello","name":"B"}'); await bis(() => hat(spaet, 'countdown'), 'Spätbeitreter sieht den Countdown');
-    assert(spaet.find(m => m.t === 'update').rest < 60000 && !da()); a.close(); c.close(); await bis(da, 'alle weg: sofort frei');
+    const b = [], hat = (st) => b.some(m => m.t === 'update' && m.st === st); a.on('message', d => b.push(JSON.parse(d))); a.send('{"t":"hello","name":"A"}'); await bis(() => b.some(m => m.t === 'welcome'), 'beigetreten');
+    a.send('{"t":"start"}'); await bis(() => b.some(m => m.t === 'phase'), 'Runde läuft');
+    fs.writeFileSync(datei, '{"version":"9.9"}'); await bis(() => hat('wartet'), 'wartet auf die Runde'); assert(!da());
+    a.close(); await bis(da, 'alle weg: sofort frei');
   } finally { s.kill(); }
-  console.log('OK · Update: Runde abwarten, warnen, Startsperre, Freigabe, Absage');
+  console.log('OK · Update: Runde abwarten, Startsperre, Freigabe, Absage');
 } finally { fs.rmSync(ordner, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }); }
