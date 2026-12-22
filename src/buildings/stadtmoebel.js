@@ -67,7 +67,11 @@ export function buildSeecontainer(ctx) {
 }
 export function buildMuellcontainer(ctx) {
   const K = start(ctx); K.nur(() => K.kasten(-0.75, 0.75, 0, 1.3, -1, 1, GRUEN, 'nur'));
-  K.optik(() => { K.kasten(-0.7, 0.7, 0.14, 1.12, -0.98, 0.98, GRUEN); K.S.setz(RAHMEN, new K.T.BoxGeometry(1.5, 0.05, 1.98), [0, 1.2, 0], [0, 0, 0.12]); if (!K.nah) return; for (const q of [-0.6, 0, 0.6]) for (const s of [-1, 1]) K.kasten(s * 0.72 - 0.03, s * 0.72 + 0.03, 0.14, 1.1, q - 0.04, q + 0.04, GRUEN); for (const x of [-0.55, 0.55]) for (const q of [-0.8, 0.8]) K.S.add(GUMMI, new K.T.CylinderGeometry(0.08, 0.08, 0.05, 10).rotateZ(Math.PI / 2).translate(x, 0.08, q)); for (let i = 0; i < 5; i++) K.S.add(RAHMEN, new K.T.SphereGeometry(0.27, 8, 6).scale(1, 0.75, 1).translate(-1.05 + K.z() * 0.2, 0.2, -0.9 + i * 0.42)); });
+  K.optik(() => { K.kasten(-0.7, 0.7, 0.14, 1.12, -0.98, 0.98, GRUEN); K.S.setz(RAHMEN, new K.T.BoxGeometry(1.5, 0.05, 1.98), [0, 1.2, 0], [0, 0, 0.12]); if (!K.nah) return; for (const q of [-0.6, 0, 0.6]) for (const s of [-1, 1]) K.kasten(s * 0.72 - 0.03, s * 0.72 + 0.03, 0.14, 1.1, q - 0.04, q + 0.04, GRUEN); for (const x of [-0.55, 0.55]) for (const q of [-0.8, 0.8]) K.S.add(GUMMI, new K.T.CylinderGeometry(0.08, 0.08, 0.05, 10).rotateZ(Math.PI / 2).translate(x, 0.08, q)); 
+    for (let i = 0; i < 5; i++) { // Müllsäcke: beulig, oben zugebunden, unregelmäßig hingeworfen
+      const r = 0.24 + K.z() * 0.12, o = i * 2.1, S = new K.T.SphereGeometry(1, 10, 8), P = S.attributes.position; for (let j = 0; j < P.count; j++) { const x = P.getX(j), y = P.getY(j), q = P.getZ(j), f = 1 + 0.13 * Math.sin(x * 5 + o) * Math.cos(q * 4 - o) + 0.07 * Math.sin(y * 9 + x * 6 + o); P.setXYZ(j, x * f, Math.max(-0.62, y * f), q * f); }
+      const x = -1.02 - K.z() * 0.22, q = -0.95 + i * 0.47 + (K.z() - 0.5) * 0.16; K.S.setz(SCHWARZ, S, [x, r * 0.6, q], [0, o, (K.z() - 0.5) * 0.4], [r * 1.15, r * 0.98, r]); K.S.setz(SCHWARZ, new K.T.ConeGeometry(0.05, 0.13, 6), [x, r * 1.6, q], [Math.PI, o, 0.2]);
+    } });
   return K.fertig('Müllcontainer', 1.2);
 }
 
