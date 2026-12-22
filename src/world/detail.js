@@ -17,7 +17,7 @@ void dreiachs(vec3 p, vec3 n, float lay, out vec4 farbe, out vec3 dn){
 // Eine Lage mit fertigen Flächenkoordinaten (Gebäude)
 void flaeche(vec2 u, vec2 dx, vec2 dy, float lay, out vec4 farbe, out vec3 dn){ vec4 m=uMittel[int(lay)], t=textureGrad(uTexN,vec3(u,lay),dx,dy); farbe=vec4(textureGrad(uTexC,vec3(u,lay),dx,dy).rgb/m.rgb,t.b/m.a); dn=vec3(t.xy*2.0-1.0,0.0); }`;
 // Verwitterung der Gebäude. Die Geometrie bringt Meter-Koordinaten mit (uv, längs der Faser bzw. nach oben, siehe baukasten.js); vOrt = Ort im Modell
-// (y = Höhe über dem Boden). vZus: x = innen, y = Zufall je Bauteil, z = Bretterfläche, w = Hirnholz. wu = Meter auf der Fläche,
+// (y = Höhe über dem Boden). vZus: x = innen (0,8 = beleuchteter Raum der Stadthäuser), y = Zufall je Bauteil, z = Bretterfläche, w = Hirnholz. wu = Meter auf der Fläche,
 // wg/wk = großes und kleines Fleckenmuster über alle Flächen hinweg, wl = Laufspuren, wu2 = Spritzwasser, oben = Fläche zeigt nach oben.
 const WETTER_GLSL = `
 varying vec3 vOrt; varying vec4 vZus; varying vec2 vM; varying float vZf;
@@ -113,7 +113,9 @@ export function finishSurface(mat, { surf = 'polymer', kachel = 1, staerke = 1, 
         { vec3 X=dFdx(vViewPosition),Y=dFdy(vViewPosition),a=cross(Y,normal),b=cross(normal,X); float d=dot(X,a); vec2 h=clamp(vec2(dFdx(wHub),dFdy(wHub)),-.02,.02); if(abs(d)>1e-12) normal=normalize(abs(d)*normal+sign(d)*(h.x*a+h.y*b)*exp(-length(vViewPosition)*.05)); }` : ''}`)
       .replace('#include <opaque_fragment>', wetter ? 'if(!(outgoingLight.r+outgoingLight.g+outgoingLight.b<4000.0)) outgoingLight=diffuseColor.rgb*.3; outgoingLight=min(outgoingLight,vec3(14.0));\n#include <opaque_fragment>' : '#include <opaque_fragment>') // einzelne ungültige Bildpunkte würden im Bloom das ganze Bild verderben, die Sonne in einer Pfütze die Umgebungskarte
       .replace('#include <aomap_fragment>', wetter ? `#include <aomap_fragment>
-        { float wo=mix(1.0,.22,vZus.x); ${wetter === 'glas' ? 'wo*=1.0-wLoch*.8;' : ''} reflectedLight.indirectDiffuse*=wo*mix(vec3(1.0),vec3(1.25,1.0,.72),vZus.x); reflectedLight.indirectSpecular*=wo; }` : '#include <aomap_fragment>');
+        { float wo=mix(1.0,.22,vZus.x); ${wetter === 'glas' ? 'wo*=1.0-wLoch*.8;' : ''} reflectedLight.indirectDiffuse*=wo*mix(vec3(1.0),vec3(1.25,1.0,.72),vZus.x); reflectedLight.indirectSpecular*=wo;
+          float lampe=step(.72,vZus.x)*step(vZus.x,.88); if(lampe>.5){ float hoch=dot(normal,normalize((viewMatrix*vec4(0.0,1.0,0.0,0.0)).xyz)), etage=floor((vOrt.y-.1)/3.4); reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(1.0,.88,.70)*(.24+.13*hoch+.10*fract((vOrt.y-.1)/3.4)*(1.0-abs(hoch)))*mix(1.0,1.45,wh(vec2(etage,vZf*57.0))); } } // Deckenlampen der Stadthäuser, ohne echte Lichtquellen
+` : '#include <aomap_fragment>');
     if (spiegel) mitSpiegelung(sh, 'vWelt');
   };
 }

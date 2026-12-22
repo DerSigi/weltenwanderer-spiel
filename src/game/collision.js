@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { InstanzKollision } from '../world/instanzen.js';
+import { Navnetz } from '../net/navnetz.js';
 
 function mergePositions(geos) {
   let total = 0; const parts = geos.map(g => { const n = g.index ? g.toNonIndexed() : g; total += n.attributes.position.array.length; return n.attributes.position.array; });
@@ -11,15 +12,16 @@ function mergePositions(geos) {
 }
 
 export class Collision {
-  /** instanzen: Liste aus world.instanzen (Häuser und Straßenobjekte der Stadtkarten), sonst weglassen. */
-  constructor(colliderGeos, terrainMesh, instanzen = null) {
-    this.reset(colliderGeos, terrainMesh, instanzen);
+  /** instanzen: Liste aus world.instanzen (Häuser und Straßenobjekte der Stadtkarten), sonst weglassen. netz: world.plan.netz (Wege für Bots). */
+  constructor(colliderGeos, terrainMesh, instanzen = null, netz = null) {
+    this.reset(colliderGeos, terrainMesh, instanzen, netz);
     this.seg = new THREE.Line3(); this.box = new THREE.Box3();
     this.v1 = new THREE.Vector3(); this.v2 = new THREE.Vector3();
     this.ray = new THREE.Ray();
   }
   /** Neue Welt (Kartenwechsel): alle Halter dieses Objekts sehen sofort die neue Geometrie. */
-  reset(colliderGeos, terrainMesh, instanzen = null) {
+  reset(colliderGeos, terrainMesh, instanzen = null, netz = null) {
+    this.naviAus = netz && instanzen?.length ? () => new Navnetz(instanzen, netz, this) : null; this.naviNetz = null;
     this.instanzen = instanzen?.length ? new InstanzKollision(instanzen) : null;
     if (this.geo) this.geo.dispose();
     // Oberfläche je Dreieck (userData.oberflaeche der Teile) für passende Einschläge
@@ -29,6 +31,8 @@ export class Collision {
     this.bvh = new MeshBVH(this.geo, { maxLeafSize: 12 });
     this.terrainBvh = new MeshBVH(terrainMesh.geometry);
   }
+  /** Wegenetz für Bots (nur Stadtkarten, sonst null); entsteht beim ersten Gebrauch. */
+  get navi() { return this.naviNetz ||= this.naviAus?.() || null; }
   /**
    * Schiebt eine senkrechte Kapsel (Fußpunkt feet, Höhe h, Radius r) aus der Geometrie.
    * Gibt { dx, dy, dz, ground } zurück: Korrektur und ob von unten gestützt (Boden/Treppe).
