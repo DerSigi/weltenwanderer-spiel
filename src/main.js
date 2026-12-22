@@ -903,6 +903,8 @@ for (const id of ['lbParty', 'lobbypanel']) {
 const stepMap = (id, dir, art) => { const l = kartenWahl(art), i = l.findIndex(m => m.id === id); return l[(Math.max(0, i) + dir + l.length) % l.length].id; };
 /** Was die Lobby anzeigt: die gewählte Karte oder „Zufällige Karte“, solange noch nicht gespielt wird. */
 const lobbyKarte = () => game.phase === 'lobby' && game.zufall ? ZUFALL.id : game.map;
+/** Karte, deren Kulisse hinter der Lobby steht: vor dem Beitreten und während einer Runde die gewählte, bei der Siegerehrung die gespielte. */
+const kulissenKarte = () => ehrung?.aktiv ? game.map : started ? lobbyWahl().map : gemerkteKarte(modusById(chosenArt));
 const wahlBild = (id, art) => kartenBild(id === ZUFALL.id && kleineKarte(art) ? 'zufall-klein' : id);
 function rememberMap(id, art) { const klein = kleineKarte(art); if (klein) chosenArena = id; else chosenMap = id; try { localStorage.setItem(klein ? 'ww-arena-map' : 'ww-map', id); } catch (e) {} showMap(); }
 // Läuft noch eine Runde, stellt der Anführer im Lobby-Bildschirm schon die nächste ein. Der Server nimmt Einstellungen nur in der
@@ -1942,7 +1944,7 @@ const schiessstand = createSchiessstand({ bau: standBau, ctx: ctx0(6), me, camer
 placeContainers();
 const intro = $('intro');
 const lobby = SHOT && !params.get('lobby') ? { active: false, visible: false, skin: () => params.get('skin') || 'wanderer', glider: () => params.get('glider') || 'standard', siegpose: () => 'stolz', close() {}, show() {}, hide() {}, setConnected() {}, setParty() {} }
-  : createLobby({ renderer, grafik, sound, bereit: texturenBereit, onLook: (skin, glider, siegpose) => { refreshHeldModels(); if (net && me.id) { net.send({ t: 'look', skin, glider, siegpose }); restyleMe(skin, glider, siegpose); } },
+  : createLobby({ renderer, grafik, sound, bereit: texturenBereit, karte: kulissenKarte, onLook: (skin, glider, siegpose) => { refreshHeldModels(); if (net && me.id) { net.send({ t: 'look', skin, glider, siegpose }); restyleMe(skin, glider, siegpose); } },
     // Emote in der Lobby: läuft als Pose 'emote:<id>' im normalen Zustand, Mitspieler sehen es auf ihrer Lobby-Bühne
     onEmote: (id) => { if (!net || !me.id) return; if (id) startEmote(id); else stopEmote(); },
     poseOf: (id) => remotes.get(id)?.pose });
