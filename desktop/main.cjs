@@ -42,7 +42,7 @@ function senden() {
 function zustand() {
   return {
     appVersion: app.getVersion(), plattform: process.platform,
-    spiel: stand && { version: stand.version, quelle: stand.quelle, commit: stand.commit },
+    spiel: stand && { version: stand.version, name: stand.name, neues: stand.neues, quelle: stand.quelle, commit: stand.commit },
     status, appUpdate, serverPort: server && server.port, tailscale: fs.existsSync(spielrundeDatei()), netzGemerkt: fs.existsSync(path.join(NETZ_DATEN, 'angemeldet')), einstellungen, adressen: lanAdressen(), protokoll: protokoll.slice(-12),
   };
 }
@@ -68,9 +68,10 @@ async function spielUpdate() {
   fs.mkdirSync(SPEICHER, { recursive: true });
   const r = await aktualisiere({ updateUrl: UPDATE_URL, mitgeliefert: MITGELIEFERT, speicher: SPEICHER, appVersion: app.getVersion(), log });
   stand = r.stand || lokaleStaende({ mitgeliefert: MITGELIEFERT, speicher: SPEICHER, appVersion: app.getVersion() })[0] || null;
+  const name = stand && (stand.name || stand.version);
   const texte = {
-    neu: `Neue Spielversion ${stand && stand.version} geladen.`,
-    aktuell: 'Das Spiel ist aktuell.',
+    neu: `Version ${name} wurde geladen.`,
+    aktuell: `Version ${name} ist aktuell.`,
     offline: 'Keine Verbindung zum Update-Server, gespielt wird der vorhandene Stand.',
     appZuAlt: 'Für die neueste Spielversion wird eine neue App gebraucht (siehe unten).',
     fehler: 'Update fehlgeschlagen, gespielt wird der vorhandene Stand.',

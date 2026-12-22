@@ -52,7 +52,7 @@ jobs:
           mkdir -p spiel-out
           cp dist/index.html spiel-out/Weltenwanderer.html
           cp dist/weltenwanderer-server.cjs spiel-out/
-          node tools/spiel-manifest.mjs spiel-out
+          node tools/spiel-manifest.mjs spiel-out "$RUNNER_TEMP/neuigkeiten.md"
       - uses: actions/upload-artifact@v4
         with: { name: spiel, path: spiel-out }
       - name: Muss die App neu gebaut werden?
@@ -72,11 +72,11 @@ jobs:
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           gh release view "$RELEASE_TAG" >/dev/null 2>&1 || gh release create "$RELEASE_TAG" --latest=false \
-            --title "Weltenwanderer Desktop-App (aktualisiert sich selbst)" \
-            --notes "Windows: Weltenwanderer-Setup.exe · Mac: Weltenwanderer-Mac.dmg. Die App holt sich neue Spielstände von hier automatisch."
+            --title "Weltenwanderer" --notes-file "$RUNNER_TEMP/neuigkeiten.md"
           # Spieldateien zuerst, Manifest zuletzt: die App sieht einen neuen Stand erst, wenn alles da ist.
           gh release upload "$RELEASE_TAG" spiel-out/Weltenwanderer.html spiel-out/weltenwanderer-server.cjs --clobber
           gh release upload "$RELEASE_TAG" spiel-out/spiel-manifest.json --clobber
+          gh release edit "$RELEASE_TAG" --title "Weltenwanderer $(node -p "require('./neuigkeiten.json')[0].version")" --notes-file "$RUNNER_TEMP/neuigkeiten.md"
 
   app:
     needs: spiel
