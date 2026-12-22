@@ -9,5 +9,7 @@ import weisseshaus from '../../texturen/karten/weisseshaus.webp';
 import bank from '../../texturen/karten/bank.webp';
 import alcatraz from '../../texturen/karten/alcatraz.webp';
 import louvre from '../../texturen/karten/louvre.webp';
-const BILD = { insel, fjord, mesa, delta, stadt, viertel, weisseshaus, bank, alcatraz, louvre };
+import zufall from '../../texturen/karten/zufall.webp';
+import zufallKlein from '../../texturen/karten/zufall-klein.webp';
+const BILD = { insel, fjord, mesa, delta, stadt, viertel, weisseshaus, bank, alcatraz, louvre, zufall, 'zufall-klein': zufallKlein };
 export const kartenBild = (id) => BILD[id] || insel;
