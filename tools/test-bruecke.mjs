@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { Scene, Vector3 } from 'three';
 import { buildWorld } from '../src/world/world.js';
 import { heightAt } from '../src/world/terrain.js';
+import { steige } from '../src/game/stufen.js';
 import { Collision } from '../src/game/collision.js';
 
 const w = buildWorld(new Scene(), { collisionOnly: true }), col = new Collision(w.colliders, w.terrain);
@@ -28,10 +29,7 @@ for (const richtung of [1, -1]) for (const [q, schub] of [[0, 0], [0.8, 0], [-0.
     t += dt; const oy = pos.y; vy -= 20 * dt; pos.x += v.x * dt; pos.z += v.z * dt; pos.y += vy * dt; const tx = pos.x, tz = pos.z;
     const g = heightAt(pos.x, pos.z); if (pos.y <= g) { pos.y = g; vy = 0; }
     const r = col.capsule(pos, h, R); pos.x += r.dx; pos.y += r.dy; pos.z += r.dz; if (r.ground) vy = 0;
-    if (Math.hypot(r.dx, r.dz) > 1e-4) { // Stufe wie in main.js
-      const f = col.floorBelow(tx + v.x / 4.2 * (R + 0.035), oy + 0.46, tz + v.z / 4.2 * (R + 0.035), 0.49);
-      if (f != null && f > oy + 0.005 && f <= oy + 0.45) { const st = new Vector3(tx, f + 0.001, tz), k = col.capsule(st, h, R); if (Math.hypot(k.dx, k.dy, k.dz) < 0.004) { pos.copy(st); vy = 0; } }
-    }
+    if (Math.hypot(r.dx, r.dz) > 1e-4) { const k = steige(col, tx, tz, oy, g, h, R, r, v.x / 4.2, v.z / 4.2); if (k) { pos.set(k.x, k.y, k.z); vy = 0; } } // Stufe wie in main.js
     lok.copy(pos).applyMatrix4(inv); if (lok.x * richtung > 11.6) break; v = Math.abs(lok.x) < 11 ? schraeg : gerade; // erst auf der Brücke ans Geländer drücken
     assert(pos.y > 2.8, `von der Brücke gefallen bei ${lok.x.toFixed(1)} (Spur ${q}, Schub ${schub}, Höhe ${h})`);
   }

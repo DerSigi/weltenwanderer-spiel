@@ -90,6 +90,7 @@ export function buildTempleRuin(ctx) {
   // Haupttreppe vorne (+z) – breiter Treppenvorbau
   for (let s = 0; s < 3; s++) {
     B(M.stone, 7, 0.5, 1.0, 0, 0.25 + s * 0.5, 8.1 - s * 0.7);
+    B(M.stone, 7, 0.25, 1.0, 0, 0.125 + s * 0.5, 8.45 - s * 0.7); // halbe Stufe davor: 25 cm lassen sich ohne Sprung gehen
   }
   // Wangen der Treppe mit Rautenornament
   for (const sx of [-1, 1]) {

@@ -43,6 +43,7 @@ export function haus(ctx, o) {
   const navi = { p: [], k: [], aussen: [], fenster: [] }, tueren = [], beute = [];
   const kn = (x, y, zz) => navi.p.push([+x.toFixed(2), +y.toFixed(2), +zz.toFixed(2)]) - 1, kante = (a, c) => navi.k.push([a, c]);
   const kasten = (x0, x1, y0, y1, z0, z1, f, mod = S.modus) => { if (x1 - x0 < 0.005 || y1 - y0 < 0.005 || z1 - z0 < 0.005) return; S.add(f, new T.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), mod); };
+  const steigen = [];
   const optik = (fn) => S.als('optik', fn), nur = (fn) => S.als('nur', fn);
 
   // ---------- Fensterachsen ----------
@@ -191,8 +192,8 @@ export function haus(ctx, o) {
     const belegt = (x0, x1, z0, z1) => turm.some(([tb, tt, , tz = 0, tx = 0]) => x1 > tx - tb / 2 && x0 < tx + tb / 2 && z1 > tz - tt / 2 && z0 < tz + tt / 2);
     // Dachausstieg
     const hz = Math.max(trZ, zVorn + 1.35), HT = [(TB + TE) / 2, hz], hh = 2.6, F = stil === 'klinker' ? KLINKER : BETON;
-    wand('x', hz, TB - 0.05, TE + 0.05, y, hh, 0, [{ u: HT[0], b: 1.2, y0: 0, y1: 2.2, art: 'tuer' }], F, F);
-    kasten(TB - 0.05, TE + 0.05, y, y + hh, -ZT, -ZT + 0.2, F); for (const x of [TB - 0.05, TE - 0.1]) kasten(x, x + 0.15, y, y + hh, -ZT + 0.2, hz - INNEN / 2, F);
+    wand('x', hz, TB - 0.15, TE + 0.15, y, hh, 0, [{ u: HT[0], b: 1.2, y0: 0, y1: 2.2, art: 'tuer' }], F, F);
+    kasten(TB - 0.15, TE + 0.15, y, y + hh, -ZT, -ZT + 0.2, F); for (const x of [TB - 0.15, TE]) kasten(x, x + 0.15, y, y + hh, -ZT + 0.2, hz - INNEN / 2, F);
     kasten(TB - 0.15, TE + 0.15, y + hh, y + hh + 0.15, -ZT - 0.05, hz + 0.25, DACHPAPPE);
     const d1 = kn(HT[0], y, hz), d2 = kn(HT[0], y, hz + 1.1), dm = kn(-seite * xi * 0.35, y, Math.min(zi - 1.6, hz + 1.6)); kante(hd, d1); kante(d1, d2); if (!belegt(HT[0] - 1, HT[0] + 1, hz, hz + 2)) kante(d2, dm);
     if (nah) optik(() => { kasten(-xi, xi, y, y + 0.015, zVorn, zi, DACHPAPPE); seite > 0 ? kasten(-xi, lochX, y, y + 0.015, -zi, zVorn, DACHPAPPE) : kasten(lochX, xi, y, y + 0.015, -zi, zVorn, DACHPAPPE); });
@@ -222,7 +223,7 @@ export function haus(ctx, o) {
   function fertig() {
     for (const i of o.scharnier || []) if (tueren[i]) tueren[i].ry += Math.PI; // Tür schlägt an der anderen Seite an, sonst steht das offene Blatt im Weg (prüft tools/test-interaktiv.mjs)
     const hoehe = turm.reduce((m, q) => Math.max(m, dachY + q[2] * h), dachY + 2.8);
-    g.userData = { name: o.name, footprint: Math.hypot(X, ZT), hoehe, masse: [b, t], navi, tueren, beute, stockwerke: n }; return g;
+    g.userData = { name: o.name, footprint: Math.hypot(X, ZT), hoehe, masse: [b, t], navi, steigen, tueren, beute, stockwerke: n }; return g;
   }
   /** Freitreppe vor der Haustür (Sockel über 0,3 m). */
   function stufen(u, c, aus) {
@@ -230,6 +231,8 @@ export function haus(ctx, o) {
     for (let i = 1; i < m; i++) { const q0 = c + aus * (0.62 + (i - 1) * 0.3), q1 = q0 + aus * 0.3; kasten(u - 0.95, u + 0.95, 0, sockel - i * dy, Math.min(q0, q1), Math.max(q0, q1), ZIER); }
     if (nah) optik(() => { for (const s of [-0.9, 0.9]) { for (let i = 0; i < m; i++) kasten(u + s - 0.015, u + s + 0.015, sockel - i * dy, sockel - i * dy + 0.9, c + aus * (0.3 + i * 0.3) - 0.015, c + aus * (0.3 + i * 0.3) + 0.015, STAHL); const L = (m - 1) * 0.3, H = (m - 1) * dy; S.setz(STAHL, new T.BoxGeometry(0.05, 0.05, Math.hypot(L, H)), [u + s, sockel - H / 2 + 0.92, c + aus * (0.3 + L / 2)], [aus * Math.atan2(H, L), 0, 0]); } });
   }
+  /** Schräge Holme neben einem Treppenlauf ab Höhe y; s = 1 steigt nach hinten, -1 nach vorn. */
+  function holm(x, y, s, hoehen = [0.95, 0.5]) { for (const v of hoehen) S.setz(STAHL, new T.BoxGeometry(0.05, 0.05, Math.hypot(lauf, h / 2)), [x, y + h / 4 + v, zVorn - lauf / 2], [s * Math.atan2(h / 2, lauf), 0, 0]); }
   /** Zwei Läufe mit Zwischenpodest vom Stockwerk k nach k+1 (letzter Lauf endet im Dachausstieg). */
   function treppe(k) {
     const y = Y(k), dy = h / 2 / st, breit = (x) => [x - SPUR / 2, x + SPUR / 2], F = BETON;
@@ -240,8 +243,15 @@ export function haus(ctx, o) {
     }
     kasten(Math.min(a0, c0), Math.max(a1, c1), y + h / 2 - 0.2, y + h / 2, -zi, zP, F);
     // Geländer an der offenen Kante neben dem Loch, oben vor dem fehlenden Lauf
-    const lx = lochX - seite * 0.03; if (Math.abs(lochX - trX) > 0.25) kasten(Math.min(lx, lx - seite * 0.05), Math.max(lx, lx - seite * 0.05), y + h, y + h + 1, -zi, zVorn, STAHL);
+    const lx = lochX - seite * 0.03; if (Math.abs(lochX - trX) > 0.18) kasten(Math.min(lx, lx - seite * 0.05), Math.max(lx, lx - seite * 0.05), y + h, y + h + 1, -zi, zVorn, STAHL);
     if (k === n - 1) kasten(a0, a1, y + h, y + h + 1, zVorn, zVorn + 0.05, STAHL);
+    // Geländer hält auf (Kollision, zwei dünne Holme): in der Mitte und an der offenen Außenseite, damit man nicht seitlich von der Treppe rutscht
+    { const xm = (xL + xR) / 2, aussen = xR - seite * (SPUR / 2 + 0.03), offen = Math.abs(lochX - trX) > 0.18;
+      nur(() => { holm(xm + seite * 0.03, y, 1); holm(xm - seite * 0.03, y + h / 2, -1); if (offen) holm(aussen, y + h / 2, -1); });
+      if (skelett) for (const v of [0.95, 0.5]) { // offene Fassade: Geländer auch außen und ums Podest
+        const xa = seite * (xi - 0.04), [p0, p1] = [Math.min(seite * xi, lochX), Math.max(seite * xi, lochX)], yy = y + h / 2 + v; holm(xa, y, 1, [v]);
+        kasten(p0, p1, yy - 0.025, yy + 0.025, -zi + 0.02, -zi + 0.07, STAHL); kasten(xa - 0.025, xa + 0.025, yy - 0.025, yy + 0.025, -zi, zP, STAHL); }
+      if (offen && nah) optik(() => { holm(aussen, y + h / 2, -1, [0.95]); for (let i = 0; i < 5; i++) { const f = (i + 0.5) / 5, q = zP + f * lauf, v = y + h / 2 + h / 2 * f; kasten(aussen - 0.012, aussen + 0.012, v, v + 0.95, q - 0.012, q + 0.012, STAHL); } }); }
     if (nah) optik(() => { const L = lauf, H = h / 2, a = Math.atan2(H, L), xm = (xL + xR) / 2; for (const [yy, s] of [[y, 1], [y + h / 2, -1]]) { S.setz(STAHL, new T.BoxGeometry(0.05, 0.05, Math.hypot(L, H)), [xm + s * seite * 0.03, yy + H / 2 + 0.95, (zVorn + zP) / 2], [s * a, 0, 0]); for (let i = 0; i < 5; i++) { const f = (i + 0.5) / 5; kasten(xm + s * seite * 0.03 - 0.012, xm + s * seite * 0.03 + 0.012, yy + H * f, yy + H * f + 0.95, zVorn - (s > 0 ? f * L : L - f * L) - 0.012, zVorn - (s > 0 ? f * L : L - f * L) + 0.012, STAHL); } } });
     const p = [kn(xL, y, zVorn + 0.3), kn(xL, y + h / 2, zP - 0.55), kn(xR, y + h / 2, zP - 0.55), kn(xR, y + h, zVorn + 0.3)];
     kante(treppenPunkt[k], p[0]); kante(p[0], p[1]); kante(p[1], p[2]); kante(p[2], p[3]); navi.offen = p[3];
@@ -267,9 +277,11 @@ export function haus(ctx, o) {
     if (nah) optik(() => { for (let i = 0; i < 4; i++) S.add(STAHL, new T.TorusGeometry(1.3, 0.025, 4, 18).rotateX(Math.PI / 2).translate(x, y + 3.5 + i * 0.6, q)); for (const a of [-1, 1]) { S.setz(STAHL, new T.BoxGeometry(0.05, 3.5, 0.05), [x, y + 1.5, q + a * 0.95], [0, 0, 0.56]); S.setz(STAHL, new T.BoxGeometry(0.05, 3.5, 0.05), [x + a * 0.95, y + 1.5, q], [0.56, 0, 0]); } });
   }
   /** Feuerleiter: Podeste vor den Fenstern, außen steile Treppen, bis aufs Dach. Hinten beginnt sie am Boden, vorn erst im 1. Stock. */
-  function feuerleiter(wo) {
+  function feuerleiter(wo) { // steigen: Anfang und Ende jedes Laufs (für tools/test-treppen.mjs)
     const s = wo === 'vorn' ? 1 : -1, c = s * ZT, L = Math.min(5.8, b - 1), xm = wo === 'vorn' ? 0 : -seite * Math.max(0, X - L / 2 - 0.7), z1 = (q) => c + s * q, q = (a, e) => [Math.min(z1(a), z1(e)), Math.max(z1(a), z1(e))], m = Math.round(h / 0.2), auf = L - 2.1;
-    const lauf = (y0, hoch) => { const mm = Math.round(hoch / 0.2), [i0, i1] = q(0.92, 1.8); for (let i = 0; i < mm; i++) { const x = xm - L / 2 + 1.05 + i * auf / mm, yo = y0 + (i + 1) * hoch / mm; kasten(x, x + auf / mm + 0.02, yo - 0.05, yo, i0, i1, STAHL); } if (nah) optik(() => { for (const zz of [i0, i1]) S.setz(STAHL, new T.BoxGeometry(Math.hypot(auf, hoch), 0.2, 0.05), [xm, y0 + hoch / 2, zz], [0, 0, Math.atan2(hoch, auf)]); }); };
+    const lauf = (y0, hoch) => { const mm = Math.round(hoch / 0.2), [i0, i1] = q(0.92, 1.8); steigen.push([[xm - L / 2 + 0.6, y0, z1(1.36)], [xm + L / 2 - 0.5, y0 + hoch, z1(1.36)]]);
+      nur(() => { for (const zz of [z1(0.94), z1(1.78)]) for (const v of [0.95, 0.5]) S.setz(STAHL, new T.BoxGeometry(Math.hypot(auf, hoch), 0.05, 0.04), [xm, y0 + hoch / 2 + v, zz], [0, 0, Math.atan2(hoch, auf)]); }); // Geländer hält auf
+      for (let i = 0; i < mm; i++) { const x = xm - L / 2 + 1.05 + i * auf / mm, yo = y0 + (i + 1) * hoch / mm; kasten(x, x + auf / mm + 0.02, yo - 0.05, yo, i0, i1, STAHL); } if (nah) optik(() => { for (const zz of [i0, i1]) S.setz(STAHL, new T.BoxGeometry(Math.hypot(auf, hoch), 0.2, 0.05), [xm, y0 + hoch / 2, zz], [0, 0, Math.atan2(hoch, auf)]); }); };
     for (let k = 1; k <= n; k++) {
       const y = Y(k), dach = k === n, [i0, i1] = q(0, 0.92), [o0, o1] = q(0.92, 1.8), unten = k === 1 && wo === 'vorn';
       if (dach) { const [d0, d1] = q(0.92, 1.8), [e0, e1] = q(0, 1.8); kasten(xm + L / 2 - 1.05, xm + L / 2, y + 0.84, y + 0.9, e0, e1, STAHL); lauf(Y(k - 1), h + 0.9); kasten(xm + L / 2 - 0.05, xm + L / 2, y + 0.9, y + 1.8, d0, d1, STAHL); break; } // Podest auf Höhe der Brüstung
@@ -333,7 +345,7 @@ const L = [true, false], RE = [false, true], B2 = [true, true];
 export const HAUSTYPEN = {
   reihe1: { name: 'Reihenhaus', b: 9, t: 16, n: 4, sockel: 0.9, tuer: 0, plan: 3, leiter: null, raum: 20 },
   reihe2: { name: 'Reihenhaus', b: 9, t: 17, n: 3, sockel: 0.9, tuer: 2, seite: -1, plan: 8, raum: 24 },
-  reihe3: { name: 'Reihenhaus', b: 9, t: 16, n: 5, stil: 'kalk', tuer: 1, plan: 21, raum: 22, scharnier: [15] },
+  reihe3: { name: 'Reihenhaus', b: 9, t: 16, n: 5, stil: 'kalk', tuer: 1, plan: 21, raum: 22, scharnier: [15, 35] },
   miet1: { name: 'Mietshaus', fahne: 'HOTEL', b: 12, t: 19, n: 5, leiter: 'vorn', plan: 5, wasserturm: true, raum: 22 },
   miet2: { name: 'Mietshaus mit Laden', schild: 'BÄCKEREI HARTWIG', b: 15, t: 19, n: 5, erd: 'laden', leiter: 'hinten', seite: -1, plan: 12, wasserturm: true, raum: 24 },
   miet3: { name: 'Mietshaus mit Laden', schild: 'WASCHSALON', b: 12, t: 18, n: 4, erd: 'laden', leiter: 'vorn', plan: 17, raum: 20, schaden: 0.4 },
