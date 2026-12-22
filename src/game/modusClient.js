@@ -7,33 +7,37 @@ import { waffenDef } from './weapons.js';
 import { createBombeClient } from './bombeClient.js';
 import { createZombieClient } from './zombieClient.js';
 import { createKaufHud } from './kaufHud.js';
+import { createSurfClient } from './surfClient.js';
 
 const FLAG_TEXT = {
   genommen: ['Eure Flagge wurde geholt!', 'Ihr habt die Gegnerflagge!'], verloren: ['Eure Flagge liegt am Boden', 'Die Gegnerflagge liegt am Boden'],
   gerettet: ['Eure Flagge ist zurück', 'Der Gegner hat seine Flagge zurück'], zurueck: ['Eure Flagge ist zurück', 'Die Gegnerflagge ist wieder am Platz'], erobert: ['Der Gegner erobert eure Flagge', 'Flagge erobert!'],
 };
 
-export function createModusClient({ scene, camera, hud, esc, toast, sound, me, remotes, game, send, serverNow, ausruesten, maus, knall, aufraeumen, verdeckt, auffuellen, bombenklang }) {
+export function createModusClient({ scene, camera, hud, esc, toast, sound, me, remotes, game, send, serverNow, ausruesten, maus, knall, aufraeumen, verdeckt, auffuellen, bombenklang, ansehen }) {
   const farbe = (team) => !team ? NIEMAND : team === me.team ? WIR : GEGNER;
   const anzeige = createModusHud({ hud, camera, esc }), welt = createModusWelt(scene, farbe);
   const name = (id) => id === me.id ? me.name : remotes.get(id)?.name || '?', team = (id) => id === me.id ? me.team : remotes.get(id)?.team;
   const kaufHud = createKaufHud(hud), teile = { scene, hud, esc, toast, sound, me, remotes, game, send, serverNow, farbe, name, anlegen: ausruesten, maus, knall, aufraeumen, verdeckt, auffuellen, bombenklang, kaufHud };
   const bombe = createBombeClient(teile), zombies = createZombieClient(teile), istBombe = () => C.aktiv?.id === 'bombe', istZombies = () => C.aktiv?.id === 'zombies';
+  const surf = createSurfClient({ scene, hud, esc, sound, toast, me, send, serverNow, name, ansehen }), istSurf = () => C.aktiv?.id === 'surf';
   let klasse = 'sturm'; try { const k = localStorage.getItem('ww-klasse'); if (KLASSEN.some(x => x.id === k)) klasse = k; } catch (e) {}
   const C = {
     aktiv: null, wieder: 0, gebaut: null,
     get klasse() { return klasse; }, farbe,
     /** Rundenbeginn oder Spätbeitritt */
-    start(m) { C.aktiv = m; C.wieder = 0; C.gebaut = null; if (m) send({ t: 'klasse', k: klasse }); C.kauf?.start(m); },
-    ende() { bombe.ende(); zombies.ende(); C.aktiv = null; C.wieder = 0; anzeige.ausblenden(); welt.leeren(); },
-    waehle(i) { const k = KLASSEN[i]; if (!k || C.kauf) return false; klasse = k.id; try { localStorage.setItem('ww-klasse', klasse); } catch (e) {} send({ t: 'klasse', k: klasse }); return true; },
+    start(m) { C.aktiv = m; C.wieder = 0; C.gebaut = null; if (m) send({ t: 'klasse', k: klasse }); C.kauf?.start(m); if (istSurf()) surf.start(m); },
+    ende() { bombe.ende(); zombies.ende(); surf.ende(); C.aktiv = null; C.wieder = 0; anzeige.ausblenden(); welt.leeren(); },
+    waehle(i) { const k = KLASSEN[i]; if (!k || C.kauf || istSurf()) return false; klasse = k.id; try { localStorage.setItem('ww-klasse', klasse); } catch (e) {} send({ t: 'klasse', k: klasse }); return true; },
     /** Bewegen und Schießen sind im Countdown gesperrt. */
     gesperrt() { return !!C.aktiv && (serverNow() < C.aktiv.t0 || !!C.kauf?.handelt()); },
     /** Stillstehen: Countdown der Spielarten, im Bombenmodus nur beim Legen und Entschärfen. */
     still() { return istBombe() ? bombe.handelt() : C.gesperrt(); },
     /** Spielart mit Einkauf und eigenen Tasten: bombeClient.js oder zombieClient.js, sonst null */
     get kauf() { return istBombe() ? bombe : istZombies() ? zombies : null; }, get zombies() { return istZombies() ? zombies : null; },
-    endtabelle() { return C.aktiv ? anzeige.tabelle(C.aktiv, me, name, team) : ''; },
+    /** Surf-Parcours, siehe surfClient.js */
+    get surf() { return istSurf() ? surf : null; },
+    endtabelle() { return istSurf() ? surf.tabelle() : C.aktiv ? anzeige.tabelle(C.aktiv, me, name, team) : ''; },
     /** Ziele für Kompass und Bildmarken: [{ p, f, text, zeichen }] */
     ziele() {
       const m = C.aktiv, l = []; if (!m) return l; if (C.kauf) return C.kauf.ziele();
@@ -66,8 +70,8 @@ export function createModusClient({ scene, camera, hud, esc, toast, sound, me, r
       }
       return false;
     },
-    update(t, tab) {
-      const m = C.aktiv; if (!m) return;
+    update(t, tab, dt = 0) {
+      const m = C.aktiv; if (!m) return; if (istSurf()) { surf.update(dt, t, tab); return; }
       if (C.gebaut !== m) { C.gebaut = m; welt.aufbauen(m); }
       welt.update(t, m, (id) => { const r = id === me.id ? null : remotes.get(id); return r && r.alive ? { x: r.cur.x, y: r.cur.y, z: r.cur.z, yaw: r.yaw } : null; });
       kaufHud.update(); C.kauf?.update(t);

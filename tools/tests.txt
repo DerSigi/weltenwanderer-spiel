@@ -8,6 +8,7 @@ tools/test-bots-verwalten.mjs
 tools/test-daecher.mjs
 tools/test-teams.mjs
 tools/test-modi.mjs
+tools/test-surf.mjs
 tools/test-orte.mjs
 tools/test-bombe.mjs
 tools/test-zombies.mjs
@@ -33,3 +34,4 @@ tools/test-emotes.mjs
 tools/test-update.mjs
 src/world/extra-maps/test.mjs
 desktop/test-updater.mjs
+tools/test-neues.mjs

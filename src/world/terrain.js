@@ -19,8 +19,8 @@ export const MAPS = [
   ...EXTRA_MAPS.map(({ id, name, description }) => ({ id, name, description })),
   ...STADTKARTEN.map(({ id, name, description, arena, bombe }) => ({ id, name, description, arena: !!arena, bombe: !!bombe })), // Stadtkarten (Format: extra-maps/stadt.mjs)
 ];
-/** Karten für eine Spielart aus net/modi.js: kleine für die Runden-Modi (der Sprengsatz braucht `bombe`), große für Battle Royale. */
-export const kartenFuer = (art) => MAPS.filter(m => !!m.arena === !!art.arena && (art.id !== 'bombe' || m.bombe));
+/** Karten für eine Spielart aus net/modi.js: kleine für die Runden-Modi (der Sprengsatz braucht `bombe`), große für Battle Royale und Surf (`gross`). */
+export const kartenFuer = (art) => MAPS.filter(m => !!m.arena === (!!art.arena && !art.gross) && (art.id !== 'bombe' || m.bombe));
 /** Letzter Eintrag der Kartenwahl: Der Server lost vor jeder Runde eine Karte der Spielart aus (gamelogic.js, `auslosen`). */
 export const ZUFALL = { id: 'zufall', name: 'Zufällige Karte', description: 'Vor jeder Runde wird eine neue Karte ausgelost.' };
 export const cleanMap = (id) => MAPS.some(m => m.id === id) ? id : DEFAULT_MAP;
