@@ -6,6 +6,7 @@ tools/test-match.mjs
 tools/test-bots-ki.mjs
 tools/test-bots-verwalten.mjs
 tools/test-daecher.mjs
+tools/test-rohbau.mjs
 tools/test-teams.mjs
 tools/test-modi.mjs
 tools/test-surf.mjs
