@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -191,10 +192,86 @@ func TestSpielnetz(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	a.stop()
+	b.stop()
+	if a.startRoom(request{Mode: "join", Game: "ww", Open: true}) == nil {
+		t.Fatal("Offener Beitritt ohne Ziel zugelassen")
+	}
+	if err := a.startRoom(request{Mode: "host", Game: "ww", Open: true, Nick: "Kai"}); err != nil {
+		t.Fatal(err)
+	}
+	if askLobby(client, hip) != nil {
+		t.Fatal("Lobby ohne Gastgeber gemeldet")
+	}
+	a.play.Lock()
+	a.play.host = &playerSocket{}
+	a.play.Unlock()
+	stranger := &http.Client{Transport: &http.Transport{DialContext: other.Dial}, Timeout: 4 * time.Second}
+	for _, c := range []*http.Client{client, stranger} {
+		if info := askLobby(c, hip); info == nil || info.Host != "Kai" || info.Players != 1 {
+			t.Fatal("Offene Lobby nicht gefunden", info)
+		}
+	}
+	a.stop()
 	a.until = time.Now().Add(-time.Minute)
 	a.refresh()
 	if a.status.Phase != "offline" || a.node != nil || a.room != nil || a.play != nil {
 		t.Fatal("Ablauf hat Sitzung nicht beendet")
+	}
+}
+
+// Die Desktop-App merkt sich die Anmeldung: Nach dem Trennen verbindet dasselbe Gerät ohne neuen Login.
+func TestGemerkteAnmeldung(t *testing.T) {
+	netns.SetEnabled(false)
+	ctrl := &testcontrol.Server{DERPMap: integration.RunDERPAndSTUN(t, logger.Discard, "127.0.0.1"), RequireAuth: true, Logf: logger.Discard}
+	ctrl.HTTPTestServer = httptest.NewServer(ctrl)
+	t.Cleanup(ctrl.HTTPTestServer.Close)
+	a := &app{keep: filepath.Join(t.TempDir(), "netz"), status: view{Phase: "offline"}}
+	controlURL = ctrl.HTTPTestServer.URL
+	t.Cleanup(func() { a.logout(); controlURL = "" })
+	online := func(login bool) string {
+		t.Helper()
+		if err := a.connect(); err != nil {
+			t.Fatal(err)
+		}
+		asked := false
+		for end := time.Now().Add(25 * time.Second); time.Now().Before(end); time.Sleep(100 * time.Millisecond) {
+			a.refresh()
+			if a.status.Phase == "online" {
+				if asked != login {
+					t.Fatal("Anmeldung verlangt:", asked)
+				}
+				return a.status.IP
+			}
+			lc, _ := a.node.LocalClient()
+			if st, err := lc.Status(context.Background()); err == nil && st.AuthURL != "" && !asked {
+				asked = ctrl.CompleteAuth(st.AuthURL)
+			}
+		}
+		t.Fatal("Keine Verbindung")
+		return ""
+	}
+	first := online(true)
+	a.disconnect()
+	if !a.saved() {
+		t.Fatal("Anmeldung nicht gemerkt")
+	}
+	if again := online(false); again != first {
+		t.Fatal("Anderes Gerät nach dem Neustart", first, again)
+	}
+	a.logout()
+	if _, err := os.Stat(a.keep); a.saved() || err == nil {
+		t.Fatal("Abmelden lässt Schlüssel zurück")
+	}
+}
+func TestNamen(t *testing.T) {
+	for in, want := range map[string]string{"PCvonKai.local": "weltenwanderer-pcvonkai", "Kais MacBook_Pro": "weltenwanderer-kais-macbook-pro", "": "weltenwanderer-geraet"} {
+		if got := deviceName(in); got != want || !isGameDevice(got) {
+			t.Fatal(in, got)
+		}
+	}
+	if isGameDevice("nas") || cleanName(" K\na\ti ") != "Kai" || len([]rune(cleanName(strings.Repeat("ä", 40)))) != 16 {
+		t.Fatal("Namen nicht geprüft")
 	}
 }
 func TestLokaleSteuerung(t *testing.T) {
