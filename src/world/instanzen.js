@@ -39,7 +39,7 @@ export class Instanzen {
       for (let s = 0; s < 3; s++) {
         const g = this.bauer[t.id]({ ...this.ctxFor(7), stufe: s }); g.updateMatrixWorld(true); const m = [];
         g.traverse(o => { if (!o.isMesh || !o.visible) return; const geo = o.matrixWorld.equals(EINS) ? o.geometry : o.geometry.clone().applyMatrix4(o.matrixWorld);
-          const im = new THREE.InstancedMesh(geo, o.material, t.liste.length); im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.count = 0; im.visible = false; im.frustumCulled = false; im.castShadow = o.castShadow && !(s === 0 && o.userData.fein); im.receiveShadow = true; im.layers.enable(1); szene.add(im); m.push(im); });
+          const im = new THREE.InstancedMesh(geo, o.material, t.liste.length); im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.name = t.id + '/' + s; im.count = 0; im.visible = false; im.frustumCulled = false; im.castShadow = o.castShadow && !(s === 0 && o.userData.fein); im.receiveShadow = true; im.layers.enable(1); szene.add(im); m.push(im); });
         t.stufen.push(m);
       }
       for (const o of t.liste) o.m = new THREE.Matrix4().makeRotationY(o.rot * Math.PI / 2).setPosition(o.x, o.y, o.z);
@@ -52,7 +52,7 @@ export class Instanzen {
       for (const o of t.liste) {
         const dx = o.x - auge.x, dz = o.z - auge.z, d = Math.max(0, Math.hypot(dx, dz) - t.radius * 0.6), e = d * zoom;
         if (e > g2) continue;
-        if (d > 90) { KUGEL.center.set(o.x, o.y + t.mitte, o.z); KUGEL.radius = t.radius + 2 + d * 0.06; if (!frustum.intersectsSphere(KUGEL)) continue; } // in der Nähe bleiben Schattenwerfer hinter der Kamera
+        if (frustum && d > 90) { KUGEL.center.set(o.x, o.y + t.mitte, o.z); KUGEL.radius = t.radius + 2 + d * 0.06; if (!frustum.intersectsSphere(KUGEL)) continue; } // in der Nähe bleiben Schattenwerfer hinter der Kamera
         const s = e < g0 ? 0 : e < g1 ? 1 : 2, i = n[s]++; for (const im of t.stufen[s]) o.m.toArray(im.instanceMatrix.array, i * 16);
       }
       for (let s = 0; s < 3; s++) for (const im of t.stufen[s]) { im.count = n[s]; im.visible = n[s] > 0; if (n[s]) { im.instanceMatrix.clearUpdateRanges(); im.instanceMatrix.addUpdateRange(0, n[s] * 16); im.instanceMatrix.needsUpdate = true; } }

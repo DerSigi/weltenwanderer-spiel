@@ -353,10 +353,10 @@ function placeContainers() {
     const g = (kind === 'chest' ? chestProto : crateProto).clone(true); g.position.set(x, y, z); g.rotation.y = rot;
     const lid = g.getObjectByName(kind === 'chest' ? chestProto.userData.lid.name : crateProto.userData.lid.name) || findLid(g, kind === 'chest' ? chestProto : crateProto);
     g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-    scene.add(g); containers.push({ cid: (kind === 'chest' ? 'c' : 'a') + containers.filter(c => c.kind === kind).length, kind, group: g, lid, x, y, z, opened: false });
+    containers.push({ innen: hoehe != null, cid: (kind === 'chest' ? 'c' : 'a') + containers.filter(c => c.kind === kind).length, kind, group: g, lid, x, y, z, opened: false });
     return true;
   };
-  // feste, sinnvolle Plätze (siehe world/lootSpots.js)
+  // feste, sinnvolle Plätze; in die Szene kommen sie erst in der Nähe (siehe Schleife „Kisten“) (siehe world/lootSpots.js)
   for (const spot of lootSpots(world, { roadDist, heightAt })) for (const c of spot.cands) if (put(spot.kind, c.x, c.z, c.rot, c.y)) break;
 }
 function findLid(g, proto) { let idx = 0, found = null; proto.traverse(o => { if (o === proto.userData.lid) found = idx; idx++; }); idx = 0; let res = null; g.traverse(o => { if (idx === found) res = o; idx++; }); return res; }
@@ -1447,7 +1447,7 @@ function update(dt, t) {
   focus = null; let fd = 2.4;
   const look = new THREE.Vector3(); camera.getWorldDirection(look);
   for (const c of containers) {
-    const d = Math.hypot(c.x - me.pos.x, c.z - me.pos.z); c.group.visible = d < 160;
+    const d = Math.hypot(c.x - me.pos.x, c.z - me.pos.z); const nah = d < (c.innen ? 75 : 160) && Math.abs(c.y - me.pos.y) < 90; if (nah !== !!c.group.parent) nah ? scene.add(c.group) : scene.remove(c.group); // ferne ganz aus der Szene: auf der Stadtkarte sind es über 1.400
     if (c.opened && c.lid && c.openT != null && c.openT < 1) { c.openT = Math.min(1, c.openT + dt * 3); c.lid.rotation.x = -1.75 * c.openT; }
     if (!c.opened && d < fd && Math.abs(c.y - me.pos.y) < 1.6 && me.alive && !me.down && !me.air) { fd = d; focus = { type: 'container', obj: c }; }
   }
@@ -1625,6 +1625,7 @@ document.addEventListener('pointerlockchange', () => {
 
 // Testmodus: auf die Texturen warten, dann mehrere Bilder zeichnen (Umgebungskarte, Spiegelungen und Belichtung brauchen Vorlauf)
 async function testBild() {
+  for (const c of containers) if (Math.hypot(c.x - camera.position.x, c.z - camera.position.z) < (c.innen ? 75 : 160)) scene.add(c.group);
   await texturenBereit; await new Promise(f => setTimeout(f, 60));
   for (let i = 0; i < 3; i++) grafik.render(0.0001, i === 0);
 }

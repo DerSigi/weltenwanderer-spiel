@@ -286,7 +286,7 @@ const nahTeile = collisionOnly ? [] : placed.map(g => { const l = []; g.traverse
 const beforeRender = target.onBeforeRender;
 const onRender = target.onBeforeRender = function(renderer, current, camera, ...args) {
   beforeRender.call(this, renderer, current, camera, ...args);
-  if (camera.userData.umgebung) return; // Aufnahme der Umgebungskarte: Pflanzen nicht umsortieren
+  if (camera.userData.umgebung) { if (stadt && lastEye.x === Infinity) stadt.inst.aktualisieren(camera.position, null); return; } // Aufnahme der Umgebungskarte: Pflanzen nicht umsortieren
   const eye = camera.position;
   const moved = lastEye.distanceToSquared(eye) >= 16;
   if (!moved && lastRotation.angleTo(camera.quaternion)<.055 && Math.abs(lastFov-camera.fov)<2) return;
