@@ -16,6 +16,8 @@ try {
   await p.goto(`file://${HTML}?grafik=${ORDNER ? 'mittel' : 'niedrig'}&test=1`); await p.fill('#pname', 'Kai'); await p.waitForTimeout(1200); await p.click('#startbtn'); await bis(() => __ww.me.id && document.querySelector('#intro.connected'), 'beigetreten');
   await w(() => { const g = __ww.grafik, r = g.render; let n = 0; g.render = (dt, s) => { if (n++ % 120 === 0 || window.__bild) { r(dt, s); const f = window.__bild; window.__bild = 0; if (f) requestAnimationFrame(() => f()); } }; });
   if (ORDNER) { await p.waitForTimeout(800); await p.screenshot({ path: `${ORDNER}/lobby.jpg`, type: 'jpeg', quality: 90 }); }
+  // Das erste Bild einer Karte dauert in Software oft länger als die 20 s Kaufzeit: für Runde 1 zwei Minuten dazugeben
+  await w(() => { const S = __ww.net.server, senden = S.broadcast; S.broadcast = function (m, ...r) { if (m.phase === 'arena') { S.broadcast = senden; S.modus.t0 += 120000; S.modus.bis += 120000; m = { ...m, modus: S.modus.info() }; } return senden.call(this, m, ...r); }; });
   await w(() => document.activeElement?.blur()); await p.keyboard.press('Enter'); await bis(() => __ww.modus?.bombe && __ww.modus.bombe.offen, 'Runde beginnt mit offenem Shop');
   await server('M.t0 += 60000; M.bis += 60000; S.broadcast({ t: "runde", r: M.rundeInfo() }); for (const q of M.spieler()) if (q.bot) { q.ai.kaufT = Infinity; }'); await p.waitForTimeout(300);
   pruef(await p.locator('#shop .ware').count() === 17, 'Waren im Shop', String(await p.locator('#shop .ware').count())); await server('ich.geld = 5200; M.geldMelden(ich)'); await p.waitForTimeout(200); await bild('shop');
@@ -41,7 +43,7 @@ try {
   await server('for (const q of M.spieler()) if (q.bot) { q.ai.schussT = 1e15; q.ai.zielT = 1e15; q.ai.weg = []; } const q = M.plaetze[1].p; Object.assign(M.bombe, { st: "gelegt", by: 0, p: q.slice(0, 3), platz: "B", bis: S.now() + 40000 }); M.bombeMelden("gelegt", null);');
   await w(() => { const me = __ww.me, q = __ww.modus.aktiv.plaetze[1].p; me.pos.set(q[0], q[1] + 0.05, q[2] + 1.2); me.vel.set(0, 0, 0); me.yaw = 0; me.pitch = -0.8; }); await bis(() => /Entschärfen/.test(document.querySelector('#prompt').textContent), 'Hinweis zum Entschärfen'); await p.keyboard.down('e'); await bis(() => __ww.modus.bombe.handelt(), 'entschärft gerade'); await p.waitForTimeout(1200); await bild('entschaerfen'); await bis(() => __ww.modus.aktiv.bombe.st === 'entschaerft', 'entschärft', 9000); await p.keyboard.up('e');
   // Ende des Spiels
-  await server('M.punkte[ich.team] = 7; M.bis = S.now();'); await bis(() => document.querySelector('#endscreen').style.display === 'flex', 'Spielende'); await bild('ende');
+  await server('M.punkte[ich.team] = 7; M.bis = S.now();'); await bis(() => __ww.ehrung.laeuft, 'Siegerehrung'); await p.keyboard.press('Space'); await bis(() => document.querySelector('#endscreen').style.display === 'flex', 'Spielende'); await bild('ende');
 } catch (e) { offen++; console.log(e.stack); }
 for (const f of [...new Set(fehler)].filter(f => !/requestPointerLock|im Test gesperrt/.test(f))) { offen++; console.log('KONSOLE', f); }
 await b.close(); console.log(offen ? `${offen} Fehler` : 'OK · Sprengsatz im Browser'); process.exit(offen ? 1 : 0);

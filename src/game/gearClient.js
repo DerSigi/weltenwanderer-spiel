@@ -1,6 +1,7 @@
 // Client-Seite für Ausrüstung und Spezialitems: Inventar, Effekte (Doppelsprung, Tempo, Heilzeit, Kapazität),
 // Pulsorter-Radar, Späherdrohnen-Markierungen und Glutregen-Luftschlag (Anzeige und Klang).
 // main.js ruft nur die Methoden dieser Klasse auf, damit dort wenig geändert werden muss.
+import { kbd } from './tasten.js';
 import * as THREE from 'three';
 import { GEAR, GEAR_FX, SLOT_NAMES, SYN, SYNERGIES, gearTier, gearRarity, gearModel, activeSynergies, synergiesWith } from './gear.js';
 import { RARITIES } from './weapons.js';
@@ -405,7 +406,7 @@ export class GearClient {
     const def = GEAR[it.g], rk = gearRarity(it), r = RARITIES[rk];
     const cur = this.slots[def.slot];
     const swap = cur ? ` <small>tauscht ${this.esc(GEAR[cur.g].name)} (${RARITIES[cur.r].name})</small>` : '';
-    return `<kbd>E</kbd> <b style="color:${r.css}">${this.esc(def.name)}</b> aufheben <small>${r.name} · ${SLOT_NAMES[def.slot]} · ${this.esc(def.desc(gearTier({ g: it.g, r: rk })))}</small>${swap}${this.synHint(it.g, rk)}`;
+    return `${kbd('KeyE')} <b style="color:${r.css}">${this.esc(def.name)}</b> aufheben <small>${r.name} · ${SLOT_NAMES[def.slot]} · ${this.esc(def.desc(gearTier({ g: it.g, r: rk })))}</small>${swap}${this.synHint(it.g, rk)}`;
   }
   /** Hinweis beim Aufheben: welche Synergien das Gadget auslösen würde bzw. mit welchem Gadget es eine bildet. */
   synHint(id, r) {
@@ -423,7 +424,7 @@ export class GearClient {
       const extra = slot === 'special' ? (s.g === 'pulsorter' ? ` <small>${Math.ceil(s.n)} s${this.pulseOn ? ' · an' : ''}</small>` : s.n > 1 ? ` <small>×${s.n}</small>` : '') : '';
       const inSyn = [...this.syns].some(id => SYN[id].same || SYN[id].needs.flat().includes(s.g));
       const pack = slot === 'special' && this.syn('packesel') && s.n < s.max ? ` <small>↻ ${Math.ceil(GEAR_FX.packeselTime - (s.packT || 0))} s</small>` : '';
-      return `<span style="--rc:${r.css}">${slot === 'special' ? '<kbd>X</kbd> ' : ''}${this.esc(def.name)}${extra}${pack}${inSyn ? '<b class="syn">⚡</b>' : ''}</span>`;
+      return `<span style="--rc:${r.css}">${slot === 'special' ? kbd('KeyX') + ' ' : ''}${this.esc(def.name)}${extra}${pack}${inSyn ? '<b class="syn">⚡</b>' : ''}</span>`;
     };
     this.list.innerHTML = row('feet') + row('back') + row('special');
     const key = [...this.syns].join();

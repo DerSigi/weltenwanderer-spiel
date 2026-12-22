@@ -130,6 +130,24 @@ function analysiere(modell, def) {
   return { Z, port };
 }
 
+/** Messer: nur die rechte Faust um den Griff, die linke Hand bleibt unten. */
+function analysiereMesser(modell) {
+  modell.updateMatrixWorld(true); const inv = modell.matrixWorld.clone().invert(), teile = []; modell.traverse(o => { if (o.isMesh && o.parent.name !== 'klinge') teile.push(o); });
+  const n = netz(teile, inv), ziel = {}, g = haltung(), neig = 0.4, q = richtung([0.36, -neig * 0.55 - 0.02, -0.93], [-0.93, 0.05, -0.36]);
+  g.quat.copy(q); g.w.set(F([0.04, 0.3, 0.3, 0.15], [0, 0.3, 0.3, 0.15], [-0.03, 0.3, 0.3, 0.15], [-0.07, 0.3, 0.3, 0.15], [-0.12, 0.25, 0.2, 0.15]));
+  g.pos.set(0.034, -0.034, 0.006).sub(new THREE.Vector3(-0.0095, 0.003, -0.0955).applyQuaternion(q));
+  greife(g, 1, (p) => { ziel.distance = undefined; const r = n.bvh.closestPointToPoint(p, ziel, 0, 0.06); return r ? r.distance : 0.06; }, { heran: 0.035 });
+  const h = { h: g, teil: null }; return { Z: { griff: h, gerade: h, vorn: h }, port: new THREE.Vector3() };
+}
+// Bewegungen des Messers: [Zeitpunkt 0…1, nicken, gieren, rollen, x, y, z] gegenüber der Ruhehaltung, dazwischen weich
+const NULL = [0, 0, 0, 0, 0, 0], BAHN = {
+  hieb1: { d: 0.44, p: [[0, ...NULL], [0.2, 0.05, -0.5, -0.95, 0.07, 0.07, 0.03], [0.46, -0.4, 0.45, 0.95, -0.24, 0.03, -0.12], [0.6, -0.3, 0.6, 1.15, -0.3, -0.03, -0.07], [1, ...NULL]] },
+  hieb2: { d: 0.44, p: [[0, ...NULL], [0.2, -0.05, 0.5, 0.95, -0.24, 0.07, 0], [0.46, -0.05, -0.3, -0.95, 0.03, 0.03, -0.13], [0.6, 0, -0.45, -1.15, 0.09, -0.03, -0.08], [1, ...NULL]] },
+  stich: { d: 0.85, p: [[0, ...NULL], [0.2, -0.05, -0.1, 0.1, 0.03, 0.02, 0.12], [0.34, -0.42, 0.2, 0.15, -0.12, 0.05, -0.24], [0.5, -0.38, 0.2, 0.15, -0.12, 0.04, -0.2], [1, ...NULL]] },
+  ansehen: { d: 3, p: [[0, ...NULL], [0.16, 0.35, 0.75, 0.55, -0.12, 0.08, 0.02], [0.42, 0.3, 1.05, 0.45, -0.12, 0.085, 0.02], [0.58, 0.4, -0.85, 0.35, -0.1, 0.08, 0.02], [0.84, 0.35, -1.1, 0.45, -0.1, 0.085, 0.02], [1, ...NULL]] },
+};
+function bahn(b, k, z) { const p = b.p; let i = 1; while (i < p.length - 1 && k > p[i][0]) i++; const u = p[i - 1], v = p[i], t = sanft((k - u[0]) / (v[0] - u[0])); for (let j = 0; j < 6; j++) z[j] = u[j + 1] + (v[j + 1] - u[j + 1]) * t; return z; }
+
 /** z siehe update(). modell(id) liefert ein neues Waffenmodell, sound.reloadStep(art) und huelse(anzahl, art) sind optional. */
 export function createEgoWaffe({ camera, scene = null, modell = weaponModel, sound = null, huelse = null }) {
   const gruppe = new THREE.Group(), traeger = new THREE.Group(); gruppe.name = 'egoWaffe'; gruppe.add(traeger); camera.add(gruppe); if (scene && !camera.parent) scene.add(camera);
@@ -140,18 +158,19 @@ export function createEgoWaffe({ camera, scene = null, modell = weaponModel, sou
   // Federn: Rückstoß (zurück, hoch, seitlich, rollen), Nachziehen (gieren, nicken), Stoß (Landung), Neigung beim Seitwärtsblick
   const rZ = new Feder(260, 24), rX = new Feder(210, 19), rY = new Feder(170, 17), rR = new Feder(190, 14), nY = new Feder(120, 15), nX = new Feder(120, 15), stossY = new Feder(130, 15), stossR = new Feder(110, 13);
   let yaw0 = null, pitch0 = 0, amBoden = true, luft = 0, gang = 0, spr = 0, duck = 0, wand = 0, lad = 0, finger = 0, zeit = 0, trommelW = 0;
+  let nahB = null, nahT = 0, nahN = 0; const nP = [0, 0, 0, 0, 0, 0]; // laufende Messerbewegung
   const hA = haltung(), hB = haltung(), hR = haltung(), hL = haltung(), qE = new THREE.Quaternion(), eE = new THREE.Euler(), p1 = new THREE.Vector3(), p2 = new THREE.Vector3(), p3 = new THREE.Vector3(), ellR = new THREE.Vector3(), ellL = new THREE.Vector3(), m1 = new THREE.Matrix4(), m2 = new THREE.Matrix4(), einh = new THREE.Vector3(1, 1, 1);
 
   function hole(id, def) {
     if (speicher.has(id)) return speicher.get(id);
-    const w = modell(id), a = analysiere(w, def), T = waffenteile(w), ruhe = {};
+    const w = modell(id), a = def.nah ? analysiereMesser(w) : analysiere(w, def), T = waffenteile(w), ruhe = {};
     for (const n in T) { T[n].o.updateMatrix(); ruhe[n] = new THREE.Matrix4(); let p = T[n].o; ruhe[n].copy(p.matrix); while ((p = p.parent) && p !== w) { p.updateMatrix(); ruhe[n].premultiply(p.matrix); } ruhe[n].invert(); }
     w.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; o.frustumCulled = false; o.material = egoMaterial(o.material); } });
-    const e = { id, def, w, ...a, T, ruhe, off: weaponOffsets(w, def.zoom || 1) }; speicher.set(id, e); return e;
+    const e = { id, def, w, ...a, T, ruhe, off: def.nah ? { hip: new THREE.Vector3(0.15, -0.165, -0.4), sight: new THREE.Vector3(), auge: 0.4 } : weaponOffsets(w, def.zoom || 1), klinge: def.nah && w.userData.klappt ? w.getObjectByName('klinge') : null, schenkel: def.nah ? w.getObjectByName('schenkel') : null }; speicher.set(id, e); return e;
   }
   function einsetzen(e) {
-    if (akt) traeger.remove(akt.w); akt = e; wdef = e?.def ?? null; laden.stop(); rZ.null(); rX.null(); rY.null(); rR.null(); schussT = 9; zufall = 0;
-    if (e) { traeger.add(e.w); laden.port.copy(e.port); laden.def = e.def; }
+    if (akt) traeger.remove(akt.w); akt = e; wdef = e?.def ?? null; laden.stop(); rZ.null(); rX.null(); rY.null(); rR.null(); schussT = 9; zufall = 0; nahB = null; links.gruppe.visible = !e?.def.nah;
+    if (e) { if (e.def.nah) sound?.messer?.('ziehen'); traeger.add(e.w); laden.port.copy(e.port); laden.def = e.def; }
   }
   // Haltung eines Griffziels, mitgenommen von seiner beweglichen Untergruppe
   function griff(name, seite, z) {
@@ -179,6 +198,9 @@ export function createEgoWaffe({ camera, scene = null, modell = weaponModel, sou
       if (!akt) return; const s = STOSS[akt.def.sound] || STOSS.rifle, r = Math.random; schussT = 0; munition--; zufall = r() * 2 - 1; laden.stop();
       rZ.v += s[0] * (0.9 + r() * 0.2); rX.v += s[1] * (0.85 + r() * 0.3); rY.v += s[2] * (r() * 2 - 1); rR.v += s[3] * (r() * 2 - 1);
     },
+    /** Messer: 'hieb' (abwechselnd von rechts und links) oder 'stich'. */
+    hieb(art) { if (!akt?.def.nah) return; nahB = BAHN[art === 'stich' ? 'stich' : ++nahN % 2 ? 'hieb1' : 'hieb2']; nahT = 0; },
+    ansehen() { if (akt?.def.nah && !nahB && neu === undefined) { nahB = BAHN.ansehen; nahT = 0; } },
     /** Nachladen beginnt (bei Einzelpatronen: je Patrone). */
     nachladen(def, ammo) { munition = ammo; laden.start(def, ammo); if (!def.rl || def.rl !== 'shell') munition = def.mag ?? Infinity; api.leer = ammo <= 0; },
     /** z = { zielen, tempo, sprint, ducken, boden, laden, yaw, pitch, phase, sichtbar, t, wand? (0..1 Wand nah), nah? } */
@@ -188,7 +210,7 @@ export function createEgoWaffe({ camera, scene = null, modell = weaponModel, sou
       if (neu !== undefined) { wechsel += dt; if (wechsel >= 0.14) { einsetzen(neu); neu = undefined; } } else if (wechsel < 1) wechsel += dt;
       const unten = neu !== undefined ? sanft(wechsel / 0.14) : 1 - sanft((wechsel - 0.14) / 0.34);
       const ziel = sanft(z.zielen || 0), frei = 1 - ziel, a = (r) => 1 - exp(-dt * r); if (!akt) { yaw0 = null; return; }
-      const e = akt, art = e.def.rl, kurz = e.w.userData.hand2 === 'pistole', ruhig = 1 - 0.9 * ziel;
+      const e = akt, art = e.def.rl, nah = !!e.def.nah, kurz = nah || e.w.userData.hand2 === 'pistole', ruhig = 1 - 0.9 * ziel;
       gang += (klemm((z.boden === false ? 0 : z.tempo || 0) / 6, 0, 1.25) - gang) * a(9); lad += ((z.laden != null ? 1 : 0) - lad) * a(12); spr += ((z.sprint || 0) * (1 - lad) * frei - spr) * a(11); duck += ((z.ducken || 0) - duck) * a(10); wand += ((z.wand || 0) - wand) * a(14);
       // Nachziehen beim Umsehen
       if (yaw0 == null) { yaw0 = z.yaw || 0; pitch0 = z.pitch || 0; }
@@ -215,11 +237,17 @@ export function createEgoWaffe({ camera, scene = null, modell = weaponModel, sou
       // Sprint: Lauf nach links unten, Waffe vor den Körper
       if (kurz) { rx += spr * 0.62; ry += spr * 0.22; rz += spr * 0.1; } else { rx -= spr * 0.34; ry += spr * 0.88; rz += spr * 0.22; }
       rx += wand * 0.75 * (1 - 0.3 * ziel); ry += wand * 0.3; rx -= unten * 0.75; rz += unten * 0.25;
+      if (nah) {
+        nP.fill(0); if (nahB) { nahT += dt / nahB.d; if (nahT >= 1 || (nahB === BAHN.ansehen && spr > 0.3)) nahB = null; else bahn(nahB, nahT, nP); }
+        rx += nP[0] - 0.42; ry += nP[1] + 0.3; rz += nP[2] + 0.3;
+        const griffRx = max(rx, -0.6); e.w.rotation.x = rx - griffRx; rx = griffRx; // weiter kippt nur das Messer in der Faust, sonst knickt das Handgelenk
+        const auf = 1 - sanft((wechsel - 0.2) / 0.3); if (e.klinge) e.klinge.rotation.x = neu === undefined ? auf * PI : 0; if (e.schenkel) e.schenkel.rotation.x = neu === undefined ? -auf * PI * 2 : 0;
+      }
       traeger.quaternion.setFromEuler(eE.set(rx, ry, rz, 'YXZ'));
       // Griffpunkt: Hüfte frei, beim Zielen so, dass der Visierpunkt genau auf der Blickachse bleibt
       p1.copy(e.off.hip); p1.x += sx + rp.x - duck * 0.03 + nY.x * 0.10 - spr * (kurz ? 0.02 : 0.075) - wand * 0.03; p1.y += sy + sin(atem) * 0.0022 * at + rp.y + duck * 0.018 - nX.x * 0.07 - spr * (kurz ? 0.03 : 0.045) + wand * 0.02; p1.z += rp.z - spr * 0.02;
       p2.copy(e.off.sight).applyQuaternion(traeger.quaternion); p2.set(-p2.x, -p2.y, -e.off.auge - p2.z); p2.x += sx * 0.5 + nY.x * 0.03; p2.y += sy * 0.5 + sin(atem) * 0.0009 * at - nX.x * 0.03; p2.x += rp.x; p2.y += rp.y;
-      p1.lerp(p2, ziel); p1.y += stossY.x * (1 - 0.7 * ziel) - unten * 0.24; p1.z += rZ.x * (1 - 0.35 * ziel) + wand * 0.16; traeger.position.copy(p1);
+      p1.lerp(p2, ziel); p1.y += stossY.x * (1 - 0.7 * ziel) - unten * 0.24; p1.z += rZ.x * (1 - 0.35 * ziel) + wand * 0.16; if (nah) { p1.x += nP[3]; p1.y += nP[4]; p1.z += nP[5]; } traeger.position.copy(p1);
 
       // ---------- Hände ----------
       const L = laden.links, R = laden.rechts; if (!e.T.magazin && laden.parts.length) { const p = laden.parts.find(p => p.kind === 'mag'); laden.magDelta = p ? p2.set(p.mesh.position.x - p.at[0], p.mesh.position.y - p.at[1], p.mesh.position.z - p.at[2]) : null; } else laden.magDelta = null;
@@ -230,7 +258,7 @@ export function createEgoWaffe({ camera, scene = null, modell = weaponModel, sou
       // Ellbogen bleiben am Körper, die Unterarme folgen den Händen
       traeger.updateMatrix(); m2.copy(traeger.matrix).invert();
       ellR.set(0.27 + (kurz ? 0.05 : -0.01) * ziel - spr * 0.02, -0.42 - (kurz ? 0.08 * ziel : 0) - unten * 0.2, kurz ? 0.10 - 0.12 * ziel : 0.10).applyMatrix4(m2); ellL.set(-0.22 - (kurz ? 0.04 * ziel : 0), -0.43 - (kurz ? 0.06 * ziel : 0) - unten * 0.2, kurz ? 0.02 - 0.05 * ziel : -0.06).applyMatrix4(m2);
-      rechts.setze(hR, ellR); links.setze(hL, ellL);
+      rechts.setze(hR, ellR, nah ? 1.3 : 0.95); links.setze(hL, ellL);
     },
     /** Mündung im Weltraum. */
     muendung(ziel) { if (!akt) return ziel.setFromMatrixPosition(camera.matrixWorld); traeger.updateMatrix(); akt.w.updateWorldMatrix(true, false); return ziel.fromArray(akt.w.userData.muzzle || [0, 0.02, -0.5]).applyMatrix4(akt.w.matrixWorld); },
