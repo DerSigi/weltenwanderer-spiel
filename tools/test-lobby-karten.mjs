@@ -1,8 +1,8 @@
 // Kartenwahl im Browser: je Spielart die passenden Karten, getrennt gemerkt, Vor und Zurück, Taste K, neu geladen, Runde starten.
-// Braucht Playwright und einen fertigen Build: node build.mjs && node tools/test-lobby-karten.mjs [Bildordner|-] [1|2] (Teil 1: wählen, Teil 2: neu laden und starten, einzeln gleichzeitig startbar)
+// Braucht Playwright und einen fertigen Build: node build.mjs && node tools/test-lobby-karten.mjs [Bildordner|-] [1|2|3] (Teil 1: wählen, Teil 2: neu laden und starten, Teil 3: zufällige Karte, einzeln gleichzeitig startbar)
 import { createRequire } from 'node:module'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 const { chromium } = createRequire(import.meta.url)('playwright');
-const HTML = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../dist/index.html'), ORDNER = process.argv[2] === '-' ? '' : process.argv[2], TEIL = process.argv[3] || '12', t0 = Date.now(), fehler = []; let offen = 0;
+const HTML = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../dist/index.html'), ORDNER = process.argv[2] === '-' ? '' : process.argv[2], TEIL = process.argv[3] || '123', t0 = Date.now(), fehler = []; let offen = 0;
 const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 1280, height: 720 } }); p.setDefaultTimeout(90000);
 await p.addInitScript(() => { HTMLCanvasElement.prototype.requestPointerLock = () => Promise.reject(new Error('im Test gesperrt')); });
 p.on('pageerror', e => fehler.push('Ausnahme: ' + e.stack.slice(0, 600)));
@@ -15,14 +15,15 @@ const karte = (id) => p.waitForFunction(k => __ww.net.server.map === k && docume
 try {
   if (TEIL.includes('1')) {
   await laden(); await bild('start');
-  pruef(await text('#lbMapPick') === '1 / 5', 'Battle Royale: fünf große Karten', await text('#lbMapPick'));
+  pruef(await text('#lbMapPick') === '1 / 6', 'Battle Royale: fünf große Karten und Zufall', await text('#lbMapPick'));
   await w(() => localStorage.setItem('ww-spielart', 'dm')); await laden();
-  pruef(await text('#lbMapPick') === '1 / 5' && await text('#lbMapName') === 'Speicherviertel', 'Deathmatch: fünf kleine Karten', await text('#lbMapName'));
+  pruef(await text('#lbMapPick') === '1 / 6' && await text('#lbMapName') === 'Speicherviertel', 'Deathmatch: fünf kleine Karten und Zufall', await text('#lbMapName'));
   await p.locator('#join [data-step=map][data-dir="1"]').click(); const erste = await text('#lbMapName'); pruef(erste !== 'Speicherviertel', 'nächste Karte', erste); await bild('start-karte');
   await p.fill('#pname', 'Test'); await start(); pruef(await karte('weisseshaus'), 'beigetreten auf der gewählten Karte'); await p.waitForTimeout(1500); await bild('lobby');
   await p.locator('#lbParty [data-act=mapNext]').click(); pruef(await karte('bank'), 'Pfeil: Notenbank');
   await p.locator('#lbParty [data-act=mapPrev]').click(); await p.locator('#lbParty [data-act=mapPrev]').click(); pruef(await karte('viertel'), 'zweimal zurück');
-  await p.locator('#lbParty [data-act=mapPrev]').click(); pruef(await karte('louvre'), 'zurück über den Anfang: Louvre');
+  await p.locator('#lbParty [data-act=mapPrev]').click(); pruef(await p.waitForFunction(() => __ww.net.server.zufall, null, { polling: 100 }).then(() => true, () => false) && await text('#lbParty .karte b') === 'Zufällige Karte', 'zurück über den Anfang: Zufällige Karte'); await bild('lobby-zufall');
+  await p.locator('#lbParty [data-act=mapPrev]').click(); pruef(await karte('louvre') && !await w(() => __ww.net.server.zufall), 'weiter zurück: Louvre');
   const art = async (id) => { await w(i => document.querySelector(`#lbParty [data-act="art-${i}"], #lbParty [data-art="${i}"], #lbParty [data-act="art${i}"]`).click(), id); };
   await art('royale'); pruef(await karte('insel'), 'Battle Royale: zurück auf die Insel'); await art('ctf'); pruef(await karte('louvre'), 'Capture the Flag: Louvre gemerkt');
   pruef(await w(() => localStorage.getItem('ww-map') !== 'louvre' && localStorage.getItem('ww-arena-map') === 'louvre'), 'getrennt gemerkt');
@@ -31,6 +32,15 @@ try {
   await laden(); await w(() => { localStorage.setItem('ww-spielart', 'ctf'); localStorage.setItem('ww-arena-map', 'louvre'); });
   await laden(); pruef(await text('#lbMapName') === 'Louvre', 'nach dem Neuladen', await text('#lbMapName')); await start(); await karte('louvre'); await w(() => document.activeElement?.blur()); await p.waitForTimeout(800);
   await p.keyboard.press('Enter'); await p.waitForFunction(() => __ww.net.server.phase === 'match', null, { polling: 100 }); pruef(await w(() => __ww.net.server.map === 'louvre' && !!__ww.net.server.modus), 'Runde läuft im Louvre');
+  }
+  if (TEIL.includes('3')) { // Zufällige Karte: vor dem Beitreten wählen, wird gemerkt, beim Start ausgelost
+  await laden(); await w(() => { localStorage.setItem('ww-spielart', 'royale'); localStorage.setItem('ww-map', 'insel'); }); await laden();
+  await p.locator('#join [data-step=map][data-dir="-1"]').click(); pruef(await text('#lbMapName') === 'Zufällige Karte' && await text('#lbMapPick') === '6 / 6', 'Zufällige Karte vor dem Beitreten'); await bild('start-zufall');
+  await laden(); pruef(await text('#lbMapName') === 'Zufällige Karte', 'nach dem Neuladen gemerkt'); await p.fill('#bots', '4'); await start();
+  await p.waitForFunction(() => __ww.net?.server.zufall && document.querySelector('#lbParty .karte'), null, { polling: 100 }); await w(() => { document.activeElement?.blur(); Math.random = (r => () => window.__fest ?? r())(Math.random); __ww.net.server.gespielt = 'insel'; });
+  await w(() => { window.__fest = 0; }); await p.keyboard.press('Enter'); await w(() => { delete window.__fest; });
+  await p.waitForFunction(() => __ww.net.server.phase === 'match', null, { polling: 100 }); await p.waitForTimeout(500);
+  pruef(await w(() => __ww.net.server.map === 'fjord' && !__ww.net.server.startWarten), 'Runde läuft auf der ausgelosten Karte', await w(() => __ww.net.server.map)); pruef(await text('#einsatz b') === 'Frostfjord', 'Einblendung nennt die Karte'); await bild('runde-zufall');
   }
 } catch (e) { offen++; console.log('FEHLER', e.message.slice(0, 500)); await bild('fehler'); }
 await b.close(); if (fehler.length) console.log(fehler.join('\n')); console.log(offen || fehler.length ? 'NICHT OK' : 'OK · Kartenwahl in der Lobby'); process.exit(offen || fehler.length ? 1 : 0);

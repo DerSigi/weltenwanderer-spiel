@@ -5,7 +5,8 @@ import { Scene } from 'three';
 import { GameServer, LOBBY } from '../src/net/gamelogic.js';
 import { Collision } from '../src/game/collision.js';
 import { buildWorld } from '../src/world/world.js';
-import { heightAt, MAPS, WORLD_SIZE, MAP_ID, ROADS, pads, setMap } from '../src/world/terrain.js';
+import { modusById } from '../src/net/modi.js';
+import { heightAt, MAPS, kartenFuer, WORLD_SIZE, MAP_ID, ROADS, pads, setMap } from '../src/world/terrain.js';
 import { lootSpots } from '../src/world/lootSpots.js';
 import { roadDist } from '../src/world/terrain.js';
 import { makeRng } from '../src/world/noise.js';
@@ -79,6 +80,24 @@ try {
   wahl({ spielart: 'ctf' }, 'bank'); wahl({ spielart: 'bombe' }, 'bank'); wahl({ spielart: 'royale' }, 'mesa');
   wahl({ spielart: 'koth', map: 'louvre' }, 'louvre'); wahl({ spielart: 'royale', map: 'insel' }, 'insel');
   const gast = inbox('Spät'); wahl({ spielart: 'tdm' }, 'louvre'); game.join(gast, 'Spät'); assert.equal(gast.list[0].map, 'louvre'); game.leave(gast); wahl({ spielart: 'royale' }, 'insel');
+  // Zufällige Karte: vor jeder Runde neu ausgelost, passend zur Spielart, nie zweimal dieselbe, Start erst wenn alle gebaut haben
+  const start = (art) => {
+    host.list.length = 0; game.handle(host, { t: 'start' });
+    const m = host.list.find(x => x.t === 'map'), id = game.map;
+    if (m) {
+      assert.equal(game.phase, 'lobby', 'wartet auf die Karte'); game.handle(host, { t: 'settings', map: 'insel' }); assert.ok(game.zufall && game.map === id, 'Wahl während des Baus gesperrt');
+      for (let i = 0; i < 5; i++) tick(); assert.equal(game.phase, 'lobby');
+      const menschen = [...game.players.values()].filter(p => !p.bot); menschen.forEach((p, i) => { assert.equal(game.phase, 'lobby', 'einer baut noch'); game.handle(p.conn, { t: 'karteFertig', map: id }); if (!i && menschen.length > 1) tick(); }); tick();
+    }
+    assert.equal(game.phase, 'match'); assert.ok(kartenFuer(modusById(art)).some(k => k.id === id), `${art}: ${id}`); game.backToLobby(); return id;
+  };
+  for (const art of ['royale', 'bombe']) {
+    game.handle(host, { t: 'settings', spielart: art, map: 'zufall', botCount: 0 }); assert.ok(host.list.at(-1).zufall, 'Lobby kennt die Zufallswahl');
+    let davor = null; const gesehen = new Set(); for (let i = 0; i < 12; i++) { const id = start(art); assert.notEqual(id, davor); gesehen.add(id); davor = id; }
+    assert.ok(gesehen.size >= 3, [...gesehen].join()); assert.ok(host.list.at(-1).zufall, 'bleibt nach der Runde gewählt');
+  }
+  game.handle(host, { t: 'settings', spielart: 'royale', map: 'fjord' }); assert.ok(!game.zufall); // Wer nie fertig wird, hält die Runde nur 20 s auf
+  game.gespielt = 'fjord'; game.handle(host, { t: 'settings', map: 'zufall' }); game.handle(host, { t: 'start' }); assert.equal(game.phase, 'lobby'); now += 20000; tick(); assert.equal(game.phase, 'match'); game.backToLobby(); wahl({ map: 'insel' }, 'insel');
   assert.equal(game.map, 'insel'); assert.equal(LOBBY.x, 40); assert.equal(LOBBY.z, 418);
   console.log('OK · Kartenwahl, Spätbeitritt, Beute, Bots, Zone und Rückkehr zur Lindenau-Insel');
 } finally { Math.random = random; }
