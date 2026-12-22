@@ -210,6 +210,7 @@ body.lobby-offen #intro:not([data-tab=spielen]){background:linear-gradient(270de
 @media(max-width:900px){.lb-top{gap:1em;padding-top:1.2em;flex-wrap:wrap}.lb-tabs{gap:1em}#intro .lb-tabs button{font-size:1.2em}.rufname{order:3}
   .lb-friends{display:none}.lb-pane:is([data-pane=spind],[data-pane=fortschritt]){left:var(--rand);width:auto;top:48vh;bottom:1em}.lb-detail{bottom:auto;top:5em}.lb-detail #lbSkinName b{font-size:2.2em}.lb-detail #lbSkinName span{display:none}
   #menue{grid-template-columns:1fr;grid-template-rows:auto 1fr;padding-top:1.5em}.me-links h1{font-size:2.2em}.me-links nav{flex-flow:row wrap;gap:0 1em}#menue nav hr{display:none}#menue nav button{font-size:1.2em}#help{columns:1}.me-zeile{grid-template-columns:minmax(0,1fr) 9em 3.2em}}
+@media(max-height:640px){#lbParty .karte{height:7em}}
 @media(max-height:560px){.karte{height:6.5em}.karte span.info,#mpinfo{display:none}.lb-pane[data-pane=spielen],.lb-rechts,.lb-detail{bottom:.8em}.haupt b{font-size:1.9em}#endtitle{font-size:5em}#menue{padding-top:1.4em;padding-bottom:2.4em}.me-links h1{font-size:2.2em}#menue nav button{font-size:1.3em;padding:.1em 0}#menue nav hr{margin:.35em 0}}
 @media(prefers-reduced-motion:reduce){#intro *,#menue,#menue *,#endscreen *{animation:none!important;transition:none!important}}
 
