@@ -6,6 +6,9 @@ import { SKIN_IDS, GLIDER_IDS } from './skinIds.js';
 import { Rasternetz } from './rasternetz.js';
 import { botTuer } from './interaktiv.js';
 import { melde } from './bots.js';
+import { neuerTyp } from './botTypen.js';
+import { rauchDazwischen, getarnt } from './botKampf.js';
+import { trupp, melden, aufraeumen } from './botTeam.js';
 import { heightAt } from '../world/terrain.js';
 
 const NAMEN = ['Fink', 'Nebel', 'Rabe', 'Luchs', 'Kiesel', 'Frost', 'Esche', 'Komet', 'Dachs', 'Lotse', 'Funke', 'Uhu', 'Farn', 'Birke', 'Milan', 'Stein', 'Otter', 'Distel', 'Falter', 'Iltis', 'Krähe', 'Marder', 'Quarz'];
@@ -21,7 +24,7 @@ export function arenaNetz(game, arena) {
   return e.netz;
 }
 class Kopf { // Gedächtnis eines Bots
-  constructor(i) { this.i = i; this.angriff = true; this.seite = i % 2 ? 1 : -1; this.koennen = 0.85 + Math.random() * 0.3; }
+  constructor(i) { this.i = i; this.angriff = true; this.seite = i % 2 ? 1 : -1; this.typ = neuerTyp(); this.koennen = 0.55 + this.typ.koennen * 0.45; }
   neu(w) { Object.assign(this, { weg: [], knoten: -1, zielT: 0, ziel: null, gesehen: 0, zielId: 0, gemeldet: null }); this.waffe(w); }
   waffe(w) { this.w = w; this.mag = WEAPONS[w].mag; this.schussT = Math.max(this.schussT || 0, 0); this.laden = 0; }
 }
@@ -43,6 +46,7 @@ const augen = (p, s) => _a.set(p[0], p[1] + (String(s).startsWith('crouch') ? 0.
 function sieht(game, bot, o) {
   const s = bot.state.p, q = o.state.p, von = new Vector3(s[0], s[1] + 1.5, s[2]), nach = augen(q, o.state.po);
   const d = _d.copy(nach).sub(von), weit = d.length(); if (weit > SICHT || weit < 0.01) return weit < 0.01;
+  if (getarnt(o, weit, game.now()) || rauchDazwischen(game, von, nach)) return false;
   return !game.collision.raycast(von, d.divideScalar(weit), weit - 0.1);
 }
 function gegner(game, bot, now) {
@@ -65,6 +69,9 @@ function gegner(game, bot, now) {
 function vorhaben(game, modus, bot) {
   const { ai } = bot, team = bot.team, p = bot.state.p, gegnerTeam = 3 - team, A = modus.arena;
   const weit = (q) => Math.hypot(q[0] - p[0], q[2] - p[2]) + Math.abs(q[1] - p[1]) * 2;
+  // Ein Mensch im Team ruft (Markierung oder „folgt mir“): wer hilfsbereit oder nah dran ist, kommt mit
+  const B = ai.trupp?.befehl, chef = B && game.players.get(B.by), ruf = B?.art === 'folge' ? chef?.alive && chef.state?.p : B && ['ping', 'warte', 'los'].includes(B.art) && game.now() - B.t < 20000 && B.p;
+  if (ruf && !modus.traegt(bot) && (ai.typ.hilfe > 0.5 || weit(ruf) < 25)) return [...ruf, 4];
   if (modus.botZiel) return modus.botZiel(bot, weit);
   if (modus.flaggen) {
     const eigen = modus.flaggen[team - 1], fremd = modus.flaggen[gegnerTeam - 1];
@@ -111,11 +118,11 @@ function laufen(bot, netz, strecke) {
   }
   return bewegt;
 }
-function seitwaerts(bot, netz, q) { // im Gefecht auf Nachbarknoten ausweichen
-  const ai = bot.ai, p = bot.state.p, dx = q[0] - p[0], dz = q[2] - p[2], l = Math.hypot(dx, dz) || 1, sx = -dz / l * ai.seite, sz = dx / l * ai.seite;
+function seitwaerts(bot, netz, q, weg = false) { // im Gefecht auf Nachbarknoten ausweichen, weg = rückwärts vom Gegner fort
+  const ai = bot.ai, p = bot.state.p, dx = q[0] - p[0], dz = q[2] - p[2], l = Math.hypot(dx, dz) || 1, sx = weg ? -dx / l : -dz / l * ai.seite, sz = weg ? -dz / l : dx / l * ai.seite;
   if (ai.knoten < 0) return;
   let n = ai.knoten; const w = [];
-  for (let i = 0; i < 3; i++) { const m = netz.kanten[n].filter(k => (netz.x[k] - netz.x[n]) * sx + (netz.z[k] - netz.z[n]) * sz > 0.45); if (!m.length) { if (!i) ai.seite *= -1; break; } n = m[0]; w.push(n); }
+  for (let i = 0; i < (weg ? 7 : 3); i++) { const m = netz.kanten[n].filter(k => (netz.x[k] - netz.x[n]) * sx + (netz.z[k] - netz.z[n]) * sz > 0.45); if (!m.length) { if (!i) ai.seite *= -1; break; } n = m[0]; w.push(n); }
   ai.weg = w;
 }
 function schiessen(game, bot, z, now, modusTraegt, modusRuhe) {
@@ -138,19 +145,21 @@ export function updateArenaBots(game, modus, now, teil = 0, teile = 1) {
   const netz = arenaNetz(game, modus.arena), list = []; if (!netz.bauen(50 / teile)) return; let planungen = 0; const beginn = performance.now(), ab = game.planAb = ((game.planAb || 0) + 7) % bots.length;
   for (let nr = 0; nr < bots.length; nr++) { const bot = bots[(nr + ab) % bots.length]; // reihum beginnen, damit bei knapper Rechenzeit jeder zum Planen kommt
     if (game.phase !== 'match') break; if (!bot.alive) continue;
+    if (bot.team && modus.teams > 0) { trupp(game, bot, now); aufraeumen(game, bot, now); }
     const { ai, state: s } = bot, hand = !!bot.aktion, warten = now < modus.t0 || hand; // hand: legt oder entschärft gerade
     if ((now + ai.i * 100) % 200 < 100 || !ai.sicht?.o.alive) ai.sicht = warten && !hand ? null : gegner(game, bot, now); // Sicht jeden zweiten Takt prüfen
     const z = ai.sicht && ai.sicht.o.alive ? ai.sicht : null, traegt = !!modus.traegt(bot);
-    if (z) { if (ai.zielId !== z.o.id || now - ai.gesehen > 1500) { ai.zielId = z.o.id; ai.weiter = modus.botZiel ? bot.team === modus.angriff && !ai.steht && Math.random() < 0.4 : !!(modus.flaggen ? ai.angriff : modus.huegel || modus.orte) && Math.random() < 0.75; ai.schussT = Math.max(ai.schussT, now + (ai.steht && !ai.weg.length ? 180 : 280) + Math.random() * 420); } ai.gesehen = now; }
+    if (z) { if (ai.zielId !== z.o.id || now - ai.gesehen > 1500) { ai.zielId = z.o.id; ai.weiter = modus.botZiel ? bot.team === modus.angriff && !ai.steht && Math.random() < 0.25 + ai.typ.druck * 0.4 : !!(modus.flaggen ? ai.angriff : modus.huegel || modus.orte) && Math.random() < 0.5 + ai.typ.druck * 0.5; ai.schussT = Math.max(ai.schussT, now + ((ai.steht && !ai.weg.length ? 180 : 280) + Math.random() * 420) * (ai.typ.reaktion / 300)); if (ai.trupp?.menschen.length) melden(game, bot, { other: z.o, real: z.d }, now); } ai.gesehen = now; }
     if (!warten && planungen < 4 && (!planungen || performance.now() - beginn < 6) && (now >= ai.zielT || !ai.weg.length && !ai.steht && now >= ai.zielT - 3000 && !z)) { planungen++; planen(game, modus, bot, netz, now); }
     // Mit einem Ziel vor Augen laufen die meisten weiter und schießen dabei, statt stehen zu bleiben
     const kampf = z && !traegt && !(ai.steht && !ai.weg.length && ai.wacht != null) && !(ai.weiter && ai.weg.length) && z.d < 32 && !(modus.marken && z.d > 12 && ai.weg.length < 6);
-    if (kampf && (!ai.weg.length || now > (ai.seiteT || 0))) { ai.seiteT = now + 700 + Math.random() * 900; if (Math.random() < 0.4) ai.seite *= -1; seitwaerts(bot, netz, z.o.state.p); ai.zielT = Math.max(ai.zielT, now + 900); }
+    if (kampf && (!ai.weg.length || now > (ai.seiteT || 0))) { ai.seiteT = now + 700 + Math.random() * 900; if (Math.random() < 0.4) ai.seite *= -1; const angst = !modus.botZiel && bot.hp < ai.typ.flucht && z.d > 4; if (z.d > 9 && !angst && !modus.botZiel && Math.random() < ai.typ.druck * 0.6) { const k = netz.naechster(z.o.state.p, 2); if (k >= 0 && ai.knoten >= 0 && netz.gerade(ai.knoten, k)) ai.weg = [k]; else seitwaerts(bot, netz, z.o.state.p); } else seitwaerts(bot, netz, z.o.state.p, angst); ai.duckt = !modus.botZiel && Math.random() < ai.typ.deckung * 0.6; // Mutige rücken vor, Vorsichtige weichen angeschlagen zurück und ducken sich
+      ai.zielT = Math.max(ai.zielT, now + 900); }
     if (!warten && ai.weg.length && ai.dreh != null) botTuer(game, bot, ai.dreh);
     const strecke = warten ? 0 : laufen(bot, netz, dt * TEMPO * (kampf ? 0.55 : z ? 0.85 : 1));
     if (z && !hand) s.y = Math.atan2(s.p[0] - z.o.state.p[0], s.p[2] - z.o.state.p[2]); else if (strecke > 0.01 && ai.dreh != null) s.y = ai.dreh; else if (ai.wacht != null && !warten) s.y = ai.wacht + Math.sin(now / 1300 + ai.i) * 0.5;
     s.pi = hand ? -0.7 : z ? Math.atan2(z.o.state.p[1] - s.p[1], Math.max(1, z.d)) : 0;
-    s.po = hand ? 'crouch' : strecke > 0.02 ? (kampf ? 'walk' : 'run') : z ? 'aim' : 'idle'; s.w = ai.w; s.rl = ai.laden > now ? 1 : 0;
+    s.po = hand ? 'crouch' : strecke > 0.02 ? (kampf ? 'walk' : 'run') : z ? (ai.duckt ? 'crouch' : 'aim') : 'idle'; s.w = ai.w; s.rl = ai.laden > now ? 1 : 0;
     if (z && !warten) schiessen(game, bot, z, now, !!modus.traegt(z.o), !!modus.botZiel); // laufende Flaggenträger sind schwerer zu treffen
     melde(list, bot, s);
   }
