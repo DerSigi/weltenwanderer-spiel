@@ -317,7 +317,7 @@ const WAFFE = { aim: 0, liegt: false, pitch: 0, gier: 0, roll: 0, dy: 0, rueck: 
 /**
  * Waffe an handR beidhändig halten (IK). Hüfte und Oberkörper müssen schon stehen.
  * o: aim 0…1 (Schulteranschlag), pitch/gier/roll = Richtung der Waffe im Raum der Figur (0 = genau -Z, gier + = nach links),
- * dy/rueck = Versatz nach oben/hinten, liegt = Bauchlage.
+ * dy/rueck = Versatz nach oben/hinten, liegt = Bauchlage, ort = fester Platz [x, y, z] der Waffe im Raum des Oberkörpers.
  */
 export function halteWaffe(parts, o) {
   const { hips, torso, armL, armR, foreArmL, palmL, handR } = parts;
@@ -329,7 +329,7 @@ export function halteWaffe(parts, o) {
   if (zwei) pW.set(-0.17, mi(-0.02, 0.13), mi(-0.34, -0.4)); else pW.set(mi(-0.075, -0.1), mi(-0.035, 0.075), mi(-0.31, -0.3));
   if (o.liegt) pW.set(-0.12, 0.06, -0.33);
   pW.y += o.dy; pW.z += o.rueck;
-  pW.applyQuaternion(qW).add(armR.position);
+  pW.applyQuaternion(qW).add(armR.position); if (o.ort) pW.fromArray(o.ort);
 
   greifeRechts(parts);
   // linke Hand am Vorderschaft bzw. um die rechte

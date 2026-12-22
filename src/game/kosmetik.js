@@ -16,7 +16,7 @@ const EMOTE_UNLOCKS = {
   blechschritt: { minuten: 20 }, pizzabaecker: { level: 5 }, windmuehle: { kills: 5 }, erntestampfer: { level: 10 },
 };
 const POSE_UNLOCKS = {
-  stolz: null, faust: null, wache: null, jubel: { matches: 3 }, salut: { level: 3 }, staubfrei: { preis: 1 }, herzensgruss: { preis: 1 },
+  stolz: null, siegesruf: null, wache: null, jubel: { matches: 3 }, salut: { level: 3 }, staubfrei: { preis: 1 }, herzensgruss: { preis: 1 },
   schulterwaffe: { level: 6 }, verbeugung: { preis: 2 }, schattenboxen: { kills: 25 }, muskelspiel: { preis: 3 }, waffenhoch: { preis: 3 },
   feierabend: { preis: 3 }, kniefall: { siege: 5 }, salto: { preis: 5 },
 };

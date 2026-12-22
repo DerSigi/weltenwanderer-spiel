@@ -169,6 +169,18 @@ body.lobby-offen #intro:not([data-tab=spielen]){background:linear-gradient(270de
 .endep{width:min(30em,80vw)}.endep>div{display:flex;justify-content:space-between;font-size:1.15em;margin-bottom:.4em}.endep small{color:var(--leise);font-variant-numeric:tabular-nums}.endep .bar{height:5px}
 #endscreen .hinweis{margin-top:2.6em;font-size:1.05em;color:var(--leise)}
 
+/* ---------- Siegerehrung (siegerehrung.js) ---------- */
+body.ehrung-an #hud>:not(#endscreen,#toast){visibility:hidden}
+body.ehrung-an #endscreen{background:linear-gradient(90deg,#050709f2 0,#050709d9 52%,#05070900 72%)}
+#ehrung{position:fixed;inset:0;z-index:4;pointer-events:none;font:500 clamp(14px,min(.95vw,1.69vh),30px)/1.3 var(--tech);color:var(--weiss)}#ehrung[hidden]{display:none}
+#ehrung::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#050709b3 0,#05070900 34%,#05070900 72%,#050709a6 100%)}
+#ehrung .kopf{position:absolute;left:clamp(16px,4.2vw,120px);top:clamp(16px,5vh,70px);transition:opacity .3s;animation:hinein .6s .5s ease-out backwards}
+#ehrung .kopf small{display:block;font-size:1.4em;font-weight:600;color:#d3d2ca}#ehrung .kopf b{display:block;font-size:6.6em;line-height:.88;font-weight:700;text-transform:uppercase;letter-spacing:-.015em;margin:.04em 0 .08em -.03em}#ehrung.sieg .kopf b{color:var(--bern)}#ehrung .kopf span{font-size:1.6em;font-weight:600}
+#ehrung .namen>div{position:absolute;left:0;top:0;opacity:0;text-align:center;white-space:nowrap;font-size:1.3em;font-weight:600;line-height:1.1;text-shadow:0 0 .5em #000,0 1px 2px #000c}#ehrung .namen b{font-weight:600}#ehrung .namen small{display:block;font-size:.76em;font-weight:500;color:#cfcec6}#ehrung .namen .ich b{color:var(--bern)}
+#ehrung.eng .namen>div{font-size:1em}#ehrung.eng .namen small{display:none}
+#ehrung .hinweis{position:absolute;right:clamp(16px,4.2vw,120px);bottom:clamp(14px,3.4vh,50px);margin:0;font-size:1.05em;color:#d3d2ca;transition:opacity .3s}#ehrung kbd{font:600 .88em/1.45 var(--tech);padding:0 .5em;background:var(--flaeche2);color:var(--weiss)}
+#ehrung.tabelle :is(.kopf,.hinweis){opacity:0}#ehrung .blende{position:absolute;inset:0;background:#050709}
+
 /* ---------- Tailscale-Fenster ---------- */
 #vpnQuick{position:fixed;right:var(--hud-edge);bottom:calc(var(--hud-edge) + 1.6em);z-index:5;background:none;border:0;padding:0;font:600 var(--hud-fs-3) var(--tech);color:var(--leise);cursor:pointer}#vpnQuick:hover{color:var(--weiss)}
 #vpn{box-sizing:border-box;border:0;background:#0b0f12;color:var(--weiss);width:min(480px,90vw);padding:26px 30px;font:500 17px/1.4 var(--tech);max-height:86vh;overflow:auto;user-select:text;scrollbar-width:thin;scrollbar-color:#ece7db40 #0000}

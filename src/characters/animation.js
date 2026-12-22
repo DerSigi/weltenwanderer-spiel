@@ -28,7 +28,7 @@ const dreh = (q, nick, gier, roll) => q.setFromEuler(E.set(nick, gier, roll, 'YX
 const WAFFE = { aim: 0, liegt: false, pitch: 0, gier: 0, roll: 0, dy: 0, rueck: 0 };
 
 /** Bein so stellen, dass der Knöchel bei (x, y, z) im Raum der Figur steht; Knie zeigt nach vorn (gier), Fuß bekommt nick/gier. */
-function stelleBein(p, L, x, y, z, nick, gier) {
+export function stelleBein(p, L, x, y, z, nick, gier) {
   const leg = L ? p.legL : p.legR, shin = L ? p.shinL : p.shinR, foot = L ? p.footL : p.footR;
   qA.copy(p.hips.quaternion).invert(); vZ.set(x, y, z).sub(p.hips.position).applyQuaternion(qA).sub(leg.position);
   const d = klemm(vZ.length(), 0.18, BEIN * 0.997); vD.copy(vZ).normalize();

@@ -7,6 +7,7 @@
 // Hüftknochen y 0. Reichweite ab Schulter 0.50. Rechts = +X, vorn = -Z. Beine: bein(p, Seite, x, z, Höhe) wie in emotes.js.
 import * as THREE from 'three';
 import { armIK, halteWaffe, halteEinhand } from './player.js';
+import { stelleBein } from './animation.js';
 import { grundhaltung, bein, kopf } from './emotes.js';
 import { buildGrenzer } from '../weapons/waffen.js';
 import { toon } from '../world/materials.js';
@@ -39,11 +40,11 @@ function stolz(p, t) {
   const k = ab(t, 0.1, 0.8), n = ab(t % 5, 1.6, 1.9) * (1 - ab(t % 5, 2.0, 2.5));
   stand(p, t, { b: 0.17 }); p.torso.rotation.x -= 0.05 * k;
   const h = 0.006 * atem(t);
-  arm(p, 1, weg(HAENGT_R, [-0.13, 0.215 + h, -0.235], k), [1, -0.75, -0.2]); arm(p, -1, weg(HAENGT_L, [0.12, 0.165 + h, -0.29], k), [-1, -0.75, -0.2]);
-  kopf(p, 0.1 * k - 0.16 * n, 0.12 * sin(t * 0.6), 0.02);
+  arm(p, 1, weg(HAENGT_R, [-0.065, 0.205 + h, -0.235], k), [1, -0.75, -0.2]); arm(p, -1, weg(HAENGT_L, [0.05, 0.15 + h, -0.29], k), [-1, -0.75, -0.2]);
+  p.palmR.rotation.z = -0.5 * k; p.palmL.rotation.z = 0.5 * k; kopf(p, 0.1 * k - 0.16 * n, 0.12 * sin(t * 0.6), 0.02);
 }
-/** Rechte Faust dreimal nach oben, dann oben lassen */
-function faust(p, t) {
+/** Rechten Arm dreimal nach oben, dann oben lassen */
+function siegesruf(p, t) {
   const stoss = t < 2.4 ? zack((t % 0.8), 0.16, 0.42) * (1 - (t < 1.6 ? ab(t % 0.8, 0.58, 0.8) : 0)) : 1, hub = t < 2.4 ? 0.03 * sin(PI * klemm((t % 0.8) / 0.5)) : 0;
   stand(p, t, { b: 0.18, tief: 0.035 - hub }); p.torso.rotation.y = 0.14 * stoss; p.torso.rotation.z += 0.05 * stoss;
   arm(p, 1, weg([0.30, 0.30, -0.27], [0.27, 0.885, -0.05], stoss), [1, -0.5, -0.25]);
@@ -54,13 +55,13 @@ function faust(p, t) {
 function salut(p, t) {
   const u = t % 7, k = zack(u, 0.35, 0.65) * (1 - ab(u, 5.6, 6.2));
   stand(p, t, { b: 0.09, vorR: 0, vorL: 0, gewicht: 0.004 }); p.torso.rotation.x -= 0.035;
-  arm(p, 1, weg(HAENGT_R, [0.175, 0.63, -0.17], k), [1, -0.35, -0.15]); p.palmR.rotation.set(0.1 * k, -0.7 * k, -0.35 * k);
+  arm(p, 1, weg(HAENGT_R, [0.205, 0.61, -0.16], k), [1, -0.35, -0.15]); p.palmR.rotation.set(0.1 * k, -0.7 * k, -0.35 * k);
   arm(p, -1, [-0.262, -0.09, 0], [-0.6, -0.3, 1]); kopf(p, 0.05, 0, 0);
 }
 /** Beide Arme hoch, Freudensprünge */
 function jubel(p, t) {
   const P = 0.62, n = t % 4.2, huepf = n < P * 3 ? sin(PI * ((n % P) / P)) : 0, k = ab(t, 0, 0.35), h = 0.2 * huepf;
-  grundhaltung(p); const steht = 0.9 + 0.035 * (1 - ab(n, P * 3, P * 3 + 0.4)) * 0 + (n < P * 3 ? 0 : 0.03 * ab(n, P * 3, P * 3 + 0.3));
+  grundhaltung(p); const steht = n < P * 3 ? 0.9 : misch(0.9, 0.93, ab(n, P * 3, P * 3 + 0.3));
   p.hips.position.y = steht + h; p.torso.rotation.x = 0.05 * k; p.torso.rotation.z = 0.05 * sin(t * 2.6);
   bein(p, -1, -0.17, 0.02 + 0.1 * huepf, h * 0.9, -0.7 * huepf); bein(p, 1, 0.17, -0.02 + 0.16 * huepf, h * 0.95, -0.7 * huepf);
   const w = 0.045 * sin(t * 10);
@@ -86,8 +87,8 @@ function staubfrei(p, t) {
 function verbeugung(p, t) {
   const u = t % 6, aus = ab(u, 0.1, 0.7), k = ab(u, 0.7, 1.4) * (1 - ab(u, 3.0, 3.8)), zur = 1 - ab(u, 4.6, 5.4), a = aus * zur;
   stand(p, t, { b: 0.1, tief: 0.05 * k, vorR: 0.16 * k + 0.02, vorL: -0.12 * k - 0.03, gewicht: 0.008 });
-  p.hips.rotation.x = -0.3 * k; p.torso.rotation.x = -0.62 * k; bein(p, 1, 0.1 - p.hips.position.x, 0.14 * k + 0.02 + 0.05 * k); bein(p, -1, -0.1 - p.hips.position.x, -0.14 * k - 0.03);
-  p.legR.rotation.x += 0.3 * k; p.legL.rotation.x += 0.3 * k; p.footR.rotation.x -= 0; // Beine bleiben beim Vorbeugen stehen
+  p.hips.rotation.x = -0.3 * k; p.torso.rotation.x = -0.62 * k; p.hips.position.z = 0.08 * k;
+  stelleBein(p, false, 0.11, 0.08, 0.02 + 0.2 * k, 0, -0.25 * k); stelleBein(p, true, -0.1, 0.08, -0.03 - 0.12 * k, 0, 0); // Füße bleiben beim Vorbeugen stehen
   arm(p, 1, weg(HAENGT_R, weg([0.6, 0.42, -0.2], [-0.12, 0.1, -0.24], k), a), [1, -0.7, 0.1]);
   arm(p, -1, weg(HAENGT_L, weg([-0.5, 0.3, -0.05], [-0.42, 0.42, 0.26], k), a), [-1, 0.2, 0.6]);
   kopf(p, -0.35 * k, 0, 0);
@@ -109,41 +110,39 @@ function schattenboxen(p, t) {
   arm(p, 1, weg(weg(weg([0.12, 0.46, -0.24], [0.08, 0.47, -0.52], gR), [-0.06, 0.52, -0.4], hk), [0.36, 0.86, -0.06], hoch), [0.8, -1 + 1.1 * hk, 0]);
   kopf(p, 0.1 * hoch, -(p.hips.rotation.y + p.torso.rotation.y) * 0.8, 0);
 }
-/** Im Schneidersitz ausruhen, auf die Hände gestützt */
+/** Hinsetzen, ein Bein ausgestreckt, auf eine Hand gestützt */
 function feierabend(p, t) {
-  const k = ab(t, 0.1, 1.1), h = misch(0.935, 0.165, k); grundhaltung(p);
-  p.hips.position.y = h; p.hips.rotation.x = 0.24 * k; p.torso.rotation.x = 0.1 * k + 0.012 * atem(t);
-  if (k < 0.75) { bein(p, -1, -0.13 - 0.14 * k, -0.22 * k); bein(p, 1, 0.13 + 0.14 * k, -0.22 * k); }
-  const j = ab(t, 0.75, 1.15); // zum Schluss die Beine kreuzen
-  if (k >= 0.75) for (const [s, leg, shin, foot] of [[-1, p.legL, p.shinL, p.footL], [1, p.legR, p.shinR, p.footR]]) { leg.rotation.set(misch(1.5, 1.32, j), s * -0.75 * j, s * misch(0.3, 0.52, j), 'YXZ'); shin.rotation.set(misch(-2.0, -2.2, j), 0, 0); foot.rotation.set(-0.35, 0, s * -0.3 * j); }
-  arm(p, 1, weg(HAENGT_R, [0.36, 0.0, 0.29], k), [1, 0.1, 0.8]); arm(p, -1, weg(HAENGT_L, [-0.36, 0.0, 0.29], k), [-1, 0.1, 0.8]);
-  p.palmR.rotation.x = p.palmL.rotation.x = -0.9 * k; kopf(p, 0.05 * k, 0.22 * sin(t * 0.7) * k, 0.05 * sin(t * 1.4));
+  const k = ab(t, 0.1, 1.1); grundhaltung(p);
+  p.hips.position.set(0, misch(0.935, 0.15, k), 0.22 * k); p.hips.rotation.x = 0.3 * k; p.torso.rotation.x = 0.06 * k + 0.012 * atem(t);
+  stelleBein(p, true, misch(-0.13, -0.17, k), 0.08, -0.2 * k, 0, 0.12); stelleBein(p, false, misch(0.13, 0.2, k), 0.08 + 0.1 * sin(PI * k), misch(0, -0.56, k), 1.1 * k + 0.12 * Math.max(0, sin(t * 3)) * k, -0.3 * k);
+  arm(p, 1, weg(HAENGT_R, [0.33, 0.0, 0.2], k), [1, 0.1, 0.8]); arm(p, -1, weg(HAENGT_L, [-0.13, 0.2, -0.36], k), [-1, -0.4, 0.2]);
+  p.palmR.rotation.x = -0.9 * k; kopf(p, 0.02 * k, 0.22 * sin(t * 0.7) * k, 0.05 * sin(t * 1.4));
 }
 /** Rückwärtssalto, Landung auf einem Knie, langsam aufstehen, Arme verschränken */
 function salto(p, t) {
   const hocke = ab(t, 0.15, 0.55) * (1 - ab(t, 0.55, 0.72)), f = klemm((t - 0.68) / 0.72), luft = f > 0 && f < 1, h = 4 * f * (1 - f) * 0.95, rolle = sin(PI * f), d = glatt(f * 0.96 + 0.02) * (f > 0 ? 1 : 0);
-  const lande = ab(t, 1.36, 1.5) * (1 - ab(t, 2.5, 3.3)), k = ab(t, 3.1, 3.8);
+  const lande = ab(t, 1.4, 1.56) * (1 - ab(t, 2.5, 3.3)), k = ab(t, 3.1, 3.8);
   grundhaltung(p);
   if (luft) { // gehockt durch die Luft, Drehung um die Körpermitte
     p.hips.position.y = 0.93 + h; p.hips.rotation.x = TAU * d; p.torso.rotation.x = -0.75 * rolle;
     for (const [l, s] of [[p.legL, p.shinL], [p.legR, p.shinR]]) { l.rotation.x = 1.9 * rolle; s.rotation.x = -2.1 * rolle; }
-    arm(p, 1, weg([0.3, 0.8, -0.1], [0.14, -0.05, -0.42], rolle), [1, -0.3, 0]); arm(p, -1, weg([-0.3, 0.8, -0.1], [-0.14, -0.05, -0.42], rolle), [-1, -0.3, 0]); p.head.rotation.x = -0.4 * rolle; return;
+    arm(p, 1, weg(weg([0.3, 0.8, -0.1], [0.34, 0.08, -0.28], f), [0.14, -0.05, -0.42], rolle), [1, -0.3, 0]); arm(p, -1, weg(weg([-0.3, 0.8, -0.1], [-0.34, 0.08, -0.28], f), [-0.14, -0.05, -0.42], rolle), [-1, -0.3, 0]); p.head.rotation.x = -0.4 * rolle; return;
   }
   p.hips.position.y = 0.935 - 0.27 * hocke - 0.4 * lande; p.torso.rotation.x = -0.35 * hocke - 0.42 * lande; p.torso.rotation.y = 0.2 * lande;
   bein(p, -1, -0.16 - 0.04 * lande, -0.26 * lande); bein(p, 1, 0.16 + 0.05 * lande, 0.25 * lande, 0.05 * lande, -0.9 * lande);
   const schwung = ab(t, 0.55, 0.68), vor = t < 1 ? 1 : 0;
-  const ruheR = vor ? weg(weg(HAENGT_R, [0.36, 0.05, 0.24], hocke), [0.3, 0.8, -0.1], schwung) : weg(HAENGT_R, [0.2, -0.13, -0.33], lande), ruheL = vor ? weg(weg(HAENGT_L, [-0.36, 0.05, 0.24], hocke), [-0.3, 0.8, -0.1], schwung) : weg(HAENGT_L, [-0.52, 0.42, 0.18], lande);
+  const ruheR = vor ? weg(weg(HAENGT_R, [0.36, 0.05, 0.24], hocke), [0.3, 0.8, -0.1], schwung) : weg([0.34, 0.08, -0.28], [0.2, -0.13, -0.33], lande), ruheL = vor ? weg(weg(HAENGT_L, [-0.36, 0.05, 0.24], hocke), [-0.3, 0.8, -0.1], schwung) : weg([-0.34, 0.08, -0.28], [-0.52, 0.42, 0.18], lande);
   arm(p, 1, weg(ruheR, [-0.13, 0.215, -0.235], k), [1, -0.75, -0.2]); arm(p, -1, weg(ruheL, [0.12, 0.165, -0.29], k), [-1, -0.75, vor ? 0.4 : -0.2]);
   kopf(p, 0.15 * lande + 0.08 * k, 0, 0);
 }
 
 // ---------- Mit Gewehr ----------
-const W = { aim: 0, liegt: false, pitch: 0, gier: 0, roll: 0, dy: 0, rueck: 0 };
+const W = { aim: 0, liegt: false, pitch: 0, gier: 0, roll: 0, dy: 0, rueck: 0, ort: [0.12, 0.1, -0.31] };
 const bewaffnet = (p) => p.handR.children.length > 0;
 /** Gewehr schräg vor der Brust, wachsamer Blick, dann ein Nicken */
 function wache(p, t) {
   const n = ab(t % 6, 3.4, 3.6) * (1 - ab(t % 6, 3.7, 4.2)); stand(p, t, { b: 0.18, gier: -0.22 });
-  if (bewaffnet(p)) { W.aim = 0; W.pitch = 0.75; W.gier = 0.95; W.roll = 0.1; W.dy = 0.01 + 0.004 * atem(t); W.rueck = 0; halteWaffe(p, W); }
+  if (bewaffnet(p)) { W.pitch = 0.72; W.gier = 1.0; W.roll = 0.15; W.ort[1] = 0.1 + 0.004 * atem(t); halteWaffe(p, W); }
   kopf(p, 0.05 - 0.2 * n, 0.22 + 0.4 * sin(t * 0.55), 0);
 }
 /** Gewehr lässig auf der Schulter, andere Hand in der Hüfte */
@@ -159,29 +158,29 @@ function waffenhoch(p, t) {
   if (bewaffnet(p)) halteEinhand(p, weg([0.3, 0.1, -0.3], [0.31, 0.89 - 0.15 * hub, -0.13], k), { pitch: misch(0, 0.62, k), gier: misch(0, -1.15, k), roll: 0 }, new THREE.Vector3(1, -0.4, -0.2));
   arm(p, -1, weg(HAENGT_L, [-0.27, 0.2 + 0.05 * hub, -0.24], k), [-1, -0.7, 0.3]); kopf(p, 0.18 * k, -0.18, 0);
 }
-/** Auf einem Knie, Gewehr senkrecht aufgestellt */
+/** Auf einem Knie, Gewehr aufrecht an der Seite */
 function kniefall(p, t) {
   const k = ab(t, 0.15, 1.0); grundhaltung(p); p.hips.position.y = misch(0.935, 0.535, k) + 0.003 * atem(t); p.torso.rotation.x = -0.09 * k + 0.012 * atem(t);
-  bein(p, -1, -0.14, -0.36 * k); if (k < 0.85) bein(p, 1, 0.14, 0.42 * k, 0.1 * k, -0.9 * k); else { p.legR.rotation.set(0.02, 0, 0.05); p.shinR.rotation.x = -1.52; p.footR.rotation.x = -0.05 - 0.9 * 0.5; }
-  if (bewaffnet(p)) halteEinhand(p, weg([0.3, 0.05, -0.3], [0.245, 0.03, -0.36], k), { pitch: misch(0, 1.5, k), gier: 0, roll: 0 }, new THREE.Vector3(1, -0.6, 0.3));
+  bein(p, -1, -0.14, -0.36 * k); stelleBein(p, false, 0.14, misch(0.08, 0.1, k) + 0.08 * sin(PI * k), 0.415 * k, -1.15 * k, 0);
+  if (bewaffnet(p)) halteEinhand(p, weg([0.3, 0.05, -0.3], [0.37, 0.06, -0.3], k), { pitch: misch(0, 1.5, k), gier: 1.15 * k, roll: 0 }, new THREE.Vector3(1, -0.6, 0.3));
   arm(p, -1, weg(HAENGT_L, [-0.135, 0.02, -0.33], k), [-1, -0.2, 0.2]); kopf(p, -0.16 * k * (1 - ab(t, 2.4, 3.2)) + 0.04, 0.12 * sin(t * 0.5) * k, 0);
 }
 
 export const POSEN = [
   { id: 'stolz', name: 'Stolz', rarity: 'common', desc: 'Arme verschränkt, Kinn hoch. Mehr muss man nicht sagen.', foto: 1.4, pose: stolz },
-  { id: 'faust', name: 'Siegesfaust', rarity: 'common', desc: 'Die Faust geht hoch und bleibt oben.', foto: 3, pose: faust },
+  { id: 'siegesruf', name: 'Siegesruf', rarity: 'common', desc: 'Dreimal den Arm in die Höhe, dann bleibt er oben.', foto: 3, pose: siegesruf },
   { id: 'wache', name: 'Auf Wache', rarity: 'common', desc: 'Gewehr vor der Brust, der Blick bleibt wachsam.', foto: 0.4, waffe: true, pose: wache },
   { id: 'jubel', name: 'Freudensprung', rarity: 'uncommon', desc: 'Arme hoch und dreimal in die Luft.', foto: 0.93, pose: jubel },
   { id: 'salut', name: 'Salut', rarity: 'uncommon', desc: 'Haltung annehmen, Hand an die Stirn.', foto: 2, pose: salut },
   { id: 'staubfrei', name: 'War da was?', rarity: 'uncommon', desc: 'Kurz die Schulter abklopfen, dann ein Achselzucken.', foto: 4, pose: staubfrei },
-  { id: 'herzensgruss', name: 'Für euch', rarity: 'uncommon', desc: 'Faust aufs Herz, dann ein Fingerzeig zum Team.', foto: 3.4, pose: herzensgruss },
+  { id: 'herzensgruss', name: 'Für euch', rarity: 'uncommon', desc: 'Faust aufs Herz, dann die Hand nach vorn: Das war für das Team.', foto: 3.4, pose: herzensgruss },
   { id: 'schulterwaffe', name: 'Feierabend mit Gewehr', rarity: 'rare', desc: 'Das Gewehr auf der Schulter, die Hand in der Hüfte.', foto: 2, waffe: true, pose: schulterwaffe },
   { id: 'verbeugung', name: 'Große Verbeugung', rarity: 'rare', desc: 'Weiter Schwung, tiefer Knicks, Applaus bitte.', foto: 2.2, pose: verbeugung },
   { id: 'schattenboxen', name: 'Schattenboxen', rarity: 'rare', desc: 'Zwei Geraden, ein Haken, Fäuste in die Luft.', foto: 0.65, pose: schattenboxen },
   { id: 'muskelspiel', name: 'Muskelspiel', rarity: 'epic', desc: 'Beide Arme anspannen und nach links und rechts zeigen.', foto: 1.2, pose: muskelspiel },
   { id: 'waffenhoch', name: 'Triumph', rarity: 'epic', desc: 'Das Gewehr mit ausgestrecktem Arm in die Höhe.', foto: 2.4, waffe: true, pose: waffenhoch },
   { id: 'feierabend', name: 'Sitzstreik', rarity: 'epic', desc: 'Erst mal hinsetzen, die Arbeit ist getan.', foto: 2.4, pose: feierabend },
-  { id: 'kniefall', name: 'Ehrenwache', rarity: 'epic', desc: 'Auf einem Knie, das Gewehr senkrecht am Boden.', foto: 2, waffe: true, pose: kniefall },
+  { id: 'kniefall', name: 'Ehrenwache', rarity: 'epic', desc: 'Auf einem Knie, das Gewehr aufrecht an der Seite.', foto: 2, waffe: true, pose: kniefall },
   { id: 'salto', name: 'Salto rückwärts', rarity: 'legendary', desc: 'Überschlag, Landung auf einem Bein, dann ganz lässig aufstehen.', foto: 2, pose: salto },
 ];
 

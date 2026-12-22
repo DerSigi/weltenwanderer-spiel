@@ -60,7 +60,7 @@ try {
     const kills = post.filter(x => x.t === 'kill').length, wieder = post.filter(x => x.t === 'respawn').length;
     assert(kills > 5 && wieder > kills - 12); assert(!post.some(x => ['bleed', 'down', 'zone'].includes(x.t)), 'Battle-Royale-Nachricht im Modus');
     console.log(`${m.name.padEnd(18)} ${(n / 600).toFixed(1)} min, ${m.teams ? `${st.p[1]}:${st.p[2]}` : 'beste ' + Math.max(...st.l.map(z => z[1]))}, ${kills} Abschüsse, steht ${(100 * steht / (steht + laeuft)).toFixed(0)} %, ${((performance.now() - t) / n).toFixed(2)} ms/Takt, max ${langsam.toFixed(0)} ms`);
-    for (let i = 0; i < 125; i++) tick(); assert.equal(game.phase, 'lobby'); assert.equal(game.players.size, 1); assert.equal(mensch.alive, true); assert.equal(game.modus, null);
+    assert.equal(!!ende.sieger, !!(m.teams && ende.team), 'Siegerehrung nur mit Siegerteam'); for (let i = 0; i < (ende.sieger ? 215 : 125); i++) tick(); assert.equal(game.phase, 'lobby'); assert.equal(game.players.size, 1); assert.equal(mensch.alive, true); assert.equal(game.modus, null);
   }
   if (!nur && !KARTE) {
     // Mensch: Startschutz, Tod, Wiedereinstieg, Gungame-Stufen
