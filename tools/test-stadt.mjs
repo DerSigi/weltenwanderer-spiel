@@ -41,15 +41,16 @@ console.log(`${world.grundrisse.length} Häuser · ${col.tueren.liste.length} T�
 // Runde mit vielen Bots: sie gehen in Häuser, steigen Treppen, stecken nicht in Wänden und kämpfen bis zum Sieg
 const count = +(process.argv[2] || 60), game = new GameServer(col); let now = 100000; game.now = () => now;
 const human = game.join({ send() {} }, 'Host'); game.handle(human.conn, { t: 'settings', teamSize: 1, botCount: count }); game.handle(human.conn, { t: 'start' }); human.alive = human.inMatch = false;
-const zeiten = []; let boden = 0, innen = 0, oben = 0, wand = 0, sprung = 0, nah = 0, tode = 0; const alt = new Map(), schaden = game.eliminate.bind(game);
+const zeiten = []; let boden = 0, innen = 0, oben = 0, wand = 0, sprung = 0, nah = 0, tode = 0; const alt = new Map(), luft = new Map(), schaden = game.eliminate.bind(game);
 game.eliminate = (p, by, ...r) => { if (by?.state?.p && p.state?.p) { tode++; if (Math.hypot(...by.state.p.map((q, i) => q - p.state.p[i])) < 20) nah++; } return schaden(p, by, ...r); };
 for (let i = 0; game.phase === 'match' && i < 14000; i++) {
   now += 100; const a = performance.now(); game.tick(); zeiten.push(performance.now() - a);
+  for (const b of game.players.values()) if (b.bot && (b.sitz || b.state.lu || b.state.po === 'seil')) luft.set(b.id, i); // Wurfanker, Sprungplatte, Fahrzeug dürfen schneller sein
   if (i % 10) continue;
   for (const b of game.players.values()) {
     if (!b.bot || !b.alive || b.down || ['bus', 'fall', 'glide'].includes(b.state.po)) continue; const [x, y, z] = b.state.p, w = alt.get(b.id); boden++;
     if (world.plan.grundriss(x, z)) innen++; if (y > E + 2.5) oben++; const k = col.capsule(v.set(x, y + 0.03, z), 1.7, 0.2); if (Math.hypot(k.dx, k.dz) > 0.12) wand++;
-    if (w && Math.hypot(x - w[0], z - w[2]) > 6.5) sprung++; alt.set(b.id, [x, y, z]);
+    if (w && Math.hypot(x - w[0], z - w[2]) > 9.5 && !(luft.get(b.id) > i - 12)) sprung++; alt.set(b.id, [x, y, z]);
   }
 }
 zeiten.sort((a, b) => a - b); const pro = (n) => (100 * n / boden).toFixed(1) + ' %';

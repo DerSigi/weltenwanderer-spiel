@@ -33,11 +33,12 @@ try {
     tick();
   }
   for (const pose of ['bus','fall','glide','idle','run']) assert(phases.has(pose), pose);
-  assert(bots.every(b=>b.state.w || b.sitz?.i === 0)); // am Steuer ist die Waffe weg
+  assert(bots.some(b=>b.state.inv.some(Boolean)), 'Bots landen ohne Waffe und holen sich eine aus den Truhen');
   // Auf dem freien Trainingsplatz muss ein Bot den Spieler treffen können.
   const shooter = bots.find(p=>p.alive && !p.sitz);
   const floor = heightAt(40,418);
-  shooter.state.p = [40,floor,418];
+  shooter.state.p = [40,floor,418]; shooter.state.po = 'idle'; shooter.hp = 100; shooter.ai.w = shooter.state.w = 'grenzer'; shooter.ai.slot = 0; shooter.state.inv = [{ w:'grenzer', m:30 }, null]; shooter.state.am = { '556':90 };
+  for (const b of bots) if (b !== shooter && b.alive) b.state.p = [-600,20,-600]; // die anderen stören nicht
   game.handle(host, {t:'state',s:{p:[40,floor,412],po:'idle'}});
   for (let i=0; i<180 && human.hp===100; i++) tick();
   assert(human.hp<100);

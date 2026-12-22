@@ -86,10 +86,10 @@ g.backToLobby(); assert.deepEqual(T.offene(), [], 'neue Runde: alles zu');
 // Bot läuft auf eine geschlossene Tür zu, öffnet sie und geht hindurch
 g.handle(conn, { t: 'settings', teamSize: 1, botCount: 1 }); g.handle(conn, { t: 'start' }); const bot = [...g.players.values()].find(b => b.bot);
 for (const q of g.players.values()) if (q !== bot) { q.state = { p: [3000, -50, 0], po: 'idle' }; q.alive = q === p; }
-bot.state.p = [t.x - s * 1.6, boden(t.x - s * 1.6, t.y + 0.3, t.z - c * 1.6), t.z - c * 1.6]; bot.state.po = 'idle'; bot.state.inv = [{ w: bot.ai.w, m: 5 }]; bot.ai.goal = [t.x + s * 9, t.z + c * 9];
-g.zone = { ...g.zone, cx: t.x, cz: t.z, ncx: t.x, ncz: t.z, r: 900, nr: 900, waitEnd: Infinity, shrinkEnd: Infinity }; g.lastBotTick = now; let weit = -9;
+bot.state.p = [t.x - s * 1.6, boden(t.x - s * 1.6, t.y + 0.3, t.z - c * 1.6), t.z - c * 1.6]; bot.state.po = 'idle'; bot.ai.w = bot.state.w = 'grenzer'; bot.state.inv = [{ w: 'grenzer', m: 30 }, null]; const hinter = [t.x + s * 4, t.z + c * 4];
+g.zone = { ...g.zone, cx: t.x, cz: t.z, ncx: t.x, ncz: t.z, r: 900, nr: 900, waitEnd: Infinity, shrinkEnd: Infinity }; g.lastBotTick = now; let weit = -9, war = false; // war: die Tür stand offen (mancher Bot macht sie hinter sich zu)
 const N = col.navi; let drueben = -1; // Stadt: Bots folgen dem Wegenetz, Ziel ist der nächste Netzpunkt hinter der Tür
 if (N) for (let i = 0, bd = 9; i < N.p.length / 3; i++) { const dx = N.p[i * 3] - t.x, dz = N.p[i * 3 + 2] - t.z, d = Math.hypot(dx, dz); if (Math.abs(N.p[i * 3 + 1] - t.y) < 0.5 && dx * s + dz * c > 0.9 && d < bd) { bd = d; drueben = i; } }
-for (let i = 0; i < 40; i++) { now += 100; zeit += 100; bot.ai.until = now + 9e4; if (N) bot.ai.plan = { k: drueben, bis: now + 9e4 }; updateBots(g, now); weit = Math.max(weit, (bot.state.p[0] - t.x) * s + (bot.state.p[2] - t.z) * c); }
-assert.ok(T.zustand[id] !== 0 && weit > 0.8, `${map}: Bot kommt nicht durch die Tür (Zustand ${T.zustand[id]}, ${weit.toFixed(2)} m)`);
+for (let i = 0; i < 40; i++) { now += 100; zeit += 100; bot.ai.sucheAb = bot.ai.hoerAb = bot.ai.suche = now + 9e4; bot.ai.sucheWeit = 999; bot.ai.plan = { p: N ? N.punkt(drueben) : [hinter[0], boden(hinter[0], t.y + 0.3, hinter[1]), hinter[1]], bis: now + 9e4, art: 'weg', nah: 0.25 }; updateBots(g, now); war ||= T.zustand[id] !== 0; weit = Math.max(weit, (bot.state.p[0] - t.x) * s + (bot.state.p[2] - t.z) * c); }
+assert.ok(war && weit > 0.8, `${map}: Bot kommt nicht durch die Tür (Zustand ${T.zustand[id]}, ${weit.toFixed(2)} m)`);
 console.log(`OK · ${map}: ${T.liste.length} Türen (${n} Durchgänge), ${I.winden.length} Winden, ${I.rutschen.length} Seilrutschen, ${I.glocken.length} Glocken, Server und Bots`);

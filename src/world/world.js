@@ -15,6 +15,7 @@ import { wind } from '../nature/laub.js';
 import { baueStadt } from './stadt.js';
 import { Tueren } from './tueren.js';
 import { sammleInteraktives, inSchneise, PFOSTEN } from './interaktiv.js';
+import { kistenListe } from './kisten.js';
 
 // Pflanzenmenge je Karte (Faktor auf die Anzahl der Lindenau-Insel; fehlend = 1).
 const VEGETATION = {
@@ -412,6 +413,7 @@ scene.add(clouds);
   animated.push((t) => { wind.value = t; });
   // Diese Dinge erscheinen in Spiegelungen der Umgebungskarte
   for (const g of [terrain, water, ...placed]) g.traverse(o => o.layers.enable(1));
+  colliders.interaktiv = interaktiv; colliders.kisten = (col) => kistenListe({ placed, POIS, beute: stadt?.beute }, col); // Winden, Seilrutschen und Kistenplätze für Bots
   return { POIS, interaktiv, tueren: interaktiv.tueren.liste, animated, clouds, gras, terrain, water, colliders, placed, map: MAP_ID, dispose,
     // nur Stadtkarten: Instanzen (für Collision), Kistenplätze, Hausgrundrisse, Plan
     instanzen: stadt?.inst.liste, beute: stadt?.beute, grundrisse: stadt?.grundrisse, plan: stadt ? EX : null };
