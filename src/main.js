@@ -915,7 +915,7 @@ function rememberMap(id, art) { const klein = kleineKarte(art); if (klein) chose
 // Lobby an, deshalb merkt sich der Client die Wahl und schickt sie, sobald alle zurück sind (Phase „lobby“).
 let vorgemerkt = null;
 function vormerken(neu) { if (game.phase === 'lobby') return false; if (me.id === game.host) { vorgemerkt = { ...vorgemerkt, ...neu }; hudParty(); } return true; }
-function vorgemerktesSenden() { const v = vorgemerkt; vorgemerkt = null; if (v && me.id === game.host) net.send({ t: 'settings', ...v }); }
+function vorgemerktesSenden() { const v = vorgemerkt; vorgemerkt = null; if (v && me.id === game.host) net.send({ t: 'settings', ...v, vorschau: !!v.spielart && lobby.visible }); }
 /** Was in der Lobby gewählt ist: die Einstellungen des Servers, während einer Runde die für die nächste */
 const lobbyWahl = () => ({ spielart: game.spielart, map: game.zufall ? ZUFALL.id : game.map, teamSize: game.teamSize, botCount: game.botCount ?? 0, ...(game.phase !== 'lobby' && vorgemerkt) });
 function sendMap(dir) { if (me.id !== game.host) return;
@@ -929,7 +929,15 @@ function karteSenden() { clearTimeout(kartenTimer); if (!kartenWunsch) return; c
 function rundeStarten() { karteSenden(); net.send({ t: 'start' }); }
 // Spielart wählen (nur Host, nur in der Lobby), ebenfalls gemerkt. Der Server wechselt dazu selbst auf die passende Karte.
 function rememberArt(id) { chosenArt = id; try { localStorage.setItem('ww-spielart', id); } catch (e) {} }
-function sendArt(id) { if (me.id !== game.host) return; rememberArt(id); if (vormerken({ spielart: id, map: gemerkteKarte(modusById(id)) })) return; karteSenden(); net.send({ t: 'settings', spielart: id, map: gemerkteKarte(modusById(id)) }); }
+function sendArt(id) {
+  if (me.id !== game.host) return;
+  rememberArt(id);
+  const wahl = { spielart: id, map: gemerkteKarte(modusById(id)) };
+  if (vormerken(wahl)) return;
+  // Die Kartenwahl ist schon gemerkt. Ein alter Pfeilklick darf jetzt keinen Zwischenbau auslösen.
+  clearTimeout(kartenTimer); kartenWunsch = null;
+  net.send({ t: 'settings', ...wahl, vorschau: lobby.visible });
+}
 const stepArt = (dir) => MODI[(MODI.findIndex(m => m.id === game.spielart) + dir + MODI.length) % MODI.length].id;
 /** „Trios“ im Battle Royale, sonst der Name der Spielart */
 const artName = () => { const a = modusById(game.spielart); return a.arena ? a.name : MODUS[game.teamSize] || 'Solo'; };
@@ -1080,7 +1088,7 @@ function verarbeiten(m) {
       fahrzeuge.leeren(); // die neuen Fahrzeuge schickt der Server, sobald die Karte steht
       if (!kartenWunsch || game.zufall) game.map = cleanMap(m.map);
       if (switchWorld(m.map)) toast(`Karte: ${mapName(m.map)}`, '#7fe0ff');
-      net.send({ t: 'karteFertig', map: m.map }); // bei „Zufällige Karte“ wartet der Rundenstart darauf
+      net.send({ t: 'karteFertig', map: m.map }); // der Rundenstart wartet bei einem Kartenwechsel darauf
       for (const iid of [...items.keys()]) removeItem(iid);
       if (game.phase === 'lobby') { for (const [rid, r] of remotes) if (r.dummy) removeRemote(rid); if (schiessstand.drin()) platz = m.spawn; else spawnAt(m.spawn); addDummies(); }
       hudLobby(); hudParty(); break;
@@ -1987,7 +1995,11 @@ function hudParty() {
 }
 function partyAction(act) {
   if (act === 'start' && me.id === game.host && game.phase === 'lobby') { lobby.hide(); lock(); rundeStarten(); }
-  if (act === 'welt') { lobby.hide(); lock(); if (modus.aktiv && !me.alive) net.send({ t: 'wieder' }); }
+  if (act === 'welt') {
+    lobby.hide(); lock();
+    if (game.phase === 'lobby') { karteSenden(); net.send({ t: 'uebungsplatz' }); }
+    else if (modus.aktiv && !me.alive) net.send({ t: 'wieder' });
+  }
   if (act === 'mapPrev' || act === 'mapNext') { sendMap(act === 'mapNext' ? 1 : -1); return; }
   if (act === 'botsDown' || act === 'botsUp') { sendBots(lobbyWahl().botCount + (act === 'botsUp' ? 1 : -1)); return; }
   if (act.startsWith('team')) { net.send({ t: 'team', team: +act.slice(4) }); return; }
