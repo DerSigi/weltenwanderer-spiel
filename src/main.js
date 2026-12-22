@@ -46,6 +46,7 @@ import { createSteuerung, steuerung } from './ui/steuerung.js';
 import { kartenBild } from './ui/kartenBilder.js';
 import * as Konto from './game/konto.js';
 import { createKontoUI } from './ui/konto.js';
+import { createChat } from './ui/chat.js';
 import { GEAR, gearModel, gearRarity, gearItem } from './game/gear.js';
 import { GearClient } from './game/gearClient.js';
 import { createModusClient } from './game/modusClient.js';
@@ -54,7 +55,6 @@ import { InteraktivClient, poseSeil } from './game/interaktivClient.js';
 import { FahrzeugClient } from './game/fahrzeugClient.js';
 import { TODESART } from './net/fahrbetrieb.js';
 import { baueStand, createSchiessstand } from './game/schiessstand.js';
-import { lootSpots } from './world/lootSpots.js';
 import { createTeamMap } from './game/map.js';
 import { findDownedMate, updateReviveHud } from './game/revive.js';
 import { DOWN_TIME, REVIVE_TIME as REVIVE_MS } from './net/revive.js';
@@ -209,6 +209,7 @@ addEventListener('keydown', e => {
     if (e.code === 'KeyM' && me.id === game.host && !modusById(game.spielart).arena) net.send({ t: 'settings', teamSize: game.teamSize % 4 + 1 });
     if (e.code === 'Enter' && me.id === game.host) { lock(); rundeStarten(); }
   }
+  if (e.code === 'KeyT' && game.phase !== 'lobby' && me.inMatch && !teamMap.isOpen()) { e.preventDefault(); keys.KeyT = false; chat.oeffnen(modus.aktiv ? modusById(game.spielart).teams > 0 : game.teamSize > 1); return; }
   if (e.code === 'KeyQ' && me.alive && game.phase !== 'lobby' && !teamMap.isOpen()) { teamMap.pingCrosshair(rayFromCamera); return; }
   if (!me.alive) { if (e.code === 'Space' || e.code === 'KeyD' || e.code === 'KeyA') cycleSpectate(e.code === 'KeyA' ? -1 : 1); return; }
   if (me.air) return;
@@ -394,27 +395,8 @@ function kisteZeigen(c, d, auge) {
   }
   if (!c.group.parent) scene.add(c.group);
 }
-function placeContainers() {
-  if (extraMap()?.arena) return; // kleine Karte der Spielarten: feste Ausrüstung statt Kisten
-  const raster = new Map(), anzahl = { chest: 0, crate: 0 }, feld = (x, z) => Math.floor(x / 4) * 65536 + Math.floor(z / 4);
-  const free = (x, z, hoehe) => { // hoehe: Stockwerk (Stadtkarten)
-    let y = hoehe ?? heightAt(x, z); if (y < 1.5) return null;
-    const f = hoehe != null ? null : col.floorBelow(x, y + 3, z, 3.5); if (f != null && f > y && f - y < 1.2) y = f; // Holzboden in Gebäuden
-    const g = terrainGrad(x, z); if (y === heightAt(x, z) && Math.hypot(g[0], g[1]) > 0.45) return null;
-    const p = new THREE.Vector3(x, y + 0.02, z); const r = col.capsule(p, 1.0, 0.7);
-    if (Math.abs(r.dx) + Math.abs(r.dz) + Math.abs(r.dy) > 1e-3) return null;
-    return y;
-  };
-  const put = (kind, x, z, rot, hoehe, inside) => {
-    for (const a of [-4, 0, 4]) for (const b of [-4, 0, 4]) if (raster.get(feld(x + a, z + b))?.some(c => Math.hypot(c.x - x, c.z - z) < 1.8 && (hoehe == null || Math.abs(c.y - hoehe) < 2))) return false;
-    const y = free(x, z, hoehe); if (y == null) return false;
-    const c = { cid: (kind === 'chest' ? 'c' : 'a') + anzahl[kind]++, kind, rot, weit: hoehe == null ? 160 : inside ? 32 : 100, group: null, lid: null, x, y, z, opened: false }, f = feld(x, z);
-    containers.push(c); if (!raster.has(f)) raster.set(f, []); raster.get(f).push(c);
-    return true;
-  };
-  // feste, sinnvolle Plätze; in die Szene kommen sie erst in der Nähe (siehe world/lootSpots.js)
-  for (const spot of lootSpots(world, { roadDist, heightAt })) for (const c of spot.cands) if (put(spot.kind, c.x, c.z, c.rot, c.y, c.inside)) break;
-}
+/** Plätze wie auf dem Server (world/kisten.js); in die Szene kommen die Kisten erst in der Nähe. */
+function placeContainers() { for (const k of col.kisten) containers.push({ ...k, group: null, lid: null, opened: false }); }
 const myOpens = new Set(); // eigene Truhen (Ton spielt schon beim Öffnen)
 function setOpened(cid) {
   const c = containers.find(c => c.cid === cid); if (!c || c.opened) return;
@@ -770,6 +752,11 @@ function hudReload(cw) {
   el.querySelector('b').style.width = (cw.def.rl === 'shell' ? cw.ammo / cw.def.mag : 1 - me.reloadT / me.reloadDur) * 100 + '%';
 }
 function toast(text, color) { const t = $('toast'); t.textContent = text; t.style.color = color || '#fff'; t.classList.remove('show'); void t.offsetWidth; t.classList.add('show'); }
+const chat = createChat({
+  eltern: $('hud'), senden: (text) => net?.send({ t: 'chat', text }),
+  auf() { for (const k in keys) keys[k] = false; firing = fireHeld = adsHeld = false; stopHelp(); modus.bombe?.loslassen(); },
+  zu() { if (started && !isLocked() && !dragMode && game.phase !== 'lobby' && !lobby.visible && !menue.isOpen()) lock(true); },
+});
 function showHitmarker() { const h = $('hitmarker'); h.classList.remove('show'); void h.offsetWidth; h.classList.add('show'); sound.hit(); }
 const dmgNums = [];
 function damageNumber(p, dmg, head) { const el = document.createElement('div'); el.className = 'dmg' + (head ? ' head' : ''); el.textContent = dmg; $('hud').appendChild(el); dmgNums.push({ el, p, t: 0 }); }
@@ -1045,7 +1032,7 @@ function verarbeiten(m) {
       break;
     }
     case 'phase': {
-      teamMap.clearPings(); if (m.phase === 'bus' || m.phase === 'arena' || m.phase === 'lobby') interaktiv.stand();
+      teamMap.clearPings(); if (m.phase === 'bus' || m.phase === 'arena' || m.phase === 'lobby') chat.leeren(); if (m.phase === 'bus' || m.phase === 'arena' || m.phase === 'lobby') interaktiv.stand();
       if (m.phase === 'bus' || m.phase === 'lobby') { gear.clearDeployables(); $('spectating').textContent=''; blood.clear(); effekte.leeren(); me.collapse = null; me.deathT = -1; me.wantSpectate = false; me.down = null; me.helping = null; for (const r of remotes.values()) { r.collapse = null; r.bleed = null; r.down = null; } }
       if (m.phase === 'bus') {
         $('paused').style.display='none'; runde = { start: serverNow(), ende: 0, platz: 0, ep: Fortschritt.stats().ep }; zeigeEinsatz();
@@ -1090,6 +1077,7 @@ function verarbeiten(m) {
     case 'got': give(m.item); break;
     case 'toast': toast(m.text); break;
     case 'update': updateNachricht(m); break;
+    case 'chat': { const wer = m.id === me.id ? me : remotes.get(m.id); chat.zeige(nameOf(m.id).replace(/ · Bot$/, ''), m.text, wer?.color, m.team); break; }
     case 'ping': teamMap.setPing(m.id, m.x, m.y, m.z); break;
     case 'unping': teamMap.delPing(m.id); break;
     case 'down': case 'reviving': case 'revived': onDownMsg(m); break;
@@ -1927,7 +1915,7 @@ if (onServer && wiederBeitreten()) setTimeout(start); // Seite hat sich nach ein
 document.addEventListener('pointerlockchange', () => {
   if (isLocked()) { dragMode=false; $('paused').style.display='none'; modus.bombe?.mausGefangen(); } else lockFrei=performance.now();
   // Maus frei mitten in der Runde (Esc oder Fensterwechsel): Pausemenü
-  if (!isLocked() && started && game.phase==='match' && !teamMap.isOpen() && !lobby.visible && !menue.isOpen() && !modus.bombe?.offen && !$('vpn').open) menue.open('runde');
+  if (!isLocked() && started && game.phase==='match' && !teamMap.isOpen() && !lobby.visible && !menue.isOpen() && !modus.bombe?.offen && !chat.offen && !$('vpn').open) menue.open('runde');
   fireHeld=firing=false;
   if (!isLocked()) adsHeld=false;
 });
