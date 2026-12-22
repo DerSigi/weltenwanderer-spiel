@@ -49,7 +49,7 @@ const human = game.join({ send() {} }, 'Host'); game.handle(human.conn, { t: 'se
 const zeiten = []; let boden = 0, innen = 0, oben = 0, wand = 0, sprung = 0, nah = 0, tode = 0; const alt = new Map(), luft = new Map(), schaden = game.eliminate.bind(game);
 game.eliminate = (p, by, ...r) => { if (by?.state?.p && p.state?.p) { tode++; if (Math.hypot(...by.state.p.map((q, i) => q - p.state.p[i])) < 20) nah++; } return schaden(p, by, ...r); };
 for (let i = 0; game.phase === 'match' && i < 14000; i++) {
-  now += 100; const a = performance.now(); game.tick(); zeiten.push(performance.now() - a);
+  for (let k = 0; k < 4; k++) { now += 25; const a = performance.now(); game.tick(k, 4); zeiten.push(performance.now() - a); } // Viertelschritte alle 25 ms wie im Server (taktgeber)
   for (const b of game.players.values()) if (b.bot && (b.sitz || b.state.lu || ['seil', 'fall', 'glide'].includes(b.state.po))) luft.set(b.id, i); // Wurfanker, Sprungplatte, Fahrzeug und der Gleiter nach dem Absprung aus dem Hubschrauber dürfen weiter kommen
   if (i % 10) continue;
   for (const b of game.players.values()) {
@@ -59,9 +59,9 @@ for (let i = 0; game.phase === 'match' && i < 14000; i++) {
   }
 }
 zeiten.sort((a, b) => a - b); const pro = (n) => (100 * n / boden).toFixed(1) + ' %';
-console.log(`${count} Bots · ${(zeiten.length / 600).toFixed(1)} min · Phase ${game.phase} · Tick Mittel ${(zeiten.reduce((a, b) => a + b, 0) / zeiten.length).toFixed(2)} ms, 95 % ${zeiten[Math.floor(zeiten.length * 0.95)].toFixed(2)} ms, max ${zeiten.at(-1).toFixed(1)} ms`);
+console.log(`${count} Bots · ${(zeiten.length / 2400).toFixed(1)} min · Phase ${game.phase} · Schritt (25 ms) Mittel ${(zeiten.reduce((a, b) => a + b, 0) / zeiten.length).toFixed(2)} ms, 95 % ${zeiten[Math.floor(zeiten.length * 0.95)].toFixed(2)} ms, max ${zeiten.at(-1).toFixed(1)} ms`);
 console.log(`in Häusern ${pro(innen)} · über dem Erdgeschoss ${pro(oben)} · in Wänden ${pro(wand)} · ${tode} Ausschaltungen, davon ${nah} unter 20 m`);
 assert.equal(game.phase, 'end', 'Match endet mit einem Sieger'); assert.ok(innen > boden * 0.25, 'Bots kämpfen in Häusern'); assert.ok(oben > boden * 0.08, 'Bots nutzen Treppen');
-assert.ok(wand < boden * 0.02, 'Bots stecken nicht in Wänden'); assert.equal(sprung, 0, 'Bots springen nicht'); assert.ok(zeiten[Math.floor(zeiten.length * 0.95)] < 50, 'Tick bleibt unter 50 ms');
+assert.ok(wand < boden * 0.02, 'Bots stecken nicht in Wänden'); assert.equal(sprung, 0, 'Bots springen nicht'); assert.ok(zeiten[Math.floor(zeiten.length * 0.95)] < 25, 'ein Schritt bleibt unter 25 ms');
 const auf = col.tueren.offene().length; assert.ok(auf > count, `${auf} Türen von Bots geöffnet`); console.log(auf, 'Türen geöffnet');
 console.log('OK · Stadtkarte');
