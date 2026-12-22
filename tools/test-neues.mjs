@@ -23,7 +23,9 @@ try {
   assert.equal(titel()[0], 'Leiser Motor', 'Updates ohne Spielcode fehlen');
   pr('Ohne Protokollzeile', { 'src/a.js': '4' }); assert.equal(titel()[0], 'Ohne Protokollzeile', 'dann zählt der Titel des Pull Requests');
   pr('Zwei', { 'texturen/a.webp': '1' }, '**Eins**: a.', '**Umbau** (#7): Kein Spielcode.', '**Zwei**: b.'); assert.deepEqual(titel(), ['Eins + Zwei', 'Ohne Protokollzeile', 'Leiser Motor', '1.1: Punkt 1.1', '1.0: Punkt 1.0']);
-  git('checkout', '-q', '-b', 'arbeit', 'main~1'); git('merge', '-q', '--no-ff', '-m', 'main übernommen', 'main'); assert.equal(titel()[0], 'Eins + Zwei', 'gilt auch auf einem Arbeitsbranch');
+  pr('Patch', { 'src/a.js': '5' }, '**Sprung** (auf Kais Wunsch, #9): **Patch Notes:** Du springst jetzt höher (1,2 m). **Technik:** Wert in `bewegung.js`.'); assert.deepEqual(neues(o)[0].punkte, [['Sprung', 'Du springst jetzt höher (1,2 m).']], 'Patch Notes gehen vor');
+  schreib('HANDOFF.md', fs.readFileSync(path.join(o, 'HANDOFF.md'), 'utf8').replace('**Eins**: a.', '**Eins**: a.\n- 2026-12-22 · Claude · **Eins**: **Patch Notes:** Besser erklärt.')); assert.equal(neues(o)[1].punkte[0][1], 'Besser erklärt.', 'nachträglich verbessert, auch bei doppelter Zeile'); git('checkout', '-q', 'HANDOFF.md');
+  git('checkout', '-q', '-b', 'arbeit', 'main~1'); git('merge', '-q', '--no-ff', '-m', 'main übernommen', 'main'); assert.equal(titel()[0], 'Sprung', 'gilt auch auf einem Arbeitsbranch');
   fs.rmSync(path.join(o, '.git'), { recursive: true }); assert.deepEqual(titel(), ['1.1: Punkt 1.1', '1.0: Punkt 1.0'], 'ohne Git bleiben die Versionen');
   assert(protokoll(fs.readFileSync(new URL('../HANDOFF.md', import.meta.url), 'utf8')).size > 20, 'Format der Protokollzeilen in HANDOFF.md');
   console.log('Neuigkeiten: Updates, Protokollzeilen und Versionen stimmen');
