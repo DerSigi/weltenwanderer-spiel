@@ -162,6 +162,8 @@ type request struct {
 	Protocol string
 	Port     int
 	Peers    []string
+	Open     bool   // nur Gastgeber: alle Geräte im Tailscale-Netz zulassen
+	Nick     string // nur Gastgeber: Name in der Lobby-Anzeige
 }
 
 func endpoint(ip string, port int) string { return fmt.Sprintf("%s:%d", ip, port) }

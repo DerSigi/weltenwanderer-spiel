@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'">
+<title>Weltenwanderer</title>
+<link rel="stylesheet" href="start.css">
+</head>
+<body>
+<div class="szene" aria-hidden="true">
+  <img src="kulisse.jpg" alt="">
+  <i class="nebel eins"></i><i class="nebel zwei"></i>
+  <i class="leuchtfeuer"></i>
+</div>
+<div class="abdunkeln" aria-hidden="true"></div>
+
+<header>
+  <h1>Weltenwanderer</h1>
+  <label class="rufname">Rufname <input id="name" maxlength="16" placeholder="Name eingeben" spellcheck="false" autocomplete="off"></label>
+</header>
+
+<main>
+  <section class="menue" aria-label="Spielen">
+    <div class="modi" id="modi" role="radiogroup" aria-label="Teamgröße">
+      <button type="button" role="radio" data-modus="1">Solo</button>
+      <button type="button" role="radio" data-modus="2">Duos</button>
+      <button type="button" role="radio" data-modus="3">Trios</button>
+      <button type="button" role="radio" data-modus="4">Squads</button>
+    </div>
+    <button type="button" class="start" id="start" disabled>
+      <b id="startText">Lobby starten</b>
+      <span id="startInfo">Spiel wird vorbereitet …</span>
+    </button>
+    <p class="fehler" id="fehler" role="alert"></p>
+
+    <nav>
+      <button type="button" id="lan" disabled><b id="lanText">Solo und WLAN</b><span id="lanInfo">Gegen Bots oder mit Freunden im selben WLAN</span></button>
+      <button type="button" id="adresseAuf" aria-expanded="false" aria-controls="adresseFeld"><b>Per Adresse beitreten</b><span>Lobby im selben WLAN</span></button>
+      <form id="adresseFeld" hidden>
+        <input id="adresse" placeholder="192.168.1.23:8080" aria-label="Adresse des Gastgebers" spellcheck="false" autocomplete="off">
+        <button type="submit">Beitreten</button>
+      </form>
+      <button type="button" id="beenden"><b>Beenden</b></button>
+    </nav>
+  </section>
+
+  <aside aria-label="Freunde">
+    <div class="kopf"><h2>Freunde</h2><span class="netz" id="netz" data-phase="offline">Nicht verbunden</span></div>
+    <div id="freunde"></div>
+  </aside>
+</main>
+
+<footer>
+  <span id="status">Suche nach Updates …</span>
+  <span class="update" id="appUpdate" hidden><span id="appUpdateText"></span> <button type="button" id="appUpdateKnopf"></button></span>
+  <span class="rechts">
+    <span id="versionen"></span>
+    <button type="button" id="pruefen">Nach Updates suchen</button>
+    <button type="button" id="protokollAuf">Protokoll</button>
+    <button type="button" id="vollbild">Vollbild</button>
+  </span>
+</footer>
+
+<dialog id="protokollFenster" aria-label="Protokoll">
+  <h2>Protokoll</h2><pre id="protokoll"></pre>
+  <form method="dialog"><button>Schließen</button></form>
+</dialog>
+<div class="laden" id="laden" hidden><b id="ladenText"></b><i></i></div>
+<script src="start.js"></script>
+</body>
+</html>

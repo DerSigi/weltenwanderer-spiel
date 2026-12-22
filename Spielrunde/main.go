@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
+	"path/filepath"
 	"runtime"
 	"sort"
 	"strings"
@@ -33,6 +34,7 @@ var page []byte
 type peer struct {
 	ID, IP, Name, User string
 	Online             bool
+	Lobby              *lobbyInfo `json:",omitempty"`
 }
 type view struct {
 	Phase, Auth, Account, Network, Name, IP, Message string
@@ -41,7 +43,12 @@ type view struct {
 	Local, Address                                   string
 	Connections                                      int32
 	Remaining                                        int
+	Saved                                            bool
 }
+
+// Anderer Steuerungsserver, nur für Tests. Leer = Tailscale.
+var controlURL string
+
 type app struct {
 	sync.Mutex
 	node       *tsnet.Server
@@ -53,20 +60,69 @@ type app struct {
 	web        string
 	status     view
 	identities map[string]string
+	keep       string // Ordner für die gemerkte Anmeldung (nur Desktop-App), sonst leer
+	lobbies    map[string]*lobbyInfo
+	probing    bool
+}
+
+// saved meldet, ob in diesem Ordner schon ein angemeldetes Spielgerät liegt.
+func (a *app) saved() bool {
+	if a.keep == "" {
+		return false
+	}
+	_, err := os.Stat(filepath.Join(a.keep, "angemeldet"))
+	return err == nil
+}
+
+// deviceName baut aus dem Rechnernamen einen gültigen, wiedererkennbaren Gerätenamen.
+func deviceName(host string) string {
+	host, _, _ = strings.Cut(strings.ToLower(host), ".")
+	var b strings.Builder
+	for _, c := range host {
+		if c >= 'a' && c <= 'z' || c >= '0' && c <= '9' {
+			b.WriteRune(c)
+		} else if b.Len() > 0 && !strings.HasSuffix(b.String(), "-") {
+			b.WriteByte('-')
+		}
+	}
+	name := b.String()
+	if len(name) > 40 {
+		name = name[:40]
+	}
+	name = strings.Trim(name, "-")
+	if name == "" {
+		name = "geraet"
+	}
+	return gamePrefix + name
 }
 
 func (a *app) connect() error {
 	if a.node != nil {
 		return errors.New("Es läuft bereits eine Sitzung.")
 	}
-	dir, err := os.MkdirTemp("", "spielrunde-")
-	if err != nil {
-		return err
+	var s *tsnet.Server
+	var dir, name string
+	if a.keep != "" {
+		// Desktop-App: dauerhaftes Spielgerät, einmal anmelden genügt.
+		if err := os.MkdirAll(a.keep, 0700); err != nil {
+			return err
+		}
+		host, _ := os.Hostname()
+		name = deviceName(host)
+		s = &tsnet.Server{Dir: a.keep, Hostname: name, UserLogf: logger.Discard}
+	} else {
+		var err error
+		if dir, err = os.MkdirTemp("", "spielrunde-"); err != nil {
+			return err
+		}
+		name = fmt.Sprintf("spielrunde-%x", rand.Text()[:4])
+		s = &tsnet.Server{Dir: dir, Hostname: name, Store: new(mem.Store), Ephemeral: true, UserLogf: logger.Discard}
 	}
-	name := fmt.Sprintf("spielrunde-%x", rand.Text()[:4])
-	s := &tsnet.Server{Dir: dir, Hostname: name, Store: new(mem.Store), Ephemeral: true, UserLogf: logger.Discard}
+	s.ControlURL = controlURL
 	if e := s.Start(); e != nil {
-		os.RemoveAll(dir)
+		if dir != "" {
+			os.RemoveAll(dir)
+		}
 		return fmt.Errorf("Spielnetz konnte nicht starten. %w", e)
 	}
 	a.node = s
@@ -90,18 +146,35 @@ func (a *app) stop() {
 	a.status.Connections = 0
 	a.identities = nil
 }
-func (a *app) disconnect() {
+
+// disconnect trennt das Spielnetz. Das temporäre Gerät wird dabei abgemeldet,
+// das gemerkte der Desktop-App bleibt angemeldet (siehe logout).
+func (a *app) disconnect() { a.close(a.keep == "") }
+
+// logout meldet auch das gemerkte Gerät ab und löscht seine Schlüssel.
+func (a *app) logout() {
+	a.close(true)
+	if a.keep != "" {
+		os.RemoveAll(a.keep)
+	}
+}
+func (a *app) close(logout bool) {
 	a.stop()
+	a.lobbies = nil
 	if a.node != nil {
-		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-		if lc, e := a.node.LocalClient(); e == nil && a.status.IP != "" {
-			lc.Logout(ctx)
+		if logout {
+			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+			if lc, e := a.node.LocalClient(); e == nil && a.status.IP != "" {
+				lc.Logout(ctx)
+			}
+			cancel()
 		}
-		cancel()
 		a.node.Close()
 		a.node = nil
-		os.RemoveAll(a.dir)
-		a.dir = ""
+		if a.dir != "" {
+			os.RemoveAll(a.dir)
+			a.dir = ""
+		}
 	}
 	a.status = view{Phase: "offline"}
 }
@@ -157,6 +230,10 @@ func (a *app) refresh() {
 	}
 	if a.status.Phase != "online" {
 		a.until = time.Now().Add(4 * time.Hour)
+		if a.keep != "" {
+			a.until = time.Now().Add(24 * time.Hour)
+			os.WriteFile(filepath.Join(a.keep, "angemeldet"), nil, 0600)
+		}
 		a.status.Message = ""
 	}
 	a.status.Phase = "online"
@@ -181,11 +258,14 @@ func (a *app) refresh() {
 				continue
 			}
 			devices[addr.String()] = string(p.ID)
-			a.status.Peers = append(a.status.Peers, peer{string(p.ID), addr.String(), p.HostName, st.User[p.UserID].LoginName, p.Online})
+			a.status.Peers = append(a.status.Peers, peer{string(p.ID), addr.String(), p.HostName, st.User[p.UserID].LoginName, p.Online, a.lobbies[addr.String()]})
 			break
 		}
 	}
 	sort.Slice(a.status.Peers, func(i, j int) bool { return a.status.Peers[i].Name < a.status.Peers[j].Name })
+	if a.play == nil && a.room == nil {
+		a.findLobbies()
+	}
 	for ip, id := range a.identities {
 		if devices[ip] != id {
 			a.stop()
@@ -242,7 +322,11 @@ func (a *app) startRoom(r request) error {
 		ids[p.IP] = id
 		r.Peers[i] = p.IP
 	}
-	if len(ids) == 0 || r.Mode == "join" && len(ids) != 1 {
+	// Open: Der Gastgeber lässt alle Geräte seines Tailscale-Netzes zu, auch später dazukommende.
+	open := r.Open && r.Mode == "host" && r.Game == "ww"
+	if open {
+		ids = nil
+	} else if len(ids) == 0 || r.Mode == "join" && len(ids) != 1 {
 		return errors.New("Bitte ein passendes Gerät auswählen.")
 	}
 	if r.Game == "ww" {
@@ -270,7 +354,7 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Referrer-Policy", "no-referrer")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self' ws://"+a.web+"; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self' ws://"+a.web+"; img-src 'self' data:; font-src data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
 	if r.Host != a.web {
 		http.Error(w, "Nur lokal", 403)
 		return
@@ -313,6 +397,8 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		err = a.connect()
 	case "disconnect":
 		a.disconnect()
+	case "logout":
+		a.logout()
 	case "start":
 		err = a.startRoom(q)
 	case "stop":
@@ -325,6 +411,7 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), 400)
 		return
 	}
+	a.status.Saved = a.saved()
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(a.status)
 }
@@ -336,12 +423,22 @@ func main() {
 			os.Unsetenv(key)
 		}
 	}
-	l, e := net.Listen("tcp4", "127.0.0.1:0")
+	// Die Desktop-App gibt einen festen Port vor: Mit gleicher Adresse bleiben Name,
+	// Skins und Fortschritt im Browserspeicher erhalten.
+	port := os.Getenv("SPIELRUNDE_PORT")
+	if port == "" {
+		port = "0"
+	}
+	l, e := net.Listen("tcp4", "127.0.0.1:"+port)
 	if e != nil {
 		fmt.Println(e)
 		return
 	}
-	a := &app{html: loadGame(), web: l.Addr().String(), status: view{Phase: "offline"}}
+	web := l.Addr().String()
+	if port != "0" {
+		web = "localhost:" + port
+	}
+	a := &app{html: loadGame(), web: web, keep: os.Getenv("SPIELRUNDE_DATEN"), status: view{Phase: "offline"}}
 	addr := "http://" + a.web + "/"
 	fmt.Println("Spielrunde  ·  Im Browser öffnen:", addr, "\nZum Beenden Strg+C drücken. Das Fenster während der Runde offen lassen.")
 	server := http.Server{Handler: a, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, IdleTimeout: 30 * time.Second}
