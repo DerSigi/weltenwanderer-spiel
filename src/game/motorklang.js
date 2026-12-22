@@ -20,7 +20,7 @@ export class Motorklang {
   weg(id, st) { const t = this.sound.ctx.currentTime; st.g.gain.setTargetAtTime(0, t, 0.08); for (const o of [st.o1, st.o2, st.r, st.lfo]) o?.stop(t + 0.5); setTimeout(() => st.p.disconnect(), 700); this.stimmen.delete(id); }
   /** liste: Fahrzeuge { id, a, z, laeuft, gas }, ich = eigenes Fahrzeug. */
   update(dt, liste, ich) {
-    const s = this.sound; if (!s.ctx || !s.ear) return; const nah = [];
+    const s = this.sound; if (!s.ctx || !s.ear) return; if (s.stumm) { this.aus(); return; } const nah = [];
     for (const f of liste) if (f.laeuft) { const d = Math.hypot(f.z.x - s.ear.x, f.z.y - s.ear.y, f.z.z - s.ear.z); if (d < WEIT[f.a]) nah.push([d, f]); }
     nah.sort((a, b) => a[0] - b[0]); nah.length = Math.min(nah.length, STIMMEN); for (const [id, st] of this.stimmen) if (!nah.some(([, f]) => f.id === id && f.a === st.a)) this.weg(id, st);
     this.meldeT -= dt; const melden = this.meldeT <= 0; if (melden) this.meldeT = 0.55; const t = s.ctx.currentTime;

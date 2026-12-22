@@ -10,7 +10,15 @@ const PROFILES = {
   sniper: { dur: 0.5, freq: 1000, q: 0.6, vol: 1.0, thump: 60 }, energy: { dur: 0.16, freq: 600, q: 6, vol: 0.4, zap: true },
 };
 export class Sound {
-  constructor(klaenge = {}) { this.klaenge = klaenge; this.puffer = {}; this.stimmen = []; }
+  constructor(klaenge = {}) { this.klaenge = klaenge; this.puffer = {}; this.stimmen = []; this.stumm = this.still = false; }
+  /** Lobby-Bildschirm offen: Was die Runde im Hintergrund an Klängen auslöst, bleibt still (main.js klammert damit Spielschritt und
+   *  Netznachrichten). Klänge der Menüs und der Lobby selbst laufen außerhalb davon und sind weiter zu hören. */
+  ohneTon(still, fn) {
+    const neu = still && !this.still; this.still = still; if (!still) return fn();
+    const vorher = this.stumm; this.stumm = true;
+    if (neu && this.ctx) { for (const s of this.stimmen) s.summe.gain.setTargetAtTime(0, this.ctx.currentTime, 0.06); this.stimmen.length = 0; } // laufende und noch unterwegs befindliche Schüsse ausblenden
+    try { return fn(); } finally { this.stumm = vorher; }
+  }
   init() {
     this.unlock();
     if (this.ctx) { this.resume(); return; }
@@ -100,6 +108,7 @@ export class Sound {
    *  HRTF (Kopfhörer) ortet auch vorn/hinten/oben/unten; zusätzlich klingen Geräusche von hinten dumpfer.
    *  Die Lautstärke nach Entfernung rechnen die Klänge selbst, der Panner macht nur die Richtung. */
   out(at, dur = 1, group = null) {
+    if (this.stumm) return this.nirgends ||= this.ctx.createGain(); // nicht angeschlossen
     const bus = this.groups[group || (at ? 'world' : 'ui')] || this.master;
     if (!at || !this.ear) return bus;
     const c = this.ctx, p = c.createPanner(), dx = at.x - this.ear.x, dy = at.y - this.ear.y, dz = at.z - this.ear.z, d = Math.hypot(dx, dy, dz);
@@ -119,7 +128,7 @@ export class Sound {
   env(gain, t, a, dur, v) { gain.gain.setValueAtTime(0.0001, t); gain.gain.exponentialRampToValueAtTime(v, t + a); gain.gain.exponentialRampToValueAtTime(0.0001, t + dur); }
   shot(kind, dist = 0, at = null, who = null) {
     if (at) { dist = this.dist(at) || dist; this.emit(kind === 'energy' ? 'energy' : 'shot', at, Math.min(1, (PROFILES[kind] || PROFILES.rifle).vol / (1 + dist / 60)), who); }
-    if (!this.ctx) return; const c = this.ctx, t = c.currentTime, p = PROFILES[kind] || PROFILES.rifle;
+    if (!this.ctx || this.stumm) return; const c = this.ctx, t = c.currentTime, p = PROFILES[kind] || PROFILES.rifle;
     const vol = p.vol / (1 + dist / 25); if (vol < 0.01) return;
     if (this.puffer[kind]) { this.schussDatei(this.puffer[kind], p, dist, at); return; }
     const bus = this.out(at, p.dur, 'weapons');
@@ -133,24 +142,36 @@ export class Sound {
     this.env(og, t, 0.002, p.dur, vol * 0.7); o.connect(og).connect(bus); o.start(t); o.stop(t + p.dur + 0.05);
   }
   beep(freq, dur, type = 'sine', vol = 0.2, slide = 1, at = null) {
-    if (!this.ctx || !(vol > 0.0002)) return; const c = this.ctx, t = c.currentTime, o = c.createOscillator(), g = c.createGain();
+    if (!this.ctx || this.stumm || !(vol > 0.0002)) return; const c = this.ctx, t = c.currentTime, o = c.createOscillator(), g = c.createGain();
     o.type = type; o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(freq * slide, t + dur);
     this.env(g, t, 0.005, dur, vol); o.connect(g).connect(this.out(at, dur)); o.start(t); o.stop(t + dur + 0.05);
   }
   hit() { this.beep(1800, 0.06, 'square', 0.08); }
-  heartbeat(k = 0.5) { const v = 0.12 + k * 0.18; this.beep(55, 0.12, 'sine', v, 0.7); setTimeout(() => this.beep(48, 0.14, 'sine', v * 0.8, 0.7), 170); }
+  heartbeat(k = 0.5) { if (this.stumm) return; const v = 0.12 + k * 0.18; this.beep(55, 0.12, 'sine', v, 0.7); setTimeout(() => this.beep(48, 0.14, 'sine', v * 0.8, 0.7), 170); }
   hurt() { this.beep(160, 0.25, 'sawtooth', 0.15, 0.5); }
-  reload() { this.beep(500, 0.05, 'square', 0.08); setTimeout(() => this.beep(700, 0.05, 'square', 0.08), 180); }
+  reload() { if (this.stumm) return; this.beep(500, 0.05, 'square', 0.08); setTimeout(() => this.beep(700, 0.05, 'square', 0.08), 180); }
   // Einzelne Nachlade-Geräusche (Magazin raus/rein, Durchladen, Patrone …), siehe reloadAnim.js
   click(freq, dur, vol, type = 'bandpass', q = 1.2, delay = 0, at = null) {
-    if (!this.ctx || !(vol > 0.0002)) return; const c = this.ctx, t = c.currentTime + delay, src = c.createBufferSource(); src.buffer = this.noise;
+    if (!this.ctx || this.stumm || !(vol > 0.0002)) return; const c = this.ctx, t = c.currentTime + delay, src = c.createBufferSource(); src.buffer = this.noise;
     const f = c.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q; const g = c.createGain(); this.env(g, t, 0.002, dur, vol);
     src.connect(f).connect(g).connect(this.out(at, dur + delay)); src.start(t); src.stop(t + dur + 0.05);
+  }
+  /** Messer: 'hieb' und 'stich' (Luft), 'treffer', 'wand', 'ziehen'. */
+  messer(art, at = null, src = null) {
+    const k = at ? 1 / (1 + this.dist(at) / 5) : 1; if (at) { if (k < 0.05) return; this.emit('step', at, k * 0.6, src); } if (!this.ctx) return;
+    const c = this.ctx, t = c.currentTime, click = (f, d, v, ty = 'bandpass', q = 1.2, de = 0) => this.click(f, d, v * k, ty, q, de, at);
+    if (art === 'hieb' || art === 'stich') { // Luftzug: Rauschen, dessen Tonhöhe an- und abschwillt
+      const d = art === 'hieb' ? 0.2 : 0.3, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; f.type = 'bandpass'; f.Q.value = 1.6;
+      f.frequency.setValueAtTime(500, t); f.frequency.exponentialRampToValueAtTime(art === 'hieb' ? 2600 : 1700, t + d * 0.45); f.frequency.exponentialRampToValueAtTime(600, t + d);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5 * k, t + d * 0.45); g.gain.exponentialRampToValueAtTime(0.0001, t + d); s.connect(f).connect(g).connect(this.out(at, d, 'weapons')); s.start(t, Math.random() * 0.3); s.stop(t + d + 0.02);
+    } else if (art === 'treffer') { click(420, 0.12, 0.9, 'lowpass'); click(2400, 0.06, 0.3, 'bandpass', 1, 0.01); }
+    else if (art === 'wand') { click(3400, 0.05, 0.5, 'bandpass', 4); this.beep(2100, 0.16, 'triangle', 0.05 * k, 0.92, at); }
+    else { click(5200, 0.09, 0.16, 'bandpass', 3); this.beep(3300, 0.14, 'sine', 0.018 * k, 1.15, at); click(1800, 0.04, 0.2, 'bandpass', 1.5, 0.16); }
   }
   reloadStep(kind, at = null, src = null) {
     // Fremde Spieler: leiser nach Entfernung und aus ihrer Richtung
     const k = at ? 0.9 / (1 + this.dist(at) / 6) : 1; if (at) { if (k < 0.04) return; this.emit('reload', at, k, src); }
-    if (!this.ctx) return;
+    if (!this.ctx || this.stumm) return;
     const click = (f, d, v, ty = 'bandpass', q = 1.2, de = 0) => this.click(f, d, v * k, ty, q, de, at), beep = (f, d, ty, v, sl) => this.beep(f, d, ty, v * k, sl, at);
     switch (kind) {
       case 'out': click(1100, 0.07, 0.35); beep(180, 0.06, 'triangle', 0.08, 0.8); break;
@@ -173,6 +194,7 @@ export class Sound {
   }
   open(at = null, src = null) {
     // Eigene Truhe: Klang wie bisher. Fremde Truhe: Holzknarren + Scharnier aus ihrer Richtung.
+    if (this.stumm) return;
     if (!at) { this.beep(330, 0.12, 'triangle', 0.15, 1.6); setTimeout(() => this.beep(520, 0.18, 'triangle', 0.15, 1.5), 110); return; }
     const k = 1 / (1 + this.dist(at) / 10); if (k < 0.05) return; this.emit('chest', at, k, src);
     this.click(420, 0.25, 0.35 * k, 'bandpass', 3, 0, at); this.beep(330, 0.12, 'triangle', 0.12 * k, 1.6, at); setTimeout(() => this.beep(520, 0.18, 'triangle', 0.12 * k, 1.5, at), 110);
@@ -204,7 +226,8 @@ export class Sound {
     this.beep(84,.09,'sine',.09,.55);
   }
   mantle() { this.beep(200, 0.1, 'triangle', 0.08, 1.4); }
-  win() { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => this.beep(f, 0.3, 'triangle', 0.2), i * 160)); }
+  win() { this.melodie([523, 659, 784, 1046], 160, 0.2); }
+  melodie(toene, abstand, vol) { if (!this.stumm) toene.forEach((f, i) => setTimeout(() => this.beep(f, 0.3, 'triangle', vol), i * abstand)); }
   whoosh(at = null, vol = 0.3, who = null) {
     if (at) { vol = vol / (1 + this.dist(at) / 30); if (vol < 0.01) return; this.emit('gadget', at, Math.min(1, vol * 3), who); }
     if (!this.ctx) return; const c = this.ctx, t = c.currentTime, src = c.createBufferSource(); src.buffer = this.noise;

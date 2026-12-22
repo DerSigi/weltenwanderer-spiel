@@ -250,10 +250,10 @@ export class Hand {
     this.arm = new THREE.Quaternion();
   }
   /** Haltung anwenden. ellbogen = Ort des Ellbogens im Raum der Elterngruppe. */
-  setze(h, ellbogen) {
+  setze(h, ellbogen, knick = 0.95) { // knick = größter Winkel im Handgelenk
     this.gruppe.position.copy(h.pos); this.gruppe.quaternion.copy(h.quat); beuge(this.knochen, h.w, this.seite);
     _v.copy(ellbogen).sub(h.pos).applyQuaternion(_iq.copy(h.quat).invert()).normalize();
-    const bieg = Math.acos(klemm(_v.z, -1, 1)); this.arm.setFromUnitVectors(ACHSE_Z, _v); if (bieg > 0.95) this.arm.slerp(_iq.identity(), 1 - 0.95 / bieg);
+    const bieg = Math.acos(klemm(_v.z, -1, 1)); this.arm.setFromUnitVectors(ACHSE_Z, _v); if (bieg > knick) this.arm.slerp(_iq.identity(), 1 - knick / bieg);
     this.knochen[1].quaternion.copy(this.arm); this.aermel.quaternion.copy(this.arm); this.knochen[0].updateMatrixWorld(true);
   }
 }

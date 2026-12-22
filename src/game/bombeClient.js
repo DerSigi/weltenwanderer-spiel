@@ -1,5 +1,6 @@
 // Client des Bombenmodus „Sprengsatz“ (Server: src/net/bombe.js): Shop, Sprengsatz und Bombenplätze in der Welt, Legen und Entschärfen,
 // Rundenmeldungen und eigenes Geld. Wird von modusClient.js benutzt; Punktestand und Tabelle zeichnet modusHud.js.
+import { kbd } from './tasten.js';
 import * as THREE from 'three';
 import { toon, mesh } from '../world/materials.js';
 import { ring } from './modusWelt.js';
@@ -96,8 +97,8 @@ export function createBombeClient(o) {
     },
     prompt(pr) {
       if (!m) return; if (hand) { pr.style.display = 'none'; return; } const a = C.angebot();
-      if (a) { pr.innerHTML = `<kbd>E</kbd> halten: ${a === 'legen' ? 'Sprengsatz legen' : 'Entschärfen'}`; pr.style.display = 'block'; }
-      else if (kauf() && me.alive && !shop.offen) { pr.innerHTML = '<kbd>B</kbd> einkaufen'; pr.style.display = 'block'; }
+      if (a) { pr.innerHTML = `${kbd('KeyE')} halten: ${a === 'legen' ? 'Sprengsatz legen' : 'Entschärfen'}`; pr.style.display = 'block'; }
+      else if (kauf() && me.alive && !shop.offen) { pr.innerHTML = kbd('KeyB') + ' einkaufen'; pr.style.display = 'block'; }
     },
     ziele() {
       const l = [], b = m.bombe, eigen = angreift(), nah = (p) => Math.hypot(me.pos.x - p[0], me.pos.z - p[2]) < 4; if (m.runde.phase === 'nach' || !me.alive && b.st !== 'gelegt') return l;
@@ -116,7 +117,7 @@ export function createBombeClient(o) {
           else if (r.phase === 'kampf') { oeffnen(false); kaufphase(); melde(angreift() ? 'Angriff' : 'Verteidigung', angreift() ? (traegt() ? `Du trägst den Sprengsatz. Leg ihn an Platz ${m.plaetze.map(z => z.name).join(' oder ')}` : 'Bringt den Sprengsatz zu einem der Plätze') : 'Lasst niemanden den Sprengsatz zünden', '#ece7db', 3200); sound.beep(620, 0.3, 'triangle', 0.18, 1.4); }
           else {
             hand = null; const g = r.letzte.grund, text = g === 'entschaerft' ? 'Sprengsatz entschärft' : g === 'explodiert' ? 'Der Sprengsatz ist explodiert' : g === 'zeit' ? 'Die Zeit ist abgelaufen' : eigen ? 'Alle Gegner ausgeschaltet' : 'Euer Team ist ausgeschaltet';
-            melde(eigen ? 'Runde gewonnen' : 'Runde verloren', `${text}, ${sold(r.sold[me.team])} Sold`, eigen ? o.farbe(me.team) : o.farbe(3 - me.team), 5000); if (eigen) [523, 784].forEach((f, i) => setTimeout(() => sound.beep(f, 0.3, 'triangle', 0.18), i * 150)); else sound.beep(300, 0.5, 'triangle', 0.16, 0.7);
+            melde(eigen ? 'Runde gewonnen' : 'Runde verloren', `${text}, ${sold(r.sold[me.team])} Sold`, eigen ? o.farbe(me.team) : o.farbe(3 - me.team), 5000); if (eigen) sound.melodie([523, 784], 150, 0.18); else sound.beep(300, 0.5, 'triangle', 0.16, 0.7);
           } return true;
         }
         case 'bombe': {

@@ -3,6 +3,14 @@
 import { modusById } from '../net/modi.js';
 import { MAPS } from '../world/terrain.js';
 
+/** Freundeliste auf- oder zugeklappt: gilt für beide Listen (Server und Tailscale) und bleibt gemerkt. null = noch nie selbst gewählt */
+export const klappe = {
+  get offen() { try { const v = localStorage.getItem('ww-freunde'); return v === null ? null : v === 'auf'; } catch (e) { return null; } },
+  set offen(an) { try { localStorage.setItem('ww-freunde', an ? 'auf' : 'zu'); } catch (e) {} },
+};
+/** Kopf der Liste, ein Klick darauf klappt sie ein */
+export const klappKopf = (info) => `<header><button type="button" data-klapp aria-expanded="true" title="Freunde einklappen"><h3>Freunde</h3><small>${info}</small></button></header>`;
+
 const $ = (id) => document.getElementById(id), CODE = 'ww-lobby', SITZ = 'ww-sitz';
 const speicher = { get: (k) => { try { return sessionStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { sessionStorage.setItem(k, v); } catch (e) {} } };
 /** Lobbycode aus dem Einladungslink (#lobby=CODE), sonst der dieses Tabs (Neuladen, Update) */
@@ -20,19 +28,20 @@ export const eingeladen = () => ausLink;
 /** send(msg) an den Server, leitet() = bin ich Anführer?, inRunde() = läuft gerade meine Runde?, frage(text, ja) = Rückfrage */
 export function createFreunde({ send, esc, toast, leitet, inRunde }) {
   const box = $('lbHaus'), btn = $('lbHausBtn'), meldung = $('einladung');
-  let h = null, offen = null, sicher = null; // sicher = Knopf, der ein zweites Mal gedrückt werden muss
+  let h = null, offen = klappe.offen, sicher = null; // sicher = Knopf, der ein zweites Mal gedrückt werden muss
   const haus = (was, mehr) => send({ t: 'haus', was, ...mehr });
   const knopf = (was, wert, text, titel = '') => `<button type="button" class="knopf" data-h="${was}" data-w="${esc(wert)}"${titel ? ` title="${titel}"` : ''}>${sicher === was + wert ? 'Sicher?' : text}</button>`;
   const zeile = (name, info, knoepfe = '', cls = 'on') => `<li class="${cls}"><span class="who"><b>${esc(name)}</b><small>${esc(info)}</small></span>${knoepfe ? `<span class="acts">${knoepfe}</span>` : ''}</li>`;
   const teil = (titel, zeilen) => (zeilen.length ? `<h4>${titel}</h4><ul>${zeilen.join('')}</ul>` : '');
   function zeichnen() {
     const auf = offen ?? !h?.leute.length; // steht jemand neben dir auf der Bühne, bleibt sie frei
-    btn.hidden = !h; box.hidden = !h || !auf; btn.setAttribute('aria-pressed', String(!!h && auf)); if (!h) return;
+    btn.hidden = !h; box.hidden = !h || !auf; btn.setAttribute('aria-expanded', String(!!h && auf)); if (!h) return;
     const on = h.freunde.filter(f => f.on).length, chef = leitet(); btn.querySelector('b').textContent = on; btn.classList.toggle('on', on > 0);
+    btn.querySelector('em').textContent = !auf && h.anfragen.length ? (h.anfragen.length > 1 ? `${h.anfragen.length} Anfragen` : '1 Anfrage') : ''; // zugeklappt geht keine Anfrage unter
     if (box.hidden) return;
     // Eingaben überstehen das Neuzeichnen
     const feld = document.activeElement?.closest?.('#lbHaus input'), merk = [...box.querySelectorAll('input')].map(i => [i.name, i.value]), rolle = box.scrollTop, sel = feld && [feld.name, feld.selectionStart, feld.selectionEnd];
-    box.innerHTML = `<header><h3>Freunde</h3><small>${h.konto ? `${on} online` : 'Als Gast'}</small></header>` +
+    box.innerHTML = klappKopf(h.konto ? `${on} online` : 'Als Gast') +
       teil('Anfragen', h.anfragen.map(n => zeile(n, 'Möchte dein Freund sein', knopf('annehmen', n, 'Annehmen') + knopf('entfernen', n, 'Ablehnen')))) +
       (h.konto ? (h.freunde.length || h.gesendet.length ? '<ul>' + h.freunde.map(f => zeile(f.name, !f.on ? 'Offline' : f.hier ? 'In deiner Lobby' : f.laeuft ? 'Spielt gerade' : 'Online',
           f.on && !f.hier ? knopf('einladen', f.name, 'Einladen', 'In deine Lobby einladen') + (f.code ? knopf('wechsel', f.code, 'Beitreten', 'In die Lobby dieses Freunds wechseln') : '') : f.on ? '' : knopf('entfernen', f.name, 'Entfernen'), f.on ? 'on' : 'off')).join('') +
@@ -63,7 +72,9 @@ export function createFreunde({ send, esc, toast, leitet, inRunde }) {
   box.addEventListener('click', klick); meldung.addEventListener('click', klick);
   box.addEventListener('submit', (e) => { e.preventDefault(); const f = e.target, i = f.querySelector('input'), v = i.value.trim(); if (!v) return; i.value = ''; if (f.dataset.f === 'anfrage') haus('anfrage', { name: v }); else haus('wechsel', { code: v }); });
   for (const t of ['keydown', 'keyup']) box.addEventListener(t, (e) => { if (e.target.closest('input')) e.stopPropagation(); }); // Tippen löst keine Spieltasten aus
-  btn.addEventListener('click', () => { offen = box.hidden; zeichnen(); });
+  const klappen = (an) => { klappe.offen = offen = an; zeichnen(); if (!an) btn.focus({ focusVisible: false }); };
+  btn.addEventListener('click', () => klappen(box.hidden));
+  box.addEventListener('click', (e) => { if (e.target.closest('[data-klapp]')) klappen(false); });
   return {
     onNet(m) {
       if (m.t === 'haus') { h = m; speicher.set(CODE, m.lobby.code); zeichnen(); melden(); return true; }

@@ -1,5 +1,20 @@
 [
   {
+    "version": "2.3",
+    "datum": "2026-12-22",
+    "punkte": [
+      ["Shop, Siegpunkte und Kisten", "Jeder Sieg bringt einen Siegpunkt. Damit holst du dir im neuen Shop Parodie-Outfits, Gleiter, Emotes, Siegesposen und Messer oder öffnest eine von drei Kisten mit Spinner."],
+      ["Messer immer dabei", "Taste 3 zieht das Messer. Linksklick ist ein schneller Hieb, Rechtsklick ein starker Stich, von hinten trifft beides viel härter. Zur Wahl stehen 19 Messer."],
+      ["Freunde und eigene Lobbys", "Auf dem Online-Server hat jeder seine eigene Lobby und lädt Freunde per Klick oder Link ein. Wer zusammen in einer Lobby ist, spielt auch im selben Team."],
+      ["Siegesposen", "Nach einem Sieg steht das ganze Siegerteam auf der Bühne, jeder in seiner eigenen Pose."],
+      ["Play of the Game", "Am Ende eines Sprengsatz-Spiels seht ihr die beste Szene noch einmal, die letzte Tat in Zeitlupe."],
+      ["Tasten frei belegen", "Im Menü unter Steuerung legst du jede Taste, Maustaste und das Mausrad selbst fest."],
+      ["Eisenhafen neu eingerichtet", "Realistischere Häuser und Räume und mehr als doppelt so viele Kisten."],
+      ["Klügere Bots und Teamchat", "Bots suchen Waffen und Deckung, nutzen Gadgets und spielen im Battle Royale auch in deinem Team mit. Mit T schreibst du deinem Team, auch die Bots hören darauf."],
+      ["Zufällige Karte", "Wählst du in der Lobby „Zufällige Karte“, lost das Spiel vor jeder Runde eine neue aus."]
+    ]
+  },
+  {
     "version": "2.2",
     "datum": "2026-12-22",
     "punkte": [

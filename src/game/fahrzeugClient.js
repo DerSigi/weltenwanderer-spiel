@@ -1,6 +1,7 @@
 // Fahrzeuge im Browser: Modelle, Einsteigen, Steuern, Mitfahren, Sitzposen der anderen, Anzeige, Staub/Rauch und Motorklang.
 // Der Fahrer rechnet sein Fahrzeug selbst (fahrphysik.js) und schickt es als `fahrt`; alle anderen bekommen `fz` und rechnen dazwischen weiter.
 // Server: src/net/fahrbetrieb.js. main.js ruft: onNet, schritt (vor der Kamera), kamera, figur/meineFigur, schieben, strahl, taste, update, drawMini.
+import { kbd, kbdLaufen } from './tasten.js';
 import * as THREE from 'three';
 import { FAHRZEUGE, neuerZustand, simuliere, packen, entpacken, zurWelt, insFahrzeug, winkel, strahlTreffer, fussgaenger } from './fahrphysik.js';
 import { heightAt, roadDist, WATER_LEVEL } from '../world/terrain.js';
@@ -87,7 +88,7 @@ export class FahrzeugClient {
     } else if (this.ich === f) {
       this.verlassen(); const a = m.aus?.[me.id]; if (a && me.alive) { me.pos.fromArray(a.p); me.vel.fromArray(a.v || [0, 0, 0]); me.eye = 1.65; me.air = null; if (a.luft) { me.air = 'fall'; me.pitch = Math.min(-0.24, me.pitch); } else me.vel.multiplyScalar(0.25); me.grounded = false; me.swimming = false; me.lastGround = this.uhr(); this.beimAussteigen?.(); }
     }
-    for (const id in m.aus || {}) { const r = this.remotes.get(+id); if (r) { r.cur.fromArray(m.aus[id].p); r.tgt.copy(r.cur); } }
+    for (const id in m.aus || {}) { const r = this.remotes.get(+id); if (r) { r.cur.fromArray(m.aus[id].p); r.tgt.copy(r.cur); if (!r.alive) r.wurf = m.aus[id].v; } else if (+id === me.id && !me.alive) { me.pos.fromArray(m.aus[id].p); me.wurf = m.aus[id].v; } } // Tote fallen mit dem Schwung des Fahrzeugs (sturz.js)
   }
 
   // ---------- Modelle ----------
@@ -148,7 +149,7 @@ export class FahrzeugClient {
   suchen() {
     this.nahe = null; const me = this.me; if (this.ich || !me.alive || me.down || me.air || me.fly) return null; let best = 1e9;
     for (const f of this.liste.values()) { if (f.wrack) continue; const d = this.daten(f), dx = me.pos.x - f.z.x, dz = me.pos.z - f.z.z; if (Math.abs(dx) > 8 || Math.abs(dz) > 8 || Math.abs(me.pos.y - f.z.y) > 3.2) continue; const q = insFahrzeug(f.z, dx, 0, dz, this.p), a = Math.hypot(Math.max(0, Math.abs(q.x) - d.breite / 2), Math.max(0, Math.abs(q.z) - Math.min(d.laenge, 5) / 2)); if (a < (f.a === 'boot' ? 3 : 2.1) && a < best && !f.s.some(id => id && this.gegner(id))) { best = a; this.nahe = f; } }
-    if (!this.nahe) return null; const f = this.nahe, d = this.daten(f), frei = f.s.filter(x => !x).length; return frei ? `<kbd>E</kbd> <b>${this.esc(d.name)}</b> ${f.s[0] ? 'mitfahren' : { land: 'fahren', wasser: 'steuern', luft: 'fliegen' }[d.art]} <small>${frei} von ${f.s.length} Plätzen frei</small>` : `<b>${this.esc(d.name)}</b> <small>voll besetzt</small>`;
+    if (!this.nahe) return null; const f = this.nahe, d = this.daten(f), frei = f.s.filter(x => !x).length; return frei ? `${kbd('KeyE')} <b>${this.esc(d.name)}</b> ${f.s[0] ? 'mitfahren' : { land: 'fahren', wasser: 'steuern', luft: 'fliegen' }[d.art]} <small>${frei} von ${f.s.length} Plätzen frei</small>` : `<b>${this.esc(d.name)}</b> <small>voll besetzt</small>`;
   }
   gegner(id) { const r = this.remotes.get(id); return !!r && this.phase() !== 'lobby' && !this.isMate(r); }
 
@@ -210,8 +211,8 @@ export class FahrzeugClient {
     const f = this.ich, d = this.daten(), kmh = Math.round(Math.hypot(f.z.vx, f.z.vz, d.art === 'luft' ? f.z.vy : 0) * 3.6), hoehe = d.art === 'luft' ? Math.max(0, Math.round(f.z.y - Math.max(heightAt(f.z.x, f.z.z), WATER_LEVEL))) : null, warm = d.art === 'luft' && f.z.n < 0.88 ? Math.round(f.z.n / 0.88 * 100) : null; this.tipT += dt;
     const key = f.id + '|' + this.sitz + '|' + f.s.join(); if (key !== this.hudKey) {
       this.hudKey = key; const wer = (id) => id === this.me.id ? 'Du' : this.remotes.get(id)?.name || '?'; el.classList.add('an');
-      const tasten = this.sitz === 0 ? (d.art === 'luft' ? '<kbd>Leertaste</kbd> steigen · <kbd>C</kbd> sinken · <kbd>WASD</kbd> fliegen' : `<kbd>WASD</kbd> fahren${d.art === 'land' ? ' · <kbd>Leertaste</kbd> Handbremse' : ''} · <kbd>G</kbd> Hupe`) : '<kbd>Linksklick</kbd> schießen · <kbd>Rechtsklick</kbd> zielen';
-      el.innerHTML = `<div class="name">${this.esc(d.name)}</div><div class="kopf"><span class="wert"><b data-v></b><small>km/h</small></span>${hoehe != null ? '<span class="wert"><b data-h></b><small data-e></small></span>' : ''}</div><div class="huelle"><i></i></div><div class="sitze">${f.s.map((id, i) => `<span class="${i === this.sitz ? 'ich' : id ? 'da' : ''}">${this.esc(d.sitze[i].name)}${id ? ' · ' + this.esc(wer(id)) : ''}</span>`).join('')}</div><div class="tasten">${tasten} · <kbd>V</kbd> Platz wechseln · <kbd>E</kbd> aussteigen</div>`;
+      const tasten = this.sitz === 0 ? (d.art === 'luft' ? `${kbd('Space')} steigen · ${kbd('KeyC', 'fahrzeug')} sinken · ${kbdLaufen()} fliegen` : `${kbdLaufen()} fahren${d.art === 'land' ? ` · ${kbd('Space')} Handbremse` : ''} · ${kbd('KeyG', 'fahrzeug')} Hupe`) : `${kbd('Mouse0')} schießen · ${kbd('Mouse2')} zielen`;
+      el.innerHTML = `<div class="name">${this.esc(d.name)}</div><div class="kopf"><span class="wert"><b data-v></b><small>km/h</small></span>${hoehe != null ? '<span class="wert"><b data-h></b><small data-e></small></span>' : ''}</div><div class="huelle"><i></i></div><div class="sitze">${f.s.map((id, i) => `<span class="${i === this.sitz ? 'ich' : id ? 'da' : ''}">${this.esc(d.sitze[i].name)}${id ? ' · ' + this.esc(wer(id)) : ''}</span>`).join('')}</div><div class="tasten">${tasten} · ${kbd('KeyV', 'fahrzeug')} Platz wechseln · ${kbd('KeyE')} aussteigen</div>`;
       this.teileHud = { v: el.querySelector('[data-v]'), h: el.querySelector('[data-h]'), e: el.querySelector('[data-e]'), b: el.querySelector('.huelle i'), t: el.querySelector('.tasten') };
     }
     const T = this.teileHud, setz = (e, s) => { if (e && e.textContent !== s) e.textContent = s; }; setz(T.v, String(kmh)); const dreht = warm != null && f.z.b; setz(T.h, String(dreht ? warm : hoehe)); setz(T.e, dreht ? '% Rotor' : 'm Höhe'); const a = f.hp / d.hp; T.b.style.width = a * 100 + '%'; T.b.style.background = a > 0.5 ? '#e9f1e4' : a > 0.25 ? '#f2c14e' : '#e8483b'; T.t.classList.toggle('weg', this.tipT > 12);
