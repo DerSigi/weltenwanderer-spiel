@@ -1,6 +1,7 @@
 // Große Inselkarte (Taste M / Klick auf die Minikarte) und Team-Markierungen („Pings“).
 // Orte kommen aus world.POIS, Zone/Luftschiff/Team aus dem Spielzustand von main.js.
-import { heightAt, roadDist, WORLD_SIZE, WATER_LEVEL, extraMapColor } from '../world/terrain.js';
+import { heightAt, WORLD_SIZE, WATER_LEVEL } from '../world/terrain.js';
+import { gasKachel, GAS_FARBE } from './minimap.js';
 
 const CSS = `
 #minimap{pointer-events:auto;cursor:pointer}
@@ -26,6 +27,7 @@ const css = (c) => '#' + ((c >>> 0) & 0xffffff).toString(16).padStart(6, '0');
  * @param o.hud        Element, in das die HUD-Marker kommen
  * @param o.minimap    Canvas der Minikarte (Klick öffnet die Karte)
  * @param o.pois       () => world.POIS ([{name,x,z,kind}])
+ * @param o.bild       () => Luftbild (kartenbild.js)
  * @param o.view       () => { me:{x,z,yaw}, mates:[{name,css,x,z}], zone, next, bus, phase }
  * @param o.who        (id) => { name, color } | null
  * @param o.myId       () => eigene Spieler-ID
@@ -40,31 +42,15 @@ export function createTeamMap(o) {
   const wrap = document.createElement('div'); wrap.id = 'bigmap';
   wrap.innerHTML = `<header>Inselkarte</header><canvas></canvas><footer>
     <span class="lg"><i style="background:#e8483b"></i>Du</span><span class="lg"><i style="background:#4aa8ff"></i>Team</span>
-    <span class="lg"><i style="background:#b996e8"></i>Zone</span><span class="lg"><i style="border:2px solid #fff;width:7px;height:7px"></i>Nächste Zone</span>
+    <span class="lg"><i style="background:${GAS_FARBE}"></i>Giftgas</span><span class="lg"><i style="border:2px solid #fff;width:7px;height:7px"></i>Nächster sicherer Bereich</span>
     <span class="lg"><i style="background:#e2a33b"></i>Luftschiff</span>
     <span><kbd>Linksklick</kbd> markieren · <kbd>Rechtsklick</kbd> Markierung löschen · <kbd>M</kbd>/<kbd>Esc</kbd> schließen</span></footer>`;
   document.body.appendChild(wrap);
   const cv = wrap.querySelector('canvas'), cx = cv.getContext('2d');
   const pingLayer = document.createElement('div'); pingLayer.id = 'pings'; o.hud.appendChild(pingLayer);
 
-  let open = false, terrain = null, size = 0;
+  let open = false, muster = null, size = 0;
   const pings = new Map(); // Spieler-ID -> { x, y, z, el, beam }
-
-  // Hochaufgelöstes Geländebild, erst beim ersten Öffnen berechnet
-  function terrainImage() {
-    if (terrain) return terrain;
-    const N = 400; terrain = document.createElement('canvas'); terrain.width = terrain.height = N;
-    const c = terrain.getContext('2d'), img = c.createImageData(N, N);
-    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-      const x = (i / N - 0.5) * WORLD_SIZE, z = (j / N - 0.5) * WORLD_SIZE, h = heightAt(x, z);
-      let cc = extraMapColor(h) || (h < WATER_LEVEL ? [70 + h * 0.15, 150 + h * 0.3, 192] : h < 2 ? [227, 211, 160] : h < 60 ? [143 - h * 0.3, 191 - h * 0.4, 90] : h < 130 ? [120, 140, 90] : h < 160 ? [154, 151, 143] : [244, 246, 248]);
-      if (h > 0 && roadDist(x, z) < 3) cc = [180, 149, 100];
-      // einfache Schummerung von Nordwesten
-      if (h > 0) { const s = Math.max(-1, Math.min(1, (heightAt(x - 4, z - 4) - h) * 0.12)); cc = cc.map(v => v * (1 + s * 0.35)); }
-      img.data.set([...cc.map(v => Math.max(0, Math.min(255, v))), 255], (j * N + i) * 4);
-    }
-    c.putImageData(img, 0, 0); return terrain;
-  }
 
   function resize() {
     const dpr = Math.min(devicePixelRatio || 1, 2);
@@ -79,18 +65,19 @@ export function createTeamMap(o) {
     if (!open) return;
     resize();
     const W = cv.width, k = W / WORLD_SIZE, u = W / 800, v = o.view();
-    cx.drawImage(terrainImage(), 0, 0, W, W); // danach entsättigen und abdunkeln, damit Beschriftung und Zonen tragen
-    cx.globalCompositeOperation = 'saturation'; cx.fillStyle = 'rgba(128,128,128,.55)'; cx.fillRect(0, 0, W, W); cx.globalCompositeOperation = 'source-over'; cx.fillStyle = 'rgba(10,13,16,.24)'; cx.fillRect(0, 0, W, W);
+    cx.imageSmoothingQuality = 'high'; cx.drawImage(o.bild(), 0, 0, W, W);
     // Raster 200 m mit Beschriftung A–H / 1–8
     cx.strokeStyle = '#ffffff22'; cx.lineWidth = 1; cx.font = `${11 * u}px ${FONT}`; cx.fillStyle = '#ffffffaa'; cx.textAlign = 'left'; cx.textBaseline = 'top';
     for (let i = 0; i < 8; i++) {
       const p = i * W / 8; cx.beginPath(); cx.moveTo(p, 0); cx.lineTo(p, W); cx.moveTo(0, p); cx.lineTo(W, p); cx.stroke();
       cx.fillText('ABCDEFGH'[i], p + 4 * u, 4 * u); if (i) cx.fillText(String(i + 1), 4 * u, p + 4 * u);
     }
-    // Zone: außen abdunkeln, aktuelle Grenze lila, nächste weiß
+    // Giftgas außerhalb des sicheren Kreises, nächster Kreis weiß
     if (v.zone) {
-      cx.save(); cx.fillStyle = '#4a2c7455'; cx.beginPath(); cx.rect(0, 0, W, W); cx.moveTo(toMap(v.zone.x) + v.zone.r * k, toMap(v.zone.z)); cx.arc(toMap(v.zone.x), toMap(v.zone.z), v.zone.r * k, 0, Math.PI * 2, true); cx.fill('evenodd'); cx.restore();
-      cx.strokeStyle = '#b996e8'; cx.lineWidth = 3 * u; cx.beginPath(); cx.arc(toMap(v.zone.x), toMap(v.zone.z), v.zone.r * k, 0, 7); cx.stroke();
+      const x = toMap(v.zone.x), z = toMap(v.zone.z), r = Math.max(0, v.zone.r * k), t = performance.now();
+      muster ||= cx.createPattern(gasKachel(), 'repeat'); muster.setTransform?.(new DOMMatrix().translate(t * 0.004 % (128 * u), t * 0.0026 % (128 * u)).scale(u));
+      cx.fillStyle = muster; cx.beginPath(); cx.rect(0, 0, W, W); if (r > 0) { cx.moveTo(x + r, z); cx.arc(x, z, r, 0, Math.PI * 2, true); } cx.fill('evenodd');
+      if (r > 0) { cx.beginPath(); cx.arc(x, z, r, 0, 7); cx.strokeStyle = '#141a02c0'; cx.lineWidth = 7 * u; cx.stroke(); cx.strokeStyle = GAS_FARBE; cx.lineWidth = 3.5 * u; cx.stroke(); }
     }
     if (v.next) {
       cx.strokeStyle = '#fff'; cx.lineWidth = 2 * u; cx.setLineDash([8 * u, 5 * u]);
@@ -219,19 +206,11 @@ export function createTeamMap(o) {
     }
   }
 
-  // Pings auf der Minikarte
-  function drawMini(mctx, toM) {
-    for (const [id, p] of pings) {
-      const w = o.who(id); mctx.fillStyle = w ? css(w.color) : '#fff'; mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.5;
-      mctx.save(); mctx.translate(toM(p.x), toM(p.z)); mctx.rotate(Math.PI / 4); mctx.fillRect(-4, -4, 8, 8); mctx.strokeRect(-4, -4, 8, 8); mctx.restore();
-    }
-  }
-
   return {
     isOpen: () => open, open: () => setOpen(true), close: () => setOpen(false), toggle: () => setOpen(!open),
-    update, drawMini, pingCrosshair, setPing, delPing, clearOwn, sendPing,
+    update, pingCrosshair, setPing, delPing, clearOwn, sendPing,
     clearPings() { for (const id of [...pings.keys()]) delPing(id); },
-    refresh() { terrain = null; draw(); }, // Kartenwechsel: Geländebild neu berechnen
+    refresh() { draw(); }, // nach Kartenwechsel
     hasOwn: () => pings.has(o.myId()),
     list: () => [...pings.values()].map(p => ({ x: p.x, z: p.z, color: p.css })), // für den Kompass
   };

@@ -7,11 +7,11 @@ html,body{margin:0;height:100%;overflow:hidden;background:#0b0d0f;font-family:-a
 canvas{display:block}
 /* Gemeinsame Gestaltung: ruhige dunkle Flächen, feine Linien, schmale technische Schrift, Bernstein als einziger Akzent.
    Neue HUD-Elemente bitte mit .hud-panel / var(--hud-*) gestalten. */
-:root{--tech:"Avenir Next Condensed","Roboto Condensed",Bahnschrift,"Arial Narrow","Liberation Sans Narrow","Helvetica Neue",system-ui,sans-serif;--bern:#e2a33b;--bern2:#f3c064;--linie:#ffffff24;--linie2:#ffffff4d;--grund:#0b0e11;--matt:#a7afb5;
+:root{--tech:"Avenir Next Condensed","Roboto Condensed",Bahnschrift,"Arial Narrow","Liberation Sans Narrow","Helvetica Neue",system-ui,sans-serif;--bern:#e2a33b;--bern2:#f3c064;--linie:#ffffff24;--linie2:#ffffff4d;--grund:#0b0e11;--matt:#a7afb5;--gas:#b9e233;
   --hud-bg:#0a0d1073;--hud-bg-strong:#0a0d10bf;--hud-blur:blur(5px);--hud-border:1px solid #ffffff1c;--hud-radius:2px;--hud-text:#eef1f2;--hud-text-dim:#b4bcc1;
   --hud-shadow:0 0 2px #000c,0 1px 3px #000a;--hud-outline:0 0 2px #000,0 0 3px #000;--hud-edge:clamp(12px,2.2vmin,30px);
   --hud-fs-1:clamp(22px,3.2vmin,36px);--hud-fs-2:clamp(13px,1.6vmin,18px);--hud-fs-3:clamp(11px,1.3vmin,15px);
-  --hud-mm:clamp(108px,16vmin,200px);--hud-hp:clamp(170px,24vmin,270px)}
+  --hud-mm:clamp(132px,25vmin,300px);--hud-hp:clamp(170px,24vmin,270px)}
 kbd{display:inline-block;font:600 .86em/1.35 var(--tech);letter-spacing:.03em;color:var(--hud-text);background:#ffffff14;border:1px solid #ffffff57;border-radius:2px;padding:0 .42em;text-shadow:none}
 /* ---------- HUD ---------- */
 #hud{display:none;position:fixed;inset:0;pointer-events:none;color:var(--hud-text);text-shadow:var(--hud-shadow);font-family:var(--tech)}
@@ -31,7 +31,7 @@ body.lobby-offen #hud,body.lobby-offen #teampanel,body.lobby-offen #downbanner,b
 .dmg{position:fixed;transform:translate(-50%,-50%);font:600 16px var(--tech);color:#fff;text-shadow:var(--hud-outline)}.dmg.head{color:var(--bern2);font-size:19px}
 #toast{position:fixed;left:50%;top:21%;transform:translateX(-50%);font-size:clamp(15px,2vmin,22px);font-weight:600;letter-spacing:.06em;max-width:90vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:.3em 1.6em;background:linear-gradient(90deg,#0a0d1000,#0a0d10a6 22% 78%,#0a0d1000);opacity:0}#toast.show{animation:toast 2.5s}
 @keyframes toast{0%{opacity:0}8%{opacity:1}75%{opacity:1}100%{opacity:0}}
-#outzone{display:none;position:fixed;left:50%;top:28%;transform:translateX(-50%);font-size:var(--hud-fs-2);font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:#f0e6ff;background:#4a2c74b8;border-left:2px solid #b996e8;padding:.35em 1em}
+#outzone{display:none;position:fixed;left:50%;top:28%;transform:translateX(-50%);font-size:var(--hud-fs-2);font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--gas);background:#10150299;border-left:2px solid var(--gas);padding:.35em 1em}
 #reload{display:none;position:fixed;left:50%;top:calc(50% + 46px);transform:translateX(-50%);font-size:var(--hud-fs-3);font-weight:500;letter-spacing:.08em;min-width:120px;text-align:center}
 #reload i{display:block;height:2px;margin:5px 0 0;background:#ffffff38;overflow:hidden}#reload i b{display:block;height:100%;width:0;background:var(--bern2)}
 #medbar{display:none;position:fixed;left:50%;top:calc(50% + 78px);transform:translateX(-50%);width:clamp(190px,26vmin,280px);height:22px;overflow:hidden}#medbar i{position:absolute;left:0;top:0;bottom:0;background:#6f9a72b3}#medbar span{position:absolute;inset:0;text-align:center;font-size:var(--hud-fs-3);line-height:20px;font-weight:600}
@@ -73,11 +73,11 @@ body.lobby-offen #hud,body.lobby-offen #teampanel,body.lobby-offen #downbanner,b
 #topbar{position:fixed;left:50%;top:var(--hud-edge);transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;width:min(48vw,620px);font-size:var(--hud-fs-3);font-weight:500;letter-spacing:.06em;pointer-events:none}
 #topbar span{padding:0 1em;border-left:1px solid #ffffff40;line-height:1.3}#topbar span:first-child{border-left:0}#topbar span:empty{display:none}
 #topbar .big{flex-basis:100%;text-align:center;margin-top:10px;font-size:var(--hud-fs-2);line-height:1.7}
-#minimap{position:fixed;top:var(--hud-edge);right:var(--hud-edge);width:var(--hud-mm);height:var(--hud-mm);box-sizing:border-box;border:1px solid #ffffff59;border-radius:2px;box-shadow:0 0 0 1px #0006;filter:saturate(.45) contrast(1.06) brightness(.88);opacity:.92}
+#minimap{position:fixed;top:var(--hud-edge);right:var(--hud-edge);width:var(--hud-mm);height:var(--hud-mm);box-sizing:border-box;border:1px solid #ffffff59;border-radius:2px;box-shadow:0 0 0 1px #0006;font-family:var(--tech)}
 #poiName{position:fixed;top:calc(var(--hud-edge) + var(--hud-mm) + 6px);right:var(--hud-edge);max-width:var(--hud-mm);text-align:right;font-size:var(--hud-fs-3);font-weight:600;letter-spacing:.12em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#poiName:empty{display:none}
 #killfeed{position:fixed;right:var(--hud-edge);top:calc(var(--hud-edge) + var(--hud-mm) + var(--hud-fs-3) + 22px);display:flex;flex-direction:column;gap:3px;align-items:flex-end;font-size:var(--hud-fs-3);max-width:min(40vw,420px)}#killfeed div{padding:.15em .6em;background:linear-gradient(90deg,#0a0d1000,#0a0d1099 30%)}#killfeed b{font-weight:600}#killfeed span{opacity:.9;margin:0 .2em}
 #help{display:none;position:fixed;z-index:5;left:var(--hud-edge);top:var(--hud-edge);max-width:min(460px,80vw);max-height:86vh;overflow:auto;padding:14px 18px;font-size:var(--hud-fs-3);line-height:1.95;background:#0a0d10e0}
-#vignette{position:fixed;inset:0;box-shadow:inset 0 0 170px 30px #7d140ecc;opacity:0}#vignette.show{animation:fade .6s}#vignette.zone{box-shadow:inset 0 0 170px 30px #573285cc}
+#vignette{position:fixed;inset:0;box-shadow:inset 0 0 170px 30px #7d140ecc;opacity:0}#vignette.show{animation:fade .6s}#vignette.zone{box-shadow:inset 0 0 170px 30px #5f7a0ccc}
 #lowhp{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(circle at center,transparent 35%,#2a0202 100%)}
 /* Spielerliste, Übungsplatz, Tod und Rundenende */
 #scoreboard{display:none;position:fixed;left:50%;top:16%;transform:translateX(-50%);min-width:min(400px,92vw);max-height:64vh;overflow:auto;padding:14px 20px;font-size:var(--hud-fs-3)}
