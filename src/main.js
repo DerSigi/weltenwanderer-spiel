@@ -12,6 +12,7 @@ import { Collision } from './game/collision.js';
 import { grundrisse, kartenBild as luftbildBauen } from './game/kartenbild.js';
 import { createMinimap, GAS_FARBE } from './game/minimap.js';
 import { WEAPONS, RARITIES, AMMO, weaponModel } from './game/weapons.js';
+import { waffeStufe } from './game/waffeFern.js';
 import { posePlayer } from './characters/player.js';
 import { Leben } from './characters/animation.js';
 import { buildSkinnedPlayer, skinById } from './characters/skins/index.js';
@@ -21,7 +22,7 @@ import * as Fortschritt from './game/fortschritt.js';
 import { buildAirship, buildGlider } from './vehicles/airship.js';
 import { zeigeGleiter } from './vehicles/schirm.js';
 import * as C from './items/containers.js';
-import { createLocalConnection, createWsConnection, LOBBY, TEAM_COLORS, MEDS } from './net/gamelogic.js';
+import { createLocalConnection, createWsConnection, LOBBY, TEAM_COLORS, MEDS, MAX_BOTS } from './net/gamelogic.js';
 import { hasStarter, setupSpielnetz } from './net/spielnetz.js';
 import { Blood } from './game/blood.js';
 import { BASE_FOV, AimView, canAim } from './game/aim.js';
@@ -478,7 +479,12 @@ function makeNameTag(text, color) {
 function teamCss(team) { if (modus.aktiv) return modus.farbe(team); return team ? TEAM_COLORS[(team - 1) % TEAM_COLORS.length] : '#ffffff'; }
 function refreshTag(r) {
   const key = r.name + '|' + r.team; if (r.tagKey === key) return; r.tagKey = key;
-  if (r.tag) { r.root.remove(r.tag); r.tag.material.map?.dispose(); r.tag.material.dispose(); }
+  if (r.tag) { r.root.remove(r.tag); r.tag.material.map?.dispose(); r.tag.material.dispose(); r.tag = null; }
+}
+/** Das Schild entsteht erst, wenn es zu sehen ist: bei vielen Bots wären es sonst Hunderte Texturen. */
+function zeigeTag(r, an) {
+  if (!an || !r.tagKey) { if (r.tag) r.tag.visible = false; return; }
+  if (r.tag) { r.tag.visible = true; return; }
   r.tag = makeNameTag(r.name, r.dummy ? '#e9dcb0' : teamCss(r.team)); r.tag.position.y = 2.15; r.root.add(r.tag);
 }
 // ---------- Realistischer Tod: Zusammensacken ----------
@@ -501,6 +507,7 @@ function startCollapse(ent, parts, fromYaw, killerPos, pos) {
 }
 function updateCollapse(ent, parts, root, dt, bleedOut) {
   const c = ent.collapse; if (!c) return false;
+  if (c.t > 12) return true; // liegt still, nichts mehr zu rechnen
   c.t += dt; const T = targetPoses(parts);
   const A = 0.35, B = 0.75;
   if (c.t < A) { const k = c.t / A; blendPose(parts, c.from, T.crouch, k * k * (3 - 2 * k) * 0.8); }
@@ -528,7 +535,7 @@ function addRemote(info) {
   if (remotes.has(info.id)) return remotes.get(info.id);
   const root = buildSkinnedPlayer(ctx0(Math.abs(info.id) * 31 + 7), skinById(info.skin), info.color);
   root.traverse(o => { if (o.isMesh) o.castShadow = true; });
-  scene.add(root);
+  root.visible = false; // in die Szene kommt sie, sobald sie zu sehen ist (update)
   const r = { team: 0, alive: true, inMatch: false, kills: 0, ...info, gliderId: info.glider, root, parts: root.userData.parts, tag: null, weapon: null, wid: null, glider: null,
     cur: new THREE.Vector3(), tgt: new THREE.Vector3(), yaw: 0, pitch: 0, pose: 'idle', hasPos: false };
   r.leben = new Leben(r.parts, info.id); remotes.set(info.id, r); refreshTag(r); if (info.state) applyRemoteState(r, info.state);
@@ -536,16 +543,32 @@ function addRemote(info) {
 }
 // Gleiter nach Skin-Auswahl (Standard = Schirm in Teamfarbe)
 function makeGliderFor(color, gid) { const g = gleiterById(gid); const m = g ? g.build(ctx0(5)) : buildGlider(ctx0(5, { color })); m.position.y = 1.45; return m; }
+// Gleiter der Fernspieler: gelandete gehen zurück ins Lager und werden wiederverwendet (beim Absprung vieler Bots wären es sonst Hunderte Modelle)
+const gleiterLager = new Map(), gleiterArt = r => r.color + '|' + r.gliderId; let gleiterBau = 0;
+function gibGleiter(r) {
+  const l = gleiterLager.get(gleiterArt(r)); let g = l?.pop();
+  if (!g) { if (gleiterBau <= 0) return; gleiterBau--; g = makeGliderFor(r.color, r.gliderId); } // je Bild nur wenige neue bauen, sonst stockt es
+  g.userData.offen = 0; r.gleiterKey = gleiterArt(r); r.glider = g; r.root.add(g);
+}
+function nimmGleiter(r) {
+  if (!r.glider) return; r.glider.removeFromParent(); const l = gleiterLager.get(r.gleiterKey); if (l) l.push(r.glider); else gleiterLager.set(r.gleiterKey, [r.glider]); r.glider = null;
+}
+// In der Ferne genügt eine schlichte Kappe in der Farbe des Schirms
+const kappe = new THREE.SphereGeometry(1, 10, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(2.1, 0.9, 0.7).translate(0, 2.1, -0.3), kappenStoff = new Map();
+function zeigeKappe(r, an) {
+  if (r.kappe) r.kappe.visible = an; if (!an || r.kappe) return; let m = kappenStoff.get(r.color); if (!m) kappenStoff.set(r.color, m = new THREE.MeshStandardMaterial({ color: r.color, roughness: 0.9, side: THREE.DoubleSide }));
+  r.kappe = new THREE.Mesh(kappe, m); r.root.add(r.kappe);
+}
 // Skin/Gleiter eines Mitspielers wechseln (Nachricht 'look')
 function restyleRemote(r, skin, glider) {
   r.skin = skin; r.gliderId = glider;
   const old = r.root, root = buildSkinnedPlayer(ctx0(Math.abs(r.id) * 31 + 7), skinById(skin), r.color);
   root.traverse(o => { if (o.isMesh) o.castShadow = true; }); r.lodShadow = true;
   root.position.copy(old.position); root.rotation.copy(old.rotation); root.visible = old.visible;
-  scene.remove(old); scene.add(root); r.root = root; r.parts = root.userData.parts; r.leben.neu(r.parts);
+  scene.remove(old); if (old.visible) scene.add(root); r.root = root; r.parts = root.userData.parts; r.leben.neu(r.parts);
   if (r.tag) { old.remove(r.tag); root.add(r.tag); }
   if (r.weapon) { r.weapon.parent?.remove(r.weapon); r.parts.handR.add(r.weapon); }
-  r.glider = null; figurWeg(old);
+  r.kappe?.removeFromParent(); r.kappe = null; nimmGleiter(r); figurWeg(old);
 }
 function restyleMe(skin, glider) {
   me.skin = skin; me.glider = glider; if (!myModel) return;
@@ -599,8 +622,10 @@ function applyRemoteState(r, s) {
   }
 }
 // Detailstufe für Fernspieler (viele Bots): Abstand zur Kamera, bei Zoom (Zielfernrohr) entsprechend verkürzt
-const LOD_HIDE = 450, LOD_SHADOW = 70, LOD_MID = 150; // Meter (effektiv, ohne Zoom)
-let lodFrame = 0;
+const LOD_HIDE = 450, LOD_SHADOW = 70, LOD_MID = 150, LOD_WAFFE = 14, LOD_TOTE = 130, LOD_GLEITER = 110; // Meter (effektiv, ohne Zoom)
+// Stehen sehr viele in der Nähe, rückt die Grenze für Schatten und volle Bildrate heran, damit höchstens etwa LOD_NAH Figuren teuer sind
+const LOD_NAH = 36;
+let lodFrame = 0, lodDruck = 1; const blickrichtung = new THREE.Vector3();
 function setRemoteShadow(r, on) { r.lodShadow = on; r.root.traverse(o => { if (o.isMesh) o.castShadow = on; }); }
 // Schritte anderer Spieler: ein Geräusch, sobald die Figur einen Fuß aufsetzt, nur in Hörweite
 const STEP_KIND = { walk: 'walk', run: 'run', aim: 'walk', crouchWalk: 'crouch', downCrawl: 'crouch' };
@@ -610,7 +635,7 @@ function remoteSteps(r) {
 }
 /** Grafikspeicher einer Figur freigeben (Materialien und Waffenmodelle sind gemeinsam und bleiben). */
 function figurWeg(root, waffe) { waffe?.parent?.remove(waffe); root.removeFromParent(); root.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); }
-function removeRemote(id) { const r = remotes.get(id); if (r) { r.tag?.material.map?.dispose(); r.tag?.material.dispose(); figurWeg(r.root, r.weapon); remotes.delete(id); } }
+function removeRemote(id) { const r = remotes.get(id); if (r) { nimmGleiter(r); r.kappe?.removeFromParent(); r.tag?.material.map?.dispose(); r.tag?.material.dispose(); figurWeg(r.root, r.weapon); remotes.delete(id); } }
 const isMate = (r) => !r.dummy && game.phase !== 'lobby' && r.team === me.team && me.team !== 0;
 function addDummies() {
   [[12, -16], [-12, -18], [0, -22], [20, -6], [-20, -4]].map(([dx, dz]) => [LOBBY.x + dx, LOBBY.z + dz]).forEach(([x, z], i) => {
@@ -761,18 +786,44 @@ function hudHealth() { $('shbar').style.width = (me.shield || 0) + '%'; $('shwra
 function addKill(killer, victim, w, zone) {
   const d = w && (WEAPONS[w] || GEAR[w] || (TODESART[w] && { name: TODESART[w] })); const el = document.createElement('div');
   el.innerHTML = w === 'aufgabe' ? `<b>${esc(victim)}</b> hat aufgegeben` : zone ? `<b>${esc(victim)}</b> <span style="color:var(--gas)">Giftgas</span>` : `${killer ? `<b>${esc(killer)}</b> ` : ''}<span style="color:${d?.rarity ? RARITIES[d.rarity].css : '#ccc'}">[${d ? esc(d.name) : '?'}]</span> <b>${esc(victim)}</b>`;
-  $('killfeed').prepend(el); setTimeout(() => el.remove(), 6000);
+  $('killfeed').prepend(el); while ($('killfeed').children.length > 6) $('killfeed').lastChild.remove(); setTimeout(() => el.remove(), 6000);
 }
-// Bots frei wählbar (0 bis maxBots vom Server). B springt durch grobe Stufen, −/+ ändern um eins.
-const BOT_STEPS = [0, 4, 8, 12, 16, 24, 32, 48, 64, 80, 99];
-const maxBots = () => game.maxBots ?? 99;
+// Bots frei wählbar (0 bis maxBots vom Server): eintippen, −/+ ändern um eins, B springt durch grobe Stufen.
+const BOT_STEPS = [0, 4, 8, 12, 16, 24, 32, 48, 64, 80, 100, 150, 200, 300, 500];
+const maxBots = () => game.maxBots ?? MAX_BOTS;
 const clampBots = n => Math.max(0, Math.min(maxBots(), Math.round(n) || 0));
 function nextBotStep(dir) {
   const steps = [...new Set(BOT_STEPS.map(clampBots))];
   const i = dir > 0 ? steps.findIndex(v => v > game.botCount) : steps.findLastIndex(v => v < game.botCount);
   return i < 0 ? (dir > 0 ? 0 : steps.at(-1)) : steps[i];
 }
-function sendBots(n) { net.send({ t: 'settings', botCount: clampBots(n) }); }
+function merkeBots(n) { try { localStorage.setItem('ww-bots', n); } catch (e) {} }
+function sendBots(n) { n = clampBots(n); merkeBots(n); net.send({ t: 'settings', botCount: n }); }
+/** Ab dieser Zahl kann es je nach Rechner ruckeln (gemessen mit tools/test-viele-bots.mjs und tools/test-bots-browser.mjs). */
+const VIELE_GROSS = 300, VIELE_ARENA = 100;
+const vieleBots = (n, arena) => n > (arena ? VIELE_ARENA : VIELE_GROSS) ? `Ab ${(arena ? VIELE_ARENA : VIELE_GROSS) + 1} Bots kann es ruckeln` : '';
+// Eingabefeld in der Lobby und am Übungsplatz. Jede Ziffer geht gleich an den Server; seine Antwort baut den Bereich neu auf,
+// deshalb setzt mitBotFeld() Text, Fokus und Schreibmarke danach wieder ein.
+const botFeld = () => `<input class="botzahl" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="Anzahl der Bots" title="Zahl eintippen, 0 bis ${maxBots()}" value="${game.botCount ?? 0}">`;
+function mitBotFeld(el, bauen) {
+  const alt = el.querySelector('.botzahl'), merk = alt && alt === document.activeElement ? [alt.value, alt.selectionStart, alt.selectionEnd] : null;
+  bauen(); const neu = merk && el.querySelector('.botzahl'); if (!neu) return;
+  neu.value = merk[0]; neu.focus({ preventScroll: true }); neu.setSelectionRange(merk[1], merk[2]);
+}
+for (const id of ['lbParty', 'lobbypanel']) {
+  const el = $(id), feld = e => e.target.closest('.botzahl');
+  el.addEventListener('focusin', e => feld(e)?.select());
+  el.addEventListener('input', e => {
+    const f = feld(e); if (!f) return; const roh = f.value.replace(/\D/g, ''), n = clampBots(+roh);
+    f.value = roh === '' ? '' : String(n); if (roh !== '' && n !== game.botCount) sendBots(n);
+  });
+  el.addEventListener('focusout', e => { const f = feld(e); if (f && f.value === '') f.value = game.botCount; }); // leer gelassen: alte Zahl gilt weiter
+  el.addEventListener('keydown', e => {
+    const f = feld(e); if (!f) return; const d = { ArrowUp: 1, ArrowDown: -1 }[e.code];
+    if (d) { e.preventDefault(); f.value = clampBots((+f.value || 0) + d); sendBots(+f.value); }
+    if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Escape') { e.preventDefault(); e.stopPropagation(); f.blur(); } // Enter bestätigt nur, erst das nächste startet die Runde
+  });
+}
 // Karte wählen (nur Host, nur in der Lobby). Die Wahl wird für das nächste Spiel gemerkt.
 // Battle Royale und die Runden-Modi haben je eigene Karten (kartenFuer), beide Wahlen werden getrennt gemerkt.
 const stepMap = (id, dir, art) => { const l = kartenFuer(art), i = l.findIndex(m => m.id === cleanMap(id)); return l[(Math.max(0, i) + dir + l.length) % l.length].id; };
@@ -800,27 +851,26 @@ function hudLobby() {
   const teams = {}; game.lobby.forEach(p => { if (!p.bot) (teams[p.team || 0] ||= []).push(p); });
   const host = game.lobby.find(p => p.id === game.host);
   const modeName = artName(), arena = modusById(game.spielart).arena;
-  const own=me.id===game.host;
-  el.innerHTML = `<h3>Übungsplatz</h3>
+  const own=me.id===game.host, warnung = !modusById(game.spielart).plaetze && vieleBots(game.botCount, arena);
+  mitBotFeld(el, () => { el.innerHTML = `<h3>Übungsplatz</h3>
     <p>${modeName} auf ${esc(mapName(game.map))}, ${modusById(game.spielart).plaetze ? 'Bots füllen auf' : `${game.botCount} Bots beim Start`}</p>` +
     Object.entries(teams).sort((a,b)=>a[0]-b[0]).map(([t,ps]) =>
       `<div class="team">${!mitTeams()?'':`<b style="color:${teamCss(+t)}">${+t?'Team '+t:'Automatische Zuteilung'}</b>`}${ps.map(p=>`<div>${esc(p.name)}${p.id===me.id?' (du)':''}${p.id===game.host&&game.lobby.length>1?', Gastgeber':''}</div>`).join('')}</div>`).join('') +
     (own ? `<div class="botrow"><button data-action="artPrev" class="secondary step" title="Vorige Spielart">‹</button><button data-action="artNext" class="secondary" title="J: nächste Spielart">${esc(modusById(game.spielart).name)} <kbd>J</kbd></button><button data-action="artNext" class="secondary step" title="Nächste Spielart">›</button></div>` + `<div class="botrow"><button data-action="mapPrev" class="secondary step" title="Vorige Karte">‹</button><button data-action="mapNext" class="secondary" title="K: nächste Karte">${esc(mapName(game.map))} <kbd>K</kbd></button><button data-action="mapNext" class="secondary step" title="Nächste Karte">›</button></div>` + (arena ? '' : `
     <button data-action="mode" class="secondary">${modeName} <kbd>M</kbd></button>`) + `
-    <div class="botrow"><button data-action="botsDown" class="secondary step" title="Ein Bot weniger">−</button><button data-action="bots" class="secondary" title="B: nächste Stufe, Umschalt+B: vorige">${game.botCount} Bots <kbd>B</kbd></button><button data-action="botsUp" class="secondary step" title="Ein Bot mehr">+</button></div>` : `<p>Warte auf ${esc(host?.name||'den Host')} …</p>`) +
+    <div class="botrow"><button data-action="botsDown" class="secondary step" title="Ein Bot weniger">−</button><label class="secondary">${botFeld()} Bots <kbd title="B: nächste Stufe, Umschalt+B: vorige">B</kbd></label><button data-action="botsUp" class="secondary step" title="Ein Bot mehr">+</button></div>${warnung ? `<p>${warnung}</p>` : ''}` : `<p>Warte auf ${esc(host?.name||'den Host')} …</p>`) +
     (mitTeams() ? '<button data-action="team" class="secondary">Team wechseln <kbd>T</kbd></button>' : '') +
     (own ? '<button data-action="start">Runde starten <kbd>Enter</kbd></button>' : '') +
     '<button data-action="lobby" class="secondary">Zur Lobby <kbd>O</kbd></button>' +
-    '<p>Klick ins Bild zum Üben. <kbd>L</kbd> gibt dir Beute, <kbd>Esc</kbd> macht die Maus frei.</p>';
+    '<p>Klick ins Bild zum Üben. <kbd>L</kbd> gibt dir Beute, <kbd>Esc</kbd> macht die Maus frei.</p>'; });
 }
 $('lobbypanel').addEventListener('click',e=>{
   const button=e.target.closest('button');
   if (!button || game.phase!=='lobby') return;
   button.blur();
   switch(button.dataset.action) {
-    case 'start': lock(); net.send({t:'start'}); break;
+    case 'start': lock(); rundeStarten(); break;
     case 'mode': net.send({t:'settings',teamSize:game.teamSize%4+1}); break;
-    case 'bots': sendBots(nextBotStep(1)); break;
     case 'botsDown': sendBots(game.botCount - 1); break;
     case 'botsUp': sendBots(game.botCount + 1); break;
     case 'artPrev': sendArt(stepArt(-1)); break;
@@ -934,7 +984,7 @@ function verarbeiten(m) {
     case 'shot': {
       const r = remotes.get(m.id); const a = new THREE.Vector3().fromArray(m.a), b = new THREE.Vector3().fromArray(m.b);
       const def = WEAPONS[m.w], dir = tmpV.subVectors(b, a), weit = dir.length(); dir.divideScalar(weit || 1);
-      effekte.leuchtspur(a, b, def?.energy); if (r) fernFeuer(r, def, dir);
+      if (Math.min(a.distanceTo(camera.position), b.distanceTo(camera.position)) < 400) { effekte.leuchtspur(a, b, def?.energy); if (r) fernFeuer(r, def, dir); }
       if (b.distanceTo(camera.position) < 140) { const h = col.raycast(tmpV2.copy(b).addScaledVector(dir, -0.4), dir, 0.8); if (h) einschlag(h); }
       sound.shot(def?.klang || def?.sound || 'rifle', a.distanceTo(me.pos), a, m.id); interaktiv.aufscheuchen(a); break;
     }
@@ -1513,10 +1563,13 @@ function update(dt, t) {
   if (modus.bombe && !me.alive && me.spectate != null && !remotes.get(me.spectate)?.alive && (me.zuschauT = (me.zuschauT || 0) + dt) > 1.5) { me.zuschauT = 0; cycleSpectate(1); } // beobachteter Mitspieler ist gefallen
   updateMed(dt); blood.update(dt); updateBodyFx(dt, t); hudRevive();
   lodFrame++; const lodZoom = Math.tan(camera.fov * Math.PI / 360) / Math.tan(BASE_FOV * Math.PI / 360);
+  gleiterBau = 2; let nahe = 0; const vorn = camera.getWorldDirection(blickrichtung), auge = camera.position, gross = remotes.size > 40 && !!modus.aktiv; // Spielarten mit vielen Bots: auch das eigene Team ist dann eine Menge
   for (const r of remotes.values()) {
     const ox = r.cur.x, oy = r.cur.y, oz = r.cur.z;
     if (r.alive) r.cur.lerp(r.tgt, Math.min(1, 12 * dt)); r.root.position.copy(r.cur);
     const pose = r.alive ? r.pose : 'dead';
+    // Weit außer Sicht: nur mitführen, nichts bewegen
+    if (r.fernAb && r.alive && r.wasAlive && !r.collapse && (lodFrame + Math.abs(r.id)) % 10) { r.dreh = r.yaw; continue; }
     // Drehung kommt nur 10–15-mal je Sekunde an und wird geglättet, sonst ruckt die Figur
     r.dreh = r.dreh === undefined ? r.yaw : drehTo(r.dreh, r.yaw, 1 - Math.exp(-16 * dt)); r.root.rotation.set(0, r.dreh, 0);
     LAGE.pose = pose; LAGE.pitch = r.pitch * 0.8; LAGE.laden = !!r.rl; LAGE.luft = r.luft;
@@ -1527,19 +1580,27 @@ function update(dt, t) {
     // r.shown = logisch im Spiel sichtbar (Radar/Drohne nutzen das), r.root.visible zusätzlich mit Detailstufe
     const shown = r.shown = pose !== 'bus' && !(game.phase !== 'lobby' && !r.inMatch && !r.dummy);
     if (r.alive && r.bleed && (r.bleed.light || r.bleed.heavy) && shown) bleedTrail(r, r.cur, dt);
-    const near = game.phase === 'lobby' || r.dummy || isMate(r) || r.id === me.spectate;
+    const freund = isMate(r), near = game.phase === 'lobby' || r.dummy || (freund && !gross) || r.id === me.spectate;
     const ld = near ? 0 : r.cur.distanceTo(camera.position) * lodZoom;
-    const wasHidden = !r.root.visible; r.root.visible = shown && ld < LOD_HIDE && r.id !== me.zuschau;
-    if ((ld < LOD_SHADOW) !== (r.lodShadow !== false)) setRemoteShadow(r, ld < LOD_SHADOW);
-    const every = ld < LOD_SHADOW ? 1 : ld < LOD_MID ? 2 : 4;
+    // Hinter der Kamera zählt höchstens der Schatten
+    const hinten = !near && ld > 12 && (r.cur.x - auge.x) * vorn.x + (r.cur.y - auge.y) * vorn.y + (r.cur.z - auge.z) * vorn.z < 0;
+    const wasHidden = !r.root.visible, zeigen = r.root.visible = shown && ld < (hinten ? LOD_SHADOW / lodDruck : r.alive || near ? LOD_HIDE : LOD_TOTE) && r.id !== me.zuschau;
+    if (zeigen !== !!r.root.parent) { if (zeigen) scene.add(r.root); else r.root.removeFromParent(); } // nur Sichtbare in der Szene, sonst rechnet three jedes Bild alle Gelenke nach
+    r.fernAb = !near && (!shown || ld > LOD_HIDE + 40);
+    const eng = ld * lodDruck, mitSchatten = eng < LOD_SHADOW; if (zeigen && mitSchatten) nahe++;
+    if (mitSchatten !== (r.lodShadow !== false)) setRemoteShadow(r, mitSchatten);
+    if (r.weapon) waffeStufe(r.weapon, r.wid, ld > LOD_WAFFE);
+    const every = hinten ? 6 : mitSchatten ? 1 : eng < LOD_MID ? 2 : 4;
     const animate = r.root.visible && (wasHidden || (lodFrame + Math.abs(r.id)) % every === 0);
     // Kollaps läuft immer weiter (Blutlache, Drehung), sonst Pose nur sichtbar und gedrosselt
     if (!(r.collapse && updateCollapse(r, r.parts, r.root, dt, r.bleedOut)) && animate && pose !== 'sitz') { poseRemote(r, pose, t, r.poseDt); r.poseDt = 0; }
     fahrzeuge.figur(r);
-    if (pose === 'glide' && !r.glider) { r.glider = makeGliderFor(r.color, r.gliderId); r.root.add(r.glider); }
-    if (r.glider) zeigeGleiter(r.glider, pose === 'glide', dt, t);
-    if (r.tag) { r.tag.visible = r.alive && (game.phase === 'lobby' || r.dummy || isMate(r) || r.cur.distanceTo(me.pos) < 18); r.tag.material.depthTest = !isMate(r); }
+    const gleitet = pose === 'glide' && zeigen, schirmNah = gleitet && ld < LOD_GLEITER * (r.glider ? 1.1 : 1); // etwas Spielraum gegen Hin und Her
+    if (schirmNah && !r.glider) gibGleiter(r); else if (r.glider && !schirmNah) nimmGleiter(r);
+    if (r.glider) zeigeGleiter(r.glider, true, dt, t); zeigeKappe(r, gleitet && !r.glider);
+    zeigeTag(r, zeigen && r.alive && (game.phase === 'lobby' || r.dummy || (freund && !gross) || r.cur.distanceTo(me.pos) < (freund ? 40 : 18))); if (r.tag) r.tag.material.depthTest = !freund;
   }
+  if (nahe > LOD_NAH) lodDruck = Math.min(6, lodDruck * 1.04); else if (nahe < LOD_NAH * 0.75) lodDruck = Math.max(1, lodDruck * 0.99);
   // Luftschiff
   const b = game.bus && busState();
   airship.visible = !!b && game.phase === 'match' && !b.done;
@@ -1732,11 +1793,12 @@ function hudParty() {
   const skinName = (id) => (KATEGORIEN.skin.liste.find(s => s.id === id) || KATEGORIEN.skin.liste[0]).name;
   const own = me.id === game.host, live = game.phase !== 'lobby';
   const waehlt = own && !live, menschen = game.lobby.filter(p => !p.bot);
-  $('lbParty').innerHTML = `<div class="karte"><img alt="" src="${kartenBild(game.map)}">${waehlt ? `<div class="schritt"><button type="button" data-act="mapPrev" aria-label="Vorige Karte">${PFEIL[0]}</button><button type="button" data-act="mapNext" aria-label="Nächste Karte">${PFEIL[1]}</button></div>` : ''}<div><b>${esc(mapName(game.map))}</b><span class="info sub">${art.arena ? esc(art.kurz) : `${modeName} mit ${game.botCount ?? 0} Bots`}</span></div></div>
-    ${waehlt ? artenListe(art.id) + `<div class="lb-wahl">${art.arena ? '<span class="sub">' + (art.plaetze ? 'Fünf gegen fünf, Bots füllen auf' : 'Kleine Karte, Wiedereinstieg') + '</span>' : ''}<div class="reiter" ${art.arena ? 'hidden' : ''} role="radiogroup" aria-label="Teamgröße">${Object.entries(MODUS).map(([n, t]) => `<button type="button" role="radio" data-act="modus${n}" aria-checked="${+n === game.teamSize}">${t}</button>`).join('')}</div><div class="schritt" ${art.plaetze ? 'hidden' : ''}><label>Bots</label><button type="button" data-act="botsDown" aria-label="Ein Bot weniger">−</button><b>${game.botCount ?? 0}</b><button type="button" data-act="botsUp" aria-label="Ein Bot mehr">+</button></div></div>` : ''}
+  const warnung = waehlt && !art.plaetze && vieleBots(game.botCount, art.arena);
+  mitBotFeld($('lbParty'), () => { $('lbParty').innerHTML = `<div class="karte"><img alt="" src="${kartenBild(game.map)}">${waehlt ? `<div class="schritt"><button type="button" data-act="mapPrev" aria-label="Vorige Karte">${PFEIL[0]}</button><button type="button" data-act="mapNext" aria-label="Nächste Karte">${PFEIL[1]}</button></div>` : ''}<div><b>${esc(mapName(game.map))}</b><span class="info sub">${art.arena ? esc(art.kurz) : `${modeName} mit ${game.botCount ?? 0} Bots`}</span></div></div>
+    ${waehlt ? artenListe(art.id) + `<div class="lb-wahl">${art.arena ? '<span class="sub">' + (art.plaetze ? 'Fünf gegen fünf, Bots füllen auf' : 'Kleine Karte, Wiedereinstieg') + '</span>' : ''}<div class="reiter" ${art.arena ? 'hidden' : ''} role="radiogroup" aria-label="Teamgröße">${Object.entries(MODUS).map(([n, t]) => `<button type="button" role="radio" data-act="modus${n}" aria-checked="${+n === game.teamSize}">${t}</button>`).join('')}</div><div class="schritt" ${art.plaetze ? 'hidden' : ''}><label>Bots</label><button type="button" data-act="botsDown" aria-label="Ein Bot weniger">−</button>${botFeld()}<button type="button" data-act="botsUp" aria-label="Ein Bot mehr">+</button></div></div>${warnung ? `<p class="sub botwarnung">${warnung}</p>` : ''}` : ''}
     <ul>${menschen.map(p => `<li><b>${esc(p.name)}</b>${p.id === game.host && menschen.length > 1 ? '<em>Gastgeber</em>' : ''}<small>${esc(skinName(p.skin))}</small></li>`).join('')}</ul>
     ${live ? `<p class="warten">${me.alive ? 'Die Runde läuft' : 'Die Runde läuft noch'}</p><p class="sub">${me.alive ? '' : 'Danach kommst du mit allen zurück.'}</p>` : own ? '<button type="button" class="haupt" data-act="start"><b>Runde starten</b><span>Oder mit Enter</span></button>' : `<p class="warten">Warte auf ${esc(game.lobby.find(p => p.id === game.host)?.name || 'den Gastgeber')}</p>`}
-    <button type="button" class="zeile" data-act="welt">${live ? 'Zum Spiel' : 'Zum Übungsplatz'}<kbd>O</kbd></button>`;
+    <button type="button" class="zeile" data-act="welt">${live ? 'Zum Spiel' : 'Zum Übungsplatz'}<kbd>O</kbd></button>`; });
 }
 function partyAction(act) {
   if (act === 'start' && me.id === game.host && game.phase === 'lobby') { lobby.hide(); lock(); rundeStarten(); }
@@ -1773,10 +1835,15 @@ const showMode = () => {
   const art = modusById(chosenArt); $('lbArten').innerHTML = artenListe(art.id); $('lbModi').hidden = !!art.arena; $('lbKlein').hidden = !art.arena;
   $('lbKlein').textContent = art.plaetze ? 'Fünf gegen fünf, Bots füllen auf' : 'Kleine Karte, Wiedereinstieg'; $('bots').parentElement.hidden = !!art.plaetze;
   $('startInfo').textContent = `${art.arena ? art.name : MODUS[$('mode').value] || 'Solo'} ${art.plaetze ? 'gegen Bots und Freunde' : `mit ${clampBots(+$('bots').value)} Bots`}`;
+  $('lbBotWarnung').textContent = art.plaetze ? '' : vieleBots(clampBots(+$('bots').value), art.arena);
 };
 $('lbModi').addEventListener('click', e => { const b = e.target.closest('[data-mode]'); if (b) { $('mode').value = b.dataset.mode; showMode(); } });
 $('lbArten').addEventListener('click', e => { const b = e.target.closest('[data-art]'); if (!b) return; rememberArt(b.dataset.art); showMode(); showMap(); $('lbArten').querySelector(`[data-art=${b.dataset.art}]`).focus({ focusVisible: false }); });
-$('bots').addEventListener('input', showMode);
+try { const n = localStorage.getItem('ww-bots'); if (n !== null) $('bots').value = clampBots(+n); } catch (e) {}
+$('bots').max = MAX_BOTS; $('bots').title = `Zahl eintippen, 0 bis ${MAX_BOTS}`;
+$('bots').addEventListener('focus', () => $('bots').select());
+$('bots').addEventListener('input', () => { if (+$('bots').value > MAX_BOTS) $('bots').value = MAX_BOTS; showMode(); });
+$('bots').addEventListener('change', () => { $('bots').value = clampBots(+$('bots').value); merkeBots($('bots').value); showMode(); });
 $('mode').addEventListener('change', showMode); showMode();
 function showMap() {
   const art = modusById(chosenArt), l = kartenFuer(art), m = l.find(x => x.id === (started ? game.map : gemerkteKarte(art))) || l[0];
@@ -1788,7 +1855,7 @@ $('join').addEventListener('click', e => {
   const b = e.target.closest('[data-step]'); if (!b) return;
   const d = +b.dataset.dir;
   if (b.dataset.step === 'map') { const art = modusById(chosenArt); rememberMap(stepMap(gemerkteKarte(art), d, art)); } // gebaut wird beim Beitreten
-  else { $('bots').value = Math.max(0, Math.min(99, (+$('bots').value || 0) + d)); showMode(); }
+  else { $('bots').value = clampBots((+$('bots').value || 0) + d); merkeBots($('bots').value); showMode(); }
 });
 $('vpn').addEventListener('close',()=>document.activeElement?.blur());
 $('vpn').addEventListener('toggle',()=>{

@@ -1,7 +1,7 @@
 // Klänge über WebAudio. Schüsse kommen aus Dateien (klangDateien.js), alles andere und das Energiegewehr wird live erzeugt.
 // PROFILES: vol = Lautstärke; die übrigen Werte beschreiben den einfachen Ersatzklang, solange eine Datei noch nicht geladen ist.
 const SCHALL = 343;        // m/s: ferne Schüsse kommen später an
-const MAX_SCHUESSE = 28;   // gleichzeitig klingende Schüsse, darüber werden die ältesten ausgeblendet
+const MAX_SCHUESSE = 28;   // gleichzeitig klingende Schüsse, darüber weichen die leisesten
 const PROFILES = {
   pistol: { dur: 0.12, freq: 1800, q: 0.8, vol: 0.5, thump: 140 }, revolver: { dur: 0.25, freq: 1200, q: 0.7, vol: 0.8, thump: 90 },
   shotgun: { dur: 0.35, freq: 900, q: 0.5, vol: 0.9, thump: 70 }, smg: { dur: 0.08, freq: 2200, q: 0.9, vol: 0.35, thump: 160 },
@@ -42,6 +42,12 @@ export class Sound {
   /** Schuss aus Dateien. Nah und fern werden nach Entfernung überblendet, die Luft schluckt zusätzlich Höhen. */
   schussDatei(k, p, dist, at) {
     const c = this.ctx, t = c.currentTime + Math.min(dist / SCHALL, 2.5), vol = p.vol / (1 + dist / 25);
+    // Alle Stimmen belegt (viele Bots): die leiseste weicht, ist der neue Schuss selbst der leiseste, entfällt er
+    this.stimmen = this.stimmen.filter(s => s.ende > c.currentTime);
+    if (this.stimmen.length >= MAX_SCHUESSE) {
+      let l = 0; this.stimmen.forEach((s, i) => { if (s.vol < this.stimmen[l].vol) l = i; });
+      if (this.stimmen[l].vol >= vol) return; this.stimmen.splice(l, 1)[0].summe.gain.setTargetAtTime(0, c.currentTime, 0.03);
+    }
     const fern = Math.min(1, Math.max(0, (dist - 40) / 80)), rate = 0.97 + Math.random() * 0.06;
     let i = Math.floor(Math.random() * k.nah.length); if (i === k.zuletzt) i = (i + 1) % k.nah.length; k.zuletzt = i;
     const summe = c.createGain(); summe.gain.value = 1;
@@ -52,8 +58,7 @@ export class Sound {
     };
     const dauer = Math.max(spiele(k.nah[i], Math.cos(fern * Math.PI / 2)), spiele(k.fern, Math.sin(fern * Math.PI / 2)));
     const wartet = t - c.currentTime + dauer; lp.connect(this.out(at, wartet, 'weapons'));
-    const stimme = { summe, ende: c.currentTime + wartet }; this.stimmen = this.stimmen.filter(s => s.ende > c.currentTime); this.stimmen.push(stimme);
-    if (this.stimmen.length > MAX_SCHUESSE) this.stimmen.shift().summe.gain.setTargetAtTime(0, c.currentTime, 0.03);
+    this.stimmen.push({ summe, vol, ende: c.currentTime + wartet });
   }
   // Browser erlauben Ton erst nach einer Eingabe. Startet das Spiel ohne Klick (z. B. Beitritt über Tailscale)
   // oder wird der Ton nach einem Fensterwechsel angehalten, schaltet ihn die nächste Taste bzw. der nächste Klick wieder frei.

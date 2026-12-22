@@ -2,7 +2,7 @@ import { spawnBots, updateBots, clearBots } from './bots.js';
 import { cleanSkin, cleanGlider } from './skinIds.js';
 import { cleanProfil } from './profile.js';
 import { arenaNetz } from './botsArena.js';
-import { modusById, MAX_ARENA_BOTS, KLASSEN } from './modi.js';
+import { modusById, KLASSEN } from './modi.js';
 import { neuerModus } from './bombe.js';
 import { createAnmeldung } from './konto.js';
 import { able, tryKnock, hurtDowned, teamWipe, clearDown, startRevive, stopHelping, tickDowned } from './revive.js';
@@ -16,8 +16,8 @@ import { damage as hitVitals, applyCare, MAX_SUPPLIES } from '../game/field/vita
 
 // Treffpunkt/Übungsplatz der aktiven Karte (aus terrain.js, ändert sich beim Kartenwechsel).
 export { LOBBY };
-// Bots frei wählbar; die Obergrenze schützt Server und Browser (Issue #15: bis zu 100 Teilnehmer).
-export const MAX_BOTS = 99;
+// Bots frei wählbar, auf jeder Karte und in jeder Spielart. Die Grenze fängt nur Tippfehler ab, die den Browser einfrieren würden.
+export const MAX_BOTS = 1000;
 const COLORS = [0x3f6fa8, 0xb5533c, 0x5f8f3e, 0xc9a55a, 0x8a4fb0, 0x2f9c9c, 0xd07a2a, 0x555a66, 0xc94a7a, 0x4a8fd6, 0x7a9a2a, 0xa83f3f];
 export const TEAM_COLORS = ['#4aa8ff', '#f2c14e', '#5fd35f', '#e8483b', '#b15ef0', '#2fd0c0', '#ff8c3a', '#e05aa8', '#9ad13a', '#c0c0c0', '#6f7cff', '#d8a060'];
 // Zonenphasen: Warten (s), Schrumpfen (s), Zielradius, Schaden pro Sekunde
@@ -48,10 +48,10 @@ export class GameServer {
   // Nur an menschliche Mitspieler im selben Team (inkl. Absender) – Gegner erfahren nichts.
   sendTeam(p, msg) { msg.now = this.now(); const s = JSON.stringify(msg); for (const o of this.players.values()) if (!o.bot && o.inMatch && o.team === p.team) o.conn.send(s); }
   lobbySpot() { const a = Math.random() * Math.PI * 2, r = 3 + Math.random() * LOBBY.r; return { x: LOBBY.x + Math.cos(a) * r, z: LOBBY.z + Math.sin(a) * r }; }
-  maxBots() { return modusById(this.spielart).arena ? MAX_ARENA_BOTS : MAX_BOTS; }
-  arenaBots() { const n = modusById(this.spielart).plaetze; return n ? Math.max(0, n - [...this.players.values()].filter(p => !p.bot).length) : Math.min(this.botCount, this.maxBots()); }
+  /** So viele Bots spielen mit: die gewählte Zahl, bei festen Plätzen (Sprengsatz) füllen sie nur auf. */
+  arenaBots() { const n = modusById(this.spielart).plaetze; return n ? Math.max(0, n - [...this.players.values()].filter(p => !p.bot).length) : this.botCount; }
   lobbyInfo() {
-    return { t: 'lobby', map: this.map, spielart: this.spielart, botCount: this.arenaBots(), maxBots: this.maxBots(), teamSize: this.teamSize, host: this.host, phase: this.phase,
+    return { t: 'lobby', map: this.map, spielart: this.spielart, botCount: this.botCount, maxBots: MAX_BOTS, teamSize: this.teamSize, host: this.host, phase: this.phase,
       players: [...this.players.values()].map(p => ({ id: p.id, bot: !!p.bot, name: p.name, color: p.color, skin: p.skin, glider: p.glider, team: p.team, alive: p.alive, inMatch: p.inMatch, kills: p.kills })) };
   }
 
@@ -171,7 +171,7 @@ export class GameServer {
       case 'settings': {
         if (p.id !== this.host || this.phase !== 'lobby') break;
         if (msg.teamSize != null) this.teamSize = Math.max(1, Math.min(4, msg.teamSize | 0));
-        if (this.collision && Number.isInteger(msg.botCount) && msg.botCount >= 0 && msg.botCount <= this.maxBots()) this.botCount = msg.botCount;
+        if (this.collision && Number.isInteger(msg.botCount) && msg.botCount >= 0 && msg.botCount <= MAX_BOTS) this.botCount = msg.botCount;
         if (msg.map != null) this.merkeKarte(msg.map); // vor der Spielart, damit nicht erst eine falsche Karte gebaut wird
         if (msg.spielart != null) this.setSpielart(msg.spielart);
         if (msg.map != null) this.waehleKarte(msg.map);
@@ -348,6 +348,7 @@ export class GameServer {
   startMatch() {
     const list = [...this.players.values()];
     if (!list.length) return;
+    this.botTakt = null;
     if (modusById(this.spielart).arena) {
       this.items.clear(); this.opened.clear(); tuerenZu(this); this.bus = null; this.zone = null; this.phase = 'match'; this.lastBotTick = this.now();
       this.modus = neuerModus(this, this.spielart, extraMap().arena); this.modus.start(); return;
@@ -409,12 +410,14 @@ export class GameServer {
     const k = Math.min(1, (t - z.waitEnd) / (z.shrinkEnd - z.waitEnd));
     return { x: z.cx + (z.ncx - z.cx) * k, z: z.cz + (z.ncz - z.cz) * k, r: z.r + (z.nr - z.r) * k };
   }
-  tick() {
+  /** teil > 0: Zwischentakt, nur ein Teil der Bots ist dran (taktgeber). */
+  tick(teil = 0, teile = 1) {
     const now = this.now();
+    if (teil) { if (this.phase === 'match') { if (this.modus) this.modus.tick(now, teil, teile); else updateBots(this, now, teil, teile); } return; }
     this.timers = this.timers.filter(t => { if (t.at <= now) { t.fn(); return false; } return true; });
     if (this.phase === 'lobby' && this.arenaBots() && this.istArena(this.map) && this.collision) arenaNetz(this, extraMap().arena).bauen(12); // Wege der Bots vorbereiten
-    if (this.modus) { if (this.phase === 'match') this.modus.tick(now); return; }
-    if (this.phase === 'match' && this.botCount) updateBots(this,now);
+    if (this.modus) { if (this.phase === 'match') this.modus.tick(now, teil, teile); return; }
+    if (this.phase === 'match' && this.botCount) updateBots(this,now,teil,teile);
     tickFahrzeuge(this, now);
     tickDowned(this, now);
     if (this.phase === 'match' && now - (this.lastBleed || 0) >= 1000) {
@@ -444,11 +447,24 @@ function randomAmmo() {
   for (const [a, n] of Object.entries(w)) { r -= n; if (r <= 0) return a; } return '9mm';
 }
 
+/**
+ * Lässt den Server laufen: zehn Takte je Sekunde. Bei vielen Bots wird jeder Takt in vier Teile zerlegt, in jedem ist ein Viertel der
+ * Bots dran. Sonst stünde das Bild im Browser (Solo, Gastgeber) alle 100 ms kurz still. Gibt den Timer für clearInterval zurück.
+ */
+export function taktgeber(server) {
+  let n = 0, teile = 1, zuletzt = performance.now();
+  return setInterval(() => {
+    const t = performance.now(), pause = t - zuletzt > 300; zuletzt = t;
+    if (pause) { n = 0; server.tick(); return; } // Tab im Hintergrund: der Browser weckt nur noch selten, dann alle auf einmal
+    const k = n++ % 4; if (!k) teile = server.arenaBots() > 40 ? 4 : 1; if (k < teile) server.tick(k, teile);
+  }, 25);
+}
+
 /** Solo-Modus: gleicher Server, aber im Browser. */
 export function createLocalConnection(onMessage, collision) {
   const server = new GameServer(collision); server.teamSize = 1;
   const conn = { local: true, send: (s) => setTimeout(() => onMessage(JSON.parse(s)), 0) };
-  setInterval(() => server.tick(), 100);
+  taktgeber(server);
   return { local: true, server, hello(name, skin, glider, profil) { server.join(conn, name, skin, glider, profil); }, send(msg) { server.handle(conn, msg); } };
 }
 

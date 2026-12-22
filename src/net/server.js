@@ -1,7 +1,7 @@
 // LAN-Server: liefert das Spiel aus und verbindet die Spieler.  Start: node weltenwanderer-server.cjs [port]
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os';
 import { WebSocketServer } from 'ws';
-import { GameServer } from './gamelogic.js';
+import { GameServer, taktgeber } from './gamelogic.js';
 import { createProfilStore } from './profile.js';
 
 // Konten der Spieler (Passwort-Hash mit Salz, Skins, Freischaltungen, Fortschritt), als JSON neben dem Server. Nur für den Besitzer lesbar.
@@ -50,7 +50,7 @@ wss.on('connection', (ws) => {
   });
   ws.on('close', () => { if (conn.player) console.log(`- ${conn.player.name} hat das Spiel verlassen`); game.leave(conn); });
 });
-setInterval(() => game.tick(), 100);
+taktgeber(game);
 server.listen(PORT, '0.0.0.0', () => {
   console.log('\n  Weltenwanderer LAN-Server läuft.\n');
   console.log(`  Auf diesem Rechner:  http://localhost:${PORT}`);

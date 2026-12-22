@@ -65,6 +65,7 @@ export function createSoundViz({ hud, camera, getPos }) {
     const k = KINDS[kind]; if (!k || !on) return;
     const key = src != null ? `${src}|${kind}` : `n${seq++}`;
     const e = events.get(key);
+    if (!e && loud < 0.35 && events.size > 14) return; // viele Bots: ferne Schüsse nicht auch noch anzeigen
     const loudness = Math.max(0.15, Math.min(1, loud));
     if (e) { e.x = at.x; e.y = at.y; e.z = at.z; e.t = 0; e.loud = Math.max(loudness, e.loud * 0.7); e.pulse = 1; }
     else events.set(key, { kind, x: at.x, y: at.y, z: at.z, t: 0, loud: loudness, pulse: 1 });
