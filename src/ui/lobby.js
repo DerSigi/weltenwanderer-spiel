@@ -334,11 +334,11 @@ export function createLobby({ onLook, onEmote, poseOf, sound = null, renderer = 
   function hudKnopf() {
     if (lobby.kiste) {
       const k = kisteById(lobby.kiste), leer = !F.kistenInhalt(k.id).offen.length, fehlt = k.preis - F.punkte();
-      $('lbEquip').textContent = leer ? 'Du hast schon alles daraus' : fehlt > 0 ? `Dir fehlen ${F.punkteText(fehlt)}` : `Für ${F.punkteText(k.preis)} öffnen`; $('lbEquip').disabled = leer || fehlt > 0; return;
+      $('lbEquip').textContent = leer ? 'Du hast schon alles daraus' : fehlt > 0 ? `Dir ${fehlt === 1 ? 'fehlt' : 'fehlen'} ${F.punkteText(fehlt)}` : `Für ${F.punkteText(k.preis)} öffnen`; $('lbEquip').disabled = leer || fehlt > 0; return;
     }
     const btn = $('lbEquip'), sel = gewaehlt(), da = sel && KATEGORIEN[lobby.kat].liste.some(s => s.id === sel), u = da && F.unlockInfo(sel, F.stats(), lobby.kat);
     const [text, an] = !da ? [lobby.kat === 'emote' ? 'Emote zum Ansehen anklicken' : 'Zum Ansehen anklicken', false]
-      : !u.frei && u.kiste ? [u.text, false] : !u.frei && u.preis ? (u.wert < u.preis ? [`Dir fehlen ${F.punkteText(u.preis - u.wert)}`, false] : [sicher === sel ? `Kauf für ${F.punkteText(u.preis)} bestätigen` : `Für ${F.punkteText(u.preis)} kaufen`, true])
+      : !u.frei && u.kiste ? [u.text, false] : !u.frei && u.preis ? (u.wert < u.preis ? [`Dir ${u.preis - u.wert === 1 ? 'fehlt' : 'fehlen'} ${F.punkteText(u.preis - u.wert)}`, false] : [sicher === sel ? `Kauf für ${F.punkteText(u.preis)} bestätigen` : `Für ${F.punkteText(u.preis)} kaufen`, true])
         : !u.frei ? [gesperrt(u), false] : lobby.kat === 'emote' ? ['Im Spiel mit N tanzen', false] : getragen(lobby.kat) === sel ? ['Ausgerüstet', false] : ['Ausrüsten', true];
     btn.textContent = text; btn.disabled = !an;
   }
