@@ -97,7 +97,8 @@ export function rawHeight(x, z) {
   if (extra) return extraHeight(x, z);
   let h = 20 + fbm(n1, x / 420, z / 420, 4) * 22 + fbm(n2, x / 110, z / 110, 3) * 5;
   // Gebirge im Norden (z negativ)
-  const m = smooth(-150, -560, z + fbm(n3, x / 300, 0, 2) * 120);
+  // Rauschen an den Übergängen nur dort rechnen, wo es etwas ändern kann (Reserve 1,5 × Ausschlag)
+  const m = z > 30 ? 0 : smooth(-150, -560, z + fbm(n3, x / 300, 0, 2) * 120);
   if (m > 0) {
     // Domain-Warping für verzweigte Täler, dann Ridged-Multifraktal
     const wx = x + fbm(n5, x / 380, z / 380, 3) * 90, wz = z + fbm(n6, x / 380, z / 380, 3) * 90;
@@ -115,14 +116,14 @@ export function rawHeight(x, z) {
   h += 28 * Math.exp(-((x + 260) ** 2 + (z + 210) ** 2) / (2 * 70 ** 2));
   h += 22 * Math.exp(-((x - 300) ** 2 + (z + 60) ** 2) / (2 * 50 ** 2));
   // See
-  const dl = Math.hypot(x - LAKE.x, z - LAKE.z) + fbm(n4, x / 80, z / 80, 2) * 30;
+  let dl = Math.hypot(x - LAKE.x, z - LAKE.z); if (dl < LAKE.r * 1.35 + 45) dl += fbm(n4, x / 80, z / 80, 2) * 30;
   h = lerp(-8, h, smooth(LAKE.r * 0.7, LAKE.r * 1.35, dl));
   // Fluss
-  const dr = distToPolyline(x, z, RIVER) + fbm(n4, x / 60, z / 60, 2) * 6;
+  let dr = distToPolyline(x, z, RIVER); if (dr < 31) dr += fbm(n4, x / 60, z / 60, 2) * 6;
   h = lerp(-3.5, h, smooth(4, 22, dr));
   // Insel-Rand → Meer
   const de = Math.max(Math.abs(x), Math.abs(z)) * 0.6 + Math.hypot(x, z) * 0.4;
-  h = lerp(h, -25, smooth(560, 760, de + fbm(n2, x / 200, z / 200, 2) * 60));
+  if (de > 470) h = lerp(h, -25, smooth(560, 760, de + fbm(n2, x / 200, z / 200, 2) * 60));
   return h;
 }
 
@@ -130,9 +131,9 @@ export function rawHeight(x, z) {
 export const pads = [];
 export function addPad(x, z, r, h = rawHeight(x, z)) { pads.push({ x, z, r, h }); return h; }
 
-export function heightAt(x, z) {
+export function heightAt(x, z, liste = pads) {
   let h = rawHeight(x, z);
-  for (const p of pads) {
+  for (const p of liste) {
     if (Math.abs(x-p.x)>p.r+14 || Math.abs(z-p.z)>p.r+14) continue;
     const d = Math.hypot(x - p.x, z - p.z);
     if (d < p.r + 14) h = lerp(p.h, h, smooth(p.r, p.r + 14, d));
@@ -140,17 +141,34 @@ export function heightAt(x, z) {
   return h;
 }
 
-export function roadDist(x, z) {
-  let d = 1e9; for (const r of ROADS) d = Math.min(d, distToPolyline(x, z, r)); return d;
+export function roadDist(x, z, wege = ROADS) {
+  let best = 1e18;
+  for (const r of wege) for (let i = 0; i < r.length - 1; i++) {
+    const ax = r[i][0], az = r[i][1], bx = r[i + 1][0], bz = r[i + 1][1];
+    // Abstand zum umschließenden Rechteck: weit entfernte Wegstücke gar nicht erst ausrechnen
+    const ex = ax < bx ? (x < ax ? ax - x : x > bx ? x - bx : 0) : (x < bx ? bx - x : x > ax ? x - ax : 0), ez = az < bz ? (z < az ? az - z : z > bz ? z - bz : 0) : (z < bz ? bz - z : z > az ? z - az : 0);
+    if (ex * ex + ez * ez >= best) continue;
+    const dx = bx - ax, dz = bz - az; let t = ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz); t = t < 0 ? 0 : t > 1 ? 1 : t;
+    const px = ax + dx * t - x, pz = az + dz * t - z, d = px * px + pz * pz; if (d < best) best = d;
+  }
+  return Math.sqrt(best);
+}
+/** Quadratisches Raster in der xz-Ebene, Aufbau wie eine gedrehte PlaneGeometry, aber ohne deren Millionen Zwischenwerte. */
+function rasterNetz(groesse, segmente) {
+  const n = segmente + 1, P = new Float32Array(n * n * 3), U = new Float32Array(n * n * 2), I = new Uint32Array(segmente * segmente * 6), s = groesse / segmente, h = groesse / 2;
+  for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k++) { P[k * 3] = i * s - h; P[k * 3 + 2] = j * s - h; U[k * 2] = i / segmente; U[k * 2 + 1] = 1 - j / segmente; }
+  for (let j = 0, k = 0; j < segmente; j++) for (let i = 0; i < segmente; i++) { const a = j * n + i, b = a + n; I[k++] = a; I[k++] = b; I[k++] = a + 1; I[k++] = b; I[k++] = b + 1; I[k++] = a + 1; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.BufferAttribute(U, 2)); g.setIndex(new THREE.BufferAttribute(I, 1)); g.userData.raster = true; return g;
 }
 export function riverDist(x, z) { return distToPolyline(x, z, RIVER); }
 
 export function createTerrain(segments = 400, collisionOnly = false) {
-  const geo = new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE, segments, segments);
-  geo.rotateX(-Math.PI / 2);
+  const geo = rasterNetz(WORLD_SIZE, segments);
   const pos = geo.attributes.position;
   const hoehe = extra?.gelaende || heightAt; // Stadt: das Gelände liegt knapp unter Straßen und Gehwegen (die baut stadt.js)
-  for (let i = 0; i < pos.count; i++) pos.setY(i, hoehe(pos.getX(i), pos.getZ(i)));
+  // Je Rasterzeile nur die Bauplätze und Wegstücke prüfen, die sie berühren (n = Punkte je Zeile)
+  const n = segments + 1, PA = pos.array, platzZeile = (z, rand) => pads.filter(p => Math.abs(z - p.z) <= p.r + rand), wegZeile = (z) => ROADS.flatMap(r => r.slice(1).map((b, i) => [r[i], b])).filter(([a, b]) => z > Math.min(a[1], b[1]) - 5 && z < Math.max(a[1], b[1]) + 5);
+  for (let j = 0, i = 0; j < n; j++) { const z = PA[i * 3 + 2], nah = platzZeile(z, 14); for (let k = 0; k < n; k++, i++) PA[i * 3 + 1] = hoehe(PA[i * 3], z, nah); }
   if (collisionOnly) return new THREE.Mesh(geo);
   geo.computeVertexNormals();
   const nrm = geo.attributes.normal; const colors = new Float32Array(pos.count * 3);
@@ -172,38 +190,44 @@ export function createTerrain(segments = 400, collisionOnly = false) {
     wetSand.copy(MC[1]).multiplyScalar(0.72); C.rock.lerp(MC[3], 0.45); rockWarm.copy(MC[3]).lerp(MC[4], 0.3);
   }
   const heu = new THREE.Color(0x8d8350), saat = new THREE.Color(0x556b2c), klee = new THREE.Color(0x3f5426), waldboden = new THREE.Color(0x39401f), wald = makeNoise2D(77);
+  let plaetze, wege;
   for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), slope = 1 - nrm.getY(i);
+    const x = PA[i * 3], y = PA[i * 3 + 1], z = PA[i * 3 + 2], slope = 1 - nrm.getY(i);
+    if (i % n === 0) { plaetze = platzZeile(z, 0); wege = wegZeile(z); }
     const v = fbm(n2, x / 60, z / 60, 3), v2 = fbm(n5, x / 18, z / 18, 2);
     c.copy(C.grass).lerp(C.grassDark, smooth(-0.3, 0.5, v) * 0.7);
     c.lerp(dryGrass, smooth(0.15, 0.7, fbm(n1, x / 150, z / 150, 2)) * 0.55);
     c.lerp(moss, smooth(0.2, 0.6, v2) * 0.25);
     if (!MC) { // Flur: Mähwiesen, Klee und Saat als verzogene Parzellen, dazwischen dunkle Raine; unter dem Wald dunkler Boden
+      const flur = smooth(0.22, 0.1, slope) * smooth(-190, -90, z) * smooth(70, 50, y) * smooth(3, 6, y), dicht = smooth(-0.02, 0.22, fbm(wald, x / 260, z / 260, 3));
+      if (flur > 0) {
       const a = 0.42, fx = (x * Math.cos(a) + z * Math.sin(a) + n5(x / 170, z / 170) * 26) / 92, fz = (z * Math.cos(a) - x * Math.sin(a) + n6(x / 170, z / 170) * 26) / 58, ix = Math.floor(fx), iz = Math.floor(fz + (ix & 1) * 0.5);
       const zu = Math.abs(Math.sin(ix * 12.9898 + iz * 78.233) * 43758.5453) % 1, ux = fx - ix, uz = fz + (ix & 1) * 0.5 - iz, rain = Math.min(ux, 1 - ux) * 92, rain2 = Math.min(uz, 1 - uz) * 58;
-      const flur = smooth(0.22, 0.1, slope) * smooth(-190, -90, z) * smooth(70, 50, y) * smooth(3, 6, y), dicht = smooth(-0.02, 0.22, fbm(wald, x / 260, z / 260, 3));
       const k = flur * (1 - dicht * 0.8); c.lerp(zu < 0.3 ? heu : zu < 0.55 ? saat : klee, k * (zu < 0.3 ? 0.42 : 0.42) * (zu > 0.8 ? 0.2 : 1));
       c.lerp(waldboden, Math.max(dicht * 0.5, k * smooth(2.6, 0.6, Math.min(rain, rain2)) * 0.55));
+      } else c.lerp(waldboden, dicht * 0.5);
     }
     if (y < 2.6) c.lerp(C.sand, smooth(2.6, 1.0, y));
     if (y < 0.6) c.lerp(wetSand, smooth(0.6, -0.5, y));
-    const rd = roadDist(x, z); let weg = smooth(4.2, 1.6, rd); if (rd < 4) c.lerp(C.dirt, smooth(4, 1.5, rd));
-    for (const p of pads) { if (Math.abs(x-p.x)>p.r || Math.abs(z-p.z)>p.r) continue; const d = Math.hypot(x - p.x, z - p.z); if (d < p.r) { const k = smooth(p.r, p.r * 0.35, d); c.lerp(C.dirt, k * 0.12); weg = Math.max(weg, k * 0.26); } }
+    const rd = wege.length ? roadDist(x, z, wege) : 1e9; let weg = smooth(4.2, 1.6, rd); if (rd < 4) c.lerp(C.dirt, smooth(4, 1.5, rd));
+    for (const p of plaetze) { if (Math.abs(x-p.x)>p.r || Math.abs(z-p.z)>p.r) continue; const d = Math.hypot(x - p.x, z - p.z); if (d < p.r) { const k = smooth(p.r, p.r * 0.35, d); c.lerp(C.dirt, k * 0.12); weg = Math.max(weg, k * 0.26); } }
     if (extra?.stadt) weg = Math.max(weg, 1 - extra.wiese(x, z));
     // Fels: steile Flächen, mit warmen/kalten Bändern (Gesteinsschichten)
+    const rk = Math.max(smooth(0.38, 0.58, slope), y > 95 ? smooth(95, 135, y) * 0.75 : 0);
+    if (rk > 0) {
     const strata = 0.5 + 0.5 * Math.sin(y * 0.9 + fbm(n4, x / 40, z / 40, 2) * 3);
     tmp.copy(C.rock).lerp(rockWarm, strata * 0.45).lerp(C.rockDark, smooth(0.1, 0.6, v2) * 0.4);
-    const rk = Math.max(smooth(0.38, 0.58, slope), y > 95 ? smooth(95, 135, y) * 0.75 : 0);
     c.lerp(tmp, rk);
+    }
     // Geröll am Hangfuß im Gebirge
     if (y > 60 && slope > 0.18 && slope < 0.4) c.lerp(scree, smooth(60, 90, y) * 0.5);
     // Schnee: oben, in flachen Mulden länger, auf steilen Wänden nicht
     if (y > 150) c.lerp(C.snow, smooth(150, 185, y + v * 22) * smooth(0.62, 0.38, slope));
     if (MC) { c.lerp(MC[3], smooth(14, 30, y + v * 6) * 0.75); c.lerp(MC[4], smooth(32, 46, y + v * 5) * smooth(0.7, 0.4, slope) * 0.85); }
     if (y < -1) c.lerp(tmp.set(0x5e5640), 0.7);
-    colors.set([c.r, c.g, c.b], i * 3);
+    colors[i * 3] = c.r; colors[i * 3 + 1] = c.g; colors[i * 3 + 2] = c.b;
     const sn = Math.max(y > 150 ? smooth(150, 185, y + v * 22) * smooth(0.62, 0.38, slope) : 0, MC && MC[4].r > 0.6 && MC[4].b > 0.6 ? smooth(32, 46, y + v * 5) * smooth(0.7, 0.4, slope) : 0);
-    boden.set([weg, smooth(2.9, 1.2, y), rk, sn], i * 4);
+    boden[i * 4] = weg; boden[i * 4 + 1] = smooth(2.9, 1.2, y); boden[i * 4 + 2] = rk; boden[i * 4 + 3] = sn;
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.setAttribute('boden', new THREE.BufferAttribute(boden, 4));

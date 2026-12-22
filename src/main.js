@@ -75,7 +75,8 @@ const texturenBereit = ladeTexturen(TEXTUREN, grafik.qualitaet.textur).then(() =
 // Karte: ?karte=<id> für Testbilder, sonst die zuletzt gewählte. Der Server legt sie beim Beitreten fest.
 let chosenMap = cleanMap(params.get('karte') || (() => { try { return localStorage.getItem('ww-map'); } catch (e) { return null; } })());
 let chosenArt = modusById((() => { try { return localStorage.getItem('ww-spielart'); } catch (e) { return null; } })()).id;
-let world = buildWorld(scene, { lowDetail: !!SHOT, map: chosenMap });
+// Ist eine Spielart der kleinen Karte gemerkt, gleich diese bauen, sonst lädt das Spiel beim Beitreten ein zweites Mal
+let world = buildWorld(scene, { lowDetail: !!SHOT, map: !SHOT && !params.get('karte') && modusById(chosenArt).arena ? MAPS.find(m => m.arena).id : chosenMap });
 let maske = grundrisse(world.colliders, world.grundrisse), karte = null; // Luftbild für Minikarte und Inselkarte (kartenbild.js), entsteht beim ersten Zeichnen
 const luftbild = () => karte ||= luftbildBauen(world.terrain, maske);
 const col = new Collision(world.colliders, world.terrain, world.instanzen, world.plan?.netz);
@@ -90,6 +91,7 @@ function switchWorld(id) {
   for (const iid of [...items.keys()]) removeItem(iid);
   for (const [rid, r] of remotes) if (r.dummy) removeRemote(rid);
   teamMap.refresh(); blood.clear(); interaktiv.neueWelt(); grafik.neueWelt(world.terrain); world.gras?.userData.dichte(grafik.qualitaet.gras);
+  if (lobby.visible) grafik.vorwaermen().catch(e => console.warn('Vorwärmen', e)); // neue Shader übersetzen, solange noch die Lobby zu sehen ist
   return true;
 }
 const _bo = new THREE.Vector3(), _bd = new THREE.Vector3(0, -1, 0);
@@ -190,7 +192,7 @@ addEventListener('keydown', e => {
     if (e.code === 'KeyJ' && me.id === game.host) sendArt(stepArt(e.shiftKey ? -1 : 1));
     if (e.code === 'KeyT' && mitTeams()) net.send({ t: 'team', team: nextTeam() });
     if (e.code === 'KeyM' && me.id === game.host && !modusById(game.spielart).arena) net.send({ t: 'settings', teamSize: game.teamSize % 4 + 1 });
-    if (e.code === 'Enter' && me.id === game.host) { lock(); net.send({ t: 'start' }); }
+    if (e.code === 'Enter' && me.id === game.host) { lock(); rundeStarten(); }
   }
   if (e.code === 'KeyQ' && me.alive && game.phase !== 'lobby' && !teamMap.isOpen()) { teamMap.pingCrosshair(rayFromCamera); return; }
   if (!me.alive) { if (e.code === 'Space' || e.code === 'KeyD' || e.code === 'KeyA') cycleSpectate(e.code === 'KeyA' ? -1 : 1); return; }
@@ -760,10 +762,17 @@ function sendBots(n) { net.send({ t: 'settings', botCount: clampBots(n) }); }
 const KARTEN = MAPS.filter(m => !m.arena), ARENA = MAPS.find(m => m.arena); // Große Karten für Battle Royale, die kleine für alle anderen Spielarten
 const stepMap = (id, dir) => KARTEN[(KARTEN.findIndex(m => m.id === cleanMap(id)) + dir + KARTEN.length) % KARTEN.length].id;
 function rememberMap(id) { chosenMap = id; try { localStorage.setItem('ww-map', id); } catch (e) {} showMap(); }
-function sendMap(dir) { if (me.id !== game.host || game.phase !== 'lobby' || modusById(game.spielart).arena) return; const id = stepMap(game.map, dir); rememberMap(id); net.send({ t: 'settings', map: id }); }
+function sendMap(dir) { if (me.id !== game.host || game.phase !== 'lobby' || modusById(game.spielart).arena) return; 
+  const id = stepMap(game.map, dir); rememberMap(id); game.map = kartenWunsch = id; hudLobby(); hudParty();
+  clearTimeout(kartenTimer); kartenTimer = setTimeout(karteSenden, 700);
+}
+// Beim Durchblättern zählt nur die letzte Karte: gebaut (und an den Server geschickt) wird erst nach kurzer Pause oder beim Start
+let kartenWunsch = null, kartenTimer = 0;
+function karteSenden() { clearTimeout(kartenTimer); if (!kartenWunsch) return; const map = kartenWunsch; kartenWunsch = null; net.send({ t: 'settings', map }); }
+function rundeStarten() { karteSenden(); net.send({ t: 'start' }); }
 // Spielart wählen (nur Host, nur in der Lobby), ebenfalls gemerkt. Der Server wechselt dazu selbst auf die passende Karte.
 function rememberArt(id) { chosenArt = id; try { localStorage.setItem('ww-spielart', id); } catch (e) {} }
-function sendArt(id) { if (me.id !== game.host || game.phase !== 'lobby') return; rememberArt(id); net.send({ t: 'settings', spielart: id }); }
+function sendArt(id) { if (me.id !== game.host || game.phase !== 'lobby') return; karteSenden(); rememberArt(id); net.send({ t: 'settings', spielart: id }); }
 const stepArt = (dir) => MODI[(MODI.findIndex(m => m.id === game.spielart) + dir + MODI.length) % MODI.length].id;
 /** „Trios“ im Battle Royale, sonst der Name der Spielart */
 const artName = () => { const a = modusById(game.spielart); return a.arena ? a.name : MODUS[game.teamSize] || 'Solo'; };
@@ -842,14 +851,29 @@ const teamMap = createTeamMap({
 // ---------- Netzwerk ----------
 let net = null, abgelehnt = false, helloName = '';
 function syncTime(m) { if (m.now) { const off = m.now - Date.now(); game.timeOffset = game.timeOffset ? game.timeOffset * 0.9 + off * 0.1 : off; } }
-function onNet(m) {
-  syncTime(m);
+// Der Bau einer Karte hält den Browser an. Davor erst die Ladeanzeige zeichnen lassen; was der Server inzwischen schickt, wartet in kartenbau.
+let kartenbau = null;
+function onNet(m) { syncTime(m); zustellen(m); }
+function zustellen(m) {
+  if (kartenbau) { kartenbau.push(m); return; }
+  const ziel = m.t === 'map' || m.t === 'welcome' && !istHostWahl(m) ? cleanMap(m.map) : null;
+  if (!ziel || ziel === world.map || SHOT) { verarbeiten(m); return; }
+  kartenbau = []; $('laden').querySelector('b').textContent = mapName(ziel); $('laden').hidden = false;
+  let los = () => {
+    los = () => {}; const rest = kartenbau; kartenbau = null;
+    try { if (m.t !== 'map' || !rest.some(r => r.t === 'map')) verarbeiten(m); } // eine neuere Kartenwahl wartet schon: die alte gar nicht erst bauen
+    finally { $('laden').hidden = true; for (const r of rest) zustellen(r); }
+  };
+  requestAnimationFrame(() => setTimeout(() => los(), 0)); setTimeout(() => los(), 250); // im Hintergrund kommt kein Bild
+}
+/** Der Host bringt seine Kartenwahl mit (settings unten, Antwort „map“); alle anderen übernehmen die des Servers. */
+const istHostWahl = (m) => m.phase === 'lobby' && m.host === m.id;
+function verarbeiten(m) {
   if (modus.onNet(m) && m.t !== 'stufe') return;
   switch (m.t) {
     case 'anmeldung': abgelehnt = true; kontoUI.abgelehnt(m, helloName); break; // Host lehnt ab: neu anmelden, dann zweites hello
     case 'welcome': {
-      // Der Host bringt seine Kartenwahl mit (settings unten, Antwort „map“); alle anderen übernehmen die des Servers.
-      const hostPick = m.phase === 'lobby' && m.host === m.id;
+      const hostPick = istHostWahl(m);
       game.map = cleanMap(m.map); if (!hostPick) switchWorld(game.map);
       me.id = m.id; me.color = m.color; me.name = m.name;
       abgelehnt = false; if (m.konto) { Konto.bestaetigt(); if (m.konto === 'neu') toast('Dein Konto ist bei diesem Gastgeber gespeichert'); }
@@ -872,14 +896,14 @@ function onNet(m) {
     }
     case 'map': { // Host hat in der Lobby eine andere Karte gewählt
       fahrzeuge.leeren(); // die neuen Fahrzeuge schickt der Server, sobald die Karte steht
-      game.map = cleanMap(m.map);
-      if (switchWorld(game.map)) toast(`Karte: ${mapName(game.map)}`, '#7fe0ff');
+      game.map = kartenWunsch || cleanMap(m.map);
+      if (switchWorld(m.map)) toast(`Karte: ${mapName(m.map)}`, '#7fe0ff');
       for (const iid of [...items.keys()]) removeItem(iid);
       if (game.phase === 'lobby') { for (const [rid, r] of remotes) if (r.dummy) removeRemote(rid); spawnAt(m.spawn); addDummies(); }
       hudLobby(); hudParty(); break;
     }
     case 'lobby': {
-      if (m.map) game.map = cleanMap(m.map);
+      if (m.map) game.map = kartenWunsch || cleanMap(m.map);
       game.spielart = m.spielart || 'royale'; game.botCount = m.botCount ?? 0; game.maxBots = m.maxBots; game.lobby = m.players; game.teamSize = m.teamSize; game.host = m.host;
       for (const p of m.players) {
         if (p.id === me.id) { me.team = p.team; me.kills = p.kills; continue; }
@@ -1696,7 +1720,7 @@ function hudParty() {
     <button type="button" class="zeile" data-act="welt">${live ? 'Zum Spiel' : 'Zum Übungsplatz'}<kbd>O</kbd></button>`;
 }
 function partyAction(act) {
-  if (act === 'start' && me.id === game.host && game.phase === 'lobby') { lobby.hide(); lock(); net.send({ t: 'start' }); }
+  if (act === 'start' && me.id === game.host && game.phase === 'lobby') { lobby.hide(); lock(); rundeStarten(); }
   if (act === 'welt') { lobby.hide(); lock(); if (modus.aktiv && !me.alive) net.send({ t: 'wieder' }); }
   if (act === 'mapPrev' || act === 'mapNext') { sendMap(act === 'mapNext' ? 1 : -1); return; }
   if (act === 'botsDown' || act === 'botsUp') { sendBots(game.botCount + (act === 'botsUp' ? 1 : -1)); return; }
