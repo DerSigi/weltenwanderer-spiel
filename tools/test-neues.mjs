@@ -1,0 +1,32 @@
+// Prüft die Liste für den Reiter „Neuigkeiten“ an einem kleinen Git-Repo: node tools/test-neues.mjs
+import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { execFileSync } from 'node:child_process';
+import { neues, protokoll } from './neues.mjs';
+const o = fs.mkdtempSync(path.join(os.tmpdir(), 'ww-neues-')); let uhr = 1700000000, nr = 0;
+const git = (...a) => execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', '-c', 'commit.gpgsign=false', ...a], { cwd: o, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, GIT_COMMITTER_DATE: `${++uhr} +0000`, GIT_AUTHOR_DATE: `${uhr} +0000` } });
+const schreib = (name, text) => { fs.mkdirSync(path.dirname(path.join(o, name)), { recursive: true }); fs.writeFileSync(path.join(o, name), text); };
+const zeilen = [], v = (n) => ({ version: n, datum: '2026-12-22', punkte: [['Punkt ' + n, 'Satz.']] });
+/** Ein gemergter Pull Request: geänderte Dateien, Titel und neue Protokollzeilen */
+function pr(titel, dateien, ...neu) {
+  git('checkout', '-q', '-b', 'pr' + ++nr); for (const [n, t] of Object.entries(dateien)) schreib(n, t);
+  zeilen.unshift(...neu.map(z => '- 2026-12-22 · Claude · ' + z)); schreib('HANDOFF.md', zeilen.join('\n') + '\n'); git('add', '.'); git('commit', '-q', '--allow-empty', '-m', 'Arbeit');
+  git('checkout', '-q', 'main'); git('merge', '-q', '--no-ff', '-m', `Merge pull request #${nr} from claude/x\n\n${titel}\n\nCloses #1`, 'pr' + nr);
+}
+const titel = () => neues(o).map(u => (u.version ? u.version + ': ' : '') + u.punkte.map(p => p[0]).join(' + '));
+try {
+  git('init', '-q', '-b', 'main'); schreib('neuigkeiten.json', JSON.stringify([v('1.0')])); git('add', '.'); git('commit', '-q', '-m', 'Anfang');
+  pr('Alt', { 'src/a.js': '1' }, '**Alt**: war vor Version 1.1.');
+  pr('Version 1.1', { 'neuigkeiten.json': JSON.stringify([v('1.1'), v('1.0')]), 'src/a.js': '2' }, '**Version 1.1**: neu.');
+  assert.deepEqual(titel(), ['1.1: Punkt 1.1', '1.0: Punkt 1.0'], 'eine Version fasst alles davor zusammen'); assert(neues(o)[0].zeit > 0);
+  pr('Titel A', { 'src/a.js': '3' }, '**Leiser Motor** (auf Kais Wunsch, #5): der Motor brummt leiser (siehe #4). Kommt aus `motor.js`. Schaden unverändert. **Neu:** `src/x.js`. **Offen:** nichts.');
+  assert.deepEqual(neues(o)[0].punkte, [['Leiser Motor', 'Der Motor brummt leiser.']], 'nur, was Spieler verstehen');
+  pr('Nur Werkzeug', { 'tools/b.mjs': '1' }, '**Werkzeug**: schneller.'); pr('Nur Doku', { 'desktop/LIES.md': '1' });
+  assert.equal(titel()[0], 'Leiser Motor', 'Updates ohne Spielcode fehlen');
+  pr('Ohne Protokollzeile', { 'src/a.js': '4' }); assert.equal(titel()[0], 'Ohne Protokollzeile', 'dann zählt der Titel des Pull Requests');
+  pr('Zwei', { 'texturen/a.webp': '1' }, '**Eins**: a.', '**Umbau** (#7): Kein Spielcode.', '**Zwei**: b.'); assert.deepEqual(titel(), ['Eins + Zwei', 'Ohne Protokollzeile', 'Leiser Motor', '1.1: Punkt 1.1', '1.0: Punkt 1.0']);
+  pr('Patch', { 'src/a.js': '5' }, '**Sprung** (auf Kais Wunsch, #9): **Patch Notes:** Du springst jetzt höher (1,2 m). **Technik:** Wert in `bewegung.js`.'); assert.deepEqual(neues(o)[0].punkte, [['Sprung', 'Du springst jetzt höher (1,2 m).']], 'Patch Notes gehen vor');
+  schreib('HANDOFF.md', fs.readFileSync(path.join(o, 'HANDOFF.md'), 'utf8').replace('**Eins**: a.', '**Eins**: a.\n- 2026-12-22 · Claude · **Eins**: **Patch Notes:** Besser erklärt.')); assert.equal(neues(o)[1].punkte[0][1], 'Besser erklärt.', 'nachträglich verbessert, auch bei doppelter Zeile'); git('checkout', '-q', 'HANDOFF.md');
+  git('checkout', '-q', '-b', 'arbeit', 'main~1'); git('merge', '-q', '--no-ff', '-m', 'main übernommen', 'main'); assert.equal(titel()[0], 'Sprung', 'gilt auch auf einem Arbeitsbranch');
+  fs.rmSync(path.join(o, '.git'), { recursive: true }); assert.deepEqual(titel(), ['1.1: Punkt 1.1', '1.0: Punkt 1.0'], 'ohne Git bleiben die Versionen');
+  assert(protokoll(fs.readFileSync(new URL('../HANDOFF.md', import.meta.url), 'utf8')).size > 20, 'Format der Protokollzeilen in HANDOFF.md');
+  console.log('Neuigkeiten: Updates, Protokollzeilen und Versionen stimmen');
+} finally { fs.rmSync(o, { recursive: true, force: true }); }
