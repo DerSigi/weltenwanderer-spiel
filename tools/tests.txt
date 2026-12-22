@@ -3,6 +3,7 @@
 tools/test-animation.mjs
 tools/test-match.mjs
 tools/test-bots-ki.mjs
+tools/test-bots-verwalten.mjs
 tools/test-daecher.mjs
 tools/test-teams.mjs
 tools/test-modi.mjs

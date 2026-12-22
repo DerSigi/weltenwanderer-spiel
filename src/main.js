@@ -48,6 +48,7 @@ import { createFps } from './ui/fps.js';
 import { createTrefferanzeige } from './ui/trefferanzeige.js';
 import { falle } from './game/sturz.js';
 import { createSchadenklang } from './game/schadenklang.js';
+import { createBotsMenue } from './ui/botsMenue.js';
 import * as Tasten from './game/tasten.js';
 import { kbd, kbdLaufen } from './game/tasten.js';
 import { createSteuerung, steuerung } from './ui/steuerung.js';
@@ -1806,6 +1807,7 @@ const menue = createMenue({
   };
   menue.bereich({ id: 'runde', name: 'Runde', el, nur: () => started && !lobby.visible, auf() { fill(); clearInterval(uhr); uhr = setInterval(fill, 1000); }, zu() { clearInterval(uhr); } });
 }
+createBotsMenue({ menue, game, me, remotes, send: m => net.send(m), aktiv: () => modus.aktiv, imSpiel: () => started && !lobby.visible, maxBots, warnung: n => vieleBots(n, true) });
 // Leise Klicks in allen Menüs
 {
   let zuletzt = null; const knopf = (e) => e.target.closest?.('#intro button,#menue button,#vpn button,#emotewheel button,#lobbypanel button');
