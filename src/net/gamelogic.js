@@ -14,7 +14,9 @@ import { hoertPing, hoertChat } from './botTeam.js';
 import { rawHeight, heightAt, LOBBY, WORLD_SIZE, DEFAULT_MAP, cleanMap, setMap as setTerrainMap, MAPS, ZUFALL, kartenFuer, extraMap } from '../world/terrain.js';
 import { randomWeaponId, WEAPONS, AMMO, AMMO_IDS } from '../game/weapons.js';
 import { GEAR, GEAR_FX, randomGear, gearItem, gearTier } from '../game/gear.js';
-import { damage as hitVitals, applyCare, MAX_SUPPLIES } from '../game/field/vitals.mjs';
+import { damage as hitVitals, applyCare } from '../game/field/vitals.mjs';
+import { MEDS } from './heilmittel.js';
+export { MEDS };
 
 // Treffpunkt/Übungsplatz der aktiven Karte (aus terrain.js, ändert sich beim Kartenwechsel).
 export { LOBBY };
@@ -25,9 +27,6 @@ export const TEAM_COLORS = ['#4aa8ff', '#f2c14e', '#5fd35f', '#e8483b', '#b15ef0
 // Zonenphasen: Warten (s), Schrumpfen (s), Zielradius, Schaden pro Sekunde
 const ZONE_PHASES = [[75, 50, 430, 1], [50, 40, 240, 2], [45, 35, 130, 4], [40, 30, 65, 6], [30, 25, 25, 8], [20, 20, 0, 12]];
 const BUS_SPEED = 34, BUS_HEIGHT = 240;
-export const MEDS = { bandage: { name: 'Verband', max: 8, time: 2.5 }, tourniquet: { name: 'Aderpresse', max: 4, time: 3.5 }, medkit: { name: 'Medkit', max: 3, time: 6 },
-  // Versorgungspaket (src/game/field/vitals.mjs): bis zu 50 Punkte, zuerst Leben, der Rest wird Schild.
-  supply: { name: 'Versorgungspaket', max: MAX_SUPPLIES, time: 1.8 } };
 function randomMed() { const r = Math.random(); return r < 0.55 ? 'bandage' : r < 0.8 ? 'tourniquet' : 'medkit'; }
 
 const KARTE_WARTEN = 20000; // ms, so lange wartet der Start höchstens auf Spieler, die die ausgeloste Karte noch bauen
