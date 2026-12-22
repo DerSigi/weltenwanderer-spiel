@@ -3,6 +3,7 @@
 // versteckt, der eigene Zustand wird gemerkt und danach unverändert zurückgegeben. Erst zeigt die Kamera den Spieler von vorn, dann sieht man
 // die Szene aus seinen Augen, die letzte Tat in Zeitlupe. main.js ruft start(), filtern(), schritt(), kamera() und taste() auf.
 import * as THREE from 'three';
+import { kbd } from './tasten.js';
 import { VORSPANN_MS, LUPE_TEMPO, spielDauer, aufnahmeZeit, grund } from '../net/highlight.js';
 
 const VERSATZ = 1e6, VORLAUF = 80; // ms: gleicht die Glättung der Fernspieler aus, damit Blick und Schüsse zusammenpassen
@@ -36,7 +37,7 @@ export function createWiederholung(o) {
   const uhr = (rel) => rel ? o.serverNow() + rel - jetzt : 0; // Zeit aus der Aufnahme → Serverzeit
   const zustand = (z) => ({ p: [z[1], z[2], z[3]], y: z[4], pi: z[5], po: z[6], w: z[7], rl: z[8] & 1, lu: z[8] & 2 ? 1 : 0 });
 
-  function hinweis(n = 0, alle = 1) { q('.weiter').innerHTML = gestimmt && alle > 1 ? `Überspringen: ${n} von ${alle}` : `<kbd>Leertaste</kbd> überspringen${alle > 1 && n ? ` (${n} von ${alle})` : ''}`; }
+  function hinweis(n = 0, alle = 1) { q('.weiter').innerHTML = gestimmt && alle > 1 ? `Überspringen: ${n} von ${alle}` : `${kbd('Space')} überspringen${alle > 1 && n ? ` (${n} von ${alle})` : ''}`; }
   function geist(p) { const r = o.addRemote({ ...p, id: p.id + VERSATZ, inMatch: true, alive: true }); r.geist = true; return r; }
   function meldung(titel, text) { const e = q('.tat'); e.firstChild.textContent = titel; e.lastChild.textContent = text; e.classList.remove('an'); void e.offsetWidth; e.classList.add('an'); }
 

@@ -8,6 +8,7 @@ import { Leben } from '../characters/animation.js';
 import { buildSkinnedPlayer, skinById } from '../characters/skins/index.js';
 import { ruesten } from '../characters/siegesposen.js';
 import { poseById, KATEGORIEN } from '../game/kosmetik.js';
+import { kbd } from '../game/tasten.js';
 import { bevel } from '../modelDetails.js';
 import { EHRUNG_MS, REIHE } from '../net/siegerehrung.js';
 
@@ -27,7 +28,7 @@ export function plaetze(n) {
 /** buehne() → Bühne der Lobby oder null, esc = HTML maskieren */
 export function createSiegerehrung({ buehne, esc }) {
   const el = document.createElement('div'); el.id = 'ehrung'; el.hidden = true;
-  el.innerHTML = '<div class="kopf"><small></small><b></b><span></span></div><div class="namen"></div><p class="hinweis"><kbd>Leertaste</kbd> Weiter zur Tabelle</p><i class="blende"></i>'; document.body.appendChild(el);
+  el.innerHTML = '<div class="kopf"><small></small><b></b><span></span></div><div class="namen"></div><p class="hinweis">' + kbd('Space') + ' Weiter zur Tabelle</p><i class="blende"></i>'; document.body.appendChild(el);
   const namen = el.querySelector('.namen'), blende = el.querySelector('.blende'), v = new THREE.Vector3();
   let B = null, gruppe = null, figuren = [], offen = [], t = 0, breit = 0, reihen = 1, fertig = null, seite = 0, rand = 0, vorherSichtbar = null, podest = null;
 
