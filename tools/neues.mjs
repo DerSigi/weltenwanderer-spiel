@@ -14,14 +14,15 @@ export function protokoll(md) {
   for (const z of md.split('\n')) {
     const m = /^- \d{4}-\d\d-\d\d · [^·]+ · \*\*(.+?)\*\*(.*)$/.exec(z); if (!m) continue; const notiz = /\*\*Patch Notes:\*\*\s*([^*]+)/.exec(m[2])?.[1].trim();
     if (aus.has(m[1]) && !notiz) continue; // beim Zusammenführen doppelt gewordene Zeile
-    aus.set(m[1], /Kein Spielcode/i.test(m[2]) ? null : notiz || kurz(m[2]));
+    const text = notiz || kurz(m[2]), krewan = /^\s*\([^)]*Torbens Wunsch/.test(m[2]) && text && !/– Krewan$/.test(text); // Torbens Seite unterschreibt ihre Patch Notes
+    aus.set(m[1], /Kein Spielcode/i.test(m[2]) ? null : text + (krewan ? ' – Krewan' : ''));
   }
   return aus;
 }
 function kurz(text) {
-  const t = text.replace(/\*\*(Neu|Geändert|Offen)\b.*|\b(Dateien|Geändert|Neu|Offen):.*/s, '').replace(/^\s*(\([^)]*\))?[^:(]{0,40}(\([^)]*\))?\s*:\s*/, '').replace(/\s*\([^()]*[#`][^()]*\)/g, '').replace(/\*\*/g, '').trim();
+  const t = text.replace(/\*\*(Neu|Geändert|Offen)\b.*|\b(Dateien|Geändert|Neu|Offen):.*/s, '').replace(/^\s*(\([^)]*\))?[^:(]{0,40}(\([^)]*\))?\s*:\s*/, '').replace(/\s*\([^()]*[#`][^()]*\)/g, '').replace(/\*\*/g, '').replace(/^[\s.:,]+/, '').trim();
   let aus = '';
-  for (const s of t.split(/(?<=[.!?])\s+(?=[A-ZÄÖÜ„])/)) { if (/`|\.m?js\b|\bClaude\b|unverändert\.$/.test(s)) continue; if (aus && aus.length + s.length > 260) break; aus += (aus ? ' ' : '') + s; }
+  for (const s of t.split(/(?<=[.!?])\s+(?=[A-ZÄÖÜ„])/)) { if (/`|\.m?js\b|\bClaude\b|unverändert\.$|^Offen\b/.test(s)) continue; if (aus && aus.length + s.length > 260) break; aus += (aus ? ' ' : '') + s; }
   return aus;
 }
 const punkt = ([titel, text]) => [titel, text && text[0].toUpperCase() + text.slice(1)];
