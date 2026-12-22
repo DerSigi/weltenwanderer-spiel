@@ -22,7 +22,7 @@ const CSS = `
 .modustabelle{display:grid;gap:4px 26px;text-align:left;text-transform:none;letter-spacing:.02em;color:var(--hud-text);font-size:var(--hud-fs-3);font-weight:500;min-width:min(420px,86vw)}.modustabelle.zwei{grid-template-columns:1fr 1fr;min-width:min(720px,92vw)}
 .modustabelle table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;align-self:start}.modustabelle caption{text-align:left;color:var(--f);font-size:var(--hud-fs-2);font-weight:600;padding-bottom:4px}.modustabelle th{font-weight:400;color:var(--hud-text-dim);text-align:right;padding:2px 0 4px 14px}.modustabelle th:first-child,.modustabelle td:first-child{text-align:left;padding-left:8px}
 .modustabelle td{padding:4px 0 4px 14px;text-align:right;border-top:1px solid #ffffff17}.modustabelle tr.ich td{background:#ffffff14;color:#fff;font-weight:600}.modustabelle tr.raus td{opacity:.55}
-#hud.modus :is(#topbar,#outzone,#medlist,#shwrap,#gearlist,#synlist){display:none!important}#hud.modus #scoreboard{min-width:0}#hud.modus #scoreboard .modustabelle{border:0;padding:0}#hud.modus #scoreboard div{border:0}
+#hud.modus :is(#topbar,#outzone,#medlist,#shwrap,#gearlist,#synlist){display:none!important}#hud.modus #death{top:max(24%,calc(var(--hud-edge) + 128px))}#hud.modus #scoreboard{min-width:0;top:max(20%,calc(var(--hud-edge) + 124px))}#hud.modus #scoreboard .modustabelle{border:0;padding:0}#hud.modus #scoreboard div{border:0}
 @media(max-width:700px){#einstieg li{min-width:0;padding:6px}#einstieg li span{display:none}.modustabelle.zwei{grid-template-columns:1fr}}`;
 
 const zeit = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
@@ -85,7 +85,7 @@ export function createModusHud({ hud, camera, esc }) {
       if (vor > 0) setze(vorlauf, `<b>${esc(def.name)}</b>${esc(def.kurz)}<em>${Math.ceil(vor / 1000)}</em>`);
       const tot = !ich.alive && phase === 'match' && wieder > 0; einstieg.classList.toggle('an', tot);
       if (tot) setze(einstieg, `<p>Wiedereinstieg in ${Math.max(0, Math.ceil((wieder - now) / 1000))}</p>` + (m.id === 'gungame' ? '' : `<ul>${KLASSEN.map((k, i) => `<li class="${k.id === klasse ? 'an' : ''}"><kbd>${i + 1}</kbd><b>${esc(k.name)}</b><span>${k.waffen.map(w => esc(WEAPONS[w].name)).join('<br>')}</span></li>`).join('')}</ul>`));
-      zielmarken(phase === 'match' ? ziele : [], pos);
+      zielmarken(phase === 'match' && ich.alive && !tab ? ziele : [], pos);
       if (tab) setze(document.getElementById('scoreboard'), `<h3>${esc(def.name)}</h3>` + tabelle(m, ich, namen, team));
     },
   };

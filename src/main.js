@@ -1550,7 +1550,7 @@ function hudScoreboard() {
 
 // ---------- Kompass (src/game/compass.js) ----------
 const compass = createCompass({ hud: $('hud'), camera, getPos: () => camera.position, markers: () => {
-  const list = teamMap.list(); for (const z of modus.ziele()) list.push({ x: z.p[0], z: z.p[2], color: z.f, label: z.zeichen });
+  const list = teamMap.list(); for (const z of modus.ziele()) list.push({ x: z.p[0], z: z.p[2], color: z.f, label: /^[A-C]$/.test(z.zeichen) ? z.zeichen : '' });
   if (game.phase !== 'lobby') for (const r of remotes.values()) if (isMate(r) && r.alive) list.push({ x: r.cur.x, z: r.cur.z, color: teamCss(r.team) });
   if (game.zone && game.phase === 'match' && game.zone.ncx != null) list.push({ x: game.zone.ncx, z: game.zone.ncz, color: '#b07cff', label: 'Zone' });
   return list;

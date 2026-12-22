@@ -15,7 +15,7 @@ function ring(r) {
 function flaggenmodell(farbe) {
   const g = new THREE.Group(), stange = mesh(new THREE.CylinderGeometry(0.022, 0.026, 2.5, 10).translate(0, 1.25, 0), toon(0x8d9296, { metalness: 0.8, roughness: 0.4 }));
   const knauf = mesh(new THREE.SphereGeometry(0.045, 12, 8).translate(0, 2.52, 0), stange.material);
-  const geo = new THREE.PlaneGeometry(1.15, 0.72, 14, 6).translate(0.6, 2.08, 0), tuch = mesh(geo, new THREE.MeshStandardMaterial({ color: farbe, roughness: 0.9, side: THREE.DoubleSide }));
+  const geo = new THREE.PlaneGeometry(1.15, 0.72, 14, 6).translate(0.6, 2.08, 0), tuch = mesh(geo, new THREE.MeshStandardMaterial({ color: new THREE.Color(farbe).multiplyScalar(0.42), roughness: 0.9, side: THREE.DoubleSide }));
   const basis = geo.attributes.position.array.slice(); g.add(stange, knauf, tuch);
   g.userData.weht = (t) => { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const x = basis[i * 3], y = basis[i * 3 + 1]; p.setZ(i, Math.sin(x * 5.2 - t * 6 + y) * 0.09 * x); p.setY(i, y - x * x * 0.07 + Math.sin(x * 3 - t * 5) * 0.015 * x); } p.needsUpdate = true; geo.computeVertexNormals(); };
   return g;
