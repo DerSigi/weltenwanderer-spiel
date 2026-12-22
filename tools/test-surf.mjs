@@ -43,4 +43,21 @@ for (let i = 1; i <= 8; i++) { const l = new SurfLauf(new Strecke(i * 31)), e = 
   senden(0, { t: 'returnLobby', aufgeben: 1 }); assert.equal(server.phase, 'match', 'die anderen surfen weiter'); uhr += 9000; server.tick(); assert.equal(anna.alive, false); senden(0, { t: 'wieder' }); uhr += 9000; server.tick(); assert.equal(anna.alive, true, 'wieder dabei');
   senden(0, { t: 'returnLobby', aufgeben: 1 }); senden(1, { t: 'returnLobby', aufgeben: 1 }); assert.equal(server.phase, 'lobby'); assert.equal(ben.inMatch, false);
 }
+
+// ---------- Geist ----------
+{
+  const speicher = new Map(); globalThis.localStorage = { getItem: k => speicher.get(k) ?? null, setItem: (k, v) => speicher.set(k, String(v)) }; const { Laeufe, Geist, ladeLauf, pruefeLauf } = await import('../src/game/surfGeist.js');
+  /** Surft im echten Bildtakt und nimmt auf. Gibt die Wege nach Sekunden zurück. */
+  const surfeMit = (la, sek, hz) => { const l = new SurfLauf(new Strecke(la.seed), (a, t) => { if (a === 'kontrolle') la.kontrolle(t.i, t.weite); }), e = { yaw: l.yaw }, weg = []; la.beginne(0, l.p, l.ort); for (let i = 0; i < 20; i++) la.nimm(1 / hz, l.p, l.ort); for (let i = 0; i < sek * hz; i++) { pilot(l, S, e, 0); l.update(1 / hz, e); la.nimm(1 / hz, l.p, l.ort); weg.push([la.t, ...l.p, l.ort]); } return { l, weg }; };
+  const la = new Laeufe(77), { l, weg } = surfeMit(la, 60, 60); assert.equal(la.ort(), null, 'ohne früheren Lauf kein Geist'); la.beende(l.serie); const g = new Geist(ladeLauf()); assert.equal(ladeLauf().w, Math.floor(l.serie));
+  let ab = 0, daneben = 0; for (const [t, x, y, z, ort] of weg) { if (t > g.dauer) break; const o = g.ort(t); ab = Math.max(ab, Math.hypot(o.x - x, o.y - y, o.z - z)); if (Math.abs(o.weite - ort) > 4) daneben++; } assert.ok(daneben < weg.length * 0.05, 'Meter des Geists stimmen, nur über Lücken springen sie'); assert.ok(ab < 0.6, `Geist weicht ${ab.toFixed(2)} m vom Lauf ab`);
+  la.beginne(0, [0, 0, 0], 0); la.nimm(0.1, [0, 0, 0], 0); assert.equal(la.gT, 0, 'der Geist wartet auf die erste Bewegung'); la.nimm(0.1, [1, 0, 0], 1); assert.ok(la.ort() && la.gT > 0); { const k = ladeLauf().m.at(-1)[0]; assert.ok(k > 0, 'Kontrollpunkte sind vermerkt'); la.beginne(k, [0, 0, 0], 0); const o = la.ort(); assert.ok(o && o.weite > 500, 'nach einem Sturz surft der frühere Lauf ab dort mit'); la.beginne(0, [0, 0, 0], 0); la.nimm(0.1, [1, 0, 0], 1); } la.beende(20); assert.equal(ladeLauf().w, Math.floor(l.serie), 'kurzer Lauf ersetzt nichts');
+  const neu = new Laeufe(78); neu.beginne(0, [0, 0, 0], 0); assert.equal(neu.ort(), null, 'andere Strecke, kein Geist'); const wieder = new Laeufe(77); wieder.beginne(0, l.p, 0); assert.ok(wieder.ort(), 'nächste Runde auf der Rekordstrecke');
+  for (const x of [null, {}, { seed: 1, k: 0, w: 5, m: [[0, 0, 0]], d: [1, 2] }, { seed: 1, k: 0, w: 5, m: [[0, 0, 0]], d: Array(8).fill('x') }]) assert.ok(!pruefeLauf(x)); assert.ok(speicher.get('ww-surf-geist:').length < 60 * 10 * 20, 'Aufnahme bleibt klein');
+}
+{ // Rekordstrecke wählen
+  const server = new GameServer(null), post = [], c = { send: (s) => post.push(JSON.parse(s)) }; server.join(c, 'Anna', 'wanderer', 'standard'); server.handle(c, { t: 'settings', spielart: 'surf', surfSeed: 77 }); assert.equal(post.filter(m => m.t === 'lobby').at(-1).surfSeed, 77);
+  for (const x of [-1, 1.5, 'x', 1e12]) server.handle(c, { t: 'settings', surfSeed: x }); server.handle(c, { t: 'start' }); assert.equal(post.filter(m => m.t === 'phase').at(-1).modus.seed, 77);
+  server.handle(c, { t: 'returnLobby', aufgeben: 1 }); server.handle(c, { t: 'settings', surfSeed: 0 }); server.handle(c, { t: 'start' }); assert.notEqual(server.modus.seed, 77, 'wieder zufällig');
+}
 console.log(`Surf: ${N} Strecken ohne Sturz geschafft (${(weit / 1000).toFixed(0)} km), mit ungenauer Linie ${stuerze} Stürze auf ${km.toFixed(0)} km, Server in Ordnung`);

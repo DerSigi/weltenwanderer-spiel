@@ -68,6 +68,7 @@ import { GearClient } from './game/gearClient.js';
 import { createWiederholung } from './game/wiederholung.js';
 import { createKillcam } from './game/killcam.js';
 import { createModusClient } from './game/modusClient.js';
+import { ladeLauf } from './game/surfGeist.js';
 import { ausruestung, MODI, modusById, kleineKarte, mitBots } from './net/modi.js';
 import { InteraktivClient, poseSeil } from './game/interaktivClient.js';
 import { FahrzeugClient } from './game/fahrzeugClient.js';
@@ -917,7 +918,7 @@ let vorgemerkt = null;
 function vormerken(neu) { if (game.phase === 'lobby') return false; if (me.id === game.host) { vorgemerkt = { ...vorgemerkt, ...neu }; hudParty(); } return true; }
 function vorgemerktesSenden() { const v = vorgemerkt; vorgemerkt = null; if (v && me.id === game.host) net.send({ t: 'settings', ...v, vorschau: !!v.spielart && lobby.visible }); }
 /** Was in der Lobby gewählt ist: die Einstellungen des Servers, während einer Runde die für die nächste */
-const lobbyWahl = () => ({ spielart: game.spielart, map: game.zufall ? ZUFALL.id : game.map, teamSize: game.teamSize, botCount: game.botCount ?? 0, ...(game.phase !== 'lobby' && vorgemerkt) });
+const lobbyWahl = () => ({ spielart: game.spielart, map: game.zufall ? ZUFALL.id : game.map, teamSize: game.teamSize, botCount: game.botCount ?? 0, surfSeed: game.surfSeed || 0, ...(game.phase !== 'lobby' && vorgemerkt) });
 function sendMap(dir) { if (me.id !== game.host) return;
   if (game.phase !== 'lobby') { const w = lobbyWahl(), art = modusById(w.spielart), id = stepMap(w.map, dir, art); rememberMap(id, art); vormerken({ map: id }); return; }
   const art = modusById(game.spielart), id = stepMap(lobbyKarte(), dir, art); kartenWunsch = id; game.zufall = id === ZUFALL.id; if (!game.zufall) game.map = id; rememberMap(id, art); hudLobby(); hudParty();
@@ -933,7 +934,7 @@ function sendArt(id) {
   if (me.id !== game.host) return;
   rememberArt(id);
   const wahl = { spielart: id, map: gemerkteKarte(modusById(id)) };
-  if (vormerken(wahl)) return;
+  if (vormerken({ ...wahl, surfSeed: 0 })) return;
   // Die Kartenwahl ist schon gemerkt. Ein alter Pfeilklick darf jetzt keinen Zwischenbau auslösen.
   clearTimeout(kartenTimer); kartenWunsch = null;
   net.send({ t: 'settings', ...wahl, vorschau: lobby.visible });
@@ -1093,7 +1094,7 @@ function verarbeiten(m) {
     }
     case 'lobby': {
       if (!kartenWunsch) game.zufall = !!m.zufall; if (m.map && (!kartenWunsch || game.zufall)) game.map = cleanMap(m.map);
-      game.spielart = m.spielart || 'royale'; game.botCount = m.botCount ?? 0; game.maxBots = m.maxBots; game.lobby = m.players; game.teamSize = m.teamSize; game.host = m.host;
+      game.spielart = m.spielart || 'royale'; game.surfSeed = m.surfSeed || 0; game.botCount = m.botCount ?? 0; game.maxBots = m.maxBots; game.lobby = m.players; game.teamSize = m.teamSize; game.host = m.host;
       for (const p of m.players) {
         if (p.id === me.id) { me.team = p.team; me.kills = p.kills; continue; }
         const r = remotes.get(p.id); if (r) { Object.assign(r, { team: p.team, kills: p.kills, inMatch: p.inMatch, alive: p.alive, name: p.name }); refreshTag(r); }
@@ -1938,7 +1939,8 @@ const bombenklang = new Bombenklang(sound, BOMBENKLAENGE);
 const modus = createModusClient({ bombenklang, scene, camera, hud: $('hud'), esc, toast, sound, me, remotes, game, serverNow, send: m => net.send(m),
   ausruesten: b => { clearInventory(); ausruesten([b.haupt, b.neben], b.gadget); }, verdeckt: () => lobby.visible || menue.isOpen() || teamMap.isOpen(),
   maus: frei => { firing = fireHeld = adsHeld = dragging = false; if (frei) { if (isLocked()) document.exitPointerLock(); } else if (!dragMode && !lobby.visible && !menue.isOpen()) lock(true); },
-  aufraeumen: modusAufraeumen, knall: modusKnall, ansehen: () => waffeAnsehen() });
+  aufraeumen: modusAufraeumen, knall: modusKnall, ansehen: () => waffeAnsehen(),
+  surfFigur: () => buildSkinnedPlayer(ctx0(7), skinById(Fortschritt.profil().skin), 0x8fd8ff) });
 
 // ---------- Play of the Game (src/game/wiederholung.js) ----------
 const killcam = createKillcam({ me, remotes, col, sound, phase: () => game.phase, modus: () => modus, wiederholung: () => wiederholung, fahrzeuge: () => fahrzeuge, addRemote, removeRemote, verarbeiten,
@@ -1968,6 +1970,11 @@ lobby.statistik?.verbinden(() => { if (!freunde.stand?.konto) return false; net.
 // Siegerehrung nach Team-Modi (src/ui/siegerehrung.js), steht auf der Bühne der Lobby
 const ehrung = createSiegerehrung({ buehne: () => lobby.buehne, esc });
 function ehrungAus() { ehrung.stopp(); document.body.classList.remove('ehrung-an'); }
+/** Surf: neue Strecke oder die des eigenen besten Laufs, auf der sein Geist mitsurft */
+function surfWahl(seed) {
+  const l = ladeLauf(); if (!l) return ''; const knopf = (act, an, text) => `<button type="button" role="radio" data-act="${act}" aria-checked="${an}">${text}</button>`;
+  return `<div class="reiter" role="radiogroup" aria-label="Strecke">${knopf('surfNeu', seed !== l.seed, 'Neue Strecke')}${knopf('surfRekord', seed === l.seed, `Rekordstrecke, ${l.w.toLocaleString('de-DE')} m`)}</div>`;
+}
 const freunde = createFreunde({ esc, toast, send: m => net.send(m), leitet: () => !!me.id && me.id === game.host, inRunde: () => game.phase !== 'lobby' && !lobby.visible });
 // Mitspieler-Karte in der Lobby (rechts) und Mitspieler auf der Bühne
 function hudParty() {
@@ -1982,7 +1989,7 @@ function hudParty() {
   const info = art.arena ? `${own ? '' : art.name + '. '}${art.kurz}` : `${MODUS[w.teamSize] || 'Solo'} mit ${w.botCount} Bots`;
   mitBotFeld($('lbParty'), () => { $('lbParty').innerHTML = (live ? `<p class="warten">${me.alive ? 'Die Runde läuft' : 'Die Runde läuft noch'}</p><p class="sub">${own ? 'Hier stellst du schon die nächste ein. Sie gilt, sobald alle zurück sind.' : me.alive ? '' : 'Danach kommst du mit allen zurück.'}</p>` : '') +
     `<div class="karte"><img alt="" src="${wahlBild(karteId, art)}">${own ? `<div class="schritt"><button type="button" data-act="mapPrev" aria-label="Vorige Karte">${PFEIL[0]}</button><button type="button" data-act="mapNext" aria-label="Nächste Karte">${PFEIL[1]}</button></div>` : ''}<div><b>${esc(mapName(karteId))}</b><span class="info sub">${esc(info)}</span></div></div>
-    ${own ? artenListe(art.id) + `<div class="lb-wahl">${art.arena ? `<span class="sub">${artHinweis(art)}</span>` : ''}<div class="reiter" ${art.arena ? 'hidden' : ''} role="radiogroup" aria-label="Teamgröße">${Object.entries(MODUS).map(([n, t]) => `<button type="button" role="radio" data-act="modus${n}" aria-checked="${+n === w.teamSize}">${t}</button>`).join('')}</div><div class="schritt" ${mitBots(art) ? '' : 'hidden'}><label>Bots</label><button type="button" data-act="botsDown" aria-label="Ein Bot weniger">−</button>${botFeld()}<button type="button" data-act="botsUp" aria-label="Ein Bot mehr">+</button></div></div>${warnung ? `<p class="sub botwarnung">${warnung}</p>` : ''}` : ''}
+    ${own ? artenListe(art.id) + `<div class="lb-wahl">${art.id === 'surf' && surfWahl(w.surfSeed) || (art.arena ? `<span class="sub">${artHinweis(art)}</span>` : '')}<div class="reiter" ${art.arena ? 'hidden' : ''} role="radiogroup" aria-label="Teamgröße">${Object.entries(MODUS).map(([n, t]) => `<button type="button" role="radio" data-act="modus${n}" aria-checked="${+n === w.teamSize}">${t}</button>`).join('')}</div><div class="schritt" ${mitBots(art) ? '' : 'hidden'}><label>Bots</label><button type="button" data-act="botsDown" aria-label="Ein Bot weniger">−</button>${botFeld()}<button type="button" data-act="botsUp" aria-label="Ein Bot mehr">+</button></div></div>${warnung ? `<p class="sub botwarnung">${warnung}</p>` : ''}` : ''}
     ${teams.length ? teamReihe(teams, teams.includes(me.team) ? me.team : 0, imTeam, t => imTeam(t).length >= platz) : ''}
     <ul>${menschen.map(p => `<li><b>${esc(p.name)}</b>${p.id === game.host && menschen.length > 1 ? '<em>Anführer</em>' : ''}<small>${teams.includes(p.team) ? `<i style="color:${TEAM_COLORS[(p.team - 1) % TEAM_COLORS.length]}">Team ${p.team}</i>` : esc(skinName(p.skin))}</small></li>`).join('')}</ul>
     ${live ? '' : own ? '<button type="button" class="haupt" data-act="start"><b>Runde starten</b><span>Oder mit Enter</span></button>' : `<p class="warten">Warte auf ${esc(game.lobby.find(p => p.id === game.host)?.name || 'den Anführer')}</p><p class="sub">Nur der Anführer wählt Modus und Karte und startet die Runde.</p>`}
@@ -1997,6 +2004,7 @@ function partyAction(act) {
   }
   if (act === 'mapPrev' || act === 'mapNext') { sendMap(act === 'mapNext' ? 1 : -1); return; }
   if (act === 'botsDown' || act === 'botsUp') { sendBots(lobbyWahl().botCount + (act === 'botsUp' ? 1 : -1)); return; }
+  if (act === 'surfNeu' || act === 'surfRekord') { const surfSeed = act === 'surfRekord' && ladeLauf()?.seed || 0; if (!vormerken({ surfSeed })) net.send({ t: 'settings', surfSeed }); return; }
   if (act.startsWith('team')) { net.send({ t: 'team', team: +act.slice(4) }); return; }
   if (act.startsWith('modus')) { if (!vormerken({ teamSize: +act.slice(5) })) net.send({ t: 'settings', teamSize: +act.slice(5) }); return; }
   if (me.emote) stopEmote(); if (lobby.danceId) lobby.dance(null, true);

@@ -43,7 +43,7 @@ export class GameServer {
   constructor(collision = null, { collisionFor = null, profiles = null } = {}) {
     this.collision = collision; this.collisionFor = collisionFor; this.profiles = profiles; this.anmelden = profiles && createAnmeldung(profiles); this.botCount = collision ? 8 : 0;
     this.vorschau = null; // Auswahl im Menü, bis Übungsplatz oder Runde die Welt wirklich brauchen
-    this.map = DEFAULT_MAP; this.spielart = 'royale'; this.royaleMap = DEFAULT_MAP; this.zufall = false; this.gespielt = null; this.startWarten = null; this.modus = null; // Spielart (modi.js); modus = laufende Runde darin, null im Battle Royale
+    this.map = DEFAULT_MAP; this.spielart = 'royale'; this.royaleMap = DEFAULT_MAP; this.zufall = false; this.gespielt = null; this.surfSeed = 0; this.startWarten = null; this.modus = null; // Spielart (modi.js); modus = laufende Runde darin, null im Battle Royale
     this.players = new Map(); this.items = new Map(); this.opened = new Set();
     this.nextId = 1; this.nextItem = 1; this.timers = [];
     this.phase = 'lobby'; this.teamSize = 2; this.host = null; this.bus = null; this.zone = null; this.startTeams = 0; this.lastZoneTick = 0;
@@ -59,7 +59,7 @@ export class GameServer {
   arenaBots() { const { plaetze: n, ohneBots } = modusById(this.spielart); return ohneBots ? 0 : n ? Math.max(0, n - [...this.players.values()].filter(p => !p.bot).length) : this.botCount; }
   get lobbyKarte() { return this.vorschau || this.map; }
   lobbyInfo() {
-    return { t: 'lobby', map: this.lobbyKarte, zufall: this.zufall, spielart: this.spielart, botCount: this.botCount, maxBots: MAX_BOTS, teamSize: this.teamSize, host: this.host, phase: this.phase,
+    return { t: 'lobby', map: this.lobbyKarte, zufall: this.zufall, spielart: this.spielart, surfSeed: this.surfSeed, botCount: this.botCount, maxBots: MAX_BOTS, teamSize: this.teamSize, host: this.host, phase: this.phase,
       players: [...this.players.values()].map(p => ({ id: p.id, bot: !!p.bot, name: p.name, color: p.color, skin: p.skin, glider: p.glider, siegpose: p.siegpose, team: p.team, alive: p.alive, inMatch: p.inMatch, kills: p.kills })) };
   }
 
@@ -185,6 +185,7 @@ export class GameServer {
         if (this.collision && Number.isInteger(msg.botCount) && msg.botCount >= 0 && msg.botCount <= MAX_BOTS) this.botCount = msg.botCount;
         if (msg.map != null && !zufall) this.merkeKarte(msg.map); // vor der Spielart, damit nicht erst eine falsche Karte gebaut wird
         if (msg.spielart != null) this.setSpielart(msg.spielart, msg.vorschau === true);
+        if (Number.isInteger(msg.surfSeed) && msg.surfSeed >= 0 && msg.surfSeed < 0x7fffffff) this.surfSeed = msg.surfSeed; // 0 = jede Runde eine neue Strecke
         if (msg.map != null && !zufall) this.waehleKarte(msg.map, msg.vorschau === true);
         this.broadcast(this.lobbyInfo()); break;
       }
@@ -243,7 +244,7 @@ export class GameServer {
   setSpielart(id, vorschau = false) {
     const m = modusById(id), l = kartenFuer(m); if (!l.length) return;
     if (m.id !== this.spielart) for (const p of this.players.values()) p.team = p.teamWunsch = 0; // Teamwahl gilt nur für die Spielart, in der sie getroffen wurde
-    this.spielart = m.id;
+    this.spielart = m.id; this.surfSeed = 0;
     const karte = l.find(k => k.id === this.lobbyKarte) || l.find(k => k.id === (kleineKarte(m) ? this.arenaMap : this.royaleMap)) || l[0];
     this.setMap(karte.id, vorschau);
   }
