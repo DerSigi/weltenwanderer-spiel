@@ -11,6 +11,7 @@ import { buildWorld } from './world/world.js';
 import { Collision } from './game/collision.js';
 import { WEAPONS, RARITIES, AMMO, weaponModel } from './game/weapons.js';
 import { posePlayer } from './characters/player.js';
+import { Leben } from './characters/animation.js';
 import { buildSkinnedPlayer, skinById } from './characters/skins/index.js';
 import { createLobby } from './ui/lobby.js';
 import { KATEGORIEN, EMOTES, gleiterById, emoteById } from './game/kosmetik.js';
@@ -313,7 +314,7 @@ function egoWaffeWaehlen(r) {
   egoWaffe.setWaffe(id, id ? WEAPONS[id] : null, r ? WEAPONS[id]?.mag : it?.ammo);
 }
 // Eigener Körper: 'ego' = ohne Kopf und Arme, 'emote' = Arme sichtbar, 'schatten' = nur Schatten, 'aus' = gar nicht
-let koerperArt = null;
+let koerperArt = null, meinLeben = null;
 /** Körper so verschieben, dass der Hals hinter und unter dem Auge liegt, egal wie weit sich die Haltung vorbeugt. */
 function koerperAnsAuge() {
   myModel.updateMatrixWorld(true); myModel.userData.parts.head.getWorldPosition(mP).sub(me.pos);
@@ -483,7 +484,7 @@ function addRemote(info) {
   scene.add(root);
   const r = { team: 0, alive: true, inMatch: false, kills: 0, ...info, gliderId: info.glider, root, parts: root.userData.parts, tag: null, weapon: null, wid: null, glider: null,
     cur: new THREE.Vector3(), tgt: new THREE.Vector3(), yaw: 0, pitch: 0, pose: 'idle', hasPos: false };
-  remotes.set(info.id, r); refreshTag(r); if (info.state) applyRemoteState(r, info.state);
+  r.leben = new Leben(r.parts, info.id); remotes.set(info.id, r); refreshTag(r); if (info.state) applyRemoteState(r, info.state);
   return r;
 }
 // Gleiter nach Skin-Auswahl (Standard = Schirm in Teamfarbe)
@@ -494,7 +495,7 @@ function restyleRemote(r, skin, glider) {
   const old = r.root, root = buildSkinnedPlayer(ctx0(Math.abs(r.id) * 31 + 7), skinById(skin), r.color);
   root.traverse(o => { if (o.isMesh) o.castShadow = true; }); r.lodShadow = true;
   root.position.copy(old.position); root.rotation.copy(old.rotation); root.visible = old.visible;
-  scene.remove(old); scene.add(root); r.root = root; r.parts = root.userData.parts;
+  scene.remove(old); scene.add(root); r.root = root; r.parts = root.userData.parts; r.leben.neu(r.parts);
   if (r.tag) { old.remove(r.tag); root.add(r.tag); }
   if (r.weapon) { r.weapon.parent?.remove(r.weapon); r.parts.handR.add(r.weapon); }
   r.glider = null; figurWeg(old);
@@ -524,14 +525,25 @@ function openWheel() {
 }
 function closeWheel() { wheel.classList.remove('open'); }
 wheel.addEventListener('click', e => { const b = e.target.closest('[data-emote]'); if (b && !b.disabled) startEmote(b.dataset.emote); });
-function poseRemote(r, pose, t) {
-  if (pose && pose.startsWith('emote:')) { if (r.emoteKey !== pose) { r.emoteKey = pose; r.emoteT0 = t; } playEmote(r.parts, pose.slice(6), t - r.emoteT0); }
-  else { r.emoteKey = null; posePlayer(r.parts, pose === 'glide' ? 'idle' : pose, t + r.id, r.rl ? -0.55 : r.pitch * 0.8); }
-  if (r.weapon) r.weapon.visible = !r.emoteKey;
+function poseRemote(r, pose, t, dt) {
+  if (pose && pose.startsWith('emote:')) { if (r.emoteKey !== pose) { r.emoteKey = pose; r.emoteT0 = t; } r.leben.fremd(dt, pose, () => playEmote(r.parts, pose.slice(6), t - r.emoteT0)); }
+  else { r.emoteKey = null; r.leben.pose(dt, pose); }
+  if (r.weapon) r.weapon.visible = !r.emoteKey && pose !== 'glide' && pose !== 'fall';
+}
+/** Bewegung eines Fernspielers seit dem letzten Bild an seine Figur melden (Gang, Blick, Sprung, Bodenneigung in der Nähe). */
+const LAGE = { pose: 'idle', dx: 0, dy: 0, dz: 0, yaw: 0, pitch: 0, laden: false, luft: false, hangX: 0, hangZ: 0 };
+function lageVon(l, pos, dx, dy, dz, yaw, neigung) {
+  l.dx = dx; l.dy = dy; l.dz = dz; l.yaw = yaw; l.hangX = l.hangZ = 0;
+  if (neigung && !l.luft) {
+    const h = heightAt(pos.x, pos.z); if (Math.abs(h - pos.y) > 0.12) return l; // steht auf einem Gebäudeboden
+    const s = Math.sin(yaw), c = Math.cos(yaw), e = 0.3;
+    l.hangX = Math.max(-0.7, Math.min(0.7, (heightAt(pos.x + c * e, pos.z - s * e) - h) / e)); l.hangZ = Math.max(-0.7, Math.min(0.7, (heightAt(pos.x + s * e, pos.z + c * e) - h) / e));
+  }
+  return l;
 }
 function applyRemoteState(r, s) {
   r.tgt.set(s.p[0], s.p[1], s.p[2]); if (!r.hasPos || r.tgt.distanceTo(r.cur) > 30) { r.cur.copy(r.tgt); r.hasPos = true; }
-  r.yaw = s.y; r.pitch = s.pi; r.pose = s.po;
+  r.yaw = s.y; r.pitch = s.pi; r.pose = s.po; r.luft = !!s.lu;
   const rl = !!s.rl; if (rl !== !!r.rl && r.hasPos && r.alive && !r.dummy) sound.reloadStep(rl ? 'out' : 'in', r.cur, r.id); r.rl = rl;
   if (s.w !== r.wid) {
     if (r.weapon) r.weapon.parent.remove(r.weapon); r.weapon = null; r.wid = s.w;
@@ -542,13 +554,11 @@ function applyRemoteState(r, s) {
 const LOD_HIDE = 450, LOD_SHADOW = 70, LOD_MID = 150; // Meter (effektiv, ohne Zoom)
 let lodFrame = 0;
 function setRemoteShadow(r, on) { r.lodShadow = on; r.root.traverse(o => { if (o.isMesh) o.castShadow = on; }); }
-// Schritte anderer Spieler: alle halbe Schrittlänge ein Geräusch, nur in Hörweite
-const STEP_KIND = { walk: 'walk', run: 'run', crouchWalk: 'crouch', downCrawl: 'crouch' }, STRIDE = { walk: 1.45, run: 2.3, crouch: 0.95 };
-function remoteSteps(r, moved) {
-  const kind = r.alive && !r.dummy && r.hasPos && STEP_KIND[r.pose];
-  if (!kind || moved > 3 || moved <= 0 || !r.shown) { r.stepAcc = 0; return; }
-  r.stepAcc = (r.stepAcc || 0) + moved; if (r.stepAcc < STRIDE[kind]) return; r.stepAcc = 0;
-  if (r.cur.distanceTo(camera.position) < 45 && !isMate(r)) sound.step(r.cur, kind, r.id);
+// Schritte anderer Spieler: ein Geräusch, sobald die Figur einen Fuß aufsetzt, nur in Hörweite
+const STEP_KIND = { walk: 'walk', run: 'run', aim: 'walk', crouchWalk: 'crouch', downCrawl: 'crouch' };
+function remoteSteps(r) {
+  const n = r.leben.schritte, neu = n !== r.stepN; r.stepN = n; const kind = r.alive && !r.dummy && r.hasPos && STEP_KIND[r.pose];
+  if (neu && kind && r.shown && !r.luft && r.cur.distanceTo(camera.position) < 45 && !isMate(r)) sound.step(r.cur, kind, r.id);
 }
 /** Grafikspeicher einer Figur freigeben (Materialien und Waffenmodelle sind gemeinsam und bleiben). */
 function figurWeg(root, waffe) { waffe?.parent?.remove(waffe); root.removeFromParent(); root.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); }
@@ -603,6 +613,7 @@ const tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3(), rayDir = new THRE
 const mP = new THREE.Vector3(), mR = new THREE.Vector3(); // Mündung/Auswurf und Richtung
 /** Mündungsfeuer eines anderen Spielers; beim Zuschauen aus dessen Augen an der Ego-Waffe. */
 function fernFeuer(r, def, dir) {
+  r.leben.schuss();
   if (r.id === me.zuschau) { egoWaffe.schuss(); egoWaffe.muendung(mP); }
   else if (r.weapon) { r.weapon.updateWorldMatrix(true, false); mP.fromArray(r.weapon.userData.muzzle || [0, 0, -0.5]).applyMatrix4(r.weapon.matrixWorld); }
   else return;
@@ -668,7 +679,7 @@ function fire() {
 }
 function onHitRemote(r, dmg, head, w = currentWeapon()?.w) {
   damageNumber(r.cur.clone().setY(r.cur.y + 2), dmg, head);
-  if (r.dummy) { r.hp -= dmg; if (r.hp <= 0 && r.alive) { r.killerPos = me.pos.clone(); r.alive = false; addKill(me.name, 'Übungspuppe', w); setTimeout(() => { r.hp = 100; r.alive = true; }, 8000); } return; }
+  if (r.dummy) { r.leben.treffer(); r.hp -= dmg; if (r.hp <= 0 && r.alive) { r.killerPos = me.pos.clone(); r.alive = false; addKill(me.name, 'Übungspuppe', w); setTimeout(() => { r.hp = 100; r.alive = true; }, 8000); } return; }
   net.send({ t: 'hit', target: r.id, dmg, head, w });
 }
 
@@ -884,7 +895,7 @@ function onNet(m) {
         if (m.br) { toast('Schild gebrochen!', '#69deff'); }
         if (!m.heal && !m.bl && (m.hp < 100 || !m.sh)) hurtFlash(!m.by);
       }
-      else { const r = remotes.get(m.id); if (r) { r.hp = m.hp; if (m.sh != null) r.shield = m.sh; } if (m.br && m.by === me.id) toast('Gegnerschild gebrochen', '#69deff'); }
+      else { const r = remotes.get(m.id); if (r) { r.hp = m.hp; if (m.sh != null) r.shield = m.sh; if (m.dmg > 0 && !m.heal && !m.bl) r.leben.treffer(); } if (m.br && m.by === me.id) toast('Gegnerschild gebrochen', '#69deff'); }
       if (m.by && m.dmg > 0 && m.by !== me.id && !m.bl) {
         const tgt = m.id === me.id ? me.pos : remotes.get(m.id)?.cur, src = m.by === me.id ? me.pos : remotes.get(m.by)?.cur;
         if (tgt && m.id !== me.id && m.id !== me.zuschau) { const dir = src ? tgt.clone().sub(src).setY(0).normalize() : null; blood.spray(tgt.clone().setY(tgt.y + (m.head ? 1.65 : 1.2)), dir, m.head ? 18 : 10, 0.9); }
@@ -1011,8 +1022,10 @@ function sendState(dt) {
   sendT += dt; if (sendT < 1 / 15) return; sendT = 0;
   const w = me.down ? null : currentWeapon();
   net.send({ t: 'state', s: { p: [+me.pos.x.toFixed(2), +me.pos.y.toFixed(2), +me.pos.z.toFixed(2)], y: +me.yaw.toFixed(3), pi: +me.pitch.toFixed(3), po: currentPose(), w: w ? w.w : null,
-    inv: me.inv.map(i => i && { w: i.w, m: i.ammo }), am: me.ammo, md: me.meds, gr: gear.stateList(), u: me.using ? 1 : 0, rl: me.reloadT > 0 ? 1 : 0 } });
+    inv: me.inv.map(i => i && { w: i.w, m: i.ammo }), am: me.ammo, md: me.meds, gr: gear.stateList(), u: me.using ? 1 : 0, rl: me.reloadT > 0 ? 1 : 0, lu: inLuft() ? 1 : 0 } });
 }
+/** Sprung oder Sturz (kurze Aussetzer an Stufen zählen nicht). */
+const inLuft = () => me.alive && !me.grounded && !me.air && !me.swimming && !me.mantle && !me.down && clockT - me.lastGround > 0.1;
 /** Ab etwa einem Drittel des Anlaufs sieht und hört man Rennen statt Gehen. */
 const laeuft = () => me.sprint && anlauf.anteil > 0.35;
 function currentPose() {
@@ -1397,7 +1410,12 @@ function update(dt, t) {
     myModel.position.copy(me.pos); myModel.rotation.y = me.yaw; myModel.rotation.z = 0;
     if (me.emote && (me.moving || !canEmote() || me.stance !== 'stand' || firing || me.ads)) stopEmote();
     const pose = currentPose();
-    if (me.collapse) updateCollapse(me, myModel.userData.parts, myModel, dt, me.bleedOut); else if (me.emote) playEmote(myModel.userData.parts, me.emote.id, nowS() - me.emote.t0); else posePlayer(myModel.userData.parts, pose === 'glide' ? 'idle' : pose, ['walk','run','crouchWalk'].includes(pose) ? (me.stepPhase||0)/(pose==='run'?9.5:pose==='walk'?6:5) : t, me.reloadT > 0 ? -0.55 : 0);
+    if (me.collapse) { meinLeben = null; updateCollapse(me, myModel.userData.parts, myModel, dt, me.bleedOut); } else {
+      if (meinLeben?.parts !== myModel.userData.parts) meinLeben = new Leben(myModel.userData.parts, me.id, { ruhig: true });
+      LAGE.pose = pose; LAGE.pitch = 0; LAGE.laden = me.reloadT > 0; LAGE.luft = inLuft();
+      meinLeben.schritt(dt, lageVon(LAGE, me.pos, me.vel.x * dt, me.vel.y * dt, me.vel.z * dt, me.yaw, true));
+      if (me.emote) meinLeben.fremd(dt, pose, () => playEmote(myModel.userData.parts, me.emote.id, nowS() - me.emote.t0)); else meinLeben.pose(dt, pose);
+    }
     if (me.alive) koerperAnsAuge();
     myGlider.visible = pose === 'glide'; if (myGlider.visible) myGlider.userData.update?.(t);
     if (bodyWeapon) bodyWeapon.visible = !me.down && !me.emote && !me.air;
@@ -1416,12 +1434,15 @@ function update(dt, t) {
   updateMed(dt); blood.update(dt); updateBodyFx(dt, t); hudRevive();
   lodFrame++; const lodZoom = Math.tan(camera.fov * Math.PI / 360) / Math.tan(BASE_FOV * Math.PI / 360);
   for (const r of remotes.values()) {
-    const ox = r.cur.x, oz = r.cur.z;
+    const ox = r.cur.x, oy = r.cur.y, oz = r.cur.z;
     if (r.alive) r.cur.lerp(r.tgt, Math.min(1, 12 * dt)); r.root.position.copy(r.cur);
-    remoteSteps(r, Math.hypot(r.cur.x - ox, r.cur.z - oz)); r.root.rotation.y = r.yaw; r.root.rotation.z = 0;
     const pose = r.alive ? r.pose : 'dead';
+    // Drehung kommt nur 10–15-mal je Sekunde an und wird geglättet, sonst ruckt die Figur
+    r.dreh = r.dreh === undefined ? r.yaw : drehTo(r.dreh, r.yaw, 1 - Math.exp(-16 * dt)); r.root.rotation.y = r.dreh; r.root.rotation.z = 0;
+    LAGE.pose = pose; LAGE.pitch = r.pitch * 0.8; LAGE.laden = !!r.rl; LAGE.luft = r.luft;
+    r.leben.schritt(dt, lageVon(LAGE, r.cur, r.cur.x - ox, r.cur.y - oy, r.cur.z - oz, r.dreh, r.lodShadow !== false && r.root.visible)); remoteSteps(r); r.poseDt = (r.poseDt || 0) + dt;
     if (r.wasAlive && !r.alive && r.hasPos && game.phase !== 'end') startCollapse(r, r.parts, r.yaw, r.killerPos, r.cur);
-    if (r.alive && r.collapse) r.collapse = null;
+    if (r.alive && r.collapse) { r.collapse = null; r.leben.neu(r.parts); }
     r.wasAlive = r.alive;
     // r.shown = logisch im Spiel sichtbar (Radar/Drohne nutzen das), r.root.visible zusätzlich mit Detailstufe
     const shown = r.shown = pose !== 'bus' && !(game.phase !== 'lobby' && !r.inMatch && !r.dummy);
@@ -1433,7 +1454,7 @@ function update(dt, t) {
     const every = ld < LOD_SHADOW ? 1 : ld < LOD_MID ? 2 : 4;
     const animate = r.root.visible && (wasHidden || (lodFrame + Math.abs(r.id)) % every === 0);
     // Kollaps läuft immer weiter (Blutlache, Drehung), sonst Pose nur sichtbar und gedrosselt
-    if (!(r.collapse && updateCollapse(r, r.parts, r.root, dt, r.bleedOut)) && animate) poseRemote(r, pose, t);
+    if (!(r.collapse && updateCollapse(r, r.parts, r.root, dt, r.bleedOut)) && animate) { poseRemote(r, pose, t, r.poseDt); r.poseDt = 0; }
     if (pose === 'glide' && !r.glider) { r.glider = makeGliderFor(r.color, r.gliderId); r.root.add(r.glider); }
     if (r.glider) { r.glider.visible = pose === 'glide'; if (r.glider.visible) r.glider.userData.update?.(t); }
     if (r.tag) { r.tag.visible = r.alive && (game.phase === 'lobby' || r.dummy || isMate(r) || r.cur.distanceTo(me.pos) < 18); r.tag.material.depthTest = !isMate(r); }

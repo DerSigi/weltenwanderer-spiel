@@ -108,7 +108,7 @@ function legIK(leg, shin, fz, fy) {
 // 2-Gelenk-IK für einen Arm im Torso-Raum: bringt das Handgelenk nach target, Ellbogen Richtung pole.
 const V3 = DREI.Vector3, Qt = DREI.Quaternion, X1 = new V3(1, 0, 0);
 const iD = new V3(), iU = new V3(), iF = new V3(), iX = new V3(), iZ = new V3(), iM = new DREI.Matrix4();
-function armIK(arm, fore, target, pole) {
+export function armIK(arm, fore, target, pole) {
   iD.subVectors(target, arm.position); const d = Math.min(iD.length(), (UPPER_ARM + WRIST) * 0.995); iD.normalize();
   const g = Math.acos(Math.max(-1, Math.min(1, (UPPER_ARM * UPPER_ARM + d * d - WRIST * WRIST) / (2 * UPPER_ARM * d))));
   iU.copy(pole).addScaledVector(iD, -pole.dot(iD)).normalize().multiplyScalar(Math.sin(g)).addScaledVector(iD, Math.cos(g)).normalize(); // Oberarm
@@ -308,15 +308,27 @@ export function posePlayer(parts, pose = 'idle', t = 0, aimPitch = 0) {
     return;
   }
 
-  // --- Waffe beidhändig im Anschlag (IK) ---
-  // Waffenrichtung im Raum der Figur (Elternraum der Hüfte): -Z, um aimPitch geneigt. qW: Waffe → Torso
-  const w = handR.children[0].userData, zwei = w.hand2 === 'pistole', liegt = pose === 'prone';
+  WAFFE.aim = aim ? 1 : 0; WAFFE.liegt = pose === 'prone'; WAFFE.pitch = aimPitch; WAFFE.gier = WAFFE.roll = WAFFE.rueck = 0;
+  WAFFE.dy = (pose === 'run' ? -0.03 : 0) + (aim || pose === 'prone' ? 0 : breathe * 0.4 + swing * 0.02 * Math.sin(ph0 * 2));
+  halteWaffe(parts, WAFFE);
+}
+const WAFFE = { aim: 0, liegt: false, pitch: 0, gier: 0, roll: 0, dy: 0, rueck: 0 };
+
+/**
+ * Waffe an handR beidhändig halten (IK). Hüfte und Oberkörper müssen schon stehen.
+ * o: aim 0…1 (Schulteranschlag), pitch/gier/roll = Richtung der Waffe im Raum der Figur (0 = genau -Z, gier + = nach links),
+ * dy/rueck = Versatz nach oben/hinten, liegt = Bauchlage.
+ */
+export function halteWaffe(parts, o) {
+  const { hips, torso, armL, armR, foreArmL, foreArmR, palmL, palmR, handR } = parts;
+  // qW: Waffe → Torso
+  const w = handR.children[0].userData, zwei = w.hand2 === 'pistole', a = o.aim, mi = (x, y) => x + (y - x) * a;
   qHT.copy(hips.quaternion).multiply(torso.quaternion);
-  qW.copy(qHT).invert().multiply(qPitch.setFromAxisAngle(X1, aimPitch));
+  qW.copy(qHT).invert().multiply(qPitch.setFromEuler(eW.set(o.pitch, o.gier, o.roll, 'YXZ')));
   // Ursprung der Waffe: Schaft in der rechten Schulter, Kurzwaffen mit gestreckten Armen vor der Brust
-  if (zwei) pW.set(-0.17, aim ? 0.13 : -0.02, aim ? -0.4 : -0.34); else pW.set(aim ? -0.1 : -0.075, aim ? 0.075 : -0.035, aim ? -0.3 : -0.31);
-  if (pose === 'run') pW.y -= 0.03; if (liegt) pW.set(-0.12, 0.06, -0.33);
-  if (!aim && !liegt) pW.y += breathe * 0.4 + swing * 0.02 * Math.sin(ph0 * 2);
+  if (zwei) pW.set(-0.17, mi(-0.02, 0.13), mi(-0.34, -0.4)); else pW.set(mi(-0.075, -0.1), mi(-0.035, 0.075), mi(-0.31, -0.3));
+  if (o.liegt) pW.set(-0.12, 0.06, -0.33);
+  pW.y += o.dy; pW.z += o.rueck;
   pW.applyQuaternion(qW).add(armR.position);
 
   // rechte Hand am Griff
@@ -329,4 +341,5 @@ export function posePlayer(parts, pose = 'idle', t = 0, aimPitch = 0) {
   pH.copy(zwei ? HOHL_P : HOHL_L).applyQuaternion(G).negate().add(pV).applyQuaternion(qW).add(pW);
   armIK(armL, foreArmL, pH, POL_L); palmL.quaternion.copy(qK.copy(armL.quaternion).multiply(foreArmL.quaternion).invert()).multiply(qP.copy(qW).multiply(G));
 }
+const eW = new DREI.Euler();
 const qHT = new Qt(), qW = new Qt(), qPitch = new Qt(), qP = new Qt(), qK = new Qt(), pW = new V3(), pH = new V3(), pV = new V3();
