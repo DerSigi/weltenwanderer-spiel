@@ -23,8 +23,8 @@ for (const t of world.interaktiv.tueren.liste.filter((_, i) => i % 97 === 0)) as
 for (const t of world.interaktiv.tueren.liste.filter((_, i) => i % 97 === 0)) assert.ok(col.raycast(v.set(t.x + Math.sin(t.ry) * 0.4, t.y + 1, t.z + Math.cos(t.ry) * 0.4), new Vector3(-Math.sin(t.ry), 0, -Math.cos(t.ry)), 0.8)?.tuer != null, `Tür zu bei ${t.x}/${t.y}/${t.z}`);
 
 // Kisten: genug, nie in Wänden und auf festem Boden
-const spots = lootSpots(world, {}), schlecht = spots.filter(({ cands: [c] }) => { const f = col.floorBelow(c.x, c.y + 0.5, c.z, 1), k = col.capsule(v.set(c.x, c.y + 0.03, c.z), 0.9, 0.3); return f == null || Math.abs(f - c.y) > 0.25 || Math.hypot(k.dx, k.dz) > 0.02; }).length;
-assert.ok(spots.length > 1000 && schlecht < spots.length * 0.02, `${schlecht} von ${spots.length} Kisten stehen schlecht`);
+const spots = lootSpots(world, {}), schlecht = spots.filter(({ cands }) => cands.every(c => { const f = col.floorBelow(c.x, c.y + 0.5, c.z, 1), k = col.capsule(v.set(c.x, c.y + 0.03, c.z), 0.9, 0.3); return f == null || Math.abs(f - c.y) > 0.25 || Math.hypot(k.dx, k.dz) > 0.02; })).length;
+assert.ok(spots.length > 5000 && schlecht < spots.length * 0.02, `${schlecht} von ${spots.length} Kisten stehen schlecht`);
 
 // Wegenetz: jeder Haustyp einmal ganz abgelaufen, dann Wege quer durch die Stadt in zufällige Zimmer
 const N = col.navi, typen = new Set(); let kanten = 0, eng = 0;
