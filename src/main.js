@@ -945,7 +945,7 @@ function lobbyRaeumen(m) {
   me.team = 0; me.kills = 0; game.timeOffset = 0; syncTime(m);
 }
 function verarbeiten(m) {
-  if (freunde.onNet(m)) return;
+  if (freunde.onNet(m) || lobby.statistik?.onNet(m)) return;
   if (modus.onNet(m) && m.t !== 'stufe') return;
   switch (m.t) {
     case 'anmeldung': abgelehnt = true; kontoUI.abgelehnt(m, helloName); break; // Host lehnt ab: neu anmelden, dann zweites hello
@@ -987,6 +987,7 @@ function verarbeiten(m) {
         if (p.id === me.id) { me.team = p.team; me.kills = p.kills; continue; }
         const r = remotes.get(p.id); if (r) { Object.assign(r, { team: p.team, kills: p.kills, inMatch: p.inMatch, alive: p.alive, name: p.name }); refreshTag(r); }
       }
+      if (game.phase === 'match' && me.inMatch) partnerMerken();
       hudLobby(); hudParty(); break;
     }
     case 'look': { const r = remotes.get(m.id); if (r) restyleRemote(r, m.skin, m.glider); break; }
@@ -1016,6 +1017,7 @@ function verarbeiten(m) {
     }
     case 'respawn': { // Einstieg in den Spielarten der kleinen Karte
       if (m.id !== me.id) { const r = remotes.get(m.id); if (r) { Object.assign(r, { alive: true, inMatch: true, hp: 100, shield: m.sh || 0, collapse: null, killerPos: null, hasPos: false, dreh: undefined }); r.leben.neu(r.parts); applyRemoteState(r, { p: m.p, y: m.y, pi: 0, po: 'idle', w: m.waffen.find(Boolean) }); } break; }
+      if (!me.inMatch) { runde = neueRunde(); Fortschritt.addSpaet(game.spielart); partnerMerken(); } // Spätbeitritt
       Object.assign(me, { alive: true, inMatch: true, hp: 100, shield: m.sh || 0, collapse: null, deathT: -1, wantSpectate: false, spectate: null, yaw: m.y, pitch: 0, slot: 0 }); modus.wieder = 0;
       spawnAt({ x: m.p[0], y: m.p[1], z: m.p[2] }); clearInventory(); ausruesten(m.waffen, m.gadget); modus.bombe?.eingestiegen(m); hudHealth();
       $('death').style.display = 'none'; $('spectating').textContent = ''; runde.ende = 0; break;
@@ -1026,15 +1028,16 @@ function verarbeiten(m) {
       if (k) k.kills = m.kills; addKill(k ? k.name : TODESART[m.w] ? '' : '?', v ? v.name : '?', m.w, m.zone);
       const kp = k === me ? me.pos.clone() : k && k.cur ? k.cur.clone() : null;
       if (m.victim === me.id && m.wieder) modus.wieder = m.wieder;
+      if (m.victim === me.id && me.inMatch) Fortschritt.addTod(game.spielart);
       if (m.victim === me.id) die(m.zone ? 'dem Giftgas' : k ? k.name : 'jemand', m.w, m.place, kp, m.bleed);
-      else { if (m.killer === me.id && me.inMatch) fortschritt(Fortschritt.addKill()); const r = remotes.get(m.victim); if (r) { r.killerPos = kp; r.bleedOut = m.bleed; r.alive = false; r.bleed = null; r.down = null; } if (me.helping && me.helping.id === m.victim) me.helping = null; if (m.killer === me.id) toast(`Du hast ${v ? v.name : 'jemanden'} eliminiert`, '#f5a623'); }
+      else { if (m.killer === me.id && me.inMatch) fortschritt(Fortschritt.addKill(game.spielart, me.kills)); const r = remotes.get(m.victim); if (r) { r.killerPos = kp; r.bleedOut = m.bleed; r.alive = false; r.bleed = null; r.down = null; } if (me.helping && me.helping.id === m.victim) me.helping = null; if (m.killer === me.id) toast(`Du hast ${v ? v.name : 'jemanden'} eliminiert`, '#f5a623'); }
       break;
     }
     case 'phase': {
       teamMap.clearPings(); if (m.phase === 'bus' || m.phase === 'arena' || m.phase === 'lobby') interaktiv.stand();
       if (m.phase === 'bus' || m.phase === 'lobby') { gear.clearDeployables(); $('spectating').textContent=''; blood.clear(); effekte.leeren(); me.collapse = null; me.deathT = -1; me.wantSpectate = false; me.down = null; me.helping = null; for (const r of remotes.values()) { r.collapse = null; r.bleed = null; r.down = null; } }
       if (m.phase === 'bus') {
-        $('paused').style.display='none'; runde = { start: serverNow(), ende: 0, platz: 0, ep: Fortschritt.stats().ep }; zeigeEinsatz();
+        $('paused').style.display='none'; runde = neueRunde(); zeigeEinsatz();
         me.jumpBuf=-1; me.mantle=null; me.swimming=false; me.sprint=false; me.vel.set(0,0,0);
         me.yaw=Math.atan2(m.bus.from[0]-m.bus.to[0],m.bus.from[1]-m.bus.to[1]); me.pitch=-.26;
         game.phase = 'match'; game.bus = m.bus; game.zone = m.zone; game.endInfo = null;
@@ -1043,15 +1046,16 @@ function verarbeiten(m) {
         for (const id of [...items.keys()]) removeItem(id);
         containers.forEach(c => { c.opened = false; c.openT = null; if (c.lid) c.lid.rotation.x = 0; });
         $('death').style.display = 'none'; $('endscreen').style.display = 'none'; me.spectate = null;
-        toast('Abflug! Leertaste zum Abspringen', '#f2c14e'); hudLobby(); fortschritt(Fortschritt.addMatch()); stopEmote(); closeWheel(); if (lobby.visible) lobby.hide();
+        toast('Abflug! Leertaste zum Abspringen', '#f2c14e'); hudLobby(); fortschritt(Fortschritt.addMatch(game.spielart)); stopEmote(); closeWheel(); if (lobby.visible) lobby.hide();
       } else if (m.phase === 'arena') { // Spielart auf der kleinen Karte; die Einstiege folgen als „respawn“
         gear.clearDeployables(); blood.clear(); effekte.leeren(); $('paused').style.display = 'none'; $('help').style.display = 'none';
         game.phase = 'match'; game.bus = null; game.zone = null; game.endInfo = null; me.fly = false; me.air = null; me.inMatch = true; me.kills = 0;
         for (const [id, r] of remotes) if (r.dummy) removeRemote(id);
         for (const id of [...items.keys()]) removeItem(id);
         $('death').style.display = 'none'; $('endscreen').style.display = 'none';
-        runde = { start: serverNow(), ende: 0, platz: 0, ep: Fortschritt.stats().ep }; modusStart(m.modus); hudLobby(); fortschritt(Fortschritt.addMatch()); stopEmote(); closeWheel(); if (lobby.visible) lobby.hide();
+        runde = neueRunde(); modusStart(m.modus); hudLobby(); fortschritt(Fortschritt.addMatch(game.spielart)); stopEmote(); closeWheel(); if (lobby.visible) lobby.hide();
       } else if (m.phase === 'lobby') {
+        partnerBuchen(false);
         modus.ende(); for (const r of remotes.values()) r.tagKey = null; game.phase = 'lobby'; game.bus = null; game.zone = null; me.air = null; me.alive = true; me.inMatch = false; me.hp = 100; me.shield = 0; hudHealth();
         clearInventory(); for (const id of [...items.keys()]) removeItem(id);
         containers.forEach(c => { c.opened = false; c.openT = null; if (c.lid) c.lid.rotation.x = 0; });
@@ -1066,7 +1070,8 @@ function verarbeiten(m) {
     case 'end': {
       game.phase = 'end'; game.endInfo = m; const won = m.team != null && m.team === me.team && me.inMatch;
       $('endscreen').style.display = 'flex';
-      if (won) { sound.win(); fortschritt(Fortschritt.addSieg()); }
+      if (won) { sound.win(); fortschritt(Fortschritt.addSieg(game.spielart)); }
+      if (me.inMatch) { partnerMerken(); partnerBuchen(won); }
       menue.close('aktion'); rundenEnde(won, m);
       break;
     }
@@ -1100,6 +1105,10 @@ function modusStart(m) {
   for (const z of m.stand.l) { const p = z[0] === me.id ? me : remotes.get(z[0]); if (p) { p.team = z[5]; p.inMatch = true; } }
   modus.start(m); for (const r of remotes.values()) { r.tagKey = null; refreshTag(r); }
 }
+/** Menschen im eigenen Team für die Statistik merken, auch wenn sie vor dem Ende gehen. */
+function partnerMerken() { for (const r of remotes.values()) if (!r.bot && !r.dummy && r.inMatch && r.team && r.team === me.team) runde.partner.add(r.name); }
+/** Gemeinsame Runde zählen. Sind alle Menschen ausgeschieden, geht es ohne „end“ zurück in die Lobby, deshalb auch dort. */
+function partnerBuchen(sieg) { Fortschritt.addPartner([...runde.partner], sieg); runde.partner.clear(); }
 /** Feste Ausrüstung der Spielarten: volle Magazine und Vorrat. */
 function ausruesten(waffen, gadget) { const a = ausruestung(waffen); me.inv = a.inv; me.ammo = a.am; me.slot = me.inv[0] ? 0 : 1; if (gadget) gear.setze(gadget); refreshHeldModels(); hudInventory(); }
 function die(by, w, place, killerPos, bleedOut) {
@@ -1702,8 +1711,9 @@ function spielerTabelle(max = 99) {
 }
 // ---------- Pause, Rundenstart und Rundenende ----------
 const MODUS = { 1: 'Solo', 2: 'Duos', 3: 'Trios', 4: 'Squads' };
-let runde = { start: 0, ende: 0, platz: 0, ep: 0 }; // Zahlen der laufenden Runde für Pause und Rundenende
+let runde = { start: 0, ende: 0, platz: 0, ep: 0, partner: new Set() }; // Zahlen der laufenden Runde für Pause und Rundenende
 const PFEIL = ['M10 1 2 7l8 6z', 'M2 1l8 6-8 6z'].map(d => `<svg viewBox="0 0 12 14" fill="currentColor" aria-hidden="true"><path d="${d}"/></svg>`);
+const neueRunde = () => ({ start: serverNow(), ende: 0, platz: 0, ep: Fortschritt.stats().ep, partner: new Set() });
 const zahl = (wert, name) => `<div><b>${wert}</b><small>${name}</small></div>`;
 const rundenZeit = () => fmtTime(Math.max(0, (runde.ende || serverNow()) - runde.start));
 function zeigeEinsatz() {
@@ -1798,6 +1808,7 @@ const lobby = SHOT && !params.get('lobby') ? { active: false, visible: false, sk
     onEmote: (id) => { if (!net || !me.id) return; if (id) startEmote(id); else stopEmote(); },
     poseOf: (id) => remotes.get(id)?.pose });
 if (lobby.active) texturenBereit.then(() => new Promise(f => setTimeout(f, 400))).then(() => { if (lobby.visible) return grafik.vorwaermen(); }).catch(e => console.warn('Vorwärmen', e));
+lobby.statistik?.verbinden(() => { if (!freunde.stand?.konto) return false; net.send({ t: 'haus', was: 'rangliste' }); return true; });
 const freunde = createFreunde({ esc, toast, send: m => net.send(m), leitet: () => !!me.id && me.id === game.host, inRunde: () => game.phase !== 'lobby' && !lobby.visible });
 // Mitspieler-Karte in der Lobby (rechts) und Mitspieler auf der Bühne
 function hudParty() {

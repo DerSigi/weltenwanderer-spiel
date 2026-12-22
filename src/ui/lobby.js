@@ -16,6 +16,7 @@ import { RARITIES } from '../game/weapons.js';
 import * as F from '../game/fortschritt.js';
 import { kontoName } from '../game/konto.js';
 import { createBuehne } from './buehne.js';
+import { createStatistik } from './statistik.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -321,6 +322,8 @@ export function createLobby({ onLook, onEmote, poseOf, renderer = null, grafik =
     $('lbEpInfo').textContent = `EP pro Minute ${F.EP.minute}, pro Runde ${F.EP.match}, pro Eliminierung ${F.EP.kill}, pro Sieg ${F.EP.sieg}.`;
   }
 
+  const statistik = lobby.statistik = createStatistik({ el: $('lbStatistik'), esc });
+
   // ---------- Reiter ----------
   function tab(name) {
     for (const b of intro.querySelectorAll('[data-tab]')) b.setAttribute('aria-selected', b.dataset.tab === name);
@@ -329,12 +332,13 @@ export function createLobby({ onLook, onEmote, poseOf, renderer = null, grafik =
     if (name !== 'spind' && (lobby.preview || lobby.emoteId || lobby.kat !== 'skin')) { lobby.preview = null; lobby.emoteId = null; lobby.kat = 'skin'; rebuild(); }
     if (name === 'spind') hudSpind();
     if (name === 'fortschritt') hudFortschritt();
+    if (name === 'statistik') statistik.zeigen();
   }
   intro.querySelector('.lb-tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) tab(b.dataset.tab); });
 
   hudLevel(); rebuild(); setMyTag();
   const q = new URLSearchParams(location.search);
-  tab(['spind', 'fortschritt'].includes(q.get('lobby')) ? q.get('lobby') : 'spielen');
+  tab(['spind', 'fortschritt', 'statistik'].includes(q.get('lobby')) ? q.get('lobby') : 'spielen');
   if (KATEGORIEN[q.get('kat')]) { lobby.kat = q.get('kat'); rebuild(); hudSpind(); }
   document.body.classList.toggle('lobby-offen', !!buehne); weiter();
   bereit?.then(() => { if (!buehne) return; buehne.neu(); offen.length = 0; for (const k of thumbs.keys()) offen.push(k); thumbs.clear(); if (intro.dataset.tab === 'spind') hudSpind(); });
@@ -342,7 +346,7 @@ export function createLobby({ onLook, onEmote, poseOf, renderer = null, grafik =
   /** Profil wurde gewechselt (anderer Name) oder vom Host übernommen: Auswahl, Stufe und Spind neu zeigen */
   lobby.refreshProfil = () => {
     lobby.skinId = F.getAuswahl('skin'); lobby.gliderId = F.getAuswahl('gleiter'); lobby.preview = null;
-    hudLevel(); setMyTag(); rebuild(); hudSpind(); if (intro.dataset.tab === 'fortschritt') hudFortschritt();
+    hudLevel(); setMyTag(); rebuild(); hudSpind(); if (intro.dataset.tab === 'fortschritt') hudFortschritt(); if (intro.dataset.tab === 'statistik') statistik.zeigen();
   };
   lobby.skin = () => lobby.skinId;
   lobby.glider = () => lobby.gliderId;

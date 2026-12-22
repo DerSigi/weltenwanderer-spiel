@@ -1,8 +1,10 @@
 // Spielerprofile nach Benutzername: Fortschritt (EP, Runden, …) und gewählter Skin/Gleiter.
 // Läuft im Browser (fortschritt.js, Browser-Host) und auf dem Node-Server (gamelogic.js).
-// Ein Profil: { d: { sekunden, matches, kills, siege, ep }, skin, glider, ts } – ts = Zeitpunkt der letzten Skin-/Gleiterwahl (ms).
+// Ein Profil: { d: { sekunden, matches, kills, siege, ep, stat }, skin, glider, ts } – ts = Zeitpunkt der letzten Skin-/Gleiterwahl (ms).
+// d.stat = Zahlen je Spielart und Partner (statistik.js).
 import { cleanSkin, cleanGlider } from './skinIds.js';
 import { cleanKonto } from './konto.js';
+import { cleanStat, mergeStat } from './statistik.js';
 
 export const STAT_KEYS = ['sekunden', 'matches', 'kills', 'siege', 'ep'];
 const MAX_WERT = 1e9, MAX_PROFILE = 2000;
@@ -17,6 +19,7 @@ const zahl = (v, max = MAX_WERT) => { v = Math.floor(+v); return Number.isFinite
 export function cleanProfil(p) {
   p = p && typeof p === 'object' ? p : {};
   const d = {}; for (const k of STAT_KEYS) d[k] = zahl(p.d?.[k]);
+  d.stat = cleanStat(p.d?.stat);
   return { d, skin: cleanSkin(p.skin), glider: cleanGlider(p.glider), ts: zahl(p.ts, 1e14) };
 }
 /** Zwei Stände zusammenführen: Werte können nur wachsen, die neuere Skin-/Gleiterwahl gewinnt. */
@@ -24,6 +27,7 @@ export function mergeProfil(a, b) {
   if (!a) return cleanProfil(b); if (!b) return cleanProfil(a);
   a = cleanProfil(a); b = cleanProfil(b);
   const d = {}; for (const k of STAT_KEYS) d[k] = Math.max(a.d[k], b.d[k]);
+  d.stat = mergeStat(a.d.stat, b.d.stat);
   const neu = b.ts > a.ts ? b : a;
   return { d, skin: neu.skin, glider: neu.glider, ts: neu.ts };
 }

@@ -93,7 +93,7 @@ body.lobby-offen #intro:not([data-tab=spielen]){background:linear-gradient(270de
 .lb-friends p{margin:0 0 .8em;color:#c9cbc5}
 #intro:has(#lbFriends:not([hidden])) .lb-tag.holo{visibility:hidden} /* offene Liste zeigt dieselben Knöpfe */
 /* Spind und Fortschritt: große Fläche rechts, Einzelheiten links unten neben der Figur */
-.lb-pane:is([data-pane=spind],[data-pane=fortschritt]){right:var(--rand);top:6em;bottom:2.4em;width:min(52vw,58em);display:flex;flex-direction:column;animation:hineinR .28s ease-out}
+.lb-pane:is([data-pane=spind],[data-pane=fortschritt],[data-pane=statistik]){right:var(--rand);top:6em;bottom:2.4em;width:min(52vw,58em);display:flex;flex-direction:column;animation:hineinR .28s ease-out}
 .lb-kopf{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:1em}.lb-kopf .sub{margin:0;color:var(--leise)}#intro .lb-kopf .reiter button{font-size:1.45em}
 .lb-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(8.6em,1fr));gap:.6em;overflow:auto;padding:3px .6em 1em 3px;margin:-3px;flex:1;min-height:0;scrollbar-width:thin;scrollbar-color:#ece7db40 #0000;align-content:start;grid-auto-rows:max-content}
 #intro .lb-card{position:relative;overflow:hidden;background:linear-gradient(#20262a,#12171a);transition:transform .12s}
@@ -203,7 +203,7 @@ body.lobby-offen #intro:not([data-tab=spielen]){background:linear-gradient(270de
 /* ---------- Kleine Fenster ---------- */
 @media(max-width:1150px){.lb-top{gap:1.4em}.lb-logo,#lbLevel>div{display:none}}
 @media(max-width:900px){.lb-top{gap:1em;padding-top:1.2em;flex-wrap:wrap}.lb-tabs{gap:1em}#intro .lb-tabs button{font-size:1.2em}.rufname{order:3}
-  .lb-friends{display:none}.lb-pane:is([data-pane=spind],[data-pane=fortschritt]){left:var(--rand);width:auto;top:48vh;bottom:1em}.lb-detail{bottom:auto;top:5em}.lb-detail #lbSkinName b{font-size:2.2em}.lb-detail #lbSkinName span{display:none}
+  .lb-friends{display:none}.lb-pane:is([data-pane=spind],[data-pane=fortschritt],[data-pane=statistik]){left:var(--rand);width:auto;top:48vh;bottom:1em}.lb-detail{bottom:auto;top:5em}.lb-detail #lbSkinName b{font-size:2.2em}.lb-detail #lbSkinName span{display:none}
   #menue{grid-template-columns:1fr;grid-template-rows:auto 1fr;padding-top:1.5em}.me-links h1{font-size:2.2em}.me-links nav{flex-flow:row wrap;gap:0 1em}#menue nav hr{display:none}#menue nav button{font-size:1.2em}#help{columns:1}.me-zeile{grid-template-columns:minmax(0,1fr) 9em 3.2em}}
 @media(max-height:560px){.karte{height:6.5em}.karte span.info,#mpinfo{display:none}.lb-pane[data-pane=spielen],.lb-rechts,.lb-detail{bottom:.8em}.haupt b{font-size:1.9em}#endtitle{font-size:5em}#menue{padding-top:1.4em;padding-bottom:2.4em}.me-links h1{font-size:2.2em}#menue nav button{font-size:1.3em;padding:.1em 0}#menue nav hr{margin:.35em 0}}
 @media(prefers-reduced-motion:reduce){#intro *,#menue,#menue *,#endscreen *{animation:none!important;transition:none!important}}
@@ -223,3 +223,12 @@ body.lobby-offen #intro:not([data-tab=spielen]){background:linear-gradient(270de
 #lbHaus .acts{flex-wrap:wrap;justify-content:flex-end;max-width:62%}
 #einladung{position:fixed;left:50%;top:5.5em;transform:translateX(-50%);z-index:96;padding:.9em 1.4em 1em;background:#070a0cf5;border-bottom:3px solid var(--bern);color:var(--weiss);font:500 clamp(15px,2vmin,26px) var(--tech);text-align:center;pointer-events:auto}#einladung[hidden]{display:none}
 #einladung b{display:block;font-size:1.3em;font-weight:600}#einladung span{color:var(--leise)}#einladung div{display:flex;gap:.6em;justify-content:center;margin-top:.7em}#einladung button{font:600 1.05em var(--tech);padding:.4em 1.1em;border:0;cursor:pointer;background:var(--weiss);color:var(--tinte)}#einladung button+button{background:var(--flaeche2);color:var(--weiss)}#einladung button:hover{background:var(--bern);color:var(--tinte)}
+/* Reiter „Statistiken“ (ui/statistik.js) */
+.st-zahlen{display:grid;grid-template-columns:repeat(6,auto);justify-content:space-between;gap:1em 1.4em;margin-bottom:1.6em}.st-zahlen b{display:block;font-size:2.7em;line-height:.95;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}.st-zahlen small{color:var(--leise)}
+.st-rolle{flex:1;min-height:0;overflow:auto;padding-right:.6em;scrollbar-width:thin;scrollbar-color:#ece7db40 #0000}
+.st-tab{width:100%;border-collapse:collapse;font-size:1.1em;font-variant-numeric:tabular-nums}.st-tab :is(th,td){padding:.42em 0 .42em 1em;text-align:right;white-space:nowrap}.st-tab :is(th,td).l{padding-left:0;text-align:left}.st-tab th{padding-top:0;font-size:.9em;font-weight:500;color:var(--leise)}.st-tab td{border-top:1px solid var(--linie)}.st-tab td.l{font-weight:600}
+.st-tab tr.leer td{color:var(--leise)}.st-tab tr.ich td{color:var(--bern)}.st-tab td.platz{width:1.9em;padding-left:0;text-align:left;color:var(--leise)}
+#intro .st-tab th button{font-weight:500;color:var(--leise)}#intro .st-tab th button:hover{color:var(--weiss)}#intro .st-tab th[aria-sort] button{color:var(--weiss);border-bottom:2px solid var(--bern)}
+.st-rolle h2{margin:1.3em 0 .5em}.st-rolle p{margin:.6em 0 0;color:#c9cbc5}.st-rolle p.klein{font-size:.92em;color:var(--leise)}
+#intro .st-arten{display:flex;flex-wrap:wrap;gap:.35em;margin-bottom:1.1em}#intro .st-arten button{padding:.35em .8em;font-weight:600;background:var(--flaeche2);color:#d3d2ca}#intro .st-arten button:hover{color:var(--weiss)}#intro .st-arten button[aria-pressed=true]{background:var(--weiss);color:var(--tinte)}
+@media(max-width:900px){.st-zahlen{grid-template-columns:repeat(3,auto)}.st-tab :is(th,td){padding-left:.6em}}
