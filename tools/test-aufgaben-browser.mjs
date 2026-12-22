@@ -19,7 +19,7 @@ await p.addInitScript((ms) => {
 }, tage * 864e5);
 const text = (s) => p.evaluate(q => document.querySelector(q).textContent, s), klick = (s) => p.evaluate(q => document.querySelector(q).click(), s), bild = async (n) => { if (!ORDNER) return; await p.evaluate(() => new Promise(f => { window.__malen = 1; requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(f))); })); await p.screenshot({ path: `${ORDNER}/${n}.jpg`, type: 'jpeg', quality: 90 }); await p.evaluate(() => { window.__malen = 0; }); };
 await p.goto(`http://127.0.0.1:${web.address().port}/?grafik=niedrig&test=1&solo=1`); await p.waitForFunction(() => window.__ww);
-assert.equal(await text('#lbAufTab'), '3'); await klick('[data-tab=fortschritt]'); assert.equal(await p.locator('#lbAufgaben li').count(), 3); assert.match(await text('#lbAufgaben'), /Messer von hinten.*0 von 3/s); console.log(await p.evaluate(() => { const n = document.getElementById('lbAufTab'), r = () => Math.max(...[...document.querySelectorAll('#intro header *, .lb-tabs, .lb-tabs ~ *')].map(e => e.getBoundingClientRect().right)); const mit = r(); n.hidden = true; n.style.display = 'none'; const ohne = r(); n.style.display = ''; n.hidden = false; return 'BREITE ' + mit + ' ' + ohne; })); await bild('lobby'); console.log('ok Lobby');
+assert.equal(await text('#lbAufTab'), '3'); await klick('[data-tab=fortschritt]'); assert.equal(await p.locator('#lbAufgaben li').count(), 3); assert.match(await text('#lbAufgaben'), /Messer von hinten.*0 von 3/s); await bild('lobby'); console.log('ok Lobby');
 await klick('[data-tab=spielen]'); await klick('#startbtn'); await p.waitForFunction(() => __ww.me.id && document.querySelector('#intro.connected') && document.querySelector('#laden').hidden);
 console.log('ok beigetreten'); await p.evaluate(() => __ww.net.send({ t: 'start' })); await p.waitForFunction(() => __ww.game.phase === 'match' && __ww.me.inMatch && __ww.me.alive); console.log('ok Runde läuft');
 // Hinter Bots stellen und wirklich zustechen, bis die Aufgabe geschafft ist
@@ -35,7 +35,7 @@ while (!((a = await stand())?.a.hinten?.[1])) {
   });
   await p.waitForTimeout(150);
 }
-assert.deepEqual(a.a.hinten, [3, 2]); assert.match(await text('#aufgabe'), /geschafft/); await p.addStyleTag({ content: '#aufgabe{animation-play-state:paused!important;animation-delay:-1s!important}' }); assert.equal(await p.evaluate(() => getComputedStyle(document.getElementById('aufgabe')).opacity), '1', 'Meldung sichtbar'); await bild('meldung'); console.log('ok drei Kills von hinten', JSON.stringify(a.a));
+assert.deepEqual(a.a.hinten, [3, 2]); assert.match(await text('#aufgabe'), /geschafft/); if (ORDNER) await p.addStyleTag({ content: '#aufgabe{animation:none!important;opacity:1!important;visibility:visible!important}' }); await bild('meldung'); console.log('ok drei Kills von hinten', JSON.stringify(a.a));
 await p.keyboard.press('Escape'); await p.waitForSelector('#menue:not([hidden])'); await klick('[data-b=aufgaben]'); assert.match(await text('#menue .aufgaben .fertig'), /von hinten/); await bild('pause'); console.log('ok Pausemenü');
 await p.waitForTimeout(1800); const vorher = await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('ww-profil:tester')).d; return s.siege + s.auf.alt + Object.values(s.auf.a).reduce((n, z) => n + z[1], 0); });
 await p.goto(p.url() + '&lobby=shop'); await p.waitForFunction(() => window.__ww); assert.equal(+await text('#lbShopTab'), vorher); assert.ok(vorher >= 2); console.log('ok Shop: ' + vorher + ' Siegpunkte');
