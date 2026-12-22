@@ -52,6 +52,7 @@ export const alcatraz = (ctx) => bauwerk(ctx, {
         [z0 + 0.06, z1 - 0.06].forEach((zf, r) => { const aus = r ? 1 : -1; kasten(XE[0], XE[1], y + 2.25, y + H, zf - 0.05, zf + 0.05, f.anstalt);
           for (let i = 0; i < N; i++) { const x = XE[0] + i * ZB, auf = offen(b, k, r, i), t0 = x + 0.45, t1 = t0 + 0.95; // Tür links, Gitter rechts
             for (let u = x + 0.14; u < x + ZB - 0.08; u += 0.135) if (!(u > t0 && u < t1)) stab(u, zf, y, 2.25); if (!auf) for (let u = t0 + 0.05; u < t1; u += 0.135) stab(u, zf, y, 2.25);
+            { const w = m + aus * (SCH + 0.06); kasten(x + ZB - 0.87, x + ZB - 0.09, y + 0.38, y + 0.54, Math.min(w, w + aus * 1.9), Math.max(w, w + aus * 1.9), f.stahl, 'nur'); } // Pritsche
             optik(() => { for (const v of [0.06, 1.1, 2.18]) { kasten(x + 0.08, t0, y + v, y + v + 0.05, zf - 0.02, zf + 0.02, f.gruenstahl); kasten(t1, x + ZB - 0.08, y + v, y + v + 0.05, zf - 0.02, zf + 0.02, f.gruenstahl); if (!auf) kasten(t0, t1, y + v, y + v + 0.05, zf - 0.02, zf + 0.02, f.gruenstahl); }
               if (auf && nah) { for (let u = 0; u < 7; u++) kasten(t1 + 0.02 + u * 0.13, t1 + 0.045 + u * 0.13, y, y + 2.2, zf + aus * 0.05, zf + aus * 0.075, f.gruenstahl); for (const v of [0.06, 1.1, 2.12]) kasten(t1, t1 + 0.85, y + v, y + v + 0.05, zf + aus * 0.045, zf + aus * 0.08, f.gruenstahl); }
               if (!nah) return; const hi = m + (r ? 1 : -1) * (SCH + 0.06), v = (d) => hi + (r ? d : -d); // Pritsche, Waschbecken, Klo, Brett

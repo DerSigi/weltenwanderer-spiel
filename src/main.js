@@ -416,10 +416,10 @@ let kistenVorlagen = null;
 const kistenVorlage = (g) => { g.userData = {}; g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); return g; };
 /** Kiste in die Szene holen oder herausnehmen. weit = Sichtweite: Häuser der Stadtkarten kürzer, dort sind es tausende. */
 function kisteZeigen(c, d, auge) {
-  const nah = d < c.weit && Math.abs(c.y - auge.y) < (c.weit < 60 ? 14 : 90);
+  const nah = d < c.weit && Math.abs(c.y - auge.y) < (c.weit < 60 ? 7 : 90);
   if (!nah) { if (c.group?.parent) scene.remove(c.group); return; }
   if (!c.group) {
-    const V = (kistenVorlagen ||= { chest: kistenVorlage(C.buildChest(ctx0(1))), crate: kistenVorlage(C.buildAmmoCrate(ctx0(2))) })[c.kind], g = c.group = V.clone(true); g.position.set(c.x, c.y, c.z); g.rotation.y = c.rot;
+    const V = (kistenVorlagen ||= { chest: kistenVorlage(C.buildChest(ctx0(1))), crate: kistenVorlage(C.buildAmmoCrate(ctx0(2))) })[c.kind], g = c.group = V.clone(true); g.position.set(c.x, c.y, c.z); g.rotation.y = c.rot; if (c.weit < 60) g.traverse(o => { o.castShadow = false; }); // im Zimmer: kein Sonnenschatten, spart die Hälfte der Aufrufe
     c.lid = g.getObjectByName('Deckel');
     if (c.opened && c.lid) { c.openT = 1; c.lid.rotation.x = -1.75; }
   }
@@ -439,7 +439,7 @@ function placeContainers() {
   const put = (kind, x, z, rot, hoehe, inside) => {
     for (const a of [-4, 0, 4]) for (const b of [-4, 0, 4]) if (raster.get(feld(x + a, z + b))?.some(c => Math.hypot(c.x - x, c.z - z) < 1.8 && (hoehe == null || Math.abs(c.y - hoehe) < 2))) return false;
     const y = free(x, z, hoehe); if (y == null) return false;
-    const c = { cid: (kind === 'chest' ? 'c' : 'a') + anzahl[kind]++, kind, rot, weit: hoehe == null ? 160 : inside ? 45 : 100, group: null, lid: null, x, y, z, opened: false }, f = feld(x, z);
+    const c = { cid: (kind === 'chest' ? 'c' : 'a') + anzahl[kind]++, kind, rot, weit: hoehe == null ? 160 : inside ? 32 : 100, group: null, lid: null, x, y, z, opened: false }, f = feld(x, z);
     containers.push(c); if (!raster.has(f)) raster.set(f, []); raster.get(f).push(c);
     return true;
   };
