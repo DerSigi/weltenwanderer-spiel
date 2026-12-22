@@ -18,7 +18,7 @@ try {
   await w(() => { const g = __ww.grafik, r = g.render; g.render = (dt, s) => { if (!window.__einmal) { window.__einmal = 1; r(dt, s); } }; document.activeElement?.blur(); }); await p.keyboard.press('o'); await p.waitForFunction(() => !__ww.lobby.visible);
   await w(() => { document.querySelector('#lobbyHint').style.display = 'none'; });
   const D = await w(() => { const I = __ww.world.interaktiv, m = __ww.me.pos, nah = (l, f) => l.map((t, id) => ({ t, id, d: Math.hypot(f(t)[0] - m.x, f(t)[1] - m.z) })).sort((a, b) => a.d - b.d)[0], T = I.tueren.liste.map((t, i) => ({ ...t, i }));
-    const h = nah(T.filter(t => t.art === 'haus'), t => [t.x, t.z]).t, tor = T.find(t => t.art === 'tor'), sch = T.find(t => t.art === 'scheune'); return { h, tor, sch, wi: (({ oben, fuss, dx, dz, aus }) => ({ oben, fuss, dx, dz, aus }))(nah(I.winden, x => [x.oben[0], x.oben[2]]).t), ru: nah(I.rutschen, x => [x.a[0], x.a[2]]).t, gl: I.glocken[0] }; });
+    const h = nah(T.filter(t => t.typ === 'haus'), t => [t.x, t.z]).t, tor = T.find(t => t.typ === 'tor'), sch = T.find(t => t.typ === 'scheune'); return { h, tor, sch, wi: (({ oben, fuss, dx, dz, aus }) => ({ oben, fuss, dx, dz, aus }))(nah(I.winden, x => [x.oben[0], x.oben[2]]).t), ru: nah(I.rutschen, x => [x.a[0], x.a[2]]).t, gl: I.glocken[0] }; });
   const vor = (t, d, q = 0) => [t.x + Math.sin(t.ry) * d + Math.cos(t.ry) * q, 0, t.z + Math.cos(t.ry) * d - Math.sin(t.ry) * q], auf = async (a) => { a[1] = await w(([x, , z]) => __ww.heightAt(x, z), a); return a; };
   const zu = (i) => w((i) => __ww.col.tueren.zustand[i], i);
   await stell(await auf(vor(D.h, 1.7)), [D.h.x, D.h.y + 1.3, D.h.z]); await bis(() => /Tür öffnen/.test(document.querySelector('#prompt').textContent), 'Hinweis an der Tür');

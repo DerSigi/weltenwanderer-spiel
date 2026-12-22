@@ -28,7 +28,7 @@ function durch(t, seite, quer = 0) {
 
 let n = 0;
 T.liste.forEach((t, id) => {
-  const s = Math.sin(t.ry), c = Math.cos(t.ry), ort = `${map} Tür ${id} (${t.art}) bei ${t.x.toFixed(1)}, ${t.z.toFixed(1)}`;
+  const s = Math.sin(t.ry), c = Math.cos(t.ry), ort = `${map} Tür ${id} (${t.typ}) bei ${t.x.toFixed(1)}, ${t.z.toFixed(1)}`;
   for (const q of t.fluegel === 2 ? [-t.b / 4, t.b / 4] : [0]) for (const seite of [1, -1]) {
     const von = new Vector3(t.x + s * seite * 1.2 + q * c, t.y + 1.3, t.z + c * seite * 1.2 - q * s), dir = new Vector3(-s * seite, 0, -c * seite);
     T.zuruecksetzen(); assert.ok(durch(t, seite, q) < 0, ort + ': zu, aber man kommt durch');
@@ -56,7 +56,7 @@ for (const s of I.rutschen) {
 // Server
 const g = new GameServer(col); let now = 1e6; g.now = () => now; g.map = map; const post = [], conn = { send: s => post.push(JSON.parse(s)) }, conn2 = { send() {} };
 const p = g.join(conn, 'A'), o = g.join(conn2, 'B'); assert.deepEqual(post[0].tueren, []);
-const id = T.liste.findIndex(t => t.art === 'haus'), t = T.liste[id], s = Math.sin(t.ry), c = Math.cos(t.ry), stell = (q, d) => { q.state = { p: [t.x + s * d, t.y, t.z + c * d], po: 'idle' }; }, los = () => { now += 300; zeit += 5000; g.handle(conn, { t: 'nutze', was: 'tuer', id }); };
+const id = T.liste.findIndex(t => t.typ === 'haus'), t = T.liste[id], s = Math.sin(t.ry), c = Math.cos(t.ry), stell = (q, d) => { q.state = { p: [t.x + s * d, t.y, t.z + c * d], po: 'idle' }; }, los = () => { now += 300; zeit += 5000; g.handle(conn, { t: 'nutze', was: 'tuer', id }); };
 stell(p, 8); stell(o, 30); los(); assert.equal(T.zustand[id], 0, 'aus 8 m Entfernung');
 stell(p, 1.2); los(); assert.equal(T.zustand[id], -1, 'schwingt vom Öffnenden weg'); assert.ok(post.some(m => m.t === 'tuer' && m.id === id && m.z === -1 && m.by === p.id));
 g.handle(conn, { t: 'nutze', was: 'tuer', id }); assert.equal(T.zustand[id], -1, 'zu schnell hintereinander');
