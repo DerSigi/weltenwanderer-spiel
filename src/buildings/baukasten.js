@@ -99,8 +99,8 @@ export function sammler(ctx) {
           }
           let drin = !!I; if (immer) drin = true; else if (typeof I === 'function') { for (let k = i; k < i + 9 && drin; k += 3) drin = I(P0[k], P0[k + 1], P0[k + 2]); } else if (I) for (let k = i; k < i + 9; k += 3) drin &&= Math.abs(P0[k]) < I[0] && Math.abs(P0[k + 2]) < I[1] && P0[k + 1] > I[2] - 0.05 && P0[k + 1] < I[3];
           for (let k = 0; k < 3; k++) {
-            const j = i / 3 + k, x = P0[i + k * 3], y = P0[i + k * 3 + 1], w = P0[i + k * 3 + 2];
-            if (hirn) { uv[j * 2] = tx * (x - mx) + ty * (y - my) + tz * (w - mz); uv[j * 2 + 1] = fx * (x - mx) + fy * (y - my) + fz * (w - mz); } else { uv[j * 2] = tx * x + ty * y + tz * w + u0; uv[j * 2 + 1] = fx * x + fy * y + fz * w + o2; }
+            const j = i / 3 + k, x = P0[i + k * 3], y = P0[i + k * 3 + 1], w = P0[i + k * 3 + 2], lx = S.lokal ? mx : 0, ly = S.lokal ? my : 0, lz = S.lokal ? mz : 0; // lokal: Teile in Weltkoordinaten (UV in mm reicht nur ±32 m)
+            if (hirn) { uv[j * 2] = tx * (x - mx) + ty * (y - my) + tz * (w - mz); uv[j * 2 + 1] = fx * (x - mx) + fy * (y - my) + fz * (w - mz); } else { uv[j * 2] = tx * (x - lx) + ty * (y - ly) + tz * (w - lz) + u0; uv[j * 2 + 1] = fx * (x - lx) + fy * (y - ly) + fz * (w - lz) + o2; }
             zus[j * 4] = drin ? S.licht === 'gleich' ? 194 : S.licht ? 204 : 255 : 0; zus[j * 4 + 1] = zf * 255; zus[j * 4 + 2] = faser && L.breit || mauer && Math.abs(ny) < 0.5 ? 255 : 0; zus[j * 4 + 3] = hirn ? 255 : 0;
           }
           if (unten && ny < -0.3) unten.push(i);

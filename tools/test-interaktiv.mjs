@@ -71,6 +71,8 @@ for (const s of I.rutschen) {
   frei([s.unten[0], heightAt(s.unten[0], s.unten[2]) + 0.05, s.unten[2]], 'Seilrutsche unten');
   for (let d = 3; d < s.len - 1.5; d += 1.5) { const k = d / s.len; frei([s.a[0] + s.dx * d, seilHoehe(s, k) - SEIL_HANG, s.a[2] + s.dz * d], 'Seilrutsche nach ' + d + ' m'); assert.ok(seilHoehe(s, k) - SEIL_HANG > heightAt(s.a[0] + s.dx * d, s.a[2] + s.dz * d), map + ' Seilrutsche schleift am Boden'); }
 }
+// Ahrweiler hat offene Durchgänge statt Türen (dafür tools/test-ahrweiler.mjs)
+if (!T.liste.length) { console.log(`OK · ${map}: keine Türen`); process.exit(0); }
 // Server
 const g = new GameServer(col); let now = 1e6; g.now = () => now; g.map = map; const post = [], conn = { send: s => post.push(JSON.parse(s)) }, conn2 = { send() {} };
 const p = g.join(conn, 'A'), o = g.join(conn2, 'B'); assert.deepEqual(post[0].tueren, []);

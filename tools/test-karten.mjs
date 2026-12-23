@@ -23,7 +23,7 @@ function collisionFor(map) {
   return w.col;
 }
 
-assert.deepEqual(MAPS.map(m => m.id), ['insel', 'fjord', 'mesa', 'delta', 'stadt', 'viertel', 'weisseshaus', 'bank', 'alcatraz', 'louvre']);
+assert.deepEqual(MAPS.map(m => m.id), ['insel', 'fjord', 'mesa', 'delta', 'stadt', 'ahrweiler', 'viertel', 'weisseshaus', 'bank', 'alcatraz', 'louvre']);
 const game = new GameServer(collisionFor('insel'), { collisionFor });
 const inbox = (name) => { const list = []; return { name, list, send: s => list.push(JSON.parse(s)) }; };
 const host = inbox('Host'), guest = inbox('Gast');
@@ -37,7 +37,7 @@ try {
   game.handle(guest, { t: 'settings', map: 'mesa' }); assert.equal(game.map, 'insel');
   game.handle(host, { t: 'settings', map: 'gibtsnicht' }); assert.equal(game.map, 'insel');
 
-  for (const id of ['fjord', 'mesa', 'delta', 'stadt', 'insel']) {
+  for (const id of ['fjord', 'mesa', 'delta', 'stadt', 'ahrweiler', 'insel']) {
     host.list.length = guest.list.length = 0;
     game.handle(host, { t: 'settings', map: id, teamSize: 1, botCount: 6 });
     assert.equal(game.map, id); assert.equal(MAP_ID, id);
