@@ -33,6 +33,7 @@ import { createClan } from './ui/clan.js';
 import { buildAirship, buildGlider } from './vehicles/airship.js';
 import { zeigeGleiter } from './vehicles/schirm.js';
 import * as C from './items/containers.js';
+import { beuteAnmelden, beuteZeigen } from './game/beuteSicht.js';
 import { kistenModelle } from './game/kistenModelle.js';
 import { kistenUmfeld } from './world/kistenRaster.js';
 import { createLocalConnection, createWsConnection, LOBBY, TEAM_COLORS, MEDS, MAX_BOTS } from './net/gamelogic.js';
@@ -513,12 +514,12 @@ function addItem(item) {
   if (items.has(item.id)) return;
   const y = itemGroundY(item.x, item.z, item.y);
   const g = new THREE.Group(); g.position.set(item.x, y, item.z);
-  let model;
+  let model, stufe;
   if (item.k === 'w') {
-    const def = WEAPONS[item.w]; if (!def) return; const rar = RARITIES[def.rarity];
+    const def = WEAPONS[item.w]; if (!def) return; stufe = def.rarity;
     model = weaponModel(item.w); model.scale.setScalar(1.15); model.position.y = 0.05; model.rotation.set(0, item.id * 2.4, Math.PI / 2 - 0.06, 'YXZ'); fundmarke(g, def.rarity); // liegt auf der Seite
   } else if (item.k === 'g') {
-    const def = GEAR[item.g]; if (!def) return; const rk = gearRarity(item), rar = RARITIES[rk];
+    const def = GEAR[item.g]; if (!def) return; const rk = stufe = gearRarity(item);
     model = gearModel(item.g, rk); model.scale.setScalar(1.2); model.position.y = 0.02; model.rotation.y = item.id * 2.4; fundmarke(g, rk);
   } else if (item.k === 'm') {
     if (!MEDS[item.m]) return; model = medModel(item.m); model.position.y = 0.015; model.rotation.y = item.id * 2.4;
@@ -526,7 +527,7 @@ function addItem(item) {
     if (!AMMO[item.a]) return;
     model = ammoModel(item.a); model.scale.setScalar(1.2); model.position.y = 0.015; model.rotation.y = item.id * 2.4;
   }
-  g.add(model); g.userData = { item, model, phase: Math.random() * 6 };
+  g.add(model); g.userData = { item, model, phase: Math.random() * 6 }; beuteAnmelden(g, item.k, stufe);
   scene.add(g); items.set(item.id, g);
 }
 function removeItem(id) { const g = items.get(id); if (g) { scene.remove(g); items.delete(id); } }
@@ -1860,7 +1861,7 @@ function update(dt, t) {
   messung.teil('leben');
   for (const u of world.animated) u(t);
   gear.update(dt, t, serverNow()); interaktiv.update(dt, t, lodZoom); fahrzeuge.update(dt, lodZoom);
-  kistenZeichnen(kistenSicht.bei(me.pos.x, me.pos.z), camera, lodZoom);
+  kistenZeichnen(kistenSicht.bei(me.pos.x, me.pos.z), camera, lodZoom); beuteZeigen(items.values(), scene, camera.position, lodZoom / detailweite.wert);
   himmel.position.copy(camera.position); himmel.material.uniforms.time.value = t; himmel.material.uniforms.uHoch.value = modus.surf ? 1 : 0;
   effekte.update(dt); schiessstand.update(dt); updateDamageNumbers(dt);
 
