@@ -133,7 +133,7 @@ function switchWorld(id) {
   id = cleanMap(id); if (id === world.map) return false;
   world.dispose(); world = buildWorld(scene, { lowDetail: !!SHOT, map: id });
   maske = grundrisse(world.colliders, world.grundrisse); karte = null; world.colliders.push(...standBau.userData.fest); col.reset(world.colliders, world.terrain, world.instanzen, world.plan?.netz); world.colliders.length = 0;
-  for (const c of containers) if (c.group) scene.remove(c.group); containers.length = 0; placeContainers();
+  kistenLeeren(); containers.length = 0; placeContainers();
   for (const iid of [...items.keys()]) removeItem(iid);
   for (const [rid, r] of remotes) if (r.dummy) removeRemote(rid);
   teamMap.refresh(); blood.clear(); interaktiv.neueWelt(); grafik.neueWelt(world.terrain); world.gras?.userData.dichte(grafik.qualitaet.gras);
@@ -455,7 +455,7 @@ const containers = []; // { cid, kind, rot, weit, group, lid, x, y, z, opened };
 let kistenVorlagen = null, kistenSicht;
 const bewegteDeckel = new Set();
 const kistenVorlage = (g) => { g.userData = {}; g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); return g; };
-const { zeigen: kisteZeigen, entfernen: kisteEntfernen } = kistenModelle(scene, kind => {
+const { zeigen: kisteZeigen, entfernen: kisteEntfernen, zeichnen: kistenZeichnen, leeren: kistenLeeren } = kistenModelle(scene, kind => {
   kistenVorlagen ||= { chest: kistenVorlage(C.buildChest(ctx0(1))), crate: kistenVorlage(C.buildAmmoCrate(ctx0(2))) };
   return kistenVorlagen[kind];
 }, bewegteDeckel);
@@ -1824,7 +1824,8 @@ function update(dt, t) {
   // Welt
   messung.teil('leben');
   for (const u of world.animated) u(t);
-  gear.update(dt, t, serverNow()); interaktiv.update(dt, t); fahrzeuge.update(dt, lodZoom);
+  gear.update(dt, t, serverNow()); interaktiv.update(dt, t, lodZoom); fahrzeuge.update(dt, lodZoom);
+  kistenZeichnen(kistenSicht.bei(me.pos.x, me.pos.z), camera, lodZoom);
   himmel.position.copy(camera.position); himmel.material.uniforms.time.value = t; himmel.material.uniforms.uHoch.value = modus.surf ? 1 : 0;
   effekte.update(dt); schiessstand.update(dt); updateDamageNumbers(dt);
 
@@ -2139,6 +2140,7 @@ document.addEventListener('pointerlockchange', () => {
 // Testmodus: auf die Texturen warten, dann mehrere Bilder zeichnen (Umgebungskarte, Spiegelungen und Belichtung brauchen Vorlauf)
 async function testBild() {
   for (const c of kistenSicht.bei(camera.position.x, camera.position.z)) kisteZeigen(c, Math.hypot(c.x - camera.position.x, c.z - camera.position.z), camera.position);
+  kistenZeichnen(kistenSicht.bei(camera.position.x, camera.position.z), camera);
   await texturenBereit; await new Promise(f => setTimeout(f, 60));
   for (let i = 0; i < 3; i++) grafik.render(0.0001, i === 0);
 }

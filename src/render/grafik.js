@@ -58,9 +58,24 @@ export function createGrafik(renderer, scene, camera, himmel) {
   const schattenCam = new THREE.PerspectiveCamera(), kaskaden = sonne.shadow.updateMatrices.bind(sonne.shadow);
   sonne.shadow.updateMatrices = (licht, cam) => {
     if (!cam?.isPerspectiveCamera) return kaskaden(licht, cam);
-    const fov = Math.min(120, Math.ceil(cam.fov / cam.zoom / 20) * 20), s = schattenCam; if (s.fov !== fov || s.aspect !== cam.aspect) { s.fov = fov; s.aspect = cam.aspect; s.near = 0.5; s.far = cam.far; s.updateProjectionMatrix(); }
-    s.matrixWorld.copy(cam.matrixWorld); s.matrixWorldInverse.copy(cam.matrixWorldInverse); kaskaden(licht, s);
+    const fov = schattenFov(cam), s = schattenCam; if (s.fov !== fov || s.aspect !== cam.aspect) { s.fov = fov; s.aspect = cam.aspect; s.near = 0.5; s.far = cam.far; s.updateProjectionMatrix(); }
+    s.matrixWorld.copy(cam.matrixWorld); s.matrixWorldInverse.copy(cam.matrixWorldInverse);
+    einBild = false; // three fragt die Zahl vor diesem Aufruf für die Schattenkarte ab, danach für die Beleuchtung: die braucht immer beide
+    const fern = sonne.shadow.getMatrix(1); if (nurNah) fernAlt.copy(fern); // ohne neues Schattenbild gilt auch die alte Lage
+    kaskaden(licht, s); if (nurNah) fern.copy(fernAlt);
   };
+  // Die ferne Kaskade (der Großteil aller Schatten-Zeichenaufrufe) wird nur jedes zweite Bild erneuert: Dort bewegt sich
+  // in einem Bild nichts Sichtbares. Springt, dreht oder zoomt die Kamera, sofort wieder, sonst fehlte am Rand der Schatten.
+  let nurNah = false, einBild = false; const fernAlt = new THREE.Matrix4(), fernOrt = new THREE.Vector3(), fernDrehung = new THREE.Quaternion(); let fernFov = 0, fernKarte = null;
+  const schattenFov = (cam) => Math.min(120, Math.ceil(cam.fov / cam.zoom / 20) * 20);
+  sonne.shadow.getViewportCount = () => einBild ? 1 : 2;
+  function schattenPlanen(cam, alles) {
+    const karte = sonne.shadow.map;
+    nurNah = !alles && !nurNah && !!karte && karte === fernKarte && !renderer.shadowMap.needsUpdate && schattenFov(cam) === fernFov && cam.position.distanceToSquared(fernOrt) < 4 && cam.quaternion.angleTo(fernDrehung) < 0.12;
+    einBild = nurNah;
+    if (!nurNah) { fernKarte = karte; fernFov = schattenFov(cam); fernOrt.copy(cam.position); fernDrehung.copy(cam.quaternion); }
+    if (karte) { karte.scissorTest = nurNah; karte.scissor.set(0, 0, karte.width / 2, karte.height); } // nur die nahe Hälfte löschen
+  }
   // Kleinteile (Griffe, Latten, Töpfe) werfen in der fernen Kaskade keinen sichtbaren Schatten: weglassen spart tausende Aufrufe
   [0.05, 0.55].forEach((klein, i) => { const f = sonne.shadow.getFrustum(i), pruefen = THREE.Frustum.prototype.intersectsObject;
     f.intersectsObject = (o) => { if (!o.isInstancedMesh && !o.isSkinnedMesh) { const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); const e = o.matrixWorld.elements; if (g.boundingSphere.radius * Math.hypot(e[0], e[1], e[2]) < klein) return false; } return pruefen.call(f, o); }; });
@@ -229,6 +244,7 @@ export function createGrafik(renderer, scene, camera, himmel) {
       messen(dt);
       messung.teil('umgebung', true); umgebung(sofort || !umBereit, dt);
       ssrUniforms.uVorbild.value = halb.texture; ssrUniforms.uSSR.value = G.uSprung.value ? 0 : Q.ssr;
+      schattenPlanen(camera, sofort);
       messung.teil('welt', true); renderer.setRenderTarget(bild); renderer.clear(); renderer.render(scene, camera); messung.teil('nach', true);
       G.uInvP.value.copy(camera.projectionMatrixInverse); G.uInvV.value.copy(camera.matrixWorld); G.uP.value.copy(camera.projectionMatrix); G.uAuge.value.setFromMatrixPosition(camera.matrixWorld);
       VP.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);

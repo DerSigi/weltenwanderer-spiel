@@ -4,11 +4,11 @@
 import * as THREE from 'three';
 import { TUER_ZEIT, TUER_WINKEL, GRIFF_WEITE } from '../world/tueren.js';
 import { SEIL_HANG, seilHoehe } from '../world/interaktiv.js';
-import { BLATT, baueBlatt, baueAusleger, baueWinde, baueSeilbock, baueRolle, baueGlockenseil } from '../buildings/beweglich.js';
+import { BLATT, baueBlatt, baueBlattFern, baueAusleger, baueWinde, baueSeilbock, baueRolle, baueGlockenseil } from '../buildings/beweglich.js';
 import { ART } from './effekte.js';
 import { armIK } from '../characters/player.js';
 
-const SICHT = 120, MAX_BLATT = 600, VOEGEL = 14, SCHWAERME = 3; // m, Blätter zusammen, Vögel je Schwarm
+const SICHT = 120, FERN = 35, MAX_BLATT = 600, VOEGEL = 14, SCHWAERME = 3; // m, Blätter zusammen, Vögel je Schwarm
 const TOENE = [0xffffff, 0xd8cdbd, 0xb9c0b4, 0xe6d3b8].map(c => new THREE.Color(c));
 const OBEN = new THREE.Vector3(0, 1, 0), _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _e = new THREE.Euler(), _v = new THREE.Vector3();
 const sanft = (k) => k * k * (3 - 2 * k);
@@ -18,7 +18,7 @@ export class InteraktivClient {
   constructor(ctx) {
     Object.defineProperties(this, Object.getOwnPropertyDescriptors(ctx));
     this.anim = new Map(); this.schmutzig = true; this.auge = new THREE.Vector3(1e9, 0, 0); this.leben = true;
-    this.blaetter = {}; this.gruppe = null; this.rauchT = 0; this.ton = 0; this.schwaerme = [];
+    this.blaetter = {}; this.zoom = 1; this.gruppe = null; this.rauchT = 0; this.ton = 0; this.schwaerme = [];
     this.grafik.onStufe(q => { this.leben = q.gras > 0.3; this.vogelNetz && (this.vogelNetz.visible = this.leben); });
     this.neueWelt();
   }
@@ -153,9 +153,10 @@ export class InteraktivClient {
   klick(at, k, f) { this.sound.click(f, 0.06, 0.35 * k, 'bandpass', 2.5, 0, at === this.me.pos ? null : at); this.sound.click(f * 2.2, 0.04, 0.2 * k, 'bandpass', 3, 0.05, at === this.me.pos ? null : at); }
 
   // ---------- Türblätter zeichnen ----------
-  zeichne(art) {
-    return this.blaetter[art] ??= this.modell('blatt-' + art, () => baueBlatt(this.bauCtx(), art)).map(t => {
-      const im = new THREE.InstancedMesh(t.geometry, t.material, MAX_BLATT); im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.castShadow = im.receiveShadow = true; im.frustumCulled = false; im.count = 0;
+  zeichne(art, fern) {
+    const name = fern ? art + '-fern' : art;
+    return this.blaetter[name] ??= this.modell('blatt-' + name, () => (fern ? baueBlattFern : baueBlatt)(this.bauCtx(), art)).map(t => {
+      const im = new THREE.InstancedMesh(t.geometry, t.material, MAX_BLATT); im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.receiveShadow = true; im.castShadow = !fern; im.frustumCulled = false; im.count = 0;
       im.setColorAt(0, TOENE[0]); im.name = 'Türblätter'; this.scene.add(im); return im;
     });
   }
@@ -165,11 +166,11 @@ export class InteraktivClient {
     // Zellen von innen nach außen, damit bei sehr vielen Türen die nahen Vorrang haben
     for (let r = 0; r <= n; r++) for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j += Math.abs(i) === r ? 1 : 2 * r || 1) {
       for (const id of T.zelle(cx + i * 16, cz + j * 16) || []) {
-        const t = T.liste[id], bl = BLATT[t.blatt] ? t.blatt : t.typ; zahl[bl] ??= 0; if (this.gesehen.has(id) || Math.hypot(t.x - cx, t.z - cz) > SICHT || summe + t.fluegel > MAX_BLATT) continue; this.gesehen.add(id); summe += t.fluegel;
-        const netze = this.zeichne(bl), w = (this.anim.get(id)?.jetzt ?? T.zustand[id]) * TUER_WINKEL, [bw, bh] = BLATT[bl];
+        const t = T.liste[id], bl = BLATT[t.blatt] ? t.blatt : t.typ, weg = Math.hypot(t.x - cx, t.z - cz); if (this.gesehen.has(id) || weg > SICHT || summe + t.fluegel > MAX_BLATT) continue; this.gesehen.add(id); summe += t.fluegel;
+        const fern = weg * this.zoom > FERN, name = fern ? bl + '-fern' : bl; zahl[name] ??= 0; const netze = this.zeichne(bl, fern), w = (this.anim.get(id)?.jetzt ?? T.zustand[id]) * TUER_WINKEL, [bw, bh] = BLATT[bl];
         for (let b = 0; b < t.fluegel; b++) {
           const o = T.blatt(t, b, w); _m.compose(_p.set(o.ax, t.y + 0.01, o.az), _q.setFromAxisAngle(OBEN, T.drehung(t, b, w)), _s.set(o.w / bw, (t.h - 0.02) / bh, 1));
-          for (const im of netze) { im.setMatrixAt(zahl[bl], _m); im.setColorAt(zahl[bl], TOENE[t.blatt ? 0 : id % TOENE.length]); } zahl[bl]++;
+          for (const im of netze) { im.setMatrixAt(zahl[name], _m); im.setColorAt(zahl[name], TOENE[t.blatt ? 0 : id % TOENE.length]); } zahl[name]++;
         }
       }
     }
@@ -177,8 +178,9 @@ export class InteraktivClient {
   }
 
   // ---------- jedes Bild ----------
-  update(dt, t) {
-    const me = this.me, c = this.camera.position;
+  update(dt, t, zoom = 1) {
+    const me = this.me, c = this.camera.position, stufe = Math.ceil(zoom * 10) / 10; // Zielfernrohr holt Türen heran
+    if (stufe !== this.zoom) { this.zoom = stufe; this.schmutzig = true; }
     for (const [id, a] of this.anim) { a.t += dt; const k = Math.min(1, a.t / a.dauer); a.jetzt = a.von + (a.nach - a.von) * sanft(k); if (k >= 1) this.anim.delete(id); this.schmutzig = true; }
     if (this.schmutzig || this.auge.distanceToSquared(c) > 36) { this.auge.copy(c); this.schmutzig = false; this.tuerenZeichnen(); }
     // Laufrolle über dem Fahrer, Griff der Winde fährt mit
