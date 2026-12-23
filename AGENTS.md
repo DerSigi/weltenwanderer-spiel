@@ -23,6 +23,7 @@ node tools/test-interaktiv.mjs # Türen, Winden, Seilrutschen auf allen Karten; 
 node tools/test-match.mjs      # Lobby, Bots, Teamgrößen und Rundenwechsel
 node tools/test-modi.mjs [Art] [Karte] # Spielarten: jede läuft mit Bots bis zum Ende (Karte = viertel, weisseshaus, bank, alcatraz, louvre, wiesn, reichstag, grandcentral, luxor, himeji; ohne Angabe Übungsbau)
 node tools/test-orte.mjs [Karte] # kleine Karten: jeder Raum, Startplatz und jedes Ziel erreichbar, Möbel nicht vor Türen
+node tools/test-durchgaenge.mjs [Karte] # kleine Karten: jede Tür, jeder Bogen und Durchbruch von beiden Seiten geradeaus begehbar, Treppen oben und unten frei (LOG=1 zeigt knappe Stellen)
 node tools/test-daecher.mjs [Karte] # kleine Karten: sichtbare Dächer und Flächen haben Kollision, Glaspyramide hält Spieler auf
 node tools/test-schiessstand.mjs [Bildordner] [Karte] # Schießstand: alle Waffen, Ringwertung, Stahl, Klappscheiben, Übung auf Zeit (Browser)
 node tools/test-surf.mjs # Surf-Parcours: ein Autopilot schafft jede Strecke, Bewegung, Server; im Browser: tools/test-surf-browser.mjs [Bildordner] [Stufe]
