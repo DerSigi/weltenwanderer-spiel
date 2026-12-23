@@ -1,0 +1,143 @@
+{
+ "art": "emote",
+ "id": "beispiel-jubelschritt",
+ "name": "Jubelschritt",
+ "desc": "Abwechselnd ein Arm nach oben, dazu in die Knie.",
+ "rarity": "common",
+ "preis": 0,
+ "dauer": 1.6,
+ "bilder": [
+  {
+   "t": 0,
+   "huefte": [
+    0,
+    0.94,
+    0
+   ],
+   "torso": [
+    0,
+    0,
+    0
+   ],
+   "armR": [
+    0,
+    0,
+    25
+   ],
+   "armL": [
+    0,
+    0,
+    -25
+   ],
+   "foreArmR": [
+    20,
+    0,
+    0
+   ],
+   "foreArmL": [
+    20,
+    0,
+    0
+   ]
+  },
+  {
+   "t": 0.4,
+   "huefte": [
+    -0.05,
+    0.86,
+    0
+   ],
+   "torso": [
+    0,
+    0,
+    8
+   ],
+   "armR": [
+    0,
+    0,
+    155
+   ],
+   "armL": [
+    0,
+    0,
+    -40
+   ],
+   "foreArmR": [
+    40,
+    0,
+    0
+   ],
+   "foreArmL": [
+    40,
+    0,
+    0
+   ]
+  },
+  {
+   "t": 0.8,
+   "huefte": [
+    0,
+    0.94,
+    0
+   ],
+   "torso": [
+    0,
+    0,
+    0
+   ],
+   "armR": [
+    0,
+    0,
+    25
+   ],
+   "armL": [
+    0,
+    0,
+    -25
+   ],
+   "foreArmR": [
+    20,
+    0,
+    0
+   ],
+   "foreArmL": [
+    20,
+    0,
+    0
+   ]
+  },
+  {
+   "t": 1.2,
+   "huefte": [
+    0.05,
+    0.86,
+    0
+   ],
+   "torso": [
+    0,
+    0,
+    -8
+   ],
+   "armR": [
+    0,
+    0,
+    40
+   ],
+   "armL": [
+    0,
+    0,
+    -155
+   ],
+   "foreArmR": [
+    40,
+    0,
+    0
+   ],
+   "foreArmL": [
+    40,
+    0,
+    0
+   ]
+  }
+ ]
+}

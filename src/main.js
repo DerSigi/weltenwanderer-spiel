@@ -21,6 +21,8 @@ import { buildSkinnedPlayer, skinById } from './characters/skins/index.js';
 import { createSiegerehrung } from './ui/siegerehrung.js';
 import { karteHtml, kopfHtml, titelHtml } from './ui/ausweis.js';
 import { createLobby } from './ui/lobby.js';
+import { ladeWerkstatt } from './game/werkstatt.js';
+import { createWerkstattFenster } from './ui/werkstatt.js';
 import { createFreunde, helloZusatz, eingeladen } from './ui/freunde.js';
 import { createOnline } from './ui/online.js';
 import { KATEGORIEN, EMOTES, gleiterById, emoteById } from './game/kosmetik.js';
@@ -116,7 +118,8 @@ const gemerkteKarte = (art) => { const l = kartenWahl(art); return (l.find(m => 
 // Bei „Zufällige Karte“ steht bis zum Auslosen die erste Karte der Spielart da.
 const startKarte = (art) => { const id = gemerkteKarte(art); return id === ZUFALL.id ? kartenFuer(art)[0].id : id; };
 // Ist eine Runden-Spielart gemerkt, gleich ihre Karte bauen, sonst lädt das Spiel beim Beitreten ein zweites Mal
-let world = buildWorld(scene, { lowDetail: !!SHOT, map: !SHOT && !params.get('karte') && modusById(chosenArt).arena ? startKarte(modusById(chosenArt)) : startKarte(modusById('royale')) });
+// Testbilder (?shot) zeigen genau die gewünschte Karte, auch eine kleine
+let world = buildWorld(scene, { lowDetail: !!SHOT, map: SHOT && params.get('karte') ? chosenMap : !SHOT && !params.get('karte') && modusById(chosenArt).arena ? startKarte(modusById(chosenArt)) : startKarte(modusById('royale')) });
 let maske = grundrisse(world.colliders, world.grundrisse), karte = null; // Luftbild für Minikarte und Inselkarte (kartenbild.js), entsteht beim ersten Zeichnen
 const luftbild = () => karte ||= luftbildBauen(world.terrain, maske);
 const standBau = baueStand(ctx0(5), scene); world.colliders.push(...standBau.userData.fest); // Schießstand, steht über jeder Karte
@@ -1988,6 +1991,16 @@ const lobby = SHOT && !params.get('lobby') ? { active: false, visible: false, sk
     // Emote in der Lobby: läuft als Pose 'emote:<id>' im normalen Zustand, Mitspieler sehen es auf ihrer Lobby-Bühne
     onEmote: (id) => { if (!net || !me.id) return; if (id) startEmote(id); else stopEmote(); },
     poseOf: (id) => remotes.get(id)?.pose });
+// Werkstatt (WERKSTATT.md): hochgeladene Kosmetik kommt ohne Neuladen dazu, Figuren damit werden neu gebaut
+async function werkstattAbgleich(erzwingen) {
+  if (!(await ladeWerkstatt(erzwingen))) return;
+  lobby.neueWare?.();
+  for (const k of gleiterLager.keys()) if (k.includes('|w-')) gleiterLager.delete(k);
+  for (const r of remotes.values()) if (r.skin?.startsWith('w-') || r.gliderId?.startsWith('w-')) restyleRemote(r, r.skin, r.gliderId);
+  if (me.skin?.startsWith('w-') || me.glider?.startsWith('w-')) { const s = me.skin; me.skin = null; restyleMe(s, me.glider); }
+}
+if (location.pathname === '/werkstatt' && lobby.probe) createWerkstattFenster({ lobby, abgleich: werkstattAbgleich, esc });
+else if (!SHOT) { werkstattAbgleich(); setInterval(werkstattAbgleich, 20000); }
 if (lobby.active) texturenBereit.then(() => new Promise(f => setTimeout(f, 400))).then(() => { if (lobby.visible) return grafik.vorwaermen(); }).catch(e => console.warn('Vorwärmen', e));
 lobby.statistik?.verbinden(() => { if (!freunde.stand?.konto) return false; net.send({ t: 'haus', was: 'rangliste' }); return true; });
 // Siegerehrung nach Team-Modi (src/ui/siegerehrung.js), steht auf der Bühne der Lobby

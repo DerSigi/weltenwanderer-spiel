@@ -1,0 +1,124 @@
+{
+ "art": "gleiter",
+ "id": "beispiel-drachen",
+ "name": "Ziegeldrachen",
+ "desc": "Roter Deltaflügel an Alurohren.",
+ "rarity": "rare",
+ "preis": 0,
+ "teile": [
+  {
+   "form": "platte",
+   "punkte": [
+    [
+     0,
+     -1.0
+    ],
+    [
+     1.8,
+     0.35
+    ],
+    [
+     1.5,
+     0.7
+    ],
+    [
+     0.2,
+     0.35
+    ],
+    [
+     0,
+     0.4
+    ]
+   ],
+   "dicke": 0.012,
+   "pos": [
+    0,
+    2.45,
+    0
+   ],
+   "dreh": [
+    90,
+    0,
+    0
+   ],
+   "farbe": "#8a3b22",
+   "material": "stoff",
+   "spiegeln": true
+  },
+  {
+   "form": "rohr",
+   "punkte": [
+    [
+     0,
+     2.47,
+     -1.0
+    ],
+    [
+     0.9,
+     2.47,
+     -0.33
+    ],
+    [
+     1.8,
+     2.47,
+     0.35
+    ]
+   ],
+   "radius": 0.022,
+   "farbe": "#b4b7b6",
+   "material": "stahl",
+   "spiegeln": true
+  },
+  {
+   "form": "rohr",
+   "punkte": [
+    [
+     0,
+     2.43,
+     -1.0
+    ],
+    [
+     0,
+     2.43,
+     0.4
+    ]
+   ],
+   "radius": 0.022,
+   "farbe": "#b4b7b6",
+   "material": "stahl"
+  },
+  {
+   "form": "kugel",
+   "radius": 0.07,
+   "pos": [
+    0,
+    2.43,
+    -1.0
+   ],
+   "farbe": "#2b2d2f",
+   "material": "poly"
+  }
+ ],
+ "leinen": [
+  [
+   -1.5,
+   2.43,
+   0.25
+  ],
+  [
+   1.5,
+   2.43,
+   0.25
+  ],
+  [
+   -0.6,
+   2.43,
+   -0.55
+  ],
+  [
+   0.6,
+   2.43,
+   -0.55
+  ]
+ ]
+}
