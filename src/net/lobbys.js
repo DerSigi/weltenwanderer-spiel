@@ -5,15 +5,16 @@ import { createAnmeldung } from './konto.js';
 import { profilKey } from './profile.js';
 import { hausChat } from './chat.js';
 import { clanNachricht } from './clans.js';
+import { cleanAnfrage, sortiere, seite } from './rangliste.js';
 
-const ZEICHEN = 'ABCDEFGHJKLMNPQRSTUVWXYZ', CODE_LEN = 5, EINLADUNG_MS = 3 * 60000;
+const ZEICHEN = 'ABCDEFGHJKLMNPQRSTUVWXYZ', CODE_LEN = 5, EINLADUNG_MS = 3 * 60000, WELT_MS = 250, WELT_FRISCH_MS = 3000;
 export const cleanCode = (c) => { c = String(c ?? '').toUpperCase().replace(/[^A-Z]/g, ''); return c.length === CODE_LEN ? c : null; };
 
 export class LobbyHaus {
   /** raumBauen() → Kindprozess (fork), profiles = Profilspeicher, freunde = createFreunde(), clans = createClans(), max = höchste Zahl gleichzeitiger Lobbys */
   constructor({ raumBauen, profiles, freunde, clans = null, max = 8, log = () => {} }) {
     Object.assign(this, { raumBauen, profiles, freunde, clans, max, log }); this.anmelden = createAnmeldung(profiles);
-    this.nutzer = new Map(); this.lobbys = new Map(); this.reserve = null; this.naechste = 1; this.sperre = false; this.meldung = 0;
+    this.nutzer = new Map(); this.lobbys = new Map(); this.reserve = null; this.naechste = 1; this.sperre = false; this.meldung = 0; this.weltListen = new Map();
   }
   // ---------- Räume ----------
   /** Ein leerer Raum steht immer bereit, damit eine neue Lobby nicht auf den Bau der Karte wartet. */
@@ -108,7 +109,18 @@ export class LobbyHaus {
     u.lobby?.raum.an({ von: u.c, m });
   }
   leitet(u) { return !!u.lobby && u.id > 0 && u.lobby.stand?.host === u.id; }
+  /** Globale Rangliste: höchstens alle WELT_MS eine Antwort je Spieler, immer auf die letzte Anfrage */
+  weltRangliste(u, m) {
+    if (!u.konto_) return; u.weltFrage = cleanAnfrage(m); if (u.weltUhr) return;
+    u.weltUhr = setTimeout(() => {
+      u.weltUhr = 0; u.weltT = Date.now(); if (this.nutzer.get(u.c) !== u) return;
+      const a = u.weltFrage, id = `${a.art}|${a.nach}`; let s = this.weltListen.get(id);
+      if (!s || Date.now() - s.t > WELT_FRISCH_MS) this.weltListen.set(id, s = { t: Date.now(), l: sortiere(this.profiles.alle(), a.art, a.nach) }); // alle Spieler teilen sich die sortierte Liste
+      u.conn.send(JSON.stringify({ t: 'rangliste', welt: seite(s.l, a, u.konto_, { zeige: this.freunde.zeige, tag: (k) => this.clans?.tag(k) }) }));
+    }, Math.max(0, (u.weltT || 0) + WELT_MS - Date.now()));
+  }
   haus(u, m) {
+    if (m.was === 'rangliste' && m.welt) { this.weltRangliste(u, m); return; }
     const F = this.freunde, k = u.konto_, l = u.lobby;
     const online = (key) => [...this.nutzer.values()].filter(o => o.konto_ === key);
     if (m.was === 'rangliste') { // Zahlen der Freunde, nur auf Anfrage und höchstens einmal je Sekunde. Partner bleiben privat.

@@ -63,6 +63,8 @@ export function createProfilStore({ load = () => null, write = () => {}, delay =
       konten.set(k, c); spaeter(); return true;
     },
     flush() { if (timer) { clearTimeout(timer); flush(); } },
+    /** Alle Konten mit ihrem Profil: [[Schlüssel, Profil], …] */
+    alle: () => [...konten.keys()].map(k => [k, map.get(k)]),
     size: () => konten.size,
   };
 }
