@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { toon } from '../world/materials.js';
 import { punkt } from './surfStrecke.js';
 
-const VOR = 9, ZURUECK = 2, FARBEN = [0xf0903c, 0x4fb4d8, 0xe0c14a, 0x67c98a, 0xd8655a, 0xa88be0];
+const VOR = 9, ZURUECK = 2, ETAPPEN = [0xf0903c, 0x4fb4d8, 0xe0c14a, 0xa88be0], LEICHT = ETAPPEN.length, SCHWER = LEICHT + 1;
+const FARBEN = [...ETAPPEN, 0x3fd06a, 0xf0382c]; // hinten: Grün und Rot nur für die beiden Wege einer Gabelung
 /** Sammelt Vierecke, Punkte relativ zum Anfang des Stücks. */
 class Netz {
   constructor() { this.p = []; this.n = []; }
@@ -25,7 +26,7 @@ export function createSurfWelt(scene, strecke) {
     vertexShader: 'varying vec2 q; void main(){ q=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }', fragmentShader: 'uniform vec3 f; uniform float t; varying vec2 q; void main(){ float r=max(abs(q.x-.5),abs(q.y-.5))*2.0, w=.5+.5*sin(r*26.0-t*7.0); gl_FragColor=vec4(f*(.05+.16*w*r*r+.5*smoothstep(.93,1.0,r)),1.0); }' }));
   const p = {};
   function bauen(e) {
-    const g = new THREE.Group(), koerper = new Netz(), boden = new Netz(), kante = new Netz(), licht = new Netz(), farbe = e.etappe % FARBEN.length; g.position.set(e.x, e.y, e.z);
+    const g = new THREE.Group(), koerper = new Netz(), boden = new Netz(), kante = new Netz(), licht = new Netz(), farbe = e.schwer == null ? e.etappe % ETAPPEN.length : e.schwer ? SCHWER : LEICHT; g.position.set(e.x, e.y, e.z);
     /** Punkt bei s, u quer und v über dem Bogen, relativ zum Stück */
     const P = (s, u, v) => { punkt(e, s, p); return [p.x - e.x + Math.cos(p.yaw) * u, p.y - e.y + v, p.z - e.z - Math.sin(p.yaw) * u]; };
     // Band zwischen zwei Querschnittspunkten von s0 bis s1. Von links nach rechts angegeben zeigt es nach oben.
@@ -53,7 +54,10 @@ export function createSurfWelt(scene, strecke) {
       // Schubtor
       const L = e.L, b = e.teile.at(-1)[2], H = 6, r = 0.35; for (const o of [-1, 1]) { const u0 = o > 0 ? b : -b - r * 2, u1 = u0 + r * 2; for (const [s, vorn] of [[L - 0.9, true], [L - 0.2, false]]) deckel(kante, s, [[u0, -0.9], [u1, -0.9], [u1, H], [u0, H]], vorn); for (const [u, a, c] of [[u0, -0.9, H], [u1, H, -0.9]]) kante.viereck(P(L - 0.9, u, a), P(L - 0.9, u, c), P(L - 0.2, u, c), P(L - 0.2, u, a)); const m = o > 0 ? u0 : u1; licht.viereck(P(L - 0.92, m - 0.06, 0), P(L - 0.92, m + 0.06, 0), P(L - 0.92, m + 0.06, H), P(L - 0.92, m - 0.06, H)); }
       const q = [[-b - r * 2, H], [b + r * 2, H], [b + r * 2, H + 0.8], [-b - r * 2, H + 0.8]]; deckel(kante, L - 0.9, q, true); deckel(kante, L - 0.2, q, false); band(kante, L - 0.9, L - 0.2, q[1][0], H, q[0][0], H); band(kante, L - 0.9, L - 0.2, q[0][0], H + 0.8, q[1][0], H + 0.8); licht.viereck(P(L - 0.92, -b, H + 0.3), P(L - 0.92, b, H + 0.3), P(L - 0.92, b, H + 0.5), P(L - 0.92, -b, H + 0.5));
-      const f = new THREE.Mesh(new THREE.PlaneGeometry(b * 2, H), feld[e.naechste % FARBEN.length]), c = P(L - 0.5, 0, H / 2); f.position.set(...c); f.rotation.y = e.yaw + e.k * L; f.renderOrder = 4; f.userData.optik = true; g.add(f);
+      // Torfeld, an einer Gabelung zwei halbe in den Farben der Wege
+      const torfeld = (u, breit, nr) => { const f = new THREE.Mesh(new THREE.PlaneGeometry(breit, H), feld[nr]); f.position.set(...P(L - 0.5, u, H / 2)); f.rotation.y = e.yaw + e.k * L; f.renderOrder = 4; f.userData.optik = true; g.add(f); };
+      if (e.tore) { for (const o of [-1, 1]) { const nr = (o > 0) === e.schwerRechts ? SCHWER : LEICHT, n = new Netz(), q = [[o * b / 2 - b / 2 + 0.3, H + 0.9], [o * b / 2 + b / 2 - 0.3, H + 0.9], [o * b / 2 + b / 2 - 0.3, H + 2.1], [o * b / 2 - b / 2 + 0.3, H + 2.1]]; torfeld(o * b / 2, b - 0.3, nr); deckel(n, L - 0.95, q, true); deckel(n, L - 0.15, q, false); g.add(n.mesh(glut[nr], false)); } /* darüber je ein Leuchtschild in der Wegfarbe */ const s = L - 0.9, m = [[-0.15, -0.9], [0.15, -0.9], [0.15, H], [-0.15, H]]; deckel(kante, s, m, true); deckel(kante, L - 0.2, m, false); }
+      else torfeld(0, b * 2, e.schwer == null ? e.naechste % ETAPPEN.length : farbe);
     }
     for (const m of [koerper.mesh(beton, true), boden.mesh(dunkel, true), kante.mesh(stahl, true), licht.mesh(glut[farbe], false)]) if (m) g.add(m);
     return g;
@@ -64,7 +68,7 @@ export function createSurfWelt(scene, strecke) {
     /** i = Stück, auf dem man gerade ist. Je Aufruf entsteht höchstens ein neues, damit nichts ruckelt; alle = sofort alle. */
     update(i, t, alle = false) {
       zeit.value = t; for (const [n, g] of da) if (n < i - ZURUECK || n > i + VOR + 1) { weg(g); da.delete(n); }
-      for (let n = Math.max(0, i - ZURUECK); n <= i + VOR; n++) if (!da.has(n)) { const g = bauen(strecke.stueck(n)); gruppe.add(g); da.set(n, g); if (!alle) break; }
+      for (let n = Math.max(0, i - ZURUECK); n <= i + VOR; n++) if (!da.has(n)) { const e = strecke.stueck(n), g = new THREE.Group(); g.add(bauen(e)); if (e.anders) g.add(bauen(e.anders)); gruppe.add(g); da.set(n, g); if (!alle) break; }
     },
     leeren() { for (const g of da.values()) weg(g); da.clear(); gruppe.removeFromParent(); for (const m of [...glut, ...feld]) m.dispose(); },
   };

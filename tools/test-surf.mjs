@@ -1,28 +1,37 @@
 // Surf-Parcours ohne Browser: Jede Strecke ist schaffbar (Autopilot mit den Eingaben eines Menschen), gleich für alle, bleibt im Luftraum über der Karte,
 // Stücke stehen sich nicht im Weg, die Bewegung hängt nicht an der Bildrate; dazu der Ablauf auf dem Server. Start: node tools/test-surf.mjs [Strecken=40]
-import assert from 'node:assert/strict'; import { Strecke, lage, punkt, startplatz, TEMPO } from '../src/game/surfStrecke.js'; import { SurfLauf, TAKT } from '../src/game/surfPhysik.js'; import { pilot } from './surf-pilot.mjs';
+import assert from 'node:assert/strict'; import { Strecke, lage, punkt, startplatz, TEMPO, BONUS } from '../src/game/surfStrecke.js'; import { SurfLauf, TAKT } from '../src/game/surfPhysik.js'; import { pilot } from './surf-pilot.mjs';
 import { GameServer } from '../src/net/gamelogic.js'; import { MODI, modusById, mitBots, kleineKarte } from '../src/net/modi.js'; import { kartenFuer } from '../src/world/terrain.js';
 const S = { lage, punkt }, N = +process.argv[2] || 40, dreh = (e) => ({ yaw: e.yaw, vor: 0, seite: 0, sprung: false });
 
 // ---------- Strecke ----------
 for (const seed of [1, 77, 123456789]) {
-  const a = new Strecke(seed), b = new Strecke(seed); b.stueck(300); for (let i = 0; i < 300; i++) assert.deepEqual(a.stueck(i), b.stueck(i), 'gleiche Startzahl, gleiche Strecke');
-  for (let i = 0; i < 1500; i++) { // Rechnung hin und zurück, Luftraum, Anschluss
-    const e = a.stueck(i), s = e.L * ((i * 37 % 100) / 100), p = punkt(e, s), u = (i % 9) - 4, o = lage(e, p.x + Math.cos(p.yaw) * u, p.y + 2, p.z - Math.sin(p.yaw) * u);
-    assert.ok(Math.abs(o.s - s) < 1e-6 && Math.abs(o.u - u) < 1e-6 && Math.abs(o.v - 2) < 1e-6, `Lage in Stück ${i}`); assert.ok(e.y > 440 && e.y < 560, `Höhe ${e.y} in Stück ${i}`); assert.ok(Math.hypot(e.x, e.z) < 800, `Stück ${i} zu weit draußen`); assert.ok(e.weite > (a.stuecke[i - 1]?.weite ?? -1));
+  const a = new Strecke(seed), b = new Strecke(seed); b.stueck(300); for (let i = 0; i < 300; i++) for (const z of [0, 1]) assert.deepEqual(a.stueck(i, z), b.stueck(i, z), 'gleiche Startzahl, gleiche Strecke');
+  assert.ok(a.stuecke.some(e => e.anders), 'die Strecke gabelt sich');
+  for (let i = 0; i < 1500; i++) for (const z of [0, 1]) { // Rechnung hin und zurück, Luftraum, Anschluss
+    const e = a.stueck(i, z), s = e.L * ((i * 37 % 100) / 100), p = punkt(e, s), u = (i % 9) - 4, o = lage(e, p.x + Math.cos(p.yaw) * u, p.y + 2, p.z - Math.sin(p.yaw) * u);
+    assert.ok(Math.abs(o.s - s) < 1e-6 && Math.abs(o.u - u) < 1e-6 && Math.abs(o.v - 2) < 1e-6, `Lage in Stück ${i}`); assert.ok(e.y > 440 && e.y < 560, `Höhe ${e.y} in Stück ${i}`); assert.ok(Math.hypot(e.x, e.z) < 800, `Stück ${i} zu weit draußen`); assert.ok(!i || e.weite > a.stueck(i - 1, z).weite, `Meter in Stück ${i}`);
   }
   // Nichts kreuzt den Weg: Mittellinien nicht benachbarter Stücke in Sichtweite halten Abstand (seitlich oder in der Höhe)
-  for (let i = 0; i < 400; i++) for (let j = i + 2; j < i + 12; j++) { const e = a.stueck(i), f = a.stueck(j); for (let q = 0; q <= 6; q++) for (let r = 0; r <= 6; r++) { const x = punkt(e, e.L * q / 6), y = punkt(f, f.L * r / 6); assert.ok(Math.hypot(x.x - y.x, x.z - y.z) > 22 || Math.abs(x.y - y.y) > 25, `Stück ${i} und ${j} kommen sich zu nah (Strecke ${seed})`); } }
+  for (let i = 0; i < 400; i++) for (let j = i + 2; j < i + 12; j++) for (const za of [0, 1]) for (const zb of [0, 1]) { const e = a.stueck(i, za), f = a.stueck(j, zb); if (za !== zb && e.gabel && f.gabel && a.stuecke.slice(i, j).every(s => s.gabel)) continue; for (let q = 0; q <= 6; q++) for (let r = 0; r <= 6; r++) { const x = punkt(e, e.L * q / 6), y = punkt(f, f.L * r / 6); assert.ok(Math.hypot(x.x - y.x, x.z - y.z) > 22 || Math.abs(x.y - y.y) > 25, `Stück ${i} und ${j} kommen sich zu nah (Strecke ${seed})`); } }
 }
 assert.notDeepEqual(new Strecke(1).stueck(3), new Strecke(2).stueck(3)); assert.ok(TEMPO(5) > TEMPO(0));
 
 // ---------- Schaffbar ----------
 /** Surft sek Sekunden. fehler verschiebt die Linie auf der Schräge nach oben oder unten. */
-function surfe(seed, sek, fehler = 0, hopst = true) { const e = { yaw: 0 }, z = { tor: 0, kontrolle: 0, sturz: 0, sprung: 0, ort: [] }, s = new Strecke(seed), l = new SurfLauf(s, (a) => { z[a] = (z[a] || 0) + 1; if (a === 'sturz') z.ort.push(l.i); }); l.hopst = hopst; e.yaw = l.yaw; for (let i = 0; i < sek / TAKT; i++) { pilot(l, S, e, fehler); l.schritt(e); assert.ok(l.p.every(Number.isFinite) && l.tempo < 75, 'Tempo bleibt endlich'); } return { l, ...z }; }
-let weit = 0; for (let i = 1; i <= N; i++) { const r = surfe(i * 7919, 240); assert.equal(r.sturz, 0, `Strecke ${i * 7919} nicht schaffbar, Stück ${r.ort}`); assert.ok(r.kontrolle >= 6 && r.l.weite > 6500); weit += r.l.weite; }
-let stuerze = 0, km = 0; for (const f of [-0.2, 0.15, 0.22]) for (let i = 1; i <= N / 2; i++) { const r = surfe(i * 104729, 150, f); stuerze += r.sturz; km += r.l.weite / 1000; assert.ok(r.kontrolle >= 3, `Strecke ${i * 104729} mit Fehler ${f}: nur ${r.kontrolle} Kontrollpunkte`); }
+function surfe(seed, sek, fehler = 0, hopst = true, wahl = 0) { const e = { yaw: 0 }, z = { tor: 0, kontrolle: 0, sturz: 0, sprung: 0, ort: [] }, s = new Strecke(seed), l = new SurfLauf(s, (a) => { z[a] = (z[a] || 0) + 1; if (a === 'sturz') z.ort.push(l.i); }); l.hopst = hopst; l.wahl = wahl; e.yaw = l.yaw; for (let i = 0; i < sek / TAKT; i++) { pilot(l, S, e, fehler); l.schritt(e); assert.ok(l.p.every(Number.isFinite) && l.tempo < 75, 'Tempo bleibt endlich'); } return { l, ...z }; }
+let weit = 0; for (let i = 1; i <= N; i++) { const r = surfe(i * 7919, 240, 0, true, i % 2); assert.equal(r.sturz, 0, `Strecke ${i * 7919} nicht schaffbar, Stück ${r.ort}`); assert.ok(r.kontrolle >= 6 && r.l.weite > 6500); weit += r.l.weite; }
+let stuerze = 0, km = 0; for (const f of [-0.2, 0.15, 0.22]) for (let i = 1; i <= N / 2; i++) { const r = surfe(i * 104729, 150, f, true, i % 2); stuerze += r.sturz; km += r.l.weite / 1000; assert.ok(r.kontrolle >= 3, `Strecke ${i * 104729} mit Fehler ${f}: nur ${r.kontrolle} Kontrollpunkte`); }
 assert.ok(stuerze < km / 8, `zu viele Stürze bei ungenauer Linie: ${stuerze} auf ${km.toFixed(0)} km`);
 for (let i = 1; i <= 8; i++) { const r = surfe(i * 31, 120, 0, false); assert.equal(r.sturz, 0, 'auch ohne Hüpfen, nur im Sprint'); assert.ok(r.kontrolle >= 2); }
+// Gabelungen: beide Tore führen auf ihren Weg, beide enden wieder auf derselben Linie, der schwere bringt Zusatzmeter
+for (const seed of [7919, 2 * 7919, 3 * 7919]) for (const wahl of [0, 1]) {
+  const s = new Strecke(seed), e = { yaw: 0 }, l = new SurfLauf(s); l.wahl = wahl; e.yaw = l.yaw; let g = 0; while (!s.stueck(g).tore) g++; let k = g + 1; while (s.stueck(k).gabel) k++;
+  const [a, b] = [s.stueck(k - 1, 0), s.stueck(k - 1, 1)]; assert.ok(a.ende && b.ende && a.schwer !== b.schwer); assert.deepEqual([a.tor.x, a.tor.y, a.tor.z], [b.tor.x, b.tor.y, b.tor.z], 'beide Wege enden im selben Ziel');
+  let n = 0; while (l.i < k && n++ < 200 / TAKT) { pilot(l, S, e, 0); l.schritt(e); if (l.i > g && l.i < k) assert.equal(l.weg, wahl, 'auf dem gewählten Weg'); }
+  assert.equal(l.stuerze, 0); assert.equal(l.bonus, s.stueck(k - 1, wahl).schwer ? BONUS : 0); const bonus = l.bonus; l.setze(l.kontrolle); e.yaw = l.yaw; assert.equal(l.weg, wahl, 'Kontrollpunkt am Ende des eigenen Wegs'); assert.equal(l.bonus, 0);
+  l.hopst = false; n = 0; while (l.i < k && n++ < 30 / TAKT) { pilot(l, S, e, 0); l.schritt(e); } assert.equal(l.bonus, bonus, 'Zusatzmeter gibt es nach einem Sturz nur einmal');
+}
 // Ohne Können geht es nicht: Wer nur geradeaus läuft, stürzt ab und kommt nicht weiter
 for (let i = 1; i <= 8; i++) { const l = new SurfLauf(new Strecke(i * 31)), e = dreh(l); e.vor = 1; for (let k = 0; k < 60 / TAKT; k++) l.schritt(e); assert.ok(l.stuerze >= 1 && l.kontrolle === 0); }
 
@@ -53,7 +62,7 @@ for (let i = 1; i <= 8; i++) { const l = new SurfLauf(new Strecke(i * 31)), e = 
   let ab = 0, daneben = 0; for (const [t, x, y, z, ort] of weg) { if (t > g.dauer) break; const o = g.ort(t); ab = Math.max(ab, Math.hypot(o.x - x, o.y - y, o.z - z)); if (Math.abs(o.weite - ort) > 4) daneben++; } assert.ok(daneben < weg.length * 0.05, 'Meter des Geists stimmen, nur über Lücken springen sie'); assert.ok(ab < 0.6, `Geist weicht ${ab.toFixed(2)} m vom Lauf ab`);
   la.beginne(0, [0, 0, 0], 0); la.nimm(0.1, [0, 0, 0], 0); assert.equal(la.gT, 0, 'der Geist wartet auf die erste Bewegung'); la.nimm(0.1, [1, 0, 0], 1); assert.ok(la.ort() && la.gT > 0); { const k = ladeLauf().m.at(-1)[0]; assert.ok(k > 0, 'Kontrollpunkte sind vermerkt'); la.beginne(k, [0, 0, 0], 0); const o = la.ort(); assert.ok(o && o.weite > 500, 'nach einem Sturz surft der frühere Lauf ab dort mit'); la.beginne(0, [0, 0, 0], 0); la.nimm(0.1, [1, 0, 0], 1); } la.beende(20); assert.equal(ladeLauf().w, Math.floor(l.serie), 'kurzer Lauf ersetzt nichts');
   const neu = new Laeufe(78); neu.beginne(0, [0, 0, 0], 0); assert.equal(neu.ort(), null, 'andere Strecke, kein Geist'); const wieder = new Laeufe(77); wieder.beginne(0, l.p, 0); assert.ok(wieder.ort(), 'nächste Runde auf der Rekordstrecke');
-  for (const x of [null, {}, { seed: 1, k: 0, w: 5, m: [[0, 0, 0]], d: [1, 2] }, { seed: 1, k: 0, w: 5, m: [[0, 0, 0]], d: Array(8).fill('x') }]) assert.ok(!pruefeLauf(x)); assert.ok(speicher.get('ww-surf-geist:').length < 60 * 10 * 20, 'Aufnahme bleibt klein');
+  for (const x of [null, {}, { seed: 1, k: 0, w: 5, m: [[0, 0, 0]], d: [1, 2] }, { seed: 1, k: 0, w: 5, m: [[0, 0, 0]], d: Array(8).fill('x') }]) assert.ok(!pruefeLauf(x)); assert.ok(speicher.get('ww-surf-geist2:').length < 60 * 10 * 20, 'Aufnahme bleibt klein');
 }
 { // Rekordstrecke wählen
   const server = new GameServer(null), post = [], c = { send: (s) => post.push(JSON.parse(s)) }; server.join(c, 'Anna', 'wanderer', 'standard'); server.handle(c, { t: 'settings', spielart: 'surf', surfSeed: 77 }); assert.equal(post.filter(m => m.t === 'lobby').at(-1).surfSeed, 77);
