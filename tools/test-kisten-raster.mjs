@@ -84,4 +84,7 @@ modelle.zeichnen(viele, kamera);
 assert.deepEqual(zahlen(true), [100, 100]);
 modelle.leeren();
 assert(scene.children.every(o => !o.visible));
+// Beim Kartenwechsel leert main.js die Liste und füllt sie neu (kürzer): nie Kisten oder Löcher der vorigen Karte
+kisten.length = 0; for (let i = 0; i < 200; i++) kisten.push({ x: i - 100, z: 0, y: 0, cid: 'n' + i, weit: 60 });
+assert.deepEqual(kistenUmfeld(kisten, () => {}).bei(0, 0).map(k => k.cid), kisten.filter(k => Math.abs(k.x - 16) <= 76).map(k => k.cid), 'neue Karte, dieselbe Liste');
 console.log('OK · Kisten als Instanzen: Vorlagen, Schatten, Blickfeld, Deckel, Wachsen und Leeren');

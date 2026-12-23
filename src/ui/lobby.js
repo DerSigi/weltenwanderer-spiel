@@ -145,7 +145,9 @@ export function createLobby({ onLook, onEmote, poseOf, sound = null, renderer = 
   tags.addEventListener('click', (e) => { const b = e.target.closest('[data-invite]'); if (b && ts) ts.invite(b.dataset.invite || null); });
   const _v = new THREE.Vector3();
   // Bildschirmposition eines Punkts (Namensschild unter den Füßen)
-  const screenAt = (obj, dy) => { obj.getWorldPosition(_v); _v.y += dy; _v.project(camera); return `translate(${((_v.x + 1) / 2 * innerWidth).toFixed(0)}px,${((1 - _v.y) / 2 * innerHeight).toFixed(0)}px)`; };
+  /** Unterkante für Namensschilder: über dem Chatfeld, sonst am Bildrand */
+  const unten = () => { const o = lobby.connected && document.querySelector('#chat form')?.getBoundingClientRect(); return (o && o.height ? Math.min(o.top, innerHeight) : innerHeight) - 8; };
+  const screenAt = (obj, dy, schild) => { obj.getWorldPosition(_v); _v.y += dy; _v.project(camera); let y = (1 - _v.y) / 2 * innerHeight; if (schild) y = Math.min(y, unten() - schild.offsetHeight); return `translate(${((_v.x + 1) / 2 * innerWidth).toFixed(0)}px,${y.toFixed(0)}px)`; };
 
   // ---------- Freundesliste (Tailscale) ----------
   const fBox = $('lbFriends'), fBtn = $('lbFriendsBtn');
@@ -265,10 +267,10 @@ export function createLobby({ onLook, onEmote, poseOf, sound = null, renderer = 
         if (p.holo) p.f.position.y = 0.06 + Math.sin(t * 2 + p.t) * 0.04;
       }
       p.tag.hidden = !showTags;
-      p.tag.style.transform = screenAt(p.f, p.plus ? 1.1 : -0.32) + (p.plus ? ' translate(-50%,-50%)' : ' translate(-50%,0)');
+      p.tag.style.transform = screenAt(p.f, p.plus ? 1.1 : -0.32, p.plus ? null : p.tag) + (p.plus ? ' translate(-50%,-50%)' : ' translate(-50%,0)');
     }
     myTag.hidden = !showTags || !figure;
-    if (figure && showTags) myTag.style.transform = screenAt(stage, -0.3) + ' translate(-50%,0)';
+    if (figure && showTags) myTag.style.transform = screenAt(stage, -0.3, myTag) + ' translate(-50%,0)';
     party.visible = showTags;
     holoMat.uniforms.t.value = t; if (stage.userData.kontakt) stage.userData.kontakt.visible = !glider;
     buehne.render(t); fotosWeiter();
@@ -291,8 +293,10 @@ export function createLobby({ onLook, onEmote, poseOf, sound = null, renderer = 
     const k = kat + ':' + id, da = thumbs.get(k); if (!da && !offen.includes(k)) offen.push(k);
     return `<img alt="" data-foto="${k}" src="${da || LEER}">`;
   }
+  const imBild = (k) => { const i = intro.querySelector(`img[data-foto="${k}"]`)?.getBoundingClientRect(); return i && i.height > 0 && i.bottom > 0 && i.top < innerHeight; };
   function fotosWeiter() {
-    const k = offen.shift(); if (!k) return; const url = thumb(...k.split(':')); thumbs.set(k, url);
+    if (!offen.length) return; const k = offen.splice(Math.max(0, offen.findIndex(imBild)), 1)[0]; // was man gerade sieht, zuerst
+    const url = thumb(...k.split(':')); thumbs.set(k, url);
     for (const i of intro.querySelectorAll(`img[data-foto="${k}"]`)) i.src = url;
   }
   function thumb(kat, id) {
@@ -316,6 +320,16 @@ export function createLobby({ onLook, onEmote, poseOf, sound = null, renderer = 
     const st = F.stats(), alle = KATEGORIEN[lobby.kat].liste.map(s => ({ s, u: F.unlockInfo(s.id, st, lobby.kat) })).filter(x => !x.u.geheim);
     return imShop() ? alle.filter(x => x.u.ware).sort((a, b) => a.u.frei - b.u.frei || (a.u.preis || 99) - (b.u.preis || 99)) : alle.filter(x => !x.u.ware || x.u.frei);
   }
+  /** Filter und Sortierung über den Karten, je Reiter gemerkt, solange die Seite offen ist */
+  const FILTER = { spind: { alle: ['Alles', () => true], frei: ['Freigeschaltet', x => x.u.frei], zu: ['Noch gesperrt', x => !x.u.frei] },
+    shop: { alle: ['Alles', () => true], kann: ['Kann ich kaufen', x => !x.u.frei && x.u.preis && x.u.preis <= F.punkte()], zu: ['Noch nicht gekauft', x => !x.u.frei] } };
+  const rangVon = (x) => Object.keys(RARITIES).indexOf(x.s.rarity), SORT = { normal: ['Standard', null], selten: ['Seltenste zuerst', (a, b) => rangVon(b) - rangVon(a)], name: ['Nach Name', (a, b) => a.s.name.localeCompare(b.s.name, 'de')] };
+  const sieb = { spind: { f: 'alle', s: 'normal' }, shop: { f: 'alle', s: 'normal' } }, welches = () => (imShop() ? 'shop' : 'spind');
+  function gesiebt(liste) {
+    const { f, s } = sieb[welches()], wahl = (el, l, an) => { el.innerHTML = Object.entries(l).map(([id, [name]]) => `<option value="${id}"${id === an ? ' selected' : ''}>${name}</option>`).join(''); };
+    wahl($('lbFilter'), FILTER[welches()], f); wahl($('lbSort'), SORT, s); const l = liste.filter(FILTER[welches()][f][1]); return SORT[s][1] ? l.sort(SORT[s][1]) : l;
+  }
+  for (const [id, k] of [['lbFilter', 'f'], ['lbSort', 's']]) $(id).addEventListener('change', (e) => { sieb[welches()][k] = e.target.value; hudSpind(); $('lbSkins').scrollTop = 0; });
   const gewaehlt = () => (lobby.kat === 'emote' ? lobby.emoteId : lobby.preview || getragen(lobby.kat));
   let sicher = null, sicherUhr = 0; // Kauf braucht zwei Klicks: Ware, die gerade bestätigt werden muss
   function hudSpind() {
@@ -323,14 +337,15 @@ export function createLobby({ onLook, onEmote, poseOf, sound = null, renderer = 
     for (const b of intro.querySelectorAll('[data-kat]')) b.setAttribute('aria-selected', b.dataset.kat === (lobby.kiste ? 'kiste' : lobby.kat));
     $('lbSpindCount').innerHTML = shop ? `<b>${esc(F.punkteText(punkte))}</b>` : `${liste.filter(x => x.u.frei).length} von ${liste.length} freigeschaltet`;
     $('lbShopInfo').hidden = !shop; $('lbShopInfo').textContent = 'Jeder Sieg bringt einen Siegpunkt, in jeder Spielart. Mehr gibt es für die täglichen Aufgaben im Reiter „Fortschritt“.' + (kontoName() ? '' : ' Ohne Konto bleiben Käufe nur auf diesem Gerät.');
-    $('lbSkins').dataset.art = lobby.kiste ? 'kiste' : lobby.kat; $('lbSuche').hidden = !!lobby.kiste; if (lobby.kiste) { hudKisten(); return; }
-    const suche = $('lbSuche').value.trim().toLocaleLowerCase('de-DE'), passt = suche ? liste.filter(({ s }) => (s.name + ' ' + s.desc).toLocaleLowerCase('de-DE').includes(suche)) : liste;
+    $('lbSkins').dataset.art = lobby.kiste ? 'kiste' : lobby.kat; for (const id of ['lbSuche', 'lbFilter', 'lbSort']) $(id).hidden = !!lobby.kiste; offen.length = 0; // Bilder anderer Kategorien müssen nicht mehr gemacht werden
+    if (lobby.kiste) { hudKisten(); return; }
+    const suche = $('lbSuche').value.trim().toLocaleLowerCase('de-DE'), auswahlListe = gesiebt(liste), passt = suche ? auswahlListe.filter(({ s }) => (s.name + ' ' + s.desc).toLocaleLowerCase('de-DE').includes(suche)) : auswahlListe;
     $('lbSkins').innerHTML = passt.map(({ s, u }) => {
       const r = RARITIES[s.rarity], an = getragen(lobby.kat) === s.id;
       const oben = an ? '<em>Ausgerüstet</em>' : u.frei ? (shop ? '<em class="hat">Gekauft</em>' : '') : u.kiste ? '<em class="hat">Nur aus Kiste</em>' : u.preis ? `<em class="preis${punkte < u.preis ? ' knapp' : ''}">${u.preis}<small>${u.preis === 1 ? 'Punkt' : 'Punkte'}</small></em>`
         : `<span class="lock">${LOCK_SVG}${esc(u.text)}</span><i class="bar"><i style="width:${(u.anteil * 100).toFixed(0)}%"></i></i>`;
       return `<button type="button" class="lb-card${u.frei || u.ware ? '' : ' locked'}${s.id === sel ? ' prev' : ''}" data-item="${s.id}" style="--rar:${r.css}">${bildchen(lobby.kat, s.id)}<b>${esc(s.name)}</b>${oben}</button>`;
-    }).join('') || (suche ? '<p class="leer">Nichts gefunden.</p>' : '<p class="leer">Hier gibt es gerade nichts zu kaufen.</p>');
+    }).join('') || (suche || liste.length ? `<p class="leer">Nichts gefunden. ${suche ? 'Leere das Suchfeld' : 'Stelle den Filter auf „Alles“'}, dann siehst du wieder ${suche && sieb[welches()].f !== 'alle' ? 'mehr' : 'alles'}.</p>` : '<p class="leer">Hier gibt es gerade nichts zu kaufen.</p>');
     hudKnopf();
   }
   /** Kisten: oben die Kisten, darunter alles, was drin ist, mit offener Chance. Anklicken zeigt das Ding auf der Bühne. */

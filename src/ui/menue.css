@@ -136,13 +136,14 @@ body.lobby-offen #intro:not([data-tab=spielen]){background:linear-gradient(270de
 #lbNext{list-style:none;margin:0;padding:0;overflow:auto;min-height:0;scrollbar-width:thin;scrollbar-color:#ece7db40 #0000}#lbNext li{display:grid;grid-template-columns:4.4em 1fr auto;column-gap:1em;align-items:center;padding:.5em .6em .5em 0;border-top:1px solid var(--linie)}
 #lbNext img{width:4.4em;height:4.4em;object-fit:cover;object-position:50% 12%;background:linear-gradient(#20262a,#12171a);box-shadow:inset 0 -3px var(--rar);border-bottom:3px solid var(--rar);box-sizing:border-box}#lbNext b{font-size:1.25em;font-weight:600}#lbNext small{color:var(--leise);margin-left:.5em}#lbNext .stand{text-align:right;color:#d3d2ca;font-variant-numeric:tabular-nums}#lbNext .bar{margin-top:.4em}
 /* Tägliche Aufgaben (src/ui/aufgaben.js) */
-#lbAufTab{position:absolute}/* ohne eigene Breite, die Kopfzeile ist bei 1280 px schon voll */
+/* Zahlen an den Reitern: kleines Feld über der rechten Ecke, ohne eigene Breite, die Kopfzeile ist bei 1280 px schon voll */
+#intro .lb-tabs button{position:relative}#intro .lb-tabs button>i{position:absolute;right:-.75em;top:-.35em;min-width:1.1em;box-sizing:border-box;margin:0;padding:.05em .3em;font-style:normal;font-size:.56em;font-weight:700;line-height:1.3;text-align:center;color:var(--tinte);background:var(--bern)}#intro .lb-tabs button>i:empty{display:none}
 .aufgaben{list-style:none;margin:0;padding:0}.aufgaben li{display:grid;grid-template-columns:1fr auto;column-gap:1.4em;align-items:center;padding:.55em .6em .6em 0;border-top:1px solid var(--linie)}
 .aufgaben b{font-size:1.25em;font-weight:600}.aufgaben small{color:var(--leise);margin-left:.6em}.aufgaben .bar{margin-top:.4em}.aufgaben .stand{text-align:right;color:#d3d2ca;font-variant-numeric:tabular-nums;white-space:nowrap}.aufgaben em{font-style:normal;font-weight:600;color:var(--bern)}.aufgaben .fertig b{color:var(--leise)}
 .aufgaben-info{margin:.5em 0 1.6em;font-size:.92em;color:var(--leise)}
 /* Kurzfassung oben rechts auf dem Startbildschirm, das Freundemenü darunter gibt bei wenig Höhe nach */
 .lb-rechts>#lbHeute{box-sizing:border-box;width:100%;margin-bottom:auto;padding:.8em 1em .9em;background:#070a0cb8;pointer-events:none;animation:hineinR .28s ease-out}
-#lbHeute h2{display:flex;justify-content:space-between;align-items:baseline;margin:0 0 .35em;font-size:1.25em;line-height:1.1;font-weight:700}#lbHeute h2 small{font-size:.74em;font-weight:500;color:var(--leise)}
+#lbHeute h2{display:flex;justify-content:space-between;align-items:baseline;margin:0 0 .35em;font-size:1.25em;line-height:1.1;font-weight:700}#lbHeute h2 small{font-size:.8em;font-weight:500;color:var(--leise)}
 #lbHeute ul{list-style:none;margin:0;padding:0}#lbHeute li{display:grid;grid-template-columns:1fr auto;column-gap:1em;align-items:baseline;padding:.35em 0 .3em;line-height:1.2}#lbHeute li small{color:var(--leise);white-space:nowrap;font-variant-numeric:tabular-nums}
 #lbHeute em{font-style:normal;font-weight:600;color:var(--bern)}#lbHeute .bar{grid-column:1/-1;margin-top:.35em}#lbHeute .fertig>span{color:var(--leise)}
 @media(max-width:900px),(max-height:480px){#lbHeute{display:none}}
@@ -212,7 +213,7 @@ body.lobby-offen #intro:not([data-tab=spielen]){background:linear-gradient(270de
 #endscreen .hinweis{margin-top:2.6em;font-size:1.05em;color:var(--leise)}
 
 /* ---------- Siegerehrung (siegerehrung.js) ---------- */
-body.ehrung-an :is(#hud>:not(#endscreen,#toast),#chat){visibility:hidden}
+body.ehrung-an :is(#hud>:not(#endscreen),#chat){visibility:hidden}
 body.ehrung-an #endscreen{background:linear-gradient(90deg,#050709f2 0,#050709d9 52%,#05070900 72%)}
 #ehrung{position:fixed;inset:0;z-index:4;pointer-events:none;font:500 clamp(14px,min(.95vw,1.69vh),30px)/1.3 var(--tech);color:var(--weiss)}#ehrung[hidden]{display:none}
 #ehrung::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#050709b3 0,#05070900 34%,#05070900 72%,#050709a6 100%)}
@@ -337,7 +338,7 @@ body.lobby-offen:has(#intro:not([data-tab=spielen]),#lbEmotes:not([hidden])) #ch
 #deathkarte .skarte{font-size:1.15em;margin-top:1.1em}#death .skarte b,#potg .leiste .skarte b{font-size:1.45em;line-height:1.05;font-weight:600;letter-spacing:0;text-transform:none;color:var(--weiss)}#death .skarte small{margin:0;font-size:.92em}#deathkarte:empty{display:none}
 #potg .skarte{font-size:clamp(14px,1.9vmin,24px)}
 #ehrung .namen .pb{display:block;width:2.7em;height:2.7em;margin:0 auto .3em}#ehrung .namen .sktitel{display:block;font-size:.82em}#ehrung.eng .namen :is(.pb,.sktitel){display:none}
-.lb-pane[data-pane~=spind] .lb-kopf{flex-wrap:wrap;gap:.3em 1.2em}#intro .lb-kats{gap:.95em}#intro .lb-kats button{font-size:1.3em}#lbSpindCount{white-space:nowrap;margin-left:auto}
+.lb-pane[data-pane~=spind] .lb-kopf{flex-wrap:wrap;gap:.3em 1.2em}#intro .lb-kats{gap:.95em;flex:1 0 100%}#intro .lb-kats button{font-size:1.3em}#lbSpindCount{white-space:nowrap;margin-left:auto}
 #lbTags.eng .skarte{width:13.6em}#lbTags.eng .links{margin-left:1.8em} /* nicht hinter das Menü */
 /* Clan (src/ui/clan.js) */
 .clan-tag{display:inline-block;padding:.06em .35em;font-size:.82em;font-weight:700;line-height:1.15;color:var(--tinte);background:var(--bern);text-shadow:none;vertical-align:.06em}
@@ -366,4 +367,5 @@ body.lobby-offen:has(#intro:not([data-tab=spielen]),#lbEmotes:not([hidden])) #ch
 #werkstatt .reihe button, #werkstatt .reihe .haupt b { font-size: 18px; }
 #werkstatt .reihe button { flex: 1; min-height: 40px; }
 /* Suche im Spind und Shop */
-#intro #lbSuche{width:12em;margin-left:auto;background:none;border:0;border-bottom:1px solid var(--linie);border-radius:0;padding:.15em 0;user-select:text;color-scheme:dark}#intro #lbSuche:focus{outline:0;border-color:var(--bern)}#intro #lbSuche[hidden]{display:none}.lb-pane[data-pane~=spind] #lbSuche~#lbSpindCount{margin-left:0}
+#intro .lb-kopf select{margin-left:auto;max-width:12em;font:inherit;font-weight:600;color:var(--weiss);background:none;border:0;border-bottom:1px solid var(--linie);padding:.15em 0;cursor:pointer;color-scheme:dark}#intro .lb-kopf select:hover{border-color:var(--bern)}.lb-kopf select option{background:#12171a}.lb-kopf select[hidden]{display:none}#intro #lbSort{margin-left:0}
+#intro #lbSuche{width:9em;margin-left:0;background:none;border:0;border-bottom:1px solid var(--linie);border-radius:0;padding:.15em 0;user-select:text;color-scheme:dark}#intro #lbSuche:focus{outline:0;border-color:var(--bern)}#intro #lbSuche[hidden]{display:none}.lb-pane[data-pane~=spind] #lbSuche~#lbSpindCount{margin-left:0}
