@@ -139,6 +139,7 @@ node dist/weltenwanderer-server.cjs 8080   # Server, dann http://localhost:8080 
 - **Kartenbilder** (Lobby, Pause): `node tools/kartenbilder.mjs [karte]` nimmt sie im Spiel auf (`texturen/karten/`). Neue Karte: Kamera dort und Bild in `src/ui/kartenBilder.js` ergänzen.
 
 **Eigene Kosmetik ohne GitHub:** Outfits, Gleiter und Emotes, die mit Grundformen auskommen, gehen als JSON-Datei direkt auf den Server (`WERKSTATT.md`, `src/net/werkstatt*.js`, `src/game/werkstatt.js`, `src/ui/werkstatt.js`). Sie heißen im Spiel `w-<id>`.
+**Neue Kosmetik geht ab jetzt über die Werkstatt** (Kais Entscheidung vom 23.12.2026): Was sich im Format ausdrücken lässt, wird hochgeladen, ohne Pull Request. Nur was das Format nicht kann (Messer, Siegesposen, eigene Geometrie, Requisiten), geht weiter über GitHub, mit einem Satz im Pull Request, warum. Den Schlüssel nie ins Repo, in Issues oder in Pull Requests schreiben.
 
 ## Netzwerk-Protokoll (JSON über WebSocket)
 Client → Server: `hello {name, skin, glider, profil, konto}, look {skin, glider, siegpose, ausweis}, profil {profil}, state, shot, hit, pickup, drop, open, spawnLoot, team, settings, start, returnLobby, heal, special, chat, ping, unping, revive, reviveStop, nutze, uebungsplatz, karteFertig, leistung`
