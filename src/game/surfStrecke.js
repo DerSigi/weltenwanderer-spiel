@@ -72,7 +72,7 @@ export class Strecke {
   }
   /** Beide Wege einer Gabelung bauen: stuecke[i] ist der linke, stuecke[i].anders der rechte. */
   gabelung() {
-    const g = this.gabel, haupt = this.stuecke, start = haupt.length, schwerRechts = this.rng() < 0.5, wege = [], sn = Math.sin(g.yaw), cs = Math.cos(g.yaw);
+    const g = this.gabel, haupt = this.stuecke, start = haupt.length, schwerRechts = haupt[start - 1].schwerRechts, wege = [], sn = Math.sin(g.yaw), cs = Math.cos(g.yaw);
     const entlang = (p) => -(p.x - g.x) * sn - (p.z - g.z) * cs; // Meter seit dem Gabeltor, geradeaus
     this.gabel = null;
     for (let z = 0; z < 2; z++) {
@@ -130,6 +130,7 @@ export class Strecke {
     const v = TEMPO(this.etappe), dreh = gabelt ? klemm(this.sehne(), -0.8, 0.8) : klemm(this.abweichung(), -0.6, 0.6), hoch = klemm(HOEHE - this.p.y, gabelt ? 0 : 6, gabelt ? WURF_HOCH : 48), ende = -0.34 * v, start = Math.sqrt(ende * ende + 2 * SURF_G * hoch), T = gabelt ? WURF_T : (start - ende) / SURF_G;
     this.yaw += dreh; const sn = Math.sin(this.yaw), cs = Math.cos(this.yaw), tor = { x: this.p.x - sn * v * T, y: this.p.y + hoch, z: this.p.z - cs * v * T }; e.naechste = this.etappe;
     if (gabelt) {
+      e.schwerRechts = this.rng() < 0.5; // steht schon hier fest, für Torfarben und Hinweis
       e.tore = [-GABEL_QUER, GABEL_QUER].map(q => ({ x: tor.x + cs * q, y: tor.y, z: tor.z - sn * q, T, quer: true }));
       this.gabel = { x: this.p.x, z: this.p.z, yaw: this.yaw, v, m: wurfGefaelle(hoch, v), weite: this.weite + v * T, ziele: e.tore.map(({ x, y, z }) => ({ x, y, z })) };
     } else { e.tor = { ...tor, T }; this.p = { ...tor }; this.m = -0.34; this.v = v; this.weite += v * T; this.rest = this.rampenZahl(); }
