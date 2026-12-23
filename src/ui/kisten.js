@@ -2,9 +2,9 @@
 // Gezogen und gespeichert ist der Gewinn schon vor der ersten Bewegung (wirf), das Band zeigt ihn nur. Klick, Leertaste oder Enter überspringt.
 import { RARITIES } from '../game/weapons.js';
 import { ziehe } from '../game/kisten.js';
+import { ART_NAME } from '../game/kosmetik.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const ART = { skin: 'Outfit', gleiter: 'Gleiter', emote: 'Emote', pose: 'Siegespose', messer: 'Messer' };
 const TREFFER = 42, KARTEN = 48, DAUER = 6200;
 
 /** bild(kat, id) → <img>, wirf() → Gewinn { kat, s } oder null, kann() = reicht es für eine weitere, anziehen(gewinn), zu() nach dem Schließen */
@@ -32,7 +32,7 @@ export function createSpinner({ sound, bild, wirf, kann, preisText, anziehen, zu
     if (!lauf) return; const { reihe, mitte } = lauf, { kat, s } = gewinn, r = RARITIES[s.rarity]; lauf = null;
     reihe.style.transition = 'transform .35s ease-out'; reihe.style.transform = `translateX(${-mitte}px)`; el.classList.add('sp-fertig');
     if (s.rarity === 'legendary' || s.rarity === 'epic') sound?.win(); else sound?.pickup();
-    el.querySelector('.sp-fuss').innerHTML = `<div style="--rar:${r.css}"><small>${esc(r.name)}, ${ART[kat]}</small><b>${esc(s.name)}</b><span>${esc(s.desc)}</span></div><div class="sp-knoepfe">${kat === 'emote' ? '' : '<button type="button" data-sp="an">Ausrüsten</button>'}${kann() ? `<button type="button" data-sp="noch">Noch eine für ${esc(preisText())}</button>` : ''}<button type="button" class="an" data-sp="zu">Fertig</button></div>`;
+    el.querySelector('.sp-fuss').innerHTML = `<div style="--rar:${r.css}"><small>${esc(r.name)}, ${ART_NAME[kat]}</small><b>${esc(s.name)}</b><span>${esc(s.desc)}</span></div><div class="sp-knoepfe">${kat === 'emote' ? '' : '<button type="button" data-sp="an">Ausrüsten</button>'}${kann() ? `<button type="button" data-sp="noch">Noch eine für ${esc(preisText())}</button>` : ''}<button type="button" class="an" data-sp="zu">Fertig</button></div>`;
     el.querySelector('[data-sp=zu]').focus();
   }
   function schliessen() { api.offen = false; lauf = null; el.hidden = true; el.innerHTML = ''; zu(); }
