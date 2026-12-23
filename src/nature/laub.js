@@ -4,10 +4,16 @@ import { laubTextur } from '../render/texturen.js';
 export const wind = { value: 0 };
 const FELD = { Eiche: [0, 0.5], Birke: [0.5, 0.5], Kiefer: [0, 0], Busch: [0.5, 0] }; // Lage im Atlas (u, v)
 const cache = new Map();
+// Blüten nehmen vom Atlas nur Form und Helligkeit, die Farbe kommt von hier: [Farbe, Gegenlicht]
+const BLUETE = { bluete: [0xf2bccb, 'vec3(1.25,1.0,1.02)'], 'bluete-rot': [0xb23a34, 'vec3(1.3,.8,.7)'], 'bluete-weiss': [0xe9e2d0, 'vec3(1.1,1.05,.9)'], 'bluete-gelb': [0xdca63a, 'vec3(1.3,1.1,.5)'] };
 export function laubMaterial(T, art = 'laub') {
   if (cache.has(art)) return cache.get(art);
-  const m = new T.MeshStandardMaterial({ map: laubTextur, vertexColors: true, alphaTest: 0.36, alphaToCoverage: true, side: T.DoubleSide, roughness: 0.66 });
+  const bl = BLUETE[art];
+  const m = new T.MeshStandardMaterial({ color: bl ? bl[0] : 0xffffff, map: laubTextur, vertexColors: true, alphaTest: 0.36, alphaToCoverage: true, side: T.DoubleSide, roughness: 0.66 });
+  m.userData.laub = true; // weich: test-daecher prüft es nicht auf Kollision
+  m.customProgramCacheKey = () => 'laub-' + art;
   m.onBeforeCompile = (sh) => {
+    if (bl) sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `vec4 blatt=texture2D(map,vMapUv); diffuseColor.a*=blatt.a; diffuseColor.rgb*=clamp(.42+dot(blatt.rgb,vec3(.33))*4.2,.42,1.25);`);
     sh.uniforms.uWind = wind;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -21,7 +27,7 @@ export function laubMaterial(T, art = 'laub') {
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularF90=.12; material.specularColor*=.6; material.specularColorBlended*=.6; // sonst spiegelt der Kronenrand den Himmel')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
       #if NUM_SUN_LIGHTS>0
-      { float gegen=pow(max(dot(-geometryViewDir,directLight.direction),0.0),2.0)*.8+.14; reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.35,1.3,.45)*directLight.color*gegen*.42; }
+      { float gegen=pow(max(dot(-geometryViewDir,directLight.direction),0.0),2.0)*.8+.14; reflectedLight.directDiffuse+=diffuseColor.rgb*${bl ? bl[1] : 'vec3(1.35,1.3,.45)'}*directLight.color*gegen*.42; }
       #endif
       reflectedLight.indirectSpecular*=.12; reflectedLight.directSpecular*=.5;`);
   };

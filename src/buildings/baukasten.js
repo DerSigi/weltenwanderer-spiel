@@ -38,8 +38,9 @@ const STOFFE = {
   nass: { surf: 'polymer', kachel: 0.5, staerke: 0.05, farbe: 0.2, roughness: 0.06, spiegel: true }, glas: { surf: 'polymer', kachel: 0.8, staerke: 0.04, farbe: 0, roughness: 0.07, spiegel: true, wetter: 'glas' },
   klinker: { surf: 'putz', kachel: 0.7, staerke: 0.5, farbe: 0.35, roughness: 0.93, wetter: 'klinker' }, fassade: { surf: 'beton', kachel: 0.4, staerke: 0.35, farbe: 0.4, roughness: 0.85, spiegel: true, wetter: 'fassade' },
   kalk: { surf: 'putz', kachel: 0.5, staerke: 0.5, farbe: 0.45, roughness: 0.9, wetter: 'beton' }, fliese: { surf: 'beton', kachel: 0.7, staerke: 0.3, farbe: 0.5, roughness: 0.5, wetter: 'stoff' },
-  lack: { surf: 'metall', kachel: 1.2, staerke: 0.3, farbe: 0.35, roughness: 0.42, metalness: 0.25, spiegel: true, wetter: 'stoff' }, stahl: { surf: 'metall', kachel: 1.6, staerke: 0.4, roughness: 0.55, metalness: 0.55, kanten: 0.25, wetter: 'rost' },
+  lack: { surf: 'metall', kachel: 1.2, staerke: 0.3, farbe: 0.35, roughness: 0.36, metalness: 0.2, spiegel: true, wetter: 'lack' }, stahl: { surf: 'metall', kachel: 1.6, staerke: 0.4, roughness: 0.55, metalness: 0.55, kanten: 0.25, wetter: 'rost' },
   glatt: { surf: 'polymer', kachel: 1.6, staerke: 0.4, roughness: 0.8, wetter: 'stoff' },
+  anstrich: { surf: 'holz', kachel: [1.9, 0.62], staerke: 0.45, farbe: 0.3, roughness: 0.62, wetter: 'anstrich' }, schiefer: { surf: 'ziegel', kachel: 0.9, staerke: 0.8, farbe: 0.6, roughness: 0.68, wetter: 'sauber' },
   // Gepflegte Bauten nach echten Orten (src/buildings/orte/): saubere Wände, Marmor, Quader, Parkett, Gold, Leuchten
   wandrein: { surf: 'putz', kachel: 0.6, staerke: 0.25, farbe: 0.2, roughness: 0.86, wetter: 'sauber' }, marmor: { surf: 'beton', kachel: 0.5, staerke: 0.06, farbe: 0.15, roughness: 0.3, spiegel: true, wetter: 'marmor' },
   quader: { surf: 'beton', kachel: 0.6, staerke: 0.45, farbe: 0.4, roughness: 0.9, wetter: 'quader' }, parkett: { surf: 'holz', kachel: [3.2, 0.9], staerke: 0.25, farbe: 0.7, roughness: 0.42, spiegel: true, wetter: 'parkett' },
@@ -83,7 +84,7 @@ export function sammler(ctx) {
         const f0 = S.tausch.get(farbe) ?? farbe, art = mod === 'nur' || nurKollision ? 'kollision' : ART.get(f0) || 'glatt', g = geo.index ? geo.toNonIndexed() : geo, P0 = g.attributes.position.array, c0 = P0.length / 3;
         if (mod.startsWith('fest')) { in_('kollision|' + mod.slice(5), c0).push([P0]); continue; }
         if (art === 'kollision') { in_(art, c0).push([P0]); continue; }
-        const f = BLASS.get(f0) ?? f0, N0 = g.attributes.normal.array, L = lage(geo, geo.attributes.position.array), rund = RUND.test(geo.type), faser = art === 'holz', zf = z();
+        const f = BLASS.get(f0) ?? f0, N0 = g.attributes.normal.array, L = lage(geo, geo.attributes.position.array), rund = RUND.test(geo.type), faser = art === 'holz' || art === 'anstrich', zf = z();
         let mx = 0, my = 0, mz = 0, y0 = 1e9, y1 = -1e9; for (let i = 0; i < P0.length; i += 3) { mx += P0[i]; my += P0[i + 1]; mz += P0[i + 2]; y0 = Math.min(y0, P0[i + 1]); y1 = Math.max(y1, P0[i + 1]); } mx /= c0; my /= c0; mz /= c0;
         const mauer = S.mauer && art === 'stein' && y1 - y0 > 0.95 && (L.breit || rund), uv = new Float32Array(c0 * 2), zus = new Uint8Array(c0 * 4), unten = art === 'dach' && geo.type === 'BoxGeometry' && L.breit ? [] : null, o1 = faser ? zf * 9 - 4 : 0, o2 = faser ? (zf * 41) % 13 - 6 : 0, F = L.f;
         for (let i = 0; i < P0.length; i += 9) {

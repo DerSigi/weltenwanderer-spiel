@@ -15,7 +15,7 @@ function flat(THREE, geo) {
 }
 
 /** Fügt mehrere Geometrien zu einer flach schattierten Geometrie zusammen. */
-function merge(THREE, geos, { normals = 'flat' } = {}) {
+export function merge(THREE, geos, { normals = 'flat' } = {}) {
   const parts = geos.map(g => flat(THREE, g));
   const total = parts.reduce((n, p) => n + p.getAttribute('position').array.length, 0);
   const pos = new Float32Array(total);
@@ -82,7 +82,7 @@ function blob(THREE, rng, r, x, y, z, { detail = 1, sy = 0.85, amt = 0.13 } = {}
 }
 
 /** Leicht geneigter, verjüngter Ast/Stamm von a nach b. */
-function limb(THREE, r0, r1, a, b, seg = 6) {
+export function limb(THREE, r0, r1, a, b, seg = 6) {
   const dir = new THREE.Vector3().subVectors(b, a);
   const len = dir.length();
   const g = new THREE.CylinderGeometry(r1, r0, len, seg, 1, true);
@@ -93,7 +93,7 @@ function limb(THREE, r0, r1, a, b, seg = 6) {
   return g;
 }
 
-function group(THREE, mesh, name, parts, { shadows = true } = {}) {
+export function group(THREE, mesh, name, parts, { shadows = true } = {}) {
   const g = new THREE.Group();
   for (const [geo, mat] of parts) {
     const m = mesh(geo, mat);
@@ -105,7 +105,7 @@ function group(THREE, mesh, name, parts, { shadows = true } = {}) {
 }
 
 // Vertexfarben halten Rindenschattierungen, Blattfarben und Flechten in einem Drawcall.
-function tint(T, geo, hex, shade) {
+export function tint(T, geo, hex, shade) {
   const pos = geo.attributes.position, col = new Float32Array(pos.count * 3);
   const c = new T.Color(hex);
   for (let i = 0; i < pos.count; i++) {
@@ -186,7 +186,8 @@ export function buildBush({ THREE:T, toon, mesh, rng, far=false }) {
 
 // Abgerundete Bruchflächen mit schrägen Sedimentschichten. Gleiche Punkte
 // benachbarter Würfelseiten erhalten exakt dieselbe Verformung.
-function stones({THREE:T,toon,mesh,rng,far=false},large) {
+function stones({THREE:T,toon,mesh,rng,far=false,gestein},large) {
+  const { farbe=0x89857a, flechten=1 } = gestein || {};
   function block(r,sy,x,z,segments) {
     const n=far?4:segments, g=new T.BoxGeometry(2,2,2,n,n,n);
     const p=g.attributes.position, phase=rng()*tau, angle=rng()*tau;
@@ -197,14 +198,14 @@ function stones({THREE:T,toon,mesh,rng,far=false},large) {
       const k=.23+.77/norm+wave;
       p.setXYZ(i,(a*k+.19*b)*r,(b*k+.13*a-.07*c+.39)*sy*r,c*k*r*.84);
     }
-    tint(T,g,0x89857a,(a,b,c)=>{
+    tint(T,g,farbe,(a,b,c)=>{
       const layer=b/r*17-a/r*3+phase;
       return .85+.15*Math.sin(layer)+.12*Math.cos(3*layer)+.12*b/r;
     });
     const color=g.attributes.color;
     for(let i=0;i<p.count;i++) {
       const lichen=Math.sin(6*p.getX(i)/r+phase)+Math.sin(7*p.getZ(i)/r);
-      if(p.getY(i)>r*sy*(.83+.24*lichen)) color.setXYZ(i,color.getX(i)*.72,color.getY(i)*.78,color.getZ(i)*.50);
+      if(p.getY(i)>r*sy*(.83+.24*lichen)) color.setXYZ(i,color.getX(i)*(1-.28*flechten),color.getY(i)*(1-.22*flechten),color.getZ(i)*(1-.50*flechten));
     }
     return g.rotateY(angle).translate(x,0,z);
   }
