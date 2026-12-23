@@ -55,7 +55,16 @@ export function createModusHud({ hud, camera, esc, kopf: gesicht = () => '' }) {
     const def = modusById(m.id), rest = m.bis - now, mitte = `<div class="mitte"><b class="${rest < 30000 ? 'knapp' : ''}">${zeit(Math.min(rest, m.bis - m.t0))}</b>${esc(def.name)}</div>`;
     const seite = (n, anteil, f, r) => `<div class="seite${r ? ' r' : ''}" style="--f:${f}"><span class="zahl">${n}</span><span class="balken"><i style="width:${Math.min(100, anteil * 100).toFixed(1)}%"></i></span></div>`;
     let lage = '';
-    if (m.teams) {
+    if (m.raub) {
+      const r = m.raub, angriff = ich.team === 1, anzahl = r.saecke.filter(s => s.st === 'wagen').length;
+      const boden = r.saecke.find(s => s.st === 'liegt');
+      const auftrag = r.streit ? 'Tresor umkämpft' : r.bis ? `Tresor öffnet in ${zeit(r.bis - now)}` :
+        !r.offen ? (angriff ? '5 s im goldenen Kreis bleiben' : 'Tresor verteidigen') :
+        r.saecke.some(s => s.by === ich.id) ? 'Mit Beute zum Fluchtwagen' :
+        boden ? `${angriff ? 'Aufheben' : 'Sicherstellen'} · ${zeit(boden.bis - now)}` :
+        r.saecke.some(s => s.by) ? (angriff ? 'Flucht decken' : 'Flucht stoppen') : (angriff ? 'Geldsack holen' : 'Beute bewachen');
+      setze(oben, `<div class="reihe"><div class="zahl" style="--f:${WIR}">${angriff ? 'Räuber' : 'Wache'}</div>${mitte}<div class="zahl" style="--f:#ffce62">${anzahl}/${m.ziel} verladen</div></div><div class="lage"><span>${auftrag}</span></div>`);
+    } else if (m.teams) {
       const a = m.stand.p[ich.team] || 0, b = m.stand.p[3 - ich.team] || 0;
       if (m.flaggen) lage = m.flaggen.slice().sort(f => f.team === ich.team ? -1 : 1).map(f => { const eigen = f.team === ich.team; return `<span style="--f:${eigen ? WIR : GEGNER}">${eigen ? 'Eure Flagge' : 'Gegnerflagge'}: ${f.st === 'heim' ? 'am Platz' : f.st === 'liegt' ? 'liegt am Boden' : f.by === ich.id ? 'du trägst sie' : esc(namen(f.by))}</span>`; }).join('');
       if (m.huegel) { const h = m.huegel; lage = `<span style="--f:${h.streit ? '#fff' : farbe(m, h.team, ich)}">Hügel ${h.streit ? 'umkämpft' : !h.team ? 'frei' : h.team === ich.team ? 'gehört euch' : 'gehört dem Gegner'}</span><span>wandert in ${zeit(h.bis - now)}</span>`; }
@@ -79,6 +88,10 @@ export function createModusHud({ hud, camera, esc, kopf: gesicht = () => '' }) {
     if (!m.teams) { // ab elf Leuten zwei Spalten, damit alle ins Bild passen
       const h = l.length > 10 ? Math.ceil(l.length / 2) : 0;
       return h ? `<div class="modustabelle zwei">${eine(l.slice(0, h), '', WIR)}${eine(l.slice(h), '', WIR)}</div>` : `<div class="modustabelle">${eine(l, '', WIR)}</div>`;
+    }
+    if (m.raub) {
+      const seite = t => eine(l.filter(z => z[5] === t), t === 1 ? `Räuber · ${m.stand.p[1]}/${m.ziel} verladen` : 'Wache', farbe(m, t, ich));
+      return `<div class="modustabelle zwei">${seite(ich.team)}${seite(3 - ich.team)}</div>`;
     }
     return `<div class="modustabelle zwei">${eine(l.filter(z => team(z[0]) === ich.team), `Dein Team · ${m.stand.p[ich.team] || 0}`, WIR)}${eine(l.filter(z => team(z[0]) !== ich.team), `Gegner · ${m.stand.p[3 - ich.team] || 0}`, GEGNER)}</div>`;
   }

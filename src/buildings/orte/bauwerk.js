@@ -38,7 +38,7 @@ export function bauwerk(ctx, o) {
   const farbe = o.farbe ?? F.kalkstein, zier = o.zier ?? F.weiss, dachF = o.dach ?? F.dach, BR = o.bruestung ?? 0.95;
   const kasten = (x0, x1, y0, y1, z0, z1, f, mod = S.modus) => { if (x1 - x0 < 0.004 || y1 - y0 < 0.004 || z1 - z0 < 0.004) return; S.add(f, new T.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), mod); };
   const optik = (fn) => S.als('optik', fn), drinnen = (fn) => { const alt = S.drin; S.drin = true; fn(); S.drin = alt; }, nur = (fn) => S.als('nur', fn);
-  const tueren = [], navi = { p: [], k: [], aussen: [], fenster: [] }, beute = [], steigen = [], hinweise = [], fehler = [];
+  const tueren = [], durch = [], navi = { p: [], k: [], aussen: [], fenster: [] }, beute = [], steigen = [], hinweise = [], fehler = [];
   const kn = (...p) => navi.p.push(p.map(v => +v.toFixed(2))) - 1;
 
   // ---------- Etagen und Raster ----------
@@ -138,7 +138,7 @@ export function bauwerk(ctx, o) {
   function oeffnung(s, f, aus, e, FN, r) {
     const { achse, c } = s, [q0, q1] = aus ? [Math.min(c + aus * AUS, c - aus * INNEN), Math.max(c + aus * AUS, c - aus * INNEN)] : [c - HALB, c + HALB], m = (q0 + q1) / 2, l = f.u - f.b / 2, h = f.u + f.b / 2, y0 = e.y + f.y0, y1 = e.y + f.y1;
     const leg = (a, b, v0, v1, p0, p1, fa, mod) => achse === 'x' ? kasten(a, b, v0, v1, p0, p1, fa, mod) : kasten(p0, p1, v0, v1, a, b, fa, mod), ort = (v) => achse === 'x' ? [f.u, v] : [v, f.u];
-    if (f.art !== 'f' && f.art !== 's') { const [x, q] = ort(c); e.sperr.push([x, q, f.b / 2 + 0.55, 0.55 + f.b / 2]); }
+    if (f.art !== 'f' && f.art !== 's') { const [x, q] = ort(c); e.sperr.push([x, q, f.b / 2 + 0.55, 0.55 + f.b / 2]); if (f.art !== 'v') durch.push({ ...(f.y0 > 0.45 ? { klettern: true } : {}), art: f.art, x, y: y0, z: q, b: f.b, quer: achse === 'z', etage: e.k }); }
     if (f.art === 't' || f.art === 'd') {
       const [x, q] = ort(m), ry = (achse === 'x' ? 0 : Math.PI / 2) + (f.anschlag ? Math.PI : 0); tueren.push({ x, y: e.y, z: q, ry, b: +(f.b - 0.14).toFixed(2), h: +(f.y1 - 0.07).toFixed(2), art: 'haus', blatt: f.blatt ?? (aus ? o.haustuer : null) ?? o.tuer ?? 'edel', ...(f.art === 'd' ? { fluegel: 2 } : {}) });
       const [ax, az] = ort(m - 1.15), [bx, bz] = ort(m + 1.15), a = kn(ax, e.y, az), i = kn(x, e.y, q), b = kn(bx, e.y, bz); navi.k.push([a, i], [i, b]);
@@ -175,7 +175,7 @@ export function bauwerk(ctx, o) {
       if (dach) { const [p0, p1] = aus > 0 ? [c - 0.24, c + AUS] : [c - AUS, c + 0.24]; leg(a - AUS, b + AUS, y, y + BR, p0, p1, o.bruestungF ?? farbe); optik(() => { leg(a - AUS - 0.04, b + AUS + 0.04, y + BR, y + BR + 0.09, p0 - 0.04, p1 + 0.04, zier); const [g0, g1] = aus > 0 ? [c, c + 0.34] : [c - 0.34, c]; leg(a - AUS * (achse === 'x' ? 5 : 0), b + AUS * (achse === 'x' ? 5 : 0), y - 0.36, y - 0.14, g0, g1, zier); leg(a, b, y - 0.55, y - 0.36, ...(aus > 0 ? [c, c + 0.18] : [c - 0.18, c]), zier); }); return; }
       const p = c + aus * 0.06, f = o.gelaender ?? F.stahl; for (const v of [0.5, 0.98]) leg(a, b, y + v, y + v + 0.05, p - 0.03, p + 0.03, f); if (nah) optik(() => { for (let u = a + 0.07; u < b; u += 0.16) leg(u - 0.011, u + 0.011, y, y + 1, p - 0.011, p + 0.011, f); leg(a, b, y + 1, y + 1.05, p - 0.05, p + 0.05, F.mahagoni); });
     };
-    let l = u0; for (const f of oeff.sort((p, q) => p.u - q.u)) { zug(l, f.u - f.b / 2); l = f.u + f.b / 2; } zug(l, u1);
+    let l = u0; for (const f of oeff.sort((p, q) => p.u - q.u)) { durch.push({ art: f.art, x: achse === 'x' ? f.u : c, y, z: achse === 'x' ? c : f.u, b: f.b, quer: achse === 'z', etage: s.e, luecke: dach ? 'dach' : 'galerie' }); zug(l, f.u - f.b / 2); l = f.u + f.b / 2; } zug(l, u1);
   }
 
   // ---------- Treppen ----------
@@ -257,6 +257,6 @@ export function bauwerk(ctx, o) {
   function fertig() {
     if (fehler.length) throw new Error(o.name + ':\n  ' + fehler.join('\n  '));
     const flaechen = ET[0].raeume.flatMap(r => r.rs).map(a => [(a[0] + a[2]) / 2, (a[1] + a[3]) / 2, a[2] - a[0], a[3] - a[1]]);
-    g.userData = { name: o.name, footprint: Math.hypot(Math.max(-X0, X1), Math.max(-Z0, Z1)), hoehe: hoch + (o.aufbau || 2), masse: [2 * Math.max(-X0, X1), 2 * Math.max(-Z0, Z1)], flaechen, navi, steigen, tueren, beute, stockwerke: ET.length - 1, hinweise, etagen: ET.map(e => e.y) }; return g;
+    g.userData = { name: o.name, footprint: Math.hypot(Math.max(-X0, X1), Math.max(-Z0, Z1)), hoehe: hoch + (o.aufbau || 2), masse: [2 * Math.max(-X0, X1), 2 * Math.max(-Z0, Z1)], flaechen, navi, steigen, tueren, durch, treppen: treppen.map(({ r, ri, y0, y1 }) => ({ r, ri, y0, y1 })), beute, stockwerke: ET.length - 1, hinweise, etagen: ET.map(e => e.y) }; return g;
   }
 }

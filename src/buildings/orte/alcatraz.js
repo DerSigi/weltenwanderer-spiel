@@ -20,7 +20,7 @@ export const alcatraz = (ctx) => bauwerk(ctx, {
       ding: [
         ...[-33, -29.4, -25.8, -22.2].flatMap(x => [['kantinentisch', x, -9.4, 1], ['kantinentisch', x, -1.8, 1]]), ['tresen', -18, -4.4, 3, 4.4, F.blank], ['arbeitsplatte', -29, 7.4, 0], ['arbeitsplatte', -29, 8.2, 2], ['herd', -26, 7.6, 1], ['tafelschild', -26, 2.85, 2, 'SPEISESAAL', 2.4, 0.4, { grund: '#d9d2bd', schrift: '#1d1d1b' }],
         ['pult', 25.7, -3.2, 0], ['schirmwand', 26, -3.65, 0, 2, 1], ['waffenschrank', 30.6, -2.4, 3], ['spind', 25, 2.6, 2], ['stuhlreihe', 26.4, 7, 1, 4], ['tresen', 29, 8, 1, 4, F.gruenstahl], ['stuhlreihe', 31.4, 8, 3, 4], ['tresen', 33.8, 10.6, 0, 3, F.gruenstahl], ['akten', 24.8, 5.2, 1], ['detektor', 34.4, 9, 1], ['tafelschild', 24.15, 6, 1, 'BESUCH', 2, 0.4, { grund: '#d9d2bd', schrift: '#1d1d1b' }],
-        ['sandsack', 7, 0.9, 0], ['kantinentisch', 13, -1.2, 0], ['kisten', -6, -1.4, 0], ['spind', -13.6, 12.4, 2], ['kisten', 22, -11.4, 0], ['hochkisten', 0, -12, 0], ['hochkisten', 10, 12, 0], ['geldwagen', -2, 11.9, 1], ['uhr', -15.85, 0, 1, 0.5],
+        ['sandsack', 7, 0.9, 0], ['kantinentisch', 13, -1.2, 0], ['kisten', -6, -1.4, 0], ['spind', -13.6, 12.4, 2], ['kisten', 18.6, -11.8, 0], ['hochkisten', 0, -12, 0], ['hochkisten', 10, 12, 0], ['geldwagen', -2, 11.9, 1], ['uhr', -15.85, 0, 1, 0.5],
       ] },
     { h: E, raeume: [
         { n: 'Zellenhalle', r: HALLE, luft: true, wand: true, ...kahl }, { n: 'Speisesaal oben', r: [-36, -13, -16, 3], luft: true, wand: true, ...kahl, w: F.creme }, { n: 'Bücherei', r: [-36, 3, -22, 13], ...buero, w: F.gruen, boden: F.parkett, art: 'bibliothek', menge: 0.9 }, { n: 'Treppe West', r: [-22, 3, -16, 13], ...kahl, f: 0 },
@@ -37,7 +37,7 @@ export const alcatraz = (ctx) => bauwerk(ctx, {
   ],
   treppen: [
     { r: [-21.6, 5.2, -20, 9.8], ri: 's', von: 0, nach: 1, art: 'stahl' }, { r: [-18.2, 5.2, -16.4, 9.8], ri: 'n', von: 1, nach: 2, art: 'stahl' }, { r: [31.4, -2.4, 32.8, 2.2], ri: 's', von: 0, nach: 1, art: 'stahl' }, { r: [34.2, -2.4, 35.6, 2.2], ri: 'n', von: 1, nach: 2, art: 'stahl' },
-    { r: [-15.4, -2.9, -14.2, 1.7], ri: 's', von: 0, nach: { y: 0.12 + E }, art: 'stahl', umwehrung: false }, { r: [22.4, -2.9, 23.6, 1.7], ri: 's', von: 0, nach: { y: 0.12 + E }, art: 'stahl', umwehrung: false },
+    { r: [-15.4, 3.6, -14.2, 8.2], ri: 's', von: 0, nach: { y: 0.12 + E }, art: 'stahl', umwehrung: false }, { r: [22.4, -8.2, 23.6, -3.6], ri: 'n', von: 0, nach: { y: 0.12 + E }, art: 'stahl', umwehrung: false },
   ],
   extra({ T, S, kasten, optik, nah, stufe, F: f, D }) {
     // ---------- Zellenblöcke: je zwei Reihen Rücken an Rücken, drei Etagen, davor Laufstege ----------
@@ -65,11 +65,11 @@ export const alcatraz = (ctx) => bauwerk(ctx, {
       }
       if (nah) optik(() => { for (let i = 0; i < 6; i++) for (const zz of [z0 - 1, z1 + 1]) { const x = XE[0] + 3 + i * 5.6; for (let k = 0; k < 2; k++) { kasten(x - 0.6, x + 0.6, y0 + E * (k + 1) - DK - 0.09, y0 + E * (k + 1) - DK - 0.02, zz - 0.09, zz + 0.09, f.leuchte); } } });
     });
-    // Querstege an beiden Enden auf Etage 1 und 2, von dort Türen in die Flügel; Treppen von Etage 1 nach 2 stehen in den Flügeln
-    for (const k of [1, 2]) { const y = y0 + k * E; for (const [a, c, innen] of [[-15.9, XE[0], 1], [XE[1], 23.9, -1]]) {
-        const loch = innen > 0 ? [-15.45, -14.15] : [22.35, 23.65]; if (k === 1) { kasten(a, c, y - DK, y, -12.9, -3, f.haft); kasten(a, c, y - DK, y, 1.7, 12.9, f.haft); kasten(innen > 0 ? loch[1] : a, innen > 0 ? c : loch[0], y - DK, y, -3, 1.7, f.haft); kasten(innen > 0 ? a : loch[1], innen > 0 ? loch[0] : c, y - DK, y, -3, 1.7, f.haft); } else kasten(a, c, y - DK, y, -12.9, 12.9, f.haft);
+    // Querstege an beiden Enden auf Etage 1 und 2 (die Treppen hinauf stehen vor den Stirnwänden der Blöcke, nicht vor den Gittertüren), von dort Türen in die Flügel; Treppen von Etage 1 nach 2 stehen in den Flügeln
+    for (const k of [1, 2]) { const y = y0 + k * E; for (const [a, c, innen] of [[-16, XE[0], 1], [XE[1], 24, -1]]) {
+        const loch = innen > 0 ? [-15.45, -14.15] : [22.35, 23.65], [l0, l1] = innen > 0 ? [3.5, 8.2] : [-8.2, -3.5], fuss = innen > 0 ? l0 : l1; if (k === 1) { kasten(a, c, y - DK, y, -12.9, l0, f.haft); kasten(a, c, y - DK, y, l1, 12.9, f.haft); kasten(a, loch[0], y - DK, y, l0, l1, f.haft); kasten(loch[1], c, y - DK, y, l0, l1, f.haft); } else kasten(a, c, y - DK, y, -12.9, 12.9, f.haft);
         const x = innen > 0 ? XE[0] - 0.03 : XE[1] + 0.03; for (const [p, q] of [[-12.9, -9.65], [-1.95, 1.95], [9.65, 12.9]]) for (const v of [0.5, 0.98]) kasten(x - 0.025, x + 0.025, y + v, y + v + 0.045, p, q, f.gruenstahl);
-        if (k === 1) for (const xx of loch) for (const v of [0.5, 0.98]) kasten(xx - 0.025, xx + 0.025, y + v, y + v + 0.045, -3, 1.7, f.gruenstahl); if (k === 1) for (const v of [0.5, 0.98]) kasten(loch[0], loch[1], y + v, y + v + 0.045, -3.05, -3, f.gruenstahl);
+        if (k === 1) for (const xx of loch) for (const v of [0.5, 0.98]) kasten(xx - 0.025, xx + 0.025, y + v, y + v + 0.045, l0, l1, f.gruenstahl); if (k === 1) for (const v of [0.5, 0.98]) kasten(loch[0], loch[1], y + v, y + v + 0.045, fuss - 0.025, fuss + 0.025, f.gruenstahl);
       } }
     if (stufe < 2) optik(() => { // Oberlichter und Lampen im Broadway
       const yd = y0 + 2 * E + 3.6 - D; for (let i = 0; i < 6; i++) { const x = -10 + i * 5.6; kasten(x - 1.6, x + 1.6, yd - 0.08, yd - 0.02, -1.2, 1.2, f.leuchte); for (let u = -1.6; u < 1.7; u += 0.4) kasten(x + u - 0.02, x + u + 0.02, yd - 0.13, yd - 0.06, -1.25, 1.25, f.stahl); for (const zz of [-11, 11]) kasten(x - 0.8, x + 0.8, yd - 0.08, yd - 0.02, zz - 0.15, zz + 0.15, f.leuchte); } });

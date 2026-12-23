@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 
 export const STUFE = 0.45; // höchste Stufe, die man ohne Sprung nimmt
-const AB = 0.55, FREI = 0.004, FLACH = 0.9, RUNTER = new THREE.Vector3(0, -1, 0);
+const AB = 0.55, FREI = 0.004, FLACH = 0.85, RUNTER = new THREE.Vector3(0, -1, 0);
 const p = new THREE.Vector3(), o = new THREE.Vector3();
 
 const frei = (col, x, y, z, h, r) => { const k = col.capsule(p.set(x, y, z), h, r); return Math.hypot(k.dx, k.dy, k.dz) < FREI; };
@@ -45,11 +45,16 @@ export function steige(col, zx, zz, y, boden, h, r, res, lx, lz) {
     const x = zx + k.dx, z = zz + k.dz;
     if (!frei(col, x, y + hub, z, h, r)) continue;
     let ex = k.dx - res.dx, ez = k.dz - res.dz; const e = Math.hypot(ex, ez) || 1; ex /= e; ez /= e; // Richtung der Stufe allein, ohne den Schub der Wand daneben
-    if (hoch > y + 0.2) { // schmaler Sims vor einer Wand: nicht hochziehen
-      const v = col.capsule(p.set(x + ex * 0.3, y + hub, z + ez * 0.3), h, r); if (0.3 + v.dx * ex + v.dz * ez < 0.2) return null;
-    }
     const yNeu = tiefste(col, x, z, Math.max(boden, y - 0.01), y + hub, h, r, ex, ez);
-    if ((lx || lz) && yNeu < y + 0.004 && e < 0.012) return null; // kein Gewinn, nur die Nachsicht von traegt(): Sonst wippt man an Fußleisten Bild für Bild vor und zurück
+    // Ist hinter der Kante Platz zum Weitergehen? Sonst ist es ein schmaler Sims oder eine Fußleiste vor einer Wand.
+    const klein = (lx || lz) && yNeu < y + 0.004 && e < 0.012;
+    if (klein || hoch > y + 0.2) { const v = col.capsule(p.set(x + ex * 0.3, y + hub, z + ez * 0.3), h, r); if (0.3 + v.dx * ex + v.dz * ez < 0.2) return null; }
+    // Kleiner Schub ohne Höhengewinn (langsam, aus dem Stand, hohe Bildrate): An einer Stufe muss man weiter hineinlaufen dürfen, sonst nimmt die
+    // Wandregel in main.js jedes Mal das Tempo weg und man klebt fest. Aber nur, wenn es 10 cm weiter wirklich hinaufgeht, sonst wippt man Bild für Bild.
+    if (klein) {
+      if (hoch > y - 0.002 && hoch < y + 0.02 && frei(col, x, hoch + 0.002, z, h, r)) return { x, y: hoch + 0.002, z, dx: k.dx, dz: k.dz }; // fast oben: die letzten Millimeter auf den Tritt
+      const v = tiefste(col, x + ex * 0.1, z + ez * 0.1, y, y + hub, h, r, ex, ez); if (v < y + 0.004 || v > hoch + 0.1) return null;
+    }
     return yNeu > Math.max(hoch, y) + 0.02 ? null : { x, y: yNeu, z, dx: k.dx, dz: k.dz }; // höher als der Tritt hieße: über ein Geländer steigen
   }
   return null;

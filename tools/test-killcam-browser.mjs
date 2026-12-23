@@ -61,6 +61,11 @@ await hin(S); await p.waitForTimeout(1500);
     await S.bis(() => __ww.me.down && __ww.me.alive, 'niedergeschlagen'); await p.waitForTimeout(3000); pruef(!(await S.stand()).aktiv, 'am Boden noch keine Killcam');
     await S.server('S.damage(ich, 500, S.players.get(window.__gegner), "grenzer", false)'); await S.bis(() => !__ww.me.alive, 'erledigt');
     if (await S.bis(() => __ww.wiederholung.killcam, 'Killcam beginnt', 2500)) { const steht = await w(() => __ww.remotes.get(__ww.me.id + 1e6).pose); pruef(!/^down/.test(steht), 'man steht noch', steht); await S.bis(() => /^down/.test(__ww.remotes.get(__ww.me.id + 1e6)?.pose), 'und geht dann zu Boden', 7000); await S.bis(() => !__ww.wiederholung.aktiv, 'endet', 5000); }
+    // Zuschauen: nur dem Mitspieler, solange er lebt, danach den Gegnern
+    await S.bis(() => __ww.me.spectate != null, 'danach zuschauen', 5000); const beimTeam = () => w(() => __ww.remotes.get(__ww.me.spectate)?.team === __ww.me.team); let team = await beimTeam();
+    for (let i = 0; i < 5; i++) { await p.keyboard.press('Space'); await p.waitForTimeout(80); team &&= await beimTeam(); } pruef(team, 'nur beim eigenen Team', await p.textContent('#spectating')); await S.bild('zuschauen-team');
+    await S.server('for (const q of S.players.values()) if (q.team === ich.team && q !== ich) for (let i = 0; i < 2 && q.alive; i++) S.damage(q, 500, S.players.get(window.__gegner), "grenzer", false);');
+    await S.bis(() => { const r = __ww.remotes.get(__ww.me.spectate); return r?.alive && r.team !== __ww.me.team; }, 'Team ausgeschieden: Gegner', 8000); log(await p.textContent('#spectating'));
     await p.close();
   }
   if (!TEIL || TEIL === 'auto') {
