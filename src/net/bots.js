@@ -1,5 +1,5 @@
 import { kistenBei } from '../world/kistenRaster.js';
-import { SKIN_IDS, GLIDER_IDS, SIEGPOSE_IDS, botAusweis } from './skinIds.js';
+import { BOT_SKIN_IDS, GLIDER_IDS, SIEGPOSE_IDS, botAusweis } from './skinIds.js';
 // Gegner werden genau einmal auf dem Server simuliert, auch im lokalen Spiel. Hier stehen Absprung, Landung und der Takt;
 // Entscheidungen: botHirn.js, Persönlichkeiten: botTypen.js, Wege: botWege.js + wegsuche.js, Beute: botBeute.js, Gefecht: botKampf.js, Team: botTeam.js.
 import { Vector3 } from 'three';
@@ -70,7 +70,7 @@ export function spawnBots(game,colors) {
     ziele.push(dest);
     const state={p:[x,game.bus.y,z],po:'bus',w:null,y:0,pi:0,...leereTaschen()};
     const conn={send(){}};
-    const bot={id,bot:true,name:botName(i),color:colors[i%colors.length],skin:SKIN_IDS[(id*7+i)%SKIN_IDS.length],glider:GLIDER_IDS[(id*3+i)%GLIDER_IDS.length],siegpose:SIEGPOSE_IDS[(id*7+i)%SIEGPOSE_IDS.length],ausweis:botAusweis(id*3+i,SKIN_IDS[(id*7+i)%SKIN_IDS.length]),
+    const bot={id,bot:true,name:botName(i),color:colors[i%colors.length],skin:BOT_SKIN_IDS[(id*7+i)%BOT_SKIN_IDS.length],glider:GLIDER_IDS[(id*3+i)%GLIDER_IDS.length],siegpose:SIEGPOSE_IDS[(id*7+i)%SIEGPOSE_IDS.length],ausweis:botAusweis(id*3+i,BOT_SKIN_IDS[(id*7+i)%BOT_SKIN_IDS.length]),
       team:mitMensch?plaetze[i-eigene]:maxTeam+1+gruppe,hp:100,shield:0,alive:true,inMatch:true,kills:0,
       bleed:{},state,conn,ai:{dest,k,typ,mitMensch,w:null,slot:0,nextShot:0,turn:i%2?1:-1}};
     conn.player=bot; gadgetsWirken(bot); // Bots schicken dieselben Nachrichten wie Menschen: game.handle(bot.conn, …)

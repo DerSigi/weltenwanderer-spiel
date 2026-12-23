@@ -136,7 +136,7 @@ function salto(p, t) {
   kopf(p, 0.15 * lande + 0.08 * k, 0, 0);
 }
 
-export { arm, stand, weg, ab, zack, misch, klemm, HAENGT_R, HAENGT_L, HUEFTE_L, RAUS_L }; // Bausteine auch für emotes-promi.js
+export { arm, stand, weg, ab, zack, misch, klemm, HAENGT_R, HAENGT_L, HUEFTE_L, HUEFTE_R, RAUS_L, RAUS_R }; // Bausteine auch für emotes-promi.js
 
 // ---------- Mit Gewehr ----------
 const W = { aim: 0, liegt: false, pitch: 0, gier: 0, roll: 0, dy: 0, rueck: 0, ort: [0.12, 0.1, -0.31] };
