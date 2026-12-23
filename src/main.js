@@ -94,6 +94,8 @@ import { ladeLauf } from './game/surfGeist.js';
 import { ausruestung, MODI, modusById, kleineKarte, mitBots } from './net/modi.js';
 import { InteraktivClient, poseSeil } from './game/interaktivClient.js';
 import { Stadtleben } from './game/stadtleben.js';
+import { GeraeteClient } from './game/geraeteClient.js';
+import { Zerstoerung } from './game/zerstoerung.js';
 import { NahverkehrClient } from './game/nahverkehrClient.js';
 import { FahrzeugClient } from './game/fahrzeugClient.js';
 import { createNahkampf, MESSERPLATZ } from './game/nahkampf.js';
@@ -153,7 +155,7 @@ function switchWorld(id) {
   kistenLeeren(); containers.length = 0; placeContainers();
   for (const iid of [...items.keys()]) removeItem(iid);
   for (const [rid, r] of remotes) if (r.dummy) removeRemote(rid);
-  teamMap.refresh(); blood.clear(); interaktiv.neueWelt(); stadtleben.neueWelt(); nahverkehr.neueWelt(); grafik.neueWelt(world.terrain); world.gras?.userData.dichte(grafik.qualitaet.gras, grafik.qualitaet.grasweite);
+  teamMap.refresh(); blood.clear(); interaktiv.neueWelt(); stadtleben.neueWelt(); nahverkehr.neueWelt(); geraete.neueWelt(); zerstoerung.neueWelt(); grafik.neueWelt(world.terrain); world.gras?.userData.dichte(grafik.qualitaet.gras, grafik.qualitaet.grasweite);
   if (lobby.visible) grafik.vorwaermen().catch(e => console.warn('Vorwärmen', e)); // neue Shader übersetzen, solange noch die Lobby zu sehen ist
   return true;
 }
@@ -756,6 +758,7 @@ const BODEN = new Map([[SURFACES.asphalt, 'beton'], [SURFACES.road, 'erde'], [SU
 function einschlag(h) {
   const p = h.point, wasser = p.y < WATER_LEVEL && heightAt(p.x, p.z) < WATER_LEVEL;
   effekte.treffer(p, h.face ? h.face.normal : null, wasser ? 'wasser' : h.gelaende ? BODEN.get(surfaceAt(p.x, p.y, p.z, false)) || 'erde' : UNTERGRUND[h.oberflaeche] || 'stein');
+  zerstoerung.treffer(h);
 }
 /** Durchschlagenes Türblatt (aus schussweg): Loch und Splitter auf beiden Seiten. */
 function durchschlag(h, dir) {
@@ -832,6 +835,7 @@ function fire() {
     } else if (wh) { end = wh.point.clone(); einschlag(wh); }
     else end = origin.clone().addScaledVector(rayDir, d.range);
     if (loecher.length) { const bis = end.distanceTo(origin); for (const l of loecher) if (l.distance < bis) durchschlag(l, rayDir); }
+    zerstoerung.schuss(origin, end);
     if (i < 3) { effekte.leuchtspur(muzzle, end, d.energy); if (i === 0) net.send({ t: 'shot', a: muzzle.toArray().map(v => +v.toFixed(2)), b: end.toArray().map(v => +v.toFixed(2)), w: w.w }); }
   }
   schiessstand.abgefeuert(); egoWaffe.schuss(); effekte.feuer(muzzle, camDir, { energie: d.energy, art: d.sound, ego: true });
@@ -1119,7 +1123,7 @@ function verarbeiten(m) {
       myModel.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(myModel);
       me.skin = m.skin; me.glider = m.glider; me.siegpose = m.siegpose; me.ausweis = m.ausweis; setMyGlider(m.color, m.glider);
       lobby.setConnected(m.name); hudParty();
-      m.players.forEach(p => { const r = addRemote(p); if (p.down) r.down = { until: p.down }; }); m.items.forEach(addItem); m.opened.forEach(setOpened); interaktiv.stand(m.tueren); nahverkehr.stand(m.aufzuege);
+      m.players.forEach(p => { const r = addRemote(p); if (p.down) r.down = { until: p.down }; }); m.items.forEach(addItem); m.opened.forEach(setOpened); interaktiv.stand(m.tueren); nahverkehr.stand(m.aufzuege); geraete.stand(m.dinge); zerstoerung.zuruecksetzen();
       if (m.fahrzeuge) fahrzeuge.onNet({ t: 'fahrzeuge', l: m.fahrzeuge });
       game.phase = m.phase === 'match' ? 'match' : m.phase; game.teamSize = m.teamSize; game.host = m.host; game.bus = m.bus; game.zone = m.zone; game.spielart = m.spielart || 'royale'; if (m.modus && m.phase === 'match') modusStart(m.modus);
       if (m.phase === 'lobby') { me.alive = true; aufPlatz(m.spawn); }
@@ -1163,6 +1167,7 @@ function verarbeiten(m) {
       if (Math.min(a.distanceTo(camera.position), b.distanceTo(camera.position)) < 400) { effekte.leuchtspur(a, b, def?.energy); if (bord) fahrzeuge.bord.feuer(a, dir); else if (r) fernFeuer(r, def, dir); }
       if (b.distanceTo(camera.position) < 140) { const h = col.raycast(tmpV2.copy(b).addScaledVector(dir, -0.4), dir, 0.8); if (h) einschlag(h); }
       if (Math.min(a.distanceTo(camera.position), b.distanceTo(camera.position)) < 140) for (const l of schussweg(col, a, dir, Math.max(0, weit - 0.2), m.w).loecher) if (l.point.distanceTo(camera.position) < 140) durchschlag(l, dir); // Löcher in Holztüren
+      zerstoerung.schuss(a, b);
       sound.shot(def?.klang || def?.sound || 'rifle', a.distanceTo(me.pos), a, m.id); interaktiv.aufscheuchen(a); stadtleben.knall(a); break;
     }
     case 'hp': {
@@ -1202,7 +1207,7 @@ function verarbeiten(m) {
     }
     case 'phase': {
       ehrungAus();
-      teamMap.clearPings(); if (m.phase === 'bus' || m.phase === 'arena' || m.phase === 'lobby') { interaktiv.stand(); nahverkehr.stand(); }
+      teamMap.clearPings(); if (m.phase === 'bus' || m.phase === 'arena' || m.phase === 'lobby') { interaktiv.stand(); nahverkehr.stand(); geraete.stand(); zerstoerung.zuruecksetzen(); }
       if (m.phase === 'bus' || m.phase === 'lobby') { gear.clearDeployables(); $('spectating').textContent=''; blood.clear(); effekte.leeren(); me.collapse = null; me.deathT = -1; me.wantSpectate = false; me.down = null; me.helping = null; for (const r of remotes.values()) { r.collapse = null; r.bleed = null; r.down = null; } }
       if (m.phase === 'bus') {
         $('paused').style.display='none'; runde = neueRunde(); zeigeEinsatz();
@@ -1267,7 +1272,7 @@ function verarbeiten(m) {
       } else { const r = remotes.get(m.id); if (r) r.bleed = b; }
       break;
     }
-    default: if (!interaktiv.onNet(m) && !nahverkehr.onNet(m) && !fahrzeuge.onNet(m)) gear.onNet(m, serverNow());
+    default: if (!interaktiv.onNet(m) && !nahverkehr.onNet(m) && !geraete.onNet(m) && !fahrzeuge.onNet(m)) gear.onNet(m, serverNow());
   }
 }
 /** Lobby-Phase: Man beginnt am Schießstand; das Gelände der Karte mit Fahrzeugen liegt hinter seiner Tür (Taste P). */
@@ -1846,6 +1851,7 @@ function update(dt, t) {
     if (d < fd) { fd = d; focus = { type: 'item', obj: g }; }
   }
   const welt = !me.sitz && interaktiv.fokus(look, focus && (focus.obj.position || focus.obj), fd); if (welt) focus = welt; else { const lift = nahverkehr.fokus(focus); if (lift) focus = lift; }
+  const ding = geraete.fokus(look, focus && focus.type !== 'welt'); if (ding) focus = ding;
   const amStand = schiessstand.fokus(); if (amStand) focus = amStand;
   const pr = $('prompt');
   if (me.seil) { pr.innerHTML = kbd('Space') + ' loslassen'; pr.style.display = 'block'; }
@@ -1871,7 +1877,7 @@ function update(dt, t) {
   // Welt
   messung.teil('leben');
   for (const u of world.animated) u(t);
-  gear.update(dt, t, serverNow()); interaktiv.update(dt, t, lodZoom); stadtleben.update(dt, t); nahverkehr.update(dt, lodZoom); fahrzeuge.update(dt, lodZoom);
+  gear.update(dt, t, serverNow()); interaktiv.update(dt, t, lodZoom); stadtleben.update(dt, t); nahverkehr.update(dt, lodZoom); geraete.update(dt); zerstoerung.update(dt); fahrzeuge.update(dt, lodZoom);
   kistenZeichnen(kistenSicht.bei(me.pos.x, me.pos.z), camera, lodZoom); beuteZeigen(items.values(), scene, camera.position, lodZoom / detailweite.wert);
   himmel.position.copy(camera.position); himmel.material.uniforms.time.value = t; himmel.material.uniforms.uHoch.value = modus.surf ? 1 : 0;
   effekte.update(dt); schiessstand.update(dt); updateDamageNumbers(dt);
@@ -1986,6 +1992,7 @@ const compass = createCompass({ hud: $('hud'), camera, getPos: () => camera.posi
 const soundViz = createSoundViz({ hud: $('hud'), camera, getPos: () => camera.position });
 // Eigene Geräusche nicht anzeigen, Mitspieler nur bei Schüssen und Explosionen
 sound.onEvent = (kind, at, loud, src) => {
+  if (kind === 'boom') zerstoerung.explosion(at);
   if (src === me.id || (me.alive && Math.hypot(at.x - me.pos.x, at.y - me.pos.y, at.z - me.pos.z) < 1.2 && kind !== 'boom')) return;
   const r = src != null ? remotes.get(src) : null;
   if (r && isMate(r) && kind !== 'shot' && kind !== 'energy' && kind !== 'boom') return;
@@ -2008,6 +2015,8 @@ $('lbEinst').addEventListener('click', () => grafikSettings.open());
 const gear = new GearClient({ scene, camera, me, remotes, isMate, toast, sound, col, heightAt, esc, $, get net() { return net; }, damageDummy: (r, dmg) => onHitRemote(r, dmg, false, 'glutregen') });
 const interaktiv = new InteraktivClient({ scene, camera, me, remotes, sound, tuerklang: new Tuerklang(sound, TUERKLAENGE), col, effekte, grafik, boden: heightAt, bauCtx: () => ctx0(11), get net() { return net; }, get world() { return world; } });
 const nahverkehr = new NahverkehrClient({ scene, camera, me, remotes, sound, col, effekte, jetzt: serverNow, bauCtx: () => ctx0(11), get net() { return net; }, get world() { return world; } });
+const geraete = new GeraeteClient({ scene, camera, me, sound, col, jetzt: serverNow, get net() { return net; }, get world() { return world; } });
+const zerstoerung = new Zerstoerung({ scene, camera, sound, effekte, get world() { return world; } });
 const stadtleben = new Stadtleben({ scene, camera, me, remotes, sound, effekte, grafik, boden: heightAt, bauCtx: () => ctx0(11), get world() { return world; } });
 
 grafik.onBild(b => { sichtfeld.basis = b.sichtfeld - BASE_FOV; sichtfeld.staerke = b.tempoSicht; gear.beben = b.beben; });
@@ -2213,7 +2222,7 @@ function finishShot() {
     document.body.prepend(img); renderer.domElement.style.visibility = 'hidden';
   }
 }
-if (params.has('test')) window.__ww = { nahverkehr, aufgabe, messung, schiessstand, sound, bombenklang, schadenklang, onNet, egoWaffe, nahkampf, switchSlot, currentWeapon, schritt: (n) => { for (let i = 0; i < n; i++) update(1 / 30, 5 + i / 30); minimap.sofort(); }, karte: () => teamMap.open(), me, get modus() { return modus; }, game, remotes, grafik, renderer, scene, camera, fahrzeuge, lobby, ehrung, wiederholung, killcam, items, containers, heightAt, keys, update, interaktiv, get world() { return world; }, get net() { return net; }, get col() { return col; } }; // für tools/test-durchlauf.mjs
+if (params.has('test')) window.__ww = { nahverkehr, geraete, zerstoerung, aufgabe, messung, schiessstand, sound, bombenklang, schadenklang, onNet, egoWaffe, nahkampf, switchSlot, currentWeapon, schritt: (n) => { for (let i = 0; i < n; i++) update(1 / 30, 5 + i / 30); minimap.sofort(); }, karte: () => teamMap.open(), me, get modus() { return modus; }, game, remotes, grafik, renderer, scene, camera, fahrzeuge, lobby, ehrung, wiederholung, killcam, items, containers, heightAt, keys, update, interaktiv, get world() { return world; }, get net() { return net; }, get col() { return col; } }; // für tools/test-durchlauf.mjs
 if (SHOT) {
   // Testmodus: ?shot=x,z,yaw,pitch,höhe[&demo=fp|bus|fall|glide][&sim=Tasten:Frames:yaw]
   const [x, z, yw, pt, hh] = SHOT.split(',').map(Number);

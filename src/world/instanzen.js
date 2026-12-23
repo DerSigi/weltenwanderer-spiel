@@ -32,9 +32,16 @@ export class Instanzen {
   }
   add(id, x, y, z, rot = 0) { const t = this.typ(id), o = { typ: t, x, y, z, rot: ((rot % 4) + 4) % 4 }; t.liste.push(o); this.liste.push(o); return o; }
 
+  /** Tauscht das Aussehen gegen das beschädigte Modell (userData.kaputt) oder zurück. Die Kollision bleibt, wie sie ist. */
+  tausche(o, kaputt) {
+    const a = o.typ, b = a.daten.kaputt && this.typen.get(a.daten.kaputt); if (!b?.stufen.length || !!o.kaputt === kaputt) return false;
+    const [von, nach] = kaputt ? [a, b] : [b, a], i = von.liste.indexOf(o); von.liste.splice(i, 1); nach.liste.push(o); o.kaputt = kaputt; this.neu = true; return true; // neu: nächstes Bild verteilt neu, auch wenn die Kamera steht
+  }
+
   /** Zeichenpuffer anlegen. haus(id) = großes Modell: drei Stufen mit weiten Grenzen. */
   zeichnen(szene) {
     if (this.nurKollision) return;
+    for (const t of [...this.typen.values()]) if (t.daten.kaputt) this.typ(t.daten.kaputt).platz = t.liste.length;
     for (const t of this.typen.values()) {
       const H = t.daten.hoehe || 0; t.radius = Math.hypot(t.daten.footprint || 1, H / 2); t.mitte = H / 2; t.gross = !!H;
       t.grenzen = t.daten.klein ? [28, 120, 120] /* Kleinkram am Straßenrand: keine Fernstufe, Schatten nur nah */ : t.daten.masse ? [40, 260, Infinity] : t.gross ? [60, 300, Infinity] : [32, 110, (t.daten.footprint || 1) > 3.9 ? 900 : 380];
@@ -47,7 +54,7 @@ export class Instanzen {
         g.traverse(o => { if (!o.isMesh || !o.visible) return; const geo = o.matrixWorld.equals(EINS) ? o.geometry : o.geometry.clone().applyMatrix4(o.matrixWorld);
           const fach = o.userData.nahbei ? 3 : s;
           const im = new THREE.InstancedMesh(geo, o.material, 0);
-          im.instanceMatrix = t.puffer[fach] ||= new THREE.InstancedBufferAttribute(new Float32Array(t.liste.length * 16), 16).setUsage(THREE.DynamicDrawUsage);
+          im.instanceMatrix = t.puffer[fach] ||= new THREE.InstancedBufferAttribute(new Float32Array((t.platz || t.liste.length) * 16), 16).setUsage(THREE.DynamicDrawUsage);
           im.name = t.id + '/' + s; im.nahbei = !!o.userData.nahbei; im.count = 0; im.visible = false; im.frustumCulled = false; im.castShadow = o.castShadow && !(s === 0 && o.userData.fein) && !t.daten.schattenlos && !(s && t.daten.klein) && !(s === 2 && !t.gross); /* Schatten kleiner Dinge jenseits von 110 m sieht niemand */ im.receiveShadow = true; im.layers.enable(1); szene.add(im); m.push(im); });
         t.stufen.push(m);
       }
@@ -56,6 +63,7 @@ export class Instanzen {
   }
   /** Instanzen nach Entfernung und Blickfeld auf die Stufen verteilen. Zielfernrohr: Entfernung schrumpft mit dem Bildwinkel. detail = Detailweite aus den Grafikeinstellungen; ganz verschwinden darf dadurch nichts früher. */
   aktualisieren(auge, frustum, zoom = 1, detail = 1) {
+    this.neu = false;
     for (const t of this.typen.values()) {
       if (!t.stufen.length) continue;
       const n = t.anzahl, [g0, g1, g2] = t.grenzen;
@@ -139,5 +147,5 @@ export function strahlAn(e, { origin: O, direction: D }, weit) {
 }
 export function strahlFertig(best) {
   const { o, c, s, k } = best.e, p = best.point, q = best.face.normal; p.set(o.x + p.x * c + p.z * s, o.y + p.y, o.z - p.x * s + p.z * c); q.set(q.x * c + q.z * s, q.y, -q.x * s + q.z * c);
-  let l = 0; while (l < k.teile.length - 2 && best.face.a >= k.teile[l]) l += 2; best.oberflaeche = k.teile[l + 1]; delete best.e; return best;
+  let l = 0; while (l < k.teile.length - 2 && best.face.a >= k.teile[l]) l += 2; best.oberflaeche = k.teile[l + 1]; best.inst = o; delete best.e; return best;
 }

@@ -5,7 +5,7 @@ import { aufzugAn } from '../../buildings/nahverkehr.js';
 
 const zufall = (s) => { const z = () => (s = (s * 48271) % 2147483647) / 2147483647; z(); z(); return z; };
 /** Halbe Maße [x, z] der Dinge auf dem Gehweg bei rot 0, dazu der Versatz ihrer Mitte nach vorn. */
-const MASS = { cafe1: [2.5, 0.6, 0.75], cafe2: [2.5, 0.6, 0.75], cafe3: [2.5, 0.6, 0.75], auslage: [1.35, 0.45, 0.52], tonnen: [1, 0.35, 0.42], blumenkasten: [0.9, 0.25, 0], kuebel: [0.4, 0.4, 0], aufsteller1: [0.33, 0.2, 0], aufsteller2: [0.33, 0.2, 0],
+const MASS = { cafe1: [2.5, 0.6, 0.75], cafe2: [2.5, 0.6, 0.75], cafe3: [2.5, 0.6, 0.75], auslage: [1.35, 0.45, 0.52], tonnen: [1, 0.35, 0.42], blumenkasten: [0.9, 0.25, 0], kuebel: [0.4, 0.4, 0], getraenke1: [0.5, 0.38, 0], getraenke2: [0.5, 0.38, 0], radio: [0.31, 0.22, 0], aufsteller1: [0.33, 0.2, 0], aufsteller2: [0.33, 0.2, 0],
   strassenbaum: [0.25, 0.25, 0], strassenbaum2: [0.35, 0.35, 0], zeitungskasten: [0.75, 0.2, 0], briefkasten: [0.28, 0.26, 0], telefon: [0.48, 0.42, 0], parkuhr: [0.06, 0.06, 0], fahrraeder: [1.05, 0.3, 0], litfass: [0.75, 0.75, 0], wartehaus: [1.82, 0.66, 0], bank: [1, 0.35, 0], beet: [1.5, 0.7, 0], fahnenmast: [0.15, 0.15, 0], brunnen: [5.3, 5.3, 0], eiche: [0.5, 0.5, 0] };
 /** Was schon auf dem Gehweg steht: Radius. */
 const RADIUS = { laterne: 0.35, ampel: 0.4, hydrant: 0.35, geruest: 3.4, kiosk: 2, stellung: 2.4, truemmer: 2.6, sperre: 3.2, muell: 1.4, seecontainer: 3.4, plakat: 4.2, plakat2: 4.2, leuchtwand: 5.4, leuchtwand2: 5.4, leuchtwand3: 5.4, leuchtwand4: 5.4, bus: 6, taxi: 3, wrack: 3, bank: 1.1, haltestelle: 0, hochbahn: 0 };
@@ -114,5 +114,10 @@ export function ausbau({ haeuser, bloecke, objekte, punkte, kanten, obj, pt, ket
     if (objekte.some(o => RADIUS[o.typ] && Math.abs(o.x - x) < 1.6 + RADIUS[o.typ] && Math.abs(o.z - vz) < 1.5 + RADIUS[o.typ] * 0.6)) continue;
     lifte.push([x, zz]); anzahl[h.typ] = (anzahl[h.typ] || 0) + 1; obj('aufzug_' + h.typ, h.x, hz, rot); verkehr.push({ art: 'aufzug', x: +x.toFixed(3), y: G, z: +zz.toFixed(3), rot, hub: +A.hub.toFixed(3), haus: h.typ });
   }
+  // ---------- Zum Benutzen: Getränkeautomaten und Radios (world/geraete.js), eigener Zufall ----------
+  const q = zufall(977), anWand = (h, t, versuche) => { const H = HAUSTYPEN[h.typ], m = Math.floor((H.b - 1) / 2.45), tuer = ((H.tuer ?? Math.floor(m / 2)) - (m - 1) / 2) * 2.45, frei = H.sockel ? 3 : 1.7, b = MASS[t][0]; for (let v = 0; v < versuche; v++) { const u = (q() - 0.5) * (H.b - 2 * b - 0.4); if (Math.abs(u - tuer) > frei + b && stelle(t, h.x + h.dir * u, h.front + h.dir * (MASS[t][1] + 0.06), h.dir > 0 ? 0 : 2)) return; } };
+  for (const h of haeuser) { const H = HAUSTYPEN[h.typ]; if (H.skelett) continue; const a = q(), b = q(), t = q() < 0.5 ? 'getraenke1' : 'getraenke2'; if (a < (H.geschaeft ? 0.5 : 0.22)) anWand(h, t, 8); if (b < (H.geschaeft ? 0.55 : 0.08)) anWand(h, 'radio', 8); }
+  if (bahn) for (const s of bahn.halte) for (const [x, r] of [[6.15, 3], [-6.15, 1]]) obj(r > 1 ? 'getraenke1' : 'getraenke2', bahn.x + x, s + 20 + (r > 1 ? 4.6 : -4.6), r, { y: 10.35 });
+  for (const [x, zz, r] of [[-545.2, -92, 1], [-545.2, 12, 1], [-545.2, 190, 1], [-503.9, -30, 3], [-503.9, 160, 3]]) stelle('radio', x, zz, r); for (const zz of [-60, 110, 250]) stelle('getraenke2', -504.2, zz, 3);
   return { kais, dampf, kraene, verkehr };
 }
