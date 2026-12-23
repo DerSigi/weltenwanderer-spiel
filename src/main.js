@@ -545,10 +545,11 @@ function interact() {
 // ---------- Andere Spieler ----------
 const remotes = new Map();
 function makeNameTag(text, color) {
-  const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d');
-  x.font = 'bold 30px -apple-system, sans-serif'; x.textAlign = 'center'; x.lineWidth = 6; x.strokeStyle = '#0008'; x.strokeText(text, 128, 42);
-  x.fillStyle = color; x.fillText(text, 128, 42);
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, transparent: true })); s.scale.set(1.6, 0.4, 1); s.renderOrder = 10;
+  const c = document.createElement('canvas'), x = c.getContext('2d'), schrift = 'bold 30px -apple-system, sans-serif'; x.font = schrift;
+  const b = c.width = Math.max(256, Math.ceil(x.measureText(text).width) + 12); c.height = 64; // lange Namen: Schild wächst mit
+  x.font = schrift; x.textAlign = 'center'; x.lineWidth = 6; x.strokeStyle = '#0008'; x.strokeText(text, b / 2, 42);
+  x.fillStyle = color; x.fillText(text, b / 2, 42);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, transparent: true })); s.scale.set(b / 160, 0.4, 1); s.renderOrder = 10;
   return s;
 }
 function teamCss(team) { if (modus.aktiv) return modus.farbe(team); return team ? TEAM_COLORS[(team - 1) % TEAM_COLORS.length] : '#ffffff'; }
