@@ -9,7 +9,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 const KASTEN = alsStoff(0x17181b, 'lack'), geht = (ctx) => !ctx.nurKollision && typeof document !== 'undefined';
 const stoffe = new Map(), takt = []; // takt: { m, art, saat, hell } wird in leuchte() bewegt
 const css = (c, a = 1) => `rgba(${c >> 16},${c >> 8 & 255},${c & 255},${a})`;
-function stoff(T, key, w, h, malen, { art = 'ruhig', hell = 2.2, wieder = false } = {}) {
+export function stoff(T, key, w, h, malen, { art = 'ruhig', hell = 2.2, wieder = false } = {}) {
   let m = stoffe.get(key); if (m) return m;
   const c = document.createElement('canvas'); c.width = w; c.height = h; malen(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; if (wieder) t.wrapS = t.wrapT = T.RepeatWrapping;
   m = new T.MeshStandardMaterial({ color: 0x0b0b0d, roughness: 0.45, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: hell }); stoffe.set(key, m); takt.push({ m, t, art, hell, saat: stoffe.size * 7.3 }); return m;

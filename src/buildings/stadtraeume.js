@@ -171,7 +171,7 @@ function quert(x, z, hx, hz, a, b, luft) {
 }
 
 /** Einrichter für ein Haus: raum(r, y, hoehe, z) stellt Möbel und meldet Kistenplätze über beute(x, z, rot). fertig() fügt alles dem Haus hinzu. */
-export function einrichter(ctx, g, { innen, geschaeft }) {
+export function einrichter(ctx, g, { innen, geschaeft, geraete = [] }) {
   const { THREE: T } = ctx, S = sammler(ctx), sub = new T.Group(), sicht = !ctx.nurKollision, bilder = new Map(); S.innen = innen; S.licht = true; S.mauer = false; S.ruhig = true;
   const sammel = { add(m) { if (!bilder.has(m.material)) bilder.set(m.material, []); bilder.get(m.material).push(m.geometry.index ? m.geometry.toNonIndexed() : m.geometry); } }, K = { T, S, g: sammel, ctx, nah: sicht };
   const kasten = (f, x0, x1, y0, y1, z0, z1) => S.add(f, new T.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), 'optik');
@@ -181,7 +181,7 @@ export function einrichter(ctx, g, { innen, geschaeft }) {
     const frei = (x, q, hx, hz, luft = 0.36) => x - hx >= X0 - 0.01 && x + hx <= X1 + 0.01 && q - hz >= Z0 - 0.01 && q + hz <= Z1 + 0.01 && !(Math.abs(r.x - x) < hx + luft && Math.abs(r.z - q) < hz + luft)
       && !belegt.some(e => Math.abs(e[0] - x) < hx + e[2] && Math.abs(e[1] - q) < hz + e[3]) && !r.tuer.some(t => Math.abs(t[0] - x) < hx + 0.95 && Math.abs(t[1] - q) < hz + 0.95) && !r.linien.some(l => quert(x, q, hx, hz, l[0], l[1], luft));
     const mass = (n, mehr) => { const o = Q(n); if (!o) throw new Error('Unbekanntes Möbel: ' + n); return { hoch: o.hoch ?? (o.h || 0), ...(typeof o.mass === 'function' ? o.mass(...mehr) : { b: o.b, t: o.t, h: o.h }) }; };
-    const setze = (n, x, q, rot, m, mehr, y0 = y) => { stelle({ ...K, z: S.z }, Q(n), x, y0, q, rot, mehr); const quer = rot % 2, hx = (quer ? m.t : m.b) / 2, hz = (quer ? m.b : m.t) / 2; return { x, z: q, rot, hx, hz, t: m.t, b: m.b }; };
+    const setze = (n, x, q, rot, m, mehr, y0 = y) => { if (n === 'automat') geraete.push({ art: 'automat', x: x + [0, 1, 0, -1][rot] * 0.45, y: y + 1.2, z: q + [1, 0, -1, 0][rot] * 0.45, rot }); stelle({ ...K, z: S.z }, Q(n), x, y0, q, rot, mehr); const quer = rot % 2, hx = (quer ? m.t : m.b) / 2, hz = (quer ? m.b : m.t) / 2; return { x, z: q, rot, hx, hz, t: m.t, b: m.b }; };
     const merke = (p) => { belegt.push([p.x, p.z, p.hx + 0.04, p.hz + 0.04]); return p; };
     const vorFenster = (wand, u, h) => fen.some(f => f.wand === wand && Math.abs(f.u - u) < h + f.b / 2 + 0.06);
     const anWand = (wand, u, t) => wand === 0 ? [u, Z0 + t / 2, 0] : wand === 1 ? [u, Z1 - t / 2, 2] : wand === 2 ? [X0 + t / 2, u, 1] : [X1 - t / 2, u, 3];
@@ -239,5 +239,7 @@ export function einrichter(ctx, g, { innen, geschaeft }) {
     S.fertig(sub); if (sicht) for (const [mat, l] of bilder) { let n = 0; for (const q of l) n += q.attributes.position.count; const G = new T.BufferGeometry(); for (const [k, e] of [['position', 3], ['normal', 3], ['uv', 2]]) { const a = new Float32Array(n * e); let o = 0; for (const q of l) { a.set(q.attributes[k].array, o); o += q.attributes[k].array.length; } G.setAttribute(k, new T.BufferAttribute(a, e)); } const m = new T.Mesh(G, mat); m.userData.optik = true; sub.add(m); }
     sub.traverse(o => { if (o.isMesh) { o.castShadow = false; o.userData.nahbei = true; } }); g.add(sub); // kein Sonnenschatten, und gezeichnet wird nur in der Nähe (instanzen.js)
   }
-  return { raum, fertig };
+  /** Lichtschalter an einer Wand entlang x (quer = false: entlang z), s = Seite des Raums. */
+  function schalter(x, y, q, laengs, s) { if (sicht) for (const [b, h0, h1, t, f] of [[0.042, -0.06, 0.06, 0.024, F.lackweiss], [0.02, -0.032, 0.032, 0.034, C.leiste]]) { const [a0, a1] = [0, s * t].sort((m, n) => m - n); laengs ? kasten(f, x - b, x + b, y + h0, y + h1, q + a0, q + a1) : kasten(f, x + a0, x + a1, y + h0, y + h1, q - b, q + b); } }
+  return { raum, fertig, schalter };
 }

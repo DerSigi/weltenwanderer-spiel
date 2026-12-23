@@ -45,13 +45,14 @@ export function baueStadt(szene, plan, { ctxFor, collisionOnly = false } = {}) {
 
   // ---------- Häuser und Objekte ----------
   const inst = new Instanzen(STADTTEILE, ctxFor, { nurKollision: collisionOnly });
-  const tueren = [], beute = [], grundrisse = [], winden = [];
+  const tueren = [], beute = [], grundrisse = [], winden = [], geraete = [];
   for (const o of plan.objekte) {
     const h = plan.block(o.x, o.z) ? G : E, i = inst.add(o.typ, o.x, o.y ?? h, o.z, o.rot), d = i.typ.daten;
     if (d.flaechen) for (const [x, z, b, t] of d.flaechen) { const [X, , Z] = inWelt(i, x, 0, z); grundrisse.push(o.rot % 2 ? [X, Z, t, b] : [X, Z, b, t]); }
     else if (d.masse) grundrisse.push(o.rot % 2 ? [o.x, o.z, d.masse[1], d.masse[0]] : [o.x, o.z, ...d.masse]);
     for (const t of d.tueren || []) { const [x, y, z] = inWelt(i, t.x, t.y, t.z); tueren.push({ ...t, x: +x.toFixed(3), y: +y.toFixed(3), z: +z.toFixed(3), ry: t.ry + o.rot * Math.PI / 2 }); /* volle Drehung: das Scharnier dreht mit dem Haus */ }
     for (const w of d.winden || []) { const L = Math.hypot(...w.seil), [ox, oy, oz] = inWelt(i, w.seil[0], w.oben, w.seil[1]); winden.push({ oben: [ox, oy, oz], fuss: i.y, dx: (ox - i.x) / L, dz: (oz - i.z) / L, wand: L - (w.wand || 0), aus: inWelt(i, ...w.aus) }); }
+    for (const e of d.geraete || []) { const [x, y, z] = inWelt(i, e.x, e.y, e.z), g = { art: e.art, x, y, z, rot: ((e.rot || 0) + o.rot) % 4, inst: i }; if (e.box) g.box = e.box; /* im Maß des Hauses */ geraete.push(g); }
     if (d.beute?.length) beute.push({ i, plaetze: d.beute, haus: !!d.masse });
   }
   inst.zeichnen(szene);
@@ -62,7 +63,7 @@ export function baueStadt(szene, plan, { ctxFor, collisionOnly = false } = {}) {
   { const R = 40, r = new Map(); for (const g of grundrisse) for (let i = Math.floor((g[0] - g[2] / 2) / R); i <= Math.floor((g[0] + g[2] / 2) / R); i++) for (let j = Math.floor((g[1] - g[3] / 2) / R); j <= Math.floor((g[1] + g[3] / 2) / R); j++) { const k = i * 1000 + j; if (!r.has(k)) r.set(k, []); r.get(k).push(g); }
     plan.grundrisse = grundrisse; plan.grundriss = (x, z) => (r.get(Math.floor(x / R) * 1000 + Math.floor(z / R)) || []).some(g => Math.abs(x - g[0]) < g[2] / 2 && Math.abs(z - g[1]) < g[3] / 2); }
 
-  return { inst, tueren, beute: eigen ? eigen.beute : kistenplaetze(beute, plan, inst.liste), grundrisse, colliders, placed, winden };
+  return { inst, tueren, beute: eigen ? eigen.beute : kistenplaetze(beute, plan, inst.liste), grundrisse, colliders, placed, winden, geraete };
 }
 
 /** Kisten: auf jeder Etage mindestens eine Truhe, dazu in jedem fünften Zimmer noch etwas; draußen an Stellungen und Trümmern. */

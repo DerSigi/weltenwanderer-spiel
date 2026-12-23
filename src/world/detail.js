@@ -93,6 +93,24 @@ float zufallObj(){ vec4 o=vec4(0.0,0.0,0.0,1.0);
   #endif
   return fract(sin(dot(floor((modelMatrix*o).xz*3.0),vec2(12.99,78.23)))*437.58); }`;
 
+/** Von game/geraeteClient.js gesetzt: Räume mit ausgeschaltetem Licht und Fensterscheiben, die herausgeschossen sind (Quader in Weltkoordinaten). */
+export const RAUM_MAX = 12, BRUCH_MAX = 40, raumU = { uDunkelN: { value: 0 }, uDunkelA: { value: new Float32Array(RAUM_MAX * 3) }, uDunkelB: { value: new Float32Array(RAUM_MAX * 3) }, uBruchN: { value: 0 }, uBruchA: { value: new Float32Array(BRUCH_MAX * 3) }, uBruchB: { value: new Float32Array(BRUCH_MAX * 3) } };
+const DUNKEL_GLSL = `uniform int uDunkelN; uniform vec3 uDunkelA[${RAUM_MAX}], uDunkelB[${RAUM_MAX}];
+float imDunkeln(vec3 p){ for(int i=0;i<${RAUM_MAX};i++){ if(i>=uDunkelN) break; if(all(greaterThan(p,uDunkelA[i]))&&all(lessThan(p,uDunkelB[i]))) return 1.0; } return 0.0; }
+`;
+/** Leuchtende Teile einer Lampe: gehen mit dem Raumlicht aus. */
+export function lampenlicht(mat) {
+  mat.customProgramCacheKey = () => 'lampenlicht';
+  mat.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, raumU);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWelt;').replace('#include <project_vertex>', `#include <project_vertex>
+      #ifdef USE_INSTANCING
+        vWelt=(modelMatrix*instanceMatrix*vec4(transformed,1.0)).xyz;
+      #else
+        vWelt=(modelMatrix*vec4(transformed,1.0)).xyz;
+      #endif`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWelt;\n' + DUNKEL_GLSL).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance*=1.0-.97*imDunkeln(vWelt);'); };
+}
+
 /** surf = Ebene, kachel = Wiederholungen je Meter, staerke = Normalenstärke, farbe = Anteil der Texturfarbe,
  *  kanten = blank geriebene Kanten (Metall), spiegel = Spiegelungen im Bildraum,
  *  wetter = Verwitterung (nur für Geometrie aus src/buildings/baukasten.js: braucht die Attribute uv in Millimetern und „zusatz“; kachel dort auch [quer, längs]). */
@@ -102,8 +120,8 @@ export function finishSurface(mat, { surf = 'polymer', kachel = 1, staerke = 1, 
   mat.userData.surf = surf; // auch für Einschläge und Geräusche
   mat.customProgramCacheKey = () => ['oberfl', lay, kachel, staerke, farbe, kanten, spiegel, wetter].join();
   mat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, texUniforms);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 localP; varying vec3 localN; varying mat3 vL2V; varying vec3 vWelt;' + (wetter ? 'attribute vec4 zusatz; varying vec3 vOrt; varying vec4 vZus; varying vec2 vM; varying float vZf;' : '') + ZUFALL_GLSL)
+    Object.assign(sh.uniforms, texUniforms, wetter ? raumU : null);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 localP; varying vec3 localN; varying mat3 vL2V; varying vec3 vWelt;' + (wetter ? 'attribute vec4 zusatz; varying vec3 vOrt; varying vec4 vZus; varying vec2 vM; varying float vZf;' : '') + (wetter === 'glas' ? `uniform int uBruchN; uniform vec3 uBruchA[${BRUCH_MAX}], uBruchB[${BRUCH_MAX}];` : '') + ZUFALL_GLSL)
       .replace('#include <project_vertex>', `#include <project_vertex>
         ${wetter ? `vOrt=position; vZus=zusatz; vM=uv*.001; vZf=${ZUFALL};` : ''}
         localP=position+${ZUFALL}*7.0; localN=normal;
@@ -111,8 +129,9 @@ export function finishSurface(mat, { surf = 'polymer', kachel = 1, staerke = 1, 
           vL2V=mat3(modelViewMatrix)*mat3(instanceMatrix); vWelt=(modelMatrix*instanceMatrix*vec4(transformed,1.0)).xyz;
         #else
           vL2V=mat3(modelViewMatrix); vWelt=(modelMatrix*vec4(transformed,1.0)).xyz;
-        #endif`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 localP; varying vec3 localN; varying mat3 vL2V; varying vec3 vWelt; vec4 obF; vec3 obN;' + TEX_GLSL + (wetter ? WETTER_GLSL + 'float wHub=0.0, wRost=0.0, wLoch=0.0, wStaub=0.0, wFen=0.0, wNass=0.0, wRest=1.0;' : ''))
+        #endif
+        ${wetter === 'glas' ? `for(int i=0;i<${BRUCH_MAX};i++){ if(i>=uBruchN) break; if(all(greaterThan(vWelt,uBruchA[i]))&&all(lessThan(vWelt,uBruchB[i]))) gl_Position=vec4(2.0,2.0,2.0,1.0); } /* zerschossene Scheibe */` : ''}`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 localP; varying vec3 localN; varying mat3 vL2V; varying vec3 vWelt; vec4 obF; vec3 obN;' + TEX_GLSL + (wetter ? WETTER_GLSL + DUNKEL_GLSL + 'float wHub=0.0, wRost=0.0, wLoch=0.0, wStaub=0.0, wFen=0.0, wNass=0.0, wRest=1.0;' : ''))
       .replace('#include <color_fragment>', `#include <color_fragment>
         ${wetter ? `vec2 wu=vM, tk=vec2(${f(KU)},${f(KV)}), tu=wu*tk+vZf*vec2(3.7,1.9); ${wetter === 'holz' ? 'if(vZus.z>.5){ float b=brett(wu).x; tu+=vec2(wh(vec2(b,3.0))*5.0,wh(vec2(b,vZus.y*50.0))*7.0); }' : ''} flaeche(tu,dFdx(wu)*tk,dFdy(wu)*tk,${lay},obF,obN);` : `dreiachs(localP*${f(kachel)},localN,${lay},obF,obN);`}
         diffuseColor.rgb*=mix(vec3(1.0),obF.rgb,${f(farbe)});
@@ -126,8 +145,8 @@ export function finishSurface(mat, { surf = 'polymer', kachel = 1, staerke = 1, 
         { vec3 X=dFdx(vViewPosition),Y=dFdy(vViewPosition),a=cross(Y,normal),b=cross(normal,X); float d=dot(X,a); vec2 h=clamp(vec2(dFdx(wHub),dFdy(wHub)),-.02,.02); if(abs(d)>1e-12) normal=normalize(abs(d)*normal+sign(d)*(h.x*a+h.y*b)*exp(-length(vViewPosition)*.05)); }` : ''}`)
       .replace('#include <opaque_fragment>', wetter ? 'if(!(outgoingLight.r+outgoingLight.g+outgoingLight.b<4000.0)) outgoingLight=diffuseColor.rgb*.3; outgoingLight=min(outgoingLight,vec3(14.0));\n#include <opaque_fragment>' : '#include <opaque_fragment>') // einzelne ungültige Bildpunkte würden im Bloom das ganze Bild verderben, die Sonne in einer Pfütze die Umgebungskarte
       .replace('#include <aomap_fragment>', wetter ? `#include <aomap_fragment>
-        /* Räume: hell genug für die fast feste Belichtung in render/grafik.js */ { float wo=mix(1.0,.40,vZus.x); ${wetter === 'glas' ? 'wo*=1.0-wLoch*.8;' : ''} reflectedLight.indirectDiffuse*=wo*mix(vec3(1.0),vec3(1.25,1.0,.72),vZus.x); reflectedLight.indirectSpecular*=wo;
-          float lampe=step(.72,vZus.x)*step(vZus.x,.88); if(lampe>.5){ float hoch=dot(normal,normalize((viewMatrix*vec4(0.0,1.0,0.0,0.0)).xyz)), etage=floor((vOrt.y-.1)/3.4), alt=step(.78,vZus.x); reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(1.8,1.58,1.26)*mix(.25+.03*hoch,.20+.11*hoch+.10*fract((vOrt.y-.1)/3.4)*(1.0-abs(hoch)),alt)*mix(1.35,mix(1.0,1.45,wh(vec2(etage,vZf*57.0))),alt); } } // Deckenlampen der Stadthäuser, ohne echte Lichtquellen
+        /* Räume: hell genug für die fast feste Belichtung in render/grafik.js */ { float dunkel=vZus.x>.5&&uDunkelN>0?imDunkeln(vWelt):0.0, wo=mix(1.0,.40,vZus.x)*(1.0-.5*dunkel); ${wetter === 'glas' ? 'wo*=1.0-wLoch*.8;' : ''} reflectedLight.indirectDiffuse*=wo*mix(vec3(1.0),vec3(1.25,1.0,.72),vZus.x); reflectedLight.indirectSpecular*=wo;
+          float lampe=step(.72,vZus.x)*step(vZus.x,.88)*(1.0-dunkel); if(lampe>.5){ float hoch=dot(normal,normalize((viewMatrix*vec4(0.0,1.0,0.0,0.0)).xyz)), etage=floor((vOrt.y-.1)/3.4), alt=step(.78,vZus.x); reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(1.8,1.58,1.26)*mix(.25+.03*hoch,.20+.11*hoch+.10*fract((vOrt.y-.1)/3.4)*(1.0-abs(hoch)),alt)*mix(1.35,mix(1.0,1.45,wh(vec2(etage,vZf*57.0))),alt); } } // Deckenlampen der Stadthäuser, ohne echte Lichtquellen
 ` : '#include <aomap_fragment>');
     if (spiegel) mitSpiegelung(sh, 'vWelt');
   };
