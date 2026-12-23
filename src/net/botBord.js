@@ -4,6 +4,7 @@ import { heightAt, WORLD_SIZE } from '../world/terrain.js';
 import { FAHRZEUGE, BORDWAFFEN, winkel, muendung } from '../game/fahrphysik.js';
 import { schaden, meldeVorrat } from './fahrbetrieb.js';
 import { feuern, durchschlag, geschuetzt } from './bordwaffen.js';
+import { richte, anlegen } from './botZielen.js';
 import { kaempfer, laerm, getarnt, rauchDazwischen } from './botKampf.js';
 
 const klemme = (v, a, b) => Math.max(a, Math.min(b, v)), streu = () => Math.random() + Math.random() - 1, r2 = (v) => +v.toFixed(2), _a = new Vector3(), _d = new Vector3();
@@ -29,9 +30,9 @@ function garbe(game, bot, f, id, von, ziel, p, n) {
   if (wagen && (geschuetzt(game, q) || Math.random() < 0.75)) schaden(game, wagen, durchschlag(wagen, w.fz * treffer, bot.state.p, id), bot, id); else game.damage(q, w.dmg * treffer, bot, id, false);
 }
 /** Turm-MG: Feuerstöße mit Pausen. */
-export function mgSchuetze(game, bot, f, ziel, now) {
+export function mgSchuetze(game, bot, f, ziel, now, vorher, dt) {
   const { ai, state: s } = bot; s.w = null; if (!ziel || ziel.real > 150) { ai.mgAb = now + 500; return; }
-  const q = richtung({ x: s.p[0], y: s.p[1], z: s.p[2] }, ziel.aim, 0.6); s.y = +q.ya.toFixed(3); s.pi = +q.ni.toFixed(3); if (now < (ai.mgAb || 0)) return;
+  const q = richtung({ x: s.p[0], y: s.p[1], z: s.p[2] }, ziel.aim, 0.6); s.pi = +q.ni.toFixed(3); const da = richte(bot, vorher, q.ya, dt); s.y = +s.y.toFixed(3); if (!anlegen(bot, ziel.other.id, ziel.real, null, now) || !da || now < (ai.mgAb || 0)) return;
   if (!(ai.mgRest > 0)) ai.mgRest = 6 + Math.floor(Math.random() * 9); garbe(game, bot, f, 'turmmg', { x: s.p[0] - Math.sin(q.ya) * 1.3, y: s.p[1] + 0.5, z: s.p[2] - Math.cos(q.ya) * 1.3 }, ziel, klemme(0.3 - ziel.real * 0.0016, 0.05, 0.3) * ai.typ.koennen, 1); if (--ai.mgRest <= 0) ai.mgAb = now + 500 + Math.random() * 900;
 }
 

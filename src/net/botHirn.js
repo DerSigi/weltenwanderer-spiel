@@ -20,10 +20,10 @@ export function denken(game, bot, now, dt, zone) {
   if (now < (ai.gelandet || 0)) { s.po = 'crouch'; return; }
   const gas = !inZone(zone, s.p), eng = !inZone(zone, s.p, Math.min(18, zone.r * .3)), spaet = Math.hypot(s.p[0] - Z.ncx, s.p[2] - Z.ncz) > Z.nr;
   let z = sicht(game, bot); if (z && !bewaffnet(bot) && !(z.other.state.w && z.real < 32) && !(bot.vonId === z.other.id && now - (bot.treffT || -1e9) < 3000)) z = null; // wer selbst nichts hat, kümmert sich um unbewaffnete und ferne Gegner nicht
-  if (ai.ziel?.id !== z?.other.id) ai.zielId = 0; ai.ziel = z?.other || null;
+  ai.ziel = z?.other || null;
   if (z) { ai.feind = { id: z.other.id, p: z.other.state.p.slice(), t: now, real: z.real }; if (!z.other.down) melden(game, bot, z, now); }
   const raus = Math.max(0, Math.hypot(s.p[0] - Z.ncx, s.p[2] - Z.ncz) - Z.nr) * (game.collision.navi ? 340 : 240); // so lange braucht er etwa bis in die nächste Zone (ms)
-  const beschuss = now - (bot.treffT || -1e9) < 1500; if (beschuss && !z) { const o = game.players.get(bot.vonId); if (o?.state?.p && ai.schreck !== bot.treffT) { ai.schreck = bot.treffT; s.y = richtung(s.p, o.state.p) + rnd(-.3, .3); ai.feind = { id: o.id, p: [o.state.p[0] + rnd(-4, 4), o.state.p[1], o.state.p[2] + rnd(-4, 4)], t: now }; ai.sehAb = 0; ai.beute = ai.beute && !bewaffnet(bot) ? ai.beute : null; if (Math.random() < .5) sag(game, bot, 'getroffen'); } }
+  const beschuss = now - (bot.treffT || -1e9) < 1500; if (beschuss && !z) { const o = game.players.get(bot.vonId); if (o?.state?.p && ai.schreck !== bot.treffT) { ai.schreck = bot.treffT; ai.feind = { id: o.id, geahnt: !(ai.feind?.id === o.id && !ai.feind.geahnt && now - ai.feind.t < 5000), p: [o.state.p[0] + rnd(-4, 4), o.state.p[1], o.state.p[2] + rnd(-4, 4)], t: now }; ai.sehAb = 0; ai.beute = ai.beute && !bewaffnet(bot) ? ai.beute : null; if (Math.random() < .5) sag(game, bot, 'getroffen'); } }
   const frisch = ai.feind && now - ai.feind.t < 6000 ? ai.feind : null, nah = frisch ? flach(frisch.p, s.p) : 1e9;
 
   // Teammitglied am Boden: nächster und hilfsbereitester geht, solange kein Gegner nah ist oder jemand anders ihn beschäftigt
@@ -54,7 +54,7 @@ export function denken(game, bot, now, dt, zone) {
   }
   if (B && !(B.art === 'folge') && befolgen(game, bot, T, B, now, dt, zone)) return;
   // Dem Team zu Hilfe
-  if (!frisch && T.feind && now - T.feind.t < 5000 && T.feind.von !== bot.id && bewaffnet(bot) && M < 40 && flach(T.feind.p, s.p) < 90 && (t.hilfe > .45 || mensch)) { ai.feind = { ...T.feind }; if (flach(T.feind.p, s.p) > 24) { gehen(game, bot, T.feind.p, now, dt, { tempo: TEMPO.sprinten, nah: 18 }); return; } }
+  if (!frisch && T.feind && now - T.feind.t < 5000 && T.feind.von !== bot.id && bewaffnet(bot) && M < 40 && flach(T.feind.p, s.p) < 90 && (t.hilfe > .45 || mensch)) { ai.feind = { ...T.feind, geahnt: true }; if (flach(T.feind.p, s.p) > 24) { gehen(game, bot, T.feind.p, now, dt, { tempo: TEMPO.sprinten, nah: 18 }); return; } }
   if (frisch && bewaffnet(bot) && M < 32 && nachsetzen(game, bot, frisch, nah, now, dt)) return;
   const leine = mensch ? (B?.art === 'frei' ? 90 : B?.art === 'folge' ? 9 : 26) : chef ? 48 : 1e9, zumChef = chef ? flach(chef.state.p, s.p) : 0;
   if (chef?.sitz && zumFahrzeug(game, bot, now, dt, [chef.state.p[0], chef.state.p[2]])) return;
