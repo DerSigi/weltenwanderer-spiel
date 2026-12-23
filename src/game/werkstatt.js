@@ -2,7 +2,7 @@
 // Im Spiel heißen sie 'w-<id>'. Der Server liefert die Liste unter /werkstatt.json, ohne Server gibt es keine.
 import * as THREE from 'three';
 import { pruefe, GELENKNAMEN } from '../net/werkstattPruefen.js';
-import { xf, kissen, gewichte } from '../characters/bausatz.js';
+import { xf, kissen, gewichte, schlauch } from '../characters/bausatz.js';
 import * as K from '../characters/koerper.js';
 import { registriereSkin, entferneSkin } from '../characters/skins/index.js';
 import { bausatz } from '../items/bausatz.js';
@@ -23,7 +23,7 @@ function geometrie(t) {
   else if (t.form === 'kegel') g = new THREE.ConeGeometry(t.radius, t.hoehe, 16);
   else if (t.form === 'ring') g = new THREE.TorusGeometry(t.radius, t.dicke, 8, 28, t.bogen * RAD);
   else if (t.form === 'kissen') g = kissen(...t.masse, 0, 0, 0, 0, 0, 0, { e: t.rund });
-  else if (t.form === 'rohr') g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(t.punkte.map(v3)), 24, t.radius, 8, false);
+  else if (t.form === 'rohr') g = Array.isArray(t.radius) ? schlauch(t.punkte, t.radius) : new THREE.TubeGeometry(new THREE.CatmullRomCurve3(t.punkte.map(v3)), 24, t.radius, 8, false);
   else if (t.form === 'dreh') g = new THREE.LatheGeometry(t.profil.map(([r, y]) => new THREE.Vector2(Math.max(r, 0.0002), y)), 24);
   else g = new THREE.ExtrudeGeometry(new THREE.Shape(t.punkte.map(([x, y]) => new THREE.Vector2(x, y))), { depth: t.dicke, bevelEnabled: false }).translate(0, 0, -t.dicke / 2);
   return xf(g, ...t.pos, rx, ry, rz, ...t.skala);
@@ -38,9 +38,9 @@ function spiegel(g) {
 const gegenueber = (n) => n.replace(/[LR]$/, (s) => (s === 'L' ? 'R' : 'L'));
 
 function skinVon(d, stand) {
-  const G = d.grund;
+  const G = d.grund, fuss = d.teile.find((t) => /^foot/.test(t.an)); // ohne Stiefel: Knöchel wie der eigene Fuß
   const bau = (b) => {
-    if (G.kleidung) K.kleidung(b, G.kleidung);
+    if (G.kleidung) K.kleidung(b, { ...G.kleidung, knoechel: { farbe: fuss?.farbe ?? 'haut', ob: fuss?.material ?? 'haut', dick: 0.048, fein: 0.039 } });
     if (G.kopf) K.kopf(b, { ...G.kopf, unterHut: !!G.kopfbedeckung });
     if (G.weste) K.weste(b); if (G.guertel) K.guertel(b); if (G.rucksack) K.rucksack(b);
     if (G.kopfbedeckung === 'helm') K.helm(b); else if (G.kopfbedeckung === 'muetze') K.muetze(b); else if (G.kopfbedeckung === 'feldkappe') K.feldkappe(b);

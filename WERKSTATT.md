@@ -38,7 +38,7 @@ Gemeinsam: `art` (`skin`, `gleiter`, `emote`), `id` (a–z, 0–9, `-`), `name`,
 | `zylinder` | `radius` (oder [oben, unten]), `hoehe` |
 | `kegel` | `radius`, `hoehe` |
 | `ring` | `radius`, `dicke`, `bogen` |
-| `rohr` | `punkte` [[x, y, z] …], `radius` |
+| `rohr` | `punkte` [[x, y, z] …], `radius` (oder 2 bis 8 Werte vom Anfang bis zum Ende, z. B. [0.09, 0.06, 0.015] für einen Schwanz, dann mit runden Enden) |
 | `dreh` | `profil` [[r, y] …], um die Hochachse gedreht |
 | `platte` | `punkte` [[x, y] …], `dicke` |
 
@@ -47,6 +47,8 @@ Gemeinsam: `art` (`skin`, `gleiter`, `emote`), `id` (a–z, 0–9, `-`), `name`,
 `kopfbedeckung` `helm`/`muetze`/`feldkappe`), `teile`. Jedes Teil hängt mit `an` an einem Gelenk und zählt ab dort:
 `head` (Hals), `torso` (Taille), `hips`, `armL`/`armR` (Schulter), `foreArmL/R` (Ellbogen), `palmL/R` (Handgelenk), `legL/R`, `shinL/R` (Knie), `footL/R`.
 `farbe` ist `#rrggbb` oder ein Farbplatz. Materialien: `MATERIAL_SKIN` in der Prüfdatei.
+Ohne `stiefel` gehören eigene Füße an `footR` (mit `spiegeln`), der Knöchel darüber bekommt deren Farbe und Material.
+Ein Schwanz hängt an `hips`, beginnt im Körper (z unter 0.1) und wird zur Spitze hin dünner.
 
 **Gleiter:** `teile` (Ursprung = Gurtpunkt über den Schultern, Schirm etwa 2,5 m darüber), `leinen` (Punkte, die an die Gurte gebunden werden), `wippen`.
 Materialien: `stoff, huelle, lack, stahl, poly, karton, holz, blech`.
