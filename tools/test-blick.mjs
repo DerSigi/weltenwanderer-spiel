@@ -40,7 +40,8 @@ assert(blickFaktor(s, 1, 0.5, false) < blickFaktor(s, 1, 0.1, false), 'gleitet b
 {
   const a = new Aussetzer(); a.neu(0); assert(!a.gilt(300, 0, 20), 'Zeigerweg vor dem Fangen'); assert(a.gilt(5, 0, 100)); assert(a.gilt(30, 2, 108)); assert(!a.gilt(-900, 10, 116), 'Sprung gegen die Bewegung'); assert(a.gilt(28, 2, 124));
   for (const [dx, t] of [[40, 200], [150, 208], [420, 216], [800, 224], [900, 232], [300, 240]]) assert(a.gilt(dx, 0, t), `schneller Schwung bleibt (${dx})`);
-  assert(!a.gilt(-900, 0, 1000)); assert(a.gilt(-900, 0, 1008), 'zwei weite Schritte hintereinander sind Absicht');
+  assert(!a.gilt(-900, 0, 1000)); assert(a.gilt(-800, 0, 1008) && a.dx === -1700, 'weiter in dieselbe Richtung ist Absicht, nichts geht verloren');
+  for (const w of [300, 400, 410, 900]) { let summe = 0; for (const [i, dx] of [0, w, 0, -w, 3].entries()) if (a.gilt(dx, 0, 3000 + w + i * 4)) summe += a.dx; assert.equal(summe, 3, `Sprung hin und zurück (${w})`); }
 }
 { // Browser ohne direkte Eingabe: einmal versuchen, dann immer normal
   const rufe = [], el = { requestPointerLock: (o) => { rufe.push(!!o); return o ? Promise.reject(Object.assign(new Error(), { name: 'NotSupportedError' })) : Promise.resolve(); } };

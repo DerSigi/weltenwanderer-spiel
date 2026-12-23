@@ -320,7 +320,7 @@ addEventListener('mousemove', e => {
   if (!started || $('vpn').open || (!isLocked() && !dragging)) return;
   if (!aussetzer.gilt(e.movementX, e.movementY, e.timeStamp, innerWidth)) return;
   const sens = blickFaktor(steuerung, aimView.factor, aimView.blend, !!currentWeapon()?.def?.scope);
-  me.yaw -= e.movementX * sens; me.pitch = Math.max(-1.5, Math.min(1.45, me.pitch - e.movementY * sens * steuerung.hoch * (steuerung.umkehren ? -1 : 1)));
+  me.yaw -= aussetzer.dx * sens; me.pitch = Math.max(-1.5, Math.min(1.45, me.pitch - aussetzer.dy * sens * steuerung.hoch * (steuerung.umkehren ? -1 : 1)));
 });
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
 

@@ -10,19 +10,26 @@ export function blickFaktor(s, zoom, blend, fernrohr) {
 export const cmProDrehung = (maus, dpi) => 2 * Math.PI / (GRUND * maus) / dpi * 2.54;
 
 /**
- * Browser melden bei gefangener Maus vereinzelt einen riesigen Schritt, meist gegen die Bewegung: Der Blick springt dann weg.
- * Weggelassen wird nur, was keine Hand kann: sehr weit und dabei gegen die Bewegung oder aus dem Stillstand.
+ * Browser melden bei gefangener Maus vereinzelt einen riesigen Schritt, einzeln oder als Paar hin und zurück: Der Blick springt dann weg.
+ * Zurückgehalten wird nur, was kaum eine Hand kann: sehr weit und dabei gegen die Bewegung oder aus dem Stillstand.
+ * Geht es danach in dieselbe Richtung weit weiter, war es Absicht und der Schritt wird nachgeholt.
  */
 export class Aussetzer {
-  x = 0; y = 0; t = -1e9; seit = -1e9;
+  x = 0; y = 0; t = -1e9; seit = -1e9; halt = null;
+  dx = 0; dy = 0; // Schritt, der nach gilt() zählt
   /** Maus gerade gefangen: Der erste Schritt enthält oft noch den Weg des Zeigers davor. */
-  neu(t) { this.x = this.y = 0; this.seit = t; this.t = -1e9; }
-  /** true = Schritt gilt. t in ms, breite = Fensterbreite. */
+  neu(t) { this.x = this.y = 0; this.seit = t; this.t = -1e9; this.halt = null; }
+  /** true = dx, dy anwenden. t in ms, breite = Fensterbreite. */
   gilt(dx, dy, t, breite = 1600) {
-    const l = Math.hypot(dx, dy), vor = t - this.t < 60 ? Math.hypot(this.x, this.y) : 0;
-    if (t - this.seit < 80 && l > 120) return false;
-    if (l > Math.max(400, breite * 0.4) && (dx * this.x + dy * this.y < 0 && vor > 0 || vor * 20 < l)) { this.t = -1e9; this.x = dx; this.y = dy; if (!this.weg) { this.weg = true; return false; } }
-    this.weg = false; this.x = dx; this.y = dy; this.t = t; return true;
+    this.dx = dx; this.dy = dy; const l = Math.hypot(dx, dy), h = this.halt; if (!l) return false;
+    this.halt = null;
+    if (h && t - h.t < 60) {
+      if (Math.hypot(dx + h.x, dy + h.y) < 0.2 * l) return false; // Gegenstück: beide zusammen ergeben nichts
+      if (!h.frisch && dx * h.x + dy * h.y > 0 && l > 0.3 * Math.hypot(h.x, h.y)) { this.dx += h.x; this.dy += h.y; this.x = dx; this.y = dy; this.t = t; return true; }
+    }
+    const vor = t - this.t < 60 ? Math.hypot(this.x, this.y) : 0, frisch = t - this.seit < 80 && l > 120;
+    if (frisch || l > Math.max(400, breite * 0.4) && (vor * 20 < l || dx * this.x + dy * this.y < 0)) { this.halt = { x: dx, y: dy, t, frisch }; return false; }
+    this.x = dx; this.y = dy; this.t = t; return true;
   }
 }
 
