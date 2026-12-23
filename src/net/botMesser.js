@@ -66,6 +66,7 @@ export function messerZielArena(bot, z, now) { return willMessern(bot, { other: 
 /** Weg auf dem Netz zum Gegner. */
 export function messerWeg(bot, netz, o, now) {
   const { ai } = bot, q = o.state.p; if (flach(q, bot.state.p) < NAH) { ai.weg = []; return; } if (now < (ai.messerWegT || 0) && ai.weg.length) return; ai.messerWegT = now + 300;
+  if (ai.knoten < 0) ai.knoten = netz.naechster(bot.state.p, 6); // gerade erst eingestiegen
   const k = netz.naechster(q, 2); if (k < 0 || ai.knoten < 0) return; ai.weg = netz.gerade(ai.knoten, k) ? [k] : netz.weg(ai.knoten, k) || []; if (ai.weg.length > 14) { ai.weg = []; ai.messer.ende = 0; } // nur um die Ecke, nicht ums Haus
 }
 /** Beim Ziehen bricht das Nachladen ab wie beim Menschen, nach dem Wegstecken beginnt es von vorn. */

@@ -27,7 +27,7 @@ function lauf(art, lage, weit, { welt = frei, typ = 'stuermer', zeit = 6000 } = 
   h.state = { p: [0, Y, -weit / 2], y: lage === 'ruecken' ? 0 : Math.PI, pi: 0, po: 'idle', w: lage === 'leer' ? null : w, inv: [null, null] };
   Object.assign(b.state, { p: [0, Y, weit / 2], y: 0, pi: 0, po: 'idle', w: lage === 'leer' ? null : w });
   if (art === 'royale') { Object.assign(b.ai, { slot: 0, w: null, gelandet: 0, nextShot: 0 }); if (lage !== 'leer') { b.state.inv[0] = { w, r: 'common', m: lage === 'laden' ? 0 : WEAPONS[w].mag }; b.state.am[WEAPONS[w].ammo] = 90; b.ai.w = w; } }
-  else { b.ai.waffe(w); b.ai.knoten = arenaNetz(g, arena).naechster(b.state.p, 3); if (lage === 'laden') b.ai.laden = now + 2500; }
+  else { b.ai.waffe(w); b.ai.knoten = lage === 'laden' ? -1 : arenaNetz(g, arena).naechster(b.state.p, 3); if (lage === 'laden') b.ai.laden = now + 2500; }
   const r = { hiebe: [], schuss: null, treffer: [], messer: null, b, h, g }, los = now;
   for (let t = 100; t <= zeit; t += 100) {
     if (art === 'royale' && !r.gesehen) { b.state.p = [0, Y, weit / 2]; b.state.y = 0; b.ai.seil = b.ai.bogen = null; } // noch nicht bemerkt: stehen bleiben, sonst zieht er weiter
