@@ -1,4 +1,4 @@
-// Ansehen: jede Waffe und jedes Messer hat eine eigene, sauber endende Bewegung; Abbruch durch Schießen, Zielen, Sprinten, Nachladen, Hieb und Wechsel. Start: node tools/test-ansehen.mjs
+// Ansehen: jede Waffe und jedes Messer hat eine eigene, sauber endende Bewegung; Abbruch durch Schießen, Zielen, Nachladen, Hieb und Wechsel, im Sprint läuft sie weiter. Start: node tools/test-ansehen.mjs
 import assert from 'node:assert/strict'; import * as THREE from 'three';
 import { WAFFEN, Ansehen, ansehenTeilchen, ansehenTon } from '../src/game/ansehen.js'; import { WEAPON_IDS, waffenDef } from '../src/game/weapons.js'; import { MESSER } from '../src/weapons/messer.js'; import { createEgoWaffe } from '../src/game/egoWaffe.js';
 const ids = [...WEAPON_IDS, ...MESSER.map(m => 'messer:' + m.id)], U = 2 * Math.PI, voll = (w) => Math.abs(w / U - Math.round(w / U)) < 1e-9;
@@ -28,9 +28,15 @@ for (const id of ids) {
   assert.equal(ego.siehtAn, false, id); lauf(60); assert.ok(weit(stand(), ruhe) < 0.03, `${id}: endet nicht in Ruhe`); assert.ok(groesste > 0.2, id + ': bewegt sich kaum'); if (w.teilchen) assert.ok(teile > 3, id + ': Teilchen'); if (w.ton) assert.ok(toene.length, id + ': Ton');
 }
 // Abbruch mitten in der Bewegung
-for (const id of ['donnerhahn', 'sternbrecher', 'doppelzorn', 'messer:kralle-purpurnebel', 'messer:falter-zuckerwatte', 'messer:dolch-tiefsee', 'messer:dolch-spinnenkeller']) for (const [name, tun, o] of [['Zielen', () => {}, { zielen: 1 }], ['Sprint', () => {}, { sprint: 1 }], ['Angriff', () => (id.startsWith('messer') ? ego.hieb('hieb') : ego.schuss()), {}], ['Nachladen', () => { if (!id.startsWith('messer')) ego.nachladen(waffenDef(id), 3); }, { laden: 0.1 }], ['Wechsel', () => ego.setWaffe('grenzer', waffenDef('grenzer'), 30), {}]]) {
+for (const id of ['donnerhahn', 'sternbrecher', 'doppelzorn', 'messer:kralle-purpurnebel', 'messer:falter-zuckerwatte', 'messer:dolch-tiefsee', 'messer:dolch-spinnenkeller']) for (const [name, tun, o] of [['Zielen', () => {}, { zielen: 1 }], ['Angriff', () => (id.startsWith('messer') ? ego.hieb('hieb') : ego.schuss()), {}], ['Nachladen', () => { if (!id.startsWith('messer')) ego.nachladen(waffenDef(id), 3); }, { laden: 0.1 }], ['Wechsel', () => ego.setWaffe('grenzer', waffenDef('grenzer'), 30), {}]]) {
   ego.setWaffe(id, waffenDef(id), 30); lauf(120); const ruhe = stand(); ego.ansehen(); lauf(130); assert.ok(ego.siehtAn); tun(); lauf(name === 'Wechsel' ? 30 : 20, o); assert.equal(ego.siehtAn, false, `${id}: ${name} bricht nicht ab`);
   if (name === 'Wechsel') { ego.setWaffe(id, waffenDef(id), 30); } lauf(150); assert.ok(weit(stand(), ruhe) < 0.03, `${id}: nach ${name} nicht in Ruhe`);
+}
+// Im Sprint: läuft bis zum Ende durch, die Waffe kommt so weit ins Bild wie im Stehen und geht danach in die Sprinthaltung zurück
+for (const id of ids) {
+  const S = { sprint: 1, tempo: 7.7 }, bild = (o) => { ego.setWaffe(null); lauf(40); ego.setWaffe(id, waffenDef(id), 30); lauf(150, o); const ruhe = stand(); assert.equal(ego.ansehen(), true, id + ': startet nicht'); lauf(Math.round(WAFFEN[id].d * 30), o); assert.ok(ego.siehtAn, id + ': bricht ab'); return [ruhe, stand()]; };
+  const [, a] = bild({}); lauf(400); const [ruhe, b] = bild(S); assert.ok(weit(a, b) < 0.2, `${id}: im Sprint anders zu sehen`); lauf(Math.round(WAFFEN[id].d * 30) + 90, S); assert.equal(ego.siehtAn, false, id); assert.ok(weit(stand(), ruhe) < 0.03, id + ': nicht zurück in der Sprinthaltung');
+  lauf(60, S); ego.ansehen(); lauf(20, S); lauf(20); assert.ok(ego.siehtAn, id + ': Anhalten bricht ab'); lauf(400);
 }
 for (const w of Object.values(WAFFEN)) for (const [, , , art] of w.teilchen || []) { teile = 0; ansehenTeilchen(partikel, art, { x: 0, y: 0, z: 0 }); assert.equal(teile, 1, 'Teilchen ' + art); }
 assert.equal(new Ansehen().an, false); ansehenTon(null, 'fang'); console.log(`test-ansehen ok: ${WEAPON_IDS.length} Waffen, ${MESSER.length} Messer`); process.exit(0);
