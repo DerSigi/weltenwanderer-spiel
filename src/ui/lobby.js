@@ -102,16 +102,17 @@ export function createLobby({ onLook, onEmote, poseOf, sound = null, renderer = 
     fragmentShader: 'varying vec3 n,v; varying float y; uniform float t; void main(){ float k=pow(1.0-abs(dot(normalize(n),normalize(v))),1.8); gl_FragColor=vec4(vec3(.42,.62,.72)*(k*.75+.035)*(.8+.2*sin(y*190.0-t*3.0)),1.0); }' });
   const tag = (cls, html) => { const d = document.createElement('div'); d.className = 'lb-tag ' + cls; d.innerHTML = html; tags.appendChild(d); return d; };
   const myTag = tag('me', ''); myTag.hidden = true;
+  const clanTag = (t) => (t ? `<span class="clan-tag">${esc(t)}</span> ` : ''); // Clan-Kürzel vor dem Namen
   function setMyTag() {
     const name = lobby.myName || $('pname')?.value.trim() || 'Du';
-    myTag.innerHTML = `${esc(name)}<small>Stufe ${F.stats().level}</small>`;
+    myTag.innerHTML = `${clanTag(lobby.connected && lobby.clan?.kuerzel(lobby.myId))}${esc(name)}<small>Stufe ${F.stats().level}</small>`;
   }
   $('pname')?.addEventListener('input', () => { if (!lobby.connected && F.setName(kontoName() || $('pname').value)) lobby.refreshProfil(); else setMyTag(); });
   /** Freunde aus dem Tailscale-Netz, die (noch) nicht in deiner Runde sind */
   const holoFriends = () => friends.available && friends.phase === 'online' && !friends.room && !lobby.connected ? friends.peers.filter(p => p.Online) : [];
   function buildParty() {
     const list = partyList.src || [], holos = holoFriends();
-    const k = JSON.stringify([list.map(p => [p.id, p.skin, p.name, p.host]), holos.map(p => [p.ID, p.Name]), friends.available, lobby.connected]);
+    const k = JSON.stringify([list.map(p => [p.id, p.skin, p.name, p.host, p.clan]), holos.map(p => [p.ID, p.Name]), friends.available, lobby.connected]);
     if (k === partyKey) return; partyKey = k;
     for (const p of partyList) { p.tag.remove(); if (!p.plus) weg(p.f); } party.clear(); partyList = []; partyList.src = list;
     let i = 0;
@@ -119,7 +120,7 @@ export function createLobby({ onLook, onEmote, poseOf, sound = null, renderer = 
       const [x, z] = SLOTS[i], g = sockel(false, party, x, z);
       const f = buildSkinnedPlayer(ctx(Math.abs(p.id) * 31 + 7), skinById(p.skin), p.color ?? JACKE);
       f.rotation.y = Math.PI - x * 0.12; g.add(f);
-      partyList.push({ id: p.id, f, tag: tag('', `${esc(p.name)}<small>${p.host ? 'Anführer' : 'Bereit'}</small>`), t: i * 1.7, emoteKey: null, emoteT0: 0 });
+      partyList.push({ id: p.id, f, tag: tag('', `${clanTag(p.clan)}${esc(p.name)}<small>${p.host ? 'Anführer' : 'Bereit'}</small>`), t: i * 1.7, emoteKey: null, emoteT0: 0 });
       i++;
     }
     for (const p of holos.slice(0, Math.max(0, SLOTS.length - i))) {
@@ -138,7 +139,7 @@ export function createLobby({ onLook, onEmote, poseOf, sound = null, renderer = 
       partyList.push({ f: g, tag: el, t: 0, plus: true });
     }
   }
-  lobby.setParty = (list) => { partyList.src = list; buildParty(); };
+  lobby.setParty = (list, myId) => { partyList.src = list; lobby.myId = myId; buildParty(); setMyTag(); };
   tags.addEventListener('click', (e) => { const b = e.target.closest('[data-invite]'); if (b && ts) ts.invite(b.dataset.invite || null); });
   const _v = new THREE.Vector3();
   // Bildschirmposition eines Punkts (Namensschild unter den Füßen)
@@ -383,6 +384,7 @@ export function createLobby({ onLook, onEmote, poseOf, sound = null, renderer = 
     sicher = null; if (F.kaufen(lobby.kat, id)) { rebuild(); hudPunkte(); } hudSpind();
   }
   $('lbEquip').addEventListener('click', () => { if (lobby.kiste) { lobby.preview = lobby.emoteId = null; rebuild(); spinner.start(F.kistenInhalt(lobby.kiste).alle, kisteById(lobby.kiste)); return; } const id = gewaehlt(); if (!id) return; const u = F.unlockInfo(id, F.stats(), lobby.kat); if (u.preis && !u.frei) kaufe(id); else equip(id); });
+  lobby.punkteNeu = () => { hudPunkte(); if (auswahl()) hudSpind(); };
   function hudPunkte() { $('lbShopTab').textContent = F.punkte() || ''; hudAufgaben(); }
   function hudAufgaben() { $('lbAufTab').textContent = offeneAufgaben(); $('lbHeute').innerHTML = aufgabenKurz(); }
 
@@ -410,13 +412,14 @@ export function createLobby({ onLook, onEmote, poseOf, sound = null, renderer = 
     if (name === 'spielen') hudAufgaben();
     if (name === 'fortschritt') hudFortschritt();
     if (name === 'statistik') statistik.zeigen();
+    if (name === 'clan') lobby.clan?.zeigen();
     if (name === 'neues') zeigeNeues($('lbNeues'), esc);
   }
   intro.querySelector('.lb-tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) tab(b.dataset.tab); });
 
   hudLevel(); rebuild(); setMyTag();
   const q = new URLSearchParams(location.search);
-  tab(['spind', 'shop', 'fortschritt', 'statistik', 'neues'].includes(q.get('lobby')) ? q.get('lobby') : 'spielen');
+  tab(['spind', 'shop', 'fortschritt', 'clan', 'statistik', 'neues'].includes(q.get('lobby')) ? q.get('lobby') : 'spielen');
   if (q.get('kat') === 'kiste') { waehleKiste(F.kisten()[0].id); rebuild(); hudSpind(); } else if (KATEGORIEN[q.get('kat')]) { lobby.kat = q.get('kat'); lobby.preview = null; vorwahl(); rebuild(); hudSpind(); }
   document.body.classList.toggle('lobby-offen', !!buehne); weiter();
   bereit?.then(() => { if (!buehne) return; buehne.neu(); offen.length = 0; for (const k of thumbs.keys()) offen.push(k); thumbs.clear(); if (auswahl()) hudSpind(); });

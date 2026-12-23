@@ -4,6 +4,7 @@ import { WebSocketServer } from 'ws';
 import { fork } from 'node:child_process';
 import { LobbyHaus } from './lobbys.js';
 import { createFreunde } from './freunde.js';
+import { createClans } from './clans.js';
 import { createProfilStore } from './profile.js';
 import { UpdateWaechter } from './update.js';
 
@@ -21,10 +22,15 @@ const freunde = createFreunde({ kennt: (k) => !!profiles.konto(k),
   load: () => fs.existsSync(FREUNDE_DATEI) ? JSON.parse(fs.readFileSync(FREUNDE_DATEI, 'utf8')) : null,
   write: (obj) => { const tmp = FREUNDE_DATEI + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(obj, null, 1), { mode: 0o600 }); fs.renameSync(tmp, FREUNDE_DATEI); },
 });
+const CLAN_DATEI = path.join(path.dirname(PROFIL_DATEI), 'weltenwanderer-clans.json');
+const clans = createClans({ kennt: (k) => !!profiles.konto(k), zeige: freunde.zeige, belohne: (k, clan) => profiles.update(k, { d: { clan } }), belohnt: (k) => profiles.get(k)?.d.clan || {},
+  load: () => fs.existsSync(CLAN_DATEI) ? JSON.parse(fs.readFileSync(CLAN_DATEI, 'utf8')) : null,
+  write: (obj) => { const tmp = CLAN_DATEI + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(obj, null, 1), { mode: 0o600 }); fs.renameSync(tmp, CLAN_DATEI); },
+});
 // Jede Lobby braucht rund 450 MB, beim Bau der Karte kurz 700 (gemessen am 22.12.2026). Grenze aus dem Speicher (auch dem eines Containers), fest über WW_LOBBYS.
 const speicher = Math.min(os.totalmem(), process.constrainedMemory?.() || Infinity) / 2 ** 20;
 const MAX_LOBBYS = Math.max(2, +process.env.WW_LOBBYS || Math.min(24, Math.floor((speicher - 450) / 500)));
-const haus = new LobbyHaus({ raumBauen: () => fork(__filename, ['lobby'], { env: { ...process.env, WW_RAUM: '1', MALLOC_MMAP_THRESHOLD_: '131072', MALLOC_TRIM_THRESHOLD_: '131072', MALLOC_ARENA_MAX: '2' } }), profiles, freunde, max: MAX_LOBBYS, log: console.log });
+const haus = new LobbyHaus({ raumBauen: () => fork(__filename, ['lobby'], { env: { ...process.env, WW_RAUM: '1', MALLOC_MMAP_THRESHOLD_: '131072', MALLOC_TRIM_THRESHOLD_: '131072', MALLOC_ARENA_MAX: '2' } }), profiles, freunde, clans, max: MAX_LOBBYS, log: console.log });
 
 const server = http.createServer((req, res) => {
   if (req.url === '/' || req.url.startsWith('/?') || req.url.startsWith('/index.html')) {
