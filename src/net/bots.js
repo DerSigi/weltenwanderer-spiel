@@ -6,16 +6,13 @@ import { Vector3 } from 'three';
 import { heightAt, LOBBY, WORLD_SIZE } from '../world/terrain.js';
 import { fahrtBot } from './botfahrt.js';
 import { neuerTyp } from './botTypen.js';
+import { botName } from './botNamen.js';
 import { leereTaschen, gadgetsWirken, ladenFertig } from './botBeute.js';
 import { steht } from './botKampf.js';
 import { trupp, sag, markiere } from './botTeam.js';
 import { wegsuche } from './wegsuche.js';
 import { denken } from './botHirn.js';
 
-const names = ['Fink','Nebel','Rabe','Luchs','Kiesel','Frost','Esche','Komet',
-  'Dachs','Lotse','Funke','Uhu','Farn','Birke','Milan','Stein'];
-// Ab dem 17. Bot wiederholen sich die Namen mit Nummer: Fink, …, Stein, Fink 2, …
-const botName = i => names[i%names.length]+(i<names.length?'':' '+(Math.floor(i/names.length)+1))+' · Bot';
 const airborne = new Set(['bus','fall','glide']);
 const at = (bus,k) => [bus.from[0]+(bus.to[0]-bus.from[0])*k, bus.from[1]+(bus.to[1]-bus.from[1])*k];
 
@@ -58,7 +55,7 @@ export function spawnBots(game,colors) {
   // Ab 100 Bots landen sie weiter gestreut, sonst stehen alle in einem Streifen unter der Flugroute und sind nach einer Minute aufgerieben
   const weite=Math.max(1,Math.min(WORLD_SIZE/420,Math.sqrt(game.botCount/99)*1.4-.4));
   for (let i=0;i<game.botCount;i++) {
-    const id=game.nextId++, typ=neuerTyp();
+    const id=game.nextId++, typ=neuerTyp(), skin=BOT_SKIN_IDS[(id*7+i)%BOT_SKIN_IDS.length];
     const gruppe=Math.floor(i/game.teamSize), erster=gruppe*game.teamSize, mitMensch=i>=eigene;
     const k=.23+.54*((erster+.5)/game.botCount)+(i-erster)*.004, [x,z]=at(game.bus,k);
     const a=i*2.4, radius=65+Math.random()*115*weite;
@@ -70,7 +67,7 @@ export function spawnBots(game,colors) {
     ziele.push(dest);
     const state={p:[x,game.bus.y,z],po:'bus',w:null,y:0,pi:0,...leereTaschen()};
     const conn={send(){}};
-    const bot={id,bot:true,name:botName(i),color:colors[i%colors.length],skin:BOT_SKIN_IDS[(id*7+i)%BOT_SKIN_IDS.length],glider:GLIDER_IDS[(id*3+i)%GLIDER_IDS.length],siegpose:SIEGPOSE_IDS[(id*7+i)%SIEGPOSE_IDS.length],ausweis:botAusweis(id*3+i,BOT_SKIN_IDS[(id*7+i)%BOT_SKIN_IDS.length]),
+    const bot={id,bot:true,name:botName(game,skin),color:colors[i%colors.length],skin,glider:GLIDER_IDS[(id*3+i)%GLIDER_IDS.length],siegpose:SIEGPOSE_IDS[(id*7+i)%SIEGPOSE_IDS.length],ausweis:botAusweis(id*3+i,skin),
       team:mitMensch?plaetze[i-eigene]:maxTeam+1+gruppe,hp:100,shield:0,alive:true,inMatch:true,kills:0,
       bleed:{},state,conn,ai:{dest,k,typ,mitMensch,w:null,slot:0,nextShot:0,turn:i%2?1:-1}};
     conn.player=bot; gadgetsWirken(bot); // Bots schicken dieselben Nachrichten wie Menschen: game.handle(bot.conn, …)
