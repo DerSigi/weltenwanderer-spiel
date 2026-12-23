@@ -32,6 +32,10 @@ for (const [n, s] of [['flug', 2.6], ['rampe2', 3.3], ['rampe3', 2.1]]) { await 
 // Bis zur nächsten Laufbahn: hüpfen mit Messer
 await seite.evaluate(() => lauf(40, { bis: l => l.kontrolle > 0 && l.boden })); let s = await stand(); assert.ok(s.k > 0 && s.st === 0, 'Kontrollpunkt ohne Sturz erreicht'); l = await seite.evaluate(() => lauf(1.3)); assert.ok(l.some(x => x[0] === 'l') && l.filter(x => x[1]).length > 60, 'Messer ansehen beim Hüpfen'); assert.ok(l.at(-1)[2] > 18, 'Hüpfen hält das Tempo'); await bild('huepfen');
 await seite.evaluate(() => { __ww.keys.KeyI = false; lauf(6, { bis: l => l.i > l.kontrolle }); }); await bild('tor'); await seite.evaluate(() => lauf(3)); s = await stand(); assert.ok(s.ort > 600 && s.st === 0, `Startzahl ${await seite.evaluate(() => __ww.modus.surf.strecke.seed)}: ${JSON.stringify(s)}`);
+// Gabelung: zwei Tore mit Hinweis, danach der gewählte Weg
+await seite.evaluate(() => lauf(60, { bis: l => { const t = l.stueck(l.i); return t.tore && l.boden && t.weite + t.L - l.ort < 45; } })); assert.match(await seite.$eval('#surf .gabel', e => e.textContent), /leicht.*schwer|schwer.*leicht/, 'Hinweis an der Gabelung'); await bild('gabelung');
+await seite.evaluate(() => lauf(30, { bis: l => l.stueck(l.i).gabel && l.schraeg })); await bild('weg');
+await seite.evaluate(() => lauf(40, { bis: l => !l.stueck(l.i).gabel && l.schraeg })); s = await stand(); assert.ok(s.st === 0, `Gabelung ohne Sturz: ${JSON.stringify(s)}`); await bild('zusammen');
 // Tasten loslassen: Sturz und zurück zum Kontrollpunkt
 await seite.evaluate(() => { for (const k in __ww.keys) __ww.keys[k] = false; lauf(25, { frei: true, bis: l => l.stuerze > 0 }); }); const nach = await stand(); assert.equal(nach.st, 1, 'ohne Tasten stürzt man ab'); assert.equal(nach.i, s.k, 'zurück am Kontrollpunkt'); assert.ok(nach.tempo < 1);
 await seite.keyboard.press('KeyG'); assert.equal((await stand()).st, 2, 'Taste G setzt zurück'); await seite.evaluate(() => lauf(0.8, { frei: true }));

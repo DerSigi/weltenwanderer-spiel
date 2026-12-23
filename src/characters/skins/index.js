@@ -11,6 +11,7 @@ import { SKINS as PROMI_C } from './skins-promi-c.js';
 import { SKINS as PROMI_D } from './skins-promi-d.js';
 import { SKINS as PROMI_E } from './skins-promi-e.js';
 import { ZOMBIES } from './zombies.js';
+import { SKINS as SERIEN, UNLOCKS as SERIEN_UNLOCKS } from './serien.js';
 export { buildSkinnedPlayer } from './apply.js';
 
 // Grundfigur ohne Zusatzteile (Farben wie bisher: Jacke in Teamfarbe)
@@ -62,9 +63,10 @@ export const UNLOCKS = {
   'lady-glamour': { preis: 3 },
   'masse-maxe': { preis: 5 },
   'der-kock': { preis: 5 },
+  ...SERIEN_UNLOCKS,
 };
 
-const ALL = [WANDERER, ...WALD, ...ELEMENT, ...SPASS, ...MEME_A, ...MEME_B, ...PROMI_A, ...PROMI_B, ...PROMI_C, ...PROMI_D, ...PROMI_E];
+const ALL = [WANDERER, ...WALD, ...ELEMENT, ...SPASS, ...MEME_A, ...MEME_B, ...PROMI_A, ...PROMI_B, ...PROMI_C, ...PROMI_D, ...PROMI_E, ...SERIEN];
 export const SKINS = Object.keys(UNLOCKS).map(id => ALL.find(s => s.id === id)).filter(Boolean);
 const BY_ID = new Map([...SKINS, ...ZOMBIES].map(s => [s.id, s])); // Zombies nicht im Spind, wählen kann sie niemand (skinIds.js)
 /** Skin zu einer ID, unbekannte IDs → null (Grundfigur). */
