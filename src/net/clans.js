@@ -106,7 +106,7 @@ export function createClans({ load = () => null, write = () => {}, kennt = () =>
     },
     /** Alle Clans, die erfolgreichsten zuerst */
     liste: (k) => ({ t: 'clanliste', l: [...clans.values()].sort((a, b) => b.geschafft - a.geschafft || b.mit.size - a.mit.size || a.name.localeCompare(b.name)).slice(0, LISTE).map(c => ({ id: c.id, name: c.name, tag: c.tag, n: c.mit.size, geschafft: c.geschafft, offen: c.offen && c.mit.size < MAX_MITGLIEDER, ich: c.mit.has(k) })) }),
-    flush() { clearTimeout(timer); schreiben(); },
+    flush() { if (timer) { clearTimeout(timer); schreiben(); } },
   };
 }
 
