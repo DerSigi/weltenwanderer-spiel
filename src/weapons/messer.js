@@ -1,4 +1,4 @@
-// Messer: das hat man immer dabei (Taste 3 oder mit leeren Händen). Sechs Bauformen, elf Klingenmuster, daraus die Liste MESSER für Spind, Shop und Kisten.
+// Messer: das hat man immer dabei (Taste 3 oder mit leeren Händen). Sieben Bauformen, zwölf Klingenmuster, daraus die Liste MESSER für Spind, Shop und Kisten.
 // Eigene Entwürfe und Namen, Muster aus dem Shader, keine Bilder. Neues Messer: Eintrag in MESSER, ID in src/net/skinIds.js, Freischaltung in src/game/kosmetik.js.
 // Gebaut wird in Millimetern mit der Klinge nach vorn (v) und der Schneide nach unten. Das fertige Modell steht in der Faust:
 // Ursprung = oberes Griffende wie bei den Waffen (WEAPONS_CONTRACT.md), Klinge nach oben und leicht nach vorn, Schneide vorn.
@@ -22,6 +22,7 @@ const G = {
   netz: 'vec2 z=q*.075; float a=1e3,b=1e3; for(int i=-1;i<2;i++)for(int j=-1;j<2;j++){ vec2 e=floor(z)+vec2(i,j); float d=length(e+.5+.42*sin(6.28*h2(e))-z); if(d<a){b=a;a=d;}else b=min(b,d); } float k=smoothstep(.03,.075,b-a), rg=smoothstep(.02,.07,abs(fract(a*3.2)-.5)); c=mix(B,A*(.75+.5*fb(q*.2)),k*mix(1.,rg,.75)); r=mix(.6,.28,k); m=.7;',
   tiger: 'float w=q.x*.14+q.y*.09+1.9*fb(q*.05)+.5*fb(q*.2), s=smoothstep(.36,.52,.5+.5*sin(w*3.1)); s*=smoothstep(.0,.25,fb(q*.09+4.)-.18); c=mix(B,mix(A,C,fb(q*.06)),s); r=mix(.4,.17,s); m=.88;',
   anlass: 'float n=fb(q*.045+2.*fb(q*.03)), o=fb(q*.08+11.); c=mix(A,B,smoothstep(.36,.47,n)); c=mix(c,C,smoothstep(.5,.56,n)); c=mix(c,D,smoothstep(.6,.72,o)*.8); r=.22; m=.92;',
+  juwel: 'vec2 w=vec2(fb(q*.03),fb(q*.03+9.)); float n=fb(q*.036+w*2.4), o=fb(q*.07+w*3.+3.), p=fb(q*.045+w*2.6+21.); c=mix(A,B,smoothstep(.36,.5,n)); c=mix(c,C,smoothstep(.55,.68,o)); c=mix(c,D,smoothstep(.62,.7,p)*.75); r=.15+.08*fb(q*.5); m=.94;',
   eis: 'vec2 z=q*vec2(.09,.13); float a=1e3,b=1e3,t=0.; for(int i=-1;i<2;i++)for(int j=-1;j<2;j++){ vec2 e=floor(z)+vec2(i,j); vec2 h=h2(e); float d=dot(abs(e+h-z),vec2(1.,.8)); if(d<a){b=a;a=d;t=h.x;}else b=min(b,d); } c=mix(A,B,t); c=mix(C,c,smoothstep(.02,.12,b-a)); r=.12+.3*t; m=.6;',
 };
 const MUSTER = {
@@ -31,7 +32,7 @@ const MUSTER = {
   abendglut: { g: 'verlauf', f: [0xe9a82c, 0xe2563c, 0xc42f7e, 0x5a35c0] }, zuckerwatte: { g: 'verlauf', f: [0x58c4e8, 0x8a7bf0, 0xf06cc0, 0xffc27a] },
   tiefsee: { g: 'nebel', f: [0x07123c, 0x1450c8, 0x3aa8f0, 0xbfe6ff] }, purpur: { g: 'nebel', f: [0x1c0530, 0x7a1bc0, 0xd0309a, 0xffb0e0] }, gift: { g: 'nebel', f: [0x03240f, 0x0c8a3a, 0x46e06a, 0xd6ffb0] }, glut: { g: 'nebel', f: [0x120404, 0x9c1010, 0xf04a12, 0xffc060] },
   witwe: { g: 'netz', f: [0xa80f16, 0x0c0a0b] }, tiger: { g: 'tiger', f: [0xe0941c, 0x3a1c08, 0xffc84a] }, gold: { g: 'blank', f: [0xf0b83c, 0xb87a1c, 0xffe08a] },
-  haerte: { g: 'anlass', f: [0x1d49b0, 0x2a86e0, 0xd2a040, 0x7a3aa0] }, eis: { g: 'eis', f: [0x9fd0ea, 0x4a86b8, 0xf2fbff] },
+  haerte: { g: 'anlass', f: [0x1d49b0, 0x2a86e0, 0xd2a040, 0x7a3aa0] }, blaujuwel: { g: 'juwel', f: [0x0b1f8c, 0x1a55e6, 0x4fb0ff, 0xb9a2e8] }, eis: { g: 'eis', f: [0x9fd0ea, 0x4a86b8, 0xf2fbff] },
 };
 const GLSL = `varying vec4 vK; float mR,mM; uniform vec3 uF[4],uLF,uLW;
 vec2 h2(vec2 p){ vec3 a=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973)); a+=dot(a,a.yzx+33.33); return fract((a.xx+a.yz)*a.zy); }
@@ -142,6 +143,16 @@ const FORMEN = {
     K.platte('stahl', [[-6, 16, 3], [2, 15, 2], [2, -15, 2], [-6, -17, 3]], 14, { fase: 1.4, farbe: f.metall });
     return klinge({ dick: 5, fein: 8, ruecken: [[-3, 13], [24, 13.5], [50, 8.5], [72, -4], [87, -22], [94, -42]], schneide: [[-3, -13], [18, -13], [38, -15.5], [57, -22.5], [74, -32.5], [93.4, -43]] });
   },
+  karambit(K, f) {
+    // Kräftiger als die Kralle: durchgehender Erl mit zwei Griffschalen, Mulden für die Finger, großer Ring, breite Klinge mit tiefem Bogen
+    const griff = [[-95, -4, 5], [-78, 6, 14], [-52, 13, 24], [-26, 15.5, 20], [-4, 15, 4], [-4, -15, 4], [-14, -17, 6], [-27, -10.5, 12], [-41, -15, 9], [-56, -10.5, 12], [-71, -16.5, 9], [-86, -14, 8], [-97, -19, 6]];
+    K.platte('edel', griff.map(([v, y, r]) => [v, y + (y > 0 ? 1.5 : -1.5), r]), 6, { fase: 0.8, farbe: f.metall });
+    K.beid(s => { K.platte('griff', griff, 7, { x: s * 6.4, fase: 2.4, farbe: f.griff });
+      for (const [v, y] of [[-76, -4], [-48, 0.5], [-16, 0.5]]) K.schraube(s * 9.7, y, v, 3.6, s > 0 ? 'x' : '-x', 'inbus', { farbe: f.metall }); });
+    K.lage({ y: -17, v: -109 }, () => K.dreh('edel', [[-4, 11.5], [-4, 17.4], [-2.6, 19], [2.6, 19], [4, 17.4], [4, 11.5]], { achse: 'x', zu: true, seg: 40, farbe: f.metall }));
+    K.platte('edel', [[-5, 17, 3], [2, 16, 2], [2, -15, 2], [-5, -18, 3]], 15, { fase: 1.6, farbe: f.metall });
+    return klinge({ dick: 5.4, fein: 9, ruecken: [[-3, 15], [22, 17], [47, 12.5], [69, 0], [86, -20], [94, -45]], schneide: [[-3, -12], [15, -11.5], [33, -15], [52, -24], [71, -36], [93.4, -46]] });
+  },
 };
 
 // ---------- Liste ----------
@@ -167,6 +178,7 @@ export const MESSER = [
   M('kralle-purpurnebel', 'Krallenmesser Purpurnebel', 'legendary', 'kralle', 'purpur', 'Violetter Nebel, in Stahl gefangen.', { griff: 0x1e1428, metall: 0x8a7a9a }),
   M('kralle-vulkan', 'Krallenmesser Vulkan', 'legendary', 'kralle', 'glut', 'Unter der Oberfläche glüht es noch.', { griff: 0x1c1514, metall: 0x6a5a50 }),
   M('feld-goldrausch', 'Feldmesser Goldrausch', 'legendary', 'feld', 'gold', 'Völlig unpraktisch. Deshalb will es jeder.', { griff: 0x1a1a1c, metall: 0xe0aa38 }),
+  M('karambit-creator', 'Creator-Karambit Blue Gem', 'legendary', 'karambit', 'blaujuwel', 'Blau gehärtet, ein Einzelstück. In der Klinge schläft ein Drache.', { griff: 0x15171c, metall: 0x3f7df0 }), // nur für ein Konto, siehe NUR_FUER in src/net/skinIds.js
 ];
 export const messerById = (id) => MESSER.find(m => m.id === id) || MESSER[0];
 

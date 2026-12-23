@@ -61,6 +61,8 @@ import { kbd, kbdLaufen } from './game/tasten.js';
 import { createSteuerung, steuerung } from './ui/steuerung.js';
 import { kartenBild } from './ui/kartenBilder.js';
 import * as Konto from './game/konto.js';
+import { darfMesser } from './net/skinIds.js';
+import { profilKey } from './net/profile.js';
 import { createKontoUI } from './ui/konto.js';
 import { createChat } from './ui/chat.js';
 import { GEAR, gearModel, gearRarity, gearItem } from './game/gear.js';
@@ -332,7 +334,7 @@ function currentWeapon() { const it = me.inv[me.slot]; return it ? { ...it, def:
 function haltMesser() { return !me.inv[me.slot] && !me.sitz; }
 /** Kennung dessen, was man in der Hand hält: Waffe, 'messer:<skin>' oder null. */
 const inHand = () => me.inv[me.slot]?.w ?? (haltMesser() ? 'messer:' + messerSkin() : null);
-const messerSkin = () => params.get('messer') || Fortschritt.getAuswahl('messer');
+const messerSkin = () => { const id = params.get('messer'); return id && darfMesser(id, profilKey(Konto.kontoName())) ? id : Fortschritt.getAuswahl('messer'); };
 function switchSlot(i) { if (me.slot === i) return; me.slot = i; me.reloadT = 0; me.burst = 0; refreshHeldModels(); hudInventory(); }
 /** Waffe oder Messer in Ruhe ansehen (Bewegungen: src/game/ansehen.js) */
 function waffeAnsehen() { if (me.reloadT > 0 || me.using || me.helping || me.emote) return; if (haltMesser()) nahkampf.ansehen(); else if (currentWeapon()) egoWaffe.ansehen(); }

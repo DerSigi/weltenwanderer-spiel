@@ -88,10 +88,11 @@ export function kisteOeffnen(id, z) {
   const g = ziehe(kistenInhalt(id).offen, z); if (!g) return null;
   kauf = [...kauf, `${g.kat}:${g.s.id}@${id}`].sort(); save(); return g;
 }
-/** Freischaltstand: { frei, text, anteil (0..1), wert, ziel }, bei Shop-Ware zusätzlich ware und preis (nur aus einer Kiste: kiste). kat = 'skin' | 'gleiter' | 'emote' | 'pose' | 'messer' */
+/** Freischaltstand: { frei, text, anteil (0..1), wert, ziel }, bei Shop-Ware zusätzlich ware und preis (nur aus einer Kiste: kiste). geheim = Einzelstück eines anderen Kontos, darf nirgends auftauchen. kat = 'skin' | 'gleiter' | 'emote' | 'pose' | 'messer' */
 export function unlockInfo(id, st = stats(), kat = 'skin') {
   const u = KATEGORIEN[kat].unlocks[id];
   if (!u) return { frei: true, text: 'Startskin', anteil: 1 };
+  if (u.nur) { const da = profilKey(kontoName()) === u.nur; return { frei: da, text: 'Einzelstück', anteil: +da, wert: +da, ziel: 1, art: 'nur', geheim: !da }; }
   if (u.kiste) { const da = gekauft(kat, id); return { frei: da, text: `Nur aus der ${kisteById(u.kiste)?.name || 'Kiste'}`, anteil: +da, wert: +da, ziel: 1, art: 'kiste', kiste: u.kiste, ware: true }; }
   if (u.preis) { const wert = Math.min(u.preis, punkte()); return { frei: gekauft(kat, id), text: punkteText(u.preis), anteil: wert / u.preis, wert, ziel: u.preis, art: 'preis', preis: u.preis, ware: true }; }
   const [art, ziel] = Object.entries(u)[0];
