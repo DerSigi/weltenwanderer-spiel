@@ -8,6 +8,7 @@ import { gehen, unterwegs, winde, rutsche, flach, standplatz, TEMPO } from './bo
 import { bewaffnet, ladenFertig, nachladen, waffe, heilmittel, heilen, heiltGerade, mangel, sucheBeute, hole, besonders, benannt, reiz, waffenwahl } from './botBeute.js';
 import { sicht, hoere, schiesse, gefecht, flucht, nutzeGadget, kaempfer, getarnt } from './botKampf.js';
 import { trupp, sag, markiere, melden, aufraeumen, gabe } from './botTeam.js';
+import { messerZiel, messern, wegstecken } from './botMesser.js';
 import { WEAPONS } from '../game/weapons.js';
 import { heightAt as boden } from '../world/terrain.js';
 
@@ -15,11 +16,11 @@ const richtung = (a, b) => Math.atan2(a[0] - b[0], a[2] - b[2]), rnd = (a, b) =>
 const inZone = (z, p, rand = 0) => Math.hypot(p[0] - z.x, p[2] - z.z) <= z.r - rand;
 
 export function denken(game, bot, now, dt, zone) {
-  const { ai, state: s } = bot, t = ai.typ, T = trupp(game, bot, now), Z = game.zone; ladenFertig(bot, now); aufraeumen(game, bot, now); s.pi = 0;
+  const { ai, state: s } = bot, t = ai.typ, T = trupp(game, bot, now), Z = game.zone; wegstecken(bot, now); ladenFertig(bot, now); aufraeumen(game, bot, now); s.pi = 0;
   if (unterwegs(game, bot, dt)) return; if (ai.turm && s.p[1] < ai.turm.w.aus[1] - 1.5) ai.turm = null;
   if (now < (ai.gelandet || 0)) { s.po = 'crouch'; return; }
   const gas = !inZone(zone, s.p), eng = !inZone(zone, s.p, Math.min(18, zone.r * .3)), spaet = Math.hypot(s.p[0] - Z.ncx, s.p[2] - Z.ncz) > Z.nr;
-  let z = sicht(game, bot); if (z && !bewaffnet(bot) && !(z.other.state.w && z.real < 32) && !(bot.vonId === z.other.id && now - (bot.treffT || -1e9) < 3000)) z = null; // wer selbst nichts hat, kümmert sich um unbewaffnete und ferne Gegner nicht
+  let z = sicht(game, bot); const nahkampf = z && messerZiel(bot, z, now); if (z && !nahkampf) wegstecken(bot, now, true); if (z && !nahkampf && !bewaffnet(bot) && !(z.other.state.w && z.real < 32) && !(bot.vonId === z.other.id && now - (bot.treffT || -1e9) < 3000)) z = null; // wer selbst nichts hat, kümmert sich um unbewaffnete und ferne Gegner nicht
   ai.ziel = z?.other || null;
   if (z) { ai.feind = { id: z.other.id, p: z.other.state.p.slice(), t: now, real: z.real }; if (!z.other.down) melden(game, bot, z, now); }
   const raus = Math.max(0, Math.hypot(s.p[0] - Z.ncx, s.p[2] - Z.ncz) - Z.nr) * (game.collision.navi ? 340 : 240); // so lange braucht er etwa bis in die nächste Zone (ms)
@@ -35,6 +36,8 @@ export function denken(game, bot, now, dt, zone) {
   if (mate && aufhelfen(game, bot, mate, T, now, dt, frisch)) return;
   if (gas && (!z || Z.dmg >= 4 || !bewaffnet(bot) || z.real > 35)) { if (!ai.gasT || now - ai.gasT > 30000) { ai.gasT = now; sag(game, bot, 'gas'); } ai.turm && abstieg(game, bot, dt, now); if (!ai.seil && !ai.bogen) zurZone(game, bot, now, dt, zone); if (z && !ai.seil) nebenbei(game, bot, z, now); return; }
   const M = !bot.ai.ziel?.down && T.fuehrer !== bot && !T.fuehrer?.bot && able(T.fuehrer || {}) && T.fuehrer.state?.p && !['bus', 'fall', 'glide'].includes(T.fuehrer.state.po) && T.befehl?.art !== 'warte' ? flach(T.fuehrer.state.p, s.p) : 0; // Abstand zum Menschen, dem er folgt
+  if (nahkampf && ai.messer.anlass === 'leer' && ai.beute && flach(ai.beute.p, s.p) < z.real * .7 && hole(game, bot, now, dt)) return; // die Waffe liegt näher als der Gegner
+  if (z && nahkampf) { ai.wache = 0; ai.beute = null; ai.kampf = null; messern(game, bot, z, now, dt); return; }
   if (z && M > 45 && z.real > 28 && !beschuss) { nebenbei(game, bot, z, now); const c = T.fuehrer.state.p; if (gehen(game, bot, ai.folgt?.p && flach(ai.folgt.p, c) < 14 ? ai.folgt.p : (ai.folgt = { c: c.slice(), p: standplatz(game, c) || c.slice() }).p, now, dt, { tempo: TEMPO.sprinten, nah: 2 }) !== 'nein') return; }
   if (z) { ai.wache = 0; if (!bewaffnet(bot) && (ai.beute || beuteSuchen(game, bot, now, 60) || beuteSuchen(game, bot, now, 170)) && (flach(ai.beute.p, s.p) < Math.max(z.real * .7, flach(ai.beute.p, z.other.state.p) - 2) || Math.cos(richtung(s.p, ai.beute.p) - richtung(s.p, z.other.state.p)) < .3) && hole(game, bot, now, dt)) return; ai.beute = null; gefecht(game, bot, z, now, dt); return; }
 
