@@ -19,7 +19,7 @@ const strahl = new THREE.Ray(new THREE.Vector3(), new THREE.Vector3(0, -1, 0)), 
 
 function pruefe(id, kol) {
   const g = bauer[id]({ ...ctxFor(7), nurKollision: false, stufe: 0 }), l = []; g.updateMatrixWorld(true);
-  g.traverse(o => { if (o.isMesh && o.visible) l.push((o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(o.matrixWorld).attributes.position.array); });
+  g.traverse(o => { if (o.isMesh && o.visible && !o.material.userData.laub) l.push((o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(o.matrixWorld).attributes.position.array); });
   const p = new Float32Array(l.reduce((s, a) => s + a.length, 0)); let o = 0; for (const a of l) { p.set(a, o); o += a.length; }
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(p, 3)); geo.computeBoundingBox();
   const bvh = new MeshBVH(geo), { min, max } = geo.boundingBox, nx = Math.ceil((max.x - min.x) / S), nz = Math.ceil((max.z - min.z) / S), loch = new Uint8Array(nx * nz), X = (i) => min.x + (i + 0.45) * S, Z = (j) => min.z + (j + 0.45) * S;
