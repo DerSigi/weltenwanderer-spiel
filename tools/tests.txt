@@ -23,6 +23,7 @@ tools/test-hueftschuss.mjs
 tools/test-einzelstueck.mjs
 tools/test-revive.mjs
 tools/test-killcam-schnitt.mjs
+tools/test-zuschauen.mjs
 tools/test-ping.mjs
 tools/test-karten.mjs
 tools/test-moduswechsel.mjs

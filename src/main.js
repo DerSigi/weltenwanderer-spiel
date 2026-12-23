@@ -85,6 +85,7 @@ import { createChat } from './ui/chat.js';
 import { GEAR, gearModel, gearRarity, gearItem } from './game/gear.js';
 import { GearClient } from './game/gearClient.js';
 import { createWiederholung } from './game/wiederholung.js';
+import { zuschauZiele, zuschauErlaubt, naechstesZiel } from './game/zuschauen.js';
 import { createKillcam } from './game/killcam.js';
 import { createModusClient } from './game/modusClient.js';
 import { groesseVon } from './game/zombieClient.js';
@@ -1306,13 +1307,9 @@ function zurLobby(aufgeben = false) {
   stopEmote(); closeWheel(); if (!lobby.visible) lobby.show(); hudParty();
 }
 function cycleSpectate(dir) {
-  const alive = [...remotes.values()].filter(r => !r.dummy && r.alive && r.inMatch !== false && r.pose !== 'bus');
-  if (modus.kauf && alive.some(isMate)) for (let i = alive.length - 1; i >= 0; i--) if (!isMate(alive[i])) alive.splice(i, 1); // mit Einkauf (Sprengsatz, Zombies) sieht man nur dem eigenen Team zu
-  alive.sort((a, b) => (isMate(b) - isMate(a)) || a.id - b.id);
-  if (!alive.length) { me.spectate = null; $('spectating').textContent = ''; return; }
-  const i = Math.max(0, alive.findIndex(r => r.id === me.spectate));
-  me.spectate = alive[(i + dir + alive.length) % alive.length].id;
-  const r = remotes.get(me.spectate); $('spectating').textContent = r ? `Du siehst ${r.name} zu. Klick: nächster Spieler, Enter: Lobby` : '';
+  const ziele = zuschauZiele([...remotes.values()], isMate, modus.wieder > 0), r = naechstesZiel(ziele, me.spectate, dir);
+  me.spectate = r ? r.id : null;
+  $('spectating').textContent = r ? `Du siehst ${r.name} zu. ${ziele.length > 1 ? `Klick: nächster ${isMate(r) ? 'Mitspieler' : 'Spieler'}, ` : ''}Enter: Lobby` : '';
 }
 function bleedTrail(ent, pos, dt) {
   ent.trailT = (ent.trailT || 0) - dt; if (ent.trailT > 0) return;
@@ -1770,7 +1767,10 @@ function update(dt, t) {
 
   if (me.alive && (me.bleed.light || me.bleed.heavy)) bleedTrail(me, me.pos, dt);
   if (!me.alive && me.deathT >= 0) { me.deathT += dt; if (me.deathT > 3.2 && me.spectate == null && me.wantSpectate) { me.wantSpectate = false; cycleSpectate(1); } }
-  if (modus.kauf && !wiederholung.aktiv && !me.alive && me.spectate != null && !remotes.get(me.spectate)?.alive && (me.zuschauT = (me.zuschauT || 0) + dt) > 1.5) { me.zuschauT = 0; cycleSpectate(1); } // beobachteter Mitspieler ist gefallen
+  if (!me.alive && !me.wantSpectate && game.phase === 'match' && !wiederholung.aktiv) { // beobachteter Spieler gefallen oder ein Mitspieler wieder da: weiterschalten
+    if (zuschauErlaubt(remotes.get(me.spectate), [...remotes.values()], isMate, modus.wieder > 0)) me.zuschauT = 0;
+    else if ((me.zuschauT = (me.zuschauT || 0) + dt) > 1.5) { me.zuschauT = 0; cycleSpectate(1); }
+  }
   updateMed(dt); blood.update(dt); updateBodyFx(dt, t); hudRevive();
   lodFrame++; const lodZoom = Math.tan(camera.fov * Math.PI / 360) / Math.tan(BASE_FOV * Math.PI / 360) / sichtfeld.weite;
   gleiterBau = 2; let nahe = 0; const vorn = camera.getWorldDirection(blickrichtung), auge = camera.position, gross = remotes.size > 40 && !!modus.aktiv; // Spielarten mit vielen Bots: auch das eigene Team ist dann eine Menge
