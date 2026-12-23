@@ -1,6 +1,7 @@
-// Alle freischaltbaren Dinge im Spind: Outfits (Skins), Gleiter, Emotes, Siegesposen und Messer, mit Freischaltbedingungen.
+// Alle freischaltbaren Dinge im Spind: Outfits (Skins), Gleiter, Emotes, Siegesposen, Messer und Spielerkarte (Banner, Profilbild, Titel), mit Freischaltbedingungen.
 // Bedingungen: level = Stufe, minuten = Spielzeit, matches = Runden, kills = Eliminierungen, siege = Siege; null = von Anfang an frei.
 // preis = Ware im Shop, bezahlt mit Siegpunkten (1 Sieg = 1 Punkt). kiste = steckt nur in dieser Kiste (kisten.js).
+// nur = Einzelstück für ein einziges Konto (NUR_FUER in skinIds.js), für alle anderen unsichtbar.
 import { SKINS, UNLOCKS as SKIN_UNLOCKS } from '../characters/skins/index.js';
 import { GLIDERS as GLEITER_MODELLE } from '../vehicles/gliders.js';
 import { GLIDERS as GLEITER_SHOP } from '../vehicles/gliders-2.js';
@@ -9,6 +10,8 @@ import { EMOTES as EMOTES_PROMI } from '../characters/emotes-promi.js';
 import { EMOTES as EMOTES_MEME } from '../characters/emotes-meme.js';
 import { POSEN } from '../characters/siegesposen.js';
 import { MESSER as MESSER_LISTE } from '../weapons/messer.js';
+import { BANNER, MOTIVE, TITEL, STANDARD } from './ausweis.js';
+import { NUR_FUER } from '../net/skinIds.js';
 
 const STANDARD_GLEITER = { id: 'standard', name: 'Gleitschirm', rarity: 'common', desc: 'Der bewährte Schirm in deiner Teamfarbe.', build: null };
 const GLEITER_UNLOCKS = {
@@ -32,7 +35,7 @@ const MESSER_UNLOCKS = {
   feldmesser: null, 'feld-nachtwache': { matches: 3 }, 'feld-unterholz': { level: 4 }, 'jagd-dachbodenfund': { minuten: 60 }, 'klapp-hosentasche': { kills: 15 },
   'jagd-wellenstahl': { level: 9 }, 'klapp-haerteofen': { preis: 2 }, 'dolch-raureif': { preis: 2 }, 'falter-quecksilber': { kills: 60 },
   'jagd-dschungelkatze': { preis: 3 }, 'klapp-abendglut': { preis: 3 }, 'dolch-spinnenkeller': { preis: 3 }, 'falter-giftkueche': { preis: 4 }, 'kralle-wellenstahl': { level: 20 },
-  'dolch-tiefsee': { preis: 5 }, 'falter-zuckerwatte': { kiste: 'klingen' }, 'kralle-purpurnebel': { kiste: 'klingen' }, 'kralle-vulkan': { kiste: 'klingen' }, 'feld-goldrausch': { siege: 25 },
+  'dolch-tiefsee': { preis: 5 }, 'falter-zuckerwatte': { kiste: 'klingen' }, 'kralle-purpurnebel': { kiste: 'klingen' }, 'kralle-vulkan': { kiste: 'klingen' }, 'feld-goldrausch': { siege: 25 }, 'karambit-creator': { nur: NUR_FUER['karambit-creator'] },
 };
 const ordne = (unlocks, liste) => Object.keys(unlocks).map(id => liste.find(x => x.id === id)).filter(Boolean);
 
@@ -42,13 +45,24 @@ export const SIEGESPOSEN = ordne(POSE_UNLOCKS, POSEN);
 
 export const MESSER = ordne(MESSER_UNLOCKS, MESSER_LISTE);
 
+// Spielerkarte: Freischaltung steht beim Eintrag in ausweis.js. Profilbilder sind die Motive und je Outfit ein Porträt, das mit dem Outfit kommt.
+const BILDER = [...MOTIVE, ...SKINS.map(s => ({ id: s.id, name: s.name, rarity: s.rarity, desc: `Porträt zum Outfit „${s.name}“.`, unlock: SKIN_UNLOCKS[s.id] ? { skin: s.id } : null }))];
+const ausListe = (l) => Object.fromEntries(l.map(x => [x.id, x.unlock]));
+
 export const KATEGORIEN = {
   skin: { name: 'Outfits', liste: SKINS, unlocks: SKIN_UNLOCKS, key: 'ww-skin', standard: 'wanderer' },
   gleiter: { name: 'Gleiter', liste: GLEITER, unlocks: GLEITER_UNLOCKS, key: 'ww-gleiter', standard: 'standard' },
   emote: { name: 'Emotes', liste: EMOTES, unlocks: EMOTE_UNLOCKS, key: null, standard: 'winken' },
   pose: { name: 'Siegesposen', liste: SIEGESPOSEN, unlocks: POSE_UNLOCKS, key: null, standard: 'stolz' },
   messer: { name: 'Messer', liste: MESSER, unlocks: MESSER_UNLOCKS, key: null, standard: 'feldmesser' },
+  banner: { name: 'Banner', liste: BANNER, unlocks: ausListe(BANNER), key: null, standard: STANDARD.banner },
+  bild: { name: 'Profilbilder', liste: BILDER, unlocks: ausListe(BILDER), key: null, standard: STANDARD.bild },
+  titel: { name: 'Titel', liste: TITEL, unlocks: ausListe(TITEL), key: null, standard: STANDARD.titel },
 };
+/** Teile der Spielerkarte */
+export const AUSWEIS = ['banner', 'bild', 'titel'];
+/** Ein Wort je Kategorie, für Listen und Meldungen */
+export const ART_NAME = { skin: 'Outfit', gleiter: 'Gleiter', emote: 'Emote', pose: 'Siegespose', messer: 'Messer', banner: 'Banner', bild: 'Profilbild', titel: 'Titel' };
 
 /** Gleiter-Modell bauen; unbekannt/standard → null (dann baut main.js den Standardschirm). */
 export function gleiterById(id) { const g = GLEITER.find(x => x.id === id); return g && g.build ? g : null; }

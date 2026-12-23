@@ -19,6 +19,7 @@ import { posePlayer } from './characters/player.js';
 import { Leben } from './characters/animation.js';
 import { buildSkinnedPlayer, skinById } from './characters/skins/index.js';
 import { createSiegerehrung } from './ui/siegerehrung.js';
+import { karteHtml, kopfHtml, titelHtml } from './ui/ausweis.js';
 import { createLobby } from './ui/lobby.js';
 import { createFreunde, helloZusatz, eingeladen } from './ui/freunde.js';
 import { createOnline } from './ui/online.js';
@@ -65,6 +66,8 @@ import { kbd, kbdLaufen } from './game/tasten.js';
 import { createSteuerung, steuerung } from './ui/steuerung.js';
 import { kartenBild } from './ui/kartenBilder.js';
 import * as Konto from './game/konto.js';
+import { darfMesser } from './net/skinIds.js';
+import { profilKey } from './net/profile.js';
 import { createKontoUI } from './ui/konto.js';
 import { createChat } from './ui/chat.js';
 import { GEAR, gearModel, gearRarity, gearItem } from './game/gear.js';
@@ -337,7 +340,7 @@ function currentWeapon() { const it = me.inv[me.slot]; return it ? { ...it, def:
 function haltMesser() { return !me.inv[me.slot] && !me.sitz; }
 /** Kennung dessen, was man in der Hand hält: Waffe, 'messer:<skin>' oder null. */
 const inHand = () => me.inv[me.slot]?.w ?? (haltMesser() ? 'messer:' + messerSkin() : null);
-const messerSkin = () => params.get('messer') || Fortschritt.getAuswahl('messer');
+const messerSkin = () => { const id = params.get('messer'); return id && darfMesser(id, profilKey(Konto.kontoName())) ? id : Fortschritt.getAuswahl('messer'); };
 function switchSlot(i) { if (me.slot === i) return; me.slot = i; me.reloadT = 0; me.burst = 0; refreshHeldModels(); hudInventory(); }
 /** Waffe oder Messer in Ruhe ansehen (Bewegungen: src/game/ansehen.js) */
 function waffeAnsehen() { if (me.reloadT > 0 || me.using || me.helping || me.emote) return; if (haltMesser()) nahkampf.ansehen(); else if (currentWeapon()) egoWaffe.ansehen(); }
@@ -627,8 +630,8 @@ function restyleRemote(r, skin, glider) {
   if (r.weapon) { r.weapon.parent?.remove(r.weapon); r.parts.handR.add(r.weapon); }
   r.kappe?.removeFromParent(); r.kappe = null; nimmGleiter(r); figurWeg(old);
 }
-function restyleMe(skin, glider, siegpose = me.siegpose) {
-  const gleich = me.skin === skin && me.glider === glider; me.skin = skin; me.glider = glider; me.siegpose = siegpose; if (gleich) return; if (!myModel) return;
+function restyleMe(skin, glider, siegpose = me.siegpose, ausweis = me.ausweis) {
+  const gleich = me.skin === skin && me.glider === glider; me.skin = skin; me.glider = glider; me.siegpose = siegpose; me.ausweis = ausweis; if (gleich) return; if (!myModel) return;
   const old = myModel; myModel = buildSkinnedPlayer(ctx0(me.id * 31 + 7), skinById(skin), me.color);
   myModel.traverse(o => { if (o.isMesh) o.castShadow = true; }); myModel.visible = old.visible; bodyWeapon?.parent?.remove(bodyWeapon); figurWeg(old); scene.add(myModel);
   setMyGlider(me.color, glider); refreshHeldModels();
@@ -1073,7 +1076,7 @@ function verarbeiten(m) {
       if (m.profil) { Fortschritt.uebernehmen(m.profil); lobby.refreshProfil?.(); } // Skins/Fortschritt, die der Host in diesem Konto kennt
       myModel = buildSkinnedPlayer(ctx0(m.id * 31 + 7), skinById(m.skin), m.color);
       myModel.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(myModel);
-      me.skin = m.skin; me.glider = m.glider; me.siegpose = m.siegpose; setMyGlider(m.color, m.glider);
+      me.skin = m.skin; me.glider = m.glider; me.siegpose = m.siegpose; me.ausweis = m.ausweis; setMyGlider(m.color, m.glider);
       lobby.setConnected(m.name); hudParty();
       m.players.forEach(p => { const r = addRemote(p); if (p.down) r.down = { until: p.down }; }); m.items.forEach(addItem); m.opened.forEach(setOpened); interaktiv.stand(m.tueren);
       if (m.fahrzeuge) fahrzeuge.onNet({ t: 'fahrzeuge', l: m.fahrzeuge });
@@ -1107,7 +1110,7 @@ function verarbeiten(m) {
       if (game.phase === 'match' && me.inMatch) partnerMerken();
       hudLobby(); hudParty(); chat.neu(); break;
     }
-    case 'look': { const r = remotes.get(m.id); if (r) { r.siegpose = m.siegpose; if (r.skin !== m.skin || r.gliderId !== m.glider) restyleRemote(r, m.skin, m.glider); } break; }
+    case 'look': { const r = remotes.get(m.id); if (r) { r.siegpose = m.siegpose; r.ausweis = m.ausweis; if (r.skin !== m.skin || r.gliderId !== m.glider) restyleRemote(r, m.skin, m.glider); } break; }
     case 'join': addRemote({...m, inMatch:!!m.bot}); if(!m.bot) toast(`${m.name} ist beigetreten`); break;
     case 'leave': teamMap.delPing(m.id); removeRemote(m.id); if(!m.bot) toast(`${m.name} hat das Spiel verlassen`); break;
     case 'state': { const r = remotes.get(m.id); if (r) applyRemoteState(r, m.s); break; }
@@ -1151,7 +1154,7 @@ function verarbeiten(m) {
       const kp = k === me ? me.pos.clone() : k && k.cur ? k.cur.clone() : null;
       if (m.victim === me.id && m.wieder) modus.wieder = m.wieder;
       if (m.victim === me.id && me.inMatch) Fortschritt.addTod(game.spielart);
-      if (m.victim === me.id) die(m.zone ? 'dem Giftgas' : k ? k.name : 'jemand', m.w, m.place, kp, m.bleed);
+      if (m.victim === me.id) die(m.zone ? 'dem Giftgas' : k ? k.name : 'jemand', m.w, m.place, kp, m.bleed, k && k !== me && !k.zombie ? k : null);
       else { if (m.killer === me.id && me.inMatch) { if (v?.zombie) fortschritt(Fortschritt.addZombie(game.spielart, me.kills)); else { fortschritt(Fortschritt.addKill(game.spielart, me.kills, !!v && !v.bot)); aufgabeKill(v, m.w); } } const r = remotes.get(m.victim); if (r) { r.meinTreffer = null; r.killerPos = kp; r.bleedOut = m.bleed; r.alive = false; r.bleed = null; r.down = null; } if (me.helping && me.helping.id === m.victim) me.helping = null; if (m.killer === me.id && !v?.zombie) toast(`Du hast ${v ? v.name : 'jemanden'} eliminiert`, '#f5a623'); }
       break;
     }
@@ -1248,7 +1251,7 @@ function partnerBuchen(sieg) { Fortschritt.addPartner([...runde.partner], sieg);
 function ausruesten(waffen, gadget) { const a = ausruestung(waffen); me.inv = a.inv; me.ammo = a.am; me.slot = me.inv[0] ? 0 : 1; if (gadget) gear.setze(gadget); refreshHeldModels(); hudInventory(); }
 /** Magazine und Vorrat der getragenen Waffen wieder voll (Zombies, nach jeder Welle). */
 function auffuellen() { const a = ausruestung(me.inv.slice(0, 2).map(s => s && WEAPONS[s.w] ? s.w : null)); a.inv.forEach((s, i) => { if (s) me.inv[i].ammo = Math.max(me.inv[i].ammo, s.ammo); }); for (const k in a.am) me.ammo[k] = Math.max(me.ammo[k] || 0, a.am[k]); hudInventory(); }
-function die(by, w, place, killerPos, bleedOut) {
+function die(by, w, place, killerPos, bleedOut, gegner = null) {
   treffer.leeren();
   if (myModel && !me.air) { me.bleedOut = bleedOut; startCollapse(me, myModel.userData.parts, me.yaw, killerPos, me.pos); me.collapse.blick = me.pitch; me.collapse.auge = me.eye; }
   me.deathT = 0; me.wantSpectate = true; me.spectate = null;
@@ -1257,6 +1260,7 @@ function die(by, w, place, killerPos, bleedOut) {
   runde.ende = serverNow(); runde.platz = place || 0;
   $('deathtitle').textContent = modus.aktiv ? 'Ausgeschaltet' : place ? `Platz ${place}` : 'Eliminiert';
   $('deathtext').textContent = w === 'aufgabe' ? 'Du hast die Runde verlassen' : TODESART[w] ? TODESART[w] + (by && by !== 'jemand' ? ` · ${by}` : '') : bleedOut ? `Verblutet an einer Wunde von ${by}` : `Eliminiert von ${by}${w && (waffenDef(w) || GEAR[w]) ? ' mit ' + (waffenDef(w) || GEAR[w]).name : ''}`;
+  $('deathkarte').innerHTML = gegner?.ausweis ? karteHtml(gegner.name, gegner.ausweis, { clan: clan.kuerzel(gegner.id) }) : ''; // Spielerkarte des Gegners
   if (modus.zombies) $('deathtext').textContent += '. Ab der nächsten Welle bist du wieder dabei';
   document.querySelector('#death .deathkey').style.display = modus.aktiv ? 'none' : '';
   if (!me.collapse) { me.wantSpectate = false; cycleSpectate(1); }
@@ -1854,12 +1858,12 @@ function hudScoreboard() {
 }
 // Alle Spieler der Runde: eigenes Team zuerst, dann nach Eliminierungen; Ausgeschiedene am Ende
 function spielerZeilen() {
-  const rows = [{ ich: true, name: me.name, kills: me.kills, alive: me.alive, down: me.down, team: me.team }, ...[...remotes.values()].filter(r => !r.dummy)];
+  const rows = [{ ich: true, name: me.name, ausweis: me.ausweis, kills: me.kills, alive: me.alive, down: me.down, team: me.team }, ...[...remotes.values()].filter(r => !r.dummy)];
   return rows.sort((a, b) => ((b.team === me.team) - (a.team === me.team)) || (b.alive - a.alive) || (b.kills - a.kills));
 }
 function spielerTabelle(max = 99) {
   const rows = spielerZeilen(), teams = game.teamSize > 1;
-  return `<table class="spieler"><tr><th>Name</th><th>${teams ? 'Team' : ''}</th><th>Eliminierungen</th><th>Status</th></tr>` + rows.slice(0, max).map(r => `<tr class="${r.ich ? 'ich' : ''}${r.alive ? '' : ' raus'}" style="--c:${teamCss(r.team)}"><td>${esc(r.name)}</td><td>${teams && r.team ? r.team : ''}</td><td>${r.kills || 0}</td><td>${!r.alive ? 'Ausgeschieden' : r.down ? 'Am Boden' : 'Im Spiel'}</td></tr>`).join('') + '</table>' + (rows.length > max ? `<p>und ${rows.length - max} weitere</p>` : '');
+  return `<table class="spieler"><tr><th>Name</th><th>${teams ? 'Team' : ''}</th><th>Eliminierungen</th><th>Status</th></tr>` + rows.slice(0, max).map(r => `<tr class="${r.ich ? 'ich' : ''}${r.alive ? '' : ' raus'}" style="--c:${teamCss(r.team)}"><td>${kopfHtml(r.ausweis)}${esc(r.name)}</td><td>${teams && r.team ? r.team : ''}</td><td>${r.kills || 0}</td><td>${!r.alive ? 'Ausgeschieden' : r.down ? 'Am Boden' : 'Im Spiel'}</td></tr>`).join('') + '</table>' + (rows.length > max ? `<p>und ${rows.length - max} weitere</p>` : '');
 }
 // ---------- Pause, Rundenstart und Rundenende ----------
 const MODUS = { 1: 'Solo', 2: 'Duos', 3: 'Trios', 4: 'Squads' };
@@ -1955,7 +1959,7 @@ const interaktiv = new InteraktivClient({ scene, camera, me, remotes, sound, tue
 const modusAufraeumen = () => { gear.clearDeployables(); blood.clear(); effekte.leeren(); };
 const modusKnall = p => { for (let i = 0; i < 6; i++) gear.explode(i ? p.clone().add(new THREE.Vector3(Math.cos(i * 1.26) * 4, 0.3, Math.sin(i * 1.26) * 4)) : p, false, i > 0); };
 const bombenklang = new Bombenklang(sound, BOMBENKLAENGE);
-const modus = createModusClient({ bombenklang, scene, camera, hud: $('hud'), esc, toast, sound, me, remotes, game, serverNow, send: m => net.send(m),
+const modus = createModusClient({ kopf: id => kopfHtml((id === me.id ? me : remotes.get(id))?.ausweis), bombenklang, scene, camera, hud: $('hud'), esc, toast, sound, me, remotes, game, serverNow, send: m => net.send(m),
   ausruesten: b => { clearInventory(); ausruesten([b.haupt, b.neben], b.gadget); }, auffuellen, verdeckt: () => lobby.visible || menue.isOpen() || teamMap.isOpen(),
   maus: frei => { firing = fireHeld = adsHeld = dragging = false; if (frei) { if (isLocked()) document.exitPointerLock(); } else if (!dragMode && !lobby.visible && !menue.isOpen()) lock(true); },
   aufraeumen: modusAufraeumen, knall: modusKnall, ansehen: () => waffeAnsehen(),
@@ -1964,7 +1968,7 @@ const modus = createModusClient({ bombenklang, scene, camera, hud: $('hud'), esc
 // ---------- Play of the Game (src/game/wiederholung.js) ----------
 const killcam = createKillcam({ me, remotes, col, sound, phase: () => game.phase, modus: () => modus, wiederholung: () => wiederholung, fahrzeuge: () => fahrzeuge, addRemote, removeRemote, verarbeiten,
   waffe: w => { const d = waffenDef(w) || GEAR[w]; return d ? `mit ${d.name}` : TODESART[w] || ''; }, verdeckt: () => lobby.visible });
-const wiederholung = createWiederholung({ bombenklang, me, remotes, col, sound, serverNow, send: m => net.send(m), modus: () => modus, farbe: team => modus.farbe(team), addRemote, removeRemote, applyRemoteState, empfangen: verarbeiten,
+const wiederholung = createWiederholung({ karte: p => karteHtml(p.name, p.ausweis, { clan: clan.kuerzel(p.id) }), bombenklang, me, remotes, col, sound, serverNow, send: m => net.send(m), modus: () => modus, farbe: team => modus.farbe(team), addRemote, removeRemote, applyRemoteState, empfangen: verarbeiten,
   tueren: l => interaktiv.stand(l), tuerenJetzt: () => col.tueren?.offene() || [], aufraeumen: modusAufraeumen, spurenWeg: () => { blood.clear(); effekte.leeren(); }, zurueckhalten: m => killcam.zurueckhalten(m), knall: modusKnall, verdeckt: () => lobby.visible,
   loslassen: () => { firing = fireHeld = adsHeld = false; for (const k in keys) keys[k] = false; me.using = null; me.reloadT = 0; me.ads = false; stopEmote(); closeWheel(); teamMap.close(); } });
 
@@ -1980,14 +1984,14 @@ const schiessstand = createSchiessstand({ bau: standBau, ctx: ctx0(6), me, camer
 placeContainers();
 const intro = $('intro');
 const lobby = SHOT && !params.get('lobby') ? { active: false, visible: false, skin: () => params.get('skin') || 'wanderer', glider: () => params.get('glider') || 'standard', siegpose: () => 'stolz', close() {}, show() {}, hide() {}, setConnected() {}, setParty() {} }
-  : createLobby({ renderer, grafik, sound, bereit: texturenBereit, karte: kulissenKarte, onLook: (skin, glider, siegpose) => { refreshHeldModels(); if (net && me.id) { net.send({ t: 'look', skin, glider, siegpose }); restyleMe(skin, glider, siegpose); } },
+  : createLobby({ renderer, grafik, sound, bereit: texturenBereit, karte: kulissenKarte, onLook: (skin, glider, siegpose, ausweis) => { refreshHeldModels(); if (net && me.id) { net.send({ t: 'look', skin, glider, siegpose, ausweis }); restyleMe(skin, glider, siegpose, ausweis); } },
     // Emote in der Lobby: läuft als Pose 'emote:<id>' im normalen Zustand, Mitspieler sehen es auf ihrer Lobby-Bühne
     onEmote: (id) => { if (!net || !me.id) return; if (id) startEmote(id); else stopEmote(); },
     poseOf: (id) => remotes.get(id)?.pose });
 if (lobby.active) texturenBereit.then(() => new Promise(f => setTimeout(f, 400))).then(() => { if (lobby.visible) return grafik.vorwaermen(); }).catch(e => console.warn('Vorwärmen', e));
 lobby.statistik?.verbinden(() => { if (!freunde.stand?.konto) return false; net.send({ t: 'haus', was: 'rangliste' }); return true; });
 // Siegerehrung nach Team-Modi (src/ui/siegerehrung.js), steht auf der Bühne der Lobby
-const ehrung = createSiegerehrung({ buehne: () => lobby.buehne, esc });
+const ehrung = createSiegerehrung({ buehne: () => lobby.buehne, esc, kopf: kopfHtml, titel: titelHtml });
 function ehrungAus() { ehrung.stopp(); document.body.classList.remove('ehrung-an'); }
 /** Surf: neue Strecke oder die des eigenen besten Laufs, auf der sein Geist mitsurft */
 function surfWahl(seed) {
@@ -1997,7 +2001,7 @@ function surfWahl(seed) {
 const freunde = createFreunde({ esc, toast, send: m => net.send(m), leitet: () => !!me.id && me.id === game.host, inRunde: () => game.phase !== 'lobby' && !lobby.visible });
 const clan = lobby.clan = createClan({ el: $('lbClan'), badge: $('lbClanTab'), esc, send: m => net?.send(m), haus: () => freunde.stand, ich: () => me.id, gewonnen: () => lobby.punkteNeu?.() });
 /** Mitspieler auf der Bühne der Lobby, mit Clan-Kürzel */
-function buehneLeute() { if (lobby.active && me.id) lobby.setParty(game.lobby.filter(p => p.id !== me.id && !p.bot).map(p => ({ id: p.id, name: p.name, skin: p.skin, color: p.color, host: p.id === game.host, clan: clan.kuerzel(p.id) })), me.id); }
+function buehneLeute() { if (lobby.active && me.id) lobby.setParty(game.lobby.filter(p => p.id !== me.id && !p.bot).map(p => ({ id: p.id, name: p.name, skin: p.skin, color: p.color, ausweis: p.ausweis, host: p.id === game.host, clan: clan.kuerzel(p.id) })), me.id); }
 // Mitspieler-Karte in der Lobby (rechts) und Mitspieler auf der Bühne
 function hudParty() {
   if (!lobby.active || !me.id) return;

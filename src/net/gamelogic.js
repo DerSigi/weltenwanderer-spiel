@@ -1,7 +1,7 @@
 import { spawnBots, updateBots, clearBots } from './bots.js';
-import { cleanSkin, cleanGlider, cleanSiegpose } from './skinIds.js';
+import { cleanSkin, cleanGlider, cleanSiegpose, cleanAusweis, darfMesser } from './skinIds.js';
 import { siegerehrung, beenden, willZurueck } from './siegerehrung.js';
-import { cleanProfil } from './profile.js';
+import { cleanProfil, profilKey } from './profile.js';
 import { arenaNetz } from './botsArena.js';
 import { modusById, kleineKarte, KLASSEN } from './modi.js';
 import { neuerModus } from './bombe.js';
@@ -60,7 +60,7 @@ export class GameServer {
   get lobbyKarte() { return this.vorschau || this.map; }
   lobbyInfo() {
     return { t: 'lobby', map: this.lobbyKarte, zufall: this.zufall, spielart: this.spielart, surfSeed: this.surfSeed, botCount: this.botCount, maxBots: MAX_BOTS, teamSize: this.teamSize, host: this.host, phase: this.phase,
-      players: [...this.players.values()].filter(p => !p.zombie).map(p => ({ id: p.id, bot: !!p.bot, name: p.name, color: p.color, skin: p.skin, glider: p.glider, siegpose: p.siegpose, team: p.team, alive: p.alive, inMatch: p.inMatch, kills: p.kills })) };
+      players: [...this.players.values()].filter(p => !p.zombie).map(p => ({ id: p.id, bot: !!p.bot, name: p.name, color: p.color, skin: p.skin, glider: p.glider, siegpose: p.siegpose, ausweis: p.ausweis, team: p.team, alive: p.alive, inMatch: p.inMatch, kills: p.kills })) };
   }
 
   /**
@@ -79,17 +79,17 @@ export class GameServer {
   /** konto: { neu } bei geprüfter Anmeldung (nur aus hello), sonst Gast ohne gespeicherten Fortschritt */
   join(conn, name, skin, glider, profil, konto = null) {
     const id = this.nextId++;
-    const p = { id, conn, name: String(name || 'Spieler ' + id).slice(0, 16), color: COLORS[(id - 1) % COLORS.length], skin: cleanSkin(skin), glider: cleanGlider(glider), siegpose: cleanSiegpose(profil?.siegpose), team: 0, hp: 100, shield: 0, alive: this.phase === 'lobby', inMatch: false, kills: 0, state: null, bleed: { light: false, heavy: false } };
+    const p = { id, conn, name: String(name || 'Spieler ' + id).slice(0, 16), color: COLORS[(id - 1) % COLORS.length], skin: cleanSkin(skin), glider: cleanGlider(glider), siegpose: cleanSiegpose(profil?.siegpose), ausweis: cleanAusweis(profil?.ausweis), team: 0, hp: 100, shield: 0, alive: this.phase === 'lobby', inMatch: false, kills: 0, state: null, bleed: { light: false, heavy: false } };
     p.konto = !!(konto && this.profiles);
     // Gespeichertes Profil des Kontos: mit dem Stand des Clients zusammenführen, Skin/Gleiter daraus übernehmen
-    const saved = p.konto && this.profiles.update(p.name, { ...cleanProfil(profil), skin: p.skin, glider: p.glider, siegpose: p.siegpose, ts: profil?.ts });
-    if (saved) { p.skin = saved.skin; p.glider = saved.glider; p.siegpose = saved.siegpose; }
+    const saved = p.konto && this.profiles.update(p.name, { ...cleanProfil(profil), skin: p.skin, glider: p.glider, siegpose: p.siegpose, ausweis: p.ausweis, ts: profil?.ts });
+    if (saved) { p.skin = saved.skin; p.glider = saved.glider; p.siegpose = saved.siegpose; p.ausweis = saved.ausweis; }
     this.players.set(id, p); conn.player = p;
     if (!this.host || !this.players.has(this.host)) this.host = id;
-    this.sendTo(p, { t: 'welcome', map: this.map, id, color: p.color, skin: p.skin, glider: p.glider, siegpose: p.siegpose, name: p.name, profil: saved || undefined, konto: p.konto ? (konto.neu ? 'neu' : 'ok') : undefined, spawn: this.lobbySpot(), phase: this.phase, teamSize: this.teamSize, host: this.host,
+    this.sendTo(p, { t: 'welcome', map: this.map, id, color: p.color, skin: p.skin, glider: p.glider, siegpose: p.siegpose, ausweis: p.ausweis, name: p.name, profil: saved || undefined, konto: p.konto ? (konto.neu ? 'neu' : 'ok') : undefined, spawn: this.lobbySpot(), phase: this.phase, teamSize: this.teamSize, host: this.host,
       items: [...this.items.values()], opened: [...this.opened], tueren: this.collision?.tueren?.offene() || [], bus: this.bus, zone: this.zone, fahrzeuge: fahrzeugListe(this), spielart: this.spielart, modus: this.modus ? this.modus.info() : undefined,
-      players: [...this.players.values()].filter(o => o !== p).map(o => ({ id: o.id, bot: !!o.bot, zombie: o.zombie, name: o.name, color: o.color, skin: o.skin, glider: o.glider, siegpose: o.siegpose, team: o.team, hp: o.hp, sh: o.shield || 0, alive: o.alive, inMatch: o.inMatch, kills: o.kills, state: o.state, down: o.down ? o.down.until : 0 })) });
-    this.broadcast({ t: 'join', id, name: p.name, color: p.color, skin: p.skin, glider: p.glider, siegpose: p.siegpose, team: p.team, alive: p.alive }, p);
+      players: [...this.players.values()].filter(o => o !== p).map(o => ({ id: o.id, bot: !!o.bot, zombie: o.zombie, name: o.name, color: o.color, skin: o.skin, glider: o.glider, siegpose: o.siegpose, ausweis: o.ausweis, team: o.team, hp: o.hp, sh: o.shield || 0, alive: o.alive, inMatch: o.inMatch, kills: o.kills, state: o.state, down: o.down ? o.down.until : 0 })) });
+    this.broadcast({ t: 'join', id, name: p.name, color: p.color, skin: p.skin, glider: p.glider, siegpose: p.siegpose, ausweis: p.ausweis, team: p.team, alive: p.alive }, p);
     if (this.modus && this.phase === 'match') this.modus.beitreten(p); // in den Spielarten steigt man mitten in der Runde ein
     this.broadcast(this.lobbyInfo());
     return p;
@@ -109,10 +109,12 @@ export class GameServer {
   addItem(it) { const item = { id: this.nextItem++, ...it }; item.x = +item.x.toFixed(2); item.z = +item.z.toFixed(2); if (item.y != null) item.y = +(+item.y).toFixed(2); this.items.set(item.id, item); return item; }
   ring(x, z, i, n, r = 0.9) { const a = (i / n) * Math.PI * 2 + 0.4; return { x: x + Math.cos(a) * r, z: z + Math.sin(a) * r }; }
 
+  /** Einzelstücke (NUR_FUER) darf nur das angemeldete Konto zeigen, bei allen anderen wird daraus das Feldmesser. Ohne Profilspeicher (Solo) gibt es keine Konten. */
+  pruefeMesser(p, s) { if (this.profiles && typeof s?.w === 'string' && s.w.startsWith('messer:') && !darfMesser(s.w.slice(7), p.konto ? profilKey(p.name) : null)) s.w = 'messer:feldmesser'; }
   handle(conn, msg) {
     const p = conn.player; if (!p || fahrNachricht(this, p, msg)) return;
     switch (msg.t) {
-      case 'state': if (this.modus && (!p.alive || msg.s?.po === 'dead')) break; p.state = msg.s; this.broadcast({ t: 'state', id: p.id, s: msg.s }, p); break;
+      case 'state': if (this.modus && (!p.alive || msg.s?.po === 'dead')) break; this.pruefeMesser(p, msg.s); p.state = msg.s; this.broadcast({ t: 'state', id: p.id, s: msg.s }, p); break;
       case 'shot': p.schutz = 0; if (msg.w !== 'messer') { p.schussT = this.now(); laerm(this, p.state?.p, p); } this.broadcast({ t: 'shot', id: p.id, a: msg.a, b: msg.b, w: msg.w, ...(msg.h && { h: 1 }) }, p); break;
       case 'hit': {
         const v = this.players.get(msg.target);
@@ -232,8 +234,8 @@ export class GameServer {
       case 'revive': startRevive(this, p, msg.target | 0); break;
       case 'reviveStop': stopHelping(this, p); break;
       case 'look': // Skin/Gleiter wechseln (Spind in der Lobby)
-        p.skin = cleanSkin(msg.skin); p.glider = cleanGlider(msg.glider); p.siegpose = cleanSiegpose(msg.siegpose);
-        this.broadcast({ t: 'look', id: p.id, skin: p.skin, glider: p.glider, siegpose: p.siegpose }, p); this.broadcast(this.lobbyInfo()); break;
+        p.skin = cleanSkin(msg.skin); p.glider = cleanGlider(msg.glider); p.siegpose = cleanSiegpose(msg.siegpose); if (msg.ausweis) p.ausweis = cleanAusweis(msg.ausweis);
+        this.broadcast({ t: 'look', id: p.id, skin: p.skin, glider: p.glider, siegpose: p.siegpose, ausweis: p.ausweis }, p); this.broadcast(this.lobbyInfo()); break;
       case 'profil': // Fortschritt/Auswahl des Spielers in seinem Konto speichern (Werte können nur wachsen)
         if (p.konto && msg.profil) this.profiles.update(p.name, msg.profil); break;
       case 'chat': lobbyChat(this, p, msg); break; // Kanäle: chat.js

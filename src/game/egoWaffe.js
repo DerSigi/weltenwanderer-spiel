@@ -6,8 +6,9 @@ import { SONNE } from '../render/himmel.js';
 import { weaponModel } from './weapons.js';
 import { weaponOffsets } from './aim.js';
 import { ReloadAnimator, waffenteile, spur } from './reloadAnim.js';
-import { Ansehen, ansehenTon, ansehenTeilchen } from './ansehen.js';
+import { Ansehen, ansehenVon, ansehenTon, ansehenTeilchen } from './ansehen.js';
 import { klingenLicht } from '../weapons/messer.js';
+import { createDrache } from './drache.js';
 import { Hand, haltung, mischeHaltung, richtung, greife, zeige, handKapseln, handschuhMaterial, aermelMaterial } from './haende.js';
 
 const { max, min, sin, cos, abs, exp, PI } = Math;
@@ -177,6 +178,7 @@ export function createEgoWaffe({ camera, scene = null, modell = weaponModel, sou
     if (akt.klingeN) pT.set(0, (Math.random() - 0.5) * 0.02, -0.01 - u * 0.11).applyMatrix4(akt.klingeN.matrixWorld); else if (art === 'strom' && T.magazin) pT.set((Math.random() - 0.5) * 0.03, -0.03 - u * 0.05, (Math.random() - 0.5) * 0.05).applyMatrix4(T.magazin.o.matrixWorld); else pT.set((Math.random() - 0.5) * 0.05, 0.03, 0.05 - (ans.t % 0.4) / 0.4 * 0.5 - u * 0.05).applyMatrix4(akt.w.matrixWorld);
     ansehenTeilchen(p, art, pT);
   };
+  let drache = null; const dK = new THREE.Vector3(), dO = new THREE.Vector3(), dTeil = (art, o) => { const p = partikel?.(); if (p) ansehenTeilchen(p, art, dO.copy(o).applyMatrix4(gruppe.matrixWorld)); }; // Drache des Creator-Karambits (drache.js)
   const hA = haltung(), hB = haltung(), hR = haltung(), hL = haltung(), qE = new THREE.Quaternion(), eE = new THREE.Euler(), p1 = new THREE.Vector3(), p2 = new THREE.Vector3(), p3 = new THREE.Vector3(), ellR = new THREE.Vector3(), ellL = new THREE.Vector3(), m1 = new THREE.Matrix4(), m2 = new THREE.Matrix4(), einh = new THREE.Vector3(1, 1, 1);
 
   function hole(id, def) {
@@ -184,7 +186,7 @@ export function createEgoWaffe({ camera, scene = null, modell = weaponModel, sou
     const w = modell(id), a = def.nah ? analysiereMesser(w) : analysiere(w, def), T = waffenteile(w), ruhe = {};
     for (const n in T) { T[n].o.updateMatrix(); ruhe[n] = new THREE.Matrix4(); let p = T[n].o; ruhe[n].copy(p.matrix); while ((p = p.parent) && p !== w) { p.updateMatrix(); ruhe[n].premultiply(p.matrix); } ruhe[n].invert(); }
     w.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; o.frustumCulled = false; o.material = egoMaterial(o.material); } });
-    const e = { id, def, w, ...a, T, ruhe, off: def.nah ? { hip: new THREE.Vector3(0.15, -0.165, -0.4), sight: new THREE.Vector3(), auge: 0.4 } : weaponOffsets(w, def.zoom || 1), klinge: def.nah && w.userData.klappt ? w.getObjectByName('klinge') : null, klingeN: def.nah ? w.getObjectByName('klinge') : null, schenkel: def.nah ? w.getObjectByName('schenkel') : null }; if (def.nah) e.licht = klingenLicht(e.klingeN.children[0].material); if (e.schenkel) e.schenkelOrt = e.schenkel.position.clone(); speicher.set(id, e); return e;
+    const e = { id, def, w, ...a, T, ruhe, off: def.nah ? { hip: new THREE.Vector3(0.15, -0.165, -0.4), sight: new THREE.Vector3(), auge: 0.4 } : weaponOffsets(w, def.zoom || 1), klinge: def.nah && w.userData.klappt ? w.getObjectByName('klinge') : null, klingeN: def.nah ? w.getObjectByName('klinge') : null, schenkel: def.nah ? w.getObjectByName('schenkel') : null }; if (def.nah) e.licht = klingenLicht(e.klingeN.children[0].material); if (e.schenkel) e.schenkelOrt = e.schenkel.position.clone(); if (ansehenVon(id).drache) drache ??= createDrache(gruppe); speicher.set(id, e); return e;
   }
   function einsetzen(e) {
     ans.ende(true); leuchte(); faden.visible = false; if (akt) { akt.w.position.set(0, 0, 0); akt.w.quaternion.identity(); traeger.remove(akt.w); } akt = e; wdef = e?.def ?? null; laden.stop(); rZ.null(); rX.null(); rY.null(); rR.null(); schussT = 9; zufall = 0; nahB = null; links.gruppe.visible = !e?.def.nah;
@@ -295,6 +297,7 @@ export function createEgoWaffe({ camera, scene = null, modell = weaponModel, sou
       p1.copy(e.off.hip); p1.x += sx + rp.x - duck * 0.03 + nY.x * 0.10 - spr * (kurz ? 0.02 : 0.075) - wand * 0.03; p1.y += sy + sin(atem) * 0.0022 * at + rp.y + duck * 0.018 - nX.x * 0.07 - spr * (kurz ? 0.03 : 0.045) + wand * 0.02; p1.z += rp.z - spr * 0.02;
       p2.copy(e.off.sight).applyQuaternion(traeger.quaternion); p2.set(-p2.x, -p2.y, -e.off.auge - p2.z); p2.x += sx * 0.5 + nY.x * 0.03; p2.y += sy * 0.5 + sin(atem) * 0.0009 * at - nX.x * 0.03; p2.x += rp.x; p2.y += rp.y;
       p1.lerp(p2, ziel); p1.y += stossY.x * (1 - 0.7 * ziel) - unten * 0.24; p1.z += rZ.x * (1 - 0.35 * ziel) + wand * 0.16; if (nah) { p1.x += nP[3]; p1.y += nP[4]; p1.z += nP[5]; } if (seh) { p1.x += ans.lage[3]; p1.y += ans.lage[4]; p1.z += ans.lage[5]; } traeger.position.copy(p1);
+      if (drache) { if (ans.an && ans.def.drache) { dK.set(0, 0.018, -0.05).applyQuaternion(KLINGE).applyQuaternion(e.w.quaternion).add(e.w.position).applyQuaternion(traeger.quaternion).add(p1); drache.update(ans.t, ans.g, dK, dTeil); } else drache.ruhe(); }
 
       // ---------- Hände ----------
       const L = laden.links, R = laden.rechts; if (!e.T.magazin && laden.parts.length) { const p = laden.parts.find(p => p.kind === 'mag'); laden.magDelta = p ? p2.set(p.mesh.position.x - p.at[0], p.mesh.position.y - p.at[1], p.mesh.position.z - p.at[2]) : null; } else laden.magDelta = null;
