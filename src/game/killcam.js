@@ -28,11 +28,11 @@ export function createKillcam(o) {
   const wunde = (by) => log.findLast(([, e]) => e.t === 'hp' && e.id === me.id && e.by === by && e.dmg > 0 && !e.bl && !e.heal)?.[0];
 
   /** Zustand eines Spielers zu Beginn der Szene. Wer stillsteht, meldet nichts, dann gilt sein heutiger Stand. */
-  function anfang(id, ab) {
-    let z = null; for (const [t, e] of log) { if (!Array.isArray(e) || e[0] !== id) continue; if (t <= ab) z = e; else return z || e; }
+  function anfang(id, staende) {
+    const z = staende.get(id);
     const r = remotes.get(id); return z || (r?.hasPos ? zeile(id, { p: r.tgt.toArray(), y: r.yaw, pi: r.pitch, po: r.pose, w: r.wid, rl: r.rl, lu: r.luft }) : null);
   }
-  const person = (p) => ({ id: p.id, name: p.name, color: p.color, skin: p.skin, glider: p.gliderId ?? p.glider, team: p.team, bot: p.bot });
+  const person = (p) => ({ id: p.id, name: p.name, color: p.color, skin: p.skin, glider: p.gliderId ?? p.glider, ausweis: p.ausweis, team: p.team, bot: p.bot });
 
   /** Szene um den Zeitpunkt t aus dem Mitschnitt schneiden. platz = Zeit auf dem Bildschirm bis zum Wiedereinstieg. */
   function schneiden(t, gegner, w, platz) {
@@ -41,12 +41,27 @@ export function createKillcam(o) {
     let ab = Math.max(t - vor, log[0]?.[0] ?? t); const bis = t + NACH;
     for (const [z, e] of log) if (e.t === 'respawn' && z > ab && z < t && (e.id === me.id || e.id === gegner)) ab = z + 60; // gerade erst eingestiegen
     if (t - ab < MINDESTENS) return null;
-    const teil = im(ab, bis), neu = new Set(teil.filter(x => x[1].t === 'respawn').map(x => x[1].id)), zg = anfang(gegner, ab), zi = anfang(me.id, ab); if (!zg || !zi || zg[6] === 'bus' || zg[6] === 'dead') return null;
-    const lebte = (id) => { const e = teil.find(x => x[1].t === 'kill' && x[1].victim === id); return e ? true : id === me.id || !!remotes.get(id)?.alive; };
+    // Je Spieler der letzte Stand bis zum Stichtag, sonst die erste spätere Meldung.
+    // Nur für Schütze und Opfer brauchen wir außerdem die Position beim Treffer.
+    const start = new Map(), treffer = new Map();
+    for (const [zeit, e] of log) {
+      if (!Array.isArray(e)) continue;
+      const id = e[0];
+      if (zeit <= ab || !start.has(id)) start.set(id, e);
+      if ((id === gegner || id === me.id) && (zeit <= t || !treffer.has(id))) treffer.set(id, e);
+    }
+    const zg = anfang(gegner, start), zi = anfang(me.id, start);
+    if (!zg || !zi || zg[6] === 'bus' || zg[6] === 'dead') return null;
+    const teil = im(ab, bis), neu = new Set(), opfer = new Set();
+    for (const [, e] of teil) {
+      if (e.t === 'respawn') neu.add(e.id);
+      if (e.t === 'kill') opfer.add(e.victim);
+    }
+    const lebte = id => opfer.has(id) || id === me.id || !!remotes.get(id)?.alive;
     if (!lebte(gegner)) return null;
     const dabei = [[zg, r], [zi, me]], andere = [];
     for (const p of remotes.values()) {
-      if (p === r || p.geist || p.dummy || !p.inMatch || neu.has(p.id) || !lebte(p.id)) continue; const z = anfang(p.id, ab); if (!z || z[6] === 'bus' || z[6] === 'dead') continue;
+      if (p === r || p.geist || p.dummy || !p.inMatch || neu.has(p.id) || !lebte(p.id)) continue; const z = anfang(p.id, start); if (!z || z[6] === 'bus' || z[6] === 'dead') continue;
       const d = Math.min(fern(z, zg), fern(z, zi)); if (d < UMKREIS) andere.push([z, p, d]);
     }
     dabei.push(...andere.sort((a, b) => a[2] - b[2]).slice(0, WEITERE)); const ids = new Set(dabei.map(d => d[0][0]));
@@ -58,7 +73,7 @@ export function createKillcam(o) {
     }
     const fz = new Map(); for (const [z, e] of log) if (e.t === 'fz') for (const [id, ...q] of e.l) if (z <= ab || !fz.has(id)) fz.set(id, q);
     return {
-      killcam: true, id: gegner, opfer: me.id, w, weit: Math.round(fern(anfang(gegner, t), anfang(me.id, t))), spieler: dabei.map(d => person(d[1])),
+      killcam: true, id: gegner, opfer: me.id, w, weit: Math.round(fern(anfang(gegner, treffer), anfang(me.id, treffer))), spieler: dabei.map(d => person(d[1])),
       abschnitte: [{ dauer: bis - ab, lupe: lupe ? t - ab : null, log: l, stand: { p: dabei.map(([z, p]) => [z, true, p === me ? 100 : p.hp ?? 100, 0]), tueren: [...tueren].filter(x => x[1]), rauch: [], bombe: null } }],
       beginn: () => fahrzeugeHin(fz, sitze), fahrzeug, ende: nachholen,
     };

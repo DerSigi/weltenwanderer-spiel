@@ -30,6 +30,9 @@ Oben in der Mitte zeigt ein **Kompass** die Blickrichtung, Team-Markierungen, Mi
 **Anmelden** neben dem Namensfeld in der Lobby: Mit Benutzername und Passwort gehören Stufe, Freischaltungen und Skins dir. Fortschritt, den es unter dem Namen schon gibt, wird beim Erstellen übernommen. Ohne Konto spielst du als Gast, dein Fortschritt bleibt dann nur auf diesem Gerät.
 Der Gastgeber speichert vom Passwort nur einen gesalzenen Hash. Es gibt keinen zentralen Server: Jeder Gastgeber führt seine eigenen Konten, auf einem Gerät, auf dem du angemeldet bist, kommt dein Fortschritt aber überallhin mit. Vergessenes Passwort: Server beenden und in `weltenwanderer-profile.json` beim Namen den Eintrag `konto` löschen.
 
+## Ruckler finden
+**F6** öffnet das Menü „Leistung“. Eingeschaltet misst es Bildrate, Ruckler und die Zeit je Spielteil. Auf einem eigenen Server landen die Werte im Ordner `leistung` neben den Konten, `node weltenwanderer-server.cjs leistung` macht daraus einen Bericht.
+
 ## Grafik einstellen
 **F4** oder der Bildschirm-Knopf oben in der Lobby öffnet die Grafik-Einstellungen. Dort steht auch die aktuelle Bildrate.
 
@@ -59,7 +62,7 @@ WASD laufen · Shift sprinten · Leertaste springen / klettern · C ducken (beim
 Linksklick schießen · Rechte Maustaste zum Zielen halten · R nachladen · E öffnen/aufheben, Türen, Seilwinden, Seilrutschen (halten: Teammitglied wiederbeleben) · G wegwerfen · 1/2 Waffe wechseln
 Fahrzeuge: E ein-/aussteigen · V Platz wechseln · WASD fahren · Leertaste Handbremse (Helikopter: steigen) · C oder Shift sinken · G Hupe · Mitfahrer können schießen
 H automatisch behandeln · 4 Verband · 5 Aderpresse · 6 Medkit
-Esc Pause · F1 Steuerung (Maus und Tasten) · F2 Geräusch-Anzeige · F3 Ton · F4 Grafik · N Emote · O Lobby und Spind (auf dem Übungsplatz) · Tab Spielerliste · F Erkundungsflug (nur Solo-Lobby)
+Esc Pause · F1 Steuerung (Maus und Tasten) · F2 Geräusch-Anzeige · F3 Ton · F4 Grafik · F6 Leistung · N Emote · O Lobby und Spind (auf dem Übungsplatz) · Tab Spielerliste · F Erkundungsflug (nur Solo-Lobby)
 Q (im Match; im Erkundungsflug sinken) oder mittlere Maustaste: Team-Markierung am Fadenkreuz setzen (erneut auf die eigene Markierung zielen löscht sie) · auf der großen Karte Linksklick markieren, Rechtsklick löschen. Jeder hat eine Markierung, nur das eigene Team sieht sie mit Entfernung, zum Rundenwechsel verschwinden alle.
 M oder Klick auf die Minikarte: große Inselkarte mit Orten, Zone, Team und Flugroute (schließen mit M oder Esc; in der Lobby wechselt der Host mit M den Modus)
 J (Host, in der Lobby): Spielart wechseln, Umschalt+J zurück. Neben Battle Royale gibt es auf der kleinen Häuserkampf-Karte Speicherviertel Deathmatch, Team-Deathmatch, Gungame, Capture the Flag, King of the Hill, Herrschaft und Marken sammeln, alle auch mit Bots (bis 23). Nach dem Tod steigst du nach wenigen Sekunden wieder ein und wählst mit 1 bis 5 deine Ausrüstung. Dazu kommt **Sprengsatz**: 5 gegen 5 mit einem Leben je Runde. Die Angreifer legen den Sprengsatz an Platz A oder B (E halten), die Verteidiger entschärfen ihn (E halten). Vor jeder Runde kaufst du mit B Waffen, Schutz und Gadgets, G legt den Sprengsatz ab. Nach 6 Runden werden die Seiten getauscht, 7 gewonnene Runden sind der Sieg. Freie Plätze füllen Bots. **Zombies** spielt ihr alle zusammen: Die Wellen werden immer größer und stärker, jede fünfte bringt einen Koloss. Zwischen den Wellen kaufst du mit B ein und meldest dich mit Enter bereit. Wer am Boden liegt, dem hilft man mit E auf; wer ausscheidet, ist ab der nächsten Welle wieder dabei. Ab zehn überstandenen Wellen zählt die Runde als Sieg.

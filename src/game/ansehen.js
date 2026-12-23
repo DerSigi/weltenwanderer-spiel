@@ -9,7 +9,7 @@
 //   links, rechts   Handwege [von, bis, Ziel] wie beim Nachladen (reloadAnim.js), dazu: 'weg' aus dem Bild, 'finger' Zeigefinger auf der Klinge (Ort: Spur finger, mm),
 //          'faust' fängt und hält das Messer (Zeit: haltL), 'spitze' trägt das Messer auf dem Zeigefinger
 //   teile  bewegliche Teile der Waffe: offen, pumpe, mag, trommel, dreh, knick, deckel; beim Messer klinge und schenkel (in halben Drehungen)
-//   ton    [Sekunde, Klang], teilchen [von, bis, Stück je Sekunde, Art], licht { farbe, lauf (Lichtstreifen 0 Griff … 1 Spitze), glut } für die Klinge, faden = sichtbar [von, bis]
+//   ton    [Sekunde, Klang], teilchen [von, bis, Stück je Sekunde, Art], licht { farbe, lauf (Lichtstreifen 0 Griff … 1 Spitze), glut } für die Klinge, faden = sichtbar [von, bis], drache = der Drache aus drache.js erscheint
 // Neue Waffe oder neues Messer: Eintrag unten, tools/test-ansehen.mjs prüft ihn. Ansehen: node tools/ansehen-bilder.mjs <ordner> [id …]
 import { ART } from './effekte.js';
 
@@ -135,6 +135,11 @@ export const WAFFEN = {
     um: 'ring', frei: [[0.45, 0, 0, 0, 0, 0, 0], [1.2, -1.2 * U, 0, 0, 0, 0, 0], [1.8, -3 * U, 0, 0, 0, 0, 0], [2.5, -6.3 * U, 0, 0, 0, 0, 0], [2.65, -6.5 * U, 0, 0, 0, 0, 0], [4.05, -6.5 * U, 0, 0, 0, 0, 0], [4.7, -8 * U, 0, 0, 0, 0, 0]], auf: [[0.4, 0], [0.6, 1], [2.5, 1], [2.68, 0.7], [4, 0.7], [4.2, 1], [4.55, 1], [4.72, 0]], haelt: [3],
     licht: { farbe: [1.8, 0.5, 0.12], glut: [[0.5, 0], [1.4, 1], [2.55, 4.5], [3, 2.2], [3.3, 4], [3.6, 2], [3.9, 3.4], [4.7, 1], [5.4, 0]] }, ton: [[0.6, 'wirbel'], [1.05, 'wirbel'], [1.4, 'wirbel'], [1.7, 'wirbel'], [1.9, 'wirbel'], [2.1, 'wirbel'], [2.3, 'wirbel'], [2.63, 'fang'], [2.66, 'zischen'], [3.4, 'knistern'], [4.2, 'wirbel'], [4.7, 'fang']],
     teilchen: [[0.9, 1.7, 40, 'glut'], [1.7, 2.6, 150, 'glut'], [2.6, 2.7, 500, 'glut'], [2.7, 4.2, 40, 'glut'], [2.7, 4.4, 10, 'qualm']] },
+  'messer:karambit-creator': { d: 9.85, drache: 1, // Wirbel am Ring, dann hält die Hand still: Der Drache schlüpft aus der Klinge, schreibt 蒼龍天翔 und kehrt zurück (drache.js), zum Schluss ein schneller Wirbel
+    lage: [[0, 0, 0, 0, 0, 0, 0], [0.35, 0.3, 0.4, 0.05, -0.08, 0.09, -0.04], [1.05, 0.32, 0.45, 0.05, -0.08, 0.095, -0.05], [1.2, 0.2, 0.55, 0.1, -0.07, 0.075, -0.05], [1.5, 0.5, 0.95, 0.2, -0.05, 0.07, 0], [4.6, 0.54, 1.05, 0.24, -0.05, 0.075, 0], [7.95, 0.5, 0.95, 0.2, -0.05, 0.07, 0], [8.15, 0.6, 0.9, 0.12, -0.06, 0.09, 0.02], [8.45, 0.35, 0.5, 0.05, -0.08, 0.09, -0.04], [9.2, 0.32, 0.45, 0.05, -0.08, 0.09, -0.04], [9.85, 0, 0, 0, 0, 0, 0]],
+    um: 'ring', frei: [[0.35, 0, 0, 0, 0, 0, 0], [1.15, -3 * U, 0, 0, 0, 0, 0], [8.4, -3 * U, 0, 0, 0, 0, 0], [9.25, -7 * U, 0, 0, 0, 0, 0]], auf: [[0.3, 0], [0.48, 1], [1.02, 1], [1.18, 0], [8.35, 0], [8.5, 1], [9.1, 1], [9.27, 0]], haelt: [3],
+    licht: { farbe: [0.6, 1, 1.4], glut: [[0.35, 0], [1.15, 2.4], [1.7, 0.8], [6.4, 0.6], [6.9, 1.6], [7.95, 1.2], [8.35, 3.2], [8.95, 1], [9.55, 0]], lauf: [[0.95, 0, 0], [1, 0.05, 2.5], [1.35, 1, 2.5], [1.45, 1.1, 0], [7.85, 1.1, 0], [7.95, 1, 3], [8.45, 0, 3], [8.55, -0.1, 0]] },
+    ton: [[0.42, 'wirbel'], [0.68, 'wirbel'], [0.92, 'wirbel'], [1.15, 'fang'], [1.17, 'drache'], [2.15, 'pinsel'], [2.65, 'pinsel'], [3.3, 'pinsel'], [3.85, 'pinsel'], [4.8, 'pinsel'], [5.35, 'pinsel'], [5.8, 'pinsel'], [6.7, 'bruellen'], [7.8, 'glitzern'], [8.05, 'zischen'], [8.55, 'wirbel'], [8.8, 'wirbel'], [9.05, 'wirbel'], [9.25, 'fang']], teilchen: [[0.4, 1.5, 70, 'drache'], [7.95, 9.25, 60, 'drache']] },
   'messer:feld-goldrausch': { d: 6, // hoch geworfen, dreifacher Überschlag, landet mit dem Knauf auf dem Zeigefinger, kreiselt dort im Goldregen, zurück in die Faust
     lage: [[0, 0, 0, 0, 0, 0, 0], [0.4, 0.2, 0.1, 0, -0.12, 0, -0.02], [0.62, 0.6, -0.1, -0.25, -0.13, 0.05, -0.05], [3.7, 0.72, -0.25, -0.3, -0.13, 0.03, -0.05], [4.1, 0.4, 0, -0.1, -0.12, 0.05, -0.03], [4.6, 0.32, 0.85, 0.4, -0.12, 0.09, 0.05], [5.3, 0.34, 1.05, 0.42, -0.12, 0.092, 0.05], [6, 0, 0, 0, 0, 0, 0]],
     um: MITTE, frei: [[0.55, 0, 0, 0, 0, 0, 0], [1.05, -1.5 * U, 0, 0, -0.02, 0.22, -0.02], [1.6, -3 * U, 0, 0, 0, 0.09, -0.02], [1.75, -3 * U, 0, 0.6, 0, 0.09, -0.02], [3.45, -3 * U, 0, 6 * U, 0, 0.09, -0.02], [3.7, -3 * U, 0, 6 * U, 0, 0.13, -0.02], [4.05, -3 * U, 0, 6 * U, 0, 0, 0]],
@@ -217,6 +222,9 @@ export function ansehenTon(s, art) {
     case 'tiefe': b(92, 1.3, 'sine', 0.09, 0.7); b(138, 1, 'sine', 0.05, 0.75); break;
     case 'faden': for (let i = 0; i < 6; i++) k(4200 - i * 330, 0.06, 0.05, 'bandpass', 6, i * 0.06); break;
     case 'surren': b(180, 0.8, 'sawtooth', 0.02, 2.6); b(362, 0.8, 'sine', 0.03, 2.6); break;
+    case 'drache': b(70, 1.6, 'sine', 0.1, 2.2); b(141, 1.4, 'triangle', 0.03, 2); for (let i = 0; i < 6; i++) k(500 + i * 260, 0.3, 0.07, 'bandpass', 0.9, i * 0.12); break;
+    case 'pinsel': for (let i = 0; i < 7; i++) k(1500 + Math.random() * 1500, 0.09, 0.05, 'bandpass', 1.6, i * 0.065 + Math.random() * 0.03); b(2350, 0.3, 'sine', 0.008, 1.04); break;
+    case 'bruellen': b(118, 1.1, 'sawtooth', 0.05, 0.55); b(83, 1.3, 'sawtooth', 0.045, 0.6); for (let i = 0; i < 9; i++) k(260 + Math.random() * 380, 0.16, 0.16, 'bandpass', 1.1, i * 0.07); break;
     case 'hieb': s.messer?.('hieb'); break;
     default: s.reloadStep?.(art);
   }
@@ -242,6 +250,9 @@ export function ansehenTeilchen(p, art, { x, y, z }) {
     case 'eis': s(q(0.5), w(-0.2, 0.4), q(0.5), w(0.3, 0.7), w(0.0012, 0.003), 0.0008, 2, 1.6, 0.9, 1.15, 1.4, 0.9, ART.SPLITTER, 0, 6); break;
     case 'hauch': s(q(0.06), w(0, 0.09), q(0.06), w(0.6, 1.1), 0.014, w(0.05, 0.08), 1.5, -0.02, 0.75, 0.85, 0.95, 0.16, ART.RAUCH, 0, 0.8); break;
     case 'rost': s(q(0.12), w(-0.05, 0.12), q(0.12), w(0.4, 0.7), w(0.0008, 0.002), 0.0008, 1, 3.5, 0.45, 0.17, 0.06, 0.9, ART.BROCKEN); break;
+    case 'drache': s(q(0.09), w(-0.06, 0.08), q(0.06), w(0.3, 0.8), w(0.0025, 0.007), 0.001, 1.6, 0.05, 1.3, 2.3, 3.2, 1, ART.SCHEIN); break;
+    case 'drachenatem': s(q(0.02), q(0.02), q(0.02), w(0.12, 0.26), 0.005, w(0.01, 0.018), 1, 0, 0.4, 0.62, 0.85, 0.3, ART.RAUCH, 0, 1); break;
+    case 'drachenasche': s(q(0.06), w(0.03, 0.16), q(0.05), w(0.5, 1.1), w(0.002, 0.006), 0.0008, 1.2, -0.06, 1.1, 2, 2.8, 1, ART.SCHEIN); break;
     case 'strom': case 'stromLauf': s(q(0.25), q(0.25), q(0.25), w(0.07, 0.16), w(0.014, 0.034), 0.012, 0, 0, 1.2, 3, 6, 1, R() < 0.5 ? ART.BLITZ : ART.SCHEIN); break;
   }
 }
