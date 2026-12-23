@@ -4,10 +4,10 @@
 import { kontoName } from './konto.js';
 
 const SCHRITT = 0.1, MAX = 18000, KURZ = 30; // s zwischen zwei Punkten; höchstens 30 Minuten; kürzere Läufe (m) sind keinen Geist wert
-const schluessel = () => 'ww-surf-geist:' + (kontoName() || '').toLowerCase();
+const schluessel = () => 'ww-surf-geist2:' + (kontoName() || '').toLowerCase();
 const ganz = (v) => Number.isInteger(v);
 
-/** Lauf: { seed, k = Stück, auf dem er begann, w = Meter ohne Sturz, m = [[Stück, Nummer des Punkts, Meter], …] je Kontrollpunkt samt Start, d = [x, y, z, Ort auf der Strecke, …] } in dm, ab dem zweiten Punkt als Unterschied */
+/** Lauf: { seed, k = Startpunkt (Stück * 2 + Weg), an dem er begann, w = Meter ohne Sturz, m = [[Stück, Nummer des Punkts, Meter], …] je Kontrollpunkt samt Start, d = [x, y, z, Ort auf der Strecke, …] } in dm, ab dem zweiten Punkt als Unterschied */
 export function pruefeLauf(l) {
   return !!l && ganz(l.seed) && l.seed > 0 && ganz(l.k) && l.k >= 0 && ganz(l.w) && l.w > 0 && Array.isArray(l.m) && l.m.length > 0 && l.m.every(z => Array.isArray(z) && z.length === 3 && z.every(ganz) && z[1] >= 0 && z[1] < l.d?.length / 4) && Array.isArray(l.d) && l.d.length >= 8 && l.d.length % 4 === 0 && l.d.length <= MAX * 4 && l.d.every(ganz);
 }
