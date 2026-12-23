@@ -255,6 +255,13 @@ export const KULISSEN = {
     dunst: [[.4, .44, .52], [.72, .66, .56], [40, .006, .8]], strahlen: [.03, .03, .025], unscharf: 1.8, hell: 0.92, boden: pflaster,
     baue(K) { ausKarte(K, 'reichstag', [6, 58], { aus: ['bus', 'transporter', 'betonwand', 'stellung'], nur: (o) => o.z < 45 }); },
   },
+  // Grand Central: die Fassade zur 42. Straße am Abend
+  grandcentral: {
+    sonne: [-0.6, 0.3, 0.55], licht: [0xffc48c, 4.8], kante: 0xffb884, umgebung: 0.75, fuehrung: 0.45, rueck: 0.3, weite: 52,
+    himmel: [[.9, .62, .5], [.34, .42, .66], [.07, .14, .36], [.24, .25, .34], [1.8, 1.2, .8], [1.2, .75, .5], [18, 11, 6]], wolken: 0.7, sterne: 0.15,
+    dunst: [[.2, .2, .28], [.55, .38, .28], [34, .008, .8]], strahlen: [.12, .09, .06], unscharf: 1.9, hell: 1.15, teilchen: [1, .75, .5], boden: strasse,
+    baue(K) { ausKarte(K, 'grandcentral', [6, 46], { aus: ['bus', 'transporter', 'betonwand', 'stellung', 'wrack'], nur: (o) => o.z < 30 }); },
+  },
 };
 
 /** Scheinwerferkegel von a nach b, läuft nach außen aus */

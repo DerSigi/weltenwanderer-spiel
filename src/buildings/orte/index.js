@@ -6,5 +6,6 @@ import { alcatraz } from './alcatraz.js';
 import { louvre } from './louvre.js';
 import { wiesn } from './wiesn.js';
 import { reichstag } from './reichstag.js';
+import { grandcentral } from './grandcentral.js';
 
-export const ORTE = { ...FREIRAUM, weisseshaus, notenbank, alcatraz, louvre, wiesn, reichstag };
+export const ORTE = { ...FREIRAUM, weisseshaus, notenbank, alcatraz, louvre, wiesn, reichstag, grandcentral };
