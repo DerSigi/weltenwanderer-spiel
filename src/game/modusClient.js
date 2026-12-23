@@ -1,6 +1,7 @@
 // Client-Seite der Spielarten (Server: src/net/modi.js): nimmt die Nachrichten entgegen und führt Anzeige und Weltobjekte nach.
 // main.js ruft nur onNet(), update() und taste() auf; `aktiv` ist null im Battle Royale.
 import { createModusHud, WIR, GEGNER, NIEMAND } from '../ui/modusHud.js';
+import { raubZiele, raubMeldung } from './geldraubClient.js';
 import { createModusWelt } from './modusWelt.js';
 import { KLASSEN, LEITER, modusById } from '../net/modi.js';
 import { waffenDef } from './weapons.js';
@@ -41,6 +42,7 @@ export function createModusClient({ scene, camera, hud, esc, toast, sound, me, r
     /** Ziele für Kompass und Bildmarken: [{ p, f, text, zeichen }] */
     ziele() {
       const m = C.aktiv, l = []; if (!m) return l; if (C.kauf) return C.kauf.ziele();
+      if (m.raub) return raubZiele(m.raub, me, remotes);
       for (const f of m.flaggen || []) {
         const eigen = f.team === me.team; if (f.by === me.id) continue;
         const q = f.st === 'weg' ? remotes.get(f.by)?.cur : null;
@@ -55,6 +57,7 @@ export function createModusClient({ scene, camera, hud, esc, toast, sound, me, r
       const m = C.aktiv; if (!m) return false; if (C.kauf?.onNet(t)) return true;
       switch (t.t) {
         case 'stand': m.stand = { p: t.p, l: t.l }; return true;
+        case 'raub': if (m.raub) { m.raub = t.r; raubMeldung(t, me, toast, sound); } return true;
         case 'flagge': {
           const f = m.flaggen?.find(x => x.team === t.f.team); if (!f) return true; Object.assign(f, t.f);
           const eigen = f.team === me.team, gut = ['genommen', 'erobert', 'verloren'].includes(t.was) ? !eigen : eigen;

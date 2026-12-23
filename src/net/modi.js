@@ -21,6 +21,7 @@ export const MODI = [
   { id: 'koth', name: 'King of the Hill', arena: true, teams: 2, ziel: 150, minuten: 10, kurz: 'Haltet den Hügel allein. Er wandert jede Minute, 150 Sekunden gewinnen.' },
   { id: 'herrschaft', name: 'Herrschaft', arena: true, teams: 2, ziel: 200, minuten: 12, kurz: 'Erobert die Punkte A, B und C. Jeder gehaltene Punkt zählt für euch.' },
   { id: 'marken', name: 'Marken sammeln', arena: true, teams: 2, ziel: 40, minuten: 10, kurz: 'Ein Abschuss zählt erst, wenn dein Team die Marke des Gegners aufhebt.' },
+  { id: 'geldraub', name: 'Geldraub', arena: true, karte: 'bank', teams: 2, ziel: 2, minuten: 6, kurz: 'Team 1 hält den Tresor fünf Sekunden und bringt zwei Geldsäcke zum Fluchtwagen. Team 2 verteidigt bis zum Zeitablauf.' },
   { id: 'bombe', name: 'Sprengsatz', arena: true, teams: 2, ziel: 7, minuten: 60, plaetze: 10, kurz: 'Fünf gegen fünf, ein Leben je Runde. Legt den Sprengsatz oder entschärft ihn, dazwischen kauft ihr ein. Sieben Runden gewinnen.' },
   { id: 'zombies', name: 'Zombies', arena: true, teams: 2, ziel: 10, minuten: 0, koop: 4, kurz: 'Haltet gemeinsam immer stärkere Wellen auf. Zwischen den Wellen kauft ihr ein, ab zehn überstandenen zählt es als Sieg.' },
   { id: 'surf', name: 'Surf', arena: true, gross: true, ohneBots: true, teams: 0, ziel: Infinity, minuten: 1440, kurz: 'Endloser Surf-Parcours hoch über der Karte, jede Runde neu. Nur mit Messer, ohne Zeitlimit.' }, // surf.js
@@ -233,6 +234,7 @@ export class Modus {
       if (this.huegel) this.tickHuegel(now);
       if (this.orte) this.tickOrte(now, dt);
       if (this.marken) this.tickMarken(now);
+      this.tickRaub?.(now);
     }
     if (this.neu && now >= (this.standAb || 0)) { this.neu = false; this.standAb = now + (this.game.players.size > 40 ? 500 : 0); // große Runden: Tabelle höchstens zweimal je Sekunde
       this.game.broadcast({ t: 'stand', ...this.stand() }); }
