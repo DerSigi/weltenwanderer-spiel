@@ -3,9 +3,7 @@
 import * as THREE from 'three';
 import { toon } from './materials.js';
 import { Instanzen, inWelt } from './instanzen.js';
-import { HAEUSER } from '../buildings/stadt.js';
-import { MOEBEL } from '../buildings/stadtmoebel.js';
-import { ORTE } from '../buildings/orte/index.js';
+import { STADTTEILE } from '../buildings/stadtteile.js';
 import { GEHWEG } from './extra-maps/stadt.mjs';
 import { makeRng } from './noise.js';
 import { baueAhrweiler } from '../buildings/ahrweiler.js';
@@ -28,7 +26,7 @@ const mische = (a) => { let s = (a * 2654435761) >>> 0; s ^= s >>> 15; return (s
 export function baueStadt(szene, plan, { ctxFor, collisionOnly = false } = {}) {
   const E = plan.ebene, G = E + GEHWEG, colliders = [], placed = [];
   // ---------- Boden ----------
-  const asphalt = flaechen(), gehweg = flaechen(), linien = flaechen(), park = flaechen();
+  const asphalt = flaechen(), gehweg = flaechen(), linien = flaechen(), park = flaechen(), kai = flaechen();
   if (!plan.altstadt) for (const c of plan.zellen) asphalt.oben(c.x - c.w / 2, c.x + c.w / 2, c.z - c.d / 2, c.z + c.d / 2, E);
   for (const b of plan.bloecke) {
     const x0 = b.x - b.w / 2, x1 = b.x + b.w / 2, z0 = b.z - b.d / 2, z1 = b.z + b.d / 2;
@@ -36,21 +34,24 @@ export function baueStadt(szene, plan, { ctxFor, collisionOnly = false } = {}) {
     gehweg.wandX(x0, z0, z1, E - 0.1, G, -1); gehweg.wandX(x1, z0, z1, E - 0.1, G, 1); gehweg.wandZ(z0, x0, x1, E - 0.1, G, -1); gehweg.wandZ(z1, x0, x1, E - 0.1, G, 1);
   }
   for (const w of plan.wege || []) park.oben(w.x - w.w / 2, w.x + w.w / 2, w.z - w.d / 2, w.z + w.d / 2, G + 0.015);
+  for (const k of plan.kais || []) { const x0 = k.x - k.w / 2, x1 = k.x + k.w / 2, z0 = k.z - k.d / 2, z1 = k.z + k.d / 2; kai.oben(x0, x1, z0, z1, E); kai.wandX(x0, z0, z1, -11, E, -1); kai.wandX(x1, z0, z1, -11, E, 1); kai.wandZ(z0, x0, x1, -11, E, -1); kai.wandZ(z1, x0, x1, -11, E, 1); }
   const boden = (f, farbe, opts, ober) => { if (!f.P.length) return; if (plan.boden?.trocken) opts = { ...opts, wetter: undefined, spiegel: false, roughness: 0.95 }; // Wüste: keine Pfützen
     const g = f.netz(farbe); g.userData.oberflaeche = 'beton'; colliders.push(g); if (collisionOnly) return; const m = new THREE.Mesh(g, toon(0xffffff, { vertexColors: true, ...opts })); m.receiveShadow = true; m.name = ober; m.layers.enable(1); szene.add(m); };
   boden(asphalt, plan.boden?.asphalt ?? 0x4b4a48, { surf: 'erde', kachel: 0.9, staerke: 0.35, farbe: 0.35, roughness: 0.86, spiegel: true, wetter: 'asphalt' }, 'Straße');
   boden(gehweg, plan.boden?.gehweg ?? 0x8f8b82, { surf: 'beton', kachel: 0.6, staerke: 0.5, farbe: 0.5, roughness: 0.88, spiegel: true, wetter: 'gehweg' }, 'Gehweg');
+  boden(kai, 0x7f7c75, { surf: 'beton', kachel: 0.35, staerke: 0.55, farbe: 0.45, roughness: 0.86, spiegel: true, wetter: 'asphalt' }, 'Kai');
   boden(park, 0x7d7668, { surf: 'erde', kachel: 0.6, staerke: 0.6, farbe: 0.4, roughness: 0.93, wetter: 'gehweg' }, 'Parkwege');
   if (!collisionOnly) { markierungen(plan, linien); if (linien.P.length) { const m = new THREE.Mesh(linien.netz(0xffffff), toon(0xb9b5a8, { surf: 'putz', kachel: 0.8, staerke: 0.2, farbe: 0.9, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 })); m.receiveShadow = true; m.name = 'Markierungen'; szene.add(m); } }
 
   // ---------- Häuser und Objekte ----------
-  const inst = new Instanzen({ ...HAEUSER, ...MOEBEL, ...ORTE }, ctxFor, { nurKollision: collisionOnly });
-  const tueren = [], beute = [], grundrisse = [];
+  const inst = new Instanzen(STADTTEILE, ctxFor, { nurKollision: collisionOnly });
+  const tueren = [], beute = [], grundrisse = [], winden = [];
   for (const o of plan.objekte) {
     const h = plan.block(o.x, o.z) ? G : E, i = inst.add(o.typ, o.x, o.y ?? h, o.z, o.rot), d = i.typ.daten;
     if (d.flaechen) for (const [x, z, b, t] of d.flaechen) { const [X, , Z] = inWelt(i, x, 0, z); grundrisse.push(o.rot % 2 ? [X, Z, t, b] : [X, Z, b, t]); }
     else if (d.masse) grundrisse.push(o.rot % 2 ? [o.x, o.z, d.masse[1], d.masse[0]] : [o.x, o.z, ...d.masse]);
     for (const t of d.tueren || []) { const [x, y, z] = inWelt(i, t.x, t.y, t.z); tueren.push({ ...t, x: +x.toFixed(3), y: +y.toFixed(3), z: +z.toFixed(3), ry: t.ry + o.rot * Math.PI / 2 }); /* volle Drehung: das Scharnier dreht mit dem Haus */ }
+    for (const w of d.winden || []) { const L = Math.hypot(...w.seil), [ox, oy, oz] = inWelt(i, w.seil[0], w.oben, w.seil[1]); winden.push({ oben: [ox, oy, oz], fuss: i.y, dx: (ox - i.x) / L, dz: (oz - i.z) / L, wand: L - (w.wand || 0), aus: inWelt(i, ...w.aus) }); }
     if (d.beute?.length) beute.push({ i, plaetze: d.beute, haus: !!d.masse });
   }
   inst.zeichnen(szene);
@@ -61,7 +62,7 @@ export function baueStadt(szene, plan, { ctxFor, collisionOnly = false } = {}) {
   { const R = 40, r = new Map(); for (const g of grundrisse) for (let i = Math.floor((g[0] - g[2] / 2) / R); i <= Math.floor((g[0] + g[2] / 2) / R); i++) for (let j = Math.floor((g[1] - g[3] / 2) / R); j <= Math.floor((g[1] + g[3] / 2) / R); j++) { const k = i * 1000 + j; if (!r.has(k)) r.set(k, []); r.get(k).push(g); }
     plan.grundrisse = grundrisse; plan.grundriss = (x, z) => (r.get(Math.floor(x / R) * 1000 + Math.floor(z / R)) || []).some(g => Math.abs(x - g[0]) < g[2] / 2 && Math.abs(z - g[1]) < g[3] / 2); }
 
-  return { inst, tueren, beute: eigen ? eigen.beute : kistenplaetze(beute, plan, inst.liste), grundrisse, colliders, placed };
+  return { inst, tueren, beute: eigen ? eigen.beute : kistenplaetze(beute, plan, inst.liste), grundrisse, colliders, placed, winden };
 }
 
 /** Kisten: auf jeder Etage mindestens eine Truhe, dazu in jedem fünften Zimmer noch etwas; draußen an Stellungen und Trümmern. */

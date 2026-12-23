@@ -7,8 +7,7 @@ import { toon, palette, mesh } from '../world/materials.js';
 import { makeRng } from '../world/noise.js';
 import { stadtWelt } from '../world/extra-maps/staedte.mjs';
 import { HAEUSER } from '../buildings/stadt.js';
-import { MOEBEL } from '../buildings/stadtmoebel.js';
-import { ORTE } from '../buildings/orte/index.js';
+import { STADTTEILE } from '../buildings/stadtteile.js';
 import { baueAhrweiler } from '../buildings/ahrweiler.js';
 import { buildCottage, buildInn, buildWell } from '../buildings/village.js';
 import { buildWindmill, buildBarn } from '../buildings/farm.js';
@@ -31,7 +30,7 @@ export const HANGAR = {
 
 const FREI = 5; // so weit um die Figuren herum steht nichts
 const ctx = (saat, stufe) => ({ THREE, toon, palette, mesh, rng: makeRng(saat), saat, stufe, far: stufe > 1 });
-const MODELLE = { ...HAEUSER, ...MOEBEL, ...ORTE };
+const MODELLE = STADTTEILE;
 const wiese = { surf: 'gras', kachel: 0.45, staerke: 1, farbe: 0x55632f, nass: -1, rau: [.85, .95] };
 const pflaster = { surf: 'stein', kachel: 0.4, staerke: 0.7, farbe: 0x8a8274, nass: -0.02, rau: [.45, .7] };
 const strasse = { surf: 'beton', kachel: 0.4, staerke: 0.6, farbe: 0x4b4b4b, nass: 0.02, rau: [.6, .8] };

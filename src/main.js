@@ -92,6 +92,7 @@ import { groesseVon } from './game/zombieClient.js';
 import { ladeLauf } from './game/surfGeist.js';
 import { ausruestung, MODI, modusById, kleineKarte, mitBots } from './net/modi.js';
 import { InteraktivClient, poseSeil } from './game/interaktivClient.js';
+import { Stadtleben } from './game/stadtleben.js';
 import { FahrzeugClient } from './game/fahrzeugClient.js';
 import { createNahkampf, MESSERPLATZ } from './game/nahkampf.js';
 import { TODESART } from './net/fahrbetrieb.js';
@@ -149,7 +150,7 @@ function switchWorld(id) {
   kistenLeeren(); containers.length = 0; placeContainers();
   for (const iid of [...items.keys()]) removeItem(iid);
   for (const [rid, r] of remotes) if (r.dummy) removeRemote(rid);
-  teamMap.refresh(); blood.clear(); interaktiv.neueWelt(); grafik.neueWelt(world.terrain); world.gras?.userData.dichte(grafik.qualitaet.gras, grafik.qualitaet.grasweite);
+  teamMap.refresh(); blood.clear(); interaktiv.neueWelt(); stadtleben.neueWelt(); grafik.neueWelt(world.terrain); world.gras?.userData.dichte(grafik.qualitaet.gras, grafik.qualitaet.grasweite);
   if (lobby.visible) grafik.vorwaermen().catch(e => console.warn('Vorwärmen', e)); // neue Shader übersetzen, solange noch die Lobby zu sehen ist
   return true;
 }
@@ -827,7 +828,7 @@ function fire() {
   }
   schiessstand.abgefeuert(); egoWaffe.schuss(); effekte.feuer(muzzle, camDir, { energie: d.energy, art: d.sound, ego: true });
   if (!d.energy && !['revolver', 'break'].includes(d.rl)) { egoWaffe.auswurf(mP, mR); effekte.huelse(mP, mR, d.ammo); }
-  sound.shot(d.klang || d.sound, 0); interaktiv.aufscheuchen(me.pos);
+  sound.shot(d.klang || d.sound, 0); interaktiv.aufscheuchen(me.pos); stadtleben.knall(me.pos);
   me.pitch = Math.min(1.45, me.pitch + (RECOIL[d.sound] || 0.01) * (haltung.jetzt === 'prone' ? 0.5 : haltung.jetzt === 'crouch' ? 0.75 : 1));
   if (anyHit) showHitmarker(); hudInventory();
   return true;
@@ -1153,7 +1154,7 @@ function verarbeiten(m) {
       const def = WEAPONS[m.w], dir = tmpV.subVectors(b, a), weit = dir.length(); dir.divideScalar(weit || 1);
       if (Math.min(a.distanceTo(camera.position), b.distanceTo(camera.position)) < 400) { effekte.leuchtspur(a, b, def?.energy); if (r) fernFeuer(r, def, dir); }
       if (b.distanceTo(camera.position) < 140) { const h = col.raycast(tmpV2.copy(b).addScaledVector(dir, -0.4), dir, 0.8); if (h) einschlag(h); }
-      sound.shot(def?.klang || def?.sound || 'rifle', a.distanceTo(me.pos), a, m.id); interaktiv.aufscheuchen(a); break;
+      sound.shot(def?.klang || def?.sound || 'rifle', a.distanceTo(me.pos), a, m.id); interaktiv.aufscheuchen(a); stadtleben.knall(a); break;
     }
     case 'hp': {
       if (m.id === me.id) {
@@ -1861,7 +1862,7 @@ function update(dt, t) {
   // Welt
   messung.teil('leben');
   for (const u of world.animated) u(t);
-  gear.update(dt, t, serverNow()); interaktiv.update(dt, t, lodZoom); fahrzeuge.update(dt, lodZoom);
+  gear.update(dt, t, serverNow()); interaktiv.update(dt, t, lodZoom); stadtleben.update(dt, t); fahrzeuge.update(dt, lodZoom);
   kistenZeichnen(kistenSicht.bei(me.pos.x, me.pos.z), camera, lodZoom); beuteZeigen(items.values(), scene, camera.position, lodZoom / detailweite.wert);
   himmel.position.copy(camera.position); himmel.material.uniforms.time.value = t; himmel.material.uniforms.uHoch.value = modus.surf ? 1 : 0;
   effekte.update(dt); schiessstand.update(dt); updateDamageNumbers(dt);
@@ -1997,6 +1998,7 @@ $('lbEinst').addEventListener('click', () => grafikSettings.open());
 // ---------- Ausrüstung & Spezialitems ----------
 const gear = new GearClient({ scene, camera, me, remotes, isMate, toast, sound, col, heightAt, esc, $, get net() { return net; }, damageDummy: (r, dmg) => onHitRemote(r, dmg, false, 'glutregen') });
 const interaktiv = new InteraktivClient({ scene, camera, me, remotes, sound, tuerklang: new Tuerklang(sound, TUERKLAENGE), col, effekte, grafik, boden: heightAt, bauCtx: () => ctx0(11), get net() { return net; }, get world() { return world; } });
+const stadtleben = new Stadtleben({ scene, camera, me, remotes, sound, effekte, grafik, boden: heightAt, bauCtx: () => ctx0(11), get world() { return world; } });
 
 grafik.onBild(b => { sichtfeld.basis = b.sichtfeld - BASE_FOV; sichtfeld.staerke = b.tempoSicht; gear.beben = b.beben; });
 

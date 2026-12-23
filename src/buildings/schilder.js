@@ -34,6 +34,15 @@ export function fahnenschild(ctx, text, b, h, [x, y, z], { grund = 0x5a1614, sch
   return [platte(ctx, mat, b, h, [x + 0.081, y, z], Math.PI / 2), platte(ctx, mat, b, h, [x - 0.081, y, z], -Math.PI / 2)];
 }
 
+/** Gemalte Schrift ohne Grund, etwa auf Containern und Schiffen. */
+export function aufschrift(ctx, text, b, h, pos, { ry = 0, farbe = '#d9d5c6' } = {}) {
+  if (!geht(ctx)) return null; const W = 512, H = Math.max(48, Math.round(W * h / b)), key = ['a', text, b, h, farbe].join(), neu = !fertig.has(key);
+  const m = flaeche(ctx.THREE, key, W, H, (g) => { let s = H * 0.86; g.font = `bold ${s}px Arial, sans-serif`; const br = g.measureText(text).width; if (br > W * 0.97) { s *= W * 0.97 / br; g.font = `bold ${s}px Arial, sans-serif`; } g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = farbe; g.fillText(text, W / 2, H * 0.54);
+    g.globalCompositeOperation = 'destination-out'; let a = text.length * 131 + 7; const z = () => (a = (a * 48271) % 2147483647) / 2147483647; for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(0,0,0,${0.15 + z() * 0.5})`; g.fillRect(z() * W, z() * H, 1 + z() * 5, 1 + z() * 14); } }); // abgeplatzte Farbe
+  if (neu) Object.assign(m, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, roughness: 0.7 });
+  const q = platte(ctx, m, b, h, pos, ry); q.castShadow = false; return q;
+}
+
 // Große Reklamebilder: je ein eigenes Motiv
 const MOTIVE = [
   (g, W, H) => { const v = g.createLinearGradient(0, 0, 0, H); v.addColorStop(0, '#0b1638'); v.addColorStop(0.55, '#7b2d5b'); v.addColorStop(0.75, '#f08a4b'); v.addColorStop(0.76, '#142034'); v.addColorStop(1, '#0a0f1c'); g.fillStyle = v; g.fillRect(0, 0, W, H);

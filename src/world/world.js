@@ -265,6 +265,7 @@ ROADS.push(
 
 // ---------- Türen, Winden, Seilrutschen, Glocken (Modelle: game/interaktivClient.js) ----------
 const interaktiv = sammleInteraktives(placed, POIS, heightAt, (x, z) => roadDist(x, z) > 4 && !placed.some(o => Math.hypot(o.position.x - x, o.position.z - z) < (o.userData.footprint || 0) + 5));
+if (stadt) interaktiv.winden.push(...stadt.winden); // Kräne und Leuchtturm der Stadtkarte
 if (stadt) interaktiv.tueren = new Tueren(stadt.tueren); // Stadtkarten: Türen aller Häuser
 colliders.tueren = interaktiv.tueren; colliders.glocken = interaktiv.glocken; // Collision übernimmt die beweglichen Blätter von hier
 { // feste Teile: Motorkästen der Winden und Pfosten der unteren Seilböcke

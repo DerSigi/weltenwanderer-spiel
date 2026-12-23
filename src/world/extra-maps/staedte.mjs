@@ -38,12 +38,13 @@ export function stadtWelt(id) {
   const feld = (x, z) => raster.get(Math.floor(x / R) * 1000 + Math.floor(z / R)), drin = (b, x, z, r = 0) => Math.abs(x - b.x) <= b.w / 2 - r && Math.abs(z - b.z) <= b.d / 2 - r;
   const block = (x, z) => feld(x, z)?.b.find(b => drin(b, x, z)) || null;
   function stadtrand(x, z) { const f = feld(x, z); if (!f) return UFER; let d = UFER; for (const c of f.z) { d = Math.min(d, Math.hypot(Math.max(0, Math.abs(x - c.x) - c.w / 2), Math.max(0, Math.abs(z - c.z) - c.d / 2))); if (d === 0) break; } return d; }
+  const kai = (x, z) => p.kais?.some(k => drin(k, x, z)) || false; // Beton über tiefem Wasser: das Gelände darunter fällt normal ab
   const kueste = (d) => ebene - 0.12 - glatt((d - 5) / (UFER - 6)) * 13;
   const welt = { ...p, id, ebene, stadt: true, block,
-    heightAt(x, z) { const d = stadtrand(x, z); if (d > 0) return kueste(d); return block(x, z) ? ebene + GEHWEG : ebene; },
+    heightAt(x, z) { const d = stadtrand(x, z); if (d > 0) return kai(x, z) ? ebene : kueste(d); return block(x, z) ? ebene + GEHWEG : ebene; },
     gelaende(x, z) { const d = stadtrand(x, z); if (d > 0) return kueste(d); const b = block(x, z); return b?.art === 'park' && drin(b, x, z, 2.2) ? ebene + GEHWEG : ebene - 0.12; },
-    wiese(x, z) { const d = stadtrand(x, z); if (d > 0) return glatt((d - 1) / 4); const b = block(x, z); return b?.art === 'park' && drin(b, x, z, 3.6) && !feld(x, z).w.some(w => drin(w, x, z, -0.6)) ? 1 : 0; },
-    kartenfarbe(x, z) { if (stadtrand(x, z) > 0) return null; const b = block(x, z); if (!b) return [74, 76, 78]; if (b.art === 'park') return feld(x, z).w.some(w => drin(w, x, z)) ? [150, 144, 128] : [86, 104, 62]; if (welt.grundriss?.(x, z)) return [168, 150, 134]; return [118, 117, 112]; },
+    wiese(x, z) { const d = stadtrand(x, z); if (d > 0) return kai(x, z) ? 0 : glatt((d - 1) / 4); const b = block(x, z); return b?.art === 'park' && drin(b, x, z, 3.6) && !feld(x, z).w.some(w => drin(w, x, z, -0.6)) ? 1 : 0; },
+    kartenfarbe(x, z) { if (stadtrand(x, z) > 0) return kai(x, z) ? [128, 126, 120] : null; const b = block(x, z); if (!b) return [74, 76, 78]; if (b.art === 'park') return feld(x, z).w.some(w => drin(w, x, z)) ? [150, 144, 128] : [86, 104, 62]; if (welt.grundriss?.(x, z)) return [168, 150, 134]; return [118, 117, 112]; },
   };
   if (p.altstadt) Object.assign(welt, { wiese: ahrWiese, kartenfarbe: (x, z) => (stadtrand(x, z) > 0 ? null : ahrFarbe(x, z)) });
   fertig.set(id, welt); return welt;
