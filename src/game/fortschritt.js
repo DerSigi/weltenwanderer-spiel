@@ -1,5 +1,5 @@
 // Fortschritt des Spielers: Spielzeit, Runden, Eliminierungen, Siege, Erfahrung (EP) und Stufe.
-// Dazu der Shop: 1 Sieg = 1 Siegpunkt, weitere bringen die täglichen Aufgaben (net/aufgaben.js), Käufe stehen im Profil, der Punktestand wird daraus gerechnet.
+// Dazu der Shop: 1 Sieg = 1 Siegpunkt, weitere bringen die täglichen Aufgaben (net/aufgaben.js) und Clan-Challenges (net/clanAufgaben.js), Käufe stehen im Profil, der Punktestand wird daraus gerechnet.
 // Gespeichert je Benutzername (localStorage 'ww-profil:<name>' mit Stand, Auswahl und Käufen). In einer LAN-/Tailscale-Runde
 // speichert zusätzlich der Host das Profil, wenn man mit einem Konto angemeldet ist (konto.js); beim Beitritt kommt es mit 'welcome' zurück.
 import { KATEGORIEN } from './kosmetik.js';
@@ -8,11 +8,12 @@ import { KISTEN, kisteById, inhalt, ziehe } from './kisten.js';
 import { gesperrt, kontoName } from './konto.js';
 import { leereStat, zaehle, zaehlePartner } from '../net/statistik.js';
 import { leererStand, punkteAus, tagesWechsel, aufgabenFuer, melde } from '../net/aufgaben.js';
+import { mergeBelohnung, punkteAusClan } from '../net/clanAufgaben.js';
 
 // EP pro Ereignis
 export const EP = { minute: 10, match: 100, kill: 50, zombie: 10, sieg: 250 };
 
-const leer = () => ({ sekunden: 0, matches: 0, kills: 0, siege: 0, ep: 0, stat: leereStat(), auf: leererStand() });
+const leer = () => ({ sekunden: 0, matches: 0, kills: 0, siege: 0, ep: 0, stat: leereStat(), auf: leererStand(), clan: {} });
 const ls = { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
 // Der Stand eines Kontos bleibt zu, solange es nicht angemeldet ist (man spielt dann als namenloser Gast)
 const lsKey = (name) => 'ww-profil:' + (gesperrt(name) ? '' : profilKey(name) || '');
@@ -71,7 +72,7 @@ const preisVon = (kat, id) => KATEGORIEN[kat]?.unlocks[id]?.preis || 0;
 /** Was ein Eintrag aus kauf gekostet hat: 'skin:x' den Preis der Ware, 'skin:x@star' den der Kiste. */
 const kosten = (k) => { const [ware, kiste] = k.split('@'); return kiste ? kisteById(kiste)?.preis || 0 : preisVon(...ware.split(':')); };
 /** Siegpunkte, die noch auszugeben sind. Auf zwei Geräten getrennt Gekauftes kann mehr kosten als verdient, dann bleibt es bei 0. */
-export const punkte = () => Math.max(0, data.siege + punkteAus(data.auf) - kauf.reduce((s, k) => s + kosten(k), 0));
+export const punkte = () => Math.max(0, data.siege + punkteAus(data.auf) + punkteAusClan(data.clan) - kauf.reduce((s, k) => s + kosten(k), 0));
 export const gekauft = (kat, id) => { const k = kat + ':' + id; return kauf.some(x => x === k || x.startsWith(k + '@')); };
 /** Im Shop kaufen. true, wenn es geklappt hat. */
 export function kaufen(kat, id) {
@@ -88,10 +89,11 @@ export function kisteOeffnen(id, z) {
   const g = ziehe(kistenInhalt(id).offen, z); if (!g) return null;
   kauf = [...kauf, `${g.kat}:${g.s.id}@${id}`].sort(); save(); return g;
 }
-/** Freischaltstand: { frei, text, anteil (0..1), wert, ziel }, bei Shop-Ware zusätzlich ware und preis (nur aus einer Kiste: kiste). kat = 'skin' | 'gleiter' | 'emote' | 'pose' | 'messer' */
+/** Freischaltstand: { frei, text, anteil (0..1), wert, ziel }, bei Shop-Ware zusätzlich ware und preis (nur aus einer Kiste: kiste). geheim = Einzelstück eines anderen Kontos, darf nirgends auftauchen. kat = 'skin' | 'gleiter' | 'emote' | 'pose' | 'messer' */
 export function unlockInfo(id, st = stats(), kat = 'skin') {
   const u = KATEGORIEN[kat].unlocks[id];
   if (!u) return { frei: true, text: 'Startskin', anteil: 1 };
+  if (u.nur) { const da = profilKey(kontoName()) === u.nur; return { frei: da, text: 'Einzelstück', anteil: +da, wert: +da, ziel: 1, art: 'nur', geheim: !da }; }
   if (u.kiste) { const da = gekauft(kat, id); return { frei: da, text: `Nur aus der ${kisteById(u.kiste)?.name || 'Kiste'}`, anteil: +da, wert: +da, ziel: 1, art: 'kiste', kiste: u.kiste, ware: true }; }
   if (u.preis) { const wert = Math.min(u.preis, punkte()); return { frei: gekauft(kat, id), text: punkteText(u.preis), anteil: wert / u.preis, wert, ziel: u.preis, art: 'preis', preis: u.preis, ware: true }; }
   const [art, ziel] = Object.entries(u)[0];
@@ -156,4 +158,11 @@ export function aufgabe(e) {
   data.auf = tagesWechsel(data.auf); const { geaendert, fertig } = melde(data.auf, e);
   if (fertig.length) sichern(); else if (geaendert && !spaeter) spaeter = setTimeout(sichern, 1500); // Schaden kommt bei Dauerfeuer oft, gespeichert wird gebündelt
   return fertig;
+}
+
+// ---------- Clan-Challenges ----------
+/** Siegpunkte aus Clan-Challenges vom Server übernehmen. true, wenn neue dabei sind */
+export function clanBelohnung(b) {
+  const neu = mergeBelohnung(data.clan, b); if (punkteAusClan(neu) === punkteAusClan(data.clan)) return false;
+  data.clan = neu; save(); return true;
 }

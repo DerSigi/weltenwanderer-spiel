@@ -71,11 +71,11 @@ export function createChat({ eltern, senden, auf, zu, team, leute, inLobby }) {
     phase() { gewaehlt = false; schliessen(); zeichnen(); },
     /** Mitspieler haben sich geändert. weg = die Lobby gewechselt: Nummern und Gespräche der alten Lobby gelten nicht mehr */
     neu(weg) { if (weg) for (const z of [...liste.children]) if (!z.matches('.alle,.privat')) z.remove(); if (!el.hidden) zeichnen(); },
-    /** m = Nachricht vom Server, name = Absender (beim Flüstern der andere), farbe = Farbe des Namens (Zahl), wer = {an, name} zum Antworten, falls bekannt */
-    zeige(m, name, farbe, wer) {
+    /** m = Nachricht vom Server, name = Absender (beim Flüstern der andere), farbe = Farbe des Namens (Zahl), wer = {an, name} zum Antworten, falls bekannt, tag = Clan-Kürzel */
+    zeige(m, name, farbe, wer, tag) {
       if (m.kanal === 'info') { info(m.text); return; }
       const k = Object.hasOwn(KANAL, m.kanal) ? m.kanal : 'lobby', i = document.createElement('i'), b = document.createElement(wer ? 'button' : 'b');
-      i.textContent = k === 'privat' ? (m.ich ? 'An' : 'Von') : KANAL[k][0]; b.textContent = name; b.className = 'wer'; if (farbe != null) b.style.color = '#' + farbe.toString(16).padStart(6, '0');
+      i.textContent = k === 'privat' ? (m.ich ? 'An' : 'Von') : KANAL[k][0]; b.textContent = tag ? `[${tag}] ${name}` : name; b.className = 'wer'; if (farbe != null) b.style.color = '#' + farbe.toString(16).padStart(6, '0');
       if (wer) { b.type = 'button'; b.tabIndex = -1; b.title = `${name} etwas flüstern`; b.addEventListener('click', () => { ziel = wer; waehle('privat'); oeffnen(); feld.focus(); }); bekannt.delete(wer.an); bekannt.set(wer.an, wer); if (bekannt.size > 8) bekannt.delete(bekannt.keys().next().value); if (k === 'privat' && !m.ich) letzter = wer; }
       zeile(k, [i, ' ', b, ' ', m.text]); if (offen && kanal === 'privat') zeichnen();
     },

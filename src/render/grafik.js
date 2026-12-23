@@ -1,6 +1,7 @@
 // Zeichenweg des Spiels: HDR-Bild mit Kantenglättung → Nebel, Umgebungsverdeckung, Bloom,
 // automatische Belichtung, Filmkurve, Farbstimmung und leichtes Kamerarauschen. Dazu Umgebungskarte für Spiegelungen
 // und Sonne mit zwei Schattenkaskaden. Einzige Stelle, an der das Spiel gezeichnet wird: grafik.render(dt).
+import { messung } from '../game/messung.js';
 import * as THREE from 'three';
 import { SunLight } from 'three/examples/jsm/lights/SunLight.js';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
@@ -147,7 +148,7 @@ export function createGrafik(renderer, scene, camera, himmel) {
     renderer.setRenderTarget(wuerfel, i); renderer.clear(); renderer.render(scene, umCam);
     renderer.shadowMap.autoUpdate = auto; himmel.position.copy(hp); sd.value = 1; nt.value = nw; ssrUniforms.uSSR.value = ss;
   }
-  // Drei gefilterte Karten: umAlt → umNeu wird in umMisch übergeblendet, damit das Umgebungslicht nie von einem Bild zum nächsten springt
+  // Zwei gefilterte Karten: umAlt → umNeu wird in umMisch übergeblendet, damit das Umgebungslicht nie von einem Bild zum nächsten springt
   let umAlt = null, umNeu = null, umMisch = null, blende = 1; const BLENDE = 1.4, wuerfelQuad = new FullScreenQuad(new THREE.ShaderMaterial({ vertexShader: VERT, depthTest: false, depthWrite: false, toneMapped: false,
     uniforms: { tA: { value: null }, tN: { value: null }, uK: { value: 0 }, uMip: { value: 0 }, uX: { value: new THREE.Vector3() }, uY: { value: new THREE.Vector3() }, uZ: { value: new THREE.Vector3() } },
     fragmentShader: 'varying vec2 vUv; uniform samplerCube tA,tN; uniform float uK,uMip; uniform vec3 uX,uY,uZ; void main(){ vec3 r=uZ+uX*(vUv.x*2.-1.)+uY*(vUv.y*2.-1.); gl_FragColor=mix(textureLod(tA,r,uMip),textureLod(tN,r,uMip),uK); }' }));
@@ -158,10 +159,17 @@ export function createGrafik(renderer, scene, camera, himmel) {
     for (let m = 0; m < Math.max(1, umMisch.texture.mipmaps.length); m++) for (let i = 0; i < 6; i++) { const a = SEITEN[i]; u.uMip.value = m; u.uX.value.fromArray(a, 0); u.uY.value.fromArray(a, 3); u.uZ.value.fromArray(a, 6); umMisch.viewport.set(0, 0, umMisch.width >> m, umMisch.width >> m); renderer.setRenderTarget(umMisch, i, m); wuerfelQuad.render(renderer); }
   }
   function umgebungFertig(sofort) {
-    if (umNeu && umNeu.width !== Math.max(256, Q.umgebung)) { for (const t of [umAlt, umNeu, umMisch]) t.dispose(); umAlt = umNeu = umMisch = null; }
-    const hart = sofort || !umNeu; if (!umNeu) { umAlt = pmrem.fromCubemap(wuerfel.texture); umNeu = pmrem.fromCubemap(wuerfel.texture); umMisch = pmrem.fromCubemap(wuerfel.texture); }
-    else { if (!hart) [umAlt, umMisch] = [umMisch, umAlt]; pmrem.fromCubemap(wuerfel.texture, umNeu); }
-    blende = hart ? 1 : 0; mischen(blende); scene.environment = umMisch.texture; scene.environmentIntensity = 1.12; umBereit = true;
+    if (umNeu && umNeu.width !== Math.max(256, Q.umgebung)) {
+      for (const ziel of [umAlt, umNeu, umMisch]) ziel?.dispose();
+      umAlt = umNeu = umMisch = null;
+    }
+    const hart = sofort || !umNeu;
+    if (!hart) [umAlt, umNeu] = [umNeu, umAlt];
+    umNeu = pmrem.fromCubemap(wuerfel.texture, umNeu);
+    // Die Endpunkte liegen bereits gefiltert vor. Nur Zwischenbilder brauchen ein Mischziel.
+    blende = hart ? 1 : 0;
+    scene.environment = (hart ? umNeu : umAlt).texture;
+    scene.environmentIntensity = 1.12; umBereit = true;
   }
   function umgebungAnlegen() {
     if (!wuerfel || wuerfel.width !== Q.umgebung) { wuerfel?.dispose(); wuerfel = new THREE.WebGLCubeRenderTarget(Q.umgebung, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); seite = -1; umOrt.x = Infinity; }
@@ -174,7 +182,19 @@ export function createGrafik(renderer, scene, camera, himmel) {
   }
   function umgebung(sofort, dt = 0) {
     umgebungAnlegen();
-    if (blende < 1) { blende = Math.min(1, blende + dt / BLENDE); mischen(blende); }
+    if (blende < 1 && dt > 0) {
+      blende = Math.min(1, blende + dt / BLENDE);
+      if (blende === 1) scene.environment = umNeu.texture;
+      else {
+        if (!umMisch) {
+          const t = umNeu.texture;
+          umMisch = new THREE.WebGLCubeRenderTarget(umNeu.width, { type: t.type, minFilter: t.minFilter, colorSpace: t.colorSpace, generateMipmaps: false, depthBuffer: false });
+          umMisch.texture.mipmaps = t.mipmaps.slice();
+          umMisch.texture.isPMREMTexture = true;
+        }
+        mischen(blende); scene.environment = umMisch.texture;
+      }
+    }
     if (seite < 0 && (blende >= 1 || sofort)) ortWaehlen();
     if (seite < 0) return;
     if (sofort) { for (let i = 0; i < 6; i++) seiteZeichnen(i); umgebungFertig(true); seite = -1; return; }
@@ -207,9 +227,9 @@ export function createGrafik(renderer, scene, camera, himmel) {
     render(dt = 0.016, sofort = false) {
       zeit += dt; renderer.info.reset(); camera.updateMatrixWorld(); if (!bild) groesse();
       messen(dt);
-      umgebung(sofort || !umBereit, dt);
+      messung.teil('umgebung', true); umgebung(sofort || !umBereit, dt);
       ssrUniforms.uVorbild.value = halb.texture; ssrUniforms.uSSR.value = G.uSprung.value ? 0 : Q.ssr;
-      renderer.setRenderTarget(bild); renderer.clear(); renderer.render(scene, camera);
+      messung.teil('welt', true); renderer.setRenderTarget(bild); renderer.clear(); renderer.render(scene, camera); messung.teil('nach', true);
       G.uInvP.value.copy(camera.projectionMatrixInverse); G.uInvV.value.copy(camera.matrixWorld); G.uP.value.copy(camera.projectionMatrix); G.uAuge.value.setFromMatrixPosition(camera.matrixWorld);
       VP.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
       G.tC.value = bild.texture; G.tD.value = bild.depthTexture; G.uZeit.value = zeit % 60; G.uDt.value = dt; G.uZiel.value = 0;
@@ -224,7 +244,7 @@ export function createGrafik(renderer, scene, camera, himmel) {
       renderer.autoClear = auto; G.tB.value = kette[0].texture;
       _s.copy(SONNE).multiplyScalar(1000).add(G.uAuge.value).applyMatrix4(camera.matrixWorldInverse); const vorn = -_s.z / 1000; _s.applyMatrix4(camera.projectionMatrix);
       G.uSonneUv.value.set(_s.x * 0.5 + 0.5, _s.y * 0.5 + 0.5, Math.max(0, Math.min(1, vorn * 1.6 - 0.35))); G.uPx.value.set(1 / breite, 1 / hoehe); G.uZiel.value = grafik.ziel; G.uUnter.value = grafik.unterWasser ? 1 : 0;
-      zeichne(ende, null);
+      zeichne(ende, null); messung.ende();
       ssrUniforms.uVorVP.value.copy(VP); ssrUniforms.uVorBlick.value.copy(camera.matrixWorldInverse); G.uSprung.value = 0;
     },
   };
