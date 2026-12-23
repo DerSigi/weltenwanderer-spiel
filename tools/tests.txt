@@ -5,6 +5,7 @@ tools/test-animation.mjs
 tools/test-figuren.mjs
 tools/test-match.mjs
 tools/test-bots-ki.mjs
+tools/test-bots-zielen.mjs
 tools/test-bots-verwalten.mjs
 tools/test-bot-namen.mjs
 tools/test-daecher.mjs
@@ -14,6 +15,7 @@ tools/test-modi.mjs
 tools/test-geldraub.mjs
 tools/test-surf.mjs
 tools/test-orte.mjs
+tools/test-durchgaenge.mjs
 tools/test-bombe.mjs
 tools/test-zombies.mjs
 tools/test-bombenklang.mjs

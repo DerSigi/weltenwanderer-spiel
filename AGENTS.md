@@ -23,6 +23,7 @@ node tools/test-interaktiv.mjs # Türen, Winden, Seilrutschen auf allen Karten; 
 node tools/test-match.mjs      # Lobby, Bots, Teamgrößen und Rundenwechsel
 node tools/test-modi.mjs [Art] [Karte] # Spielarten: jede läuft mit Bots bis zum Ende (Karte = viertel, weisseshaus, bank, alcatraz, louvre, wiesn, reichstag, grandcentral, luxor, himeji; ohne Angabe Übungsbau)
 node tools/test-orte.mjs [Karte] # kleine Karten: jeder Raum, Startplatz und jedes Ziel erreichbar, Möbel nicht vor Türen
+node tools/test-durchgaenge.mjs [Karte] # kleine Karten: jede Tür, jeder Bogen und Durchbruch von beiden Seiten geradeaus begehbar, Treppen oben und unten frei (LOG=1 zeigt knappe Stellen)
 node tools/test-daecher.mjs [Karte] # kleine Karten: sichtbare Dächer und Flächen haben Kollision, Glaspyramide hält Spieler auf
 node tools/test-schiessstand.mjs [Bildordner] [Karte] # Schießstand: alle Waffen, Ringwertung, Stahl, Klappscheiben, Übung auf Zeit (Browser)
 node tools/test-surf.mjs # Surf-Parcours: ein Autopilot schafft jede Strecke, Bewegung, Server; im Browser: tools/test-surf-browser.mjs [Bildordner] [Stufe]
@@ -58,6 +59,7 @@ node tools/test-ahrweiler.mjs # Ahrweiler: Tore offen, begehbare Häuser erreich
 node tools/test-bots-verwalten.mjs # Bots während der Runde hinzufügen und kicken; im Browser: tools/test-bots-verwalten-browser.mjs [Bildordner]
 node tools/test-bot-namen.mjs # Bots heißen wie ihr Outfit, Namen in der Runde eindeutig
 node tools/test-bots-ki.mjs [Karte] # Bot-KI im Battle Royale: Landung ohne Waffe, Truhen, Wege, Seile, eigenes Team, Folgen, Markierung, Chat, Aufhelfen (Zufall über SEED=…; Chat im Browser: test-chat-browser.mjs)
+node tools/test-bots-zielen.mjs # Bots schießen nicht sofort: Zeit bis Schuss und Treffer, ruhige Drehung, Waffe vorher im Anschlag (NUR=1 misst nur)
 node tools/test-kriechen-browser.mjs # Niedergeschlagen kriechen im Browser: Tempo eben und bergauf, Stillhalten beim Aufhelfen
 node tools/test-blick.mjs    # Ruhiger Blick auf Treppen und an Kanten, Mausempfindlichkeit, Aussetzer der Maus; im echten Spiel: tools/test-kamera-browser.mjs [Karten] [Läufe] (LOG=1 zeigt die schlimmsten Stellen)
 node tools/test-messer-tempo-browser.mjs # Lauftempo mit Messer und mit Waffe im Browser (nach node build.mjs)
@@ -89,7 +91,7 @@ node dist/weltenwanderer-server.cjs 8080   # Server, dann http://localhost:8080 
 | `texturen/` | Kachelbare PBR-Bilder (`_c` Farbe, `_n` Normale + Rauheit), erzeugt von `tools/texturen.py`, werden in die HTML-Datei eingebettet |
 | `src/net/gamelogic.js` | **Server-Logik** (läuft im Node-Server UND im Browser für Solo): Match, Zone, Truhen-Beute, Treffer, Blutung |
 | `src/net/bots.js` | Bots anlegen (auch als Mitspieler im Team eines Menschen), Absprung, Landung an Truhen, Takt (`updateBots`) |
-| `src/net/bot*.js`, `wegsuche.js` | **Bot-KI im Battle Royale**, Ablauf je Takt in `botHirn.js` (`denken`): `botTypen.js` (Persönlichkeiten: Werte für Mut, Druck, Zielen, Gesprächigkeit …), `botBeute.js` (Truhen, Waffenwahl, Heilen, Ausrüstung), `botKampf.js` (Sicht, Gehör, Deckung, Gadgets im Gefecht), `botTeam.js` (Folgen, Markierungen, Chat, Aufhelfen), `botWege.js` (Laufen, Springen, Seile, Freikommen), `wegsuche.js` (feines Raster 0,75 m und grobes 8 m, in Scheiben gerechnet; auf Stadtkarten übernimmt `navnetz.js` die weiten Wege), `botfahrt.js` (Fahrzeuge). Neue Persönlichkeit: Eintrag in `botTypen.js` genügt, `botsArena.js` liest dieselben Werte |
+| `src/net/bot*.js`, `wegsuche.js` | **Bot-KI im Battle Royale**, Ablauf je Takt in `botHirn.js` (`denken`): `botTypen.js` (Persönlichkeiten: Werte für Mut, Druck, Zielen, Gesprächigkeit …), `botBeute.js` (Truhen, Waffenwahl, Heilen, Ausrüstung), `botKampf.js` (Sicht, Gehör, Deckung, Gadgets im Gefecht), `botZielen.js` (Drehtempo und Zeit zum Anlegen, auch für die kleinen Karten), `botTeam.js` (Folgen, Markierungen, Chat, Aufhelfen), `botWege.js` (Laufen, Springen, Seile, Freikommen), `wegsuche.js` (feines Raster 0,75 m und grobes 8 m, in Scheiben gerechnet; auf Stadtkarten übernimmt `navnetz.js` die weiten Wege), `botfahrt.js` (Fahrzeuge). Neue Persönlichkeit: Eintrag in `botTypen.js` genügt, `botsArena.js` liest dieselben Werte |
 | `src/net/botNamen.js` | Bots heißen wie ihr Outfit: Namen je Outfit aus `BOT_SKIN_IDS`, doppelte bekommen eine Nummer |
 | `src/world/kisten.js` | Kistenplätze einer Karte, von Client und Server gleich berechnet, damit Bots echte Truhen ansteuern |
 | `src/net/chat.js`, `src/ui/chat.js` | Chat mit Kanälen (Team, Lobby, Alle, Flüstern): Verteilung auf dem Server, Anzeige und Eingabe (Taste T, im Lobby-Bildschirm immer sichtbar) |

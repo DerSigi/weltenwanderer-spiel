@@ -6,6 +6,7 @@ import { FAHRZEUGE, winkel, bodenUnter } from '../game/fahrphysik.js';
 import { einsteigen, aussteigen, sitzwechsel, sitzOrt } from './fahrbetrieb.js';
 import { landing } from './bots.js';
 import { sicht, schiesse } from './botKampf.js';
+import { richte } from './botZielen.js';
 import { gehen, TEMPO } from './botWege.js';
 
 const klemme = (v, a, b) => Math.max(a, Math.min(b, v)), weit = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -59,8 +60,8 @@ export function fahrtBot(game, bot, now, dt, zone) {
   const ziel = sicht(game, bot, 0.8), blick = z.ya + d.sitze[bot.sitz.i].ya;
   const hier0 = [z.x, z.z];
   if (bot.sitz.i > 0) { // Mitfahrer
-    s.w = ai.w; s.y = +blick.toFixed(3); const fahrer = game.players.get(f.s[0]);
-    if (ziel) { s.y = Math.atan2(s.p[0] - ziel.aim.x, s.p[2] - ziel.aim.z); schiesse(game, bot, ziel, now, 0.6); }
+    s.w = ai.w; const vorher = s.y; s.y = +blick.toFixed(3); const fahrer = game.players.get(f.s[0]);
+    if (ziel && richte(bot, vorher, Math.atan2(s.p[0] - ziel.aim.x, s.p[2] - ziel.aim.z), dt)) { schiesse(game, bot, ziel, now, 0.6); }
     // Der Mensch ist ausgestiegen: mit ihm aussteigen statt allein davonzufahren
     if (!fahrer && draussen(ai, hier0)) { if (Math.hypot(z.vx, z.vz) < 3 && aussteigen(game, bot)) ai.meide = now + 6000; return; }
     if (!fahrer && !sitzwechsel(game, bot, 0)) return; if (!fahrer) { Object.assign(ai, { fahrtSeit: now, flug: 'hoch', steckt: 0, fahrziel: null, mut: 1 - ai.typ.druck * (.6 + Math.random() * .4), warte: 0, zurueck: 0 }); }
