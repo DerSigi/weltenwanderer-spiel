@@ -4,6 +4,7 @@ import { MOEBEL } from './stadtmoebel.js';
 import { AUTOS } from './autos.js';
 import { HAFEN } from './hafen.js';
 import { STRASSE } from './strasse.js';
+import { NEON } from './neon.js';
 import { ORTE } from './orte/index.js';
 
-export const STADTTEILE = { ...HAEUSER, ...MOEBEL, ...AUTOS, ...HAFEN, ...STRASSE, ...ORTE };
+export const STADTTEILE = { ...HAEUSER, ...MOEBEL, ...AUTOS, ...HAFEN, ...STRASSE, ...NEON, ...ORTE };

@@ -37,18 +37,18 @@ export class Instanzen {
     if (this.nurKollision) return;
     for (const t of this.typen.values()) {
       const H = t.daten.hoehe || 0; t.radius = Math.hypot(t.daten.footprint || 1, H / 2); t.mitte = H / 2; t.gross = !!H;
-      t.grenzen = t.daten.masse ? [40, 260, Infinity] : t.gross ? [60, 300, Infinity] : [32, 110, (t.daten.footprint || 1) > 3.9 ? 900 : 380];
+      t.grenzen = t.daten.klein ? [28, 120, 120] /* Kleinkram am Straßenrand: keine Fernstufe, Schatten nur nah */ : t.daten.masse ? [40, 260, Infinity] : t.gross ? [60, 300, Infinity] : [32, 110, (t.daten.footprint || 1) > 3.9 ? 900 : 380];
       // Alle Teile eines Typs leben bis zum gemeinsamen Kartenwechsel. Pro Detailstufe
       // teilen sie eine Matrixliste, die Einrichtung hat eine eigene Sichtweite.
       t.puffer = [null, null, null, null];
       t.anzahl = [0, 0, 0, 0];
-      for (let s = 0; s < 3; s++) {
+      for (let s = 0; s < (t.daten.klein ? 2 : 3); s++) {
         const g = this.bauer[t.id]({ ...this.ctxFor(7), stufe: s }); g.updateMatrixWorld(true); const m = [];
         g.traverse(o => { if (!o.isMesh || !o.visible) return; const geo = o.matrixWorld.equals(EINS) ? o.geometry : o.geometry.clone().applyMatrix4(o.matrixWorld);
           const fach = o.userData.nahbei ? 3 : s;
           const im = new THREE.InstancedMesh(geo, o.material, 0);
           im.instanceMatrix = t.puffer[fach] ||= new THREE.InstancedBufferAttribute(new Float32Array(t.liste.length * 16), 16).setUsage(THREE.DynamicDrawUsage);
-          im.name = t.id + '/' + s; im.nahbei = !!o.userData.nahbei; im.count = 0; im.visible = false; im.frustumCulled = false; im.castShadow = o.castShadow && !(s === 0 && o.userData.fein); im.receiveShadow = true; im.layers.enable(1); szene.add(im); m.push(im); });
+          im.name = t.id + '/' + s; im.nahbei = !!o.userData.nahbei; im.count = 0; im.visible = false; im.frustumCulled = false; im.castShadow = o.castShadow && !(s === 0 && o.userData.fein) && !t.daten.schattenlos && !(s && t.daten.klein) && !(s === 2 && !t.gross); /* Schatten kleiner Dinge jenseits von 110 m sieht niemand */ im.receiveShadow = true; im.layers.enable(1); szene.add(im); m.push(im); });
         t.stufen.push(m);
       }
       for (const o of t.liste) o.m = new THREE.Matrix4().makeRotationY(o.rot * Math.PI / 2).setPosition(o.x, o.y, o.z);
@@ -65,7 +65,7 @@ export class Instanzen {
       for (const o of t.liste) {
         const dx = o.x - auge.x, dz = o.z - auge.z, d = Math.max(0, Math.hypot(dx, dz) - t.radius * 0.6), e = d * zoom / detail;
         if (e * Math.min(1, detail) > g2) continue;
-        if (frustum && d > 90) { KUGEL.center.set(o.x, o.y + t.mitte, o.z); KUGEL.radius = t.radius + 2 + d * 0.06; if (!frustum.intersectsSphere(KUGEL)) continue; } // in der Nähe bleiben Schattenwerfer hinter der Kamera
+        if (frustum && d > (t.daten.klein || t.daten.schattenlos ? 6 : 90)) { KUGEL.center.set(o.x, o.y + t.mitte, o.z); KUGEL.radius = t.radius + 2 + d * 0.06; if (!frustum.intersectsSphere(KUGEL)) continue; } // in der Nähe bleiben Schattenwerfer hinter der Kamera
         const s = e < g0 ? 0 : e < g1 ? 1 : 2;
         if (t.puffer[s]) o.m.toArray(t.puffer[s].array, n[s]++ * 16);
         if (s === 0 && t.puffer[3] && e < innen && imBild(o, t, frustum)) o.m.toArray(t.puffer[3].array, n[3]++ * 16);
@@ -75,7 +75,7 @@ export class Instanzen {
         if (!n[i]) continue;
         p.clearUpdateRanges(); p.addUpdateRange(0, n[i] * 16); p.needsUpdate = true;
       }
-      for (let s = 0; s < 3; s++) for (const im of t.stufen[s]) {
+      for (let s = 0; s < t.stufen.length; s++) for (const im of t.stufen[s]) {
         im.count = n[im.nahbei ? 3 : s]; im.visible = im.count > 0;
       }
     }

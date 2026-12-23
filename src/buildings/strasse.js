@@ -10,7 +10,7 @@ import { buildBush, buildFlowers } from '../nature/nature.js';
 
 const lack = (c) => alsStoff(c, 'lack'), tuch = (c) => alsStoff(c, 'tuch'), holz = (c) => alsStoff(c, 'holz');
 const BLAU = lack(0x2a4d6e), ROT = lack(0x7f2620), GELB = lack(0xbd9124), GRUEN = lack(0x2f5140), CREME = lack(0xb5ad98), DUNKEL = lack(0x24282a), CHROM = alsStoff(0xb0b4b4, 'blank');
-const ERDE = alsStoff(0x3f342a, 'glatt'), TERRA = alsStoff(0x8f5a3f, 'putz'), LATTE = holz(0x7a5f45), PAPIER = alsStoff(0xb9b4a5, 'glatt'), GUSS = alsStoff(0x35383a, 'stahl');
+const BLATT = alsStoff(0x55663c, 'glatt'), ERDE = alsStoff(0x3f342a, 'glatt'), TERRA = alsStoff(0x8f5a3f, 'putz'), LATTE = holz(0x7a5f45), PAPIER = alsStoff(0xb9b4a5, 'glatt'), GUSS = alsStoff(0x35383a, 'stahl');
 const MARKISE = [[tuch(0x8c3b2f), tuch(0xc9c0a8)], [tuch(0x2f5a55), tuch(0xc7bea6)], [tuch(0x35506e), tuch(0xc5bda7)]];
 const OBST = [lack(0xa8421f), lack(0xb98a1f), lack(0x5c7a2c), lack(0x7c1f24), lack(0xb0632a)];
 
@@ -75,7 +75,7 @@ function fahrraeder(ctx) {
   return K.fertig('Fahrräder', 1.1);
 }
 /** Pflanzkübel mit Busch oder Blumen. */
-const kuebel = (blumen) => (ctx) => { const K = start(ctx); if (blumen) { K.kasten(-0.9, 0.9, 0, 0.42, -0.24, 0.24, LATTE); K.optik(() => { K.kasten(-0.86, 0.86, 0.41, 0.435, -0.2, 0.2, ERDE); if (K.nah) for (const y of [0.13, 0.28]) K.kasten(-0.91, 0.91, y, y + 0.012, -0.245, 0.245, DUNKEL); }); if (!K.fern) for (const x of [-0.6, -0.1, 0.42]) pflanze(K, ctx, buildFlowers, x, 0.42, 0, 0.55, x * 7); } else { rund(K, TERRA, 0.36, 0.27, 0.55, 0, 0, 0, 20); K.optik(() => { rund(K, TERRA, 0.4, 0.4, 0.07, 0, 0.52, 0, 20); rund(K, ERDE, 0.34, 0.34, 0.01, 0, 0.585, 0, 14); }); pflanze(K, ctx, buildBush, 0, 0.5, 0, 0.42); } return K.fertig('Pflanzkübel', blumen ? 1 : 0.6); };
+const kuebel = (blumen) => (ctx) => { const K = start(ctx); if (blumen) { K.kasten(-0.9, 0.9, 0, 0.42, -0.24, 0.24, LATTE); K.optik(() => { K.kasten(-0.86, 0.86, 0.41, 0.435, -0.2, 0.2, ERDE); if (K.nah) for (const y of [0.13, 0.28]) K.kasten(-0.91, 0.91, y, y + 0.012, -0.245, 0.245, DUNKEL); }); if (K.nah) for (const x of [-0.45, 0.4]) pflanze(K, ctx, buildFlowers, x, 0.42, 0, 0.6, x * 7); else K.optik(() => K.kasten(-0.82, 0.82, 0.42, 0.6, -0.17, 0.17, BLATT)); } else { rund(K, TERRA, 0.36, 0.27, 0.55, 0, 0, 0, 20); K.optik(() => { rund(K, TERRA, 0.4, 0.4, 0.07, 0, 0.52, 0, 20); rund(K, ERDE, 0.34, 0.34, 0.01, 0, 0.585, 0, 14); }); pflanze(K, ctx, buildBush, 0, 0.5, 0, 0.42); } return K.fertig('Pflanzkübel', blumen ? 1 : 0.6); };
 /** Klapptafel vor einem Laden. */
 const aufsteller = (text) => (ctx) => { const K = start(ctx); K.nur(() => K.kasten(-0.32, 0.32, 0, 1, -0.2, 0.2, LATTE)); K.optik(() => { for (const s of [-1, 1]) K.S.setz(LATTE, new K.T.BoxGeometry(0.64, 1.02, 0.03), [0, 0.5, s * 0.13], [-s * 0.22, 0, 0]); }); if (K.nah) for (const s of [-1, 1]) { const m = ladenschild(ctx, text, 0.54, 0.8, [0, 0, 0], { grund: 0x1d2422, schrift: 0xd9d4c2, leucht: 0 }); if (m) { m.position.set(0, 0.52, s * 0.148); m.rotation.set(s > 0 ? -0.22 : 0.22, s > 0 ? 0 : Math.PI, 0, 'XYZ'); K.g.add(m); } } return K.fertig('Aufsteller', 0.4); };
 /** Litfaßsäule mit Plakaten. */
@@ -95,7 +95,7 @@ function wartehaus(ctx) {
 let glas = null; const scheibe = (T) => glas ||= new T.MeshStandardMaterial({ color: 0xa9bcb8, transparent: true, opacity: 0.2, roughness: 0.05, metalness: 0.1, depthWrite: false });
 /** Drei Mülltonnen und ein paar Kartons an der Wand. */
 function tonnen(ctx) {
-  const K = start(ctx), { S, T } = K; K.nur(() => K.kasten(-1, 0.95, 0, 0.9, 0.1, 0.75, DUNKEL)); [-0.68, 0, 0.64].forEach((x, i) => K.optik(() => { const f = [GUSS, GRUEN, GUSS][i], z = 0.42 + (i % 2) * 0.05; rund(K, f, 0.28, 0.24, 0.78, x, 0, z, 18); if (K.nah) { for (const y of [0.2, 0.45, 0.7]) S.setz(f, new T.TorusGeometry(0.262 + y * 0.03, 0.012, 5, 20), [x, y, z], [Math.PI / 2, 0, 0]); for (let j = 0; j < 14; j++) { const a = j / 14 * 6.283; K.kasten(x + Math.cos(a) * 0.268 - 0.008, x + Math.cos(a) * 0.268 + 0.008, 0.05, 0.74, z + Math.sin(a) * 0.268 - 0.008, z + Math.sin(a) * 0.268 + 0.008, f); } } if (i !== 1) { S.setz(f, new T.SphereGeometry(0.3, K.nah ? 18 : 8, 6, 0, 6.3, 0, 1.57), [x, 0.78, z], [i ? 0.12 : 0, 0, 0], [1, 0.32, 1]); if (K.nah) S.setz(f, new T.TorusGeometry(0.06, 0.012, 5, 10, Math.PI), [x, 0.86, z]); } else if (K.nah) for (let j = 0; j < 3; j++) S.setz([DUNKEL, PAPIER, DUNKEL][j], new T.SphereGeometry(0.16, 9, 7), [x - 0.08 + j * 0.09, 0.8, z + (j % 2) * 0.1], [j, 0, 0], [1, 0.8, 1]); }));
+  const K = start(ctx), { S, T } = K; K.nur(() => K.kasten(-1, 0.95, 0, 0.9, 0.1, 0.75, DUNKEL)); [-0.68, 0, 0.64].forEach((x, i) => K.optik(() => { const f = [GUSS, GRUEN, GUSS][i], z = 0.42 + (i % 2) * 0.05; rund(K, f, 0.28, 0.24, 0.78, x, 0, z, 18); if (K.nah) { for (const y of [0.2, 0.45, 0.7]) S.setz(f, new T.TorusGeometry(0.262 + y * 0.03, 0.012, 5, 20), [x, y, z], [Math.PI / 2, 0, 0]); for (let j = 0; j < 14; j++) { const a = j / 14 * 6.283; K.kasten(x + Math.cos(a) * 0.268 - 0.008, x + Math.cos(a) * 0.268 + 0.008, 0.05, 0.74, z + Math.sin(a) * 0.268 - 0.008, z + Math.sin(a) * 0.268 + 0.008, f); } } if (i !== 1) { S.setz(f, new T.SphereGeometry(0.3, K.nah ? 18 : 8, 6, 0, 6.3, 0, 1.57), [x, 0.78, z], [i ? 0.12 : 0, 0, 0], [1, 0.32, 1]); if (K.nah) S.setz(f, new T.TorusGeometry(0.06, 0.012, 5, 10, Math.PI), [x, 0.86, z]); } else if (K.nah) for (let j = 0; j < 3; j++) S.setz(DUNKEL, new T.SphereGeometry(0.16, 9, 7), [x - 0.08 + j * 0.09, 0.8, z + (j % 2) * 0.1], [j, 0, 0], [1, 0.8, 1]); }));
   return K.fertig('Mülltonnen', 1.1);
 }
 /** Kanaldeckel (Dampf steigt in stadtleben.js auf) und Gullyrost am Bordstein: nur Optik, liegt auf der Fahrbahn. */
@@ -104,8 +104,11 @@ const gully = (ctx) => { const K = start(ctx); K.optik(() => { if (K.fern) retur
 
 /** Was an der Hauswand stehen darf: [Kürzel, halbe Breite]. */
 export const WAND = [['cafe1', 2.6], ['cafe2', 2.6], ['cafe3', 2.6], ['auslage', 1.45], ['tonnen', 1.05], ['blumenkasten', 0.95], ['kuebel', 0.45], ['aufsteller1', 0.4], ['aufsteller2', 0.4]];
+/** Kleinkram: nah sichtbar, Schatten nur aus der Nähe (Instanzen liest userData.klein). */
+const klein = (o) => Object.fromEntries(Object.entries(o).map(([k, fn]) => [k, (ctx) => { const g = fn(ctx); g.userData.klein = true; return g; }]));
 /** Kürzel → Baufunktion. */
 export const STRASSE = {
-  strassenbaum: strassenbaum('birke', 0.82), strassenbaum2: strassenbaum('eiche', 0.72), cafe1: cafe(0), cafe2: cafe(1), cafe3: cafe(2), auslage, tonnen, zeitungskasten, briefkasten, telefon, parkuhr, fahrraeder, kuebel: kuebel(false), blumenkasten: kuebel(true),
-  aufsteller1: aufsteller('SUPPE'), aufsteller2: aufsteller('KAFFEE'), litfass, wartehaus, deckel, gully,
+  strassenbaum: strassenbaum('birke', 0.82), strassenbaum2: strassenbaum('eiche', 0.72), litfass, wartehaus,
+  ...klein({ cafe1: cafe(0), cafe2: cafe(1), cafe3: cafe(2), auslage, tonnen, zeitungskasten, briefkasten, telefon, parkuhr, fahrraeder, kuebel: kuebel(false), blumenkasten: kuebel(true),
+  aufsteller1: aufsteller('SUPPE'), aufsteller2: aufsteller('KAFFEE'), deckel, gully }),
 };

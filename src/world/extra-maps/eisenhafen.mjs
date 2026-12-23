@@ -36,13 +36,26 @@ export function ausbau({ haeuser, bloecke, objekte, punkte, kanten, obj, pt, ket
     for (let i = 0; i < n; i++) if (h.geschaeft || z() < 0.6) { const t = h.geschaeft ? l[i % l.length] : wahl(l); for (let v = 0; v < 6; v++) if (setze(t, (z() - 0.5) * (h.b - 2 * MASS[t][0] - 0.4))) break; }
   }
 
+  // ---------- Licht an den Häusern: Neonschilder zwischen den Fenstern, LED-Leisten, Laufschriften ----------
+  const G = 3.15, NEON = ['neonanker', 'neonbar', 'neontanz', 'neonkino', 'neonfisch', 'neonkaffee'];
+  for (const { typ, x, front, dir } of haeuser) {
+    const h = HAUSTYPEN[typ], rot = dir > 0 ? 0 : 2, m = Math.floor((h.b - 1) / 2.45), an = (t, u, y) => obj(t, x + dir * u, front, rot, { y: +(G + y).toFixed(2) }), spalte = (k) => (k - (m - 2) / 2) * 2.45; // Mitte zwischen zwei Fensterachsen
+    if (/^hoch/.test(typ)) { const l = 'led' + h.n + wahl(['a', 'b', 'c']); if (z() < 0.75) for (const s of [-1, 1]) an(l, s * (h.b / 2 - 0.3), 1.2); if (!h.schild && z() < 0.6) an(wahl(['laufschrift1', 'laufschrift2', 'laufschrift3']), 0, 3.42); continue; }
+    if (typ === 'nadel') { for (const s of [-1, 1]) { an('led5a', s * (h.b / 2 - 0.3), 1.2); } an('laufschrift1', 0, 3.42); continue; }
+    if (typ === 'buero1') { if (z() < 0.35) an(wahl(['laufschrift1', 'laufschrift2']), 0, 3.42); continue; }
+    if (h.skelett || h.nutzung === 'lager') continue; const f = !h.fahne && h.leiter !== 'vorn' && z() < (h.erd === 'laden' ? 0.85 : 0.22); if (f && m > 2) an(wahl(NEON), spalte(z() < 0.5 ? 0 : m - 2), 4.3);
+    if (h.erd === 'laden' && z() < 0.75) { const t = h.tuer ?? Math.floor(m / 2), k = t > 0 && z() < 0.5 ? t - 1 : Math.min(m - 1, t + 1); if (k !== t) an(z() < 0.5 ? 'offen' : 'offen2', (k - (m - 1) / 2) * 2.45, 1.95); }
+  }
+  // Lichterketten über den Straßen zwischen zwei Häuserzeilen
+  const haus = new Set(bloecke.filter(b => b.art === 'haus').map(b => b.x + ',' + b.z)); for (const b of bloecke) if (b.art === 'haus' && haus.has(b.x + ',' + (b.z + 70)) && z() < 0.45) { const t = z() < 0.4 ? 'lichterkette2' : 'lichterkette', u0 = -30 + z() * 24; for (let i = 0; i < 4; i++) obj(t, b.x + u0 + i * 7.5, b.z + 35, 0, { y: 9.9 }); }
+
   // ---------- Bordsteine: Bäume, Parkuhren, Kästen, Haltestellen, Gullys ----------
   const halte = (bahn?.halte || []).map(q => q + 20), anBahn = (x, zz) => bahn && Math.abs(x - bahn.x) < 13 && (Math.abs(x - bahn.x) < 9 || halte.some(q => Math.abs(q - zz) < 26));
   for (const b of bloecke) {
-    const hx = b.w / 2, hz = b.d / 2, park = b.art === 'park', baum = z() < 0.5 ? 'strassenbaum' : 'strassenbaum2';
+    const hx = b.w / 2, hz = b.d / 2, park = b.art === 'park', baum = z() < 0.25 ? 'strassenbaum' : 'strassenbaum2';
     for (const s of [-1, 1]) {
       const kante = b.z + s * hz, rot = s > 0 ? 0 : 2;
-      for (let u = -hx + 7; u < hx - 6; u += 7) { const x = b.x + u + (z() - 0.5) * 1.2; if (anBahn(x, kante)) continue; if (z() < 0.62) stelle(baum, x, kante - s * 0.62, 0); }
+      for (let u = -hx + 7; u < hx - 6; u += 7) { const x = b.x + u + (z() - 0.5) * 1.2; if (anBahn(x, kante)) continue; if (z() < 0.45) stelle(baum, x, kante - s * 0.62, 0); }
       for (let u = -hx + 9.5; u < hx - 8; u += 6.8) { const x = b.x + u; if (!park && z() < 0.5) stelle('parkuhr', x, kante - s * 0.28, rot); }
       if (!park) for (const [t, p] of [['briefkasten', 0.3], ['zeitungskasten', 0.45], ['fahrraeder', 0.35]]) if (z() < p) for (let v = 0; v < 5; v++) if (stelle(t, b.x + (z() - 0.5) * (b.w - 16), kante - s * (0.12 + MASS[t][1]), rot === 0 ? 2 : 0)) break; // Vorderseite zum Gehweg
       for (const u of [-hx + 12, hx - 12]) if (z() < 0.8) obj('gully', b.x + u, kante + s * 0.3, 0);
@@ -56,7 +69,7 @@ export function ausbau({ haeuser, bloecke, objekte, punkte, kanten, obj, pt, ket
       if (z() < 0.35) { const x = ax + s * 3.6, q = b.z + (z() - 0.5) * (b.d - 24); obj('deckel', x, q, 0, { y: 3.005 }); if (z() < 0.6) dampf.push([+x.toFixed(2), +q.toFixed(2)]); }
     }
     if (b.art === 'platz') { // Plätze: Rand mit Bäumen, Beeten und Bänken; die Mitte bleibt offen
-      const px = hx - 7.5, pz = hz - 6.5; for (const s of [-1, 1]) { for (let u = -px; u <= px; u += 8) { stelle(z() < 0.75 ? 'strassenbaum2' : 'eiche', b.x + u, b.z + s * pz, 0); stelle('beet', b.x + u + 4, b.z + s * pz, 0); stelle('bank', b.x + u + 4, b.z + s * (pz - 1.6), s > 0 ? 2 : 0); } for (let u = -pz + 7; u <= pz - 6; u += 7) stelle('strassenbaum2', b.x + s * px, b.z + u, 0); }
+      const px = hx - 7.5, pz = hz - 6.5; for (const s of [-1, 1]) { for (let u = -px; u <= px; u += 16) { stelle('strassenbaum2', b.x + u, b.z + s * pz, 0); stelle('beet', b.x + u + 4, b.z + s * pz, 0); stelle('bank', b.x + u + 4, b.z + s * (pz - 1.6), s > 0 ? 2 : 0); } for (let u = -pz + 7; u <= pz - 6; u += 14) stelle('strassenbaum2', b.x + s * px, b.z + u, 0); }
       for (const [u, v] of [[-10, -11], [10, 11], [-25, 5], [25, -5]]) stelle('litfass', b.x + u, b.z + v, 0);
     }
   }
@@ -79,11 +92,11 @@ export function ausbau({ haeuser, bloecke, objekte, punkte, kanten, obj, pt, ket
     else if (a === 'lager') { for (const [x, q, r] of [[-531, -20, 0], [-531, -6, 0], [-531, 8, 0], [-531, 22, 0]]) obj(wahl(['stapel1', 'stapel3', 'contoffen', 'cont1']), x, m + q, r); for (const q of [-22, -12, -2, 10, 21]) obj(wahl(['ladung', 'trommeln', 'stapler', 'ladung']), -520 + (z() - 0.5) * 3, m + q, Math.floor(z() * 4)); obj('transporter', -509, m - 14, 0); obj('pickup', -509, m + 12, 2); obj('kiosk', -512, m, 1); }
     else if (a === 'fisch') { for (const x of [-536, -529, -521]) for (const q of [-24, -15, 14, 23]) if (z() < 0.85) obj(wahl(['netze', 'netze', 'ladung', 'netze']), x + z() * 2, m + q, Math.floor(z() * 4)); obj('contoffen', -512, m + 18, 0); obj('pickup', -511, m - 14, 2); obj('kiosk', -527, m - 2, 1); obj('stellung', -534, m + 4, 3); }
     else { for (const [x, q] of [[-530, -10], [-520, 6], [-512, -16]]) obj('stellung', x, m + q, Math.floor(z() * 4)); for (const q of [-20, -4, 12]) obj('bank', -546, m + q, 1); }
-    for (const q of [-24, 0, 24]) obj('laterne', KW + 19.6, m + q, 1);
+    obj('flutlicht', KW + 19.6, m - 12, 1); obj('flutlicht', KW + 19.6, m + 20, 3);
   });
-  for (const q of [-8, 178]) obj('stellung', KW + 9, q, 3); obj('hafentor', -498.6, 35 + 0.5, 1);
+  for (const q of [-8, 178]) obj('stellung', KW + 9, q, 3); obj('hafentor', -498.6, 35, 1); obj('neonwestkai', -498.5, 35, 1, { y: 7.65 });
   // Fischereihafen: drei Stege mit Kuttern
-  [[-335, 'kutter1', 'kutter2'], [-298, 'kutter3', 'ruderboot'], [-250, 'kutter2', 'kutter1']].forEach(([q, a, b]) => { wasser('steg', KW, q, 3); kanten.push([pt(SP[0], q), reihen[0][0]]); wasser(a, KW - 15.5 - z() * 2, q - 4.4, 1); wasser(b, KW - 14 - z() * 2, q + (b === 'ruderboot' ? 2.7 : 4.4), 3); });
+  [[-335, 'kutter1', 'kutter2'], [-298, 'kutter3', 'ruderboot'], [-250, 'kutter2', 'kutter1']].forEach(([q, a, b]) => { wasser('steg', KW, q, 3); kanten.push([pt(SP[0], q), reihen[0][0]]); wasser(a, KW - 15.5 - z() * 2, q - 4.4, 1); wasser(b, KW - 25 - z(), q + (b === 'ruderboot' ? 2.7 : 4.4), 3); });
   wasser('kutter3', KW - 26, 372, 1); wasser('kutter1', KW - 3.2, 330, 0); wasser('ruderboot', KW - 2.2, 306, 2);
   // Mole mit Leuchtturm, außen Wasserbausteine
   obj('leuchtturm', -640, 396, 0); for (let x = -643; x < -562; x += 10) { obj('steinwurf', x, 404, 1); } for (const q of [393, 399]) obj('steinwurf', -648, q, 0); for (let x = -643; x < -600; x += 10) obj('steinwurf', x, 388, 3); for (const x of [-575, -595, -615]) { obj('laterne', x, 389, 2); obj('bank', x - 6, 402, 2); }

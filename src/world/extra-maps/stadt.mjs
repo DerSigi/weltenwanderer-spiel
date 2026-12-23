@@ -68,7 +68,7 @@ export function stadtPlan({ id, name, description, spalten, zeilen, size, vierte
     obj('ampel', x + hx - 0.5, zz + hz - 0.5, 0); obj('ampel', x - hx + 0.5, zz - hz + 0.5, 2);
     if (z() < 0.7) obj('hydrant', x - 20 + z() * 8, zz + hz - 0.5, 0); if (z() < 0.7) obj('hydrant', x + 12 + z() * 8, zz - hz + 0.5, 0);
     if (v.leer) return;
-    const autos = v.autos || ['limo', 'limo2', 'kombi', 'kombi2', 'taxi', 'taxi', 'transporter', 'wrack', 'wrack'];
+    const autos = v.autos || ['limo', 'limo2', 'limo3', 'klein', 'klein2', 'kombi', 'kombi2', 'pickup', 'taxi', 'taxi', 'transporter', 'wrack'];
     for (const s of [-1, 1]) for (let u = -hz + 7; u < hz - 6; u += 6.6) if (z() < 0.42) obj(wahl(autos), x + s * (hx + 1.15 + z() * 0.25), zz + u, s > 0 ? 2 : 0);
     const seite = z() < 0.5 ? 1 : -1; for (let u = -hx + 9; u < hx - 8; u += 6.8) if (z() < 0.36 && Math.abs(u) > 8) obj(wahl(autos), x + u, zz + seite * (hz + 1.15 + z() * 0.2), seite > 0 ? 1 : 3);
     // Barrikaden mitten im Block (nicht auf den Übergängen)

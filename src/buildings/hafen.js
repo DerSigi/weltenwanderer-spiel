@@ -70,7 +70,7 @@ function container(K, x, y, z, nr, { L = 12.2, offen = false } = {}) {
     else { K.kasten(x - b + 0.05, x + b - 0.05, y + 0.1, y + H - 0.1, z - h + 0.02, z - h + 0.06, F); for (let i = 0; i < 6; i++) K.kasten(x - b + 0.2 + i * 0.38, x - b + 0.34 + i * 0.38, y + 0.15, y + H - 0.15, z - h - 0.005, z - h + 0.03, F);
       for (const s of [-1, 1]) { K.kasten(x + s * 0.57 - 0.55, x + s * 0.57 + 0.55, y + 0.14, y + H - 0.13, z + h - 0.05, z + h + 0.01, F); for (const q of [0.25, 0.85]) { stange(K, [x + s * q, y + 0.1, z + h + 0.04], [x + s * q, y + H - 0.1, z + h + 0.04], 0.018, STAHL, 6); K.kasten(x + s * q - 0.03, x + s * q + 0.2, y + 1.1, y + 1.15, z + h + 0.03, z + h + 0.07, STAHL); } } }
   });
-  if (!K.fern && !offen) for (const s of [-1, 1]) K.bild(aufschrift(K.ctx, REEDEREI[nr % REEDEREI.length], Math.min(6.4, L * 0.52), 0.95, [x + s * (b + 0.012), y + 1.5, z], { ry: s * Math.PI / 2 }));
+  if (K.nah && !offen) for (const s of [-1, 1]) K.bild(aufschrift(K.ctx, REEDEREI[nr % REEDEREI.length], Math.min(6.4, L * 0.52), 0.95, [x + s * (b + 0.012), y + 1.5, z], { ry: s * Math.PI / 2 }));
 }
 function mitBild(ctx) { const K = start(ctx), l = []; K.ctx = ctx; K.bild = (m) => { if (m) l.push(m); }; const f = K.fertig; K.fertig = (...a) => { const g = f(...a); for (const m of l) g.add(m); return g; }; return K; }
 const stapel = (name, liste, fuss) => (ctx) => { const K = mitBild(ctx); for (const [x, y, z, nr, o] of liste) container(K, x, y * 2.6, z, nr, o); return K.fertig(name, fuss); };
@@ -151,11 +151,11 @@ export function buildFrachter(ctx) {
   const h = 2.8, A = D, B = A + h, C = B + h, X = 4.9, z0 = -41, z1 = -26, tuer = (u) => [u - 0.6, u + 0.6, 0, 2.15], F = AUFBAU;
   wand(K, 'z', X, z0, z1, A, B - 0.15, F, [[-39.4, -38.6, 1, 1.8], tuer(-32.5), [-29.4, -28.6, 1, 1.8]]); wand(K, 'z', -X, z0, z1, A, B - 0.15, F, [tuer(-37), [-33.4, -32.6, 1, 1.8], [-29.4, -28.6, 1, 1.8]]); wand(K, 'x', z0, -X, X, A, B - 0.15, F, [[-2.4, -1.6, 1, 1.8], [1.6, 2.4, 1, 1.8]]); wand(K, 'x', z1, -X, X, A, B - 0.15, F, [[-3.4, -2.6, 1, 1.8], tuer(0), [2.6, 3.4, 1, 1.8]]);
   const s0 = -27.2, s1 = -31.5; // Lauf der Treppen
-  K.kasten(-X - 1.6, X, B - 0.15, B, z0 - 1, z1 + 0.9, DECKROT); K.kasten(X, X + 1.6, B - 0.15, B, z0 - 1, s1 + 0.02, DECKROT); treppe(K, X + 0.25, X + 1.5, s0, s1, A, B, STAHL, [0, 1]);
+  K.kasten(-X - 1.6, X, B - 0.15, B, z0 - 1, z1 + 0.9, DECKROT); K.kasten(X, X + 1.6, B - 0.15, B, z0 - 1, s1 + 0.02, DECKROT); treppe(K, X + 0.06, X + 1.5, s0, s1, A, B, STAHL, [0, 1]);
   wand(K, 'z', X, z0 + 1, z1, B, C - 0.15, F, [[-38.4, -37.6, 1, 1.8], tuer(-33.5), [-29.4, -28.6, 1, 1.8]]); wand(K, 'z', -X, z0 + 1, z1, B, C - 0.15, F, [[-37.6, -36.8, 1, 1.8], tuer(-34.5), [-29.4, -28.6, 1, 1.8]]); wand(K, 'x', z0 + 1, -X, X, B, C - 0.15, F, [[-2.4, -1.6, 1, 1.8], [1.6, 2.4, 1, 1.8]]); wand(K, 'x', z1, -X, X, B, C - 0.15, F, [[-3.4, -2.6, 1, 1.8], tuer(0), [2.6, 3.4, 1, 1.8]]);
   wand(K, 'x', -33, -X, X, B, C - 0.15, F, [[-3.3, -2.1, 0, 2.15], [2.1, 3.3, 0, 2.15]]); // Trennwand der Kammern
   const BW = X + 1.6; reling(K, [-BW, B, z1 + 0.85], [X, B, z1 + 0.85]); reling(K, [-BW, B, z0 - 0.95], [BW, B, z0 - 0.95]); reling(K, [BW, B, z0 - 0.95], [BW, B, s1]); reling(K, [-BW, B, z0 - 0.95], [-BW, B, z1 + 0.85]); reling(K, [X + 0.02, B, z1 + 0.85], [X + 0.02, B, z1]);
-  K.kasten(-X, X + 1.6, C - 0.15, C, z0 + 1, z1 + 0.3, DECKROT); K.kasten(-X - 1.6, -X, C - 0.15, C, z0 + 1, s1 + 0.02, DECKROT); treppe(K, -X - 1.4, -X - 0.15, s0, s1, B, C, STAHL, [1, 0]);
+  K.kasten(-X, X + 1.6, C - 0.15, C, z0 + 1, z1 + 0.3, DECKROT); K.kasten(-X - 1.6, -X, C - 0.15, C, z0 + 1, s1 + 0.02, DECKROT); treppe(K, -X - 1.45, -X - 0.06, s0, s1, B, C, STAHL, [1, 0]);
   const cz0 = -36, cz1 = z1; wand(K, 'x', cz1, -X, X, C, C + 2.6, F, [[-4.6, -1.7, 1, 2.05], [-1.5, 1.5, 1, 2.05], [1.7, 4.6, 1, 2.05]]); wand(K, 'x', cz0, -X, X, C, C + 2.6, F, [tuer(0)]); wand(K, 'z', X, cz0, cz1, C, C + 2.6, F, [tuer(-33.4), [-31.8, -26.5, 1, 2.05]]); wand(K, 'z', -X, cz0, cz1, C, C + 2.6, F, [tuer(-33.4), [-31.8, -26.5, 1, 2.05]]);
   K.kasten(-X - 0.3, X + 0.3, C + 2.6, C + 2.75, cz0 - 0.3, cz1 + 0.5, DECKROT);
   reling(K, [BW, C, z0 + 1.05], [BW, C, z1 + 0.25]); reling(K, [-BW, C, z0 + 1.05], [-BW, C, s1]); reling(K, [-BW, C, z0 + 1.05], [BW, C, z0 + 1.05]); reling(K, [X + 0.05, C, z1 + 0.25], [BW, C, z1 + 0.25]);
