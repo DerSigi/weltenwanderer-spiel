@@ -18,7 +18,7 @@ const feinRegler = ([k, name, hinweis = '']) => `<div class="me-zeile me-fein"><
 const text2 = (v) => v.toFixed(2).replace('.', ',');
 
 const ANLEITUNG = 'Klicke auf ein Feld und drücke dann die neue Taste. Auch Maustasten und das Mausrad gehen. Entf leert ein Feld.';
-const FESTE = [['Pause', 'Esc'], ['Steuerung', 'F1'], ['Geräusch-Anzeige', 'F2'], ['Ton', 'F3'], ['Grafik', 'F4'], ['Leistung', 'F6'], ['Tailscale-Menü', 'F8'], ['Runde starten, zurück zur Lobby', 'Enter'], ['Emote im Rad wählen', '1 bis 8'], ['Ausrüstung vor dem Wiedereinstieg', '1 bis 5']];
+const FESTE = [['Pause', 'Esc'], ['Steuerung', 'F1'], ['Geräusch-Anzeige', 'F2'], ['Ton', 'F3'], ['Grafik', 'F4'], ['Leistung', 'F6'], ['Anzeige', 'F7'], ['Tailscale-Menü', 'F8'], ['Runde starten, zurück zur Lobby', 'Enter'], ['Emote im Rad wählen', '1 bis 8'], ['Ausrüstung vor dem Wiedereinstieg', '1 bis 5']];
 
 function createTasten() {
   const el = document.getElementById('help'), gruppen = [...new Set(AKTIONEN.map(a => a.gruppe))];

@@ -25,7 +25,7 @@ const CSS = `
 #endtabelle .modustabelle:has(tr:nth-child(9)) td{padding-block:1px}@media(max-height:640px){#endtabelle{max-height:34vh;overflow:auto}}
 #hud.modus :is(#topbar,#outzone,#medlist,#synlist),#hud.modus:not(.kauf) :is(#shwrap,#gearlist){display:none!important}
 #modus .leben{display:flex;gap:4px;flex:1}#modus .r .leben{flex-direction:row-reverse}#modus .leben i{width:clamp(9px,1.25vmin,18px);height:clamp(9px,1.25vmin,18px);background:var(--f)}#modus .leben i.tot{background:#ece7db2e}
-#hud.modus #death{top:max(24%,calc(var(--hud-edge) + 128px))}#hud.modus #scoreboard{min-width:0;top:max(20%,calc(var(--hud-edge) + 124px))}#hud.modus #scoreboard .modustabelle{border:0;padding:0}#hud.modus #scoreboard div{border:0}#hud.kauf #scoreboard{width:max-content;max-width:94vw}#hud.kauf .modustabelle td:first-child{white-space:nowrap}#hud.kauf:has(#scoreboard[style*=block]) #death{visibility:hidden}
+#hud.modus #death{top:max(24%,calc(var(--hud-edge) + 128px))}#hud.modus #scoreboard{min-width:0;width:max-content;max-width:94vw;top:max(20%,calc(var(--hud-edge) + 124px))}#hud.modus #scoreboard .modustabelle{border:0;padding:0}#hud.modus #scoreboard div{border:0}#hud.kauf .modustabelle td:first-child{white-space:nowrap}#hud.kauf:has(#scoreboard[style*=block]) #death{visibility:hidden}
 @media(max-width:700px){#einstieg li{min-width:0;padding:6px}#einstieg li span{display:none}.modustabelle.zwei{grid-template-columns:1fr}}`;
 
 const zeit = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };

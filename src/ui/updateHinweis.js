@@ -19,5 +19,7 @@ export function updateGetrennt() {
   const versuch = () => fetch(location.href, { cache: 'no-store' }).then(r => { if (!r.ok) throw 0; location.reload(); }).catch(() => setTimeout(versuch, 1500));
   setTimeout(versuch, 1000 + Math.random() * 1500); return true; // etwas verteilt, damit nicht alle zugleich laden
 }
+/** Vor einem Neuladen aufrufen: danach tritt die Seite von selbst wieder bei. */
+export function merkeWieder() { try { sessionStorage.setItem(WIEDER, '1'); } catch (e) {} }
 /** Nach dem Neuladen wegen eines Updates: einmal selbst wieder beitreten. */
 export function wiederBeitreten() { try { const w = sessionStorage.getItem(WIEDER); sessionStorage.removeItem(WIEDER); return !!w; } catch (e) { return false; } }

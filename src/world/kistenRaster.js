@@ -34,6 +34,7 @@ export function kistenBei(liste, x, z, weit) {
 /** Sichtbare und bedienbare Kisten für die ganze aktuelle Zelle vorhalten.
  * Beim Wechsel auch weit zurückgelassene Modelle aus der Szene nehmen. */
 export function kistenUmfeld(liste, entfernen) {
+  raster.delete(liste); // main.js füllt beim Kartenwechsel dieselbe Liste neu: das alte Raster zeigt auf Kisten der vorigen Karte
   const nachId = new Map();
   let weit = 0, spalte, zeile, nah = [];
   for (const k of liste) {

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { createHimmel } from './render/himmel.js';
 import { createGrafik } from './render/grafik.js';
 import { createTakt } from './render/grafikWerte.js';
-import { updateNachricht, updateGetrennt, wiederBeitreten } from './ui/updateHinweis.js';
+import { updateNachricht, updateGetrennt, wiederBeitreten, merkeWieder } from './ui/updateHinweis.js';
 import { ladeTexturen } from './render/texturen.js';
 import { TEXTUREN } from './render/texturDateien.js';
 import { toon, palette, mesh } from './world/materials.js';
@@ -70,6 +70,11 @@ import { createBotsMenue } from './ui/botsMenue.js';
 import * as Tasten from './game/tasten.js';
 import { kbd, kbdLaufen } from './game/tasten.js';
 import { createSteuerung, steuerung } from './ui/steuerung.js';
+import { anzeige, createAnzeige } from './ui/anzeige.js';
+import { toast, verbindungWeg } from './ui/meldungen.js';
+import { createHinweise } from './ui/hinweise.js';
+import { createKartenwahl } from './ui/kartenwahl.js';
+import { createTastatur } from './ui/tastatur.js';
 import { kartenBild } from './ui/kartenBilder.js';
 import * as Konto from './game/konto.js';
 import { darfMesser } from './net/skinIds.js';
@@ -212,6 +217,7 @@ function tasteRunter(e) {
   if (started && e.code === 'F2') { e.preventDefault(); if (!e.repeat) soundViz.toggle(); return; }
   if (e.code === 'F3') { e.preventDefault(); if (!e.repeat) audioSettings.toggle(); return; }
   if (e.code === 'F4') { e.preventDefault(); if (!e.repeat) grafikSettings.toggle(); return; }
+  if (e.code === 'F7') { e.preventDefault(); if (!e.repeat) anzeigeSettings.toggle(); return; }
   if (e.code === 'F6') { e.preventDefault(); if (!e.repeat) leistung.toggle(); return; }
   if (e.target.closest?.(e.code === 'KeyT' ? 'input,select' : 'input,select,button')) return; // T öffnet den Chat auch, wenn zuletzt ein Knopf der Lobby geklickt wurde
   if (started && (e.roh === 'Tab' || (!lobby.visible && (/^(Space|Alt|Arrow|Quote|Slash|Backspace)/.test(e.roh) || (e.ctrlKey && isLocked()))))) e.preventDefault(); // sonst öffnet der Browser Menüs oder lädt neu
@@ -224,6 +230,7 @@ function tasteRunter(e) {
     if (e.code === 'Enter') { if (!me.alive && game.phase !== 'lobby') zurLobby(); else partyAction('start'); }
     return;
   }
+  hinweise.taste(e.code);
   if (wiederholung.taste(e.code)) { e.preventDefault(); return; } // Play of the Game: Leertaste oder Enter überspringt
   if (ehrung.laeuft && e.code !== 'Escape') { if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); ehrung.weiter(); } return; }
   if (e.code === 'Mouse0' || e.code === 'Mouse2') { mausRunter(e.code); return; } // auch wenn Schießen oder Zielen auf einer Taste liegt
@@ -824,14 +831,20 @@ function fire() {
 }
 function onHitRemote(r, dmg, head, w = currentWeapon()?.w) {
   damageNumber(r.cur.clone().setY(r.cur.y + 2), dmg, head);
-  if (r.dummy) { r.leben.treffer(); r.hp -= dmg; if (r.hp <= 0 && r.alive) { r.killerPos = me.pos.clone(); r.alive = false; addKill(me.name, 'Übungspuppe', w); setTimeout(() => { r.hp = 100; r.alive = true; }, 8000); } return; }
+  if (r.dummy) { r.leben.treffer(); r.hp -= dmg; if (r.hp <= 0 && r.alive) { r.killerPos = me.pos.clone(); r.alive = false; addKill(me.name, 'Übungspuppe', w, false, 'k'); showHitmarker(true); setTimeout(() => { r.hp = 100; r.alive = true; }, 8000); } return; }
   if (!r.down) r.meinTreffer = { w, kopf: head, weit: me.pos.distanceTo(r.cur) }; // für die täglichen Aufgaben: wie die Eliminierung zustande kam
   net.send({ t: 'hit', target: r.id, dmg, head, w });
 }
 
 // ---------- HUD ----------
 // Nachlade-Anzeige mit Fortschrittsbalken (bei Patronen einzeln: Zähler)
-let reloadShown = '';
+let reloadShown = '', magazinText = '';
+/** Unter dem Fadenkreuz: ans Nachladen erinnern, wenn das Magazin fast leer ist */
+function hudMagazin(cw) {
+  const an = anzeige.magazin && cw && me.alive && !me.down && !me.air && !me.sitz && !(me.reloadT > 0) && !me.using && fuellung(cw, cw.def), rest = an && me.ammo[cw.def.ammo] > 0;
+  const text = !an ? '' : rest ? `${kbd('KeyR')} Nachladen` : cw.ammo > 0 ? '' : 'Keine Munition mehr'; if (text === magazinText) return;
+  const el = $('magazin'); magazinText = text; el.innerHTML = text; el.style.display = text ? 'block' : 'none'; el.classList.toggle('leer', !rest);
+}
 function hudReload(cw) {
   const on = me.reloadT > 0 && cw && me.alive, el = $('reload');
   if (!on) { if (reloadShown) { el.style.display = 'none'; reloadShown = ''; } return; }
@@ -839,7 +852,6 @@ function hudReload(cw) {
   if (text !== reloadShown) { el.innerHTML = `${text}<i><b></b></i>`; el.style.display = 'block'; reloadShown = text; }
   el.querySelector('b').style.width = (cw.def.rl === 'shell' ? cw.ammo / cw.def.mag : 1 - me.reloadT / me.reloadDur) * 100 + '%';
 }
-function toast(text, color) { const t = $('toast'); t.textContent = text; t.style.color = color || '#fff'; t.classList.remove('show'); void t.offsetWidth; t.classList.add('show'); }
 const chat = createChat({
   eltern: document.body, senden: (m) => net?.send({ t: 'chat', ...m }), inLobby: () => lobby.visible, leute: chatLeute, team: () => game.phase !== 'lobby' && !!me.inMatch && mitTeams(),
   auf() { for (const k in keys) keys[k] = false; firing = fireHeld = adsHeld = false; stopHelp(); modus.kauf?.loslassen(); },
@@ -855,9 +867,10 @@ function chatZeigen(m) {
   const ich = m.kanal !== 'privat' && (m.ich || m.id === me.id), fig = ich ? me : remotes.get(platz), name = m.name ?? nameOf(m.id).replace(/ · Bot$/, '');
   const nr = m.von ?? m.an ?? (h ? h.leute.find(p => p.id === m.id)?.c : fig?.bot ? null : m.id); chat.zeige(m, name, fig?.color, !ich && nr ? { an: nr, name } : null, m.clan || clan.kuerzel(ich ? me.id : platz));
 }
-function showHitmarker() { const h = $('hitmarker'); h.classList.remove('show'); void h.offsetWidth; h.classList.add('show'); sound.hit(); }
+/** kill: größer und rot, ohne den Trefferton */
+function showHitmarker(kill) { const h = $('hitmarker'); h.classList.toggle('kill', !!kill); h.classList.remove('show'); void h.offsetWidth; h.classList.add('show'); if (!kill) sound.hit(); }
 const dmgNums = [];
-function damageNumber(p, dmg, head) { const el = document.createElement('div'); el.className = 'dmg' + (head ? ' head' : ''); el.textContent = dmg; $('hud').appendChild(el); dmgNums.push({ el, p, t: 0 }); }
+function damageNumber(p, dmg, head) { if (!anzeige.schaden) return; const el = document.createElement('div'); el.className = 'dmg' + (head ? ' head' : ''); el.textContent = dmg; $('hud').appendChild(el); dmgNums.push({ el, p, t: 0 }); }
 function updateDamageNumbers(dt) {
   for (let i = dmgNums.length - 1; i >= 0; i--) {
     const d = dmgNums[i]; d.t += dt; d.p.y += dt * 0.8;
@@ -868,20 +881,24 @@ function updateDamageNumbers(dt) {
   }
 }
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+/** Magazinstand als Klasse: leer, knapp (höchstens ein Viertel) oder nichts */
+const fuellung = (it, d) => (it.ammo <= 0 ? ' leer' : it.ammo <= d.mag / 4 ? ' knapp' : '');
 function hudInventory() {
   $('slots').innerHTML = me.inv.map((it, i) => {
     if (!it) return ''; // leerer Platz: nichts anzeigen
     const d = WEAPONS[it.w], r = RARITIES[d.rarity];
-    return `<div class="slot${i === me.slot ? ' active' : ''}" style="--rc:${r.css}"><span class="key">${i + 1}</span><span class="wn">${esc(d.name)}</span><span class="wr">${AMMO[d.ammo].name}</span><span class="am">${it.ammo}<small>/${me.ammo[d.ammo] || 0}</small></span></div>`;
+    return `<div class="slot${i === me.slot ? ' active' : ''}${fuellung(it, d)}" style="--rc:${r.css}"><span class="key">${i + 1}</span><span class="wn">${esc(d.name)}</span><span class="wr">${AMMO[d.ammo].name}</span><span class="am">${it.ammo}<small>/${me.ammo[d.ammo] || 0}</small></span></div>`;
   }).join('');
   $('slots').innerHTML += `<div class="slot messer${haltMesser() ? ' active' : ''}"><span class="key">3</span><span class="wn">${esc(messerById(messerSkin()).name)}</span></div>`;
-  $('ammolist').innerHTML = Object.entries(me.ammo).filter(([, n]) => n > 0).map(([a, n]) => `<span>${AMMO[a].name} <b>${n}</b></span>`).join('');
+  $('ammolist').innerHTML = Object.entries(me.ammo).filter(([a, n]) => n > 0 && !me.inv.some(it => it && WEAPONS[it.w].ammo === a)).map(([a, n]) => `<span>${AMMO[a].name} <b>${n}</b></span>`).join('');
   $('medlist').innerHTML = [['bandage', 'Digit4'], ['tourniquet', 'Digit5'], ['medkit', 'Digit6'], ['supply', 'Digit7']].map(([m, k]) => `<span class="${me.meds[m] > 0 ? '' : 'none'}">${kbd(k)} ${MEDS[m].name} <b>${me.meds[m] || 0}</b></span>`).join('') + `<span class="hint">${kbd('KeyH')} automatisch behandeln</span>`;
 }
-function hudHealth() { $('shbar').style.width = (me.shield || 0) + '%'; $('shwrap').style.opacity = me.shield > 0 ? 1 : .45; $('shtext').textContent = Math.ceil(me.shield || 0); $('hpbar').style.width = me.hp + '%'; $('hpbar').style.background = me.hp > 50 ? 'var(--weiss)' : me.hp > 25 ? '#f2c14e' : '#e8483b'; $('hptext').textContent = Math.ceil(me.hp); }
-function addKill(killer, victim, w, zone) {
+function hudHealth() { $('shbar').style.width = (me.shield || 0) + '%'; $('shwrap').style.opacity = me.shield > 0 ? 1 : .45; $('shtext').textContent = Math.ceil(me.shield || 0); $('hpbar').style.width = me.hp + '%'; $('hpbar').style.background = me.hp > 50 ? 'var(--weiss)' : me.hp > 25 ? '#f2c14e' : '#e8483b'; $('hptext').textContent = Math.ceil(me.hp); $('hptext').className = me.hp > 50 ? '' : me.hp > 25 ? 'knapp' : 'leer'; }
+/** Eintrag in der Abschussliste. Eigene Abschüsse und der eigene Tod sind hervorgehoben (ich: 'k' oder 'v') */
+function addKill(killer, victim, w, zone, ich) {
   const d = w && (waffenDef(w) || GEAR[w] || (TODESART[w] && { name: TODESART[w] })); const el = document.createElement('div');
   el.innerHTML = w === 'aufgabe' ? `<b>${esc(victim)}</b> hat aufgegeben` : zone ? `<b>${esc(victim)}</b> <span style="color:var(--gas)">Giftgas</span>` : `${killer ? `<b>${esc(killer)}</b> ` : ''}<span style="color:${d?.rarity ? RARITIES[d.rarity].css : '#ccc'}">[${d ? esc(d.name) : '?'}]</span> <b>${esc(victim)}</b>`;
+  if (ich) { el.className = ich === 'k' ? 'ich' : 'ich tod'; const b = el.querySelectorAll('b'); (ich === 'k' ? b[0] : b[b.length - 1])?.classList.add('du'); }
   $('killfeed').prepend(el); while ($('killfeed').children.length > 6) $('killfeed').lastChild.remove(); setTimeout(() => el.remove(), 6000);
 }
 // Bots frei wählbar (0 bis maxBots vom Server): eintippen, −/+ ändern um eins, B springt durch grobe Stufen.
@@ -936,9 +953,10 @@ function vormerken(neu) { if (game.phase === 'lobby') return false; if (me.id ==
 function vorgemerktesSenden() { const v = vorgemerkt; vorgemerkt = null; if (v && me.id === game.host) net.send({ t: 'settings', ...v, vorschau: !!v.spielart && lobby.visible }); }
 /** Was in der Lobby gewählt ist: die Einstellungen des Servers, während einer Runde die für die nächste */
 const lobbyWahl = () => ({ spielart: game.spielart, map: game.zufall ? ZUFALL.id : game.map, teamSize: game.teamSize, botCount: game.botCount ?? 0, surfSeed: game.surfSeed || 0, ...(game.phase !== 'lobby' && vorgemerkt) });
-function sendMap(dir) { if (me.id !== game.host) return;
-  if (game.phase !== 'lobby') { const w = lobbyWahl(), art = modusById(w.spielart), id = stepMap(w.map, dir, art); rememberMap(id, art); vormerken({ map: id }); return; }
-  const art = modusById(game.spielart), id = stepMap(lobbyKarte(), dir, art); kartenWunsch = id; game.zufall = id === ZUFALL.id; if (!game.zufall) game.map = id; rememberMap(id, art); hudLobby(); hudParty();
+const sendMap = (dir) => { const w = lobbyWahl(); karteWaehlen(stepMap(w.map, dir, modusById(w.spielart))); };
+function karteWaehlen(id) { if (me.id !== game.host) return; const art = modusById(lobbyWahl().spielart);
+  if (game.phase !== 'lobby') { rememberMap(id, art); vormerken({ map: id }); return; }
+  kartenWunsch = id; game.zufall = id === ZUFALL.id; if (!game.zufall) game.map = id; rememberMap(id, art); hudLobby(); hudParty();
   clearTimeout(kartenTimer); kartenTimer = setTimeout(karteSenden, 700);
 }
 // Beim Durchblättern zählt nur die letzte Karte: gebaut (und an den Server geschickt) wird erst nach kurzer Pause oder beim Start
@@ -969,7 +987,7 @@ const lobbyTeams = (menschen) => { const n = modusById(game.spielart).arena ? 2 
 const mitTeams = () => { const a = modusById(game.spielart); return a.arena ? a.teams > 0 && !a.koop : game.teamSize > 1; };
 /** Bots, die beim Start wirklich mitspielen: im Zombie-Modus nur, bis das Team voll ist. */
 const botsMit = (art, bots, menschen = 1) => art.ohneBots ? 0 : art.koop ? Math.min(bots, Math.max(0, art.koop - menschen)) : bots;
-const artenListe = (an) => `<div class="arten" role="radiogroup" aria-label="Spielart">${MODI.map(m => `<button type="button" role="radio" data-art="${m.id}" aria-checked="${m.id === an}">${esc(m.name)}</button>`).join('')}</div>`;
+const artenListe = (an) => `<div class="arten" role="radiogroup" aria-label="Spielart">${MODI.map(m => `<button type="button" role="radio" data-art="${m.id}" aria-checked="${m.id === an}" title="${esc(m.kurz)}">${esc(m.name)}</button>`).join('')}</div>`;
 function hudLobby() {
   const el = $('lobbypanel');
   if (game.phase !== 'lobby') { el.style.display = 'none'; return; }
@@ -1161,7 +1179,7 @@ function verarbeiten(m) {
     case 'stufe': if (m.id === me.id && me.alive) { clearInventory(); ausruesten([m.w]); toast(`Nächste Waffe: ${WEAPONS[m.w].name}`, '#7fe0ff'); sound.pickup(); } break;
     case 'kill': {
       const k = m.killer === me.id ? me : remotes.get(m.killer); const v = m.victim === me.id ? me : remotes.get(m.victim);
-      if (k) k.kills = m.kills; if (v?.zombie) modus.zombies?.gefallen(v); if (!v?.zombie || v.zombie === 'koloss') addKill(k ? k.name : TODESART[m.w] ? '' : '?', v ? v.name : '?', m.w, m.zone);
+      if (k) k.kills = m.kills; if (v?.zombie) modus.zombies?.gefallen(v); if (!v?.zombie || v.zombie === 'koloss') addKill(k ? k.name : TODESART[m.w] ? '' : '?', v ? v.name : '?', m.w, m.zone, v === me ? 'v' : k === me ? 'k' : ''); if (k === me && v !== me) showHitmarker(true);
       const kp = k === me ? me.pos.clone() : k && k.cur ? k.cur.clone() : null;
       if (m.victim === me.id && m.wieder) modus.wieder = m.wieder;
       if (m.victim === me.id && me.inMatch) Fortschritt.addTod(game.spielart);
@@ -1205,7 +1223,7 @@ function verarbeiten(m) {
       if (['bus', 'arena', 'lobby'].includes(m.phase)) chat.phase();
       break;
     }
-    case 'zone': game.zone = m.zone; toast('Neuer sicherer Bereich: Das Giftgas rückt nach', GAS_FARBE); break;
+    case 'zone': game.zone = m.zone; if (!lobby.visible) toast('Neuer sicherer Bereich: Das Giftgas rückt nach', GAS_FARBE); break;
     case 'highlight': menue.close('aktion'); chat.schliessen(); wiederholung.start(m.h); break;
     case 'end': {
       game.phase = 'end'; game.endInfo = m; const won = m.team != null && m.team === me.team && me.inMatch;
@@ -1853,7 +1871,8 @@ function update(dt, t) {
   const cw = currentWeapon();
   $('crosshair').style.display = me.alive && !me.down && !me.air && !fahrzeuge.faehrt && !aimView.scoped ? 'block' : 'none';
   $('crosshair').style.setProperty('--s', (cw ? 6 + Math.min(40, cw.def.spread * (me.ads ? 0.35 : 1) * (me.moving ? 1.6 : 1) * 5) : 6) + 'px');
-  hudReload(cw);
+  hudReload(cw); hudMagazin(cw);
+  hinweise.update(dt, game.phase === 'match' && me.alive && !me.down && !me.air && !me.sitz && !lobby.visible && !menue.isOpen() && !teamMap.isOpen() && !keys.Tab ? { arena: !!modus.aktiv, surf: !!modus.surf, laeuft: me.moving, sprint: me.sprint, geduckt: haltung.jetzt !== 'stand', hp: me.hp, heilt: Object.values(me.meds).some(n => n > 0), waffen: me.inv.filter(Boolean).length, team: mitTeams() } : null);
   $('scoreboard').style.display = keys.Tab ? 'block' : 'none'; if (keys.Tab && !modus.aktiv) hudScoreboard();
   let top = '';
   if (modus.aktiv) modus.update(t, !!keys.Tab, dt);
@@ -1870,7 +1889,7 @@ function update(dt, t) {
   if (top!==game.lastTop) { $('topbar').innerHTML=top; game.lastTop=top; }
   const poi=world.POIS.find(p=>Math.hypot(p.x-me.pos.x,p.z-me.pos.z)<48);
   $('poiName').textContent=poi?.name||'';
-  teamMap.update(); compass.update(!teamMap.isOpen()); soundViz.update(dt, !teamMap.isOpen() && !lobby.visible);
+  teamMap.update(); compass.update(!teamMap.isOpen()); soundViz.update(dt, !teamMap.isOpen() && !lobby.visible && !keys.Tab);
   if (net && me.id) sendState(dt);
 }
 function hudScoreboard() {
@@ -1963,6 +1982,7 @@ sound.onEvent = (kind, at, loud, src) => {
 let bildNr = 0; // gezeichnete Bilder, für die Anzeige der Bildrate
 const treffer = createTrefferanzeige({ hud: $('hud'), camera }), schadenklang = createSchadenklang(sound);
 const grafikSettings = createGrafikSettings({ grafik, menue, inLobby: () => lobby.visible, bilder: () => bildNr, fps: createFps(() => bildNr), killcam: { isOn: () => killcam.an, setze: v => killcam.setze(v) } }); // Bereiche im Menü, Reihenfolge = Reihenfolge der Einträge
+const hinweise = createHinweise({ hud: $('hud'), an: () => anzeige.tipps }), anzeigeSettings = createAnzeige({ menue, tippsNeu: () => hinweise.neu() }); createTastatur({ einstellungen: () => grafikSettings.open() });
 const audioSettings = createAudioSettings({ sound, viz: soundViz, menue });
 const steuerungSettings = createSteuerung({ menue });
 // Leistungsmessung (src/game/messung.js), Menü mit F6. Protokolle nimmt nur der Node-Server an.
@@ -2046,7 +2066,7 @@ function hudParty() {
   const teams = !live && mitTeams() ? lobbyTeams(menschen) : [], imTeam = t => menschen.filter(p => p.team === t), platz = art.arena ? 12 : game.teamSize;
   const info = art.arena ? `${own ? '' : art.name + '. '}${art.kurz}` : `${MODUS[w.teamSize] || 'Solo'} mit ${w.botCount} Bots`;
   mitBotFeld($('lbParty'), () => { $('lbParty').innerHTML = (live ? `<p class="warten">${me.alive ? 'Die Runde läuft' : 'Die Runde läuft noch'}</p><p class="sub">${own ? 'Hier stellst du schon die nächste ein. Sie gilt, sobald alle zurück sind.' : me.alive ? '' : 'Danach kommst du mit allen zurück.'}</p>` : '') +
-    `<div class="karte"><img alt="" src="${wahlBild(karteId, art)}">${own ? `<div class="schritt"><button type="button" data-act="mapPrev" aria-label="Vorige Karte">${PFEIL[0]}</button><button type="button" data-act="mapNext" aria-label="Nächste Karte">${PFEIL[1]}</button></div>` : ''}<div><b>${esc(mapName(karteId))}</b><span class="info sub">${esc(info)}</span></div></div>
+    `<div class="karte"><img alt="" src="${wahlBild(karteId, art)}">${own ? `<button type="button" class="alle" data-act="karten">Alle Karten</button><div class="schritt"><button type="button" data-act="mapPrev" aria-label="Vorige Karte">${PFEIL[0]}</button><button type="button" data-act="mapNext" aria-label="Nächste Karte">${PFEIL[1]}</button></div>` : ''}<div><b>${esc(mapName(karteId))}</b><span class="info sub">${esc(info)}</span></div></div>
     ${own ? artenListe(art.id) + `<div class="lb-wahl">${art.id === 'surf' && surfWahl(w.surfSeed) || (art.arena ? `<span class="sub">${artHinweis(art)}</span>` : '')}<div class="reiter" ${art.arena ? 'hidden' : ''} role="radiogroup" aria-label="Teamgröße">${Object.entries(MODUS).map(([n, t]) => `<button type="button" role="radio" data-act="modus${n}" aria-checked="${+n === w.teamSize}">${t}</button>`).join('')}</div><div class="schritt" ${mitBots(art) ? '' : 'hidden'}><label>Bots</label><button type="button" data-act="botsDown" aria-label="Ein Bot weniger">−</button>${botFeld()}<button type="button" data-act="botsUp" aria-label="Ein Bot mehr">+</button></div></div>${warnung ? `<p class="sub botwarnung">${warnung}</p>` : ''}` : ''}
     ${teams.length ? teamReihe(teams, teams.includes(me.team) ? me.team : 0, imTeam, t => imTeam(t).length >= platz) : ''}
     <ul>${menschen.map(p => `<li><b>${esc(p.name)}</b>${p.id === game.host && menschen.length > 1 ? '<em>Anführer</em>' : ''}<small>${teams.includes(p.team) ? `<i style="color:${TEAM_COLORS[(p.team - 1) % TEAM_COLORS.length]}">Team ${p.team}</i>` : esc(skinName(p.skin))}</small></li>`).join('')}</ul>
@@ -2060,6 +2080,7 @@ function partyAction(act) {
     if (game.phase === 'lobby') { karteSenden(); net.send({ t: 'uebungsplatz' }); }
     else if (modus.aktiv && !me.alive) net.send({ t: 'wieder' });
   }
+  if (act === 'karten') { const w = lobbyWahl(); alleKarten(modusById(w.spielart), w.map, karteWaehlen); return; }
   if (act === 'mapPrev' || act === 'mapNext') { sendMap(act === 'mapNext' ? 1 : -1); return; }
   if (act === 'botsDown' || act === 'botsUp') { sendBots(lobbyWahl().botCount + (act === 'botsUp' ? 1 : -1)); return; }
   if (act === 'surfNeu' || act === 'surfRekord') { const surfSeed = act === 'surfRekord' && ladeLauf()?.seed || 0; if (!vormerken({ surfSeed })) net.send({ t: 'settings', surfSeed }); return; }
@@ -2067,7 +2088,10 @@ function partyAction(act) {
   if (act.startsWith('modus')) { if (!vormerken({ teamSize: +act.slice(5) })) net.send({ t: 'settings', teamSize: +act.slice(5) }); return; }
   if (me.emote) stopEmote(); if (lobby.danceId) lobby.dance(null, true);
 }
-document.getElementById('lbParty').addEventListener('click', e => { const a = e.target.closest('[data-art]'), b = e.target.closest('[data-act]'); if (a) sendArt(a.dataset.art); else if (b) partyAction(b.dataset.act); });
+/** Übersicht aller Karten der Spielart (src/ui/kartenwahl.js) */
+const kartenwahl = createKartenwahl({ eltern: intro, esc });
+const alleKarten = (art, gewaehlt, fn) => kartenwahl.open({ titel: art.name, karten: kartenWahl(art), gewaehlt, bild: id => wahlBild(id, art), fn });
+document.getElementById('lbParty').addEventListener('click', e => { if (e.target.matches('.karte>img') && me.id === game.host) { partyAction('karten'); return; } const a = e.target.closest('[data-art]'), b = e.target.closest('[data-act]'); if (a) sendArt(a.dataset.art); else if (b) partyAction(b.dataset.act); });
 // Fortschritt: Meldung bei Aufstieg und neuen Skins
 function fortschritt(r) {
   if (r.aufstieg) toast(`Stufe ${r.aufstieg} erreicht`, '#ffd34d');
@@ -2117,7 +2141,8 @@ function showMap() {
 }
 showMap();
 $('join').addEventListener('click', e => {
-  const b = e.target.closest('[data-step]'); if (!b) return;
+  const b = e.target.closest('[data-step]') || (e.target === $('lbMapImg') && $('join').querySelector('[data-step=karten]')); if (!b) return;
+  if (b.dataset.step === 'karten') { const art = modusById(chosenArt); alleKarten(art, gemerkteKarte(art), id => rememberMap(id, art)); return; }
   const d = +b.dataset.dir;
   if (b.dataset.step === 'map') { const art = modusById(chosenArt); rememberMap(stepMap(gemerkteKarte(art), d, art), art); } // gebaut wird beim Beitreten
   else { $('bots').value = clampBots((+$('bots').value || 0) + d); merkeBots($('bots').value); showMode(); }
@@ -2133,7 +2158,7 @@ function start(e,networkFactory) {
   document.activeElement?.blur();
   started = true; if (!lobby.active) intro.style.display = 'none'; $('hud').style.display = 'block'; sound.init();
   me.yaw=0; me.pitch=-.12;
-  net = networkFactory ? networkFactory(onNet,col) : onServer ? createWsConnection(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`, onNet, () => { online.getrennt(); if (!updateGetrennt()) toast('Verbindung zum Server verloren', '#e8483b'); }) : createLocalConnection(onNet,col);
+  net = networkFactory ? networkFactory(onNet,col) : onServer ? createWsConnection(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`, onNet, () => { online.getrennt(); if (!updateGetrennt()) verbindungWeg(merkeWieder); }) : createLocalConnection(onNet,col);
   if (net.server) { const tick = net.server.tick; net.server.tick = function (...a) { return messung.misst('bots', () => tick.apply(this, a)); }; }
   killcam.mitSenden(net); melden();
 }
