@@ -146,6 +146,29 @@ export const WAFFEN = {
     auf: [[0.5, 0], [0.64, 0.9], [3.8, 0.9], [4.06, 0]], rechts: [[0.9, 1.45, 'spitze'], [3.55, 3.95, 'griff']], licht: { farbe: [1.5, 1, 0.3], glut: [[1.5, 0], [1.7, 0.45], [3.4, 0.6], [4.2, 0.2], [5, 0]], lauf: [[4.5, 0, 0], [4.6, 0.05, 2], [5.2, 1, 2], [5.35, 1.1, 0]] },
     ton: [[0.62, 'wirbel'], [0.9, 'wirbel'], [1.25, 'wirbel'], [1.6, 'pling'], [1.8, 'glitzern'], [2.7, 'glitzern'], [4.05, 'fang'], [4.6, 'pling']], teilchen: [[0.6, 1.6, 40, 'gold'], [1.6, 1.7, 500, 'gold'], [1.7, 3.6, 70, 'gold'], [4.6, 5.2, 40, 'gold']] },
 };
+// Neuere Messer: Bewegung eines Messers gleicher Seltenheit, ruhiger oder weiter ausgeführt und mit eigenem Licht.
+// k = Zeitdehnung (ab 1), w = Ausschlag der Armbewegung; die Ruhelage am Anfang und Ende bleibt. teilchen: Art ersetzen, null = keine.
+function abwandlung(von, k, w, { farbe, teilchen } = {}) {
+  const a = WAFFEN['messer:' + von], z = (l) => l && l.map(([t, ...v]) => [t * k, ...v]), o = { ...a, d: a.d * k, lage: a.lage.map(([t, ...v]) => [t * k, ...v.map((x) => x * w)]) };
+  for (const n of ['frei', 'auf', 'aufL', 'finger']) if (a[n]) o[n] = z(a[n]);
+  for (const n of ['links', 'rechts']) if (a[n]) o[n] = a[n].map(([x, y, art]) => [x * k, y * k, art]);
+  if (a.teile) o.teile = Object.fromEntries(Object.entries(a.teile).map(([n, r]) => [n, z(r)]));
+  if (a.haltL) o.haltL = a.haltL.map((t) => t * k); if (a.faden) o.faden = a.faden.map((t) => t * k);
+  if (a.ton) o.ton = a.ton.map(([t, art]) => [t * k, art]);
+  if (a.licht) o.licht = { farbe: farbe || a.licht.farbe, ...(a.licht.lauf && { lauf: z(a.licht.lauf) }), ...(a.licht.glut && { glut: z(a.licht.glut) }) };
+  if (teilchen === null) delete o.teilchen; else if (a.teilchen) o.teilchen = a.teilchen.map(([x, y, n, art]) => [x * k, y * k, n, teilchen || art]);
+  return o;
+}
+for (const [id, ...wie] of [
+  ['feld-bretterbude', 'feldmesser', 1.06, 0.92],
+  ['kukri-blank', 'feld-unterholz', 1.08, 1.06], ['beil-metzgerei', 'feld-unterholz', 1.15, 0.9], ['machete-gestruepp', 'jagd-dachbodenfund', 1.05, 0.94, { teilchen: null }],
+  ['jagd-bienenstock', 'jagd-wellenstahl', 1.04, 1.05, { farbe: [1.3, 0.85, 0.2] }], ['klapp-platine', 'klapp-haerteofen', 1.05, 0.95, { farbe: [0.3, 1.3, 0.5] }],
+  ['dolch-marmorsaal', 'jagd-wellenstahl', 1.1, 0.93, { farbe: [1, 0.95, 0.85] }], ['feld-zuckerstange', 'jagd-wellenstahl', 1.07, 0.97, { farbe: [1.3, 0.35, 0.35] }],
+  ['machete-koi', 'jagd-dschungelkatze', 1.05, 0.94, { farbe: [1.3, 0.55, 0.2] }], ['kukri-sternenhimmel', 'jagd-dschungelkatze', 1.12, 1.03, { farbe: [0.6, 0.7, 1.5] }],
+  ['falter-oelfilm', 'falter-giftkueche', 1.06, 0.95, { farbe: [0.8, 0.6, 1.3], teilchen: null }], ['beil-marmorschwarz', 'jagd-dschungelkatze', 1.18, 0.9, { farbe: [1.4, 1, 0.35] }],
+  ['kralle-drachenhaut', 'kralle-vulkan', 1.05, 0.95, { farbe: [0.25, 1.6, 0.6], teilchen: 'gift' }], ['machete-magma', 'feld-goldrausch', 1.04, 0.95, { farbe: [1.8, 0.5, 0.12], teilchen: 'glut' }],
+  ['kukri-magma', 'dolch-tiefsee', 1.03, 1.04, { farbe: [1.8, 0.45, 0.1], teilchen: 'glut' }],
+]) WAFFEN['messer:' + id] = abwandlung(...wie);
 /** Bewegung zu einer Kennung ('grenzer', 'messer:<id>'). Unbekanntes bekommt die schlichte Bewegung seiner Art. */
 export const ansehenVon = (id) => WAFFEN[id] || (String(id).startsWith('messer') ? WAFFEN['messer:feldmesser'] : WAFFEN.grenzer);
 

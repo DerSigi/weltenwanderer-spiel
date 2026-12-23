@@ -11,6 +11,7 @@ import { EMOTES as EMOTES_PROMI } from '../characters/emotes-promi.js';
 import { EMOTES as EMOTES_MEME } from '../characters/emotes-meme.js';
 import { EMOTES as EMOTES_SERIEN } from '../characters/emotes-serien.js';
 import { POSEN } from '../characters/siegesposen.js';
+import { POSEN_SERIE } from '../characters/posen-serie.js';
 import { MESSER as MESSER_LISTE } from '../weapons/messer.js';
 import { BANNER, MOTIVE, TITEL, STANDARD } from './ausweis.js';
 import { NUR_FUER } from '../net/skinIds.js';
@@ -40,18 +41,23 @@ const POSE_UNLOCKS = {
   stolz: null, siegesruf: null, wache: null, jubel: { matches: 3 }, salut: { level: 3 }, staubfrei: { preis: 1 }, herzensgruss: { preis: 1 },
   schulterwaffe: { level: 6 }, verbeugung: { preis: 2 }, schattenboxen: { kills: 25 }, muskelspiel: { preis: 3 }, waffenhoch: { preis: 3 },
   feierabend: { preis: 3 }, kniefall: { siege: 5 }, salto: { preis: 5 },
+  heldenblick: { matches: 12 }, 'nummer-eins': { siege: 3 }, 'alle-meine': { preis: 1 }, schleicher: { preis: 2 }, denkerpose: { preis: 2 }, kusshand: { preis: 2 },
+  rockstar: { preis: 3 }, rauchfahne: { kills: 75 }, gewehrgitarre: { preis: 3 }, schwebesitz: { preis: 5 },
 };
 const MESSER_UNLOCKS = {
   feldmesser: null, 'feld-nachtwache': { matches: 3 }, 'feld-unterholz': { level: 4 }, 'jagd-dachbodenfund': { minuten: 60 }, 'klapp-hosentasche': { kills: 15 },
   'jagd-wellenstahl': { level: 9 }, 'klapp-haerteofen': { preis: 2 }, 'dolch-raureif': { preis: 2 }, 'falter-quecksilber': { kills: 60 },
   'jagd-dschungelkatze': { preis: 3 }, 'klapp-abendglut': { preis: 3 }, 'dolch-spinnenkeller': { preis: 3 }, 'falter-giftkueche': { preis: 4 }, 'kralle-wellenstahl': { level: 20 },
   'dolch-tiefsee': { preis: 5 }, 'falter-zuckerwatte': { kiste: 'klingen' }, 'kralle-purpurnebel': { kiste: 'klingen' }, 'kralle-vulkan': { kiste: 'klingen' }, 'feld-goldrausch': { siege: 25 }, 'karambit-creator': { nur: NUR_FUER['karambit-creator'] },
+  'feld-bretterbude': { matches: 10 }, 'kukri-blank': { kills: 30 }, 'beil-metzgerei': { minuten: 120 }, 'machete-gestruepp': { level: 7 }, 'jagd-bienenstock': { preis: 2 }, 'klapp-platine': { preis: 2 },
+  'dolch-marmorsaal': { preis: 2 }, 'feld-zuckerstange': { preis: 2 }, 'machete-koi': { preis: 3 }, 'kukri-sternenhimmel': { preis: 3 }, 'falter-oelfilm': { preis: 3 }, 'beil-marmorschwarz': { preis: 3 },
+  'kralle-drachenhaut': { preis: 5 }, 'machete-magma': { preis: 4 }, 'kukri-magma': { kiste: 'klingen' },
 };
 const ordne = (unlocks, liste) => Object.keys(unlocks).map(id => liste.find(x => x.id === id)).filter(Boolean);
 
 export const GLEITER = ordne(GLEITER_UNLOCKS, [STANDARD_GLEITER, ...GLEITER_MODELLE, ...GLEITER_SHOP, ...GLEITER_SERIEN]);
 export const EMOTES = ordne(EMOTE_UNLOCKS, [...EMOTE_LISTE, ...EMOTES_PROMI, ...EMOTES_MEME, ...EMOTES_SERIEN]);
-export const SIEGESPOSEN = ordne(POSE_UNLOCKS, POSEN);
+export const SIEGESPOSEN = ordne(POSE_UNLOCKS, [...POSEN, ...POSEN_SERIE]);
 
 export const MESSER = ordne(MESSER_UNLOCKS, MESSER_LISTE);
 

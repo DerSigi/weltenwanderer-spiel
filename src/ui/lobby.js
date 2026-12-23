@@ -323,13 +323,14 @@ export function createLobby({ onLook, onEmote, poseOf, sound = null, renderer = 
     for (const b of intro.querySelectorAll('[data-kat]')) b.setAttribute('aria-selected', b.dataset.kat === (lobby.kiste ? 'kiste' : lobby.kat));
     $('lbSpindCount').innerHTML = shop ? `<b>${esc(F.punkteText(punkte))}</b>` : `${liste.filter(x => x.u.frei).length} von ${liste.length} freigeschaltet`;
     $('lbShopInfo').hidden = !shop; $('lbShopInfo').textContent = 'Jeder Sieg bringt einen Siegpunkt, in jeder Spielart. Mehr gibt es für die täglichen Aufgaben im Reiter „Fortschritt“.' + (kontoName() ? '' : ' Ohne Konto bleiben Käufe nur auf diesem Gerät.');
-    $('lbSkins').dataset.art = lobby.kiste ? 'kiste' : lobby.kat; if (lobby.kiste) { hudKisten(); return; }
-    $('lbSkins').innerHTML = liste.map(({ s, u }) => {
+    $('lbSkins').dataset.art = lobby.kiste ? 'kiste' : lobby.kat; $('lbSuche').hidden = !!lobby.kiste; if (lobby.kiste) { hudKisten(); return; }
+    const suche = $('lbSuche').value.trim().toLocaleLowerCase('de-DE'), passt = suche ? liste.filter(({ s }) => (s.name + ' ' + s.desc).toLocaleLowerCase('de-DE').includes(suche)) : liste;
+    $('lbSkins').innerHTML = passt.map(({ s, u }) => {
       const r = RARITIES[s.rarity], an = getragen(lobby.kat) === s.id;
       const oben = an ? '<em>Ausgerüstet</em>' : u.frei ? (shop ? '<em class="hat">Gekauft</em>' : '') : u.kiste ? '<em class="hat">Nur aus Kiste</em>' : u.preis ? `<em class="preis${punkte < u.preis ? ' knapp' : ''}">${u.preis}<small>${u.preis === 1 ? 'Punkt' : 'Punkte'}</small></em>`
         : `<span class="lock">${LOCK_SVG}${esc(u.text)}</span><i class="bar"><i style="width:${(u.anteil * 100).toFixed(0)}%"></i></i>`;
       return `<button type="button" class="lb-card${u.frei || u.ware ? '' : ' locked'}${s.id === sel ? ' prev' : ''}" data-item="${s.id}" style="--rar:${r.css}">${bildchen(lobby.kat, s.id)}<b>${esc(s.name)}</b>${oben}</button>`;
-    }).join('') || '<p class="leer">Hier gibt es gerade nichts zu kaufen.</p>';
+    }).join('') || (suche ? '<p class="leer">Nichts gefunden.</p>' : '<p class="leer">Hier gibt es gerade nichts zu kaufen.</p>');
     hudKnopf();
   }
   /** Kisten: oben die Kisten, darunter alles, was drin ist, mit offener Chance. Anklicken zeigt das Ding auf der Bühne. */
@@ -365,10 +366,11 @@ export function createLobby({ onLook, onEmote, poseOf, sound = null, renderer = 
   });
   $('lbSkins').addEventListener('dblclick', (e) => { const b = e.target.closest('[data-item]'); if (b && !b.dataset.aus) equip(b.dataset.item); });
   const waehleKiste = (id) => { lobby.kiste = id; lobby.kat = 'skin'; lobby.preview = lobby.emoteId = null; spin = 0.35; };
+  $('lbSuche').addEventListener('input', () => hudSpind());
   intro.querySelector('.lb-kats').addEventListener('click', (e) => {
     const b = e.target.closest('[data-kat]'); if (!b) return;
     if (b.dataset.kat === 'kiste') { sicher = null; waehleKiste(F.kisten()[0].id); rebuild(); hudSpind(); return; }
-    lobby.kiste = null; lobby.kat = b.dataset.kat; lobby.preview = null; lobby.emoteId = null; sicher = null; vorwahl(); rebuild(); hudSpind();
+    $('lbSuche').value = ''; lobby.kiste = null; lobby.kat = b.dataset.kat; lobby.preview = null; lobby.emoteId = null; sicher = null; vorwahl(); rebuild(); hudSpind();
   });
   /** Im Shop steht gleich die erste Ware auf der Bühne. */
   function vorwahl() {
