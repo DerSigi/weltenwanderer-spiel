@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { ZEICHEN, BILD } from './drachenschrift.js';
+import { DIAMANT_GLSL } from '../weapons/messer.js';
 
 const { sin, cos, min, max, PI, exp, hypot } = Math, klemm = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, sanft = (x) => { x = klemm(x); return x * x * (3 - 2 * x); };
 /** Zeiten der Vorstellung in Sekunden nach Beginn des Ansehens. */
@@ -96,7 +97,8 @@ function baueBein() { // Schulter im Ursprung, Bauch nach -y, Kopf nach +z, auß
 const RAUSCH = `float h1(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y); }
 float fb(vec2 p){ return .54*vn(p)+.28*vn(p*2.1+5.)+.18*vn(p*4.3+9.); }
-const vec3 TIEF=vec3(.004,.016,.27),BLAU=vec3(.012,.1,.82),HELL=vec3(.09,.45,1.);`; // Farben der Klinge (Muster blaujuwel), linear
+${DIAMANT_GLSL}
+const vec3 TIEF=vec3(.010,.052,.155),BLAU=vec3(.065,.22,.46),HELL=vec3(.46,.69,.90);`; // Farben der Klinge (Muster blaudiamant), linear
 const AUSGABE = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n';
 const LEIB_V = `attribute vec3 aA; varying vec3 vA,vN,vP; uniform float uZeit;
 void main(){ vA=aA; vec3 p=position; float w=aA.x>5.5?0.:aA.x>4.5?aA.y:aA.x>2.5&&aA.x<3.5?aA.y*.35:0.; // Barteln und Mähne wehen
@@ -105,23 +107,24 @@ const LEIB_F = `varying vec3 vA,vN,vP; uniform float uZeit,uDa; ${RAUSCH}
 void main(){ vec3 n=normalize(vN),v=normalize(-vP); if(dot(n,v)<0.) n=-n; float licht=.3+.9*max(dot(n,normalize(vec3(-.45,.8,.5))),0.),rand=pow(1.-max(dot(n,v),0.),2.6); vec3 c; float k=vA.x;
   if(k<.5){ // Schuppen in versetzten Reihen, heller Bauch mit Querschildern
     vec2 q=vec2(vA.y*130.,vA.z*14./6.2832); q.y+=.5*mod(floor(q.x),2.); vec2 f=fract(q)-vec2(0.,.5); float r=length(vec2(f.x*.95,f.y*1.15)); float saum=smoothstep(.5,.78,r),z=h1(floor(q)+3.);
-    c=mix(BLAU*.8,HELL,smoothstep(.45,1.,z)*.4)*(1.1-.95*saum)+HELL*.3*smoothstep(.36,.5,r)*(1.-smoothstep(.5,.6,r)); c=mix(c,TIEF,.35*smoothstep(.4,.7,fb(vec2(vA.y*7.,vA.z))));
-    float bauch=smoothstep(-.62,-.86,sin(vA.z)); c=mix(c,vec3(.14,.42,.85)*(.5+.45*smoothstep(.1,.35,abs(fract(vA.y*75.)-.5))),bauch); }
-  else if(k<1.5) c=vec3(.62,.82,1.); else if(k<2.5) c=vec3(1.6,3.4,5.); else if(k<3.5) c=mix(BLAU*.8,vec3(.22,.75,1.5),vA.y*vA.y); else if(k<4.5) c=vec3(.5,1.6,3.); else if(k<5.5) c=vec3(.2,.7,1.4); else c=mix(BLAU*.5,vec3(.1,.5,1.2),vA.y*vA.y);
-  c=c*licht*1.5+vec3(.08,.42,1.25)*rand*1.15+BLAU*.1; float s=max(dot(reflect(-normalize(vec3(-.45,.8,.5)),n),v),0.); c+=vec3(.5,.8,1.)*pow(s,24.)*.8;
+    vec3 h=dH(vec3(floor(q),5.)); float blitz=dBlitz(h,reflect(-v,n),1.6); // jede Schuppe ein geschliffener Stein
+    c=dFarbe(.12+.3*z+.42*blitz*blitz)*(1.1-.8*saum)+vec3(.6,.75,.85)*pow(blitz,14.)*step(.6,z)+HELL*.22*smoothstep(.36,.5,r)*(1.-smoothstep(.5,.6,r)); c=mix(c,TIEF,.3*smoothstep(.4,.7,fb(vec2(vA.y*7.,vA.z))));
+    float bauch=smoothstep(-.62,-.86,sin(vA.z)); c=mix(c,vec3(.42,.63,.82)*(.5+.45*smoothstep(.1,.35,abs(fract(vA.y*75.)-.5))),bauch); }
+  else if(k<1.5) c=vec3(.8,.9,.97); else if(k<2.5) c=vec3(2.2,3.6,4.6); else if(k<3.5) c=mix(BLAU*.7,vec3(.55,.8,1.),vA.y*vA.y); else if(k<4.5) c=vec3(.9,1.6,2.2); else if(k<5.5) c=vec3(.45,.72,.95); else c=mix(TIEF*1.6,vec3(.34,.6,.85),vA.y*vA.y);
+  c=c*licht*1.25+vec3(.3,.55,.8)*rand*.8+BLAU*.1; float s=max(dot(reflect(-normalize(vec3(-.45,.8,.5)),n),v),0.); c+=vec3(.5,.8,1.)*pow(s,24.)*.8;
   gl_FragColor=vec4(c,uDa);${AUSGABE}}`;
 const SCHRIFT_F = `varying vec2 vUv; uniform sampler2D uBild; uniform vec4 uStand; uniform float uZeit,uDa,uWeg,uBlitz; ${RAUSCH}
 void main(){ vec4 b=texture2D(uBild,vUv); bool re=vUv.x>.5,ob=vUv.y>.5; float st=re?(ob?uStand.x:uStand.y):(ob?uStand.z:uStand.w), e=(b.r-.5)*2., px=max(fwidth(e),.004), alt=st*1.03-b.g;
   float da=smoothstep(0.,.025,alt)*step(.0001,st), tinte=smoothstep(-px,px,e)*da, frisch=da*exp(-max(alt,0.)*11.)*step(st,.9999)+0.;
-  vec2 q=vUv*13.; vec2 w=vec2(fb(q*.5),fb(q*.5+9.)); float n=fb(q*.6+w*2.4),o=fb(q*1.1+w*3.+3.); vec3 c=mix(TIEF*1.4,BLAU,smoothstep(.34,.5,n)); c=mix(c,HELL*.85,smoothstep(.56,.7,o)); // dasselbe Muster wie auf der Klinge
-  c+=vec3(.12,.5,1.2)*smoothstep(.14,0.,e)*.6; // heller Saum
-  c+=vec3(.7,1.8,3.4)*frisch+vec3(.12,.5,1.3)*uBlitz*(.6+.8*fb(q*.8-uZeit*2.));
-  float r=fb(vUv*21.)*.72+(1.-vUv.y)*.28, z=uWeg*1.25-.12, bleibt=smoothstep(z-.01,z+.03,r), glut=smoothstep(z+.16,z+.02,r)*step(.001,uWeg); c+=vec3(.6,1.7,3.2)*glut;
+  vec2 q=vUv*13.; vec3 kn,V=normalize(vec3(sin(uZeit*.9)*.35,cos(uZeit*.7)*.3,1.)); vec3 c=diamant(vUv*210.,V,reflect(-V,vec3(0.,0.,1.)),kn)*.85; // derselbe Schliff wie auf der Klinge, das Licht wandert
+  c=mix(c,TIEF*1.3,smoothstep(.13,.02,e)*.75); // dunkler Saum, damit die Schrift auch vor hellem Himmel steht
+  c+=vec3(1.1,1.9,2.6)*frisch+vec3(.35,.6,.85)*uBlitz*(.6+.8*fb(q*.8-uZeit*2.));
+  float r=fb(vUv*21.)*.72+(1.-vUv.y)*.28, z=uWeg*1.25-.12, bleibt=smoothstep(z-.01,z+.03,r), glut=smoothstep(z+.16,z+.02,r)*step(.001,uWeg); c+=vec3(1.1,1.9,2.6)*glut;
   float hof=pow(clamp(1.+e,0.,1.),3.)*da*(1.-tinte), a=tinte*bleibt*uDa;
   #ifdef TIEFE
   if(a<.45) discard;
   #endif
-  vec3 schein=vec3(.02,.16,.75)*hof*(.55+1.5*frisch+uBlitz)*bleibt*uDa;
+  vec3 schein=vec3(.05,.17,.4)*hof*(.55+1.5*frisch+uBlitz)*bleibt*uDa;
   gl_FragColor=vec4(c,1.);${AUSGABE} gl_FragColor=vec4(gl_FragColor.rgb*a+schein,a+hof*.32*bleibt*uDa); }`;
 
 /**

@@ -22,7 +22,11 @@ const G = {
   netz: 'vec2 z=q*.075; float a=1e3,b=1e3; for(int i=-1;i<2;i++)for(int j=-1;j<2;j++){ vec2 e=floor(z)+vec2(i,j); float d=length(e+.5+.42*sin(6.28*h2(e))-z); if(d<a){b=a;a=d;}else b=min(b,d); } float k=smoothstep(.03,.075,b-a), rg=smoothstep(.02,.07,abs(fract(a*3.2)-.5)); c=mix(B,A*(.75+.5*fb(q*.2)),k*mix(1.,rg,.75)); r=mix(.6,.28,k); m=.7;',
   tiger: 'float w=q.x*.14+q.y*.09+1.9*fb(q*.05)+.5*fb(q*.2), s=smoothstep(.36,.52,.5+.5*sin(w*3.1)); s*=smoothstep(.0,.25,fb(q*.09+4.)-.18); c=mix(B,mix(A,C,fb(q*.06)),s); r=mix(.4,.17,s); m=.88;',
   anlass: 'float n=fb(q*.045+2.*fb(q*.03)), o=fb(q*.08+11.); c=mix(A,B,smoothstep(.36,.47,n)); c=mix(c,C,smoothstep(.5,.56,n)); c=mix(c,D,smoothstep(.6,.72,o)*.8); r=.22; m=.92;',
-  juwel: 'vec2 w=vec2(fb(q*.03),fb(q*.03+9.)); float n=fb(q*.036+w*2.4), o=fb(q*.07+w*3.+3.), p=fb(q*.045+w*2.6+21.); c=mix(A,B,smoothstep(.36,.5,n)); c=mix(c,C,smoothstep(.55,.68,o)); c=mix(c,D,smoothstep(.62,.7,p)*.75); r=.15+.08*fb(q*.5); m=.94;',
+  diamant: `vec3 V=normalize(vViewPosition), R=reflect(-V,normalize(vNormal)); c=diamant(q,V,R,kN);
+        // Kranz wie bei einem geschliffenen Stein: Rücken und Schneide tragen eine Reihe spitzer Facetten, dazwischen liegt die Tafel mit dem Blick ins Innere
+        for(int i=0;i<2;i++){ float x=q.x/(i==0?17.:13.)+(i==0?.3:0.), z=abs(fract(x)-.5)*2., b=i==0?kante:1.-kante, t=i==0?.10+.24*z:.13+.27*z, d=t-b, w=max(fwidth(b),.004)*1.3; vec3 h=dH(vec3(floor(x+.5),float(i)*7.+2.,3.)); float in_=smoothstep(-w,w,d);
+          vec3 k=dFarbe(.05+.8*dBlitz(h+b*.45,R,.9)); c=mix(c,mix(k,c,.3),in_); kN=mix(kN,(h-.5)*.7,in_); c+=vec3(.35,.5,.62)*(1.-smoothstep(0.,w*1.2,abs(d)))*.35; }
+        c*=.82; r=.06; m=.5;`,
   eis: 'vec2 z=q*vec2(.09,.13); float a=1e3,b=1e3,t=0.; for(int i=-1;i<2;i++)for(int j=-1;j<2;j++){ vec2 e=floor(z)+vec2(i,j); vec2 h=h2(e); float d=dot(abs(e+h-z),vec2(1.,.8)); if(d<a){b=a;a=d;t=h.x;}else b=min(b,d); } c=mix(A,B,t); c=mix(C,c,smoothstep(.02,.12,b-a)); r=.12+.3*t; m=.6;',
 };
 const MUSTER = {
@@ -32,9 +36,21 @@ const MUSTER = {
   abendglut: { g: 'verlauf', f: [0xe9a82c, 0xe2563c, 0xc42f7e, 0x5a35c0] }, zuckerwatte: { g: 'verlauf', f: [0x58c4e8, 0x8a7bf0, 0xf06cc0, 0xffc27a] },
   tiefsee: { g: 'nebel', f: [0x07123c, 0x1450c8, 0x3aa8f0, 0xbfe6ff] }, purpur: { g: 'nebel', f: [0x1c0530, 0x7a1bc0, 0xd0309a, 0xffb0e0] }, gift: { g: 'nebel', f: [0x03240f, 0x0c8a3a, 0x46e06a, 0xd6ffb0] }, glut: { g: 'nebel', f: [0x120404, 0x9c1010, 0xf04a12, 0xffc060] },
   witwe: { g: 'netz', f: [0xa80f16, 0x0c0a0b] }, tiger: { g: 'tiger', f: [0xe0941c, 0x3a1c08, 0xffc84a] }, gold: { g: 'blank', f: [0xf0b83c, 0xb87a1c, 0xffe08a] },
-  haerte: { g: 'anlass', f: [0x1d49b0, 0x2a86e0, 0xd2a040, 0x7a3aa0] }, blaujuwel: { g: 'juwel', f: [0x0b1f8c, 0x1a55e6, 0x4fb0ff, 0xb9a2e8] }, eis: { g: 'eis', f: [0x9fd0ea, 0x4a86b8, 0xf2fbff] },
+  haerte: { g: 'anlass', f: [0x1d49b0, 0x2a86e0, 0xd2a040, 0x7a3aa0] }, blaudiamant: { g: 'diamant', f: [0x1d4470, 0x4e84b2, 0xb3d6f1, 0xffffff] }, eis: { g: 'eis', f: [0x9fd0ea, 0x4a86b8, 0xf2fbff] },
 };
-const GLSL = `varying vec4 vK; float mR,mM; uniform vec3 uF[4],uLF,uLW;
+/**
+ * Blauer Diamant: drei Scharen gerader Schnittkanten teilen die Fläche in unregelmäßige Splitter, darunter liegt eine zweite, feinere Lage (die Rückseite
+ * des Steins, durch die Tafel gesehen). Jede Facette spiegelt eine andere Richtung und blitzt beim Drehen auf. q = Ort in mm, V = zum Auge, R = Spiegelrichtung, kn = Kippung der Facette.
+ */
+export const DIAMANT_GLSL = `vec3 dH(vec3 p){ p=fract(p*vec3(.1031,.1030,.0973)); p+=dot(p,p.yxz+33.33); return fract((p.xxy+p.yxx)*p.zyx); }
+vec3 dFacette(vec2 q,out float e){ vec3 a=vec3(dot(q,vec2(.50,.87)),dot(q,vec2(-.26,.97))*.8,dot(q,vec2(.90,-.44))*.62); a+=vec3(.9*sin(a.y*.31),.8*sin(a.z*.37+2.),.9*sin(a.x*.29+4.))*.3; vec3 f=abs(fract(a)-.5); e=.5-max(f.x,max(f.y,f.z)); return dH(floor(a)+17.); }
+vec3 dFarbe(float h){ h=clamp(h,0.,1.); vec3 c=mix(vec3(.010,.052,.155),vec3(.065,.22,.46),smoothstep(.0,.3,h)); c=mix(c,vec3(.20,.43,.70),smoothstep(.3,.55,h)); c=mix(c,vec3(.46,.69,.90),smoothstep(.55,.8,h)); return mix(c,vec3(.86,.95,1.),smoothstep(.86,1.,h)); }
+float dBlitz(vec3 h,vec3 R,float k){ return .5+.5*sin(6.2832*(h.x+dot(R,h*2.-1.)*k)); }
+vec3 diamant(vec2 q,vec3 V,vec3 R,out vec3 kn){ float e,e2; vec3 h=dFacette(q*.085,e); vec2 p=q+(h.xy-.5)*16.+V.xy*7.; vec3 g=dFacette(p*.17+h.z*9.,e2); kn=(h-.5)*.8;
+  float o=dBlitz(h+dot(q,h.yz-.5)*.012,R,1.1), u=dBlitz(g+dot(p,g.yz-.5)*.03,R,1.9), w=max(fwidth(e),.004), w2=max(fwidth(e2),.006); vec3 c=dFarbe(.02+.34*o+.52*u*u); c+=vec3(.5,.62,.72)*pow(u*(.4+.6*o),9.)*1.6; // Blitzer
+  c=mix(c,c*1.35+vec3(.05,.09,.13),(1.-smoothstep(0.,w*1.6,e))*.8); c*=1.-.3*(1.-smoothstep(0.,w2*1.4,e2)); // helle Schnittkanten oben, dunkle darunter
+  return c+(vec3(.5+.5*sin(g.z*40.+vec3(0.,2.1,4.2)))-.4)*.12*smoothstep(.8,1.,u); }`; // Hauch von Regenbogen in den Blitzern
+const GLSL = `varying vec4 vK; float mR,mM; vec3 kN=vec3(0.); uniform vec3 uF[4],uLF,uLW;
 vec2 h2(vec2 p){ vec3 a=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973)); a+=dot(a,a.yzx+33.33); return fract((a.xx+a.yz)*a.zy); }
 float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i).x,h2(i+vec2(1,0)).x,f.x),mix(h2(i+vec2(0,1)).x,h2(i+vec2(1,1)).x,f.x),f.y); }
 float fb(vec2 p){ return .54*vn(p)+.28*vn(p*2.1+5.)+.18*vn(p*4.3+9.); }`;
@@ -49,13 +65,14 @@ function klingenStoff(id) {
   m.onBeforeCompile = function (sh) { // this = Material oder seine Kopie in der Ich-Ansicht
     const l = klingenLicht(this); sh.uniforms.uF = { value: farben }; sh.uniforms.uLF = l.farbe; sh.uniforms.uLW = l.wert;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aK; varying vec4 vK;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvK=aK;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + GLSL)
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + GLSL + (d.g === 'diamant' ? DIAMANT_GLSL : ''))
       .replace('#include <color_fragment>', `{ vec2 q=vK.xy; float l=vK.z, kante=fract(vK.w), r=.3, m=1.; vec3 c, A=uF[0],B=uF[1],C=uF[2],D=uF[3];
         ${G[d.g]}
-        if(vK.w>1.5){ float s=.5+.5*vn(vec2(q.x*4.,1.)); c=vec3(.78,.79,.8)*(.85+.15*s); r=.16+.1*s; m=1.; } // geschliffene Schneide bleibt blank
+        ${d.g === 'diamant' ? 'if(vK.w>1.5) c=mix(c,vec3(.62,.82,.97),.5);' : ''} if(vK.w>1.5 && ${d.g !== 'diamant'}){ float s=.5+.5*vn(vec2(q.x*4.,1.)); c=vec3(.78,.79,.8)*(.85+.15*s); r=.16+.1*s; m=1.; } // geschliffene Schneide bleibt blank
         diffuseColor.rgb=c; mR=r; mM=m; }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(mR,.08,1.);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=mM*.92;')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{ float s=(vK.z-uLW.x)*8.; totalEmissiveRadiance+=uLF*uLW.y*exp(-s*s)*(.35+diffuseColor.rgb)+uLF*uLW.z*diffuseColor.rgb*(.12+1.4*dot(diffuseColor.rgb,vec3(.4))); }')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=normalize(normal+kN);')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + (d.g === 'diamant' ? 'totalEmissiveRadiance+=diffuseColor.rgb*.1;' : '') + '{ float s=(vK.z-uLW.x)*8.; totalEmissiveRadiance+=uLF*uLW.y*exp(-s*s)*(.35+diffuseColor.rgb)+uLF*uLW.z*diffuseColor.rgb*(.12+1.4*dot(diffuseColor.rgb,vec3(.4))); }')
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.indirectSpecular*=1.35; reflectedLight.indirectDiffuse*=1.2;');
   };
   stoffe.set(id, m); return m;
@@ -178,7 +195,7 @@ export const MESSER = [
   M('kralle-purpurnebel', 'Krallenmesser Purpurnebel', 'legendary', 'kralle', 'purpur', 'Violetter Nebel, in Stahl gefangen.', { griff: 0x1e1428, metall: 0x8a7a9a }),
   M('kralle-vulkan', 'Krallenmesser Vulkan', 'legendary', 'kralle', 'glut', 'Unter der Oberfläche glüht es noch.', { griff: 0x1c1514, metall: 0x6a5a50 }),
   M('feld-goldrausch', 'Feldmesser Goldrausch', 'legendary', 'feld', 'gold', 'Völlig unpraktisch. Deshalb will es jeder.', { griff: 0x1a1a1c, metall: 0xe0aa38 }),
-  M('karambit-creator', 'Creator-Karambit Blue Gem', 'legendary', 'karambit', 'blaujuwel', 'Blau gehärtet, ein Einzelstück. In der Klinge schläft ein Drache.', { griff: 0x15171c, metall: 0x3f7df0 }), // nur für ein Konto, siehe NUR_FUER in src/net/skinIds.js
+  M('karambit-creator', 'Creator-Karambit Blue Gem', 'legendary', 'karambit', 'blaudiamant', 'Aus einem einzigen blauen Diamanten geschliffen. In der Klinge schläft ein Drache.', { griff: 0x15171c, metall: 0x8dbbe0 }), // nur für ein Konto, siehe NUR_FUER in src/net/skinIds.js
 ];
 export const messerById = (id) => MESSER.find(m => m.id === id) || MESSER[0];
 
