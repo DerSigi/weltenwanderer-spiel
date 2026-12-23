@@ -37,6 +37,7 @@ tools/test-treppen.mjs
 tools/test-blick.mjs
 tools/test-stadt.mjs allein
 tools/test-eisenhafen.mjs
+tools/test-nahverkehr.mjs
 tools/test-ahrweiler.mjs
 tools/test-bruecke.mjs
 tools/test-interaktiv.mjs
