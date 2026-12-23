@@ -7,11 +7,11 @@ import { Rasternetz } from './rasternetz.js';
 import { botTuer } from './interaktiv.js';
 import { melde } from './bots.js';
 import { neuerTyp } from './botTypen.js';
+import { botName } from './botNamen.js';
 import { rauchDazwischen, getarnt } from './botKampf.js';
 import { trupp, melden, aufraeumen } from './botTeam.js';
 import { heightAt } from '../world/terrain.js';
 
-const NAMEN = ['Fink', 'Nebel', 'Rabe', 'Luchs', 'Kiesel', 'Frost', 'Esche', 'Komet', 'Dachs', 'Lotse', 'Funke', 'Uhu', 'Farn', 'Birke', 'Milan', 'Stein', 'Otter', 'Distel', 'Falter', 'Iltis', 'Krähe', 'Marder', 'Quarz'];
 const KLASSEN_FOLGE = ['sturm', 'stoss', 'flinte', 'sturm', 'schuetze', 'stoss', 'schwer'];
 const TEMPO = 4.6, SICHT = 70, _a = new Vector3(), _d = new Vector3();
 const zufall = (l) => l[Math.floor(Math.random() * l.length)];
@@ -34,8 +34,8 @@ export function spawnArenaBots(game, modus) {
 }
 /** Ein Bot tritt der Runde bei; team legt sein Team fest (sonst teilt der Modus zu). */
 export function neuerBot(game, modus, i, team = 0) {
-  const id = game.nextId++, ai = new Kopf(i);
-  const bot = { id, bot: true, name: NAMEN[i % NAMEN.length] + (i < NAMEN.length ? '' : ' ' + (Math.floor(i / NAMEN.length) + 1)) + ' · Bot', color: [0x3f6fa8, 0xb5533c, 0x5f8f3e, 0xc9a55a, 0x8a4fb0, 0x2f9c9c][i % 6], skin: BOT_SKIN_IDS[(id * 7 + i) % BOT_SKIN_IDS.length], glider: GLIDER_IDS[(id * 3 + i) % GLIDER_IDS.length], siegpose: SIEGPOSE_IDS[(id * 7 + i) % SIEGPOSE_IDS.length], ausweis: botAusweis(id * 3 + i, BOT_SKIN_IDS[(id * 7 + i) % BOT_SKIN_IDS.length]),
+  const id = game.nextId++, ai = new Kopf(i), skin = BOT_SKIN_IDS[(id * 7 + i) % BOT_SKIN_IDS.length];
+  const bot = { id, bot: true, name: botName(game, skin), color: [0x3f6fa8, 0xb5533c, 0x5f8f3e, 0xc9a55a, 0x8a4fb0, 0x2f9c9c][i % 6], skin, glider: GLIDER_IDS[(id * 3 + i) % GLIDER_IDS.length], siegpose: SIEGPOSE_IDS[(id * 7 + i) % SIEGPOSE_IDS.length], ausweis: botAusweis(id * 3 + i, skin),
     team: 0, hp: 100, shield: 0, klasse: zufall(KLASSEN_FOLGE), conn: { send() {} }, ai };
   modus.aufnehmen(bot); if (team) bot.team = team; ai.angriff = modus.zahl(bot.team) % 3 !== 0; // zwei von drei greifen an
   game.players.set(id, bot);
