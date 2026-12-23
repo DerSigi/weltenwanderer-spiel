@@ -35,8 +35,10 @@ tools/test-profile.mjs
 tools/test-statistik.mjs
 tools/test-shop.mjs
 tools/test-aufgaben.mjs
+tools/test-clans.mjs
 tools/test-emotes.mjs
 tools/test-update.mjs
+tools/test-leistung.mjs
 src/world/extra-maps/test.mjs
 desktop/test-updater.mjs
 tools/test-neues.mjs
