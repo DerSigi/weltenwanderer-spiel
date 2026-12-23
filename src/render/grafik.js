@@ -1,6 +1,7 @@
 // Zeichenweg des Spiels: HDR-Bild mit Kantenglättung → Nebel, Umgebungsverdeckung, Bloom,
 // automatische Belichtung, Filmkurve, Farbstimmung und leichtes Kamerarauschen. Dazu Umgebungskarte für Spiegelungen
 // und Sonne mit zwei Schattenkaskaden. Einzige Stelle, an der das Spiel gezeichnet wird: grafik.render(dt).
+import { messung } from '../game/messung.js';
 import * as THREE from 'three';
 import { SunLight } from 'three/examples/jsm/lights/SunLight.js';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
@@ -207,9 +208,9 @@ export function createGrafik(renderer, scene, camera, himmel) {
     render(dt = 0.016, sofort = false) {
       zeit += dt; renderer.info.reset(); camera.updateMatrixWorld(); if (!bild) groesse();
       messen(dt);
-      umgebung(sofort || !umBereit, dt);
+      messung.teil('umgebung', true); umgebung(sofort || !umBereit, dt);
       ssrUniforms.uVorbild.value = halb.texture; ssrUniforms.uSSR.value = G.uSprung.value ? 0 : Q.ssr;
-      renderer.setRenderTarget(bild); renderer.clear(); renderer.render(scene, camera);
+      messung.teil('welt', true); renderer.setRenderTarget(bild); renderer.clear(); renderer.render(scene, camera); messung.teil('nach', true);
       G.uInvP.value.copy(camera.projectionMatrixInverse); G.uInvV.value.copy(camera.matrixWorld); G.uP.value.copy(camera.projectionMatrix); G.uAuge.value.setFromMatrixPosition(camera.matrixWorld);
       VP.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
       G.tC.value = bild.texture; G.tD.value = bild.depthTexture; G.uZeit.value = zeit % 60; G.uDt.value = dt; G.uZiel.value = 0;
@@ -224,7 +225,7 @@ export function createGrafik(renderer, scene, camera, himmel) {
       renderer.autoClear = auto; G.tB.value = kette[0].texture;
       _s.copy(SONNE).multiplyScalar(1000).add(G.uAuge.value).applyMatrix4(camera.matrixWorldInverse); const vorn = -_s.z / 1000; _s.applyMatrix4(camera.projectionMatrix);
       G.uSonneUv.value.set(_s.x * 0.5 + 0.5, _s.y * 0.5 + 0.5, Math.max(0, Math.min(1, vorn * 1.6 - 0.35))); G.uPx.value.set(1 / breite, 1 / hoehe); G.uZiel.value = grafik.ziel; G.uUnter.value = grafik.unterWasser ? 1 : 0;
-      zeichne(ende, null);
+      zeichne(ende, null); messung.ende();
       ssrUniforms.uVorVP.value.copy(VP); ssrUniforms.uVorBlick.value.copy(camera.matrixWorldInverse); G.uSprung.value = 0;
     },
   };

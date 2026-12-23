@@ -52,6 +52,8 @@ import { createSoundViz } from './game/soundViz.js';
 import { createAudioSettings } from './ui/audioSettings.js';
 import { createMenue } from './ui/menue.js';
 import { createFps } from './ui/fps.js';
+import { createLeistung } from './ui/leistung.js';
+import { messung } from './game/messung.js';
 import { createTrefferanzeige } from './ui/trefferanzeige.js';
 import { falle } from './game/sturz.js';
 import { createSchadenklang } from './game/schadenklang.js';
@@ -196,6 +198,7 @@ function tasteRunter(e) {
   if (started && e.code === 'F2') { e.preventDefault(); if (!e.repeat) soundViz.toggle(); return; }
   if (e.code === 'F3') { e.preventDefault(); if (!e.repeat) audioSettings.toggle(); return; }
   if (e.code === 'F4') { e.preventDefault(); if (!e.repeat) grafikSettings.toggle(); return; }
+  if (e.code === 'F6') { e.preventDefault(); if (!e.repeat) leistung.toggle(); return; }
   if (e.target.closest?.(e.code === 'KeyT' ? 'input,select' : 'input,select,button')) return; // T öffnet den Chat auch, wenn zuletzt ein Knopf der Lobby geklickt wurde
   if (started && (e.roh === 'Tab' || (!lobby.visible && (/^(Space|Alt|Arrow|Quote|Slash|Backspace)/.test(e.roh) || (e.ctrlKey && isLocked()))))) e.preventDefault(); // sonst öffnet der Browser Menüs oder lädt neu
   if (!e.code) return;
@@ -1034,7 +1037,7 @@ let net = null, abgelehnt = false, helloName = '';
 function syncTime(m) { if (m.now) { const off = m.now - Date.now(); game.timeOffset = game.timeOffset ? game.timeOffset * 0.9 + off * 0.1 : off; } }
 // Der Bau einer Karte hält den Browser an. Davor erst die Ladeanzeige zeichnen lassen; was der Server inzwischen schickt, wartet in kartenbau.
 let kartenbau = null;
-function onNet(m) { syncTime(m); killcam.hoeren(m); zustellen(m); }
+function onNet(m) { messung.nachricht(m.t, () => { syncTime(m); killcam.hoeren(m); zustellen(m); }); }
 /** Im Lobby-Bildschirm läuft die Runde weiter, man hört sie aber nicht (sound.js). */
 const still = fn => sound.ohneTon(lobby.visible, fn);
 function zustellen(m) {
@@ -1043,7 +1046,7 @@ function zustellen(m) {
   if (!ziel || ziel === world.map || SHOT) { still(() => verarbeiten(m)); return; }
   kartenbau = []; $('laden').querySelector('b').textContent = mapName(ziel); $('laden').hidden = false;
   let los = () => {
-    los = () => {}; const rest = kartenbau; kartenbau = null;
+    los = () => {}; const rest = kartenbau; kartenbau = null; messung.ereignis('Karte ' + ziel);
     try { if (m.t !== 'map' || !rest.some(r => r.t === 'map')) still(() => verarbeiten(m)); } // eine neuere Kartenwahl wartet schon: die alte gar nicht erst bauen
     finally { $('laden').hidden = true; for (const r of rest) zustellen(r); }
   };
@@ -1667,7 +1670,7 @@ function hudRevive() {
 // ---------- Hauptschleife ----------
 const clock = new THREE.Timer(); clock.connect(document); let clockT = 0;
 function update(dt, t) {
-  clockT = t; killcam.schritt(); dt *= wiederholung.schritt(); /* Zeitlupe im Play of the Game und in der Killcam */ if (ehrung.aktiv) { for (const k in keys) keys[k] = false; firing = fireHeld = adsHeld = false; }
+  messung.teil('bewegung'); clockT = t; killcam.schritt(); dt *= wiederholung.schritt(); /* Zeitlupe im Play of the Game und in der Killcam */ if (ehrung.aktiv) { for (const k in keys) keys[k] = false; firing = fireHeld = adsHeld = false; }
   // Zielen unterbricht einen Sprint, auch bei weiter gedrückter Umschalttaste.
   me.ads = canAim(me, adsHeld && !me.down && !me.seil && !fahrzeuge.faehrt, currentWeapon()?.def);
   fahrzeuge.schritt(dt, t);
@@ -1701,6 +1704,7 @@ function update(dt, t) {
   updateCamera(dt, t); wiederholung.kamera(camera); gear.applyShake(dt); camera.updateMatrixWorld(); treffer.update(dt); sound.setListener(camera);
 
   // Modelle
+  messung.teil('figuren');
   if (myModel) {
     myModel.position.copy(me.pos); myModel.rotation.set(0, me.yaw, 0);
     if (me.emote && (me.moving || !canEmote() || me.stance !== 'stand' || firing || me.ads)) stopEmote();
@@ -1773,6 +1777,7 @@ function update(dt, t) {
   airship.visible = !!b && game.phase === 'match' && !b.done;
   if (airship.visible) { airship.position.set(b.x, b.y, b.z); airship.rotation.y = b.yaw; airship.userData.update && airship.userData.update(t); }
   // Kisten (nur in der Nähe zeichnen), Beute, Fokus
+  messung.teil('beute');
   focus = null; let fd = 2.4;
   const look = new THREE.Vector3(); camera.getWorldDirection(look);
   // Auch außerhalb der Sichtweite zu Ende öffnen, falls man später zurückkehrt.
@@ -1815,12 +1820,14 @@ function update(dt, t) {
   og.style.display = tief > 0 ? 'block' : 'none'; if (tief > 0) { const s = zn.r > 0 ? `Im Giftgas: ${Math.ceil(tief)} m bis zur sauberen Luft` : 'Alles im Giftgas'; if (og.textContent !== s) og.textContent = s; }
 
   // Welt
+  messung.teil('leben');
   for (const u of world.animated) u(t);
   gear.update(dt, t, serverNow()); interaktiv.update(dt, t); fahrzeuge.update(dt, lodZoom);
   himmel.position.copy(camera.position); himmel.material.uniforms.time.value = t; himmel.material.uniforms.uHoch.value = modus.surf ? 1 : 0;
   effekte.update(dt); schiessstand.update(dt); updateDamageNumbers(dt);
 
   // HUD
+  messung.teil('anzeige');
   const stanceName = !me.alive ? 'Zuschauer' : me.sitz ? (fahrzeuge.faehrt ? 'Am Steuer' : 'Mitfahrt') : me.down ? 'Am Boden' : me.air === 'bus' ? 'Im Luftschiff' : me.air ? '' : me.mantle ? 'Klettern' : me.swimming ? 'Schwimmen' : me.sliding ? 'Rutschen' : !me.grounded ? 'In der Luft' : { stand: me.moving ? (me.sprint && anlauf.anteil > 0.95 ? 'Sprinten' : '') : Math.hypot(me.vel.x,me.vel.z)>1 ? 'Rutschen' : '', crouch: 'Geduckt', prone: 'Liegend' }[haltung.jetzt];
   $('status').textContent = stanceName;
   const cw = currentWeapon();
@@ -1937,6 +1944,11 @@ const treffer = createTrefferanzeige({ hud: $('hud'), camera }), schadenklang = 
 const grafikSettings = createGrafikSettings({ grafik, menue, fps: createFps(), killcam: { isOn: () => killcam.an, setze: v => killcam.setze(v) } }); // Bereiche im Menü, Reihenfolge = Reihenfolge der Einträge
 const audioSettings = createAudioSettings({ sound, viz: soundViz, menue });
 const steuerungSettings = createSteuerung({ menue });
+// Leistungsmessung (src/game/messung.js), Menü mit F6. Protokolle nimmt nur der Node-Server an.
+messung.einrichten(renderer, () => ({ map: world.map, art: game.spielart || 'royale', phase: game.phase, lobby: lobby.visible, stufe: grafik.stufe, b: renderer.domElement.width, h: renderer.domElement.height, x: Math.round(camera.position.x), z: Math.round(camera.position.z),
+  spieler: remotes.size, sichtbar: [...remotes.values()].filter(r => r.root.visible).length, beute: items.size, sitz: !!me.sitz }), () => `${world.map} ${game.phase} ${lobby.visible} ${grafik.stufe}`);
+grafik.onStufe(() => messung.ereignis('Stufe ' + grafik.stufe));
+const leistung = createLeistung({ messung, menue, esc, senden: m => { if (!onServer || !net || !me.id) return false; net.send(m); return true; } });
 $('lbEinst').addEventListener('click', () => grafikSettings.open());
 
 // ---------- Ausrüstung & Spezialitems ----------
@@ -2087,6 +2099,7 @@ function start(e,networkFactory) {
   started = true; if (!lobby.active) intro.style.display = 'none'; $('hud').style.display = 'block'; sound.init();
   me.yaw=0; me.pitch=-.12;
   net = networkFactory ? networkFactory(onNet,col) : onServer ? createWsConnection(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`, onNet, () => { online.getrennt(); if (!updateGetrennt()) toast('Verbindung zum Server verloren', '#e8483b'); }) : createLocalConnection(onNet,col);
+  if (net.server) { const tick = net.server.tick; net.server.tick = function (...a) { return messung.misst('bots', () => tick.apply(this, a)); }; }
   killcam.mitSenden(net); melden();
 }
 /** Beim Host melden. gast = Name ohne Konto (nach einer Ablehnung), sonst das angemeldete Konto bzw. der Name aus der Lobby */
@@ -2123,7 +2136,7 @@ function finishShot() {
     document.body.prepend(img); renderer.domElement.style.visibility = 'hidden';
   }
 }
-if (params.has('test')) window.__ww = { schiessstand, sound, bombenklang, schadenklang, onNet, egoWaffe, nahkampf, switchSlot, currentWeapon, schritt: (n) => { for (let i = 0; i < n; i++) update(1 / 30, 5 + i / 30); minimap.sofort(); }, karte: () => teamMap.open(), me, get modus() { return modus; }, game, remotes, grafik, renderer, scene, camera, fahrzeuge, lobby, ehrung, wiederholung, killcam, items, containers, heightAt, keys, update, interaktiv, get world() { return world; }, get net() { return net; }, get col() { return col; } }; // für tools/test-durchlauf.mjs
+if (params.has('test')) window.__ww = { messung, schiessstand, sound, bombenklang, schadenklang, onNet, egoWaffe, nahkampf, switchSlot, currentWeapon, schritt: (n) => { for (let i = 0; i < n; i++) update(1 / 30, 5 + i / 30); minimap.sofort(); }, karte: () => teamMap.open(), me, get modus() { return modus; }, game, remotes, grafik, renderer, scene, camera, fahrzeuge, lobby, ehrung, wiederholung, killcam, items, containers, heightAt, keys, update, interaktiv, get world() { return world; }, get net() { return net; }, get col() { return col; } }; // für tools/test-durchlauf.mjs
 if (SHOT) {
   // Testmodus: ?shot=x,z,yaw,pitch,höhe[&demo=fp|bus|fall|glide][&sim=Tasten:Frames:yaw]
   const [x, z, yw, pt, hh] = SHOT.split(',').map(Number);
@@ -2224,7 +2237,7 @@ if (SHOT) {
   addEventListener('resize', redraw); document.addEventListener('visibilitychange', redraw);
   renderer.domElement.addEventListener('webglcontextrestored', redraw);
 } else {
-  renderer.setAnimationLoop(() => {
+  const zeichneBild = () => {
     clock.update();
     const dt = Math.min(clock.getDelta(), 0.08);
     // Lobby-Bühne zeichnet selbst; die Welt dahinter läuft nur logisch weiter (Netz, Zustand)
@@ -2238,6 +2251,7 @@ if (SHOT) {
       himmel.position.copy(camera.position); himmel.material.uniforms.time.value=t;
       for(const u of world.animated) u(t);
     }
-    minimap.draw(); grafik.render(dt);
-  });
+    messung.teil('anzeige'); minimap.draw(); grafik.render(dt);
+  };
+  renderer.setAnimationLoop(t => { messung.bild(t); zeichneBild(); messung.ende(); });
 }
