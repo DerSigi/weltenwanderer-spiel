@@ -26,7 +26,9 @@ export const SKIN_IDS = ['wanderer', 'pfadfinderin', 'moos-laeufer', 'pilzpilot'
 // Bots ziehen nur aus jedem vierten Outfit: höchstens so viele verschiedene Figurennetze wie vor den Serien (Ladezeit, Speicher)
 export const BOT_SKIN_IDS = SKIN_IDS.filter((_, i) => i % 4 === 0).slice(0, 41);
 export const GLIDER_IDS = ['standard', 'pizza-schirm', 'melonensegel', 'papierflieger', 'ballonbuendel', 'blaetterdrache', 'sternenfaenger',
-  'pfannenwender', 'spielzeugrakete', 'roter-teppich', 'e-gitarre', 'goldschirm'];
+  'pfannenwender', 'spielzeugrakete', 'roter-teppich', 'e-gitarre', 'goldschirm',
+  // vehicles/gliders-3.js
+  'regenbogen', 'zielflagge', 'fliegenpilz', 'feuerstuhl', 'sternennacht', 'waldtarnschirm', 'wuestenschirm', 'leopardenschirm', 'milchkuh', 'sonnenaufgang', 'herzflieger', 'ozeanwelle', 'grinsekeks', 'gewitterfront', 'salamipizza', 'spinnweb', 'glueckskleeblatt', 'zuckerstange', 'neonraver', 'bienenschwarm', 'fledermausschwingen', 'drachenschwingen', 'smaragddrache', 'monarchfalter', 'blaufalter', 'adlerschwingen', 'engelsschwingen', 'sternschnuppe', 'libellenfluegel'];
 export const SIEGPOSE_IDS = ['stolz', 'siegesruf', 'wache', 'jubel', 'salut', 'staubfrei', 'herzensgruss', 'schulterwaffe',
   'verbeugung', 'schattenboxen', 'muskelspiel', 'waffenhoch', 'feierabend', 'kniefall', 'salto'];
 export const MESSER_IDS = ['feldmesser', 'feld-nachtwache', 'feld-unterholz', 'jagd-dachbodenfund', 'klapp-hosentasche', 'jagd-wellenstahl', 'klapp-haerteofen',
