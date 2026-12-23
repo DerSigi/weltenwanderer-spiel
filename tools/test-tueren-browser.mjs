@@ -30,6 +30,14 @@ try {
   await p.keyboard.down('w'); await p.waitForTimeout(900); await p.keyboard.up('w'); const drin = await w((h) => { const m = __ww.me.pos; return (m.x - h.x) * Math.sin(h.ry) + (m.z - h.z) * Math.cos(h.ry); }, D.h); pruef(drin < -0.3, 'durch die Tür gelaufen', drin.toFixed(2) + ' m');
   await stell([D.h.x - Math.sin(D.h.ry) * 1.4, D.h.y + 0.05, D.h.z - Math.cos(D.h.ry) * 1.4], [D.h.x, D.h.y + 1.2, D.h.z]); await p.waitForTimeout(400); await p.keyboard.press('e'); await bis(() => __ww.col.tueren.offene().length === 0, 'Tür wieder zu');
   await p.waitForTimeout(600); await p.keyboard.down('w'); await p.waitForTimeout(900); await p.keyboard.up('w'); pruef(await w((h) => { const m = __ww.me.pos; return (m.x - h.x) * Math.sin(h.ry) + (m.z - h.z) * Math.cos(h.ry); }, D.h) < -0.3, 'geschlossene Tür hält auf');
+  // Durchschuss: ein Gegner steht hinter der geschlossenen Holztür, nur die Dienstpistole kommt nicht hindurch
+  const hinter = vor(D.h, -1.5), schuss = async (waffe) => { await stell(await auf(vor(D.h, 1.7)), [D.h.x, D.h.y + 1.1, D.h.z]);
+    await w(([waffe, z]) => { const m = __ww.me, n = __ww.net; __ww.onNet({ t: 'state', id: 901, s: { p: z, y: 0, pi: 0, po: 'idle', w: null } }); __ww.remotes.get(901).cur.set(...z); m.inv[0] = { w: waffe, ammo: 5 }; m.slot = 0; m.reloadT = 0; window.__post = []; window.__send ??= n.send; n.send = (x) => { __post.push(x); return __send.call(n, x); }; }, [waffe, [hinter[0], D.h.y, hinter[2]]]);
+    await p.waitForTimeout(700); await p.mouse.move(320, 180); await p.mouse.down(); await p.waitForTimeout(250); await p.mouse.up(); await p.waitForTimeout(200);
+    return w(() => ({ schuesse: __post.filter(x => x.t === 'shot').length, treffer: __post.filter(x => x.t === 'hit' && x.target === 901).length, zu: !__ww.col.tueren.offene().length })); };
+  await w(() => __ww.onNet({ t: 'join', id: 901, name: 'Ziel', team: 9, bot: true }));
+  for (const [waffe, durch] of [['stechling', false], ['grenzer', true], ['flintbuechse', true], ['falkenauge', true]]) { const r = await schuss(waffe); pruef(r.zu && r.schuesse > 0 && (r.treffer > 0) === durch, `${waffe}: ${durch ? 'trifft durch die Holztür' : 'bleibt in der Holztür stecken'}`, JSON.stringify(r)); }
+  await w(() => { __ww.net.send = __send; __ww.me.inv[0] = null; __ww.onNet({ t: 'leave', id: 901 }); });
   // Winde hoch
   const W = D.wi, u = await auf([W.oben[0] + W.dx * 0.3 + W.dz * 1.4, 0, W.oben[2] + W.dz * 0.3 - W.dx * 1.4]);
   await stell(u, [W.oben[0], W.fuss + 1, W.oben[2]]); await bis(() => /Seilwinde/.test(document.querySelector('#prompt').textContent), 'Hinweis an der Winde'); await p.keyboard.press('e'); await bis(() => __ww.me.seil?.i >= 1, 'hängt an der Winde'); await p.waitForTimeout(800);

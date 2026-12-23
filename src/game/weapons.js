@@ -17,11 +17,12 @@ export const RARITIES = {
 // reload = Sekunden für ein volles Nachladen bei leerem Magazin (bei rl 'shell': pro Patrone),
 // rl = Art der Nachlade-Animation (siehe src/game/reloadAnim.js), sound = Waffenart für Klang, Rückstoß und Mündungsfeuer,
 // klang = eigene Aufnahme, falls abweichend (siehe src/game/klangDateien.js).
+// durchschuss: false = Kugeln bleiben in Holztüren stecken, alle anderen gehen hindurch (siehe src/game/durchschuss.js).
 // Balance (Dez. 2026, 100 LP, nur Körpertreffer): Automatikwaffen töten in ~0,4–0,7 s,
 // Seltenheit bringt Vorteile bei Reichweite/Präzision statt doppelter DPS.
 // Kopftreffer ×2 (AWR ×2,5). Scharfschütze tötet nur mit Kopftreffer sofort.
 export const WEAPONS = {
-  stechling:    { name: 'P9 Dienstpistole', type: 'Pistole', ammo: '9mm',            rarity: 'common',    build: W.buildStechling,    dmg: 22, rps: 4.5, mag: 15, reload: 1.4, spread: 1.4, pellets: 1,  auto: false, range: 110, zoom: 1.2, rl: 'pistol', sound: 'pistol' },
+  stechling:    { name: 'P9 Dienstpistole', type: 'Pistole', ammo: '9mm',            rarity: 'common',    build: W.buildStechling,    dmg: 22, rps: 4.5, mag: 15, reload: 1.4, spread: 1.4, pellets: 1,  auto: false, range: 110, zoom: 1.2, rl: 'pistol', sound: 'pistol', durchschuss: false },
   flintbuechse: { name: 'Model 87 Pumpgun', type: 'Pump-Schrotflinte', ammo: '12g',  rarity: 'common',    build: W.buildFlintbuechse, dmg: 11, rps: 1.1, mag: 5,  reload: 0.55, spread: 5.5, pellets: 9,  auto: false, range: 40,  zoom: 1.2, rl: 'shell', sound: 'shotgun' },
   wespe:        { name: 'MPK-9', type: 'Maschinenpistole', ammo: '9mm',   rarity: 'uncommon',  build: W.buildWespe,        dmg: 15, rps: 11,  mag: 30, reload: 1.9, spread: 2.6, pellets: 1,  auto: true,  range: 75,  zoom: 1.3, rl: 'mag', sound: 'smg' },
   grenzer:      { name: 'AR-556', type: 'Sturmgewehr', ammo: '556',        rarity: 'uncommon',  build: W.buildGrenzer,      dmg: 24, rps: 7.5, mag: 30, reload: 2.3, spread: 1.3, pellets: 1,  auto: true,  range: 300, zoom: 1.6, rl: 'mag', sound: 'rifle' },
