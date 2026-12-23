@@ -6,6 +6,7 @@ import { LobbyHaus } from './lobbys.js';
 import { createFreunde } from './freunde.js';
 import { createProfilStore } from './profile.js';
 import { UpdateWaechter } from './update.js';
+import { createAblage, ordnerVon } from './leistungAblage.js';
 
 // Konten der Spieler (Passwort-Hash mit Salz, Skins, Freischaltungen, Fortschritt), als JSON neben dem Server. Nur für den Besitzer lesbar.
 const PROFIL_DATEI = process.env.WW_PROFILE || path.join(__dirname, 'weltenwanderer-profile.json');
@@ -26,6 +27,8 @@ const speicher = Math.min(os.totalmem(), process.constrainedMemory?.() || Infini
 const MAX_LOBBYS = Math.max(2, +process.env.WW_LOBBYS || Math.min(24, Math.floor((speicher - 450) / 500)));
 const haus = new LobbyHaus({ raumBauen: () => fork(__filename, ['lobby'], { env: { ...process.env, WW_RAUM: '1', MALLOC_MMAP_THRESHOLD_: '131072', MALLOC_TRIM_THRESHOLD_: '131072', MALLOC_ARENA_MAX: '2' } }), profiles, freunde, max: MAX_LOBBYS, log: console.log });
 
+const ablage = createAblage(ordnerVon(PROFIL_DATEI)); // Leistungsprotokolle, die Spieler mit F6 eingeschaltet haben
+
 const server = http.createServer((req, res) => {
   if (req.url === '/' || req.url.startsWith('/?') || req.url.startsWith('/index.html')) {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -40,6 +43,7 @@ wss.on('connection', (ws) => {
   ws.on('message', (data) => {
     let msg; try { msg = JSON.parse(data); } catch { return; }
     if (msg?.t === 'hello') haus.hello(conn, msg).then(u => { if (u) console.log(`+ ${u.name} ist beigetreten${u.konto ? '' : ' (Gast)'} (${haus.nutzer.size} online, ${haus.lobbys.size} Lobbys)`); });
+    else if (msg?.t === 'leistung') { if (conn.nutzer) ablage.schreiben(conn.nutzer, msg); }
     else if (msg && typeof msg === 'object') haus.handle(conn, msg);
   });
   ws.on('close', () => { if (conn.nutzer) console.log(`- ${conn.nutzer.name} hat das Spiel verlassen`); haus.leave(conn); });

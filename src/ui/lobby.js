@@ -5,6 +5,7 @@
 // Nach dem Beitreten bleibt die Lobby erreichbar (Taste O im Übungsplatz) und zeigt die Mitspieler neben dir.
 // Vor dem Beitreten stehen Freunde aus dem Tailscale-Netz als Hologramm auf den freien Plätzen (Einladen/Beitreten).
 // Emotes gehen auch hier (Knopf unter der Figur bzw. Taste N); im Spiel laufen sie als Pose 'emote:<id>', die Mitspieler sehen.
+import { messung } from '../game/messung.js';
 import { deute } from '../game/tasten.js';
 import * as THREE from 'three';
 import { toon, palette, mesh } from '../world/materials.js';
@@ -232,7 +233,7 @@ export function createLobby({ onLook, onEmote, poseOf, sound = null, renderer = 
   addEventListener('resize', resize);
 
   const t0 = performance.now(); let last = t0, laeuft = 0;
-  const weiter = () => { if (!laeuft && buehne) laeuft = requestAnimationFrame(frame); };
+  const weiter = () => { if (!laeuft && buehne) laeuft = requestAnimationFrame(n => messung.misst('lobby', () => frame(n), true)); };
   /** Figur auf der Bühne: tanzt oder steht lebendig da (Gewicht verlagern, umsehen, Gesten). Wer neu dazukommt, winkt. */
   const ruhelage = { pose: 'idle', yaw: 0 };
   function beleben(f, saat, dt, em, emT, pose) {

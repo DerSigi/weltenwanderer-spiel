@@ -19,6 +19,7 @@ tools/test-schild.mjs
 tools/test-messer.mjs
 tools/test-ansehen.mjs
 tools/test-revive.mjs
+tools/test-killcam-schnitt.mjs
 tools/test-ping.mjs
 tools/test-karten.mjs
 tools/test-moduswechsel.mjs
@@ -36,6 +37,7 @@ tools/test-ausweis.mjs
 tools/test-aufgaben.mjs
 tools/test-emotes.mjs
 tools/test-update.mjs
+tools/test-leistung.mjs
 src/world/extra-maps/test.mjs
 desktop/test-updater.mjs
 tools/test-neues.mjs
