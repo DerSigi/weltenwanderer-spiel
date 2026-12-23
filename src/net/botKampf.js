@@ -6,6 +6,7 @@ import { WEAPONS } from '../game/weapons.js';
 import { GEAR_FX, gearTier } from '../game/gear.js';
 import { cast } from '../game/field/tactics.mjs';
 import { schaden } from './fahrbetrieb.js';
+import { durchschlag, geschuetzt } from './bordwaffen.js';
 import { richte, anlegen, imVisier } from './botZielen.js';
 import { gehen, treib, springen, flach, standplatz, TEMPO } from './botWege.js';
 import { waffe, waffenwahl, nachladen, bewaffnet, gadget, gadgetsWirken, BEREICH } from './botBeute.js';
@@ -45,7 +46,7 @@ export function sicht(game, bot, hoch = 1.48) {
     const real = Math.hypot(dx, p[1] - y, dz); if (real > R || getarnt(other, real, now)) continue;
     // Hinter dem Rücken bemerkt er nur, wer nah ist, rennt oder ihn gerade getroffen hat
     if (!imWagen && Math.cos(Math.atan2(-dx, -dz) - s.y) < -0.05 && real > (other.state.po === 'run' ? 13 : String(other.state.po).startsWith('crouch') ? 2.5 : 6) && !(bot.vonId === other.id && now - (bot.treffT || 0) < 2500) && ai.feind?.id !== other.id) continue;
-    l.push({ other, d: real + (other.down ? 40 : 0) - (ai.feind?.id === other.id ? 8 : 0) - (ai.trupp?.fokus === other.id ? 10 : 0) }); // Stehende Gegner zuerst, das Team schießt gern auf denselben
+    l.push({ other, d: real + (other.down ? 40 : 0) - (ai.feind?.id === other.id ? 8 : 0) - (ai.trupp?.fokus === other.id ? 10 : 0) + (geschuetzt(game, other) ? 60 : 0) }); // Stehende Gegner zuerst, das Team schießt gern auf denselben
   }
   l.sort((a, b) => a.d - b.d);
   for (let i = 0; i < l.length && i < PRUEFEN; i++) {
@@ -104,7 +105,7 @@ export function schiesse(game, bot, z, now, genau = 1) {
   bot.schussT = now; laerm(game, s.p, bot); ai.salve--; const takt = 1000 / w.rps * (w.auto ? 1 : w.scope ? 1.25 + Math.random() * .8 : 1.1 + Math.random() * .5);
   ai.nextShot = Math.max(now - 90, ai.nextShot || 0) + takt + (w.auto && ai.salve <= 0 ? (180 + Math.random() * 330) * (.7 + weit / 45) : 0); if (it.m <= 0) nachladen(bot, now);
   if (!(dmg > 0)) return; dmg = Math.max(1, Math.round(dmg));
-  if (wagen && Math.random() < .6) schaden(game, wagen, dmg, bot, it.w); // Blech fängt ab
+  if (wagen && (geschuetzt(game, z.other) || Math.random() < .6)) schaden(game, wagen, durchschlag(wagen, dmg, s.p, it.w), bot, it.w); // Blech fängt ab
   else game.damage(z.other, dmg, bot, it.w, kopf);
 }
 
@@ -166,7 +167,8 @@ export function gefecht(game, bot, z, now, dt) {
   const { ai, state: s } = bot, t = ai.typ, q = z.other.state.p, L = z.real, w = waffe(bot), b = w ? BEREICH[w.w] : [0, 20], turm = !!ai.turm, blick = s.y, zielt = bewaffnet(bot) && !imVisier(bot, z.other.id, now), lauf = zielt ? TEMPO.gehen : TEMPO.laufen; let k = ai.kampf; // zielt: legt noch an und geht dabei langsamer
   if (!k || now >= k.bis || k.id !== z.other.id && now > k.ab + 900 || now - (bot.treffT || 0) < 150 && k.art === 'halten' && Math.random() < .3) {
     const l = lage(game, bot, z, now), leben = bot.hp + bot.shield, allein = !ai.trupp || ai.trupp.leute.length < 2; let art = null;
-    if (!turm && (!bewaffnet(bot) || leben < t.flucht && l < .25 && L > 5 && game.zone.nr > 25 || l < -1.1 * t.mut - .35)) art = 'flucht';
+    if (!turm && geschuetzt(game, z.other)) art = 'flucht'; // gegen einen Panzer hilft kein Gewehr
+    else if (!turm && (!bewaffnet(bot) || leben < t.flucht && l < .25 && L > 5 && game.zone.nr > 25 || l < -1.1 * t.mut - .35)) art = 'flucht';
     else if (turm) art = 'turm'; else { let bw = -9; for (const [n, f] of WAHL) { if (n === 'flanke' && (allein && t.id !== 'taktiker' || L < 14 || L > 70)) continue; const x = f(t, l) + Math.random() * .45; if (x > bw) { bw = x; art = n; } } if (z.other.down && art === 'deckung') art = 'halten'; }
     k = ai.kampf = { art, id: z.other.id, ab: now, bis: now + (art === 'flucht' ? 4500 : art === 'deckung' ? 5000 : 1800) + Math.random() * 1500, seite: Math.random() < .5 ? 1 : -1, hock: Math.random() }; ai.gang = null;
     if (art === 'deckung') { k.d = deckung(game, bot, q); if (!k.d) k.art = 'halten'; } if (art === 'flanke') { const a = Math.atan2(s.p[0] - q[0], s.p[2] - q[2]) + k.seite * (.8 + Math.random() * .5), r = Math.max(8, Math.min(L * .7, b[1] * .7)); k.p = standplatz(game, [q[0] + Math.sin(a) * r, q[1], q[2] + Math.cos(a) * r]); if (!k.p) k.art = 'druck'; }
