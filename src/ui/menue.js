@@ -46,7 +46,7 @@ export function createMenue({ titel, imSpiel, aktionen, auf, zu }) {
     const direkt = bereiche.find(b => b.taste === e.code);
     if (e.code === 'Escape' || (direkt && direkt === aktiv)) { if (!e.repeat) close(true); }
     else if (direkt) zeige(direkt.id);
-    else if ((e.code === 'ArrowDown' || e.code === 'ArrowUp') && !e.target.closest?.('input')) {
+    else if ((e.code === 'ArrowDown' || e.code === 'ArrowUp') && !e.target.closest?.('input,select')) {
       const k = [...nav.querySelectorAll('button')], i = k.indexOf(document.activeElement); k[(i + (e.code === 'ArrowDown' ? 1 : -1) + k.length) % k.length].focus();
     } else { e.stopImmediatePropagation(); return; } // Tab, Eingabe und Regler behalten ihre normale Wirkung
     e.preventDefault(); e.stopImmediatePropagation();
@@ -58,7 +58,9 @@ export function createMenue({ titel, imSpiel, aktionen, auf, zu }) {
     open, close, isOpen: () => !el.hidden,
   };
 }
-/** Regler-Zeile und Schalter-Zeile, gleich in allen Bereichen */
+/** Regler-, Schalter- und Auswahl-Zeile, gleich in allen Bereichen */
 export const regler = (k, name, hinweis = '', min = 0, max = 100, step = 1) => `<label class="me-zeile"><span>${name}${hinweis && `<small>${hinweis}</small>`}</span><input type="range" min="${min}" max="${max}" step="${step}" data-k="${k}"><output data-o="${k}"></output></label>`;
 export const schalter = (k, name, hinweis = '') => `<label class="me-zeile me-schalter"><span>${name}${hinweis && `<small>${hinweis}</small>`}</span><input type="checkbox" role="switch" data-c="${k}"></label>`;
+/** werte = [[Wert, Name], …] */
+export const auswahl = (k, name, hinweis, werte) => `<label class="me-zeile me-auswahl"><span>${name}${hinweis && `<small>${hinweis}</small>`}</span><select data-k="${k}">${werte.map(([v, n]) => `<option value="${v}">${n}</option>`).join('')}</select></label>`;
 export function setzeRegler(el, k, wert, text) { const r = el.querySelector(`[data-k=${k}]`); r.value = wert; r.style.setProperty('--p', `${(wert - r.min) / (r.max - r.min) * 100}%`); el.querySelector(`[data-o=${k}]`).textContent = text; }

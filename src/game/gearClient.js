@@ -328,8 +328,8 @@ export class GearClient {
   }
   /** Kamera-Wackeln nach Explosionen (von main.js nach updateCamera aufrufen). */
   applyShake(dt) {
-    if (!this.shake) return; const s = this.shake;
-    this.camera.rotation.x += (Math.random() - 0.5) * s * 0.05; this.camera.rotation.y += (Math.random() - 0.5) * s * 0.05;
+    if (!this.shake) return; const s = this.shake, k = s * 0.05 * (this.beben ?? 1); // beben = Stärke aus den Einstellungen
+    this.camera.rotation.x += (Math.random() - 0.5) * k; this.camera.rotation.y += (Math.random() - 0.5) * k;
     this.shake = Math.max(0, s - dt * 1.2);
   }
   drawRadar(t) {

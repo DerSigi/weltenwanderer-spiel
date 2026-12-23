@@ -8,6 +8,8 @@ import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { ssrUniforms } from './spiegelung.js';
 import { SONNE } from './himmel.js';
 import { createGas, GAS_GLSL } from './gas.js';
+import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
+import { STUFEN, STANDARD, eigeneStufe, persoenlich, pruefeWert, farbMatrix, lies, merke } from './grafikWerte.js';
 
 // Weiche Schattenkante ohne Zufallsmuster: 9 gewichtete Abfragen (5×5-Filter) statt der gedrehten Scheibe von three,
 // deren Rauschen als Punktraster auf Waffe und Holz lag. Muss vor dem ersten Übersetzen der Materialien stehen.
@@ -22,15 +24,9 @@ import { createGas, GAS_GLSL } from './gas.js';
     ` + alt.slice(e + 8);
 }
 
-/** Qualitätsstufen. skala = Auflösung, msaa = Kantenglättung, ssr = Strahlschritte, gras = Grasdichte, gas = Abtastschritte im Giftgas, umgebung = Kantenlänge der Umgebungskarte. */
-export const STUFEN = {
-  niedrig: { name: 'Niedrig', skala: 0.75, msaa: 0, schatten: 1024, weite: 90, ssr: 0, ao: 0, gras: 0.25, gas: 10, umgebung: 64, textur: 512 },
-  mittel: { name: 'Mittel', skala: 1, msaa: 2, schatten: 2048, weite: 130, ssr: 14, ao: 6, gras: 0.55, gas: 16, umgebung: 128, textur: 512 },
-  hoch: { name: 'Hoch', skala: 1, msaa: 4, schatten: 3072, weite: 170, ssr: 24, ao: 10, gras: 1, gas: 24, umgebung: 128, textur: 1024 },
-  ultra: { name: 'Ultra', skala: 1.25, msaa: 4, schatten: 4096, weite: 230, ssr: 40, ao: 16, gras: 1.6, gas: 36, umgebung: 256, textur: 1024 },
-};
-const SPEICHER = 'ww-grafik';
-export function geladeneStufe() { try { const s = localStorage.getItem(SPEICHER); return STUFEN[s] ? s : 'auto'; } catch (e) { return 'auto'; } }
+export { STUFEN };
+const SPEICHER = 'ww-grafik', SPEICHER_EIGEN = 'ww-grafik-eigen', SPEICHER_BILD = 'ww-bild', PUNKTE_MAX = 16e6; // mehr Bildpunkte sprengen den Grafikspeicher (4K mit 125 % = 13 Mio.)
+export function geladeneStufe() { try { const s = localStorage.getItem(SPEICHER); return STUFEN[s] || s === 'eigene' ? s : 'auto'; } catch (e) { return 'auto'; } }
 /** Ebene für Dinge, die in der Umgebungskarte auftauchen (Gelände, Häuser, Himmel, Wasser). */
 export const EBENE_UMGEBUNG = 1;
 
@@ -49,7 +45,9 @@ const pass = (frag, uniforms, defines = {}) => new FullScreenQuad(new THREE.Shad
 const rt = (w, h, o = {}) => new THREE.WebGLRenderTarget(Math.max(1, w | 0), Math.max(1, h | 0), { type: THREE.HalfFloatType, depthBuffer: false, ...o });
 
 export function createGrafik(renderer, scene, camera, himmel) {
-  let wahl = geladeneStufe(), stufe = wahl === 'auto' ? 'hoch' : wahl, Q = STUFEN[stufe];
+  let wahl = geladeneStufe(), stufe = wahl === 'auto' ? 'hoch' : wahl, eigen = lies(SPEICHER_EIGEN) && eigeneStufe(lies(SPEICHER_EIGEN));
+  const bildwerte = persoenlich(lies(SPEICHER_BILD)); // Geschmackssache: Bildfarben, Kamera, Bildrate (grafikWerte.js)
+  const holeStufe = () => stufe === 'eigene' ? eigen ||= eigeneStufe() : STUFEN[stufe]; let Q = holeStufe();
   renderer.toneMapping = THREE.NoToneMapping; renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.info.autoReset = false; renderer.debug.checkShaderErrors = typeof location !== 'undefined' && /[?&](shot|test)=/.test(location.search); // Fehlerabfrage hält jedes Übersetzen an
   const sonne = new SunLight(0xffe8cf, 5.6); sonne.position.copy(SONNE); sonne.castShadow = true;
@@ -71,7 +69,7 @@ export function createGrafik(renderer, scene, camera, himmel) {
   sonne.shadow.getViewportCount = () => einBild ? 1 : 2;
   function schattenPlanen(cam, alles) {
     const karte = sonne.shadow.map;
-    nurNah = !alles && !nurNah && !!karte && karte === fernKarte && !renderer.shadowMap.needsUpdate && schattenFov(cam) === fernFov && cam.position.distanceToSquared(fernOrt) < 4 && cam.quaternion.angleTo(fernDrehung) < 0.12;
+    nurNah = Q.schattenTakt > 1 && !alles && !nurNah && !!karte && karte === fernKarte && !renderer.shadowMap.needsUpdate && schattenFov(cam) === fernFov && cam.position.distanceToSquared(fernOrt) < 4 && cam.quaternion.angleTo(fernDrehung) < 0.12;
     einBild = nurNah;
     if (!nurNah) { fernKarte = karte; fernFov = schattenFov(cam); fernOrt.copy(cam.position); fernDrehung.copy(cam.quaternion); }
     if (karte) { karte.scissorTest = nurNah; karte.scissor.set(0, 0, karte.width / 2, karte.height); } // nur die nahe Hälfte löschen
@@ -85,7 +83,9 @@ export function createGrafik(renderer, scene, camera, himmel) {
   // gemeinsame Uniforms (Objekte werden geteilt)
   const G = { tC: { value: null }, tD: { value: null }, tH: { value: null }, tAO: { value: null }, tB: { value: null }, tE: { value: null }, tW: { value: null },
     uInvP: { value: new THREE.Matrix4() }, uInvV: { value: new THREE.Matrix4() }, uP: { value: new THREE.Matrix4() }, uAuge: { value: new THREE.Vector3() }, uSonne: { value: SONNE },
-    uDunst: { value: 0.00105 }, uPx: { value: new THREE.Vector2() }, uZeit: { value: 0 }, uDt: { value: 0.016 }, uSonneUv: { value: new THREE.Vector3() }, tGas: { value: null }, uImGas: { value: 0 }, uSprung: { value: 1 }, uZiel: { value: 0 }, uUnter: { value: 0 } };
+    uDunst: { value: 0.00105 }, uPx: { value: new THREE.Vector2() }, uZeit: { value: 0 }, uDt: { value: 0.016 }, uSonneUv: { value: new THREE.Vector3() }, tGas: { value: null }, uImGas: { value: 0 }, uSprung: { value: 1 }, uZiel: { value: 0 }, uUnter: { value: 0 },
+    // Bildwerte aus dem Menü, 1 bzw. 0 = unverändert
+    uHell: { value: 1 }, uDunkel: { value: 0 }, uKontrast: { value: 1 }, uSatt: { value: 1 }, uTemp: { value: 0 }, uScharf: { value: 1 }, uBloom: { value: 1 }, uKorn: { value: 1 }, uRand: { value: 1 }, uSaum: { value: 1 }, uFarbe: { value: new THREE.Matrix3() }, uRoh: { value: 0 }, tFertig: { value: null } };
   const kopie = pass(`uniform sampler2D tC,tD; ${NEBEL}
     void main(){ float d=textureLod(tD,vUv,0.0).r; vec3 c=min(textureLod(tC,vUv,0.0).rgb,vec3(60.0)); if(d>=1.0){ gl_FragColor=vec4(c,5000.0); return; } vec3 v=blick(vUv,d); gl_FragColor=vec4(v.z<-1.2?nebel(c,v):c,-v.z); }`, G);
   const ao = pass(`uniform sampler2D tH; uniform mat4 uP; uniform vec2 uPx; ${NEBEL}
@@ -108,7 +108,7 @@ export function createGrafik(renderer, scene, camera, himmel) {
   // Belichtung folgt dem Bild nur wenig und langsam: Wer aus einem Haus tritt, soll draußen dasselbe Licht sehen wie durch die Tür. Räume sind über ihr Material hell genug (detail.js, vZus.x).
   const mess = pass(`uniform sampler2D tW,tE; uniform float uDt,uSprung; void main(){ float s=0.,g=0.; for(int y=0;y<8;y++)for(int x=0;x<12;x++){ vec2 u=(vec2(x,y)+.5)/vec2(12.,8.); float w=1.-.7*length(u-.5); s+=log(max(dot(textureLod(tW,u,0.).rgb,vec3(.21,.72,.07)),.004))*w; g+=w; }
       float z=clamp(.74*pow(.30/exp(s/g)/.74,.3),.5,1.05); float a=textureLod(tE,vec2(.5),0.).r; gl_FragColor=vec4(uSprung>.5?z:mix(a,z,1.-exp(-uDt*.8)),0.,0.,1.); }`, G);
-  const ende = pass(`uniform sampler2D tC,tD,tH,tAO,tB,tE,tGas; uniform float uImGas; uniform vec3 uSonneUv; uniform float uZeit,uZiel,uUnter; uniform vec2 uPx; ${NEBEL}
+  const ende = pass(`uniform sampler2D tC,tD,tH,tAO,tB,tE,tGas; uniform float uImGas; uniform vec3 uSonneUv; uniform float uZeit,uZiel,uUnter,uHell,uDunkel,uKontrast,uSatt,uTemp,uScharf,uBloom,uKorn,uRand,uSaum,uRoh; uniform mat3 uFarbe; uniform vec2 uPx; ${NEBEL}
     vec3 film(vec3 v){ v=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777)*v; v=(v*(v+.0245786)-.000090537)/(v*(.983729*v+.4329510)+.238081);
       return clamp(mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602)*v,0.,1.); }
     float h1(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
@@ -116,10 +116,10 @@ export function createGrafik(renderer, scene, camera, himmel) {
     vec4 giftBei(float z){ vec2 gs=vec2(textureSize(tGas,0)),gp=vUv*gs-.5,gf=fract(gp); ivec2 gi=ivec2(floor(gp)); float gw=0.; vec4 s=vec4(0.);
       for(int i=0;i<4;i++){ ivec2 e=ivec2(i&1,i>>1),q=clamp(gi+e,ivec2(0),ivec2(gs)-1); float w=(e.x==1?gf.x:1.-gf.x)*(e.y==1?gf.y:1.-gf.y)/(.02+abs(texelFetch(tH,q,0).a-z)/z)+1e-5; s+=texelFetch(tGas,q,0)*w; gw+=w; } return s/gw; }
     void main(){ vec2 m=vUv-.5; float r2=dot(m,m); float d=textureLod(tD,vUv,0.).r; vec3 v=blick(vUv,d); vec3 c;
-      vec2 ca=m*r2*.006; c=vec3(hol(vUv+ca).r,hol(vUv).g,hol(vUv-ca).b);
+      vec2 ca=m*r2*.006*uSaum; c=vec3(hol(vUv+ca).r,hol(vUv).g,hol(vUv-ca).b);
       if(uZiel>.01 && -v.z<.42){ float s=smoothstep(.42,.16,-v.z)*uZiel*7.; vec3 k=c; for(int i=0;i<8;i++){ float t=float(i)*2.4; k+=hol(vUv+vec2(cos(t),sin(t))*uPx*s*sqrt(float(i+1)*.125)); } c=k/9.; }
       // leichtes Nachschärfen
-      vec3 nb=(hol(vUv+vec2(uPx.x,0.))+hol(vUv-vec2(uPx.x,0.))+hol(vUv+vec2(0.,uPx.y))+hol(vUv-vec2(0.,uPx.y)))*.25; c=max(c+clamp(c-nb,-.12*c,.12*c)*.4,0.);
+      vec3 nb=(hol(vUv+vec2(uPx.x,0.))+hol(vUv-vec2(uPx.x,0.))+hol(vUv+vec2(0.,uPx.y))+hol(vUv-vec2(0.,uPx.y)))*.25; c=max(c+clamp(c-nb,-.12*c,.12*c)*.4*uScharf,0.);
       if(d<1.){ c*=mix(1.,textureLod(tAO,vUv,0.).r,smoothstep(300.,60.,-v.z)*.85); if(v.z<-1.2) c=nebel(c,v); }
       // Giftgas: vier Nachbarn aus dem halben Bild, nach Tiefe gewichtet (sonst Säume an Hauskanten)
       // Kantenpunkte sind durch die Kantenglättung aus Vorder- und Hintergrund gemischt: wieder trennen und jeden Teil mit seinem Gas belegen, sonst leuchten Dachkanten
@@ -130,23 +130,32 @@ export function createGrafik(renderer, scene, camera, himmel) {
       if(uUnter>.5) c=mix(c*vec3(.35,.62,.62),vec3(.02,.09,.1),1.-exp(v.z*.16));
       // Lichtschein der Sonne durch Lücken
       if(uSonneUv.z>0.){ vec2 u=vUv,s=(uSonneUv.xy-vUv)/14.; float a=0.; for(int i=0;i<14;i++){ u+=s*(.7+.6*h1(gl_FragCoord.xy)); a+=step(2000.,textureLod(tH,clamp(u,0.,1.),0.).a); } c+=vec3(1.,.74,.46)*a/14.*uSonneUv.z*.34*gift.a*exp(-length((uSonneUv.xy-vUv)*vec2(uPx.y/uPx.x,1.))*2.3); }
-      vec3 b=textureLod(tB,vUv,0.).rgb; c=mix(c,b*gift.a+gift.rgb,.075); if(uImGas>0.) c*=mix(vec3(1.),vec3(.62,.74,.22),uImGas*smoothstep(.06,.5,r2)*.8);
-      c*=textureLod(tE,vec2(.5),0.).r*1.28; c*=1.-r2*.62;
+      vec3 b=textureLod(tB,vUv,0.).rgb; c=mix(c,b*gift.a+gift.rgb,.075*uBloom); if(uImGas>0.) c*=mix(vec3(1.),vec3(.62,.74,.22),uImGas*smoothstep(.06,.5,r2)*.8);
+      c*=textureLod(tE,vec2(.5),0.).r*1.28*uHell; c*=1.-r2*.62*uRand;
       c=film(c); float l=dot(c,vec3(.2126,.7152,.0722)); float gruen=smoothstep(.0,.22,min(c.r,c.g)-c.b)*step(c.r*.86,c.g)*gift.a; c=mix(vec3(l),c,.86-.26*gruen)*(1.-.17*gruen); // etwas entsättigt, warme Lichter
       c=mix(c*vec3(.99,1.0,1.012),c*vec3(1.025,1.,.965),smoothstep(.06,.7,l)); c=mix(c,c*c*(3.-2.*c),.16);
+      c=max(mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,uSatt),0.)*(1.+uTemp*vec3(.14,.01,-.16)); c=clamp(uFarbe*c,0.,1.);
+      c*=1.+uDunkel*1.5*exp(-8.*dot(c,vec3(.2126,.7152,.0722))); c=clamp(.18*pow(c/.18,vec3(uKontrast)),0.,1.); // Kontrast um mittleres Grau
       gl_FragColor=vec4(c,1.); 
       #include <colorspace_fragment>
+      if(uRoh>.5) gl_FragColor=sRGBTransferOETF(gl_FragColor); // Zwischenbild für die schnelle Kantenglättung
       // Filmkorn erst im fertigen Bild (vorher lag es im linearen Raum und wurde in dunklen Flächen zum Punktraster)
-      vec2 kp=gl_FragCoord.xy+floor(fract(uZeit*7.13)*311.); gl_FragColor.rgb+=(h1(kp)+h1(kp+57.3)-1.)*.011;
+      vec2 kp=gl_FragCoord.xy+floor(fract(uZeit*7.13)*311.); gl_FragColor.rgb+=(h1(kp)+h1(kp+57.3)-1.)*.011*uKorn*(1.-uRoh);
     }`, G);
+  // Schnelle Kantenglättung (FXAA) auf dem fertigen Bild, das Filmkorn kommt danach
+  const glatt = pass(FXAAShader.fragmentShader.replace('varying vec2 vUv;', 'uniform float uZeit,uKorn; float h1(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }')
+    .replace('gl_FragColor = ApplyFXAA( tDiffuse, resolution.xy, vUv );', 'gl_FragColor=ApplyFXAA(tDiffuse,resolution.xy,vUv); vec2 kp=gl_FragCoord.xy+floor(fract(uZeit*7.13)*311.); gl_FragColor.rgb+=(h1(kp)+h1(kp+57.3)-1.)*.011*uKorn;'), { tDiffuse: G.tFertig, resolution: G.uPx, uZeit: G.uZeit, uKorn: G.uKorn });
 
-  let bild, halb, aoA, aoB, gasA, gasB, kette = [], bel = [rt(1, 1), rt(1, 1)], breite = 0, hoehe = 0;
+  let fertig = null, bild, halb, aoA, aoB, gasA, gasB, kette = [], bel = [rt(1, 1), rt(1, 1)], breite = 0, hoehe = 0;
+  // Höchste Kantenglättung, die Farb- und Tiefenbild der Szene auf dieser Grafikkarte können
+  const msaaMax = (() => { try { const gl = renderer.getContext(), m = (f) => Math.max(0, ...gl.getInternalformatParameter(gl.RENDERBUFFER, f, gl.SAMPLES)); return Math.min(renderer.capabilities.maxSamples, m(gl.RGBA16F), m(gl.DEPTH_COMPONENT32F)); } catch (e) { return 4; } })();
   function groesse() {
-    const pr = Math.min(devicePixelRatio, 2) * Q.skala; renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight);
+    const grund = Math.min(devicePixelRatio, 2) * Q.skala, pr = Math.min(grund, Math.sqrt(PUNKTE_MAX / Math.max(1, innerWidth * innerHeight)), renderer.capabilities.maxTextureSize / Math.max(1, innerWidth, innerHeight)); renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight);
     const v = renderer.getDrawingBufferSize(new THREE.Vector2()); breite = v.x; hoehe = v.y;
-    for (const t of [bild, halb, aoA, aoB, gasA, gasB, ...kette]) t?.dispose();
-    bild = rt(breite, hoehe, { depthBuffer: true, samples: Q.msaa, depthTexture: new THREE.DepthTexture(breite, hoehe, THREE.FloatType) });
+    for (const t of [fertig, bild, halb, aoA, aoB, gasA, gasB, ...kette]) t?.dispose();
+    bild = rt(breite, hoehe, { depthBuffer: true, samples: Math.min(Q.msaa, msaaMax), depthTexture: new THREE.DepthTexture(breite, hoehe, THREE.FloatType) });
     halb = rt(breite / 2, hoehe / 2); aoA = rt(breite / 2, hoehe / 2, { type: THREE.UnsignedByteType }); aoB = aoA.clone(); gasA = rt(breite / 2, hoehe / 2); gasB = gasA.clone();
+    fertig = Q.fxaa ? rt(breite, hoehe, { type: THREE.UnsignedByteType }) : null;
     kette = []; for (let i = 0, w = breite / 4, h = hoehe / 4; i < 6 && h > 4; i++, w /= 2, h /= 2) kette.push(rt(w, h));
     G.uSprung.value = 1;
   }
@@ -217,18 +226,26 @@ export function createGrafik(renderer, scene, camera, himmel) {
   }
 
   const VP = new THREE.Matrix4(), _s = new THREE.Vector3();
-  let gasAnteil = 0, zeit = 0, langsam = 0, gemessen = 0, bilder = 0; const horcher = [];
+  let gasAnteil = 0, zeit = 0, langsam = 0, gemessen = 0, bilder = 0; const horcher = [], bildHorcher = [];
   const grafik = {
-    sonne, G, get stufe() { return stufe; }, get wahl() { return wahl; }, get qualitaet() { return Q; }, ziel: 0, unterWasser: false, imGas: false,
+    sonne, G, get stufe() { return stufe; }, get wahl() { return wahl; }, get qualitaet() { return Q; }, get eigen() { return eigen; }, bildwerte, msaaMax, get aufloesung() { return [breite, hoehe]; }, ziel: 0, unterWasser: false, imGas: false,
     /** Setzt main.js: Höhe des obersten Dachs über einem Punkt, null unter freiem Himmel. */
     dachUeber: null,
     /** Giftgas außerhalb des Kreises {x, z, r}; null = keins. */
     setGas(zone) { giftgas.setzen(zone); },
     onStufe(fn) { horcher.push(fn); fn(Q); },
     setStufe(w, merken = true) {
-      if (w !== 'auto' && !STUFEN[w]) return; if (merken) { wahl = w; try { localStorage.setItem(SPEICHER, w); } catch (e) {} }
-      stufe = w === 'auto' ? 'hoch' : w; Q = STUFEN[stufe]; anwenden(); for (const f of horcher) f(Q);
+      if (w !== 'auto' && w !== 'eigene' && !STUFEN[w]) return; if (w === 'eigene' && !eigen) { eigen = eigeneStufe(Q); if (merken) merke(SPEICHER_EIGEN, eigen); } // beim ersten Mal: Kopie dessen, was gerade läuft
+      if (merken) { wahl = w; merke(SPEICHER, w); gemessen = bilder = langsam = 0; }
+      stufe = w === 'auto' ? 'hoch' : w; Q = holeStufe(); anwenden(); for (const f of horcher) f(Q);
     },
+    /** Einen Qualitätswert ändern: Daraus wird die Stufe „Eigene“ auf der Grundlage der gerade aktiven. */
+    setWert(k, v) {
+      eigen = eigeneStufe({ ...Q, [k]: v }); merke(SPEICHER_EIGEN, eigen); grafik.setStufe('eigene');
+    },
+    /** Persönlichen Wert (Bildfarben, Kamera, Bildrate) ändern, unabhängig von der Stufe. */
+    setBild(k, v) { bildwerte[k] = pruefeWert(k, v, STANDARD[k]); merke(SPEICHER_BILD, bildwerte); bildSetzen(); for (const f of bildHorcher) f(bildwerte); },
+    onBild(fn) { bildHorcher.push(fn); fn(bildwerte); },
     /** Nach Kartenwechsel: Umgebungskarte sofort neu aufnehmen. */
     neueWelt(terrain) { if (terrain) giftgas.neueWelt(terrain); umOrt.x = Infinity; seite = -1; umBereit = false; renderer.shadowMap.needsUpdate = true; },
     groesse,
@@ -256,26 +273,32 @@ export function createGrafik(renderer, scene, camera, himmel) {
       let q = halb; kette.forEach((k, i) => { G.tW.value = q.texture; G.uPx.value.set(1 / q.width, 1 / q.height); G.uZiel.value = i ? 0 : 1; zeichne(ab, k); q = k; });
       G.tW.value = kette[Math.min(3, kette.length - 1)].texture; G.tE.value = bel[0].texture; zeichne(mess, bel[1]); bel.reverse(); G.tE.value = bel[0].texture;
       const auto = renderer.autoClear; renderer.autoClear = false;
-      for (let i = kette.length - 1; i > 0; i--) { G.tW.value = kette[i].texture; G.uPx.value.set(1 / kette[i].width, 1 / kette[i].height); zeichne(auf, kette[i - 1]); }
+      if (bildwerte.bloom) for (let i = kette.length - 1; i > 0; i--) { G.tW.value = kette[i].texture; G.uPx.value.set(1 / kette[i].width, 1 / kette[i].height); zeichne(auf, kette[i - 1]); }
       renderer.autoClear = auto; G.tB.value = kette[0].texture;
       _s.copy(SONNE).multiplyScalar(1000).add(G.uAuge.value).applyMatrix4(camera.matrixWorldInverse); const vorn = -_s.z / 1000; _s.applyMatrix4(camera.projectionMatrix);
-      G.uSonneUv.value.set(_s.x * 0.5 + 0.5, _s.y * 0.5 + 0.5, Math.max(0, Math.min(1, vorn * 1.6 - 0.35))); G.uPx.value.set(1 / breite, 1 / hoehe); G.uZiel.value = grafik.ziel; G.uUnter.value = grafik.unterWasser ? 1 : 0;
-      zeichne(ende, null); messung.ende();
+      G.uSonneUv.value.set(_s.x * 0.5 + 0.5, _s.y * 0.5 + 0.5, Math.max(0, Math.min(1, vorn * 1.6 - 0.35)) * bildwerte.strahlen); G.uPx.value.set(1 / breite, 1 / hoehe); G.uZiel.value = bildwerte.unschaerfe ? grafik.ziel : 0; G.uUnter.value = grafik.unterWasser ? 1 : 0;
+      G.uRoh.value = fertig ? 1 : 0; zeichne(ende, fertig); if (fertig) { G.tFertig.value = fertig.texture; zeichne(glatt, null); } messung.ende();
       ssrUniforms.uVorVP.value.copy(VP); ssrUniforms.uVorBlick.value.copy(camera.matrixWorldInverse); G.uSprung.value = 0;
     },
   };
   const WEISS = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); WEISS.needsUpdate = true;
+  let vorher = null;
   function anwenden() {
-    sonne.shadow.mapSize.set(Q.schatten, Q.schatten); sonne.shadow.camera.far = Q.weite; sonne.shadow.map?.dispose(); sonne.shadow.map = null;
-    if (Q.ao) { ao.material.defines.AO_N = Q.ao; ao.material.needsUpdate = true; } gas.material.defines.GAS_N = Q.gas; gas.material.needsUpdate = true;
-    if (bild) groesse();
+    const neu = (...k) => !vorher || k.some((x) => vorher[x] !== Q[x]); // nur anfassen, was sich ändert: einzelne Regler sollen nicht das ganze Bild neu aufbauen
+    sonne.shadow.camera.far = Q.weite; if (neu('schatten', 'weite')) { sonne.shadow.mapSize.set(Q.schatten, Q.schatten); sonne.shadow.map?.dispose(); sonne.shadow.map = null; }
+    if (Q.ao && ao.material.defines.AO_N !== Q.ao) { ao.material.defines.AO_N = Q.ao; ao.material.needsUpdate = true; } if (gas.material.defines.GAS_N !== Q.gas) { gas.material.defines.GAS_N = Q.gas; gas.material.needsUpdate = true; }
+    if (bild && neu('skala', 'msaa', 'fxaa')) groesse(); vorher = { ...Q };
   }
-  // Automatik: sinkt die Bildrate dauerhaft unter 45, eine Stufe herunter (nur bei Einstellung „Auto“)
+  function bildSetzen() {
+    const b = bildwerte; G.uHell.value = b.helligkeit; G.uDunkel.value = b.schattenHell; G.uKontrast.value = b.kontrast; G.uSatt.value = b.saettigung; G.uTemp.value = b.temperatur; G.uScharf.value = b.schaerfe;
+    G.uBloom.value = b.bloom; G.uKorn.value = b.korn; G.uRand.value = b.rand; G.uSaum.value = b.farbsaum; G.uFarbe.value.set(...farbMatrix(b.farbsehen));
+  }
+  // Automatik: sinkt die Bildrate dauerhaft unter den gewählten Wert (sonst 45), eine Stufe herunter (nur bei Einstellung „Auto“)
   function messen(dt) {
     if (wahl !== 'auto' || dt <= 0 || dt > 0.5 || (typeof document !== 'undefined' && document.hidden)) return;
-    gemessen += dt; bilder++; if (gemessen < 2) return; const fps = bilder / gemessen; gemessen = bilder = 0; langsam = fps < 45 ? langsam + 1 : 0;
+    gemessen += dt; bilder++; if (gemessen < 2) return; const fps = bilder / gemessen; gemessen = bilder = 0; langsam = fps < Math.min(bildwerte.mindest, (bildwerte.grenze || 1e3) * 0.85) ? langsam + 1 : 0;
     const namen = Object.keys(STUFEN), i = namen.indexOf(stufe); if (langsam >= 3 && i > 0) { langsam = -2; grafik.setStufe(namen[i - 1], false); }
   }
-  anwenden(); addEventListener('resize', groesse);
+  anwenden(); bildSetzen(); addEventListener('resize', groesse);
   return grafik;
 }
