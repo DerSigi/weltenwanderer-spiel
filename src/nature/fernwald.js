@@ -5,7 +5,7 @@ import { makeNoise2D, fbm, makeRng } from '../world/noise.js';
 import { laubTextur } from '../render/texturen.js';
 
 const NAH = [210, 330]; // m: darunter unsichtbar, darüber voll
-function karten(nadel) { // drei gekreuzte Karten, Lichtnormalen rund um die Krone; Einheitsgröße: 1 hoch, etwa 1 breit
+export function karten(nadel) { // drei gekreuzte Karten, Lichtnormalen rund um die Krone; Einheitsgröße: 1 hoch, etwa 1 breit
   const P = [], N = [], U = [], I = [], u0 = nadel ? 0.02 : 0.02, v0 = nadel ? 0.02 : 0.52;
   for (let i = 0; i < 3; i++) {
     const a = i * 1.047, x = Math.cos(a), z = Math.sin(a), q = P.length / 3;

@@ -5,6 +5,9 @@
 import * as THREE from 'three';
 import { sammler, alsStoff, GLAS } from './baukasten.js';
 import { toon } from '../world/materials.js';
+import { finishSurface } from '../world/detail.js';
+import { karten } from '../nature/fernwald.js';
+import { laubMaterial } from '../nature/laub.js';
 import { ladenschild } from './schilder.js';
 import { HAEUSER, KIRCHE, MAUERN, WASSER, WEGE } from '../world/extra-maps/ahrweiler-daten.mjs';
 import { TORE, ALTSTADT, HALB, inFlaeche, abstand, lage } from '../world/extra-maps/ahrweiler.mjs';
@@ -454,8 +457,14 @@ function weinberge(szene, E) {
   }
   for (let n = 0; n < 2200; n++) { const i = z() * N, t = 0.5 + z() * 0.45; if (!reben(i, t)) waelder.push([ort(i, t), 2.2 + z() * 2.6]); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.computeVertexNormals();
-  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide })); m.name = 'Weinberge'; m.layers.enable(1); szene.add(m);
-  const kronen = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: 0x2f4026, roughness: 1, flatShading: true }), waelder.length), M = new THREE.Matrix4();
-  waelder.forEach(([p, r], i) => kronen.setMatrixAt(i, M.makeScale(r, r * 1.25, r).setPosition(p[0], p[1] + r * 0.7, p[2])));
-  kronen.name = 'Wald'; kronen.layers.enable(1); szene.add(kronen);
+  const hang = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }); finishSurface(hang, { surf: 'gras', kachel: 0.16, staerke: 1, farbe: 0.8 });
+  const m = new THREE.Mesh(g, hang); m.name = 'Weinberge'; m.layers.enable(1); szene.add(m);
+  // Wald aus denselben Laubkarten wie die Bäume der Karte: Laub- und einige Nadelbäume, je ein Zeichenaufruf
+  const M = new THREE.Matrix4(), dreh = new THREE.Quaternion(), hoch = new THREE.Vector3(0, 1, 0), ort3 = new THREE.Vector3(), mass = new THREE.Vector3();
+  for (const nadel of [false, true]) {
+    const [KP, KN, KU, KI] = karten(nadel), G = new THREE.BufferGeometry(), l = waelder.filter((_, i) => (i % 6 === 0) === nadel); G.setAttribute('position', new THREE.Float32BufferAttribute(KP, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(KN, 3)); G.setAttribute('uv', new THREE.Float32BufferAttribute(KU, 2)); G.setAttribute('color', new THREE.Float32BufferAttribute(KP.map((_, i) => 0.5 + 0.6 * KP[i - i % 3 + 1]), 3)); G.setIndex(KI);
+    const kronen = new THREE.InstancedMesh(G, laubMaterial(THREE), l.length);
+    l.forEach(([p, r], i) => { const h = r * (nadel ? 3.6 : 2.7), b = r * (nadel ? 3 : 3.1); kronen.setMatrixAt(i, M.compose(ort3.set(p[0], p[1] - 0.4, p[2]), dreh.setFromAxisAngle(hoch, i * 2.4), mass.set(b, h, b))); });
+    kronen.name = 'Wald'; kronen.layers.enable(1); szene.add(kronen);
+  }
 }

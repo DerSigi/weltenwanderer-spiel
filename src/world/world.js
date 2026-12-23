@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { toon, palette, mesh } from './materials.js';
 import { makeRng, makeNoise2D, fbm } from './noise.js';
-import { createTerrain, heightAt, addPad, ROADS, roadDist, pads, WORLD_SIZE, WATER_LEVEL, setMap, extraMap, lobbyPoiIndex, MAP_ID } from './terrain.js';
+import { createTerrain, heightAt, addPad, ROADS, roadDist, pads, WORLD_SIZE, WATER_LEVEL, setMap, extraMap, gestein, lobbyPoiIndex, MAP_ID } from './terrain.js';
 import * as village from '../buildings/village.js';
 import * as outpost from '../buildings/outpost.js';
 import * as ruins from '../buildings/ruins.js';
@@ -31,11 +31,11 @@ const VEGETATION = {
  */
 export function buildWorld(target, { lowDetail = false, collisionOnly = false, map } = {}) {
 setMap(map);
-const EX = extraMap();
+const EX = extraMap(), fels = gestein();
 const scene = new THREE.Group(); scene.name = 'Welt ' + MAP_ID; target.add(scene);
 // ---------- Orte & Gebäude ----------
 ROADS.length=0; pads.length=0;
-const ctxFor = (seed) => ({ THREE, toon, palette, mesh, rng: makeRng(seed), saat: seed, nurKollision: collisionOnly }); // nurKollision: Server baut ohne Zierde
+const ctxFor = (seed) => ({ THREE, toon, palette, mesh, rng: makeRng(seed), saat: seed, nurKollision: collisionOnly, gestein: fels }); // nurKollision: Server baut ohne Zierde
 const animated = [];
 const POIS = []; const placed = []; const colliders = []; // Geometrien in Weltkoordinaten
 let seed = 100, stadt = null;
