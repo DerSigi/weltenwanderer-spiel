@@ -7,6 +7,7 @@ import { weaponModel } from './weapons.js';
 import { weaponOffsets } from './aim.js';
 import { ReloadAnimator, waffenteile, spur } from './reloadAnim.js';
 import { Ansehen, ansehenVon, ansehenTon, ansehenTeilchen } from './ansehen.js';
+import { Feder, Hueftschuss } from './hueftschuss.js';
 import { klingenLicht } from '../weapons/messer.js';
 import { createDrache } from './drache.js';
 import { Hand, haltung, mischeHaltung, richtung, greife, zeige, handKapseln, handschuhMaterial, aermelMaterial } from './haende.js';
@@ -37,13 +38,6 @@ export function egoMaterial(mat, { okklusion = false } = {}) {
     if (okklusion) sh.fragmentShader = sh.fragmentShader.replace('#include <aomap_fragment>', '#include <aomap_fragment>\nfloat okk=smoothstep(.1,.8,vColor.r); reflectedLight.directSpecular*=okk; reflectedLight.indirectSpecular*=okk; reflectedLight.indirectDiffuse*=mix(.4,1.0,okk);');
   };
   kopien.set(mat, m); return m;
-}
-
-// ---------- Federn ----------
-class Feder { // gedämpfte Feder, in festen Teilschritten gerechnet (unabhängig von der Bildrate)
-  constructor(haerte, daempfung) { this.k = haerte; this.d = daempfung; this.x = 0; this.v = 0; }
-  schritt(dt, ziel = 0) { const n = Math.ceil(dt * 240) || 1, h = dt / n; for (let i = 0; i < n; i++) { this.v += ((ziel - this.x) * this.k - this.v * this.d) * h; this.x += this.v * h; } return this.x; }
-  null() { this.x = this.v = 0; }
 }
 
 // Rückstoß je Klangart: zurück (m/s), hoch, seitlich, Rollen (rad/s)
@@ -135,7 +129,7 @@ function analysiere(modell, def) {
 
 // Hände beim Ansehen: offene Hand (Winkel wie OFFEN), Ort und Drehung der Hände im Bild, wenn sie loslassen
 const LOCKER = F([0.05, 0.05, 0.12, 0.1], [0.01, 0.12, 0.2, 0.15], [-0.03, 0.2, 0.28, 0.2], [-0.09, 0.28, 0.35, 0.25], [0.12, -0.05, 0.05, 0.05]);
-const WEG = { links: { p: new THREE.Vector3(-0.2, -0.46, -0.24), q: richtung([0.25, 0.35, -0.9], [0.5, 0.8, 0.2]) }, tief: { p: new THREE.Vector3(0.13, -0.3, -0.25), q: richtung([-0.2, 0.3, -0.93], [0.85, 0.5, 0.1]) } };
+const WEG = { links: { p: new THREE.Vector3(-0.2, -0.46, -0.24), q: richtung([0.25, 0.35, -0.9], [0.5, 0.8, 0.2]) }, stuetz: { p: new THREE.Vector3(-0.2, -0.3, -0.42), q: richtung([-0.15, -0.35, -0.92], [0.15, -0.94, 0.3]) }, tief: { p: new THREE.Vector3(0.13, -0.3, -0.25), q: richtung([-0.2, 0.3, -0.93], [0.85, 0.5, 0.1]) } };
 const KLINGE = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), 68 * PI / 180), KLINGE_IV = KLINGE.clone().invert(); // Lage der Klinge im Messermodell (messer.js)
 const HOCH = new THREE.Vector3(0, 1, 0), RING = [0, -0.107, 0.025], FADEN = new THREE.Vector3(0.012, -0.045, 0), KNAUF = new THREE.Vector3(0, -0.118, 0.048);
 const zeigend = (seite, vor, ruecken) => { const h = haltung(); h.quat.copy(richtung(vor, ruecken)); h.w.set(F([0.02, 0.08, 0.1, 0.08], [0, 1.2, 1.4, 0.8], [-0.02, 1.25, 1.45, 0.8], [-0.04, 1.3, 1.45, 0.8], [0, 0.5, 0.6, 0.5])); const k = handKapseln(h, seite), o = 11 * 4; return { h, spitze: new THREE.Vector3(k[o], k[o + 1], k[o + 2]) }; };
@@ -167,8 +161,9 @@ export function createEgoWaffe({ camera, scene = null, modell = weaponModel, sou
   const laden = new ReloadAnimator(sound, { huelse, material: egoMaterial }), speicher = new Map();
   let akt = null, neu = undefined, wechsel = 1, wdef = null, munition = Infinity, schussT = 9, zufall = 0;
   // Federn: Rückstoß (zurück, hoch, seitlich, rollen), Nachziehen (gieren, nicken), Stoß (Landung), Neigung beim Seitwärtsblick
-  const rZ = new Feder(260, 24), rX = new Feder(210, 19), rY = new Feder(170, 17), rR = new Feder(190, 14), nY = new Feder(120, 15), nX = new Feder(120, 15), stossY = new Feder(130, 15), stossR = new Feder(110, 13);
-  let yaw0 = null, pitch0 = 0, amBoden = true, luft = 0, gang = 0, spr = 0, duck = 0, wand = 0, lad = 0, finger = 0, zeit = 0, trommelW = 0;
+  const rZ = new Feder(260, 24), rX = new Feder(210, 19), rY = new Feder(170, 17), rR = new Feder(190, 14), nY = new Feder(120, 15), nX = new Feder(120, 15), stossY = new Feder(130, 15), stossR = new Feder(110, 13), hubY = new Feder(150, 13);
+  let yaw0 = null, pitch0 = 0, amBoden = true, luft = 0, gang = 0, spr = 0, duck = 0, wand = 0, eile = 0, lad = 0, finger = 0, zeit = 0, trommelW = 0;
+  const hs = new Hueftschuss(); let letztes = null; // Schießen aus der Hüfte (hueftschuss.js), Zustand des letzten Bildes
   let nahB = null, nahT = 0, nahN = 0; const nP = [0, 0, 0, 0, 0, 0]; // laufende Messerbewegung
   // Ansehen: Ablauf aus ansehen.js, Handwege, Drehung der Waffe gegenüber der Hand, Faden
   const ans = new Ansehen(), aL = { von: 'vorn', nach: 'vorn', w: 0 }, aR = { von: 'griff', nach: 'griff', w: 0 }, qF = new THREE.Quaternion(), qT = new THREE.Quaternion(), pF = new THREE.Vector3(), pT = new THREE.Vector3(), hF = haltung(), hG = haltung();
@@ -189,13 +184,13 @@ export function createEgoWaffe({ camera, scene = null, modell = weaponModel, sou
     const e = { id, def, w, ...a, T, ruhe, off: def.nah ? { hip: new THREE.Vector3(0.15, -0.165, -0.4), sight: new THREE.Vector3(), auge: 0.4 } : weaponOffsets(w, def.zoom || 1), klinge: def.nah && w.userData.klappt ? w.getObjectByName('klinge') : null, klingeN: def.nah ? w.getObjectByName('klinge') : null, schenkel: def.nah ? w.getObjectByName('schenkel') : null }; if (def.nah) e.licht = klingenLicht(e.klingeN.children[0].material); if (e.schenkel) e.schenkelOrt = e.schenkel.position.clone(); if (ansehenVon(id).drache) drache ??= createDrache(gruppe); speicher.set(id, e); return e;
   }
   function einsetzen(e) {
-    ans.ende(true); leuchte(); faden.visible = false; if (akt) { akt.w.position.set(0, 0, 0); akt.w.quaternion.identity(); traeger.remove(akt.w); } akt = e; wdef = e?.def ?? null; laden.stop(); rZ.null(); rX.null(); rY.null(); rR.null(); schussT = 9; zufall = 0; nahB = null; links.gruppe.visible = !e?.def.nah;
+    ans.ende(true); leuchte(); faden.visible = false; if (akt) { akt.w.position.set(0, 0, 0); akt.w.quaternion.identity(); traeger.remove(akt.w); } akt = e; wdef = e?.def ?? null; laden.stop(); rZ.null(); rX.null(); rY.null(); rR.null(); hs.setze(e && !e.def.nah ? e.id : null, e?.def.sound); schussT = 9; zufall = 0; nahB = null; links.gruppe.visible = !e?.def.nah;
     if (e) { if (e.def.nah) sound?.messer?.('ziehen'); traeger.add(e.w); laden.port.copy(e.port); laden.def = e.def; }
   }
   function leuchte() { const l = akt?.licht; if (!l) return; const f = ans.def?.licht?.farbe; if (f) l.farbe.value.setRGB(f[0], f[1], f[2]); l.wert.value.set(ans.lauf[0], ans.an ? ans.lauf[1] : 0, ans.an ? ans.glut : 0); }
   /** Handziel beim Ansehen: feste Orte im Bild, Ziele am Messer oder die Griffe vom Nachladen. */
   function ansGriff(name, seite, z) {
-    if (name === 'vorn' && akt.def.nah || name === 'weg' || name === 'tief') { const o = name === 'tief' ? WEG.tief : WEG.links; qT.copy(traeger.quaternion).invert(); z.pos.copy(o.p).sub(traeger.position).applyQuaternion(qT); z.quat.multiplyQuaternions(qT, o.q); z.w.set(LOCKER); return z; }
+    if (name === 'vorn' && akt.def.nah || name === 'weg' || name === 'tief' || name === 'stuetz') { const o = WEG[name] || WEG.links; qT.copy(traeger.quaternion).invert(); z.pos.copy(o.p).sub(traeger.position).applyQuaternion(qT); z.quat.multiplyQuaternions(qT, o.q); z.w.set(LOCKER); return z; }
     const Z = akt.Z;
     if (name === 'finger') { z.w.set(Z.finger.h.w); z.quat.multiplyQuaternions(akt.w.quaternion, Z.finger.h.quat); z.pos.set(-0.004 - ans.finger[1] / 1000, 0, -ans.finger[0] / 1000).applyQuaternion(KLINGE).applyQuaternion(akt.w.quaternion).add(akt.w.position); z.pos.sub(pT.copy(Z.finger.spitze).applyQuaternion(akt.w.quaternion)); return z; }
     if (name === 'spitze') { z.w.set(Z.spitze.h.w); z.quat.copy(Z.spitze.h.quat); z.pos.copy(KNAUF).sub(Z.spitze.spitze); z.pos.x += ans.frei[3]; z.pos.y += ans.frei[4]; z.pos.z += ans.frei[5]; return z; }
@@ -227,26 +222,30 @@ export function createEgoWaffe({ camera, scene = null, modell = weaponModel, sou
     /** Jackenfarbe des Skins für die Ärmel. */
     setAermel(hex) { const c = new THREE.Color(hex), h = {}; c.getHSL(h, THREE.SRGBColorSpace); stoffMat.color.setHSL(h.h, min(h.s, 0.2 + h.s * 0.3), min(0.03 + h.l * 0.68, 0.6), THREE.SRGBColorSpace); },
     schuss() {
-      if (!akt) return; const s = STOSS[akt.def.sound] || STOSS.rifle, r = Math.random; schussT = 0; munition--; zufall = r() * 2 - 1; laden.stop(); ans.ende();
+      if (!akt) return; const s = STOSS[akt.def.sound] || STOSS.rifle, r = Math.random; schussT = 0; munition--; zufall = r() * 2 - 1; laden.stop(); ans.ende(); hs.schuss(r());
       rZ.v += s[0] * (0.9 + r() * 0.2); rX.v += s[1] * (0.85 + r() * 0.3); rY.v += s[2] * (r() * 2 - 1); rR.v += s[3] * (r() * 2 - 1);
     },
+    /** Kurz vor einem Schuss aus dem Sprint: die Waffe sofort nach vorn nehmen, damit Mündungsfeuer und Leuchtspur aus dem Lauf kommen. */
+    anlegen() { if (!akt || akt.def.nah || !letztes || spr < 0.08) return; spr *= 0.2; hs.an = max(hs.an, 0.8); hs.t = 0; api.update(1e-4, letztes); },
     /** Messer: 'hieb' (abwechselnd von rechts und links) oder 'stich'. */
     hieb(art) { if (!akt?.def.nah) return; ans.ende(); nahB = BAHN[art === 'stich' ? 'stich' : ++nahN % 2 ? 'hieb1' : 'hieb2']; nahT = 0; },
-    /** Waffe oder Messer ansehen (ansehen.js). Schießen, Zielen, Sprinten, Nachladen und Wechseln brechen ab. */
+    /** Waffe oder Messer ansehen (ansehen.js). Schießen, Zielen, Nachladen und Wechseln brechen ab, im Sprint läuft es weiter. */
     ansehen() { if (!akt || nahB || neu !== undefined || wechsel < 0.45 || ans.an) return false; ans.start(akt.id); return true; },
     get siehtAn() { return ans.an; },
     ansehenEnde() { ans.ende(); },
     /** Nachladen beginnt (bei Einzelpatronen: je Patrone). */
     nachladen(def, ammo) { munition = ammo; laden.start(def, ammo); if (!def.rl || def.rl !== 'shell') munition = def.mag ?? Infinity; api.leer = ammo <= 0; },
-    /** z = { zielen, tempo, sprint, ducken, boden, laden, yaw, pitch, phase, sichtbar, t, wand? (0..1 Wand nah), nah? } */
+    /** z = { zielen, tempo, sprint, ducken, boden, laden, yaw, pitch, phase, sichtbar, t, wand? (0..1 Wand nah), nah?, dazu aus haltungsbild.js liegen, stuetz, rutsch, hub } */
     update(dt, z) {
-      dt = min(dt, 0.1); zeit += dt; gruppe.visible = z.sichtbar !== false && !!akt; schussT += dt;
+      dt = min(dt, 0.1); zeit += dt; letztes = z; gruppe.visible = z.sichtbar !== false && !!akt; schussT += dt;
       // Waffenwechsel: 0 → 0,14 s herunter, dann die neue herauf
       if (neu !== undefined) { wechsel += dt; if (wechsel >= 0.14) { einsetzen(neu); neu = undefined; } } else if (wechsel < 1) wechsel += dt;
       const unten = neu !== undefined ? sanft(wechsel / 0.14) : 1 - sanft((wechsel - 0.14) / 0.34);
       const ziel = sanft(z.zielen || 0), frei = 1 - ziel, a = (r) => 1 - exp(-dt * r); if (!akt) { yaw0 = null; return; }
       const e = akt, art = e.def.rl, nah = !!e.def.nah, kurz = nah || e.w.userData.hand2 === 'pistole', ruhig = 1 - 0.9 * ziel;
-      gang += (klemm((z.boden === false ? 0 : z.tempo || 0) / 6, 0, 1.25) - gang) * a(9); lad += ((z.laden != null ? 1 : 0) - lad) * a(12); spr += ((z.sprint || 0) * (1 - lad) * frei - spr) * a(11); duck += ((z.ducken || 0) - duck) * a(10); wand += ((z.wand || 0) - wand) * a(14);
+      gang += (klemm((z.boden === false ? 0 : z.tempo || 0) / 6, 0, 1.25) - gang) * a(9); lad += ((z.laden != null ? 1 : 0) - lad) * a(12); 
+      const H = hs.update(dt, z.laden != null), an = hs.an * frei, seht = ans.an && !ans.stopp; // beim Schießen und beim Ansehen kommt die Waffe auch im Sprint nach vorn
+      eile += ((z.sprint || 0) * frei - eile) * a(9); spr += ((seht ? 0 : (z.sprint || 0) * (1 - lad) * (1 - hs.an) * (1 - (z.rutsch || 0)) * frei) - spr) * a(seht ? 8 : hs.an > 0.5 ? 22 : 11); duck += ((z.ducken || 0) - duck) * a(10); wand += ((z.wand || 0) - wand) * a(14);
       // Nachziehen beim Umsehen
       if (yaw0 == null) { yaw0 = z.yaw || 0; pitch0 = z.pitch || 0; }
       let dy = (z.yaw || 0) - yaw0; dy = Math.atan2(sin(dy), cos(dy)); let dp = (z.pitch || 0) - pitch0; yaw0 = z.yaw || 0; pitch0 = z.pitch || 0; if (abs(dy) > 0.8) dy = 0; if (abs(dp) > 0.8) dp = 0;
@@ -254,7 +253,7 @@ export function createEgoWaffe({ camera, scene = null, modell = weaponModel, sou
       // Landung und Absprung
       const boden = z.boden !== false; if (!boden) luft += dt; if (boden && !amBoden) { const s = klemm(luft * 1.6, 0.15, 1); stossY.v -= 0.75 * s; stossR.v -= 2.2 * s; luft = 0; } else if (!boden && amBoden) { stossY.v += 0.16; stossR.v += 0.5; } if (boden) luft = 0; amBoden = boden;
       stossY.schritt(dt); stossR.schritt(dt, boden ? 0 : 0.05); rZ.schritt(dt); rX.schritt(dt); rY.schritt(dt); rR.schritt(dt);
-      if (ans.an) { if (z.laden != null || (z.zielen || 0) > 0.02 || (z.sprint || 0) > 0.3 || !gruppe.visible) ans.ende(); ans.update(dt, ton, teilchen); leuchte(); }
+      if (ans.an) { if (z.laden != null || (z.zielen || 0) > 0.02 || !gruppe.visible) ans.ende(); ans.update(dt, ton, teilchen); leuchte(); }
       const A = ans.teile, seh = ans.an;
       // Verschluss, Pumpe, Trommel durch Schüsse
       const T = laden.extra, takt = min(0.09, 0.8 / (e.def.rps || 8)), lauf = schussT < takt ? sin(schussT / takt * PI) : 0; T.pumpe = 0; T.offen = art === 'bolt' ? 0 : lauf;
@@ -266,12 +265,17 @@ export function createEgoWaffe({ camera, scene = null, modell = weaponModel, sou
       const rp = laden.update(z.laden ?? null, e.w, dt);
 
       // ---------- Haltung ----------
-      const ph = z.phase || 0, g = gang * ruhig, lauf2 = 1 + spr * 1.5, atem = zeit * 1.55;
+      const ph = z.phase || 0, g = gang * ruhig * (1 - 0.45 * an), lauf2 = 1 + max(spr, eile * 0.45) * 1.5, atem = zeit * 1.55;
       const sx = sin(ph) * 0.0085 * g * lauf2, sy = (-abs(cos(ph)) + 0.6) * 0.0095 * g * lauf2, at = (1 - gang * 0.6) * (ziel > 0.5 ? 0.22 : 1);
       let rx = rp.rx * 1 + sin(atem) * 0.0055 * at + cos(ph * 2) * 0.007 * g * lauf2 + stossR.x * ruhig + nX.x * (0.35 + 0.65 * frei), ry = rp.ry + sin(atem * 0.53 + 1) * 0.0045 * at + sin(ph) * 0.012 * g * lauf2 + nY.x * (0.35 + 0.65 * frei), rz = rp.rz + sin(ph + 0.6) * 0.016 * g * lauf2 + nY.x * 0.9 * frei;
       rx += rX.x * (1 - 0.62 * ziel); ry += rY.x * (1 - 0.6 * ziel); rz += rR.x * (1 - 0.55 * ziel);
       // Grundstellung in der Hüfte leicht zur Mitte gedreht, Ducken neigt die Waffe nach innen
       ry += 0.045 * frei * (1 - spr); rx += 0.02 * frei; rz += (-0.03 + duck * 0.16) * frei;
+      // Haltungswechsel: Die Waffe hinkt der Körperhöhe federnd nach. Zum Liegen und zurück stützt die linke Hand, die rechte zieht die Waffe an die Brust
+      const nied = (z.stuetz || 0) * (1 - lad) * (1 - 0.8 * hs.an) * (seh ? 1 - ans.g : 1) * frei, rut = (z.rutsch || 0) * (1 - lad) * (1 - 0.6 * hs.an) * (seh ? 1 - ans.g : 1) * frei, robbt = (z.liegen || 0) * klemm((z.boden === false ? 0 : z.tempo || 0) / 0.9) * frei * (1 - an);
+      hubY.schritt(dt, -klemm(z.hub || 0, -4, 4) * 0.011); rx += (hubY.x * 1.5 + nied * (nah ? 0.1 : 0.2)) * frei; ry += nied * (kurz ? 0.12 : 0.34) + rut * 0.08; rz += nied * (kurz ? 0.2 : 0.3) + rut * (nah ? 0.12 : 0.24);
+      rz += sin(ph) * 0.13 * robbt; ry += cos(ph) * 0.05 * robbt; rx -= abs(sin(ph)) * 0.05 * robbt; // Robben: von Ellbogen zu Ellbogen
+      if (!nah) { rx += H[0] * frei; ry += H[1] * frei; rz += H[2] * frei; }
       // Sprint: Lauf nach links unten, Waffe vor den Körper
       if (kurz) { rx += spr * 0.62; ry += spr * 0.22; rz += spr * 0.1; } else { rx -= spr * 0.34; ry += spr * 0.88; rz += spr * 0.22; }
       rx += wand * 0.75 * (1 - 0.3 * ziel); ry += wand * 0.3; rx -= unten * 0.75; rz += unten * 0.25;
@@ -295,6 +299,7 @@ export function createEgoWaffe({ camera, scene = null, modell = weaponModel, sou
       traeger.quaternion.setFromEuler(eE.set(rx, ry, rz, 'YXZ'));
       // Griffpunkt: Hüfte frei, beim Zielen so, dass der Visierpunkt genau auf der Blickachse bleibt
       p1.copy(e.off.hip); p1.x += sx + rp.x - duck * 0.03 + nY.x * 0.10 - spr * (kurz ? 0.02 : 0.075) - wand * 0.03; p1.y += sy + sin(atem) * 0.0022 * at + rp.y + duck * 0.018 - nX.x * 0.07 - spr * (kurz ? 0.03 : 0.045) + wand * 0.02; p1.z += rp.z - spr * 0.02;
+      p1.x += sin(ph) * 0.022 * robbt - nied * 0.035 - rut * 0.03; p1.y += hubY.x * frei - nied * 0.045 - rut * 0.012 - (1 - abs(cos(ph))) * 0.016 * robbt; p1.z += nied * (kurz ? 0.03 : 0.07) + rut * 0.02; if (!nah) { p1.x += H[3]; p1.y += H[4]; p1.z += H[5]; }
       p2.copy(e.off.sight).applyQuaternion(traeger.quaternion); p2.set(-p2.x, -p2.y, -e.off.auge - p2.z); p2.x += sx * 0.5 + nY.x * 0.03; p2.y += sy * 0.5 + sin(atem) * 0.0009 * at - nX.x * 0.03; p2.x += rp.x; p2.y += rp.y;
       p1.lerp(p2, ziel); p1.y += stossY.x * (1 - 0.7 * ziel) - unten * 0.24; p1.z += rZ.x * (1 - 0.35 * ziel) + wand * 0.16; if (nah) { p1.x += nP[3]; p1.y += nP[4]; p1.z += nP[5]; } if (seh) { p1.x += ans.lage[3]; p1.y += ans.lage[4]; p1.z += ans.lage[5]; } traeger.position.copy(p1);
       if (drache) { if (ans.an && ans.def.drache) { dK.set(0, 0.018, -0.05).applyQuaternion(KLINGE).applyQuaternion(e.w.quaternion).add(e.w.position).applyQuaternion(traeger.quaternion).add(p1); drache.update(ans.t, ans.g, dK, dTeil); } else drache.ruhe(); }
@@ -304,6 +309,7 @@ export function createEgoWaffe({ camera, scene = null, modell = weaponModel, sou
       griff(L.von, -1, hA); if (L.w > 0) { griff(L.nach, -1, hB); mischeHaltung(hL, hA, hB, L.w); const b = sin(L.w * PI); hL.pos.y -= b * 0.035; hL.pos.x -= b * 0.03; } else mischeHaltung(hL, hA, hA, 0);
       const strecke = max(spr, sanft((lad - 0.2) * 1.4), wand > 0.3 ? 1 : 0, seh && !ans.stopp ? 1 : 0); finger += ((strecke > 0.4 ? 1 : 0) - finger) * a(12);
       if (R.nach !== 'griff' || R.von !== 'griff') { griff(R.von, 1, hA); griff(R.nach, 1, hB); mischeHaltung(hR, hA, hB, R.w); const b = sin(R.w * PI); hR.pos.x += b * 0.03; hR.pos.y += b * 0.01; } else mischeHaltung(hR, e.Z.griff.h, e.Z.gerade.h, finger);
+      if (hs.hand > 0) { griff('verschluss', 1, hB); mischeHaltung(hR, hR, hB, hs.hand); hR.pos.x += sin(hs.hand * PI) * 0.02; } // repetieren
       const zug = schussT < 0.16 ? sin(schussT / 0.16 * PI) : 0; hR.w[2] += zug * 0.12; hR.w[3] += zug * 0.1;
       if (seh) { // Handwege beim Ansehen, bei Abbruch zurück an die Waffe
         const d = ans.def, t = ans.t, g = ans.g;
@@ -311,10 +317,12 @@ export function createEgoWaffe({ camera, scene = null, modell = weaponModel, sou
         if (nah) links.gruppe.visible = !!d.links && (aL.w > 0.01 || aL.von !== 'vorn' && aL.von !== 'weg');
         if (d.rechts) { spur(d.rechts, t, 'griff', aR); ansGriff(aR.von, 1, hF); if (aR.w > 0) { ansGriff(aR.nach, 1, hG); mischeHaltung(hB, hF, hG, aR.w); } else mischeHaltung(hB, hF, hF, 0); mischeHaltung(hR, hR, hB, g); }
         if (ans.auf > 0 && !(d.rechts && aR.w === 1 && aR.nach !== 'griff')) oeffne(hR, ans.auf * (d.rechts ? aR.nach === 'griff' ? aR.w || 1 : 1 - aR.w : 1), 1);
-      } else if (nah) links.gruppe.visible = false;
+      } else if (nah) links.gruppe.visible = nied > 0.02;
+      if (nied > 0.02) { const k = sanft(nied * 1.5); if (nah) ansGriff('weg', -1, hL); ansGriff('stuetz', -1, hB); mischeHaltung(hL, hL, hB, k); }
       // Ellbogen bleiben am Körper, die Unterarme folgen den Händen
       traeger.updateMatrix(); m2.copy(traeger.matrix).invert();
-      ellR.set(0.27 + (kurz ? 0.05 : -0.01) * ziel - spr * 0.02, -0.42 - (kurz ? 0.08 * ziel : 0) - unten * 0.2, kurz ? 0.10 - 0.12 * ziel : 0.10).applyMatrix4(m2); ellL.set(-0.22 - (kurz ? 0.04 * ziel : 0), -0.43 - (kurz ? 0.06 * ziel : 0) - unten * 0.2, kurz ? 0.02 - 0.05 * ziel : -0.06).applyMatrix4(m2);
+      const stossZ = klemm(rZ.x + (nah ? 0 : H[5]), 0, 0.12) * frei; // Ellbogen geben beim Rückstoß nach
+      ellR.set(0.27 + stossZ * 0.4 + (kurz ? 0.05 : -0.01) * ziel - spr * 0.02, -0.42 - (kurz ? 0.08 * ziel : 0) - unten * 0.2, (kurz ? 0.10 - 0.12 * ziel : 0.10) + stossZ * 0.8).applyMatrix4(m2); ellL.set(-0.22 - (kurz ? 0.04 * ziel : 0), -0.43 - (kurz ? 0.06 * ziel : 0) - unten * 0.2, kurz ? 0.02 - 0.05 * ziel : -0.06).applyMatrix4(m2);
       rechts.setze(hR, ellR, nah ? 1.3 : 0.95); links.setze(hL, ellL);
     },
     /** Mündung im Weltraum. */

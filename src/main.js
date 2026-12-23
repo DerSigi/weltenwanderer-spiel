@@ -2,13 +2,14 @@
 import * as THREE from 'three';
 import { createHimmel } from './render/himmel.js';
 import { createGrafik } from './render/grafik.js';
+import { createTakt } from './render/grafikWerte.js';
 import { updateNachricht, updateGetrennt, wiederBeitreten, merkeWieder } from './ui/updateHinweis.js';
 import { ladeTexturen } from './render/texturen.js';
 import { TEXTUREN } from './render/texturDateien.js';
 import { toon, palette, mesh } from './world/materials.js';
 import { makeRng } from './world/noise.js';
 import { heightAt, roadDist, WORLD_SIZE, WATER_LEVEL, MAPS, ZUFALL, kartenFuer, cleanMap, mapName, extraMap } from './world/terrain.js';
-import { buildWorld } from './world/world.js';
+import { buildWorld, detailweite } from './world/world.js';
 import { Collision } from './game/collision.js';
 import { grundrisse, kartenBild as luftbildBauen } from './game/kartenbild.js';
 import { createMinimap, GAS_FARBE } from './game/minimap.js';
@@ -42,6 +43,7 @@ import { steige, setzeAuf } from './game/stufen.js';
 import { HALTUNG as STANCE, Haltung, Anlauf, tempoBei, rutschTempo, KRIECHEN, MESSER_TEMPO } from './game/bewegung.js';
 import { Sichtfeld } from './game/sichtfeld.js';
 import { createEgoWaffe } from './game/egoWaffe.js';
+import { HaltungsBild, hoeheZumAuge } from './game/haltungsbild.js';
 import { createEffekte } from './game/effekte.js';
 import { egoKoerper, jackenFarbe } from './characters/skins/apply.js';
 import { createGrafikSettings } from './ui/grafikSettings.js';
@@ -110,7 +112,7 @@ scene.add(camera);
 const himmel = createHimmel(); scene.add(himmel);
 const grafik = createGrafik(renderer, scene, camera, himmel);
 if (params.get('grafik')) grafik.setStufe(params.get('grafik'), false);
-const texturenBereit = ladeTexturen(TEXTUREN, grafik.qualitaet.textur).then(() => grafik.neueWelt(world.terrain));
+let texturWahl = grafik.qualitaet; const texturenBereit = ladeTexturen(TEXTUREN, texturWahl.textur, texturWahl.filter).then(() => grafik.neueWelt(world.terrain));
 
 // ---------- Welt ----------
 // Karte: ?karte=<id> für Testbilder, sonst die zuletzt gewählte. Der Server legt sie beim Beitreten fest.
@@ -132,7 +134,9 @@ const col = new Collision(world.colliders, world.terrain, world.instanzen, world
 world.colliders.length = 0;
 { const o = new THREE.Vector3(), hoch = new THREE.Vector3(0, 1, 0), runter = new THREE.Vector3(0, -1, 0); // Umgebungslicht nie im Haus aufnehmen (render/grafik.js)
   grafik.dachUeber = (p) => { if (!col.raycast(p, hoch, 120)) return null; const h = col.raycast(o.set(p.x, p.y + 400, p.z), runter, 400); return h ? h.point.y : p.y + 7; }; }
-grafik.onStufe(q => world.gras?.userData.dichte(q.gras));
+grafik.onStufe(q => { world.gras?.userData.dichte(q.gras, q.grasweite); detailweite.wert = q.detail; });
+// Andere Texturgröße oder Filterung gilt sofort. Nicht, wenn nur die Automatik heruntergeht: Das Umladen ruckelt.
+grafik.onStufe(q => { if (grafik.wahl === 'auto' && grafik.stufe !== 'hoch' || q.textur === texturWahl.textur && q.filter === texturWahl.filter) return; texturWahl = q; texturenBereit.then(() => ladeTexturen(TEXTUREN, q.textur, q.filter)).catch(e => console.warn('Texturen', e)); });
 /** Kartenwechsel: Welt, Kollision, Kisten, Bodenbeute, Minikarte und Inselkarte neu aufbauen. */
 function switchWorld(id) {
   id = cleanMap(id); if (id === world.map) return false;
@@ -141,7 +145,7 @@ function switchWorld(id) {
   kistenLeeren(); containers.length = 0; placeContainers();
   for (const iid of [...items.keys()]) removeItem(iid);
   for (const [rid, r] of remotes) if (r.dummy) removeRemote(rid);
-  teamMap.refresh(); blood.clear(); interaktiv.neueWelt(); grafik.neueWelt(world.terrain); world.gras?.userData.dichte(grafik.qualitaet.gras);
+  teamMap.refresh(); blood.clear(); interaktiv.neueWelt(); grafik.neueWelt(world.terrain); world.gras?.userData.dichte(grafik.qualitaet.gras, grafik.qualitaet.grasweite);
   if (lobby.visible) grafik.vorwaermen().catch(e => console.warn('Vorwärmen', e)); // neue Shader übersetzen, solange noch die Lobby zu sehen ist
   return true;
 }
@@ -791,7 +795,7 @@ function fire() {
   let spread = d.spread * (me.ads ? (d.scope ? 0.01 : 0.35) : 1) * (me.moving ? 1.6 : 1) * (haltung.jetzt === 'crouch' ? 0.75 : haltung.jetzt === 'prone' ? 0.55 : 1) * (me.grounded ? 1 : 2.5);
   spread = THREE.MathUtils.degToRad(spread);
   const camDir = new THREE.Vector3(); camera.getWorldDirection(camDir);
-  const muzzle = egoWaffe.muendung(new THREE.Vector3());
+  egoWaffe.anlegen(); const muzzle = egoWaffe.muendung(new THREE.Vector3());
   const eyeP = me.pos.clone().setY(me.pos.y + me.eye);
   const startDist = Math.max(0, tmpV2.copy(eyeP).sub(camera.position).dot(camDir));
   const origin = camera.position.clone().addScaledVector(camDir, startDist);
@@ -1575,7 +1579,8 @@ function updateMovement(dt) {
 
 // ---------- Kamera ----------
 const zielPerson = { alive: true, air: null, ads: false, sprint: false, vel: { x: 0, z: 0 } }; // Zoom ohne Tempo: das Sichtfeld rechnet sichtfeld.js
-const zustand = { zielen: 0, tempo: 0, sprint: 0, ducken: 0, boden: true, laden: null, yaw: 0, pitch: 0, phase: 0, sichtbar: false, t: 0 };
+const haltungsBild = new HaltungsBild();
+const zustand = { liegen: 0, stuetz: 0, rutsch: 0, hub: 0, zielen: 0, tempo: 0, sprint: 0, ducken: 0, boden: true, laden: null, yaw: 0, pitch: 0, phase: 0, sichtbar: false, t: 0 };
 const PLATZ = new THREE.Vector3(1.75, 1.65, 2.2), kV = new THREE.Vector3(), HOCH = new THREE.Vector3(0, 1, 0);
 const drehTo = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 const AUGE = { prone: STANCE.prone.eye, down: 0.42, downCrawl: 0.42, crouch: STANCE.crouch.eye, crouchWalk: STANCE.crouch.eye, slide: STANCE.slide.eye, sitz: 0.8 };
@@ -1597,6 +1602,7 @@ function sterben() {
 }
 function updateCamera(dt, t) {
   const lebt = me.alive, def = lebt ? currentWeapon()?.def : null, tempo = Math.hypot(me.vel.x, me.vel.z);
+  if (lebt) haltungsBild.update(dt, me.sitz ? STANCE.stand.h : haltung.h, me.sliding);
   const r = !lebt && !(me.collapse && me.deathT >= 0 && me.deathT < 3.2) && me.spectate ? remotes.get(me.spectate) : null, vorher = me.zuschau; me.zuschau = r ? r.id : null;
   // Bildwinkel: Zieloptik × Tempo
   zielPerson.alive = lebt; zielPerson.air = me.air; zielPerson.ads = me.ads;
@@ -1615,15 +1621,16 @@ function updateCamera(dt, t) {
     const b = busState(), platz = airship.userData.platz || PLATZ; airship.position.set(b.x, b.y, b.z); airship.rotation.y = b.yaw; me.pos.set(b.x, b.y, b.z);
     camera.position.copy(platz).applyAxisAngle(HOCH, b.yaw).add(airship.position); camera.position.y += Math.sin(t * 0.9) * 0.03; camera.rotation.set(me.pitch, me.yaw, Math.sin(t * 0.7) * 0.006, 'YXZ');
   } else {
-    const w = me.wippen, sp = 1 + anlauf.anteil * 0.7, wind = me.air === 'fall' ? Math.min(1, me.vel.length() / 50) : 0;
+    const w = me.wippen * grafik.bildwerte.wippen, sp = 1 + anlauf.anteil * 0.7, wind = me.air === 'fall' ? Math.min(1, me.vel.length() / 50) : 0;
     camera.position.set(me.pos.x + Math.cos(me.yaw) * Math.sin(ph) * 0.014 * w * sp, me.pos.y + (me.fly ? 1.7 : me.eye) + Math.cos(ph * 2) * 0.016 * w * sp, me.pos.z - Math.sin(me.yaw) * Math.sin(ph) * 0.014 * w * sp);
     const seite = me.air === 'glide' ? me.vel.x * Math.cos(me.yaw) - me.vel.z * Math.sin(me.yaw) : 0;
-    camera.rotation.set(me.pitch + Math.sin(t * 31) * 0.004 * wind, me.yaw + Math.sin(t * 23) * 0.003 * wind, Math.sin(ph) * 0.004 * w * sp - seite * 0.012 + (me.sliding ? 0.045 : 0) + Math.sin(t * 17) * 0.005 * wind, 'YXZ');
+    camera.rotation.set(me.pitch + Math.sin(t * 31) * 0.004 * wind, me.yaw + Math.sin(t * 23) * 0.003 * wind, Math.sin(ph) * 0.004 * w * sp - seite * 0.012 + haltungsBild.roll + Math.sin(t * 17) * 0.005 * wind, 'YXZ');
   }
   // Waffe und eigener Körper
   egoWaffeWaehlen(r);
   const z = zustand; z.t = t; z.zielen = r ? (r.pose === 'aim' ? 1 : 0) : blend; z.tempo = r ? r.blick.tempo : tempo; z.sprint = r ? (r.pose === 'run' ? 1 : 0) : me.reloadT > 0 || !me.sprint || modus.surf ? 0 : anlauf.anteil; // im Surf-Parcours bleibt das Messer oben, damit man es im Lauf ansehen kann
-  z.ducken = r ? (String(r.pose).startsWith('crouch') ? 1 : 0) : Math.max(0, Math.min(1, (STANCE.stand.h - haltung.h) / 0.6)); z.boden = r ? true : me.grounded; z.yaw = r ? r.blick.yaw : me.yaw; z.pitch = r ? r.blick.pitch : me.pitch;
+  if (r) haltungsBild.update(dt, r.pose === 'sitz' ? STANCE.stand.h : hoeheZumAuge(r.blick.auge), r.pose === 'slide');
+  z.ducken = haltungsBild.ducken; z.liegen = haltungsBild.liegen; z.stuetz = haltungsBild.stuetz; z.rutsch = haltungsBild.rutsch; z.hub = haltungsBild.hub; z.boden = r ? true : me.grounded; z.yaw = r ? r.blick.yaw : me.yaw; z.pitch = r ? r.blick.pitch : me.pitch;
   z.phase = r ? (r.phase = ((r.phase || 0) + r.blick.tempo * dt * 2.2) % (2 * Math.PI)) : ph; z.laden = !r && me.reloadT > 0 && me.reloadDur ? 1 - me.reloadT / me.reloadDur : null;
   z.sichtbar = r ? !!r.wid && r.alive && !r.emoteKey && !['fall', 'glide', 'bus', 'down', 'downCrawl'].includes(r.pose) : lebt && !scoped && !me.down && !me.air && !me.emote && !me.fly && !me.mantle && !me.seil && !me.swimming && !fahrzeuge.faehrt;
   if (r && z.zielen !== me.fremdZiel) { me.fremdZiel = (me.fremdZiel ?? 0) + (z.zielen - (me.fremdZiel ?? 0)) * (1 - Math.exp(-14 * dt)); z.zielen = me.fremdZiel; }
@@ -1753,7 +1760,7 @@ function update(dt, t) {
   if (!me.alive && me.deathT >= 0) { me.deathT += dt; if (me.deathT > 3.2 && me.spectate == null && me.wantSpectate) { me.wantSpectate = false; cycleSpectate(1); } }
   if (modus.kauf && !wiederholung.aktiv && !me.alive && me.spectate != null && !remotes.get(me.spectate)?.alive && (me.zuschauT = (me.zuschauT || 0) + dt) > 1.5) { me.zuschauT = 0; cycleSpectate(1); } // beobachteter Mitspieler ist gefallen
   updateMed(dt); blood.update(dt); updateBodyFx(dt, t); hudRevive();
-  lodFrame++; const lodZoom = Math.tan(camera.fov * Math.PI / 360) / Math.tan(BASE_FOV * Math.PI / 360);
+  lodFrame++; const lodZoom = Math.tan(camera.fov * Math.PI / 360) / Math.tan(BASE_FOV * Math.PI / 360) / sichtfeld.weite;
   gleiterBau = 2; let nahe = 0; const vorn = camera.getWorldDirection(blickrichtung), auge = camera.position, gross = remotes.size > 40 && !!modus.aktiv; // Spielarten mit vielen Bots: auch das eigene Team ist dann eine Menge
   for (const r of remotes.values()) {
     const ox = r.cur.x, oy = r.cur.y, oz = r.cur.z;
@@ -1962,8 +1969,9 @@ sound.onEvent = (kind, at, loud, src) => {
   if (r && isMate(r) && kind !== 'shot' && kind !== 'energy' && kind !== 'boom') return;
   soundViz.add(kind, at, loud, src);
 };
+let bildNr = 0; // gezeichnete Bilder, für die Anzeige der Bildrate
 const treffer = createTrefferanzeige({ hud: $('hud'), camera }), schadenklang = createSchadenklang(sound);
-const grafikSettings = createGrafikSettings({ grafik, menue, fps: createFps(), killcam: { isOn: () => killcam.an, setze: v => killcam.setze(v) } }); // Bereiche im Menü, Reihenfolge = Reihenfolge der Einträge
+const grafikSettings = createGrafikSettings({ grafik, menue, inLobby: () => lobby.visible, bilder: () => bildNr, fps: createFps(() => bildNr), killcam: { isOn: () => killcam.an, setze: v => killcam.setze(v) } }); // Bereiche im Menü, Reihenfolge = Reihenfolge der Einträge
 const hinweise = createHinweise({ hud: $('hud'), an: () => anzeige.tipps }), anzeigeSettings = createAnzeige({ menue, tippsNeu: () => hinweise.neu() }); createTastatur({ einstellungen: () => grafikSettings.open() });
 const audioSettings = createAudioSettings({ sound, viz: soundViz, menue });
 const steuerungSettings = createSteuerung({ menue });
@@ -1977,6 +1985,8 @@ $('lbEinst').addEventListener('click', () => grafikSettings.open());
 // ---------- Ausrüstung & Spezialitems ----------
 const gear = new GearClient({ scene, camera, me, remotes, isMate, toast, sound, col, heightAt, esc, $, get net() { return net; }, damageDummy: (r, dmg) => onHitRemote(r, dmg, false, 'glutregen') });
 const interaktiv = new InteraktivClient({ scene, camera, me, remotes, sound, tuerklang: new Tuerklang(sound, TUERKLAENGE), col, effekte, grafik, boden: heightAt, bauCtx: () => ctx0(11), get net() { return net; }, get world() { return world; } });
+
+grafik.onBild(b => { sichtfeld.basis = b.sichtfeld - BASE_FOV; sichtfeld.staerke = b.tempoSicht; gear.beben = b.beben; });
 
 // ---------- Spielarten der kleinen Karte ----------
 const modusAufraeumen = () => { gear.clearDeployables(); blood.clear(); effekte.leeren(); };
@@ -2022,7 +2032,7 @@ async function werkstattAbgleich(erzwingen) {
 if (location.pathname === '/werkstatt' && lobby.probe) createWerkstattFenster({ lobby, abgleich: werkstattAbgleich, esc });
 else if (!SHOT) { werkstattAbgleich(); setInterval(werkstattAbgleich, 20000); }
 if (lobby.active) texturenBereit.then(() => new Promise(f => setTimeout(f, 400))).then(() => { if (lobby.visible) return grafik.vorwaermen(); }).catch(e => console.warn('Vorwärmen', e));
-lobby.statistik?.verbinden(() => { if (!freunde.stand?.konto) return false; net.send({ t: 'haus', was: 'rangliste' }); return true; });
+lobby.statistik?.verbinden((mehr) => { if (!freunde.stand?.konto) return false; net.send({ t: 'haus', was: 'rangliste', ...mehr }); return true; });
 // Siegerehrung nach Team-Modi (src/ui/siegerehrung.js), steht auf der Bühne der Lobby
 const ehrung = createSiegerehrung({ buehne: () => lobby.buehne, esc, kopf: kopfHtml, titel: titelHtml });
 function ehrungAus() { ehrung.stopp(); document.body.classList.remove('ehrung-an'); }
@@ -2294,5 +2304,6 @@ if (SHOT) {
     }
     messung.teil('anzeige'); minimap.draw(); grafik.render(dt);
   };
-  renderer.setAnimationLoop(t => { messung.bild(t); zeichneBild(); messung.ende(); });
+  const bildFrei = createTakt(); // Bildratengrenze aus den Einstellungen
+  renderer.setAnimationLoop(t => { const { grenze, lobbySparen } = grafik.bildwerte; if (!bildFrei(t, lobbySparen && lobby.visible ? Math.min(grenze || 60, 60) : grenze)) return; bildNr++; messung.bild(t); zeichneBild(); messung.ende(); });
 }

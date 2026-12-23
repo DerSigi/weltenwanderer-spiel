@@ -63,7 +63,7 @@ function halmMaterial(U) {
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-      ${BODEN_LESEN} uniform vec2 uStueck[${MAX}]; uniform vec2 uMitte; uniform float uWind,uMenge; attribute vec4 zufall,feld; varying vec3 vGras; varying float vH;
+      ${BODEN_LESEN} uniform vec2 uStueck[${MAX}]; uniform vec2 uMitte; uniform float uWind,uMenge,uWeite; attribute vec4 zufall,feld; varying vec3 vGras; varying float vH;
       float h1(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
       float wn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y); }`)
       .replace('#include <beginnormal_vertex>', `
@@ -72,7 +72,7 @@ function halmMaterial(U) {
       vec3 bf; vec3 bo=bodenAt(clamp(ort,-uWelt*.5+1.0,uWelt*.5-1.0),bf);
       float fleck=wn(ort*.33+40.0), gross=wn(ort*.07+9.0), da=min(1.0,pow(${D0.toFixed(1)}/max(weg,.01),1.55));
       float an=step(fract(zufall.w*7.13+zufall.y*3.7),bo.y*uMenge*(.55+.9*fleck)*1.6)*step(abs(ort.x),uWelt*.5-2.0)*step(abs(ort.y),uWelt*.5-2.0);
-      an*=smoothstep(da,da*.72,position.y)*smoothstep(${WEIT.toFixed(1)},${(WEIT * 0.72).toFixed(1)},weg);
+      an*=smoothstep(da,da*.72,position.y)*smoothstep(uWeite,uWeite*.72,weg);
       float hoehe=(.05+.11*zufall.y+.24*fleck*fleck*(.5+.5*zufall.z)+.12*gross*gross)*mix(.45,1.0,bo.y)*an, aehre=step(.978,zufall.w)*step(.35,gross); hoehe*=1.0+aehre*.9;
       vec2 ri=vec2(cos(winkel),sin(winkel)), quer=vec2(-ri.y,ri.x); float bieg=hoehe*(.25+.75*zufall.z)*(1.0-aehre*.6);
       vec3 objectNormal=normalize(vec3(ri.x*-.38*(.4+t),1.0,ri.y*-.38*(.4+t))+vec3(quer.x,0.0,quer.y)*uv.x*.3);`)
@@ -95,7 +95,7 @@ function halmMaterial(U) {
   };
   return mat;
 }
-/** boden = Bodentextur, menge = Dichte der Karte. userData.dichte(k) stellt die Qualitätsstufe ein. */
+/** boden = Bodentextur, menge = Dichte der Karte. userData.dichte(k, weite) stellt die Qualitätsstufe ein. */
 export function createGras(boden, menge) {
   const gruppe = new THREE.Group(); gruppe.name = 'Gras';
   const frustum = new THREE.Frustum(), pv = new THREE.Matrix4(), kugel = new THREE.Sphere(), zuletzt = new THREE.Matrix4(); let weite = WEIT;
@@ -115,12 +115,14 @@ export function createGras(boden, menge) {
     }
     for (const s of stufen) s.mesh.geometry.instanceCount = s.n;
   }
-  gruppe.userData.dichte = (k) => {
-    for (const s of stufen) { s.mesh.geometry.dispose(); s.mesh.material.dispose(); gruppe.remove(s.mesh); } zuletzt.elements.fill(0); weite = k < 0.4 ? 55 : k < 0.8 ? 75 : WEIT;
+  let alt = '';
+  gruppe.userData.dichte = (k, w = k < 0.4 ? 55 : k < 0.8 ? 75 : WEIT) => {
+    if (alt === (alt = k + '/' + w)) return; // andere Grafikwerte geändert
+    for (const s of stufen) { s.mesh.geometry.dispose(); s.mesh.material.dispose(); gruppe.remove(s.mesh); } zuletzt.elements.fill(0); weite = w;
     const voll = Math.round(DICHTE * k * STUECK * STUECK / 3) * 3;
     stufen = [[1, 1, 3], [dichteBei(NAH), 1, 2], [dichteBei(MITTE), 3, 1]].map(([anteil, felder, glieder]) => {
       const s = { n: 0, liste: Array.from({ length: MAX }, () => new THREE.Vector2()) };
-      const mat = halmMaterial({ uBoden: { value: boden }, uWelt: { value: bw }, uMitte: { value: mitte }, uWind: wind, uMenge: { value: menge }, uStueck: { value: s.liste } });
+      const mat = halmMaterial({ uBoden: { value: boden }, uWelt: { value: bw }, uMitte: { value: mitte }, uWind: wind, uMenge: { value: menge }, uWeite: { value: Math.max(WEIT, w) }, uStueck: { value: s.liste } });
       mat.customProgramCacheKey = () => 'halme';
       s.mesh = new THREE.Mesh(rasen(Math.max(3, Math.round(voll * anteil)), voll, felder, glieder), mat); s.mesh.frustumCulled = false; s.mesh.receiveShadow = true; s.mesh.castShadow = false;
       s.mesh.onBeforeRender = (r, sz, cam) => { sammeln(cam); mat.uniformsNeedUpdate = true; }; gruppe.add(s.mesh); return s;

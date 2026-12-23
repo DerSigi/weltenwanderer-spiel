@@ -54,8 +54,8 @@ export class Instanzen {
       for (const o of t.liste) o.m = new THREE.Matrix4().makeRotationY(o.rot * Math.PI / 2).setPosition(o.x, o.y, o.z);
     }
   }
-  /** Instanzen nach Entfernung und Blickfeld auf die Stufen verteilen. Zielfernrohr: Entfernung schrumpft mit dem Bildwinkel. */
-  aktualisieren(auge, frustum, zoom = 1) {
+  /** Instanzen nach Entfernung und Blickfeld auf die Stufen verteilen. Zielfernrohr: Entfernung schrumpft mit dem Bildwinkel. detail = Detailweite aus den Grafikeinstellungen; ganz verschwinden darf dadurch nichts früher. */
+  aktualisieren(auge, frustum, zoom = 1, detail = 1) {
     for (const t of this.typen.values()) {
       if (!t.stufen.length) continue;
       const n = t.anzahl, [g0, g1, g2] = t.grenzen;
@@ -63,8 +63,8 @@ export class Instanzen {
       // Durch die offenen Seiten sind Paletten, Kisten und Rohre in der ganzen Nahstufe zu sehen.
       const innen = t.id === 'rohbau' ? g0 : INNEN;
       for (const o of t.liste) {
-        const dx = o.x - auge.x, dz = o.z - auge.z, d = Math.max(0, Math.hypot(dx, dz) - t.radius * 0.6), e = d * zoom;
-        if (e > g2) continue;
+        const dx = o.x - auge.x, dz = o.z - auge.z, d = Math.max(0, Math.hypot(dx, dz) - t.radius * 0.6), e = d * zoom / detail;
+        if (e * Math.min(1, detail) > g2) continue;
         if (frustum && d > 90) { KUGEL.center.set(o.x, o.y + t.mitte, o.z); KUGEL.radius = t.radius + 2 + d * 0.06; if (!frustum.intersectsSphere(KUGEL)) continue; } // in der Nähe bleiben Schattenwerfer hinter der Kamera
         const s = e < g0 ? 0 : e < g1 ? 1 : 2;
         if (t.puffer[s]) o.m.toArray(t.puffer[s].array, n[s]++ * 16);
