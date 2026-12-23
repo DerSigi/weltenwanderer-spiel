@@ -59,6 +59,32 @@ export function baueBlatt(ctx, art) {
   return K.S.fertig(g);
 }
 
+/** Dasselbe Blatt aus wenigen Quadern, für Türen in der Ferne: Umriss, Farbe und Gliederung bleiben, Beschläge fehlen. */
+export function baueBlattFern(ctx, art) {
+  const { THREE, palette: P } = ctx, K = kasten(ctx), [w, h] = BLATT[art], g = new THREE.Group();
+  const ruhig = () => { K.S.drin = true; K.S.licht = 'gleich'; K.S.ruhig = true; }, mitte = (c, b, hoch, tief, y) => K.box(c, b, hoch, tief, [w / 2, y, 0]); // ein Quader, auf beiden Seiten zu sehen
+  if (art.startsWith('edel')) {
+    const f = art === 'edel' ? F.lackweiss : F.mahagoni; ruhig(); mitte(f, w, h, 0.05, h / 2);
+    for (const [y, l] of [[0.52, 0.72], [1.36, 0.66], [1.93, 0.3]]) for (const x of [w * 0.28, w * 0.72]) K.box(f, w * 0.34, l, 0.074, [x, y, 0]);
+  } else if (art === 'stahl') {
+    ruhig(); mitte(F.gruenstahl, w, h, 0.07, h / 2); for (const y of [0.12, h / 2, h - 0.12]) mitte(F.stahl, w - 0.04, 0.1, 0.104, y); K.box(F.glas, 0.3, 0.36, 0.09, [w * 0.5, 1.6, 0]);
+  } else if (art === 'gitter') {
+    ruhig(); for (let i = 0; i < 9; i++) K.box(F.stahl, 0.032, h, 0.032, [0.05 + i * (w - 0.1) / 8, h / 2, 0]); for (const y of [0.05, 0.75, 1.4, h - 0.05]) mitte(F.stahl, w, 0.05, 0.03, y); K.box(F.stahl, 0.18, 0.26, 0.09, [w - 0.13, 1.06, 0]);
+  } else if (art === 'haus') {
+    for (let i = 0; i < 5; i++) K.box(i % 2 ? P.woodLight : P.wood, w / 5 - 0.008, h, 0.045, [(i + 0.5) * w / 5, h / 2, 0]);
+    for (const y of [0.32, h / 2, h - 0.32]) mitte(P.woodDark, w - 0.06, 0.13, 0.098, y);
+  } else if (art === 'scheune') {
+    for (let i = 0; i < 8; i++) K.box(i % 3 ? P.wood : P.woodDark, w / 8 - 0.012, h, 0.06, [(i + 0.5) * w / 8, h / 2, 0]);
+    for (const y of [0.2, h / 2, h - 0.2]) mitte(P.woodLight, w - 0.06, 0.18, 0.145, y);
+    for (const s of [-1, 1]) for (const [a, b] of [[0.3, h / 2 - 0.1], [h / 2 + 0.1, h - 0.3]]) K.balken(P.woodLight, [0.15, a, s * 0.05], [w - 0.15, b, s * 0.05], 0.045);
+  } else {
+    for (let i = 0; i < 6; i++) { const x = (i + 0.5) * w / 6; K.box(i % 2 ? P.wood : P.woodLight, w / 6 - 0.016, h - 0.25, 0.3, [x, (h - 0.25) / 2, 0]); K.S.setz(P.woodLight, new THREE.ConeGeometry(w / 12 - 0.008, 0.28, 4), [x, h - 0.11, 0]); }
+    for (const y of [0.6, 2.8]) mitte(P.woodDark, w - 0.04, 0.2, 0.45, y);
+    for (const s of [-1, 1]) K.balken(P.woodDark, [0.2, 0.75, s * 0.19], [w - 0.2, 2.65, s * 0.19], 0.07);
+  }
+  return K.S.fertig(g);
+}
+
 /** Seilwinde: Ausleger oben (Ursprung = Seil auf Höhe der Rolle, -Z zeigt zum Turm), Länge zur Wand; Motorkasten unten. */
 export function baueAusleger(ctx, wand) {
   const { THREE, palette: P } = ctx, K = kasten(ctx), g = new THREE.Group();
