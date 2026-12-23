@@ -56,7 +56,7 @@ try {
   // Update wartet auf beide Runden
   const stand = (s) => s.letzte('update')?.st; fs.writeFileSync(datei, '{"version":"9.9"}'); await bis(() => stand(kai) === 'wartet' && stand(ben) === 'wartet', 'Update wartet');
   ben.send({ t: 'returnLobby', aufgeben: 1 }); await bis(() => ben.lobby.phase === 'lobby', 'Bens Runde ist aus'); await schlaf(2200); assert.equal(stand(ben), 'wartet', 'Kais Runde läuft noch');
-  kai.send({ t: 'returnLobby', aufgeben: 1 }); await bis(() => kai.lobby.phase === 'lobby', 'Kais Runde ist aus'); await bis(() => stand(kai) === 'countdown' && stand(ben) === 'countdown', 'Countdown für alle');
+  kai.send({ t: 'returnLobby', aufgeben: 1 }); await bis(() => kai.lobby.phase === 'lobby', 'Kais Runde ist aus'); await bis(() => stand(kai) === 'neustart' && stand(ben) === 'neustart', 'sofort frei für alle');
   ben.send({ t: 'start' }); await bis(() => ben.sagt(/Update/), 'Startsperre'); fs.rmSync(datei); await bis(() => stand(ben) === null, 'Update abgesagt');
 
   // Chat: „alle“ geht an den ganzen Server, „lobby“ nur an die eigene, geflüstert liest nur der Empfänger
