@@ -62,6 +62,17 @@ export const FREIRAUM = {
   riesenrad: teil('Riesenrad', 13, ({ T, S, p, rund, optik, nah, fern }) => { const M = 15, R = 12; for (const z of [-1.8, 1.8]) for (const s of [-1, 1]) { const l = Math.hypot(6, M); S.setz(F.lackweiss, new T.BoxGeometry(0.5, l, 0.5), [s * 3, M / 2, z], [0, 0, s * Math.atan2(6, M)]); p(F.beton, 1.4, 0.7, 1.4, s * 6, 0.35, z); } p(F.eiche, 7, 0.4, 3.2, 0, 0.2, 0); rund(F.stahl, 0.6, 0.6, 0.6, 0, M, 0, 16); p(F.stahl, 0.3, 0.3, 4, 0, M, 0);
     for (const z of [-0.9, 0.9]) S.add(F.beton, new T.TorusGeometry(R, 0.2, 6, 48).translate(0, M, z), 'nur'); for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; p(F.beton, 1.9, 1.2, 1.7, Math.cos(a) * R, M + Math.sin(a) * R - 0.9, 0, null, 'nur'); }
     optik(() => { for (const z of [-0.9, 0.9]) S.add(F.teppichrot, new T.TorusGeometry(R, 0.14, 6, fern ? 24 : 64).translate(0, M, z)); for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, x = Math.cos(a) * R, y = M + Math.sin(a) * R; if (nah) for (const z of [-0.9, 0.9]) S.setz(F.lackweiss, new T.BoxGeometry(R, 0.09, 0.09), [Math.cos(a) * R / 2, M + Math.sin(a) * R / 2, z], [0, 0, a]); p([F.teppichblau, F.teppichgold, F.teppichrot, F.teppichgruen][i % 4], 1.7, 1, 1.5, x, y - 1.2, 0); p(F.lackweiss, 1.9, 0.14, 1.7, x, y - 0.1, 0); for (const s of [-0.7, 0.7]) p(F.stahl, 0.07, 1, 0.07, x + s, y - 0.55, 0); S.add(F.leuchte, new T.SphereGeometry(0.16, 6, 5).translate(x, y, 1.05)); } }); }),
+  // ---- Bahnhof ----
+  // Gleis: Schotterbett nur als Optik, 40 m
+  gleis: teil('Gleis', 20, ({ p, optik, nah }) => optik(() => { p(F.estrich, 40, 0.04, 3.4, 0, 0.02, 0); for (const z of [-0.72, 0.72]) p(F.blank, 40, 0.09, 0.08, 0, 0.1, z); if (nah) for (let x = -19.6; x < 20; x += 0.7) p(F.nussbaum, 0.26, 0.05, 2.5, x, 0.055, 0); })),
+  // Offener Waggon, 16 m: begehbar durch je zwei Türen auf beiden Seiten und die Enden
+  waggon: teil('Waggon', 8.4, ({ p, rund, optik, nah }) => {
+    p(F.stahl, 16, 0.3, 3, 0, 0.2, 0); p(F.gruenstahl, 16.2, 0.2, 3.2, 0, 3.2, 0);
+    for (const z of [-1.45, 1.45]) { for (const [x, b] of [[-7, 2], [0, 8], [7, 2]]) { p(F.gruenstahl, b, 1, 0.1, x, 0.85, z); p(F.gruenstahl, b, 0.5, 0.1, x, 2.85, z); } for (const x of [-8, -6, -4, -2, 0, 2, 4, 6, 8]) p(F.gruenstahl, 0.14, 1.25, 0.1, Math.sign(x) * Math.min(7.93, Math.abs(x)), 1.98, z); }
+    for (const x of [-7.95, 7.95]) for (const z of [-1.05, 1.05]) p(F.gruenstahl, 0.1, 2.8, 0.9, x, 1.75, z);
+    for (const x of [-2.4, 0, 2.4]) p(F.lederrot, 0.6, 0.55, 1, x, 0.62, -0.9);
+    optik(() => { for (const z of [-1.52, 1.52]) p(F.gold, 8, 0.08, 0.02, 0, 1.25, z); if (nah) for (const x of [-6, -4.8, 4.8, 6]) for (const z of [-1.1, 1.1]) rund(F.dunkel, 0.34, 0.34, 0.2, x, 0.1, z); p(F.leuchte, 14, 0.04, 0.3, 0, 3.07, 0); });
+  }),
   // Triumphbogen: großes Mittel- und zwei Seitentore, Säulen, Attika mit Viergespann aus Statuen
   bogen: teil('Triumphbogen', 9, ({ T, S, p, rund, optik, fern }) => {
     for (const s of [-1, 1]) { p(F.kalkstein, 1.6, 5.2, 5, s * 7.2, 2.6, 0); p(F.kalkstein, 1.9, 5.2, 5, s * 3.05, 2.6, 0); p(F.kalkstein, 4.4, 4.2, 5, s * 5.2, 7.3, 0); }
