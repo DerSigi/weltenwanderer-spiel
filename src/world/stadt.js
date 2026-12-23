@@ -35,7 +35,8 @@ export function baueStadt(szene, plan, { ctxFor, collisionOnly = false } = {}) {
     gehweg.wandX(x0, z0, z1, E - 0.1, G, -1); gehweg.wandX(x1, z0, z1, E - 0.1, G, 1); gehweg.wandZ(z0, x0, x1, E - 0.1, G, -1); gehweg.wandZ(z1, x0, x1, E - 0.1, G, 1);
   }
   for (const w of plan.wege || []) park.oben(w.x - w.w / 2, w.x + w.w / 2, w.z - w.d / 2, w.z + w.d / 2, G + 0.015);
-  const boden = (f, farbe, opts, ober) => { if (!f.P.length) return; const g = f.netz(farbe); g.userData.oberflaeche = 'beton'; colliders.push(g); if (collisionOnly) return; const m = new THREE.Mesh(g, toon(0xffffff, { vertexColors: true, ...opts })); m.receiveShadow = true; m.name = ober; m.layers.enable(1); szene.add(m); };
+  const boden = (f, farbe, opts, ober) => { if (!f.P.length) return; if (plan.boden?.trocken) opts = { ...opts, wetter: undefined, spiegel: false, roughness: 0.95 }; // Wüste: keine Pfützen
+    const g = f.netz(farbe); g.userData.oberflaeche = 'beton'; colliders.push(g); if (collisionOnly) return; const m = new THREE.Mesh(g, toon(0xffffff, { vertexColors: true, ...opts })); m.receiveShadow = true; m.name = ober; m.layers.enable(1); szene.add(m); };
   boden(asphalt, plan.boden?.asphalt ?? 0x4b4a48, { surf: 'erde', kachel: 0.9, staerke: 0.35, farbe: 0.35, roughness: 0.86, spiegel: true, wetter: 'asphalt' }, 'Straße');
   boden(gehweg, plan.boden?.gehweg ?? 0x8f8b82, { surf: 'beton', kachel: 0.6, staerke: 0.5, farbe: 0.5, roughness: 0.88, spiegel: true, wetter: 'gehweg' }, 'Gehweg');
   boden(park, 0x7d7668, { surf: 'erde', kachel: 0.6, staerke: 0.6, farbe: 0.4, roughness: 0.93, wetter: 'gehweg' }, 'Parkwege');

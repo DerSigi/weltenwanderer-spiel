@@ -8,6 +8,7 @@ import louvre from './louvre.mjs';
 import wiesn from './wiesn.mjs';
 import reichstag from './reichstag.mjs';
 import grandcentral from './grandcentral.mjs';
+import luxor from './luxor.mjs';
 
 export const STADTKARTEN = [
   { id: 'stadt', name: 'Eisenhafen', description: 'Riesige Hafenstadt mit Hochhäusern und Hochbahn. Fast jedes Haus ist begehbar, gekämpft wird Zimmer für Zimmer.', plan: stadt },
@@ -19,6 +20,7 @@ export const STADTKARTEN = [
   { id: 'wiesn', name: 'Oktoberfest', description: 'Wiesn in München. Großes Festzelt mit Galerie, ringsum Buden, Karussell und Riesenrad.', arena: true, bombe: true, plan: wiesn },
   { id: 'reichstag', name: 'Reichstag', description: 'Parlament in Berlin. Plenarsaal mit Tribünen, Wandelhallen, Portikus und die Glaskuppel auf dem Dach.', arena: true, bombe: true, plan: reichstag },
   { id: 'grandcentral', name: 'Grand Central', description: 'Bahnhof in New York. Hohe Haupthalle mit Balkonen und Sternenhimmel, dahinter Gleise mit offenen Waggons.', arena: true, bombe: true, plan: grandcentral },
+  { id: 'luxor', name: 'Luxor', description: 'Tempel in Ägypten. Säulenhalle, Schatzkammer und Grabkammer, draußen Sphingen, Obelisken und eine Stufenpyramide.', arena: true, bombe: true, plan: luxor },
 ];
 const fertig = new Map();
 const glatt = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };

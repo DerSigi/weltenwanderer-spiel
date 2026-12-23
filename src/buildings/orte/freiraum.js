@@ -73,6 +73,19 @@ export const FREIRAUM = {
     for (const x of [-2.4, 0, 2.4]) p(F.lederrot, 0.6, 0.55, 1, x, 0.62, -0.9);
     optik(() => { for (const z of [-1.52, 1.52]) p(F.gold, 8, 0.08, 0.02, 0, 1.25, z); if (nah) for (const x of [-6, -4.8, 4.8, 6]) for (const z of [-1.1, 1.1]) rund(F.dunkel, 0.34, 0.34, 0.2, x, 0.1, z); p(F.leuchte, 14, 0.04, 0.3, 0, 3.07, 0); });
   }),
+  // ---- Ägypten ----
+  // Pylon: mächtiger, nach oben schmalerer Turm mit Kehlgesims und Reliefbändern
+  pylon: teil('Pylon', 6.5, ({ p, optik }) => { for (let i = 0; i < 6; i++) p(F.sandstein, 11 - i * 0.5, 2, 4.4 - i * 0.3, 0, 1 + i * 2, 0); p(F.kalkstein, 9.2, 0.6, 3.6, 0, 12.3, 0); optik(() => { for (const s of [-1, 1]) for (let i = 1; i < 6; i += 2) { p(F.teppichgold, 11 - i * 0.5 - 0.6, 0.25, 0.04, 0, 0.5 + i * 2, s * (2.2 - i * 0.15 + 0.02)); for (let x = -3; x <= 3; x += 1.5) p(F.lederrot, 0.35, 0.9, 0.04, x, 1.35 + i * 2, s * (2.2 - i * 0.15 + 0.02)); } }); }),
+  obelisk: teil('Obelisk', 1.4, ({ T, S, p, optik }) => { p(F.granit, 2.2, 0.9, 2.2, 0, 0.45, 0); for (let i = 0; i < 5; i++) p(F.marmorrot, 1.2 - i * 0.11, 2.2, 1.2 - i * 0.11, 0, 2 + i * 2.2, 0); S.add(F.gold, new T.ConeGeometry(0.54, 1, 4).rotateY(Math.PI / 4).translate(0, 12.4, 0)); }),
+  // Sphinx auf Sockel, Blick nach +z
+  sphinx: teil('Sphinx', 2.4, ({ T, S, p, optik }) => { p(F.granit, 2, 0.9, 4, 0, 0.45, 0); p(F.sandstein, 1.2, 0.9, 2.6, 0, 1.35, -0.5); p(F.sandstein, 1, 1.5, 0.9, 0, 1.65, 0.9); for (const x of [-0.42, 0.42]) p(F.sandstein, 0.34, 0.3, 1.2, x, 1.05, 1.45); p(F.sandstein, 0.7, 0.75, 0.7, 0, 2.75, 0.95); optik(() => { p(F.teppichgold, 1.15, 0.9, 0.35, 0, 2.6, 0.62); for (const x of [-0.45, 0.45]) p(F.teppichblau, 0.22, 0.9, 0.4, x, 2.3, 0.9); }); }),
+  // Stufenpyramide: jede Stufe 40 cm, also zu Fuß bis zur Spitze
+  pyramide: teil('Pyramide', 10, ({ p, optik }) => { for (let i = 0; i < 18; i++) { const b = 18 - i * 0.9; p(i % 2 ? F.sandstein : F.kalkstein, b, 0.4, b, 0, 0.2 + i * 0.4, 0); } optik(() => p(F.gold, 1.2, 0.04, 1.2, 0, 7.22, 0)); }),
+  palme: teil('Palme', 2.5, ({ T, S, rund, p, optik, nah, z }) => { let x = 0; for (let i = 0; i < 8; i++) { rund(F.nussbaum, 0.2 - i * 0.008, 0.24 - i * 0.008, 0.8, x, 0.4 + i * 0.75, 0, 8); x += i * 0.018; } S.add(F.laub, new T.CylinderGeometry(2.4, 2.4, 0.7, 12).translate(x, 6.3, 0), 'nur'); optik(() => { for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2; for (let k = 0; k < 4; k++) { const r = 0.45 + k * 0.62; S.setz(F.laub, new T.BoxGeometry(0.75, 0.05, 0.62 - k * 0.11), [x + Math.cos(a) * r, 6.35 + [0.3, 0.38, 0.18, -0.25][k], Math.sin(a) * r], [0, -a, [0.3, 0, -0.45, -0.8][k]]); } } if (nah) for (let i = 0; i < 5; i++) S.add(F.teppichgold, new T.SphereGeometry(0.16, 7, 6).translate(x + Math.cos(i * 1.3) * 0.28, 6, Math.sin(i * 1.3) * 0.28)); }); }),
+  // Trümmer einer Säule: Stumpf und liegende Trommeln als Deckung
+  saeulenrest: teil('Säulenrest', 2, ({ T, S, rund }) => { rund(F.sandstein, 0.7, 0.8, 2.2, -0.9, 1.1, 0, 14); for (const [x, z, a] of [[0.7, 0.4, 0.4], [1.5, -0.7, 1.3]]) S.setz(F.sandstein, new T.CylinderGeometry(0.6, 0.6, 1.1, 14), [x, 0.6, z], [Math.PI / 2, a, 0]); }),
+  // Zelt der Ausgräber: offen, Vorderseite +z
+  grabzelt: teil('Zelt', 2.6, ({ p, optik }) => { p(F.cremestoff, 4, 2, 0.1, 0, 1, -1.4); for (const x of [-1.95, 1.95]) { p(F.cremestoff, 0.1, 1.1, 2.8, x, 0.55, 0); p(F.nussbaum, 0.1, 2.3, 0.1, x, 1.15, 1.4); } for (const s of [-1, 1]) p(F.cremestoff, 4.3, 0.08, 1.7, 0, 2.5, s * 0.75, [s * 0.32, 0, 0]); }),
   // Triumphbogen: großes Mittel- und zwei Seitentore, Säulen, Attika mit Viergespann aus Statuen
   bogen: teil('Triumphbogen', 9, ({ T, S, p, rund, optik, fern }) => {
     for (const s of [-1, 1]) { p(F.kalkstein, 1.6, 5.2, 5, s * 7.2, 2.6, 0); p(F.kalkstein, 1.9, 5.2, 5, s * 3.05, 2.6, 0); p(F.kalkstein, 4.4, 4.2, 5, s * 5.2, 7.3, 0); }

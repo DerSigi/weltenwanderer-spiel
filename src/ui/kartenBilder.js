@@ -14,5 +14,6 @@ import zufall from '../../texturen/karten/zufall.webp';
 import zufallKlein from '../../texturen/karten/zufall-klein.webp';
 import reichstag from '../../texturen/karten/reichstag.webp';
 import grandcentral from '../../texturen/karten/grandcentral.webp';
-const BILD = { insel, fjord, mesa, delta, stadt, viertel, weisseshaus, bank, alcatraz, louvre, wiesn, reichstag, grandcentral, zufall, 'zufall-klein': zufallKlein };
+import luxor from '../../texturen/karten/luxor.webp';
+const BILD = { insel, fjord, mesa, delta, stadt, viertel, weisseshaus, bank, alcatraz, louvre, wiesn, reichstag, grandcentral, luxor, zufall, 'zufall-klein': zufallKlein };
 export const kartenBild = (id) => BILD[id] || insel;
