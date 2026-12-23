@@ -5,9 +5,11 @@
 import { SKINS, UNLOCKS as SKIN_UNLOCKS } from '../characters/skins/index.js';
 import { GLIDERS as GLEITER_MODELLE } from '../vehicles/gliders.js';
 import { GLIDERS as GLEITER_SHOP } from '../vehicles/gliders-2.js';
+import { GLIDERS as GLEITER_SERIEN } from '../vehicles/gliders-3.js';
 import { EMOTES as EMOTE_LISTE } from '../characters/emotes.js';
 import { EMOTES as EMOTES_PROMI } from '../characters/emotes-promi.js';
 import { EMOTES as EMOTES_MEME } from '../characters/emotes-meme.js';
+import { EMOTES as EMOTES_SERIEN } from '../characters/emotes-serien.js';
 import { POSEN } from '../characters/siegesposen.js';
 import { MESSER as MESSER_LISTE } from '../weapons/messer.js';
 import { BANNER, MOTIVE, TITEL, STANDARD } from './ausweis.js';
@@ -18,6 +20,9 @@ const GLEITER_UNLOCKS = {
   standard: null, 'pizza-schirm': null, melonensegel: { matches: 2 }, papierflieger: { level: 3 },
   ballonbuendel: { minuten: 45 }, blaetterdrache: { level: 7 }, sternenfaenger: { siege: 2 },
   pfannenwender: { preis: 1 }, spielzeugrakete: { preis: 2 }, 'roter-teppich': { preis: 2 }, 'e-gitarre': { preis: 2 }, goldschirm: { preis: 3 },
+  // Gleiter-Serien (vehicles/gliders-3.js): Shop nach Seltenheit, ein paar durch Spielen
+  wuestenschirm: { matches: 6 }, bienenschwarm: { kills: 20 }, zielflagge: { level: 5 }, zuckerstange: { minuten: 90 }, ozeanwelle: { siege: 3 },
+  ...Object.fromEntries(GLEITER_SERIEN.filter(g => !['wuestenschirm', 'bienenschwarm', 'zielflagge', 'zuckerstange', 'ozeanwelle'].includes(g.id)).map(g => [g.id, { preis: { common: 1, uncommon: 1, rare: 2, epic: 3, legendary: 5 }[g.rarity] }])),
 };
 const EMOTE_UNLOCKS = {
   winken: null, wackelpudding: null, hampelmann: { matches: 1 }, nudelarme: { level: 2 },
@@ -25,6 +30,11 @@ const EMOTE_UNLOCKS = {
   applaus: { preis: 1 }, liegestuetze: { preis: 1 }, bizepsschau: { preis: 1 }, hueftkreisel: { preis: 1 }, luftgitarre: { preis: 1 }, rueckwaertsgleiter: { preis: 2 }, rundtritt: { preis: 2 }, torjubel: { preis: 3 },
   frittenpause: { preis: 1 }, zufriedenheitsgarantie: { preis: 1 }, jachtruf: { preis: 1 }, 'most-muscular': { preis: 2 }, korkenknall: { preis: 2 }, spotter: { preis: 2 }, gig: { preis: 3 },
   russenhocke: { preis: 1 }, raucherpause: { preis: 1 }, petryk: { preis: 2 },
+  // characters/emotes-serien.js
+  'daumen-hoch': null, 'keine-ahnung': { matches: 2 }, fremdscham: { level: 3 }, pssst: { minuten: 45 }, gaehnen: { matches: 8 }, 'du-da': { kills: 10 }, kniebeugen: { level: 8 },
+  verbeugung: { siege: 2 }, lachkrampf: { preis: 1 }, winkekatze: { preis: 1 }, trockenschwimmen: { preis: 1 }, schutzmann: { preis: 1 }, gockel: { preis: 1 }, armwelle: { preis: 1 }, froschsprung: { preis: 1 }, kaffeeklatsch: { preis: 1 },
+  herzhaende: { preis: 2 }, kullertraenen: { preis: 2 }, geistesblitz: { preis: 2 }, lufttrommler: { preis: 2 }, taktstock: { preis: 2 }, schattenboxen: { preis: 2 }, sternzeiger: { preis: 2 }, hulareifen: { preis: 2 }, selfie: { preis: 2 }, seifenblasen: { preis: 2 },
+  wellenreiter: { preis: 3 }, angeln: { preis: 3 }, jongleur: { preis: 3 }, gewichtheben: { preis: 3 }, pfannenwender: { preis: 3 }, zylindertrick: { preis: 5 },
 };
 const POSE_UNLOCKS = {
   stolz: null, siegesruf: null, wache: null, jubel: { matches: 3 }, salut: { level: 3 }, staubfrei: { preis: 1 }, herzensgruss: { preis: 1 },
@@ -39,8 +49,8 @@ const MESSER_UNLOCKS = {
 };
 const ordne = (unlocks, liste) => Object.keys(unlocks).map(id => liste.find(x => x.id === id)).filter(Boolean);
 
-export const GLEITER = ordne(GLEITER_UNLOCKS, [STANDARD_GLEITER, ...GLEITER_MODELLE, ...GLEITER_SHOP]);
-export const EMOTES = ordne(EMOTE_UNLOCKS, [...EMOTE_LISTE, ...EMOTES_PROMI, ...EMOTES_MEME]);
+export const GLEITER = ordne(GLEITER_UNLOCKS, [STANDARD_GLEITER, ...GLEITER_MODELLE, ...GLEITER_SHOP, ...GLEITER_SERIEN]);
+export const EMOTES = ordne(EMOTE_UNLOCKS, [...EMOTE_LISTE, ...EMOTES_PROMI, ...EMOTES_MEME, ...EMOTES_SERIEN]);
 export const SIEGESPOSEN = ordne(POSE_UNLOCKS, POSEN);
 
 export const MESSER = ordne(MESSER_UNLOCKS, MESSER_LISTE);
