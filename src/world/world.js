@@ -14,6 +14,7 @@ import { createWasser } from './wasser.js';
 import { wind } from '../nature/laub.js';
 import { baueStadt } from './stadt.js';
 import { Nahverkehr } from './nahverkehr.js';
+import { Geraete } from './geraete.js';
 import { Tueren } from './tueren.js';
 import { sammleInteraktives, inSchneise, PFOSTEN } from './interaktiv.js';
 import { kistenListe } from './kisten.js';
@@ -269,6 +270,7 @@ const interaktiv = sammleInteraktives(placed, POIS, heightAt, (x, z) => roadDist
 if (stadt) interaktiv.winden.push(...stadt.winden); // Kräne und Leuchtturm der Stadtkarte
 if (stadt) interaktiv.tueren = new Tueren(stadt.tueren); // Stadtkarten: Türen aller Häuser
 const verkehr = stadt && EX.verkehr ? new Nahverkehr(EX.verkehr, ctxFor) : null; colliders.verkehr = verkehr; // fahrende Bahn, Fähre, Aufzüge
+const geraete = stadt?.geraete.length ? new Geraete(stadt.geraete) : null; colliders.geraete = geraete; // Lichtschalter, Automaten, Radios
 colliders.tueren = interaktiv.tueren; colliders.glocken = interaktiv.glocken; // Collision übernimmt die beweglichen Blätter von hier
 { // feste Teile: Motorkästen der Winden und Pfosten der unteren Seilböcke
   const klotz = (w, h, d, x, y, z, ry, surf) => { const g = new THREE.BoxGeometry(w, h, d).rotateY(ry).translate(x, y + h / 2, z).toNonIndexed(); g.userData.oberflaeche = surf; colliders.push(g); };
@@ -310,7 +312,7 @@ const onRender = target.onBeforeRender = function(renderer, current, camera, ...
   if (camera.userData.umgebung) { if (stadt && lastEye.x === Infinity) stadt.inst.aktualisieren(camera.position, null); return; } // Aufnahme der Umgebungskarte: Pflanzen nicht umsortieren
   const eye = camera.position;
   const moved = lastEye.distanceToSquared(eye) >= 16 || lastDetail !== detailweite.wert, D = lastDetail = detailweite.wert, D2 = D * D;
-  if (!moved && lastRotation.angleTo(camera.quaternion)<.055 && Math.abs(lastFov-camera.fov)<2) return;
+  if (!moved && !stadt?.inst.neu && lastRotation.angleTo(camera.quaternion)<.055 && Math.abs(lastFov-camera.fov)<2) return;
   if (moved) { lastEye.copy(eye); for (const b of nahTeile) { const d = Math.hypot(b.x - eye.x, b.z - eye.z); for (const o of b.l) o.visible = d < (o.userData.fein ? 125 : 95) * D; } }
   lastRotation.copy(camera.quaternion);
   lastFov=camera.fov;
@@ -419,7 +421,7 @@ scene.add(clouds);
   // Diese Dinge erscheinen in Spiegelungen der Umgebungskarte
   for (const g of [terrain, water, ...placed]) g.traverse(o => o.layers.enable(1));
   colliders.interaktiv = interaktiv; colliders.kisten = (col) => kistenListe({ placed, POIS, beute: stadt?.beute }, col); // Winden, Seilrutschen und Kistenplätze für Bots
-  return { POIS, interaktiv, verkehr, tueren: interaktiv.tueren.liste, animated, clouds, gras, terrain, water, colliders, placed, map: MAP_ID, dispose,
+  return { POIS, interaktiv, verkehr, geraete, tueren: interaktiv.tueren.liste, animated, clouds, gras, terrain, water, colliders, placed, map: MAP_ID, dispose,
     // nur Stadtkarten: Instanzen (für Collision), Kistenplätze, Hausgrundrisse, Plan
-    instanzen: stadt?.inst.liste, beute: stadt?.beute, grundrisse: stadt?.grundrisse, plan: stadt ? EX : null };
+    instanzen: stadt?.inst.liste, instanz: stadt?.inst, beute: stadt?.beute, grundrisse: stadt?.grundrisse, plan: stadt ? EX : null };
 }

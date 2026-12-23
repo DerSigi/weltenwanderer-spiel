@@ -29,6 +29,7 @@ export class Collision {
     if (this.geo) this.geo.dispose();
     this.tueren = colliderGeos.tueren || null; this.glocken = colliderGeos.glocken || null; // bewegliche Türblätter und Bedienpunkte (world/interaktiv.js)
     this.verkehr = colliderGeos.verkehr || null; // fahrende Körper (world/nahverkehr.js)
+    this.geraete = colliderGeos.geraete || null; // Schalter, Automaten, Radios (world/geraete.js)
     this.interaktiv = colliderGeos.interaktiv || null; this.kistenAus = colliderGeos.kisten || null; this.kistenListe = null;
     // Oberfläche je Dreieck (userData.oberflaeche der Teile) für passende Einschläge
     this.teile = []; let n = 0;

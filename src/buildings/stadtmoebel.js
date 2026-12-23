@@ -89,7 +89,7 @@ export function buildKiosk(ctx) {
   const K = start(ctx), F = GRUEN; K.S.innen = [1.2, 0.8, 0, 2.4];
   K.kasten(-1.4, 1.4, 0, 1.05, 0.85, 0.95, F); K.kasten(-1.4, 1.4, 0, 2.5, -0.95, -0.88, F); K.kasten(-1.4, -1.33, 0, 2.5, -0.88, 0.95, F); K.kasten(1.33, 1.4, 0, 2.5, 0.2, 0.95, F); K.kasten(-1.55, 1.55, 2.5, 2.62, -1.1, 1.35, F); K.kasten(-1.4, 1.4, 1.05, 1.1, 0.6, 1.2, STAHL);
   K.optik(() => { if (!K.nah) return; for (let i = 0; i < 14; i++) K.kasten(-1.25 + i * 0.18, -1.11 + i * 0.18, 1.1, 1.3 + K.z() * 0.12, 0.7, 0.75, [WEISS, ROT, BLAU, CREME][i % 4]); for (let j = 0; j < 3; j++) for (let i = 0; i < 9; i++) K.kasten(-1.25 + i * 0.28, -1.03 + i * 0.28, 0.9 + j * 0.45, 1.22 + j * 0.45, -0.86, -0.83, [CREME, BLAU, WEISS, ROT, SILBER][(i * 3 + j) % 5]); });
-  return K.fertig('Zeitungskiosk', 1.8);
+  return K.fertig('Zeitungskiosk', 1.8, { kaputt: 'kioskk', haelt: 12 });
 }
 /** Gehwegüberdachung einer Baustelle: Deckung von oben, 6 m entlang x. */
 export function buildGeruest(ctx) {

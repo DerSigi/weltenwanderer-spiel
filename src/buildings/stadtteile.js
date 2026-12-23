@@ -5,7 +5,8 @@ import { AUTOS } from './autos.js';
 import { HAFEN } from './hafen.js';
 import { STRASSE } from './strasse.js';
 import { NEON } from './neon.js';
+import { GERAETE, wartehausK } from './geraete.js';
 import { SCHAECHTE } from './nahverkehr.js';
 import { ORTE } from './orte/index.js';
 
-export const STADTTEILE = { ...HAEUSER, ...MOEBEL, ...AUTOS, ...HAFEN, ...STRASSE, ...NEON, ...SCHAECHTE, ...ORTE };
+export const STADTTEILE = { ...HAEUSER, ...MOEBEL, ...AUTOS, ...HAFEN, ...STRASSE, ...NEON, ...SCHAECHTE, ...GERAETE, wartehausk: (c) => wartehausK(c, STRASSE.wartehaus), ...ORTE };

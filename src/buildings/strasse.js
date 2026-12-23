@@ -49,7 +49,7 @@ function auslage(ctx) {
     for (const x of [-1.25, 1.25]) for (const z of [0.14, 0.9]) K.kasten(x - 0.03, x + 0.03, 0, z < 0.5 ? 0.62 : 0.36, z - 0.03, z + 0.03, LATTE);
     for (let i = 0; i < 8; i++) { S.setz(i % 2 ? A : B, new T.BoxGeometry(0.36, 0.02, 1.35), [-1.26 + i * 0.36, 2.52, 0.64], [0.32, 0, 0]); if (!K.fern) K.kasten(-1.44 + i * 0.36, -1.08 + i * 0.36, 2.12, 2.31, 1.265, 1.28, i % 2 ? A : B); } for (const x of [-1.4, 1.4]) rohr(K, STAHL, [x, 2.2, 0.02], [x, 2.31, 1.26], 0.014);
   });
-  return K.fertig('Auslage', 1.7);
+  return K.fertig('Auslage', 1.7, { kaputt: 'auslagek', haelt: 5 });
 }
 /** Drei Zeitungskästen nebeneinander. */
 function zeitungskasten(ctx) {
@@ -85,12 +85,12 @@ function litfass(ctx) {
   return K.fertig('Litfaßsäule', 0.8);
 }
 /** Wartehäuschen an der Fahrbahn: Rückwand aus Glas, Bank, Werbetafel. 3,6 m breit, 1,1 m tief. */
-function wartehaus(ctx) {
-  const K = start(ctx); K.kasten(-1.8, 1.8, 2.35, 2.45, -0.65, 0.65, RAHMEN); for (const x of [-1.76, 1.76]) for (const z of [-0.58, 0.5]) K.kasten(x - 0.04, x + 0.04, 0, 2.35, z - 0.04, z + 0.04, RAHMEN); K.kasten(1.62, 1.8, 0.3, 2.1, -0.56, 0.5, STAHL); K.nur(() => { K.kasten(-1.76, 1.76, 0.2, 2.2, -0.62, -0.57, STAHL); K.kasten(-1.3, 0.9, 0, 0.47, -0.5, -0.12, LATTE); });
+function wartehaus(ctx, ohneGlas = false) {
+  const K = start(ctx); K.kasten(-1.8, 1.8, 2.35, 2.45, -0.65, 0.65, RAHMEN); for (const x of [-1.76, 1.76]) for (const z of [-0.58, 0.5]) K.kasten(x - 0.04, x + 0.04, 0, 2.35, z - 0.04, z + 0.04, RAHMEN); K.kasten(1.62, 1.8, 0.3, 2.1, -0.56, 0.5, STAHL); K.nur(() => { K.kasten(-1.3, 0.9, 0, 0.47, -0.5, -0.12, LATTE); });
   K.optik(() => { for (const y of [0.18, 1.2, 2.2]) K.kasten(-1.76, 1.62, y - 0.025, y + 0.025, -0.62, -0.57, RAHMEN); for (const x of [-0.6, 0.5]) K.kasten(x - 0.02, x + 0.02, 0.18, 2.35, -0.62, -0.57, RAHMEN); if (K.fern) return; for (let i = 0; i < 4; i++) K.kasten(-1.3, 0.9, 0.43, 0.46, -0.5 + i * 0.1, -0.42 + i * 0.1, LATTE); for (const x of [-1.1, 0.7]) K.kasten(x - 0.03, x + 0.03, 0, 0.43, -0.46, -0.16, STAHL); });
-  if (K.nah && !ctx.nurKollision) { const m = new K.T.Mesh(new K.T.BoxGeometry(3.4, 1.98, 0.012).translate(-0.07, 1.2, -0.595), scheibe(K.T)); m.userData.optik = true; K.g.add(m); }
+  if (K.nah && !ohneGlas) { const m = new K.T.Mesh(new K.T.BoxGeometry(3.4, 1.98, 0.012).translate(-0.07, 1.2, -0.595), scheibe(K.T)); m.userData.optik = m.userData.durchschuss = true; K.g.add(m); } // hält Leute auf, Kugeln nicht
   if (!K.fern) { bild(K, reklame(ctx, 1, 0.9, 1.6, [1.612, 1.2, -0.03], { ry: -Math.PI / 2, leucht: 0.35 })); bild(K, reklame(ctx, 2, 0.9, 1.6, [1.808, 1.2, -0.03], { ry: Math.PI / 2, leucht: 0.35 })); bild(K, ladenschild(ctx, 'HALTESTELLE', 1.8, 0.16, [0, 2.4, 0.655], { grund: 0x20455c, leucht: 0.3 })); }
-  return K.fertig('Wartehäuschen', 1.9);
+  return K.fertig('Wartehäuschen', 1.9, { kaputt: 'wartehausk', scheiben: [[-0.07, 1.2, -0.595, 1.7, 0.99, 0]] });
 }
 let glas = null; const scheibe = (T) => glas ||= new T.MeshStandardMaterial({ color: 0xa9bcb8, transparent: true, opacity: 0.2, roughness: 0.05, metalness: 0.1, depthWrite: false });
 /** Drei Mülltonnen und ein paar Kartons an der Wand. */

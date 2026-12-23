@@ -45,8 +45,8 @@ export function haus(ctx, o) {
   const nutzung = o.nutzung || 'wohnen', erd = o.erd || nutzung, FARBE = stil === 'klinker' ? KLINKER : stil === 'kalk' ? KALK : BETON, ZIER = stil === 'beton' ? BETON : KALK;
   const xi = b / 2 - W, zi = t / 2 - W, Y = (k) => sockel + k * h, dachY = Y(n), X = b / 2, ZT = t / 2;
   S.innen = [X - 0.22, ZT - 0.22, 0, dachY - 0.1]; S.licht = true; S.mauer = false;
-  const navi = { p: [], k: [], aussen: [], fenster: [] }, tueren = [], beute = [], zimmer = [];
-  const EIN = einrichter(ctx, g, { innen: S.innen, geschaeft: o.geschaeft });
+  const navi = { p: [], k: [], aussen: [], fenster: [] }, tueren = [], beute = [], zimmer = [], scheiben = [], geraete = [];
+  const EIN = einrichter(ctx, g, { innen: S.innen, geschaeft: o.geschaeft, geraete });
   const kn = (x, y, zz) => navi.p.push([+x.toFixed(2), +y.toFixed(2), +zz.toFixed(2)]) - 1, kante = (a, c) => navi.k.push([a, c]);
   const kasten = (x0, x1, y0, y1, z0, z1, f, mod = S.modus) => { if (x1 - x0 < 0.005 || y1 - y0 < 0.005 || z1 - z0 < 0.005) return; S.add(f, new T.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), mod); };
   const steigen = [];
@@ -94,6 +94,8 @@ export function haus(ctx, o) {
     }
     voll(a, u1, y, y + hoch);
   }
+  /** Ganze Fensterscheibe merken: Mitte, halbe Breite, halbe Höhe; quer = steht entlang z (geht im Browser zu Bruch, game/zerstoerung.js). */
+  const scheibe = (achse, c, l, r, y0, y1) => { const [x, zz] = punkt(achse, c, (l + r) / 2); scheiben.push([x, (y0 + y1) / 2, zz, (r - l) / 2, (y1 - y0) / 2, achse === 'z' ? 1 : 0]); };
   const punkt = (achse, c, u) => achse === 'x' ? [u, c] : [c, u];
   function oeffnung(achse, c, y, aus, f, legen) {
     const l = f.u - f.b / 2, r = f.u + f.b / 2, y0 = y + f.y0, y1 = y + f.y1, D = aus ? W : INNEN, m = aus ? c - aus * W / 2 : c, hd = D / 2 + 0.03;
@@ -109,10 +111,11 @@ export function haus(ctx, o) {
         const mitte = y0 + (y1 - y0) * 0.5, off = S.z(); legen(l + k, r - k, y0, y0 + 0.05, m - 0.05, m + 0.05, F);
         if (!f.brett) { // Schiebefenster: obere Hälfte mit Scheibe, untere hochgeschoben oder zerschlagen
           legen(l + k, r - k, mitte - 0.025, mitte + 0.025, m - 0.04, m + 0.04, F);
+          if (off < 0.62) scheibe(achse, m, l + k, r - k, mitte, y1 - k);
           if (off < 0.62) legen(l + k, r - k, mitte, y1 - k, m - 0.006, m + 0.006, GLAS); else for (const s of [l + k, r - k]) { const q = 0.12 + S.z() * 0.2; legen(s === l + k ? s : s - q, s === l + k ? s + q : s, mitte + S.z() * 0.3, y1 - k, m - 0.005, m + 0.005, GLAS); }
         } else R.bretter(...(achse === 'x' ? [f.u, (y0 + y1) / 2, c + aus * 0.02] : [c + aus * 0.02, (y0 + y1) / 2, f.u]), achse === 'x' ? 0 : Math.PI / 2, f.b, y1 - y0, 5);
       }
-      if (f.art === 'schau') { for (const q of [-1, 1]) legen(f.u + q * f.b / 6 - 0.025, f.u + q * f.b / 6 + 0.025, y0, y1, m - 0.03, m + 0.03, F); legen(l, r, y1 - 0.62, y1 - 0.56, m - 0.03, m + 0.03, F); legen(l, r, y1 - 0.56, y1 - k, m - 0.005, m + 0.005, GLAS); }
+      if (f.art === 'schau') { scheibe(achse, m, l, r, y1 - 0.56, y1 - k); for (const q of [-1, 1]) legen(f.u + q * f.b / 6 - 0.025, f.u + q * f.b / 6 + 0.025, y0, y1, m - 0.03, m + 0.03, F); legen(l, r, y1 - 0.62, y1 - 0.56, m - 0.03, m + 0.03, F); legen(l, r, y1 - 0.56, y1 - k, m - 0.005, m + 0.005, GLAS); }
       if (f.art === 'loch') { const [x, zz] = punkt(achse, c, f.u); for (let i = 0; i < 9; i++) { const s = i % 2 ? 1 : -1, yy = y + S.z() * f.y1, q = 0.1 + S.z() * 0.16; legen(s > 0 ? r - q : l, s > 0 ? r : l + q, yy, yy + 0.09 + S.z() * 0.1, m - D / 2, m + D / 2, i % 3 ? KLINKER : PUTZ[2]); } R.schutt(...(achse === 'x' ? [x + 0.7, zz + (aus || 1) * 0.35] : [x + (aus || 1) * 0.35, zz + 0.7]), 0.5); }
     });
     if (aus && f.art !== 'tuer' && !skelett) optik(() => { legen(l - 0.1, r + 0.1, y0 - 0.12, y0, c + aus * 0.07, c - aus * 0.1, ZIER); legen(l - 0.12, r + 0.12, y1, y1 + 0.2, c + aus * 0.035, c - aus * 0.05, ZIER); });
@@ -177,7 +180,7 @@ export function haus(ctx, o) {
         for (const r of [p.A, p.B]) {
           const [quer, laengs] = p.achse === 'x' ? [r.z - tz, Math.abs(r.x - tx)] : [r.x - tx, Math.abs(r.z - tz)]; let v = r.k;
           if (laengs > Math.abs(quer) * 1.5) { const e = Math.sign(quer) * Math.min(0.85, Math.abs(quer)); v = p.achse === 'x' ? kn(tx, y, tz + e) : kn(tx + e, y, tz); kante(r.k, v); r.linien.push([navi.p[r.k], navi.p[v]]); } // flacher Winkel: erst gerade vor die Tür, sonst streift der Weg die Zarge
-          kante(v, q); r.linien.push([navi.p[v], navi.p[q]]); r.tuer.push([tx, tz]);
+          kante(v, q); r.linien.push([navi.p[v], navi.p[q]]); r.tuer.push([tx, tz, breit, p.achse]);
         }
       }
       if (!skelett || p.A.treppe || p.B.treppe) wand(p.achse, p.c, p.u0 - (p.achse === 'x' ? 0 : INNEN / 2), p.u1 + (p.achse === 'x' ? 0 : INNEN / 2), y, h - DECKE, 0, oe, FARBE, skelett ? BETON : wf, skelett ? [] : [{ r: p.A, s: seiteVon(p.A, p) }, { r: p.B, s: seiteVon(p.B, p) }]);
@@ -243,7 +246,7 @@ export function haus(ctx, o) {
   function fertig() {
     for (const i of o.scharnier || []) if (tueren[i]) tueren[i].ry += Math.PI; // Tür schlägt an der anderen Seite an, sonst steht das offene Blatt im Weg (prüft tools/test-interaktiv.mjs)
     const hoehe = turm.reduce((m, q) => Math.max(m, dachY + q[2] * h), dachY + 2.8);
-    g.userData = { name: o.name, footprint: Math.hypot(X, ZT), hoehe, masse: [b, t], navi, steigen, tueren, beute, raeume: zimmer, stockwerke: n }; return g;
+    g.userData = { name: o.name, footprint: Math.hypot(X, ZT), hoehe, masse: [b, t], navi, steigen, tueren, beute, raeume: zimmer, stockwerke: n, scheiben, geraete }; return g;
   }
   /** Einfassung mit Sturz, Vordach (nicht unter Markisen) und Lampe an der Haustür. */
   function haustuer(u, c, aus, y) {
@@ -340,6 +343,19 @@ export function haus(ctx, o) {
     for (const f of (r.fen || []).filter((_, i) => i % 2 === 0).slice(0, 2)) { const p = [f[0], y, f[1]], i = kn(...p); kante(r.k, i); navi.fenster.push([i, +f[2].toFixed(2)]); r.linien.push([c, p]); }
     if (!nah) return; // eigener Zufallszähler je Raum: Möbel können den Grundriss nie verschieben
     EIN.raum(r, y, h - DECKE, zaehler((o.plan ?? 1) * 1000 + k * 40 + i), (x, q, rot) => beute.push({ x, y, z: q, rot, raum: r.art }));
+    if (RAUM[r.art]?.licht) schalter(r, y);
+  }
+  /** Lichtschalter neben der ersten Tür mit freiem Platz daneben. */
+  function schalter(r, y) {
+    for (const [tx, tz, breit, achse] of r.tuer) {
+      if (!achse) continue; const x = achse === 'x', [m, l0, l1] = x ? [tx, r.x0, r.x1] : [tz, r.z0, r.z1], s = Math.sign(x ? r.z - tz : r.x - tx), c = (x ? tz : tx) + s * INNEN / 2;
+      for (const d of [1, -1]) {
+        const u = m + d * (breit / 2 + 0.2); if (u < l0 + 0.2 || u > l1 - 0.2 || r.tuer.some(t => t[0] !== tx && t[3] === achse && Math.abs((x ? t[1] - tz : t[0] - tx)) < 0.1 && Math.abs((x ? t[0] : t[1]) - u) < t[2] / 2 + 0.15)) continue;
+        const i = (a, b) => Math.abs(a) > b - 0.02 ? a + Math.sign(a) * 0.02 : null, p = [x ? u : c, y + 1.15, x ? c : u];
+        geraete.push({ art: 'licht', x: p[0], y: p[1], z: p[2], box: [i(r.x0, xi) ?? r.x0 + 0.012, y - 0.01, i(r.z0, zi) ?? r.z0 + 0.012, i(r.x1, xi) ?? r.x1 - 0.012, y + h - DECKE + 0.005, i(r.z1, zi) ?? r.z1 - 0.012] });
+        EIN.schalter(...p, x, s); return;
+      }
+    }
   }
 
   // ---------- Grundriss ----------
