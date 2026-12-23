@@ -31,7 +31,8 @@ const CSS = `
 const zeit = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const v = new THREE.Vector3();
 
-export function createModusHud({ hud, camera, esc }) {
+/** kopf(id) = kleines Profilbild vor dem Namen in der Tabelle */
+export function createModusHud({ hud, camera, esc, kopf: gesicht = () => '' }) {
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   const bau = (id, tag = 'div') => { const e = document.createElement(tag); e.id = id; hud.appendChild(e); return e; };
   const oben = bau('modus'), einstieg = bau('einstieg'), vorlauf = bau('vorlauf'), marken = []; const alt = new Map();
@@ -73,7 +74,7 @@ export function createModusHud({ hud, camera, esc }) {
   /** Tabelle aller Spieler. team(id) → Teamnummer */
   function tabelle(m, ich, namen, team) {
     const kopf = m.id === 'gungame' ? 'Stufe' : 'Punkte', l = sortiert(m), geld = m.id === 'zombies' || m.id === 'bombe' && m.runde.phase !== 'nach' ? geldstand : new Map();
-    const eine = (zeilen, titel, f) => `<table style="--f:${f}">${titel ? `<caption>${titel}</caption>` : ''}<tr><th>Spieler</th>${m.id === 'dm' ? '' : `<th>${kopf}</th>`}<th>Abschüsse</th><th>Tode</th></tr>${zeilen.map(z => `<tr class="${z[0] === ich.id ? 'ich' : ''}"><td>${esc(namen(z[0]))}${geld.has(z[0]) ? ` <small>${geld.get(z[0]).toLocaleString('de-DE')} Sold</small>` : ''}</td>${m.id === 'dm' ? '' : `<td>${m.id === 'gungame' ? Math.min(z[4] + 1, LEITER.length) : z[1]}</td>`}<td>${z[2]}</td><td>${z[3]}</td></tr>`).join('')}</table>`;
+    const eine = (zeilen, titel, f) => `<table style="--f:${f}">${titel ? `<caption>${titel}</caption>` : ''}<tr><th>Spieler</th>${m.id === 'dm' ? '' : `<th>${kopf}</th>`}<th>Abschüsse</th><th>Tode</th></tr>${zeilen.map(z => `<tr class="${z[0] === ich.id ? 'ich' : ''}"><td>${gesicht(z[0])}${esc(namen(z[0]))}${geld.has(z[0]) ? ` <small>${geld.get(z[0]).toLocaleString('de-DE')} Sold</small>` : ''}</td>${m.id === 'dm' ? '' : `<td>${m.id === 'gungame' ? Math.min(z[4] + 1, LEITER.length) : z[1]}</td>`}<td>${z[2]}</td><td>${z[3]}</td></tr>`).join('')}</table>`;
     if (m.welle) return `<div class="modustabelle">${eine(l, 'Euer Team', WIR)}</div>`;
     if (!m.teams) { // ab elf Leuten zwei Spalten, damit alle ins Bild passen
       const h = l.length > 10 ? Math.ceil(l.length / 2) : 0;

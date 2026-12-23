@@ -101,5 +101,5 @@ sock.onclose(); await new Promise(r => setTimeout(r, 1600)); // Speicher schreib
 assert.ok(JSON.parse(lager['ww-host-profile']).kai.konto.hash);
 
 assert.deepEqual(mergeProfil({ d: { ep: 5 }, skin: 'pilzpilot', kauf: ['skin:a', 'emote:b'], ts: 3 }, { d: { ep: 2, kills: 1 }, skin: 'nebelfuchs', kauf: ['skin:a', 'gleiter:c', 'Unsinn', 5], ts: 2 }),
-  { d: { sekunden: 0, matches: 0, kills: 1, siege: 0, ep: 5, stat: { m: {}, p: [] }, auf: { t: 0, alt: 0, a: {} }, clan: {} }, skin: 'pilzpilot', glider: 'standard', siegpose: 'stolz', messer: 'feldmesser', kauf: ['emote:b', 'gleiter:c', 'skin:a'], ts: 3 });
+  { d: { sekunden: 0, matches: 0, kills: 1, siege: 0, ep: 5, stat: { m: {}, p: [] }, auf: { t: 0, alt: 0, a: {} }, clan: {} }, skin: 'pilzpilot', glider: 'standard', siegpose: 'stolz', messer: 'feldmesser', ausweis: { banner: 'feldweg', bild: 'wanderer', titel: 'neuling' }, kauf: ['emote:b', 'gleiter:c', 'skin:a'], ts: 3 });
 console.log('test-profile ok');

@@ -1,0 +1,30 @@
+// Spielerkarte im Browser gegen den echten Server: im Spind wählen, im Shop kaufen, Mitspieler sieht sie in der Lobby, Neuladen, Tabelle. Braucht Playwright und einen fertigen Build:
+// node build.mjs && node tools/test-ausweis-browser.mjs [Bildordner]
+import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { spawn } from 'node:child_process'; import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url';
+const { chromium } = createRequire(import.meta.url)('playwright'), BILDER = process.argv[2], ordner = fs.mkdtempSync(path.join(os.tmpdir(), 'ww-ausweis-')), port = 20000 + Math.floor(Math.random() * 20000), t0 = Date.now(); if (BILDER) fs.mkdirSync(BILDER, { recursive: true });
+const s = spawn(process.execPath, [fileURLToPath(new URL('../dist/weltenwanderer-server.cjs', import.meta.url)), String(port)], { env: { ...process.env, WW_PROFILE: path.join(ordner, 'profile.json') }, stdio: ['ignore', 'pipe', 'inherit'] }); await new Promise(f => s.stdout.on('data', d => String(d).includes('läuft') && f()));
+const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), fehler = [], ok = (was) => console.log(((Date.now() - t0) / 1000).toFixed(0).padStart(4) + ' s ok', was);
+async function geraet(name, profil, zusatz = '') {
+  const c = await b.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: BILDER ? 1.5 : 1 }), p = await c.newPage(); p.setDefaultTimeout(90000);
+  await p.addInitScript(([name, profil]) => { // ohne Grafikkarte: nur für Aufnahmen zeichnen
+    for (const n of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'drawRangeElements']) { const o = WebGL2RenderingContext.prototype[n]; WebGL2RenderingContext.prototype[n] = function (...a) { if (window.__malen) return o.apply(this, a); }; }
+    const raf = requestAnimationFrame.bind(window); window.requestAnimationFrame = f => window.__malen ? raf(f) : setTimeout(() => raf(f), 250); HTMLCanvasElement.prototype.requestPointerLock = () => Promise.reject(new Error('im Test gesperrt'));
+    if (!localStorage.getItem('ww-name')) { localStorage.setItem('ww-name', name); localStorage.setItem('ww-profil:' + name.toLowerCase(), JSON.stringify(profil)); }
+  }, [name, profil]);
+  p.on('pageerror', e => fehler.push(name + ': ' + e.stack.slice(0, 500))); await p.goto(`http://localhost:${port}/?grafik=niedrig&test=1${zusatz}`); await p.waitForFunction(() => window.__ww?.lobby?.buehne); return p;
+}
+const bei = async (p) => { await p.click('#startbtn'); await p.waitForFunction(() => window.__ww?.me.id && !document.getElementById('lbHausBtn').hidden, null, { polling: 100 }); };
+const bild = async (p, n) => { if (!BILDER) return; await p.evaluate(() => { window.__malen = 1; return new Promise(f => setTimeout(f, 5000)); }); await p.screenshot({ path: `${BILDER}/${n}.jpg`, type: 'jpeg', quality: 90 }); await p.evaluate(() => { window.__malen = 0; }); };
+const klick = (p, q) => p.evaluate(q => { const e = document.querySelector(q); if (!e) throw new Error('fehlt: ' + q); e.click(); }, q), karte = (p, wo) => p.evaluate(q => document.querySelector(q)?.outerHTML || '', wo + ' .skarte');
+try {
+  const [kai, mila] = await Promise.all([geraet('Kai', { d: { siege: 7, matches: 40, ep: 9000, kills: 120, sekunden: 9000 }, ts: 1 }), geraet('Mila', { d: { siege: 5, matches: 9, kills: 30 }, skin: 'pfadfinderin', ausweis: { banner: 'grossstadt', bild: 'pfadfinderin', titel: 'ruhiger-finger' }, ts: 1 })]);
+  await klick(kai, '[data-tab=spind]'); await klick(kai, '[data-kat=banner]'); assert.ok(await kai.locator('#lbSkins .lb-card').count() > 10); await klick(kai, '[data-item=blutmond]'); assert.match(await karte(kai, '#lbKarte'), /bn-blutmond/, 'Vorschau'); await bild(kai, 'spind-banner'); await klick(kai, '#lbEquip'); assert.equal(await kai.textContent('#lbEquip'), 'Ausgerüstet');
+  await klick(kai, '[data-kat=bild]'); await klick(kai, '[data-item=sturmkraehe]'); await bild(kai, 'spind-profilbild'); await klick(kai, '#lbEquip'); await klick(kai, '[data-kat=titel]'); await klick(kai, '[data-item=legende]'); assert.equal(await kai.isDisabled('#lbEquip'), true, 'gesperrt'); await klick(kai, '[data-item=ruhiger-finger]'); await klick(kai, '#lbEquip'); await bild(kai, 'spind-titel'); ok('im Spind gewählt');
+  await klick(kai, '[data-tab=shop]'); await klick(kai, '[data-kat=banner]'); await klick(kai, '[data-item=polarlicht]'); await bild(kai, 'shop-banner'); await klick(kai, '#lbEquip'); await klick(kai, '#lbEquip'); await klick(kai, '#lbEquip'); assert.match(await karte(kai, '#lbKarte'), /bn-polarlicht/); ok('Banner gekauft');
+  await klick(kai, '[data-tab=spielen]'); await Promise.all([bei(kai), bei(mila)]); await mila.evaluate(c => __ww.net.send({ t: 'haus', was: 'wechsel', code: c }), await kai.evaluate(() => sessionStorage.getItem('ww-lobby')));
+  const sieht = (p, re) => p.waitForFunction(r => [...document.querySelectorAll('.lb-tag:not(.me) .skarte')].some(e => new RegExp(r).test(e.outerHTML)), re, { polling: 100 });
+  await Promise.all([sieht(kai, 'bn-grossstadt.*pb-pfadfinderin.*Mila.*Ruhiger Finger'), sieht(mila, 'bn-polarlicht.*pb-sturmkraehe.*Kai.*Ruhiger Finger')]); ok('beide sehen die Karte des anderen'); await bild(kai, 'lobby');
+  await klick(kai, '[data-tab=spind]'); await klick(kai, '[data-kat=banner]'); await klick(kai, '[data-item=waldtarn]'); await klick(kai, '#lbEquip'); await sieht(mila, 'bn-waldtarn'); ok('Wechsel kommt sofort an');
+  await kai.reload(); await kai.waitForFunction(() => window.__ww?.lobby?.buehne); assert.match(await karte(kai, '.lb-tag.me'), /bn-waldtarn.*pb-sturmkraehe/); ok('übersteht das Neuladen');
+  assert.deepEqual(fehler, []); console.log('OK · Spielerkarte im Browser');
+} catch (e) { console.error(e); console.log(fehler.join('\n')); process.exitCode = 1; } finally { await b.close(); await new Promise(f => { s.on('exit', f); s.kill(); }); fs.rmSync(ordner, { recursive: true, force: true }); }

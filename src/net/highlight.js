@@ -59,7 +59,7 @@ export class Highlight {
     if (m.t === 'runde') { if (m.r.phase === 'nach') this.sieger = m.r.letzte.team; return; }
     if (!MITSCHNITT.has(m.t) || m.t === 'hp' && m.heal) return;
     this.log.push([now, m]);
-    if (m.t === 'respawn') { const p = this.modus.game.players.get(m.id); if (p) this.dabei.set(p.id, { id: p.id, name: p.name, color: p.color, skin: p.skin, glider: p.glider, team: p.team }); }
+    if (m.t === 'respawn') { const p = this.modus.game.players.get(m.id); if (p) this.dabei.set(p.id, { id: p.id, name: p.name, color: p.color, skin: p.skin, glider: p.glider, ausweis: p.ausweis, team: p.team }); }
     if (m.t === 'tuer') this.tueren.set(m.id, m.z);
     if (m.t === 'hp') { if (m.head) this.kopf.add(m.id); else this.kopf.delete(m.id); }
     if (m.t === 'kill' && m.killer) this.tat(now, m.killer, 'abschuss', { kopf: this.kopf.has(m.victim), opfer: m.victim });

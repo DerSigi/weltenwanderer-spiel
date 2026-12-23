@@ -16,7 +16,7 @@ body.wiederholung #hud>:not(#killfeed){opacity:0!important}body.wiederholung #ki
 #potg .titel{position:absolute;left:0;top:0;bottom:0;width:64%;display:flex;flex-direction:column;justify-content:center;padding-left:var(--rand);background:linear-gradient(90deg,#050708e6,#05070899 55%,#05070800);transition:opacity .3s}
 #potg .titel h2{margin:0;font-size:clamp(44px,10.4vmin,136px);line-height:.86;font-weight:700;text-transform:uppercase;letter-spacing:-.015em}
 #potg .titel b{margin-top:.55em;font-size:clamp(24px,4.6vmin,60px);line-height:1;font-weight:600;color:var(--f)}#potg .titel span{margin-top:.35em;font-size:clamp(17px,2.7vmin,34px);font-weight:500}
-#potg .leiste{position:absolute;left:var(--rand);bottom:calc(7vh + 22px);font-size:clamp(15px,2.1vmin,26px);line-height:1.15;font-weight:500;text-shadow:0 1px 6px #000b;opacity:0;transition:opacity .3s}#potg .leiste b{display:block;font-size:clamp(22px,3.7vmin,46px);font-weight:600;color:var(--f)}
+#potg .leiste{position:absolute;left:var(--rand);bottom:calc(7vh + 22px);font-size:clamp(15px,2.1vmin,26px);line-height:1.15;font-weight:500;text-shadow:0 1px 6px #000b;opacity:0;transition:opacity .3s}#potg .leiste b{display:block;font-size:clamp(22px,3.7vmin,46px);font-weight:600;color:var(--f)}#potg .mitkarte>b{display:none}#potg.killcam .leiste.mitkarte{bottom:auto;top:calc(7vh + 22px)}#potg .wer:not(:empty){margin-bottom:.4em}
 #potg .weiter{position:absolute;right:var(--rand);bottom:0;height:7vh;display:flex;align-items:center;gap:.6em;z-index:1;font-size:clamp(14px,1.9vmin,22px);color:var(--leise)}
 #potg .tat{position:absolute;left:50%;top:19%;transform:translateX(-50%);text-align:center;white-space:nowrap;font-size:clamp(16px,2.2vmin,28px);font-weight:500;text-shadow:0 1px 6px #000c;opacity:0}#potg .tat b{display:block;font-size:clamp(26px,4.6vmin,56px);line-height:1;font-weight:700;color:var(--bern)}
 #potg .tat.an{animation:potgtat 1.7s ease-out}@keyframes potgtat{0%{opacity:0}8%{opacity:1}75%{opacity:1}100%{opacity:0}}
@@ -30,17 +30,19 @@ body.wiederholung.killcam #hud>#killfeed{opacity:0!important}body.wiederholung.k
 const TAT = ['', 'Abschuss', 'Doppelabschuss', 'Dreifachabschuss', 'Vierfachabschuss', 'Fünffachabschuss'];
 const winkel = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 
-/** o: { bombenklang, me, remotes, game, modus(), col, sound, esc, serverNow, send, addRemote, removeRemote, applyRemoteState, empfangen(m), tueren(liste), aufraeumen(), knall(p), loslassen(), verdeckt() } */
+/** o: { karte(spieler), bombenklang, me, remotes, game, modus(), col, sound, esc, serverNow, send, addRemote, removeRemote, applyRemoteState, empfangen(m), tueren(liste), aufraeumen(), knall(p), loslassen(), verdeckt() } */
 export function createWiederholung(o) {
   const { me, remotes, sound, bombenklang: klang } = o, st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   const el = document.createElement('div'); el.id = 'potg'; document.body.appendChild(el);
-  el.innerHTML = '<div class="titel"><h2>Play of<br>the Game</h2><b></b><span></span></div><div class="leiste"><b></b><span></span></div><div class="punkt"></div><div class="hand"><span></span><i><i></i></i></div><div class="tat"><b></b><span></span></div><div class="du">Du</div><div class="schwarz"></div><div class="marke">Killcam</div><div class="weiter"></div>';
+  el.innerHTML = '<div class="titel"><h2>Play of<br>the Game</h2><b></b><span></span></div><div class="leiste"><b></b><div class="wer"></div><span></span></div><div class="punkt"></div><div class="hand"><span></span><i><i></i></i></div><div class="tat"><b></b><span></span></div><div class="du">Du</div><div class="schwarz"></div><div class="marke">Killcam</div><div class="weiter"></div>';
   const q = (s) => el.querySelector(s), von = new THREE.Vector3(), zu = new THREE.Vector3(), seite = new THREE.Vector3();
   let h = null, vorher = null, t0 = 0, nr = -1, ab = 0, jetzt = 0, zeiger = 0, spuren = null, wartend = [], kills = 0, gestimmt = false, fertigSeit = 0, sicht = null, hand = null, tempo = 1;
   const held = () => remotes.get(h.id + VERSATZ), name = (id) => h.spieler.find(p => p.id === id)?.name || '?', id = (n) => n ? n + VERSATZ : 0;
   const uhr = (rel) => rel ? o.serverNow() + rel - jetzt : 0; // Zeit aus der Aufnahme → Serverzeit
   const zustand = (z) => ({ p: [z[1], z[2], z[3]], y: z[4], pi: z[5], po: z[6], w: z[7], rl: z[8] & 1, lu: z[8] & 2 ? 1 : 0 });
 
+  /** Spielerkarte statt des bloßen Namens; ältere Gastgeber schicken keine */
+  function wer(p) { const an = !!(o.karte && p.ausweis); q('.leiste').classList.toggle('mitkarte', an); q('.wer').innerHTML = an ? o.karte(p) : ''; }
   function hinweis(n = 0, alle = 1) { q('.weiter').innerHTML = gestimmt && alle > 1 ? `Überspringen: ${n} von ${alle}` : `${kbd('Space')} überspringen${alle > 1 && n ? ` (${n} von ${alle})` : ''}`; }
   function geist(p) { const r = o.addRemote({ ...p, id: p.id + VERSATZ, inMatch: true, alive: true }); r.geist = true; return r; }
   function meldung(titel, text) { const e = q('.tat'); e.firstChild.textContent = titel; e.lastChild.textContent = text; e.classList.remove('an'); void e.offsetWidth; e.classList.add('an'); }
@@ -115,11 +117,11 @@ export function createWiederholung(o) {
       Object.assign(me, { alive: false, deathT: -1, wantSpectate: false, spectate: null, collapse: null }); me.vel.set(0, 0, 0);
       for (const r of remotes.values()) r.versteckt = true;
       if (h.killcam) {
-        const g = h.spieler.find(p => p.id === h.id), l = q('.leiste'); l.style.setProperty('--f', 'var(--bern)'); l.firstChild.textContent = g.name; l.lastChild.textContent = [h.mit, h.weit > 0 && `${h.weit} m`].filter(Boolean).join(', ');
+        const g = h.spieler.find(p => p.id === h.id), l = q('.leiste'); wer(g); l.style.setProperty('--f', 'var(--bern)'); l.firstChild.textContent = g.name; l.lastChild.textContent = [h.mit, h.weit > 0 && `${h.weit} m`].filter(Boolean).join(', ');
         wartend = []; for (const p of h.spieler) geist(p).versteckt = false; q('.weiter').innerHTML = `${kbd('Space')} überspringen`; document.body.classList.add('wiederholung', 'killcam'); el.className = 'an killcam dunkel'; return;
       }
       m.runde = { ...m.runde, phase: 'kampf', angriff: h.angriff };
-      const s = h.spieler.find(p => p.id === h.id); for (const e of [q('.titel'), q('.leiste')]) { e.style.setProperty('--f', o.farbe(s.team)); e.querySelector('b').textContent = s.name; e.querySelector('span').textContent = grund(h); }
+      const s = h.spieler.find(p => p.id === h.id); wer(s); for (const e of [q('.titel'), q('.leiste')]) { e.style.setProperty('--f', o.farbe(s.team)); e.querySelector('b').textContent = s.name; e.querySelector('span').textContent = grund(h); }
       wartend = h.spieler.filter(p => p !== s); geist(s); aufstellen(h.abschnitte[0]); // die übrigen Figuren entstehen einzeln während des Titels
       hinweis(0, h.menschen || 1); document.body.classList.add('wiederholung'); el.className = 'an'; sound.beep(392, 0.5, 'triangle', 0.14, 1.5); setTimeout(() => h && sound.beep(588, 0.7, 'triangle', 0.14, 1), 260);
     },

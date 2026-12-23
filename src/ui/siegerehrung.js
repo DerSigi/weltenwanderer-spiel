@@ -1,4 +1,5 @@
 // Siegerehrung: Nach einem Sieg in einem Team-Modus steht das ganze Siegerteam auf der Bühne der Lobby (buehne.js), jeder in seiner Siegespose.
+// kopf(ausweis) und titel(id) liefern Profilbild und Titel der Spielerkarte (ausweis.js).
 // Der Server schickt mit `end` die Liste `sieger` (src/net/siegerehrung.js). Ablauf: Blende → Kamerafahrt → alle im Bild mit Namen →
 // weiter() bzw. nach EHRUNG_MS: Das Team rückt nach rechts und links erscheint die Tabelle (Endbildschirm in main.js). stopp() räumt auf.
 import * as THREE from 'three';
@@ -26,7 +27,7 @@ export function plaetze(n) {
 }
 
 /** buehne() → Bühne der Lobby oder null, esc = HTML maskieren */
-export function createSiegerehrung({ buehne, esc }) {
+export function createSiegerehrung({ buehne, esc, kopf = () => '', titel = () => '' }) {
   const el = document.createElement('div'); el.id = 'ehrung'; el.hidden = true;
   el.innerHTML = '<div class="kopf"><small></small><b></b><span></span></div><div class="namen"></div><p class="hinweis">' + kbd('Space') + ' Weiter zur Tabelle</p><i class="blende"></i>'; document.body.appendChild(el);
   const namen = el.querySelector('.namen'), blende = el.querySelector('.blende'), v = new THREE.Vector3();
@@ -89,7 +90,7 @@ export function createSiegerehrung({ buehne, esc }) {
       gruppe = new THREE.Group(); B.figuren.add(gruppe); podest = bauePodest(m.sieger.length); gruppe.add(podest); B.licht(breit, -(reihen - 1) * TIEFE / 2);
       offen = m.sieger.map((s, i) => () => baue(s, i, P[i]));
       el.querySelector('.kopf small').textContent = text.ort; el.querySelector('.kopf b').textContent = text.titel; el.querySelector('.kopf span').textContent = text.unter + (m.mehr ? `, hier ${m.sieger.length} von ${m.sieger.length + m.mehr}` : '');
-      namen.innerHTML = m.sieger.map(s => `<div class="${s.id === ich ? 'ich' : ''}"><b>${esc(s.name)}</b><small>${s.kills} ${s.kills === 1 ? 'Abschuss' : 'Abschüsse'}</small></div>`).join('');
+      namen.innerHTML = m.sieger.map(s => `<div class="${s.id === ich ? 'ich' : ''}">${s.ausweis ? kopf(s.ausweis) : ''}<b>${esc(s.name)}</b>${s.ausweis ? titel(s.ausweis.titel) : ''}<small>${s.kills} ${s.kills === 1 ? 'Abschuss' : 'Abschüsse'}</small></div>`).join('');
       el.classList.toggle('sieg', !!text.sieg); el.classList.toggle('eng', reihen > 1); el.classList.remove('tabelle'); el.hidden = false; blende.style.opacity = 1; return true;
     },
     /** Zur Tabelle weiterschalten (Taste oder Zeitablauf) */
