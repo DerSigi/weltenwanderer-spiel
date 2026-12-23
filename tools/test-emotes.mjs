@@ -6,12 +6,13 @@ import { buildPlayer } from '../src/characters/player.js';
 import { EMOTES, KATEGORIEN } from '../src/game/kosmetik.js';
 import { EMOTES as PROMI } from '../src/characters/emotes-promi.js';
 import { EMOTES as MEME } from '../src/characters/emotes-meme.js';
+import { EMOTES as SERIEN } from '../src/characters/emotes-serien.js';
 import { toon, palette, mesh } from '../src/world/materials.js';
 import { makeRng } from '../src/world/noise.js';
 
 assert.deepEqual(EMOTES.map(e => e.id).sort(), Object.keys(KATEGORIEN.emote.unlocks).sort(), 'jede Freischaltung hat ein Emote');
 const ctx = { THREE, toon, palette, mesh, rng: makeRng(1) }, v = new THREE.Vector3(), TEILE = ['hips', 'head', 'palmL', 'palmR', 'footL', 'footR'];
-for (const e of [...PROMI, ...MEME]) {
+for (const e of [...PROMI, ...MEME, ...SERIEN]) {
   const f = buildPlayer(ctx), p = f.userData.parts; let alt = null, weit = 0, wo = '', tief = 9;
   for (let t = 0; t < 20; t += 1 / 60) {
     e.pose(p, t); f.updateMatrixWorld(true);
