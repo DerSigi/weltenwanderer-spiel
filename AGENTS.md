@@ -58,7 +58,7 @@ node tools/test-bots-ki.mjs [Karte] # Bot-KI im Battle Royale: Landung ohne Waff
 node tools/test-kriechen-browser.mjs # Niedergeschlagen kriechen im Browser: Tempo eben und bergauf, Stillhalten beim Aufhelfen
 node tools/test-blick.mjs    # Ruhiger Blick auf Treppen und an Kanten, Mausempfindlichkeit, Aussetzer der Maus; im echten Spiel: tools/test-kamera-browser.mjs [Karten] [Läufe] (LOG=1 zeigt die schlimmsten Stellen)
 node tools/test-messer-tempo-browser.mjs # Lauftempo mit Messer und mit Waffe im Browser (nach node build.mjs)
-node tools/test-treppen.mjs [karte] # Treppen: jede Bauart hinauf und hinunter, schräg, geduckt, im Sprint, im Stand
+node tools/test-treppen.mjs [karte|alle] # Treppen und Türschwellen: jede Bauart hinauf und hinunter, schräg, geduckt, im Sprint, aus dem Stand mit 90 bis 240 Bildern je Sekunde; ohne Angabe vier Karten; im echten Spiel: tools/test-treppen-browser.mjs [Karten]
 node tools/test-licht-browser.mjs [Karte] [Bildordner|-] [Türen] # Licht beim Verlassen von Häusern (Browser, nach node build.mjs): kein Sprung, Belichtung drinnen und draußen nah beieinander
 node tools/test-statistik.mjs  # Statistik je Spielart und Partner; im Browser mit zwei Spielern: tools/test-statistik-browser.mjs [Bildordner]
 node tools/test-grafik.mjs     # Grafikwerte: Stufen, Speicher, Bildratengrenze; im Browser: tools/test-grafik-browser.mjs [Bildordner|-] [werte|wirkung|menue]
