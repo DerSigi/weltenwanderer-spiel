@@ -2,7 +2,7 @@
 // Rampen aus Sichtbeton mit Stahlkanten, Leuchtband am First und Leuchtstrichen auf den Schrägen, an denen man das Tempo sieht.
 import * as THREE from 'three';
 import { toon } from '../world/materials.js';
-import { punkt } from './surfStrecke.js';
+import { punkt, SPERRE } from './surfStrecke.js';
 
 const VOR = 9, ZURUECK = 2, ETAPPEN = [0xf0903c, 0x4fb4d8, 0xe0c14a, 0xa88be0], LEICHT = ETAPPEN.length, SCHWER = LEICHT + 1;
 const FARBEN = [...ETAPPEN, 0x3fd06a, 0xf0382c]; // hinten: Grün und Rot nur für die beiden Wege einer Gabelung
@@ -32,6 +32,18 @@ export function createSurfWelt(scene, strecke) {
     // Band zwischen zwei Querschnittspunkten von s0 bis s1. Von links nach rechts angegeben zeigt es nach oben.
     const band = (n, s0, s1, u0, v0, u1, v1) => { const k = Math.max(1, Math.ceil((s1 - s0) / 2.5)); for (let i = 0; i < k; i++) { const a = s0 + (s1 - s0) * i / k, b = s0 + (s1 - s0) * (i + 1) / k; n.viereck(P(a, u0, v0), P(a, u1, v1), P(b, u1, v1), P(b, u0, v0)); } };
     const deckel = (n, s, l, vorn) => { for (let i = 1; i < l.length - 1; i++) { const q = [l[0], l[i], l[i + 1]].map(([u, v]) => P(s, u, v)); n.viereck(...(vorn ? [q[0], q[1], q[2], q[2]] : [q[0], q[2], q[1], q[1]])); } }; // Stirnflächen
+    /** Sperre quer über die Rampe: oben eine Blende um den First, unten ein Riegel auf der unteren Hälfte. Rot leuchtet die Kante, an der man vorbeimuss. */
+    const sperre = (e, voll, sei) => {
+      const { h, w, steil } = e, s0 = e.sperre.s - SPERRE.dick, s1 = e.sperre.s + SPERRE.dick, oben = e.sperre.art === 'oben', f = oben ? SPERRE.oben : SPERRE.unten, v = -h * f, u = w * f, warn = new Netz(), rand = new Netz();
+      for (const o of [-1, 1]) {
+        if (!voll && o !== sei) continue;
+        const ecken = (oben ? [[0, 0], [u, v], [w + 0.6, v], [w + 0.6, 3.5], [0, 3.5]] : [[u, v], [w + 1.2, v], [w + 1.2, -h], [w, -h]]).map(([a, b]) => [o * a, b]); if (o < 0) ecken.reverse();
+        deckel(warn, s0, ecken, true); deckel(warn, s1, ecken, false);
+        const a = Math.min(o * u, o * (w + (oben ? 0.6 : 1.2))), b = Math.max(o * u, o * (w + (oben ? 0.6 : 1.2))), d = oben ? -0.04 : 0.04;
+        band(rand, s0 - 0.02, s1 + 0.02, a, v + d, b, v + d); for (const [s, vorn] of [[s0 - 0.03, true], [s1 + 0.03, false]]) deckel(rand, s, [[a, v - 0.18], [b, v - 0.18], [b, v + 0.18], [a, v + 0.18]], vorn);
+      }
+      for (const m of [warn.mesh(dunkel, true), rand.mesh(glut[SCHWER], false)]) if (m) g.add(m);
+    };
     if (e.art === 'rampe') {
       const { L, h, w, steil } = e, voll = !e.halb, sei = e.seite, x = 0.14, d = 0.012;
       const schraege = (o) => { // o = +1 rechte, -1 linke Seite
@@ -41,6 +53,7 @@ export function createSurfWelt(scene, strecke) {
         B(licht, 0, L, x + 0.02, x + 0.12, d * 2);
       };
       if (voll || sei > 0) schraege(1); if (voll || sei < 0) schraege(-1);
+      if (e.sperre) sperre(e, voll, sei);
       const li = voll || sei < 0 ? -w : -0.3, re = voll || sei > 0 ? w : 0.3; band(kante, 0, L, -x, -x * steil + 0.02, x, -x * steil + 0.02);
       band(boden, 0, L, re, -h, li, -h); if (!voll) { if (sei > 0) band(boden, 0, L, li, -h, -x, -x * steil); else band(boden, 0, L, x, -x * steil, re, -h); }
       const stirn = [[li, -h], [re, -h], [x, -x * steil], [-x, -x * steil]]; deckel(boden, 0, stirn, true); deckel(boden, L, stirn, false);
