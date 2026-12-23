@@ -31,7 +31,7 @@ export function createFreunde({ send, esc, toast, leitet, inRunde }) {
   let h = null, offen = klappe.offen, sicher = null; // sicher = Knopf, der ein zweites Mal gedrückt werden muss
   const haus = (was, mehr) => send({ t: 'haus', was, ...mehr });
   const knopf = (was, wert, text, titel = '') => `<button type="button" class="knopf" data-h="${was}" data-w="${esc(wert)}"${titel ? ` title="${titel}"` : ''}>${sicher === was + wert ? 'Sicher?' : text}</button>`;
-  const zeile = (name, info, knoepfe = '', cls = 'on') => `<li class="${cls}"><span class="who"><b>${esc(name)}</b><small>${esc(info)}</small></span>${knoepfe ? `<span class="acts">${knoepfe}</span>` : ''}</li>`;
+  const zeile = (name, info, knoepfe = '', cls = 'on', clan = '') => `<li class="${cls}"><span class="who"><b>${clan ? `<span class="clan-tag">${esc(clan)}</span> ` : ''}${esc(name)}</b><small>${esc(info)}</small></span>${knoepfe ? `<span class="acts">${knoepfe}</span>` : ''}</li>`;
   const teil = (titel, zeilen) => (zeilen.length ? `<h4>${titel}</h4><ul>${zeilen.join('')}</ul>` : '');
   function zeichnen() {
     const auf = offen ?? !h?.leute.length; // steht jemand neben dir auf der Bühne, bleibt sie frei
@@ -44,12 +44,12 @@ export function createFreunde({ send, esc, toast, leitet, inRunde }) {
     box.innerHTML = klappKopf(h.konto ? `${on} online` : 'Als Gast') +
       teil('Anfragen', h.anfragen.map(n => zeile(n, 'Möchte dein Freund sein', knopf('annehmen', n, 'Annehmen') + knopf('entfernen', n, 'Ablehnen')))) +
       (h.konto ? (h.freunde.length || h.gesendet.length ? '<ul>' + h.freunde.map(f => zeile(f.name, !f.on ? 'Offline' : f.hier ? 'In deiner Lobby' : f.laeuft ? 'Spielt gerade' : 'Online',
-          f.on && !f.hier ? knopf('einladen', f.name, 'Einladen', 'In deine Lobby einladen') + (f.code ? knopf('wechsel', f.code, 'Beitreten', 'In die Lobby dieses Freunds wechseln') : '') : f.on ? '' : knopf('entfernen', f.name, 'Entfernen'), f.on ? 'on' : 'off')).join('') +
+          f.on && !f.hier ? knopf('einladen', f.name, 'Einladen', 'In deine Lobby einladen') + (f.code ? knopf('wechsel', f.code, 'Beitreten', 'In die Lobby dieses Freunds wechseln') : '') : f.on ? '' : knopf('entfernen', f.name, 'Entfernen'), f.on ? 'on' : 'off', f.clan)).join('') +
           h.gesendet.map(n => zeile(n, 'Anfrage geschickt', knopf('entfernen', n, 'Zurückziehen'), 'off')).join('') + '</ul>' : '<p>Noch keine Freunde. Gib den Kontonamen ein und schicke eine Anfrage.</p>') +
         '<form data-f="anfrage"><input name="name" maxlength="16" placeholder="Name des Kontos" aria-label="Name des Kontos" autocomplete="off" spellcheck="false"><button class="knopf">Hinzufügen</button></form>'
         : '<p>Mit einem Konto kannst du Freunde hinzufügen. Einladen geht auch ohne, über den Link.</p>') +
       `<h4>Deine Lobby <span class="code">${h.lobby.code}</span></h4>` + (h.leute.length ? `<ul>${h.leute.map(p => zeile(p.name, p.freund === 'ja' ? 'Freund' : p.freund === 'angefragt' ? 'Anfrage geschickt' : 'In der Lobby',
-        (p.freund === 'nein' ? knopf('freund', p.name, 'Hinzufügen', 'Als Freund hinzufügen') : '') + (chef ? knopf('leitung', p.id, 'Anführer', 'Zum Anführer machen') + knopf('raus', p.id, 'Entfernen', 'Aus der Lobby entfernen') : ''))).join('')}</ul>` : '') +
+        (p.freund === 'nein' ? knopf('freund', p.name, 'Hinzufügen', 'Als Freund hinzufügen') : '') + (chef ? knopf('leitung', p.id, 'Anführer', 'Zum Anführer machen') + knopf('raus', p.id, 'Entfernen', 'Aus der Lobby entfernen') : ''), 'on', p.clan)).join('')}</ul>` : '') +
       `<div class="foot">${knopf('link', '', 'Link kopieren', 'Wer den Link öffnet, landet in deiner Lobby')}${chef ? knopf('offen', h.lobby.offen ? '' : '1', h.lobby.offen ? 'Für alle offen' : 'Nur mit Einladung', 'Umschalten, wer ohne Einladung beitreten darf') : ''}${h.leute.length ? knopf('neu', '', 'Lobby verlassen', 'Zurück in eine eigene Lobby') : ''}</div>` +
       teil('Offene Lobbys', h.lobbys.map(l => zeile(l.leiter, `${l.n} Spieler, ${l.laeuft ? 'Runde läuft' : modusById(l.art).name} auf ${MAPS.find(m => m.id === l.map)?.name || l.map}`, knopf('wechsel', l.code, 'Beitreten')))) +
       '<form data-f="code"><input name="code" maxlength="5" placeholder="Lobbycode" aria-label="Lobbycode" autocomplete="off" spellcheck="false"><button class="knopf">Beitreten</button></form>';

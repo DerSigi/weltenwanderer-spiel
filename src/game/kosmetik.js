@@ -1,6 +1,7 @@
 // Alle freischaltbaren Dinge im Spind: Outfits (Skins), Gleiter, Emotes, Siegesposen und Messer, mit Freischaltbedingungen.
 // Bedingungen: level = Stufe, minuten = Spielzeit, matches = Runden, kills = Eliminierungen, siege = Siege; null = von Anfang an frei.
 // preis = Ware im Shop, bezahlt mit Siegpunkten (1 Sieg = 1 Punkt). kiste = steckt nur in dieser Kiste (kisten.js).
+// nur = Einzelstück für ein einziges Konto (NUR_FUER in skinIds.js), für alle anderen unsichtbar.
 import { SKINS, UNLOCKS as SKIN_UNLOCKS } from '../characters/skins/index.js';
 import { GLIDERS as GLEITER_MODELLE } from '../vehicles/gliders.js';
 import { GLIDERS as GLEITER_SHOP } from '../vehicles/gliders-2.js';
@@ -9,6 +10,7 @@ import { EMOTES as EMOTES_PROMI } from '../characters/emotes-promi.js';
 import { EMOTES as EMOTES_MEME } from '../characters/emotes-meme.js';
 import { POSEN } from '../characters/siegesposen.js';
 import { MESSER as MESSER_LISTE } from '../weapons/messer.js';
+import { NUR_FUER } from '../net/skinIds.js';
 
 const STANDARD_GLEITER = { id: 'standard', name: 'Gleitschirm', rarity: 'common', desc: 'Der bewährte Schirm in deiner Teamfarbe.', build: null };
 const GLEITER_UNLOCKS = {
@@ -32,7 +34,7 @@ const MESSER_UNLOCKS = {
   feldmesser: null, 'feld-nachtwache': { matches: 3 }, 'feld-unterholz': { level: 4 }, 'jagd-dachbodenfund': { minuten: 60 }, 'klapp-hosentasche': { kills: 15 },
   'jagd-wellenstahl': { level: 9 }, 'klapp-haerteofen': { preis: 2 }, 'dolch-raureif': { preis: 2 }, 'falter-quecksilber': { kills: 60 },
   'jagd-dschungelkatze': { preis: 3 }, 'klapp-abendglut': { preis: 3 }, 'dolch-spinnenkeller': { preis: 3 }, 'falter-giftkueche': { preis: 4 }, 'kralle-wellenstahl': { level: 20 },
-  'dolch-tiefsee': { preis: 5 }, 'falter-zuckerwatte': { kiste: 'klingen' }, 'kralle-purpurnebel': { kiste: 'klingen' }, 'kralle-vulkan': { kiste: 'klingen' }, 'feld-goldrausch': { siege: 25 },
+  'dolch-tiefsee': { preis: 5 }, 'falter-zuckerwatte': { kiste: 'klingen' }, 'kralle-purpurnebel': { kiste: 'klingen' }, 'kralle-vulkan': { kiste: 'klingen' }, 'feld-goldrausch': { siege: 25 }, 'karambit-creator': { nur: NUR_FUER['karambit-creator'] },
 };
 const ordne = (unlocks, liste) => Object.keys(unlocks).map(id => liste.find(x => x.id === id)).filter(Boolean);
 

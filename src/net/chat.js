@@ -32,7 +32,7 @@ export function hausChat(haus, u, msg) {
   if (msg.kanal !== 'alle' && msg.kanal !== 'privat') return false;
   const text = chatText(msg.text), senden = (o, m) => o.conn.send(JSON.stringify(m)), leute = [...haus.nutzer.values()]; if (!text) return true;
   if (!takt(u, Date.now(), true)) { senden(u, { t: 'chat', kanal: 'info', text: 'Zu schnell, warte kurz' }); return true; }
-  if (msg.kanal === 'alle') for (const o of leute) senden(o, { t: 'chat', kanal: 'alle', von: u.c, name: u.name, text, ...(o === u && { ich: 1 }) });
+  if (msg.kanal === 'alle') for (const o of leute) senden(o, { t: 'chat', kanal: 'alle', von: u.c, name: u.name, clan: haus.clans?.tag(u.konto_) || undefined, text, ...(o === u && { ich: 1 }) });
   else fluestern(finde(leute, msg.an, o => o.c), u, msg.an, senden, o => o.c, text);
   return true;
 }
