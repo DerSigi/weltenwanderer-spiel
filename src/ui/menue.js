@@ -1,6 +1,6 @@
 // Pause und Einstellungen in einem Bildschirm: links die Einträge, rechts der gewählte Bereich.
 // Bereiche melden sich mit bereich({ id, name, titel, el, auf, zu }) an (Grafik, Ton, Steuerung, Runde). Aussehen: src/ui/menue.css.
-// Tasten: Esc schließt, Pfeile hoch/runter wechseln den Eintrag, F1/F3/F4 springen direkt in einen Bereich.
+// Tasten: Esc schließt, Pfeile hoch/runter wechseln den Eintrag, F1/F3/F4/F6 springen direkt in einen Bereich.
 
 /** titel() → Überschrift, imSpiel() → true, wenn hinter dem Menü gespielt wird, aktionen() → [{ name, frage?, fn }], zu(taste) nach dem Schließen,
  *  auf() vor dem Öffnen. */
