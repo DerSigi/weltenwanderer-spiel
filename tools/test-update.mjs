@@ -29,6 +29,6 @@ try {
     a.send('{"t":"start"}'); await bis(() => b.some(m => m.t === 'phase'), 'Runde läuft');
     fs.writeFileSync(datei, '{"version":"9.9"}'); await bis(() => hat('wartet'), 'wartet auf die Runde'); assert(!da());
     a.close(); await bis(da, 'alle weg: sofort frei');
-  } finally { s.kill(); }
+  } finally { const aus = new Promise(f => s.once('exit', f)); s.kill(); await aus; } // schreibt beim Beenden noch, erst danach aufräumen
   console.log('OK · Update: Runde abwarten, Startsperre, Freigabe, Absage');
 } finally { fs.rmSync(ordner, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }); }

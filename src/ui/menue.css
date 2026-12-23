@@ -86,7 +86,7 @@ body.lobby-offen #intro:not([data-tab=spielen]){background:linear-gradient(270de
 #intro .lb-tag button{pointer-events:auto;margin-top:.35em;font-size:.8em;padding:.35em .9em;font-weight:600;background:var(--weiss);color:var(--tinte);text-shadow:none}#intro .lb-tag button:hover{background:var(--bern)}
 #intro .lb-plus{position:absolute;left:0;top:0;pointer-events:auto;display:grid;justify-items:center;gap:.2em;font-weight:600;color:var(--leise);text-shadow:0 0 .5em #000}.lb-plus i{font-style:normal;font-size:2.4em;line-height:1;font-weight:500}#intro .lb-plus:hover{color:var(--bern)}
 /* Freunde (Tailscale) und Emote-Knopf rechts unten */
-.lb-rechts{position:absolute;z-index:3;right:var(--rand);bottom:2.4em;width:min(22em,40vw);display:flex;flex-direction:column;align-items:flex-end;gap:1em;pointer-events:none}.lb-rechts>*{pointer-events:auto}
+.lb-rechts{position:absolute;z-index:3;right:var(--rand);top:6em;bottom:2.4em;justify-content:flex-end;width:min(22em,40vw);display:flex;flex-direction:column;align-items:flex-end;gap:1em;pointer-events:none}.lb-rechts>*{pointer-events:auto;flex:none}.lb-rechts>.lb-friends{flex:0 1 auto;min-height:0}
 #intro:not([data-tab=spielen]) .lb-rechts{display:none}
 #intro .lb-emotebtn,#intro :is(#lbFriendsBtn,#lbHausBtn){display:flex;align-items:baseline;gap:.5em;font-size:1.17em;font-weight:600;text-shadow:0 0 .6em #000}#intro .lb-emotebtn:hover,#intro :is(#lbFriendsBtn,#lbHausBtn):hover{color:var(--bern)}.lb-emotebtn.dancing{color:var(--bern)}
 .lb-knoepfe{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.5em 1.4em}
@@ -140,6 +140,12 @@ body.lobby-offen #intro:not([data-tab=spielen]){background:linear-gradient(270de
 .aufgaben{list-style:none;margin:0;padding:0}.aufgaben li{display:grid;grid-template-columns:1fr auto;column-gap:1.4em;align-items:center;padding:.55em .6em .6em 0;border-top:1px solid var(--linie)}
 .aufgaben b{font-size:1.25em;font-weight:600}.aufgaben small{color:var(--leise);margin-left:.6em}.aufgaben .bar{margin-top:.4em}.aufgaben .stand{text-align:right;color:#d3d2ca;font-variant-numeric:tabular-nums;white-space:nowrap}.aufgaben em{font-style:normal;font-weight:600;color:var(--bern)}.aufgaben .fertig b{color:var(--leise)}
 .aufgaben-info{margin:.5em 0 1.6em;font-size:.92em;color:var(--leise)}
+/* Kurzfassung oben rechts auf dem Startbildschirm, das Freundemenü darunter gibt bei wenig Höhe nach */
+.lb-rechts>#lbHeute{box-sizing:border-box;width:100%;margin-bottom:auto;padding:.8em 1em .9em;background:#070a0cb8;pointer-events:none;animation:hineinR .28s ease-out}
+#lbHeute h2{display:flex;justify-content:space-between;align-items:baseline;margin:0 0 .35em;font-size:1.25em;line-height:1.1;font-weight:700}#lbHeute h2 small{font-size:.74em;font-weight:500;color:var(--leise)}
+#lbHeute ul{list-style:none;margin:0;padding:0}#lbHeute li{display:grid;grid-template-columns:1fr auto;column-gap:1em;align-items:baseline;padding:.35em 0 .3em;line-height:1.2}#lbHeute li small{color:var(--leise);white-space:nowrap;font-variant-numeric:tabular-nums}
+#lbHeute em{font-style:normal;font-weight:600;color:var(--bern)}#lbHeute .bar{grid-column:1/-1;margin-top:.35em}#lbHeute .fertig>span{color:var(--leise)}
+@media(max-width:900px),(max-height:480px){#lbHeute{display:none}}
 #aufgabe{position:fixed;left:50%;top:27%;z-index:55;transform:translateX(-50%);padding:.7em 1.4em .8em;background:#050709d9;border-bottom:3px solid var(--bern);text-align:center;font-family:var(--tech);font-size:clamp(14px,min(.95vw,1.69vh),30px);font-weight:500;line-height:1.25;color:var(--weiss);pointer-events:none;opacity:0;visibility:hidden}#aufgabe.an{animation:aufgabe 4.4s forwards}
 #aufgabe small{display:block;color:var(--leise);font-size:1em}#aufgabe b{display:block;font-size:1.6em;font-weight:700}#aufgabe em{display:block;font-style:normal;font-weight:600;font-size:1.15em;color:var(--bern)}
 @keyframes aufgabe{0%{opacity:0;visibility:visible}6%,88%{opacity:1;visibility:visible}100%{opacity:0;visibility:hidden}}

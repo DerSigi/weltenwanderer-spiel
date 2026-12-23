@@ -8,11 +8,7 @@ import { createShop, sold } from '../ui/shop.js';
 
 const BERN = '#e6a765', GRIFF = 1.9, ZUENDER = 40000;
 const CSS = `
-#sold{display:none;position:fixed;left:var(--hud-edge);bottom:calc(var(--hud-edge) + 50px + var(--hud-fs-1)*1.1);font-size:var(--hud-fs-3);color:var(--hud-text-dim);line-height:1.2}#sold b{display:block;font-size:var(--hud-fs-2);font-weight:600;color:var(--hud-text);font-variant-numeric:tabular-nums}#sold i{display:block;font-style:normal;font-weight:600;color:var(--bern);margin-bottom:.25em}#sold i:empty{display:none}
-#hud.bombe #sold{display:block}#hud.bombe.tot #sold i{display:none}
-#handlung{display:none;position:fixed;left:50%;top:calc(50% + 78px);transform:translateX(-50%);width:clamp(210px,28vmin,400px);text-align:center;font-size:var(--hud-fs-2);font-weight:600}#handlung i{display:block;height:5px;margin-top:6px;background:#ece7db40}#handlung i b{display:block;height:100%;width:0;background:var(--bern)}
-#rundmeldung{position:fixed;left:50%;top:27%;transform:translateX(-50%);text-align:center;white-space:nowrap;font-size:var(--hud-fs-2);font-weight:500;opacity:0;padding:.5em 4em .6em;background:linear-gradient(90deg,#070a0c00,#070a0cb8 22% 78%,#070a0c00);transition:opacity .25s}#rundmeldung.an{opacity:1}
-#rundmeldung b{display:block;font-size:clamp(34px,6.4vmin,84px);line-height:.95;font-weight:700;text-transform:uppercase;letter-spacing:-.01em;color:var(--f)}#hud:has(#rundmeldung.an) #toast{visibility:hidden}`;
+#handlung{display:none;position:fixed;left:50%;top:calc(50% + 78px);transform:translateX(-50%);width:clamp(210px,28vmin,400px);text-align:center;font-size:var(--hud-fs-2);font-weight:600}#handlung i{display:block;height:5px;margin-top:6px;background:#ece7db40}#handlung i b{display:block;height:100%;width:0;background:var(--bern)}`;
 
 /** Sprengsatz: Koffer mit zwei Druckflaschen, Bedienfeld und Warnlicht. */
 function sprengsatz() {
@@ -37,15 +33,15 @@ function bodenZeichen(text) {
   m.receiveShadow = true; return m;
 }
 
-/** o: { scene, hud, esc, toast, sound, me, remotes, game, send, serverNow, farbe, name, anlegen(besitz, erstmals), maus(frei), knall(p), aufraeumen(), bombenklang } */
+/** o: { scene, hud, esc, toast, sound, me, remotes, game, send, serverNow, farbe, name, anlegen(besitz, erstmals), maus(frei), knall(p), aufraeumen(), bombenklang, kaufHud } */
 export function createBombeClient(o) {
-  const { scene, hud, esc, toast, sound, me, remotes, game, send, serverNow, bombenklang: klang } = o;
+  const { scene, hud, esc, toast, sound, me, remotes, game, send, serverNow, bombenklang: klang, kaufHud } = o, melde = kaufHud.melde;
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   const bau = (id, html) => { const e = document.createElement('div'); e.id = id; e.innerHTML = html; hud.appendChild(e); return e; };
-  const geldEl = bau('sold', '<i></i><b></b>Sold'), handEl = bau('handlung', '<span></span><i><b></b></i>'), meldEl = bau('rundmeldung', '<b></b><span></span>');
+  const handEl = bau('handlung', '<span></span><i><b></b></i>');
   const shop = createShop({ esc, kaufen: (k) => send({ t: 'kauf', k }), zu: () => oeffnen(false) });
   const welt = new THREE.Group(); welt.name = 'Sprengsatz'; scene.add(welt);
-  let m = null, besitz = null, modell = null, plaetze = [], schranke = null, fertig = null, hand = null, fremd = null, piep = 0, meldBis = 0, trage = '', getragen = '', offenSeit = 0, will = false, fragT = 0;
+  let m = null, besitz = null, modell = null, plaetze = [], schranke = null, fertig = null, hand = null, fremd = null, piep = 0, getragen = '', offenSeit = 0, will = false, fragT = 0;
   const angreift = (team = me.team) => m?.runde.angriff === team, kauf = () => !!m && m.runde.phase === 'kauf' && game.phase === 'match', traegt = () => !!m && m.bombe.st === 'getragen' && m.bombe.by === me.id;
   const platzHier = () => m.plaetze.find(z => Math.hypot(me.pos.x - z.p[0], me.pos.z - z.p[2]) <= z.p[3] && Math.abs(me.pos.y - z.p[1]) <= 2);
   const schluessel = (b) => JSON.stringify([b.haupt, b.neben, b.gadget]);
@@ -56,7 +52,6 @@ export function createBombeClient(o) {
     if (an) { offenSeit = performance.now(); shopStand(); } shop.zeigen(an); o.maus(an);
   }
   function shopStand() { if (besitz && m) { shop.stand(besitz, !angreift(), `Runde ${m.runde.nr}, ${rolle()}`, o.name); shop.uhr(m.t0 - serverNow()); } }
-  function melde(titel, text, farbe, ms = 4500) { meldEl.style.setProperty('--f', farbe); meldEl.firstChild.textContent = titel; meldEl.lastChild.textContent = text; meldEl.classList.add('an'); meldBis = performance.now() + ms; }
   function leeren() { welt.traverse(x => { if (x.isMesh) { x.geometry.dispose(); x.material.map?.dispose(); } }); welt.clear(); modell = schranke = null; plaetze = []; fertig = null; }
   function aufbauen() {
     leeren(); fertig = m;
@@ -70,8 +65,8 @@ export function createBombeClient(o) {
   }
   const C = {
     get offen() { return shop.offen; }, get angriff() { return m?.runde.angriff; }, get geld() { return besitz?.team ? new Map(besitz.team) : new Map(); },
-    start(modus) { m = modus; m.t0 = m.runde.t0; m.bis = m.runde.bis; besitz = null; hud.classList.add('bombe'); if (kauf()) m.wartetShop = true; kaufphase(); },
-    ende() { if (!m) return; klang.stopp(); if (shop.offen) { shop.zeigen(false); } m = null; hand = fremd = null; leeren(); hud.classList.remove('bombe'); meldEl.classList.remove('an'); handEl.style.display = 'none'; },
+    start(modus) { m = modus; m.t0 = m.runde.t0; m.bis = m.runde.bis; besitz = null; kaufHud.an(); if (kauf()) m.wartetShop = true; kaufphase(); },
+    ende() { if (!m) return; klang.stopp(); if (shop.offen) { shop.zeigen(false); } m = null; hand = fremd = null; leeren(); kaufHud.aus(); handEl.style.display = 'none'; },
     oeffnen,
     /** Die Maus wurde wieder gefangen: Klick ins Bild schließt den Shop. Eine Sperre vom Rundenstart wird gleich wieder gelöst. */
     mausGefangen() { if (!shop.offen) return; if (performance.now() - offenSeit < 1200) o.maus(true); else shop.zeigen(false); },
@@ -133,7 +128,7 @@ export function createBombeClient(o) {
         case 'besitz': {
           const vorher = besitz; besitz = t; if (kauf() && me.alive && getragen && schluessel(t.besitz) !== getragen) { getragen = schluessel(t.besitz); o.anlegen(t.besitz); if (vorher && t.geld < vorher.geld) sound.pickup(); }
           else if (kauf() && vorher && t.geld < vorher.geld) sound.pickup();
-          geldEl.children[1].textContent = sold(t.geld); if (shop.offen) shopStand(); return true;
+          kaufHud.geld(t.geld); if (shop.offen) shopStand(); return true;
         }
       }
       return false;
@@ -157,8 +152,7 @@ export function createBombeClient(o) {
       if (will && !hand && performance.now() > fragT) { if (C.angebot()) { fragT = performance.now() + 200; send({ t: 'aktion', an: 1 }); } else will = false; }
       klang.schritt(); const tut = hand || fremd; if (tut?.art === 'legen' && m.runde.phase === 'kampf' && now > (C.klick || 0)) { C.klick = now + 260 + Math.random() * 240; const p = hand ? null : remotes.get(fremd.id)?.cur, k = p ? 0.8 / (1 + sound.dist(p) / 7) : 0.6; if (k > 0.04) sound.click(1700 + Math.random() * 1400, 0.045, 0.32 * k, 'bandpass', 1.4, 0, p); }
       handEl.style.display = hand ? 'block' : 'none'; if (hand) { handEl.firstChild.textContent = hand.art === 'legen' ? 'Sprengsatz wird gelegt' : 'Wird entschärft'; handEl.querySelector('b').style.width = Math.min(100, (now - hand.start) / (hand.bis - hand.start) * 100) + '%'; if (!me.alive) hand = null; }
-      const s = traegt() ? 'Du trägst den Sprengsatz' : besitz?.besitz.zange && !angreift() ? 'Entschärfzange dabei' : ''; if (s !== trage) geldEl.firstChild.textContent = trage = s;
-      if (meldBis && performance.now() > meldBis) { meldBis = 0; meldEl.classList.remove('an'); }
+      kaufHud.notiz(traegt() ? 'Du trägst den Sprengsatz' : besitz?.besitz.zange && !angreift() ? 'Entschärfzange dabei' : '');
     },
   };
   return C;

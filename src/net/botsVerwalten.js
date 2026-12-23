@@ -5,7 +5,7 @@ import { modusById, mitBots } from './modi.js';
 import { neuerBot } from './botsArena.js';
 
 /** Darf man in dieser Spielart mitten in der Runde Bots verwalten? (auch der Client fragt hier) */
-export const botsFrei = (spielart) => { const m = modusById(spielart); return !!m.arena && mitBots(m); };
+export const botsFrei = (spielart) => { const m = modusById(spielart); return !!m.arena && mitBots(m) && !m.koop; };
 export const botListe = (game) => [...game.players.values()].filter(p => p.bot);
 
 /** Nachricht `bot {was:'dazu', team?}`, `bot {was:'weg', id}` oder `bot {was:'alle'}` vom Gastgeber. */

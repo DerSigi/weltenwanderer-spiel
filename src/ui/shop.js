@@ -21,15 +21,15 @@ const CSS = `
 #shop footer button{padding:.6em 1.2em;font-size:1.25em;font-weight:600;background:var(--flaeche2);white-space:nowrap}#shop footer button:hover:enabled{background:var(--bern);color:var(--tinte)}#shop footer button:disabled{opacity:.42;cursor:default}#shop footer .fertig{background:var(--weiss);color:var(--tinte)}
 @media(max-width:900px){#shop{align-content:start}#shop .gruppen{grid-template-columns:repeat(2,1fr)}#shop header{flex-wrap:wrap;gap:.6em 1.4em}}`;
 
-/** kaufen(id), zu() = Fenster schließen (Knopf „Fertig“). */
-export function createShop({ esc, kaufen, zu }) {
-  const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
-  const el = document.createElement('section'); el.id = 'shop'; el.hidden = true; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Einkaufen');
-  el.innerHTML = `<div><header><h2>Einkaufen</h2><p></p><div class="uhr zeit"><b></b>bis zum Start</div><div class="uhr geld"><b></b>Sold</div></header><div class="gruppen">${SHOP.map(g => `<div><h3>${g.name}</h3>${g.waren.map(w => `<button type="button" class="ware" data-id="${w.id}">${SHOP_BILD[w.id] ? `<img alt="" src="${SHOP_BILD[w.id]}">` : ''}<b>${esc(w.name)}</b><small>${esc(w.text)}</small><span class="preis"></span></button>`).join('')}</div>`).join('')}</div>
-    <footer><ul></ul><button type="button" data-id="zurueck">Alles zurückgeben</button><button type="button" class="fertig" data-zu>Fertig ${kbd('KeyB')}</button></footer></div>`;
+/** kaufen(id), zu() = Fenster schließen (Knopf „Fertig“), weiter() = zusätzlicher Knopf „Bereit“ (Zombie-Modus). */
+export function createShop({ esc, kaufen, zu, id = 'shop', gruppen = SHOP, weiter }) {
+  const st = document.createElement('style'); st.textContent = CSS.replaceAll('#shop', '#' + id); document.head.appendChild(st);
+  const el = document.createElement('section'); el.id = id; el.hidden = true; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Einkaufen');
+  el.innerHTML = `<div><header><h2>Einkaufen</h2><p></p><div class="uhr zeit"><b></b>bis zum Start</div><div class="uhr geld"><b></b>Sold</div></header><div class="gruppen">${gruppen.map(g => `<div><h3>${g.name}</h3>${g.waren.map(w => `<button type="button" class="ware" data-id="${w.id}">${SHOP_BILD[w.id] ? `<img alt="" src="${SHOP_BILD[w.id]}">` : ''}<b>${esc(w.name)}</b><small>${esc(w.text)}</small><span class="preis"></span></button>`).join('')}</div>`).join('')}</div>
+    <footer><ul></ul><button type="button" data-id="zurueck">Alles zurückgeben</button>${weiter ? '<button type="button" data-weiter>Bereit <kbd>Enter</kbd></button>' : ''}<button type="button" class="fertig" data-zu>Fertig ${kbd('KeyB')}</button></footer></div>`;
   document.body.appendChild(el);
-  const q = (s) => el.querySelector(s), waren = SHOP.flatMap(g => g.waren).map(w => ({ w, el: q(`[data-id=${w.id}]`) })); let sek = -1;
-  el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; b.blur(); if (b.dataset.id) kaufen(b.dataset.id); else zu(); });
+  const q = (s) => el.querySelector(s), waren = gruppen.flatMap(g => g.waren).map(w => ({ w, el: q(`[data-id=${w.id}]`) })); let sek = -1;
+  el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; b.blur(); if (b.dataset.id) kaufen(b.dataset.id); else if ('weiter' in b.dataset) weiter(); else zu(); });
   return {
     get offen() { return !el.hidden; },
     zeigen(an) { el.hidden = !an; if (!an) document.activeElement?.blur(); },

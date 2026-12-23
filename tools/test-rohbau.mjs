@@ -41,3 +41,23 @@ for (const o of bauten) {
 pruefe(haus, 0, 1.7, 28, 1, false);
 pruefe(haus, 0, 1.7, 2, 1, true);
 console.log('OK · Baumaterial in ' + bauten.length + ' Rohbauten, Nahbereich der Wohnhäuser unverändert');
+
+// Ein Upload je Liste, auch wenn mehrere Materialien dieselben Instanzen zeichnen.
+const typ = bauten[0].typ, teile = typ.stufen[0].filter(im => !im.nahbei);
+assert.ok(teile.length > 1);
+const puffer = teile[0].instanceMatrix;
+assert.ok(teile.every(im => im.instanceMatrix === puffer));
+assert.ok(typ.stufen[0].filter(im => im.nahbei).every(im => im.instanceMatrix !== puffer));
+assert.ok(typ.stufen[1].every(im => im.instanceMatrix !== puffer));
+assert.ok(haus.typ.stufen[0].every(im => im.instanceMatrix !== puffer));
+const vorher = puffer.version;
+inst.aktualisieren(new THREE.Vector3(haus.x, haus.y, haus.z), null, 0.001);
+assert.equal(puffer.version, vorher + 1);
+assert.deepEqual(puffer.updateRanges, [{ start: 0, count: bauten.length * 16 }]);
+for (const im of teile) assert.equal(im.count, bauten.length);
+for (const [i, o] of bauten.entries()) {
+  const m = new THREE.Matrix4();
+  teile[0].getMatrixAt(i, m);
+  assert.deepEqual(m.elements, Array.from(new Float32Array(o.m.elements)));
+}
+console.log('OK · Geteilte Matrixpuffer und getrennte Sichtlisten');

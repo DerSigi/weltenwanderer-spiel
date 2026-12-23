@@ -48,9 +48,9 @@ function finish(game, v, killer, w, bled) {
   const d = v.down; if (!d || !v.alive) return;
   killer = killer || game.players.get(d.by) || null;
   clearDown(game, v);
-  v.bledOut = bled;
+  v.bledOut = bled; v.raus = true; // endgültig, nicht noch einmal niederschlagen
   game.eliminate(v, killer, w || d.w);
-  v.bledOut = false;
+  v.bledOut = v.raus = false;
 }
 
 /** Nach jeder Eliminierung/jedem Verlassen: ohne handlungsfähiges Mitglied scheiden alle Niedergeschlagenen aus. */
