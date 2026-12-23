@@ -32,7 +32,7 @@ export function createKillcam(o) {
     let z = null; for (const [t, e] of log) { if (!Array.isArray(e) || e[0] !== id) continue; if (t <= ab) z = e; else return z || e; }
     const r = remotes.get(id); return z || (r?.hasPos ? zeile(id, { p: r.tgt.toArray(), y: r.yaw, pi: r.pitch, po: r.pose, w: r.wid, rl: r.rl, lu: r.luft }) : null);
   }
-  const person = (p) => ({ id: p.id, name: p.name, color: p.color, skin: p.skin, glider: p.gliderId ?? p.glider, team: p.team, bot: p.bot });
+  const person = (p) => ({ id: p.id, name: p.name, color: p.color, skin: p.skin, glider: p.gliderId ?? p.glider, ausweis: p.ausweis, team: p.team, bot: p.bot });
 
   /** Szene um den Zeitpunkt t aus dem Mitschnitt schneiden. platz = Zeit auf dem Bildschirm bis zum Wiedereinstieg. */
   function schneiden(t, gegner, w, platz) {

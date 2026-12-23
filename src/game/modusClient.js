@@ -14,9 +14,9 @@ const FLAG_TEXT = {
   gerettet: ['Eure Flagge ist zurück', 'Der Gegner hat seine Flagge zurück'], zurueck: ['Eure Flagge ist zurück', 'Die Gegnerflagge ist wieder am Platz'], erobert: ['Der Gegner erobert eure Flagge', 'Flagge erobert!'],
 };
 
-export function createModusClient({ scene, camera, hud, esc, toast, sound, me, remotes, game, send, serverNow, ausruesten, maus, knall, aufraeumen, verdeckt, auffuellen, bombenklang, ansehen, surfFigur }) {
+export function createModusClient({ scene, camera, hud, esc, toast, sound, me, remotes, game, send, serverNow, ausruesten, maus, knall, aufraeumen, verdeckt, auffuellen, bombenklang, ansehen, surfFigur, kopf }) {
   const farbe = (team) => !team ? NIEMAND : team === me.team ? WIR : GEGNER;
-  const anzeige = createModusHud({ hud, camera, esc }), welt = createModusWelt(scene, farbe);
+  const anzeige = createModusHud({ hud, camera, esc, kopf }), welt = createModusWelt(scene, farbe);
   const name = (id) => id === me.id ? me.name : remotes.get(id)?.name || '?', team = (id) => id === me.id ? me.team : remotes.get(id)?.team;
   const kaufHud = createKaufHud(hud), teile = { scene, hud, esc, toast, sound, me, remotes, game, send, serverNow, farbe, name, anlegen: ausruesten, maus, knall, aufraeumen, verdeckt, auffuellen, bombenklang, kaufHud };
   const bombe = createBombeClient(teile), zombies = createZombieClient(teile), istBombe = () => C.aktiv?.id === 'bombe', istZombies = () => C.aktiv?.id === 'zombies';

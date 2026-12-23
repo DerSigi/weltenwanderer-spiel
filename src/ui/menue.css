@@ -322,3 +322,20 @@ body.lobby-offen #chat form{display:block}body.lobby-offen #chat:not(.offen) for
 body.lobby-offen #chat:not(.offen) .alt{opacity:1}body.lobby-offen #chat:not(.offen) .zeilen>div:not(:nth-last-child(-n+3)){display:none}body.lobby-offen #chat .zeilen button{pointer-events:auto}
 body.lobby-offen:has(#intro:not([data-tab=spielen]),#lbEmotes:not([hidden])) #chat{display:none}
 @media(max-width:900px){body.lobby-offen #chat{display:none}}
+/* ---------- Spielerkarte (ausweis.js): Banner, Profilbild, Titel ---------- */
+.pb{display:inline-block;flex:none;width:1.5em;height:1.5em;background-size:cover;background-position:center;vertical-align:-.42em;margin-right:.5em}
+.skarte{position:relative;display:flex;align-items:center;width:17em;height:4.25em;background-size:cover;background-position:center;text-align:left;font-family:var(--tech);color:var(--weiss);text-shadow:0 1px 3px #000c;overflow:hidden}
+.skarte::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#070a0ce6 25%,#070a0ca6 58%,#070a0c26 100%)}
+.skarte .pb{position:relative;width:auto;height:100%;aspect-ratio:1;margin:0 .75em 0 0}
+.skarte>div{position:relative;min-width:0;flex:1;padding-right:.5em}.skarte b{display:block;font-size:1.45em;line-height:1.05;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.skarte span{display:flex;align-items:baseline;gap:.7em;margin-top:.12em;white-space:nowrap;line-height:1.15}.sktitel{font-style:normal;font-weight:600;color:var(--rar)}.skarte small{display:inline;margin:0;font-size:.92em;font-weight:500;color:#dcdad2}
+.lb-tag .skarte{font-size:.72em;margin:0 auto .3em}.lb-tag.me .skarte b{color:var(--weiss)}.lb-tag .skarte small{color:#dcdad2}
+#lbKarte{margin-bottom:1.1em}#lbKarte .skarte{font-size:1.32em;max-width:100%}#lbKarte:empty{display:none}
+.lb-grid[data-art=banner]{grid-template-columns:repeat(auto-fill,minmax(15em,1fr))}.lb-grid[data-art=banner] .lb-card img{aspect-ratio:4/1}.lb-grid[data-art=banner] .lb-card{padding-bottom:2.1em}.lb-grid[data-art=banner] .lb-card b{padding:1.1em .55em .3em;background:linear-gradient(0deg,#07090bd9,#07090b00)}
+.lb-grid .lb-card img[data-foto^="bild:"]{aspect-ratio:1}
+.lb-grid[data-art=titel]{grid-template-columns:repeat(auto-fill,minmax(15em,1fr))}.lb-grid[data-art=titel] .lb-card{height:5.4em}.lb-grid[data-art=titel] .lb-card b{color:var(--rar);font-size:1.4em;background:none}.lb-grid[data-art=titel] .lb-card.locked b{color:var(--leise)}
+#deathkarte .skarte{font-size:1.15em;margin-top:1.1em}#death .skarte b,#potg .leiste .skarte b{font-size:1.45em;line-height:1.05;font-weight:600;letter-spacing:0;text-transform:none;color:var(--weiss)}#death .skarte small{margin:0;font-size:.92em}#deathkarte:empty{display:none}
+#potg .skarte{font-size:clamp(14px,1.9vmin,24px)}
+#ehrung .namen .pb{display:block;width:2.7em;height:2.7em;margin:0 auto .3em}#ehrung .namen .sktitel{display:block;font-size:.82em}#ehrung.eng .namen :is(.pb,.sktitel){display:none}
+.lb-pane[data-pane~=spind] .lb-kopf{flex-wrap:wrap;gap:.3em 1.2em}#intro .lb-kats{gap:.95em}#intro .lb-kats button{font-size:1.3em}#lbSpindCount{white-space:nowrap;margin-left:auto}
+#lbTags.eng .skarte{width:13.6em}
