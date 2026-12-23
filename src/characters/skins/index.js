@@ -69,3 +69,6 @@ export const SKINS = Object.keys(UNLOCKS).map(id => ALL.find(s => s.id === id)).
 const BY_ID = new Map([...SKINS, ...ZOMBIES].map(s => [s.id, s])); // Zombies nicht im Spind, wählen kann sie niemand (skinIds.js)
 /** Skin zu einer ID, unbekannte IDs → null (Grundfigur). */
 export function skinById(id) { const s = BY_ID.get(id); return s && s.id !== 'wanderer' ? s : null; }
+/** Outfits aus der Werkstatt (game/werkstatt.js) kommen zur Laufzeit dazu. */
+export function registriereSkin(s, unlock) { SKINS.push(s); BY_ID.set(s.id, s); UNLOCKS[s.id] = unlock; }
+export function entferneSkin(id) { const i = SKINS.findIndex(s => s.id === id); if (i >= 0) SKINS.splice(i, 1); BY_ID.delete(id); delete UNLOCKS[id]; }

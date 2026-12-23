@@ -135,6 +135,8 @@ node dist/weltenwanderer-server.cjs 8080   # Server, dann http://localhost:8080 
 - **Tasten sind frei belegbar** (`src/game/tasten.js`, Menü `src/ui/steuerung.js`, je Konto in `localStorage` `ww-tasten`). Im Spielcode steht immer die Standardtaste (`e.code === 'KeyE'`, `keys.KeyW`), die gedrückte Taste wird vorher übersetzt; die echte Taste ist `e.roh`. **Neue Taste:** eine Zeile in `AKTIONEN`, Abfrage in `tasteRunter()` in `main.js`, kein eigener `keydown`-Listener. Hinweise immer mit `kbd('KeyE')` bzw. `<kbd data-t="KeyE">`, Meldungen mit `taste('KeyE')`, nie den Buchstaben fest hinschreiben. Fest bleiben Esc, Enter und F-Tasten. Test: `node tools/test-tasten.mjs [Bildordner]`.
 - **Kartenbilder** (Lobby, Pause): `node tools/kartenbilder.mjs [karte]` nimmt sie im Spiel auf (`texturen/karten/`). Neue Karte: Kamera dort und Bild in `src/ui/kartenBilder.js` ergänzen.
 
+**Eigene Kosmetik ohne GitHub:** Outfits, Gleiter und Emotes, die mit Grundformen auskommen, gehen als JSON-Datei direkt auf den Server (`WERKSTATT.md`, `src/net/werkstatt*.js`, `src/game/werkstatt.js`, `src/ui/werkstatt.js`). Sie heißen im Spiel `w-<id>`.
+
 ## Netzwerk-Protokoll (JSON über WebSocket)
 Client → Server: `hello {name, skin, glider, profil, konto}, look {skin, glider, siegpose, ausweis}, profil {profil}, state, shot, hit, pickup, drop, open, spawnLoot, team, settings, start, returnLobby, heal, special, chat, ping, unping, revive, reviveStop, nutze, uebungsplatz, karteFertig, leistung`
 Server → Client: `welcome, anmeldung, lobby, map, join, leave, look, state, states, shot, hp, kill, phase, zone, end, items, itemDel, opened, got, bleed, toast, uav, strike, smoke, pad, totem, cloak, ping, unping, down, reviving, revived, tuer, glocke, chat, welle, zombie`

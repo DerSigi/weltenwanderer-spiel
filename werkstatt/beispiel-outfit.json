@@ -1,0 +1,21 @@
+{
+  "art": "skin",
+  "id": "beispiel-imker",
+  "name": "Der Imker",
+  "desc": "Schleierhut, Latzweste und ein Glas Honig am Gürtel.",
+  "rarity": "rare",
+  "preis": 0,
+  "farben": { "jacke": "#d8cfa8", "hose": "#6b6248", "handschuh": "#b7862f", "stiefel": "#4a3a28" },
+  "grund": { "kleidung": { "stoff": "cordura", "hose": "cordura", "knie": false }, "kopf": { "bart": 0.6 }, "guertel": true },
+  "teile": [
+    { "an": "head", "form": "dreh", "profil": [[0.001, 0.33], [0.1, 0.32], [0.12, 0.27], [0.125, 0.235], [0.22, 0.225], [0.22, 0.215], [0.12, 0.218]], "farbe": "#cbb778", "material": "filz" },
+    { "an": "head", "form": "ring", "radius": 0.126, "dicke": 0.008, "pos": [0, 0.245, 0], "dreh": [90, 0, 0], "farbe": "#3b2f1f", "material": "leder" },
+    { "an": "head", "form": "ring", "radius": 0.16, "dicke": 0.004, "pos": [0, 0.12, 0], "dreh": [90, 0, 0], "farbe": "#2a2a28", "material": "gummi" },
+    { "an": "head", "form": "rohr", "punkte": [[0.21, 0.22, 0], [0.17, 0.13, 0], [0.155, 0.03, 0]], "radius": 0.003, "farbe": "#2a2a28", "spiegeln": true },
+    { "an": "head", "form": "rohr", "punkte": [[0, 0.22, -0.21], [0, 0.12, -0.165], [0, 0.02, -0.155]], "radius": 0.003, "farbe": "#2a2a28" },
+    { "an": "torso", "form": "kissen", "masse": [0.26, 0.24, 0.05], "pos": [0, 0.2, -0.13], "farbe": "#a9772a", "material": "leder_alt" },
+    { "an": "torso", "form": "quader", "masse": [0.045, 0.2, 0.012], "pos": [0.09, 0.38, -0.12], "farbe": "#a9772a", "material": "leder_alt", "spiegeln": true },
+    { "an": "hips", "form": "zylinder", "radius": 0.045, "hoehe": 0.11, "pos": [0.2, -0.04, -0.06], "farbe": "#c8861e", "material": "lack" },
+    { "an": "hips", "form": "zylinder", "radius": 0.048, "hoehe": 0.02, "pos": [0.2, 0.025, -0.06], "farbe": "#8f8a7c", "material": "blech" }
+  ]
+}
