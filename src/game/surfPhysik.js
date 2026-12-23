@@ -1,7 +1,7 @@
 // Bewegung im Surf-Parcours, wie man sie von Surf-Karten kennt: keine Reibung auf den Schrägen, in der Luft zählt nur die Seitwärtstaste
 // zusammen mit der Maus, beim Aufkommen geht nur das Tempo in die Fläche hinein verloren. Fester Takt, damit es bei jeder Bildrate gleich ist.
 // Reine Rechenlogik ohne three.js und DOM (Test: tools/test-surf.mjs). Die Flächen kommen exakt aus surfStrecke.js, nicht aus Dreiecken.
-import { lage, SURF_G, startplatz, BONUS } from './surfStrecke.js';
+import { lage, SURF_G, startplatz, sperreTrifft, BONUS } from './surfStrecke.js';
 
 export const TAKT = 1 / 100;
 const RADIUS = 0.4, SPRUNG = 6.6, LUFT_KAPPE = 0.8, LAUF = 7.7;
@@ -44,7 +44,7 @@ export class SurfLauf {
     for (let i = Math.max(0, this.i - 1); i <= this.i + 2; i++) {
       const t = this.stueck(i), o = lage(t, p[0], p[1], p[2], L); if (o.s < -1 || o.s > t.L + 1) { if (i === this.i) this.sAlt = o.s; continue; }
       if (i > this.i && o.s >= 0 && Math.abs(o.v) < 40 && Math.abs(o.u) < 30) { this.i = i; this.sAlt = null; }
-      if (t.art === 'rampe') this.rampe(t, o); else if (this.bahn(t, o, sprung)) return true;
+      if (t.art === 'rampe') { if (sperreTrifft(t, o)) return this.sturz(true); this.rampe(t, o); } else if (this.bahn(t, o, sprung)) return true;
       if (this.wurfBahn) return true;
       if (i === this.i) { hier = t; this.ort = t.weite + Math.max(0, Math.min(t.L, o.s)) + this.bonus; this.sAlt = o.s; }
     }
@@ -54,7 +54,7 @@ export class SurfLauf {
     // ---------- Sturz ----------
     const a = this.stueck(this.i), b = this.stueck(this.i + 1), tief = Math.min(a.y, a.y + (a.m0 + a.m1) / 2 * a.L, b.y) - (a.h || 0) - 14;
     if (v[1] < 0) this.wurf = false; // beim Wurf durch das Tor liegt das Ziel weit über einem
-    if (p[1] < tief && !this.wurf) { this.stuerze++; this.melden('sturz'); this.setze(this.kontrolle); return false; }
+    if (p[1] < tief && !this.wurf) return this.sturz();
     return true;
   }
   /** Geführter Wurf an Gabelungen: geradeaus gleichmäßig, die Seite weich, damit man ohne Querfahrt genau auf der Linie ankommt. */
@@ -65,6 +65,8 @@ export class SurfLauf {
     v[0] = -sn * av + cs * qv; v[2] = -cs * av - sn * qv; v[1] = w.vy - SURF_G * w.t; this.boden = this.schraeg = false; this.luftT += TAKT;
     if (f >= 1) this.wurfBahn = null; return true;
   }
+  /** Abgestürzt oder in eine Sperre geflogen: zurück zum Kontrollpunkt. */
+  sturz(sperre = false) { this.stuerze++; this.melden('sturz', sperre); this.setze(this.kontrolle); return false; }
   rampe(t, o) {
     if (o.s < 0 || o.s > t.L) return; const p = this.p, v = this.v, u = o.u, sei = u >= 0 ? 1 : -1; if (Math.abs(u) > t.w + 0.3 || (t.halb && u * t.seite < -0.4)) return;
     // Abstand der Fußkugel zur Schräge; Normale aus Quergefälle und Längsgefälle
@@ -74,7 +76,7 @@ export class SurfLauf {
     p[0] -= nx * d; p[1] -= ny * d; p[2] -= nz * d; const rein = v[0] * nx + v[1] * ny + v[2] * nz; if (rein < 0) { v[0] -= nx * rein; v[1] -= ny * rein; v[2] -= nz * rein; }
     this.schraeg = true; this.nah = sei;
     // Wer zu langsam ist, wird sacht auf das Tempo gezogen, mit dem die nächste Lücke zu schaffen ist
-    const f = Math.max(0, Math.min(1, o.s / t.L)), ziel = (t.v0 + (t.v1 - t.v0) * f) * 0.93, laengs = -v[0] * sn - v[2] * cs; if (laengs < ziel) { const a = Math.min(ziel - laengs, 6 * TAKT); v[0] -= sn * a; v[2] -= cs * a; v[1] += o.m * a; }
+    const f = Math.max(0, Math.min(1, o.s / t.L)), ziel = (t.v0 + (t.v1 - t.v0) * f) * 0.98, laengs = -v[0] * sn - v[2] * cs; if (laengs < ziel) { const a = Math.min(ziel - laengs, 14 * TAKT); v[0] -= sn * a; v[2] -= cs * a; v[1] += o.m * a; }
   }
   /** Laufbahn und Schubtor. Gibt true zurück, wenn das Tor geworfen hat. */
   bahn(t, o, sprung) {

@@ -13,6 +13,12 @@ export const SURF_G = 20;                    // Schwerkraft in m/s²
 const HOEHE = 520, KREIS = 430;              // Flughöhe über der Karte und Radius, auf dem die Strecke um die Kartenmitte zieht
 export const TEMPO = (etappe) => Math.min(42, 26 + 2.3 * etappe); // Solltempo in m/s, steigt mit jeder Etappe
 export const GABEL_QUER = 26, BONUS = 200;                          // Abstand der beiden Wege von der Mitte; Zusatzmeter für den schweren
+/** Sperren auf den Rampen: 'oben' verlangt, tief zu fahren (tiefer als `oben` der Rampenhöhe), 'unten' hoch (höher als `unten`). */
+export const SPERRE = { oben: 0.37, unten: 0.6, dick: 0.8 };
+export function sperreTrifft(e, o) {
+  const s = e.sperre; if (!s || Math.abs(o.s - s.s) > SPERRE.dick || Math.abs(o.u) > e.w + 1) return false;
+  return s.art === 'oben' ? o.v > -e.h * SPERRE.oben && o.v < 9 : o.v < -e.h * SPERRE.unten && o.v > -e.h - 3;
+}
 const GABEL_RAMPEN = 3, GABEL_LANG = 650, WURF_T = 2, WURF_HOCH = 30;          // Sekunden und höchster Höhengewinn eines Wurfs an Gabelungen
 const wurfGefaelle = (hoch, v) => (hoch / WURF_T - SURF_G * WURF_T / 2) / v; // Gefälle beim Ankommen
 
@@ -40,7 +46,7 @@ export function lage(e, x, y, z, o = {}) {
 
 export class Strecke {
   constructor(seed) {
-    this.seed = seed >>> 0; this.rng = makeRng(this.seed || 1); this.stuecke = []; this.etappe = 0; this.weite = 0; this.seite = this.rng() < 0.5 ? 1 : -1; this.rest = 0;
+    this.seed = seed >>> 0; this.rng = makeRng(this.seed || 1); this.stuecke = []; this.etappe = 0; this.weite = 0; this.seite = this.rng() < 0.5 ? 1 : -1; this.rest = 0; this.zick = 1;
     const w = this.rng() * Math.PI * 2; // Start irgendwo auf dem Kreis, Blick entlang des Kreises
     this.p = { x: Math.cos(w) * KREIS, y: HOEHE, z: Math.sin(w) * KREIS }; this.yaw = Math.atan2(Math.sin(w), -Math.cos(w)); this.m = 0; this.v = TEMPO(0);
     this.bahn(true);
@@ -59,8 +65,8 @@ export class Strecke {
     return winkel(Math.atan2(x - Math.cos(w) * KREIS, z - Math.sin(w) * KREIS) - this.yaw);
   }
   /** Flug über eine Lücke: g Meter weit mit Tempo v. */
-  flug(g) {
-    this.p.x -= Math.sin(this.yaw) * g; this.p.z -= Math.cos(this.yaw) * g; this.p.y += this.m * g - SURF_G * g * g / (2 * this.v * this.v); this.m -= SURF_G * g / (this.v * this.v); this.weite += g;
+  flug(g, dreh = 0) { // dreh: Richtungswechsel in der Luft, als Bogen geflogen
+    this.p.x -= Math.sin(this.yaw + dreh / 2) * g; this.p.z -= Math.cos(this.yaw + dreh / 2) * g; this.yaw += dreh; this.p.y += this.m * g - SURF_G * g * g / (2 * this.v * this.v); this.m -= SURF_G * g / (this.v * this.v); this.weite += g;
   }
   anfuegen(e) {
     e.i = this.stuecke.length; e.etappe = this.etappe; e.weite = this.weite; e.v0 = this.v; e.soll = TEMPO(this.etappe); this.stuecke.push(e);
@@ -101,14 +107,22 @@ export class Strecke {
   rampe({ gerade = false, schwer = null } = {}) {
     const n = this.etappe, soll = TEMPO(n), neu = this.stuecke.at(-1).art === 'bahn', hart = schwer === true, mild = schwer === false;
     const ab = this.abweichung(), davor = this.seite, seite = this.seite = gerade ? (hart || this.rng() < 0.4 ? -this.seite : this.seite) : Math.abs(ab) > 0.25 ? (this.rng() < 0.85 || Math.abs(ab) > 0.6 ? -Math.sign(ab) : Math.sign(ab)) : this.rng() < 0.85 ? -this.seite : this.seite;
-    if (!neu) this.flug(this.v * (seite === davor ? 0.85 : 1) * (mild ? this.zufall(0.4, 0.55) : this.zufall(0.5, Math.min(0.85, 0.68 + n * 0.025)) * (hart ? 1.05 : 1))); // nach einem Tor steht die Landestelle schon fest
+    let sturz = false;
+    if (!neu) { // nach einem Tor steht die Landestelle schon fest
+      sturz = !mild && this.rng() < (hart ? 0.3 : 0.2); // Sturzflug: lange in der Luft, die nächste Rampe liegt weit unten
+      const zeit = sturz ? this.zufall(0.95, 1.2) : mild ? this.zufall(0.5, 0.7) : this.zufall(0.7, Math.min(1.05, 0.85 + n * 0.03)) * (hart ? 1.05 : 1);
+      // Richtungswechsel: im Zickzack, aber weiter um den Kreis (in Gabelungen geradeaus)
+      const dreh = gerade || sturz ? 0 : klemm(ab * 0.5 + (this.zick = -this.zick) * this.zufall(0.15, 0.35), -0.45, 0.45);
+      this.flug(this.v * zeit * (seite === davor ? 0.85 : 1), dreh);
+    }
     const grad = this.zufall(49, Math.min(56, 51 + n * 0.6)) * Math.PI / 180, steil = Math.tan(grad), h = this.zufall(0.92, 1.08) * Math.max(6.5, 9.8 - n * 0.35) * (hart ? 0.8 : mild ? 1.2 : 1), L = this.zufall(52, 95) * (0.85 + soll / 170) * (hart ? 0.85 : 1);
     // Die Schräge drückt zur eigenen Seite, deshalb dreht die Rampe nur dorthin
     const k = !gerade && Math.sign(ab) === -seite ? klemm(ab / L, -1 / 160, 1 / 160) * this.zufall(0.8, 1) : 0;
-    const m0 = klemm(this.m, -0.55, 0.05), v1 = soll * this.zufall(0.95, 1.1), dy = (this.v * this.v - v1 * v1) / (2 * SURF_G) - this.zufall(1, 5), m1 = klemm(2 * dy / L - m0, -0.1, 0.32);
+    const m0 = klemm(this.m, sturz ? -0.8 : -0.55, 0.05), v1 = soll * this.zufall(0.95, 1.1), dy = (this.v * this.v - v1 * v1) / (2 * SURF_G) - this.zufall(1, 5), m1 = klemm(2 * dy / L - m0, -0.1, 0.32);
     // Ideallinie knapp unter halber Höhe der Schräge, 0,8 m unter der Flugbahn, damit man von oben aufsetzt
     const tief = h * 0.45, a = tief / steil, rx = Math.cos(this.yaw), rz = -Math.sin(this.yaw);
     const e = { art: 'rampe', x: this.p.x - seite * a * rx, y: this.p.y + tief - 0.8, z: this.p.z - seite * a * rz, yaw: this.yaw, k, L, m0, m1, seite, steil, h, w: h / steil, halb: !mild && (hart || (n >= 1 && this.rng() < Math.min(0.5, 0.2 + n * 0.1))) && (neu || seite !== davor), schwer };
+    if (!neu && !mild && L >= 55 && this.rng() < (hart ? 0.8 : Math.min(0.75, 0.45 + n * 0.08))) e.sperre = { s: L * this.zufall(0.32, 0.5), art: this.rng() < 0.5 ? 'oben' : 'unten' };
     const b = this.anfuegen(e), r2x = Math.cos(this.yaw), r2z = -Math.sin(this.yaw);
     this.p = { x: b.x + seite * a * r2x, y: b.y - tief, z: b.z + seite * a * r2z };
   }
@@ -127,7 +141,7 @@ export class Strecke {
     this.p = this.anfuegen(e);
     // Schubtor: wirft auf die erste Rampe der nächsten Etappe und holt die verlorene Höhe zurück. Jede zweite Laufbahn gabelt sich in zwei Tore.
     if (!erste) this.etappe++;
-    const v = TEMPO(this.etappe), dreh = gabelt ? klemm(this.sehne(), -0.8, 0.8) : klemm(this.abweichung(), -0.6, 0.6), hoch = klemm(HOEHE - this.p.y, gabelt ? 0 : 6, gabelt ? WURF_HOCH : 48), ende = -0.34 * v, start = Math.sqrt(ende * ende + 2 * SURF_G * hoch), T = gabelt ? WURF_T : (start - ende) / SURF_G;
+    const v = TEMPO(this.etappe), dreh = gabelt ? klemm(this.sehne(), -0.8, 0.8) : klemm(this.abweichung(), -0.6, 0.6), hoch = klemm(HOEHE - this.p.y, gabelt ? 0 : 6, gabelt ? WURF_HOCH : 80), ende = -0.34 * v, start = Math.sqrt(ende * ende + 2 * SURF_G * hoch), T = gabelt ? WURF_T : (start - ende) / SURF_G;
     this.yaw += dreh; const sn = Math.sin(this.yaw), cs = Math.cos(this.yaw), tor = { x: this.p.x - sn * v * T, y: this.p.y + hoch, z: this.p.z - cs * v * T }; e.naechste = this.etappe;
     if (gabelt) {
       e.schwerRechts = this.rng() < 0.5; // steht schon hier fest, für Torfarben und Hinweis
