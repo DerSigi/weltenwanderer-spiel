@@ -6,16 +6,18 @@
 //   bloecke   [{ x, z, w, d, art: 'haus'|'platz'|'park' }] Gehwegflächen mit Bordstein, Park = Wiese mit Wegen
 //   wege      [{ x, z, w, d }] befestigte Wege im Park
 //   objekte   [{ typ, x, z, rot 0–3, y? }] Kürzel aus HAUSTYPEN (stadt.js) und MOEBEL (stadtmoebel.js), rot 0 = Tür nach Süden (+z)
+//   kais      [{ x, z, w, d }] befestigte Flächen über tiefem Wasser (freiwillig, eisenhafen.mjs)
 //   netz      { punkte: [[x,z]], kanten: [[a,b]] } Wege für Bots im Freien; Haustüren hängt navnetz.js selbst an
 import { HAUSTYPEN } from '../../buildings/stadt.js';
+import { ausbau } from './eisenhafen.mjs';
 
 export const EBENE = 3, GEHWEG = 0.15;
 const zufall = (s) => { const z = () => (s = (s * 48271) % 2147483647) / 2147483647; z(); z(); return z; };
 
 /** Baut eine Stadtkarte aus einem Raster. viertel(i, j, x, z) → { art, enden, mitte, … } je Block oder null (Wasser). */
-export function stadtPlan({ id, name, description, spalten, zeilen, size, viertel, pois, lobby, bahn = null, samen = 11, colors = ['#2c4a55', '#8b8674', '#4f5b38', '#77736a', '#8f8b82'] }) {
+export function stadtPlan({ id, name, description, spalten, zeilen, size, viertel, pois, lobby, bahn = null, ausbau = null, samen = 11, colors = ['#2c4a55', '#8b8674', '#4f5b38', '#77736a', '#8f8b82'] }) {
   const PX = 100, PZ = 70, AVE = 14, STR = 9, W = PX - AVE, D = PZ - STR, GA = 4, GS = 3.5; // Raster, Fahrbahnen, Gehwege
-  const parks = [], z = zufall(samen), zellen = [], bloecke = [], wege = [], objekte = [], punkte = [], kanten = [], ecken = new Map();
+  const parks = [], z = zufall(samen), zellen = [], bloecke = [], wege = [], objekte = [], punkte = [], kanten = [], ecken = new Map(), haeuser = [];
   const kx = (i) => (i - (spalten - 1) / 2) * PX, kz = (j) => (j - (zeilen - 1) / 2) * PZ, wahl = (l) => l[Math.floor(z() * l.length)];
   const obj = (typ, x, zz, rot = 0, mehr) => objekte.push({ typ, x: +x.toFixed(2), z: +zz.toFixed(2), rot: ((rot % 4) + 4) % 4, ...mehr });
   const pt = (x, zz) => punkte.push([+x.toFixed(2), +zz.toFixed(2)]) - 1, kette = (l) => { for (let i = 1; i < l.length; i++) kanten.push([l[i - 1], l[i]]); };
@@ -24,7 +26,7 @@ export function stadtPlan({ id, name, description, spalten, zeilen, size, vierte
   /** Häuserzeile: 78 m, Enden mit Eckhäusern, dazwischen Häuser und mindestens eine Gasse. rot 0 blickt nach Süden, 2 nach Norden. */
   function zeile(cx, cz, rot, v) {
     const L = W - 2 * GA, dir = rot === 0 ? 1 : -1, front = cz + dir * (D / 2 - GS), gassen = [];
-    const setze = (typ, u) => { const h = HAUSTYPEN[typ], x = cx + dir * (u + h.b / 2 - L / 2); obj(typ, x, front - dir * h.t / 2, rot); return h.b; };
+    const setze = (typ, u) => { const h = HAUSTYPEN[typ], x = cx + dir * (u + h.b / 2 - L / 2); obj(typ, x, front - dir * h.t / 2, rot); haeuser.push({ typ, x, front, dir }); return h.b; };
     if (v.sued && rot === 0) { let u = 0; for (const t of v.sued) if (t) u += setze(t, u); else { gassen.push(cx + dir * (u + 1.5 - L / 2)); u += 3; } return gassen; }
     const l = wahl(v.links), r = wahl(v.rechts), folge = []; let rest = L - HAUSTYPEN[l].b - HAUSTYPEN[r].b, luecken = 0;
     while (rest >= 9) { if (luecken < 2 && rest >= 12 && z() < 0.3) { folge.push(null); rest -= 3; luecken++; continue; } const m = v.mitte.filter(t => HAUSTYPEN[t].b <= rest && (HAUSTYPEN[t].b === rest || rest - HAUSTYPEN[t].b >= 3)); if (!m.length) break; const t = wahl(m); folge.push(t); rest -= HAUSTYPEN[t].b; }
@@ -93,8 +95,9 @@ export function stadtPlan({ id, name, description, spalten, zeilen, size, vierte
   // Hochbahn über einer Avenue, Bahnhöfe ersetzen zwei Trassenstücke
   if (bahn) for (let q = bahn.von; q < bahn.bis - 1; q += 20) { if (bahn.halte.includes(q)) { obj('haltestelle', bahn.x, q + 20, 0); q += 20; } else obj('hochbahn', bahn.x, q + 10, 0); }
 
+  const mehr = ausbau?.({ haeuser, bloecke, objekte, punkte, kanten, obj, pt, kette, ecken, kz, bahn, W, D }); // Hafen und Straßenleben (eisenhafen.mjs)
   const parkBloecke = bloecke.filter(b => b.art === 'park');
-  return { id, name, description, colors, size, lobby, pois, roads: [], stadt: true, ebene: EBENE, zellen, bloecke, wege, objekte, netz: { punkte, kanten }, bahn,
+  return { id, name, description, colors, size, lobby, pois, roads: [], stadt: true, ebene: EBENE, zellen, bloecke, wege, objekte, netz: { punkte, kanten }, bahn, ...mehr,
     /** Darf hier etwas wachsen? (Wiese im Park abseits der Wege) */
     frei: (x, zz, rand = 2) => parkBloecke.some(b => Math.abs(x - b.x) < b.w / 2 - 4 - rand && Math.abs(zz - b.z) < b.d / 2 - 4 - rand) && !wege.some(g => Math.abs(x - g.x) < g.w / 2 + rand && Math.abs(zz - g.z) < g.d / 2 + rand) && !objekte.some(o => o.typ in HAUSTYPEN && Math.abs(o.x - x) < 10 + rand && Math.abs(o.z - zz) < 9 + rand) };
 }
@@ -114,7 +117,7 @@ const parade = { art: 'platz', leer: true, autos: ['limo2'], platz: () => {} };
 export default () => stadtPlan({
   id: 'stadt', name: 'Eisenhafen', description: 'Riesige Hafenstadt: Hochhäuser, Mietskasernen, Hochbahn. Fast jedes Haus ist begehbar, gekämpft wird Zimmer für Zimmer.',
   spalten: 10, zeilen: 18, size: 1500, samen: 2027, lobby: { x: 0, z: 595 },
-  bahn: { x: 300, von: -560, bis: 560, halte: [-460, -120, 200, 440] },
+  bahn: { x: 300, von: -560, bis: 560, halte: [-460, -120, 200, 440] }, ausbau,
   viertel(i, j, x, z) {
     const breit = z > 420 ? 500 - (z - 420) * 1.0 : z < -420 ? 500 - (-420 - z) * 0.9 : 500; if (Math.abs(x) + 50 > breit + 20) return null;
     if (i >= 3 && i <= 6 && j >= 3 && j <= 6) return { art: 'park', start: i === 3 && j === 3, breit: 4, tief: 4 };
@@ -126,5 +129,5 @@ export default () => stadtPlan({
   },
   pois: [['Paradeplatz', 0, 595], ['Neonplatz', 0, 35], ['Stadtpark', 0, -280], ['Eisenhafener Turm', -50, 315], ['Bankenviertel', 50, 385], ['Südspitze', -50, 525], ['Westkai', -450, 105], ['Alter Speicher', -450, -175], ['Nordkai', -450, -280],
     ['Ostwerft', 450, 175], ['Backsteinviertel', -150, -525], ['Kastanienallee', 50, -455], ['Nordtor', 50, -595], ['Fischmarkt', -350, 245], ['Trödelmarkt', 350, -315], ['Börsenmarkt', 150, 385], ['Bahnhof Nord', 300, -440], ['Bahnhof Ost', 300, -100], ['Bahnhof Mitte', 300, 220], ['Bahnhof Süd', 300, 460],
-    ['Schneidergasse', -250, 35], ['Theaterviertel', -150, 105], ['Mietskasernen', 150, -35], ['Gerberviertel', 350, 105], ['Laternenviertel', -250, -385], ['Hutmacherviertel', -250, 385]],
+    ['Schneidergasse', -250, 35], ['Theaterviertel', -150, 105], ['Mietskasernen', 150, -35], ['Gerberviertel', 350, 105], ['Laternenviertel', -250, -385], ['Frachthafen', -530, 80], ['Fischereihafen', -535, -300], ['Leuchtturm', -612, 396], ['Hutmacherviertel', -250, 385]],
 });

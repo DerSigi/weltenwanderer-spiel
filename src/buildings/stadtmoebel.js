@@ -8,7 +8,7 @@ const lack = (c) => alsStoff(c, 'lack');
 const GELB = lack(0xc99a1e), SCHWARZ = lack(0x1c1d20), SILBER = lack(0x8b8f92), ROT = lack(0x6e1f1c), BLAU = lack(0x27405c), CREME = lack(0xa39c88), GRUEN = lack(0x33483a), HYDRANT = lack(0x7c2a1e);
 const BRAND = alsStoff(0x33271f, 'stahl'), BIRNE = 0xffe2ae;
 
-function start(ctx) {
+export function start(ctx) {
   const { THREE: T } = ctx, g = new T.Group(), S = sammler(ctx), nah = !ctx.stufe, fern = ctx.stufe === 2 && !ctx.nurKollision; S.mauer = false;
   const K = { T, g, S, nah, fern, P: ctx.palette, z: S.z,
     kasten(x0, x1, y0, y1, z0, z1, f, mod = S.modus) { S.add(f, new T.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), mod); },
@@ -17,37 +17,7 @@ function start(ctx) {
   return K;
 }
 
-// ---------- Fahrzeuge ----------
-/** Karosserie: Seitenprofile (z, y) quer über die Breite gezogen, Kanten gefast, Scheiben eingesetzt. */
-function auto(ctx, { farbe, L = 4.8, B = 1.86, H = 1.45, form = 'limo', taxi = false, wrack = false }) {
-  const K = start(ctx), { T, S } = K, F = wrack ? BRAND : farbe, h = L / 2, rh = 0.34, rad = form === 'transporter' ? 0.38 : 0.34;
-  const haube = form === 'transporter' ? 1.15 : form === 'suv' ? 1.02 : 0.88, [d0, d1, d2, d3] = form === 'transporter' ? [-h + 0.1, -h + 0.2, h - 1.9, h - 1.15] : form === 'suv' ? [-h + 0.12, -h + 0.45, h - 2.45, h - 1.5] : [-h + 0.75, -h + 1.35, h - 2.35, h - 1.45];
-  K.nur(() => { K.kasten(-B / 2, B / 2, 0.15, haube, -h, h, F, 'nur'); K.kasten(-B / 2 + 0.12, B / 2 - 0.12, haube, H, (d0 + d1) / 2, (d2 + d3) / 2, F, 'nur'); });
-  K.optik(() => {
-    if (K.fern) { K.kasten(-B / 2, B / 2, 0.25, haube, -h, h, F); K.kasten(-B / 2 + 0.1, B / 2 - 0.1, haube, H, d1, d2, GLAS); return; }
-    const form2 = (pts, breite, f, fase = 0.05) => { const s = new T.Shape(); pts.forEach(([a, b], i) => i ? s.lineTo(a, b) : s.moveTo(a, b)); const e = new T.ExtrudeGeometry(s, { depth: breite - fase * 2, bevelEnabled: true, bevelSize: fase * 0.6, bevelThickness: fase, bevelSegments: K.nah ? 2 : 1, steps: 1 }).translate(0, 0, -(breite - fase * 2) / 2).rotateY(-Math.PI / 2); S.add(f, e); };
-    // Unterteil mit Radausschnitten; Form-x = Länge (+ = vorn)
-    const bogen = (m) => Array.from({ length: K.nah ? 9 : 5 }, (_, i, a) => { const w = i / 8 * (K.nah ? 1 : 2) * Math.PI; return [m - Math.cos(w) * (rad + 0.07), 0.3 + Math.sin(w) * (rad + 0.07)]; });
-    const vr = h - 0.92, hr = -h + 0.95;
-    form2([[-h, 0.34], ...bogen(hr).map(([a, b]) => [a, Math.max(b, 0.3)]), ...bogen(vr).map(([a, b]) => [a, Math.max(b, 0.3)]), [h - 0.02, 0.32], [h, 0.62], [h - 0.12, haube - 0.14], [d3 + 0.1, haube], [d0, haube], [-h + 0.06, haube - 0.06], [-h, 0.7]], B, F, 0.07);
-    form2([[d0 + 0.04, haube - 0.02], [d3 - 0.02, haube - 0.02], [d2 + 0.03, H - 0.07], [d1 - 0.02, H - 0.07]], B - 0.24, wrack ? BRAND : GLAS, 0.05); // Scheiben rundum
-    form2([[d1 - 0.05, H - 0.08], [d2 + 0.07, H - 0.08], [d2 - 0.12, H], [d1 + 0.12, H]], B - 0.26, F, 0.05); // Dach
-    for (const s of [-1, 1]) for (const [zz, l] of form === 'transporter' ? [[d2 - 0.1, 0.12]] : [[(d1 + d2) / 2 - 0.05, 0.09]]) K.kasten(s * (B / 2 - 0.13) - 0.03, s * (B / 2 - 0.13) + 0.03, haube, H - 0.05, zz - l / 2, zz + l / 2, F);
-    if (form === 'transporter') K.kasten(-B / 2 + 0.05, B / 2 - 0.05, haube, H, -h + 0.1, d2 - 0.4, F);
-    for (const s of [-1, 1]) for (const q of [vr, hr]) { const r = wrack ? rad * 0.72 : rad; S.add(wrack ? ROST : GUMMI, new T.CylinderGeometry(r, r, 0.22, K.nah ? 20 : 10).rotateZ(Math.PI / 2).translate(s * (B / 2 - 0.13), r, q)); if (K.nah && !wrack) S.add(SILBER, new T.CylinderGeometry(rad * 0.62, rad * 0.55, 0.03, 12).rotateZ(s * -Math.PI / 2).translate(s * (B / 2 - 0.01), rad, q)); }
-    if (K.nah) {
-      K.kasten(-B / 2 + 0.1, B / 2 - 0.1, 0.3, 0.5, h - 0.03, h + 0.06, wrack ? BRAND : RAHMEN); K.kasten(-B / 2 + 0.1, B / 2 - 0.1, 0.32, 0.52, -h - 0.06, -h + 0.03, wrack ? BRAND : RAHMEN);
-      for (const s of [-1, 1]) { K.kasten(s * 0.68 - 0.17, s * 0.68 + 0.17, 0.6, 0.73, h - 0.06, h + 0.02, wrack ? BRAND : WEISS); K.kasten(s * 0.72 - 0.14, s * 0.72 + 0.14, 0.64, 0.78, -h - 0.02, -h + 0.05, wrack ? BRAND : ROT); K.kasten(s * (B / 2 + 0.08) - 0.09, s * (B / 2 + 0.08) + 0.09, haube + 0.02, haube + 0.15, d3 - 0.45, d3 - 0.36, wrack ? BRAND : F); for (const zz of [0.02, 0.98]) K.kasten(s * (B / 2 + 0.002) - 0.006, s * (B / 2 + 0.002) + 0.006, 0.36, haube - 0.08, d1 + (d3 - d1) * zz - 0.006, d1 + (d3 - d1) * zz + 0.006, RAHMEN); K.kasten(s * (B / 2 + 0.01) - 0.012, s * (B / 2 + 0.01) + 0.012, haube - 0.16, haube - 0.12, -0.25, -0.08, RAHMEN); }
-      K.kasten(-0.5, 0.5, 0.52, 0.62, h - 0.05, h + 0.012, RAHMEN); K.kasten(-0.26, 0.26, 0.4, 0.51, h + 0.05, h + 0.065, WEISS); K.kasten(-0.26, 0.26, 0.4, 0.51, -h - 0.065, -h - 0.05, WEISS);
-      if (taxi) for (const s of [-1, 1]) for (let i = 0; i < 12; i++) K.kasten(s * (B / 2 + 0.004) - 0.005, s * (B / 2 + 0.004) + 0.005, 0.66 + (i % 2) * 0.05, 0.71 + (i % 2) * 0.05, -0.9 + i * 0.12, -0.78 + i * 0.12, RAHMEN);
-    }
-    if (taxi) { K.kasten(-0.32, 0.32, H, H + 0.17, -0.3, -0.12, WEISS); K.kasten(-0.34, 0.34, H, H + 0.03, -0.32, -0.1, RAHMEN); }
-  });
-  return K.fertig(wrack ? 'Autowrack' : taxi ? 'Taxi' : 'Auto', L / 2);
-}
-export const buildLimousine = (c) => auto(c, { farbe: SCHWARZ }), buildLimousineSilber = (c) => auto(c, { farbe: SILBER, L: 4.6 }), buildKombi = (c) => auto(c, { farbe: BLAU, form: 'suv', H: 1.72, B: 1.94 }), buildKombiRot = (c) => auto(c, { farbe: ROT, form: 'suv', H: 1.62, L: 4.4 });
-export const buildTaxi = (c) => auto(c, { farbe: GELB, taxi: true, L: 5.1, B: 1.92, H: 1.5 }), buildTransporter = (c) => auto(c, { farbe: CREME, form: 'transporter', L: 5.6, B: 2.05, H: 2.35 }), buildWrack = (c) => auto(c, { farbe: BRAND, wrack: true, H: 1.38 });
-
+// ---------- Fahrzeuge (Autos: autos.js) ----------
 /** Ausgebrannter Linienbus als Barrikade: begehbar, Fenster offen. */
 export function buildBus(ctx) {
   const K = start(ctx), F = BLAU, L = 11, B = 2.55, y0 = 0.45, H = 3.0, h = L / 2, w = B / 2; K.S.innen = [w - 0.1, h - 0.1, y0, H];
@@ -186,7 +156,7 @@ export function buildHaltestelle(ctx) {
 
 /** Kürzel → Baufunktion. */
 export const MOEBEL = {
-  limo: buildLimousine, limo2: buildLimousineSilber, kombi: buildKombi, kombi2: buildKombiRot, taxi: buildTaxi, transporter: buildTransporter, wrack: buildWrack, bus: buildBus,
+  bus: buildBus,
   seecontainer: buildSeecontainer, muell: buildMuellcontainer, sperre: buildSperre, stellung: buildStellung, truemmer: buildTruemmer, laterne: buildLaterne, ampel: buildAmpel, hydrant: buildHydrant,
   kiosk: buildKiosk, geruest: buildGeruest, plakat: (c) => buildPlakatwand(c, 1), plakat2: (c) => buildPlakatwand(c, 3), leuchtwand: (c) => buildLeuchtwand(c, 0), leuchtwand2: (c) => buildLeuchtwand(c, 1), leuchtwand3: (c) => buildLeuchtwand(c, 2), leuchtwand4: (c) => buildLeuchtwand(c, 3), bank: buildParkbank, hochbahn: buildHochbahn, haltestelle: buildHaltestelle,
 };

@@ -7,12 +7,10 @@ import { buildWorld } from '../src/world/world.js';
 import { extraMap, MAPS } from '../src/world/terrain.js';
 import { Collision } from '../src/game/collision.js';
 import { Instanzen, inWelt } from '../src/world/instanzen.js';
-import { HAEUSER } from '../src/buildings/stadt.js';
-import { MOEBEL } from '../src/buildings/stadtmoebel.js';
-import { ORTE } from '../src/buildings/orte/index.js';
+import { STADTTEILE } from '../src/buildings/stadtteile.js';
 
 const WEICH = new Set(['eiche', 'eiche2', 'kiefer', 'birke', 'busch', 'brunnen']); // Laub und Wasser
-const S = 0.25, bauer = { ...HAEUSER, ...MOEBEL, ...ORTE }, wahl = process.argv.slice(2), karten = MAPS.filter(m => m.arena && (!wahl.length || wahl.includes(m.id))).map(m => m.id);
+const S = 0.25, bauer = STADTTEILE, wahl = process.argv.slice(2), karten = MAPS.filter(m => m.arena && (!wahl.length || wahl.includes(m.id))).map(m => m.id);
 let ctxFor, fehler = 0; const zeichnen = Instanzen.prototype.zeichnen; Instanzen.prototype.zeichnen = function (szene) { ctxFor = this.ctxFor; return zeichnen.call(this, szene); };
 const melde = (ok, was) => { if (!ok) { fehler++; console.log('FEHLER ' + was); } };
 const strahl = new THREE.Ray(new THREE.Vector3(), new THREE.Vector3(0, -1, 0)), oben = (bvh, x, z) => { strahl.origin.set(x, 80, z); return bvh?.raycastFirst(strahl, THREE.DoubleSide)?.point.y ?? 0; };
