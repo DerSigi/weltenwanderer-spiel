@@ -421,6 +421,14 @@ export function createLobby({ onLook, onEmote, poseOf, sound = null, renderer = 
   document.body.classList.toggle('lobby-offen', !!buehne); weiter();
   bereit?.then(() => { if (!buehne) return; buehne.neu(); offen.length = 0; for (const k of thumbs.keys()) offen.push(k); thumbs.clear(); if (auswahl()) hudSpind(); });
 
+  /** Werkstatt: ein Stück an der Figur zeigen (ohne Angabe: zurück zur eigenen Auswahl). */
+  lobby.probe = (kat, id) => {
+    tab('spind'); lobby.kat = kat || 'skin'; lobby.preview = lobby.emoteId = lobby.kiste = null;
+    if (kat === 'emote') { lobby.emoteId = id; emoteT0 = (performance.now() - t0) / 1000; } else if (kat) lobby.preview = id;
+    thumbs.clear(); offen.length = 0; spin = 0.35; rebuild(); hudSpind();
+  };
+  /** Werkstatt-Stücke sind dazugekommen oder weg: Auswahl und Bilder neu. */
+  lobby.neueWare = () => { thumbs.clear(); offen.length = 0; lobby.emoteId = null; partyKey = ''; lobby.refreshProfil(); buildParty(); };
   /** Profil wurde gewechselt (anderer Name) oder vom Host übernommen: Auswahl, Stufe und Spind neu zeigen */
   lobby.refreshProfil = () => {
     lobby.skinId = F.getAuswahl('skin'); lobby.gliderId = F.getAuswahl('gleiter'); lobby.poseId = F.getAuswahl('pose'); lobby.messerId = F.getAuswahl('messer'); lobby.preview = null; vorwahl();

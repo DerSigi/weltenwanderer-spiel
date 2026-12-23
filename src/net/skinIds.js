@@ -12,8 +12,10 @@ export const SIEGPOSE_IDS = ['stolz', 'siegesruf', 'wache', 'jubel', 'salut', 's
 export const MESSER_IDS = ['feldmesser', 'feld-nachtwache', 'feld-unterholz', 'jagd-dachbodenfund', 'klapp-hosentasche', 'jagd-wellenstahl', 'klapp-haerteofen',
   'dolch-raureif', 'falter-quecksilber', 'jagd-dschungelkatze', 'klapp-abendglut', 'dolch-spinnenkeller', 'falter-giftkueche',
   'kralle-wellenstahl', 'dolch-tiefsee', 'falter-zuckerwatte', 'kralle-purpurnebel', 'kralle-vulkan', 'feld-goldrausch'];
-export const cleanSkin = (s) => (SKIN_IDS.includes(s) ? s : 'wanderer');
-export const cleanGlider = (g) => (GLIDER_IDS.includes(g) ? g : 'standard');
+// Stücke aus der Werkstatt heißen 'w-…' und stehen nicht in den Listen. Wer eines nicht kennt, sieht die Grundfigur.
+const werkstatt = (s) => typeof s === 'string' && /^w-[a-z0-9-]{1,32}$/.test(s);
+export const cleanSkin = (s) => (SKIN_IDS.includes(s) || werkstatt(s) ? s : 'wanderer');
+export const cleanGlider = (g) => (GLIDER_IDS.includes(g) || werkstatt(g) ? g : 'standard');
 export const cleanSiegpose = (p) => (SIEGPOSE_IDS.includes(p) ? p : 'stolz');
 export const cleanMesser = (m) => (MESSER_IDS.includes(m) ? m : 'feldmesser');
 /** Käufe aus dem Shop: Liste 'kategorie:id', aus einer Kiste 'kategorie:id@kiste'. Unbekannte IDs bleiben erhalten, damit ein älterer Host keine Käufe löscht. */

@@ -20,6 +20,8 @@ import { Leben } from './characters/animation.js';
 import { buildSkinnedPlayer, skinById } from './characters/skins/index.js';
 import { createSiegerehrung } from './ui/siegerehrung.js';
 import { createLobby } from './ui/lobby.js';
+import { ladeWerkstatt } from './game/werkstatt.js';
+import { createWerkstattFenster } from './ui/werkstatt.js';
 import { createFreunde, helloZusatz, eingeladen } from './ui/freunde.js';
 import { createOnline } from './ui/online.js';
 import { KATEGORIEN, EMOTES, gleiterById, emoteById } from './game/kosmetik.js';
@@ -1970,6 +1972,16 @@ const lobby = SHOT && !params.get('lobby') ? { active: false, visible: false, sk
     // Emote in der Lobby: läuft als Pose 'emote:<id>' im normalen Zustand, Mitspieler sehen es auf ihrer Lobby-Bühne
     onEmote: (id) => { if (!net || !me.id) return; if (id) startEmote(id); else stopEmote(); },
     poseOf: (id) => remotes.get(id)?.pose });
+// Werkstatt (WERKSTATT.md): hochgeladene Kosmetik kommt ohne Neuladen dazu, Figuren damit werden neu gebaut
+async function werkstattAbgleich(erzwingen) {
+  if (!(await ladeWerkstatt(erzwingen))) return;
+  lobby.neueWare?.();
+  for (const k of gleiterLager.keys()) if (k.includes('|w-')) gleiterLager.delete(k);
+  for (const r of remotes.values()) if (r.skin?.startsWith('w-') || r.gliderId?.startsWith('w-')) restyleRemote(r, r.skin, r.gliderId);
+  if (me.skin?.startsWith('w-') || me.glider?.startsWith('w-')) { const s = me.skin; me.skin = null; restyleMe(s, me.glider); }
+}
+if (location.pathname === '/werkstatt' && lobby.probe) createWerkstattFenster({ lobby, abgleich: werkstattAbgleich, esc });
+else if (!SHOT) { werkstattAbgleich(); setInterval(werkstattAbgleich, 20000); }
 if (lobby.active) texturenBereit.then(() => new Promise(f => setTimeout(f, 400))).then(() => { if (lobby.visible) return grafik.vorwaermen(); }).catch(e => console.warn('Vorwärmen', e));
 lobby.statistik?.verbinden(() => { if (!freunde.stand?.konto) return false; net.send({ t: 'haus', was: 'rangliste' }); return true; });
 // Siegerehrung nach Team-Modi (src/ui/siegerehrung.js), steht auf der Bühne der Lobby

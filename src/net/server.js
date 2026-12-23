@@ -6,6 +6,7 @@ import { LobbyHaus } from './lobbys.js';
 import { createFreunde } from './freunde.js';
 import { createProfilStore } from './profile.js';
 import { UpdateWaechter } from './update.js';
+import { createWerkstatt } from './werkstattServer.js';
 
 // Konten der Spieler (Passwort-Hash mit Salz, Skins, Freischaltungen, Fortschritt), als JSON neben dem Server. Nur für den Besitzer lesbar.
 const PROFIL_DATEI = process.env.WW_PROFILE || path.join(__dirname, 'weltenwanderer-profile.json');
@@ -26,8 +27,11 @@ const speicher = Math.min(os.totalmem(), process.constrainedMemory?.() || Infini
 const MAX_LOBBYS = Math.max(2, +process.env.WW_LOBBYS || Math.min(24, Math.floor((speicher - 450) / 500)));
 const haus = new LobbyHaus({ raumBauen: () => fork(__filename, ['lobby'], { env: { ...process.env, WW_RAUM: '1', MALLOC_MMAP_THRESHOLD_: '131072', MALLOC_TRIM_THRESHOLD_: '131072', MALLOC_ARENA_MAX: '2' } }), profiles, freunde, max: MAX_LOBBYS, log: console.log });
 
+// Eigene Kosmetik ohne GitHub (WERKSTATT.md): Dateien liegen neben den Konten
+const werkstatt = createWerkstatt({ ordner: path.dirname(PROFIL_DATEI) });
 const server = http.createServer((req, res) => {
-  if (req.url === '/' || req.url.startsWith('/?') || req.url.startsWith('/index.html')) {
+  if (werkstatt.handle(req, res)) return;
+  if (req.url === '/' || req.url === '/werkstatt' || req.url.startsWith('/?') || req.url.startsWith('/index.html')) {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
     fs.createReadStream(HTML).pipe(res);
   } else if (req.url === '/online') { // nur die Zahl, keine Namen: für die Anzeige vor dem Beitreten
@@ -54,6 +58,7 @@ haus.vorrat().then(() => server.listen(PORT, '0.0.0.0', () => {
     if (a.family === 'IPv4' && !a.internal) console.log(`  Im Netzwerk (Freunde): http://${a.address}:${PORT}`);
   console.log(`  Konten und Fortschritt: ${PROFIL_DATEI} · ${profiles.size()} Konten`);
   console.log(`  Bis zu ${MAX_LOBBYS} Lobbys gleichzeitig`);
+  console.log(`  Werkstatt: http://localhost:${PORT}/werkstatt · ${werkstatt.anzahl()} Stücke · Schlüssel: ${werkstatt.schluessel}`);
   console.log('\n  Beenden mit Ctrl+C.\n');
 }));
 // Beim Beenden noch ausstehende Profiländerungen schreiben

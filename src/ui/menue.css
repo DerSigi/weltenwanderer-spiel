@@ -322,3 +322,18 @@ body.lobby-offen #chat form{display:block}body.lobby-offen #chat:not(.offen) for
 body.lobby-offen #chat:not(.offen) .alt{opacity:1}body.lobby-offen #chat:not(.offen) .zeilen>div:not(:nth-last-child(-n+3)){display:none}body.lobby-offen #chat .zeilen button{pointer-events:auto}
 body.lobby-offen:has(#intro:not([data-tab=spielen]),#lbEmotes:not([hidden])) #chat{display:none}
 @media(max-width:900px){body.lobby-offen #chat{display:none}}
+
+/* Werkstatt (/werkstatt): liegt rechts über dem Spind, die Figur bleibt links sichtbar */
+#werkstatt { position: fixed; z-index: 60; right: 16px; top: 16px; bottom: 16px; width: min(430px, calc(100vw - 32px)); overflow: auto; display: flex; flex-direction: column; gap: 10px; padding: 18px; background: rgba(14, 17, 19, .96); border: 1px solid rgba(255, 255, 255, .14); color: #e8e6e0; font: 500 16px "Barlow Condensed", sans-serif; }
+#werkstatt h2 { margin: 0; text-transform: uppercase; }
+#werkstatt p { margin: 0; }
+#werkstatt textarea { flex: 1 0 180px; font: 12px ui-monospace, monospace; background: #0a0c0d; color: inherit; border: 1px solid rgba(255, 255, 255, .14); padding: 8px; resize: vertical; }
+#werkstatt input[type=password] { background: #0a0c0d; color: inherit; border: 1px solid rgba(255, 255, 255, .14); padding: 6px; }
+#werkstatt .reihe { display: flex; gap: 8px; }
+#werkstatt .fehler { color: #ff8a70; }
+#werkstatt ul { list-style: none; margin: 0; padding: 0; }
+#werkstatt li { display: flex; gap: 8px; align-items: center; padding: 4px 0; }
+#werkstatt li span { flex: 1; }
+#werkstatt li small { margin-left: 8px; opacity: .6; }
+#werkstatt .reihe button, #werkstatt .reihe .haupt b { font-size: 18px; }
+#werkstatt .reihe button { flex: 1; min-height: 40px; }

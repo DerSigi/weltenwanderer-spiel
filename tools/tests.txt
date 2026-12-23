@@ -39,3 +39,4 @@ tools/test-update.mjs
 src/world/extra-maps/test.mjs
 desktop/test-updater.mjs
 tools/test-neues.mjs
+tools/test-werkstatt.mjs
