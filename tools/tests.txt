@@ -9,6 +9,7 @@ tools/test-daecher.mjs
 tools/test-rohbau.mjs
 tools/test-teams.mjs
 tools/test-modi.mjs
+tools/test-geldraub.mjs
 tools/test-surf.mjs
 tools/test-orte.mjs
 tools/test-bombe.mjs

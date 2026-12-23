@@ -1,5 +1,6 @@
 // Sichtbare Dinge der Spielarten in der Welt: Flaggen, Zonen (Hügel, Punkte A/B/C) und Erkennungsmarken.
 import * as THREE from 'three';
+import { raubWelt } from './geldraubClient.js';
 import { toon, mesh } from '../world/materials.js';
 
 const NEUTRAL = 0xd8d2c4;
@@ -25,15 +26,16 @@ const markeGeo = new THREE.CapsuleGeometry(0.075, 0.09, 4, 12).scale(1, 1, 0.14)
 /** farbe(team) → CSS-Farbe aus Sicht des Spielers (0 = niemand). */
 export function createModusWelt(scene, farbe) {
   const gruppe = new THREE.Group(); gruppe.name = 'Spielart'; scene.add(gruppe);
-  const flaggen = new Map(), marken = new Map(); let huegel = null, orte = [];
-  const weg = (o) => { gruppe.remove(o); o.traverse(m => { if (m.geometry && m.geometry !== markeGeo) m.geometry.dispose(); }); };
-  const leeren = () => { for (const o of [...gruppe.children]) weg(o); flaggen.clear(); marken.clear(); huegel = null; orte = []; };
+  const flaggen = new Map(), marken = new Map(); let huegel = null, orte = [], raub = null;
+  const weg = (o) => { gruppe.remove(o); o.traverse(m => { if (m.geometry && m.geometry !== markeGeo) m.geometry.dispose(); if (m.material?.isShaderMaterial) m.material.dispose(); }); };
+  const leeren = () => { for (const o of [...gruppe.children]) weg(o); flaggen.clear(); marken.clear(); huegel = null; orte = []; raub = null; };
   const stelle = (o, p, dy = 0) => o.position.set(p[0], p[1] + dy, p[2]);
   return {
     leeren,
     aufbauen(m) {
       leeren();
       for (const f of m.flaggen || []) { const g = flaggenmodell(farbe(f.team)), s = ring(1.1); s.userData.u.f.value.set(farbe(f.team)); stelle(s, f.p); gruppe.add(g, s); flaggen.set(f.team, g); }
+      if (m.raub) { raub = raubWelt(m.raub, ring); gruppe.add(raub); }
       if (m.huegel) { huegel = ring(m.huegel.p[3]); huegel.userData.r = m.huegel.p[3]; gruppe.add(huegel); }
       orte = (m.orte || []).map(o => { const g = ring(o.p[3]); stelle(g, o.p); gruppe.add(g); return g; });
       for (const k of m.marken || []) this.marke(k);
@@ -51,6 +53,7 @@ export function createModusWelt(scene, farbe) {
         else { stelle(g, f.p); g.rotation.set(f.st === 'liegt' ? 0.5 : 0, 0.6, 0); g.scale.setScalar(1); }
         g.userData.weht(t);
       }
+      raub?.userData.update(t, m.raub, traeger);
       if (huegel) {
         const h = m.huegel; if (huegel.userData.r !== h.p[3]) { weg(huegel); huegel = ring(h.p[3]); huegel.userData.r = h.p[3]; gruppe.add(huegel); }
         stelle(huegel, h.p); const u = huegel.userData.u; u.t.value = t; u.f.value.set(h.streit && Math.sin(t * 8) > 0 ? '#ffffff' : farbe(h.team));

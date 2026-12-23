@@ -34,6 +34,8 @@ export default () => ({
     flaggen: { 1: [0, G, 33], 2: [0, E, -24] },
     huegel: [[0, E1, 5, 6.5], [-20.5, E0, 1, 6], [20.5, E1, 1, 6], [0, E0, 1, 5], [0, E2, -4.2, 5]],
     punkte: [[-20.5, E0, 1, 6], [0, E1, 5, 6], [20.5, E1, 1, 6]],
+    // Zwischen Goldstapel und Tresortür, dann zum Transporter am südlichen Platz.
+    geldraub: { tresor: [-17.8, E0, 1, 2], wagen: [-8, E, 47.4, 2], wache: gruppe(0, E0, -12, NORD, 5, 2, 1.65) },
     bombe: { plaetze: [{ name: 'A', p: [-20.5, E0, 1, 5] }, { name: 'B', p: [20.5, E1, 1, 5] }], angreifer: gruppe(-4, E, 56, SUED), verteidiger: gruppe(0, E1, -9.6, NORD, 5, 2, 1.7) },
   },
 });

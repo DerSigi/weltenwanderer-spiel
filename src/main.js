@@ -123,7 +123,7 @@ let chosenMap = (id => id === ZUFALL.id ? id : cleanMap(id))(params.get('karte')
 let chosenArt = modusById((() => { try { return localStorage.getItem('ww-spielart'); } catch (e) { return null; } })()).id;
 // Kleine Karte für die Runden-Modi, getrennt gemerkt
 let chosenArena = (() => { const l = MAPS.filter(m => m.arena), id = params.get('karte') || (() => { try { return localStorage.getItem('ww-arena-map'); } catch (e) { return null; } })(); return ([...l, ZUFALL].find(m => m.id === id) || l[0]).id; })();
-const kartenWahl = (art) => [...kartenFuer(art), ZUFALL];
+const kartenWahl = (art) => art.karte ? kartenFuer(art) : [...kartenFuer(art), ZUFALL];
 const gemerkteKarte = (art) => { const l = kartenWahl(art); return (l.find(m => m.id === (kleineKarte(art) ? chosenArena : chosenMap)) || l[0]).id; };
 // Bei „Zufällige Karte“ steht bis zum Auslosen die erste Karte der Spielart da.
 const startKarte = (art) => { const id = gemerkteKarte(art); return id === ZUFALL.id ? kartenFuer(art)[0].id : id; };
@@ -978,7 +978,7 @@ function sendArt(id) {
 const stepArt = (dir) => MODI[(MODI.findIndex(m => m.id === game.spielart) + dir + MODI.length) % MODI.length].id;
 /** „Trios“ im Battle Royale, sonst der Name der Spielart */
 const artName = () => { const a = modusById(game.spielart); return a.arena ? a.name : MODUS[game.teamSize] || 'Solo'; };
-const artHinweis = (art) => art.koop ? `Alle in einem Team, Bots füllen auf ${art.koop} auf` : art.ohneBots ? 'Jeder für sich, ohne Schaden und ohne Zeitlimit' : art.plaetze ? 'Fünf gegen fünf, Bots füllen auf' : art.teams ? 'Zwei Teams, Wiedereinstieg' : 'Jeder gegen jeden, Wiedereinstieg';
+const artHinweis = (art) => art.id === 'geldraub' ? 'Team 1 raubt die Bank aus, Team 2 bewacht sie' : art.koop ? `Alle in einem Team, Bots füllen auf ${art.koop} auf` : art.ohneBots ? 'Jeder für sich, ohne Schaden und ohne Zeitlimit' : art.plaetze ? 'Fünf gegen fünf, Bots füllen auf' : art.teams ? 'Zwei Teams, Wiedereinstieg' : 'Jeder gegen jeden, Wiedereinstieg';
 /** Eigenes Team in der Lobby. leute(t) = Mitspieler dieses Teams, voll(t) = kein Platz mehr */
 let wunschTeam = 0; // im Startmenü gewählt, geht beim Beitreten an den Server
 const teamReihe = (teams, an, leute = () => [], voll = () => false) => `<div class="lb-team"><span>Dein Team</span><div class="reiter" role="radiogroup" aria-label="Dein Team">${[0, ...teams].map(t =>
