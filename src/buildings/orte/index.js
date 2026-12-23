@@ -7,5 +7,7 @@ import { louvre } from './louvre.js';
 import { wiesn } from './wiesn.js';
 import { reichstag } from './reichstag.js';
 import { grandcentral } from './grandcentral.js';
+import { luxor } from './luxor.js';
+import { himeji } from './himeji.js';
 
-export const ORTE = { ...FREIRAUM, weisseshaus, notenbank, alcatraz, louvre, wiesn, reichstag, grandcentral };
+export const ORTE = { ...FREIRAUM, weisseshaus, notenbank, alcatraz, louvre, wiesn, reichstag, grandcentral, luxor, himeji };

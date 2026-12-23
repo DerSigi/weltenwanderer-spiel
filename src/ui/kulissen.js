@@ -274,6 +274,20 @@ export const KULISSEN = {
     dunst: [[.2, .2, .28], [.55, .38, .28], [34, .008, .8]], strahlen: [.12, .09, .06], unscharf: 1.9, hell: 1.15, teilchen: [1, .75, .5], boden: strasse,
     baue(K) { ausKarte(K, 'grandcentral', [6, 46], { aus: ['bus', 'transporter', 'betonwand', 'stellung', 'wrack'], nur: (o) => o.z < 30 }); },
   },
+  // Luxor: tiefe Wüstensonne auf Obelisken und Pylonen
+  luxor: {
+    sonne: [0.8, 0.28, 0.45], licht: [0xffc070, 5.6], kante: 0xffb060, umgebung: 0.7, fuehrung: 0.4, rueck: 0.25, weite: 55,
+    himmel: [[1.5, 1.0, .55], [.62, .58, .68], [.14, .24, .5], [.52, .42, .34], [2.7, 1.7, .9], [1.7, 1.0, .5], [30, 18, 7]], wolken: 0.25,
+    dunst: [[.5, .38, .26], [1.0, .66, .34], [36, .009, .8]], strahlen: [.07, .045, .02], unscharf: 1.9, hell: 1, teilchen: [1, .75, .4], boden: { ...pflaster, farbe: 0xb89a62, nass: -1 },
+    baue(K) { ausKarte(K, 'luxor', [3, 60], { aus: ['stellung', 'sandsack', 'mauer'], nur: (o) => o.z < 50 }); },
+  },
+  // Burg Himeji: rosa Morgenhimmel, Kirschblüten vor dem weißen Turm
+  himeji: {
+    sonne: [-0.75, 0.32, 0.5], licht: [0xffd6c8, 4.8], kante: 0xffc4d0, umgebung: 0.75, fuehrung: 0.4, rueck: 0.25, weite: 50,
+    himmel: [[1.2, .85, .82], [.66, .62, .84], [.2, .3, .6], [.45, .42, .5], [2.2, 1.6, 1.3], [1.4, .9, .8], [22, 15, 12]], wolken: 0.7,
+    dunst: [[.4, .36, .44], [.82, .62, .6], [34, .009, .8]], strahlen: [.05, .035, .035], unscharf: 1.9, hell: 1, teilchen: [1, .7, .8], boden: pflaster,
+    baue(K) { ausKarte(K, 'himeji', [4, 50], { aus: ['stellung', 'sandsack', 'betonwand', 'burgmauer'], nur: (o) => o.z < 40 }); },
+  },
 };
 
 /** Scheinwerferkegel von a nach b, läuft nach außen aus */
