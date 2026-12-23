@@ -5,6 +5,7 @@ import weisseshaus from './weisseshaus.mjs';
 import bank from './bank.mjs';
 import alcatraz from './alcatraz.mjs';
 import louvre from './louvre.mjs';
+import ahrweiler, { wiese as ahrWiese, kartenfarbe as ahrFarbe } from './ahrweiler.mjs';
 import wiesn from './wiesn.mjs';
 import reichstag from './reichstag.mjs';
 import grandcentral from './grandcentral.mjs';
@@ -13,6 +14,7 @@ import himeji from './himeji.mjs';
 
 export const STADTKARTEN = [
   { id: 'stadt', name: 'Eisenhafen', description: 'Riesige Hafenstadt mit Hochhäusern und Hochbahn. Fast jedes Haus ist begehbar, gekämpft wird Zimmer für Zimmer.', plan: stadt },
+  { id: 'ahrweiler', name: 'Ahrweiler', description: 'Die Altstadt in der Stadtmauer: vier Tore, St. Laurentius, Marktplatz und Fachwerkgassen. Kartendaten © OpenStreetMap-Mitwirkende, Overture Maps.', plan: ahrweiler },
   { id: 'viertel', name: 'Speicherviertel', description: 'Kleine Häuserkampf-Karte für Deathmatch, Capture the Flag und die anderen Spielarten.', arena: true, bombe: true, plan: viertel },
   { id: 'weisseshaus', name: 'Weißes Haus', description: 'Residenz und Westflügel in Washington. Drei Etagen, enge Flure, Oval Office und viele Wege hinein.', arena: true, bombe: true, plan: weisseshaus },
   { id: 'bank', name: 'Notenbank', description: 'Bank an der Wall Street in New York. Kassenhalle mit Galerie, darunter Tresor, Schließfächer und Geldverladung.', arena: true, bombe: true, plan: bank },
@@ -43,5 +45,6 @@ export function stadtWelt(id) {
     wiese(x, z) { const d = stadtrand(x, z); if (d > 0) return glatt((d - 1) / 4); const b = block(x, z); return b?.art === 'park' && drin(b, x, z, 3.6) && !feld(x, z).w.some(w => drin(w, x, z, -0.6)) ? 1 : 0; },
     kartenfarbe(x, z) { if (stadtrand(x, z) > 0) return null; const b = block(x, z); if (!b) return [74, 76, 78]; if (b.art === 'park') return feld(x, z).w.some(w => drin(w, x, z)) ? [150, 144, 128] : [86, 104, 62]; if (welt.grundriss?.(x, z)) return [168, 150, 134]; return [118, 117, 112]; },
   };
+  if (p.altstadt) Object.assign(welt, { wiese: ahrWiese, kartenfarbe: (x, z) => (stadtrand(x, z) > 0 ? null : ahrFarbe(x, z)) });
   fertig.set(id, welt); return welt;
 }
