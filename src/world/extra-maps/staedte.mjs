@@ -9,6 +9,7 @@ import wiesn from './wiesn.mjs';
 import reichstag from './reichstag.mjs';
 import grandcentral from './grandcentral.mjs';
 import luxor from './luxor.mjs';
+import himeji from './himeji.mjs';
 
 export const STADTKARTEN = [
   { id: 'stadt', name: 'Eisenhafen', description: 'Riesige Hafenstadt mit Hochhäusern und Hochbahn. Fast jedes Haus ist begehbar, gekämpft wird Zimmer für Zimmer.', plan: stadt },
@@ -21,6 +22,7 @@ export const STADTKARTEN = [
   { id: 'reichstag', name: 'Reichstag', description: 'Parlament in Berlin. Plenarsaal mit Tribünen, Wandelhallen, Portikus und die Glaskuppel auf dem Dach.', arena: true, bombe: true, plan: reichstag },
   { id: 'grandcentral', name: 'Grand Central', description: 'Bahnhof in New York. Hohe Haupthalle mit Balkonen und Sternenhimmel, dahinter Gleise mit offenen Waggons.', arena: true, bombe: true, plan: grandcentral },
   { id: 'luxor', name: 'Luxor', description: 'Tempel in Ägypten. Säulenhalle, Schatzkammer und Grabkammer, draußen Sphingen, Obelisken und eine Stufenpyramide.', arena: true, bombe: true, plan: luxor },
+  { id: 'himeji', name: 'Burg Himeji', description: 'Burg in Japan. Dreistöckiger Turm mit Ziegeldächern, dazu Torii, Kirschblüten und Koiteich.', arena: true, bombe: true, plan: himeji },
 ];
 const fertig = new Map();
 const glatt = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };

@@ -20,6 +20,7 @@ const BLICK = {
   reichstag: '16,52,0.36,0.1,6',
   grandcentral: '24,50,0.45,0.1,6',
   luxor: '22,52,0.45,0.08,6',
+  himeji: '20,48,0.42,0.1,6',
 };
 const wahl = process.argv.slice(2), [W, H] = [960, 420];
 fs.mkdirSync(ZIEL, { recursive: true });
@@ -33,7 +34,7 @@ for (const [id, standard] of Object.entries(BLICK)) {
   fs.writeFileSync(path.join(ZIEL, id + '.webp'), Buffer.from(url.split(',')[1], 'base64')); console.log(id, (url.length * 0.75 / 1024).toFixed(0), 'KB'); await p.close();
 }
 // „Zufällige Karte“: schräge Streifen aus den fertigen Kartenbildern, je Kartengruppe eines (große Karten, kleine Karten)
-for (const [name, ids] of Object.entries({ zufall: ['insel', 'fjord', 'mesa', 'delta', 'stadt'], 'zufall-klein': ['viertel', 'weisseshaus', 'bank', 'alcatraz', 'louvre', 'wiesn', 'reichstag', 'grandcentral', 'luxor'] })) {
+for (const [name, ids] of Object.entries({ zufall: ['insel', 'fjord', 'mesa', 'delta', 'stadt'], 'zufall-klein': ['viertel', 'weisseshaus', 'bank', 'alcatraz', 'louvre', 'wiesn', 'reichstag', 'grandcentral', 'luxor', 'himeji'] })) {
   if (wahl.length && !wahl.includes(name)) continue;
   const p = await b.newPage(), quellen = ids.map(id => 'data:image/webp;base64,' + fs.readFileSync(path.join(ZIEL, id + '.webp')).toString('base64'));
   const url = await p.evaluate(async ([quellen, W, H]) => {

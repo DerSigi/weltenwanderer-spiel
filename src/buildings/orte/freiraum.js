@@ -1,6 +1,6 @@
 // Außenanlagen der Karten nach echten Orten: Zäune, Hecken, Brunnen, Bäume, Betonsperren. fn(ctx) → Group wie in src/buildings/stadtmoebel.js.
 // Lange Seite entlang +X, Vorderseite +Z. Kürzel stehen unten in FREIRAUM.
-import { sammler } from '../baukasten.js';
+import { sammler, alsStoff } from '../baukasten.js';
 import { FARBEN as F, stelle } from './dinge.js';
 import { flagge, tafel } from './bilder.js';
 import { buildOakTree, buildPineTree, buildBirchTree, buildBush } from '../../nature/nature.js';
@@ -86,6 +86,15 @@ export const FREIRAUM = {
   saeulenrest: teil('Säulenrest', 2, ({ T, S, rund }) => { rund(F.sandstein, 0.7, 0.8, 2.2, -0.9, 1.1, 0, 14); for (const [x, z, a] of [[0.7, 0.4, 0.4], [1.5, -0.7, 1.3]]) S.setz(F.sandstein, new T.CylinderGeometry(0.6, 0.6, 1.1, 14), [x, 0.6, z], [Math.PI / 2, a, 0]); }),
   // Zelt der Ausgräber: offen, Vorderseite +z
   grabzelt: teil('Zelt', 2.6, ({ p, optik }) => { p(F.cremestoff, 4, 2, 0.1, 0, 1, -1.4); for (const x of [-1.95, 1.95]) { p(F.cremestoff, 0.1, 1.1, 2.8, x, 0.55, 0); p(F.nussbaum, 0.1, 2.3, 0.1, x, 1.15, 1.4); } for (const s of [-1, 1]) p(F.cremestoff, 4.3, 0.08, 1.7, 0, 2.5, s * 0.75, [s * 0.32, 0, 0]); }),
+  // ---- Japan ----
+  torii: teil('Torii', 3.6, ({ T, S, p, rund, optik }) => { for (const x of [-2.4, 2.4]) { rund(F.teppichrot, 0.24, 0.3, 4.6, x, 2.3, 0, 12); rund(F.schwarz, 0.36, 0.36, 0.35, x, 0.17, 0, 12); } p(F.teppichrot, 5.6, 0.3, 0.3, 0, 3.7, 0); p(F.teppichrot, 6.2, 0.35, 0.45, 0, 4.6, 0); p(F.schwarz, 6.8, 0.22, 0.6, 0, 4.9, 0); optik(() => p(F.gold, 0.5, 0.6, 0.08, 0, 4.15, 0)); }),
+  steinlaterne: teil('Steinlaterne', 0.6, ({ T, S, p, rund, optik }) => { p(F.granit, 0.8, 0.25, 0.8, 0, 0.12, 0); rund(F.granit, 0.14, 0.2, 0.9, 0, 0.7, 0, 8); p(F.granit, 0.62, 0.14, 0.62, 0, 1.2, 0); p(F.leuchte, 0.32, 0.34, 0.32, 0, 1.44, 0); for (const x of [-0.22, 0.22]) for (const z of [-0.22, 0.22]) p(F.granit, 0.08, 0.36, 0.08, x, 1.45, z); S.add(F.granit, new T.ConeGeometry(0.62, 0.4, 4).rotateY(Math.PI / 4).translate(0, 1.82, 0)); }),
+  // Kirschbaum in voller Blüte: fester Stamm, Krone über Kopfhöhe
+  sakura: teil('Kirschbaum', 3.2, ({ T, S, rund, optik, nah, z }) => { const rosa = alsStoff(0xf0b8c8, 'hecke'), hell = alsStoff(0xf8d8e0, 'hecke'); rund(F.nussbaum, 0.24, 0.36, 3.2, 0, 1.6, 0, 9); const kronen = [[0, 4.4, 0, 1.9], [1.5, 3.9, 0.4, 1.2], [-1.4, 4, -0.5, 1.3], [0.3, 3.8, -1.4, 1.1], [-0.4, 3.9, 1.4, 1.2]]; S.add(F.nussbaum, new T.CylinderGeometry(2.3, 2.3, 3.2, 10).translate(0, 4.6, 0), 'nur'); optik(() => { for (const [x, y, q, r] of kronen) { S.add(rosa, new T.IcosahedronGeometry(r * 0.85, 1).translate(x, y, q)); if (nah) for (let i = 0; i < 26; i++) { const a = z() * 6.28, b = z() * 3.14 - 1.57; S.setz(i % 2 ? rosa : hell, new T.IcosahedronGeometry(0.22 + z() * 0.18, 0), [x + Math.cos(a) * Math.cos(b) * r, y + Math.sin(b) * r, q + Math.sin(a) * Math.cos(b) * r], [z() * 3, z() * 3, 0]); } } if (nah) for (let i = 0; i < 60; i++) S.setz(hell, new T.BoxGeometry(0.09, 0.008, 0.09), [(z() - 0.5) * 6, 0.02, (z() - 0.5) * 6], [0, z() * 6, 0]); }); }),
+  // Lehmmauer mit Ziegelkappe und Schießscharten, 6 m
+  burgmauer: teil('Burgmauer', 3.1, ({ p, optik }) => { p(F.granit, 6, 1.2, 0.9, 0, 0.6, 0); p(F.weiss, 6, 2.4, 0.5, 0, 2.4, 0); for (const s of [-1, 1]) p(F.schiefer, 6.05, 0.12, 0.62, 0, 3.78, s * 0.27, [s * 0.45, 0, 0]); optik(() => { for (const s of [-1, 1]) for (const x of [-2, 0, 2]) p(F.dunkel, 0.22, 0.4, 0.02, x, 2.5, s * 0.26); }); }),
+  // Bogenbrücke über den Koiteich: Stufen von 25 cm, zu Fuß begehbar
+  koibruecke: teil('Brücke', 4.5, ({ p, optik, nah, z }) => { [0.25, 0.5, 0.75, 1].forEach((h, i) => { for (const s of [-1, 1]) p(F.teppichrot, 0.55, h, 2.2, s * (2.65 - i * 0.55), h / 2, 0); }); p(F.teppichrot, 2.2, 1, 2.2, 0, 0.5, 0); for (const zz of [-1.15, 1.15]) { p(F.teppichrot, 2.2, 0.1, 0.1, 0, 1.9, zz); for (const x of [-1.05, 0, 1.05]) p(F.teppichrot, 0.12, 0.9, 0.12, x, 1.45, zz); } optik(() => { for (const s of [-1, 1]) { p(F.wasser, 7, 0.06, 3, 0, 0.04, s * 2.6); p(F.granit, 7.4, 0.14, 0.25, 0, 0.07, s * 4.15); if (nah) for (let i = 0; i < 5; i++) p(i % 2 ? F.orange : F.lackweiss, 0.34, 0.02, 0.12, (z() - 0.5) * 6, 0.08, s * (1.6 + z() * 2), [0, z() * 6, 0]); } }); }),
   // Triumphbogen: großes Mittel- und zwei Seitentore, Säulen, Attika mit Viergespann aus Statuen
   bogen: teil('Triumphbogen', 9, ({ T, S, p, rund, optik, fern }) => {
     for (const s of [-1, 1]) { p(F.kalkstein, 1.6, 5.2, 5, s * 7.2, 2.6, 0); p(F.kalkstein, 1.9, 5.2, 5, s * 3.05, 2.6, 0); p(F.kalkstein, 4.4, 4.2, 5, s * 5.2, 7.3, 0); }
