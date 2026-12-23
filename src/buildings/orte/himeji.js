@@ -17,7 +17,7 @@ export const himeji = (ctx) => bauwerk(ctx, {
       ],
       ding: [
         ['statue', -10.4, 9.6, 0, 1, 1.2], ['statue', 10.4, 9.6, 0, 2, 1.2], ['shoji', -3, -5, 0], ['shoji', 4, -1, 1], ['couchtisch', -7, -7, 0], ['couchtisch', 7, -7, 0], ['couchtisch', 7, 0, 0],
-        ['waffenschrank', 17, -6.4, 0], ['waffenschrank', 23, -6.4, 0], ['bank', 20, 5.6, 2], ['kisten', -26.6, -5.6, 0], ['hochkisten', -14.2, -5.8, 0],
+        ['waffenschrank', 17, -6.4, 0], ['waffenschrank', 23, -6.4, 0], ['bank', 23.5, 5.6, 2], ['kisten', -26.6, -5.6, 0], ['hochkisten', -14.2, -5.8, 0],
       ] },
     { h: H, raeume: [
         { n: 'Zweites Geschoss', r: TURM, ...holz },
@@ -45,7 +45,7 @@ export const himeji = (ctx) => bauwerk(ctx, {
       }
       if (stufe < 2) optik(() => { for (const x of [x0 - weit * 0.7, x1 + weit * 0.7]) for (const z of [z0 - weit * 0.7, z1 + weit * 0.7]) S.add(f.gold, new T.SphereGeometry(0.2, 8, 6).translate(x, h - weit * t * 0.55, z)); });
     };
-    dach(-12, 12, -11, 11, y + H + 0.1, 1.6); dach(-12, 12, -11, 11, y + 2 * H + 0.1, 1.8); dach(-8, 8, -7, 7, y + 3 * H + 0.2, 1.8);
+    dach(-12, 12, -11, 11, y + H - 0.1, 1.6); /* bündig mit der Schwelle der Türen darüber */ dach(-12, 12, -11, 11, y + 2 * H + 0.1, 1.8); dach(-8, 8, -7, 7, y + 3 * H + 0.2, 1.8);
     dach(-28, -13.8, -7, 7, y + H + 0.3, 1.2); dach(13.8, 28, -7, 7, y + H + 0.3, 1.2);
     // Firstgiebel auf dem obersten Dach mit zwei goldenen Fischen
     const D = y + 3 * H;
