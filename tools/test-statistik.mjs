@@ -1,6 +1,7 @@
 // Statistik je Spielart, Partner und Zusammenführen der Stände. Start: node tools/test-statistik.mjs
 import assert from 'node:assert/strict';
 import { cleanStat, mergeStat, leereStat, zaehle, zaehlePartner, summe } from '../src/net/statistik.js';
+import { cleanAnfrage, sortiere, seite, SEITE } from '../src/net/rangliste.js';
 import { cleanProfil, mergeProfil, createProfilStore } from '../src/net/profile.js';
 
 // Zählen
@@ -26,4 +27,17 @@ assert.equal(cleanStat({ p: Array.from({ length: 500 }, (_, i) => ['P' + i, i, 0
 assert.deepEqual(cleanProfil({ d: { kills: 3 } }).d.stat, leereStat()); assert.equal(mergeProfil({ d: { kills: 3, stat: a } }, { d: { kills: 9 } }).d.stat.m.dm.k, 3, 'ein alter Client löscht nichts');
 let datei = null; const store = () => createProfilStore({ load: () => datei, write: (o) => { datei = JSON.parse(JSON.stringify(o)); }, delay: 0 });
 const s = store(); s.update('Kai', { d: { stat: a } }); await new Promise(f => setTimeout(f, 10)); assert.deepEqual(store().get('kai').d.stat, cleanStat(a));
-console.log('OK · Statistik: zählen, Partner, zusammenführen, säubern, speichern');
+
+// Globale Rangliste: nur Konten, Reihenfolge, Seiten, Suche, eigener Platz
+{
+  const konto = { v: 'scrypt', N: 2 ** 14, r: 8, p: 1, salz: 'a'.repeat(32), hash: 'b'.repeat(64) }, st = createProfilStore();
+  for (let i = 0; i < 120; i++) { st.update('Konto' + i, { d: { matches: 20 + i, siege: i, kills: 200 - i, stat: { m: { dm: { n: 20, s: 1, k: i, t: 10, b: i % 7 } }, p: [['Geheim', 3, 1]] } } }); st.setKonto('Konto' + i, konto); }
+  st.update('Glueck', { d: { matches: 1, siege: 1 } }); st.setKonto('Glueck', konto); st.update('Ohne', { d: { matches: 999, siege: 999 } });
+  const frage = (m, ich = 'konto3') => { const a = cleanAnfrage(m); return seite(sortiere(st.alle(), a.art, a.nach), a, ich); };
+  const r = frage({}); assert.equal(r.alle, 121, 'ohne Konto kein Platz'); assert.equal(r.l.length, SEITE); assert.deepEqual(r.l.slice(0, 2).map(z => [z.platz, z.name, z.w.s]), [[1, 'konto119', 119], [2, 'konto118', 118]]); assert.equal(r.ich.platz, 117); assert(!JSON.stringify(r).includes('Geheim'), 'Partner bleiben privat');
+  assert.deepEqual([frage({ ab: 100 }).l.length, frage({ ab: 9999 }).ab, frage({ ab: -5 }).ab, frage({ ab: null }).ab], [21, 100, 0, 100]); assert(frage({ ab: null }).l.some(z => z.ich));
+  const su = frage({ suche: ' KONTO11 ' }); assert.equal(su.n, 11); assert.deepEqual([su.l[0].platz, su.l[10].name, su.l[10].platz], [1, 'konto11', 109], 'die Plätze gelten für die ganze Liste'); assert.deepEqual([frage({ suche: 'xyz' }).l, frage({ suche: 'xyz' }).ab], [[], 0]);
+  assert.equal(frage({ nach: 'quote' }).l[0].name, 'konto119', 'eine einzige gewonnene Runde reicht nicht für Platz 1'); assert.equal(frage({ nach: 'quote' }, 'glueck').ich.platz, 121); assert.equal(frage({ art: 'dm', nach: 'k' }).l[0].w.k, 119); assert.equal(frage({}, 'fremd').ich, null);
+  assert.deepEqual(cleanAnfrage({ art: '__proto__', nach: 'constructor', ab: 'x', suche: {} }), { art: null, nach: 's', ab: 0, suche: '' }); assert.equal(cleanAnfrage({ art: 'surf', nach: 'k' }).nach, 'w');
+}
+console.log('OK · Statistik: Rangliste, zählen, Partner, zusammenführen, säubern, speichern');

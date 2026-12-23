@@ -45,7 +45,11 @@ try {
   // Rangliste: nur Freunde und man selbst, ohne deren Partner; Gäste bekommen keine
   const gustav = await new Spieler('Gustav').rein(), dora = await new Spieler('Dora', 'd').rein(); ben.send({ t: 'profil', profil: { d: { matches: 4, siege: 2, kills: 9, stat: { m: { dm: { n: 3, s: 2, k: 9, t: 1, b: 5 } }, p: [['Geheim', 3, 1]] } }, ts: 1 } }); await schlaf(400);
   for (const s of [kai, gustav, dora]) s.tu('rangliste'); await bis(() => kai.letzte('rangliste') && dora.letzte('rangliste'), 'Rangliste'); assert.deepEqual(kai.letzte('rangliste').l.map(z => [z.name, z.ich, z.n, z.s, z.k]), [['Kai', true, 0, 0, 0], ['Ben', false, 4, 2, 9]]);
-  assert.equal(kai.letzte('rangliste').l[1].m.dm.b, 5); assert(!kai.log.some(m => JSON.stringify(m).includes('Geheim')), 'Partner bleiben privat'); assert.deepEqual(dora.letzte('rangliste').l.map(z => z.name), ['Dora']); assert(!gustav.letzte('rangliste')); for (const s of [gustav, dora]) s.ws.close(); await schlaf(300);
+  assert.equal(kai.letzte('rangliste').l[1].m.dm.b, 5); assert(!kai.log.some(m => JSON.stringify(m).includes('Geheim')), 'Partner bleiben privat'); assert.deepEqual(dora.letzte('rangliste').l.map(z => z.name), ['Dora']); assert(!gustav.letzte('rangliste'));
+  // Globale Rangliste: alle Konten, auch ohne Freundschaft und offline; Gäste bekommen keine. Schnell hintereinander gefragt zählt die letzte Anfrage
+  for (const s of [kai, gustav, dora]) { s.log = s.log.filter(m => m.t !== 'rangliste'); s.tu('rangliste', { welt: 1, nach: 'n' }); s.tu('rangliste', { welt: 1, nach: 'k', art: 'dm' }); } await bis(() => kai.letzte('rangliste') && dora.letzte('rangliste'), 'globale Rangliste'); await schlaf(400);
+  { const w = dora.letzte('rangliste').welt; assert.deepEqual(w.l.map(z => [z.platz, z.name, !!z.ich, z.w.k]), [[1, 'Ben', false, 9], [2, 'Dora', true, 0], [3, 'Kai', false, 0]]); assert.deepEqual([w.art, w.nach, w.alle, w.ich.platz], ['dm', 'k', 3, 2]); assert.equal(dora.log.filter(m => m.t === 'rangliste').length, 1); assert(!gustav.letzte('rangliste')); assert(!dora.log.some(m => JSON.stringify(m).includes('Geheim'))); }
+  for (const s of [gustav, dora]) s.ws.close(); await schlaf(300);
 
   // Zwei Lobbys spielen gleichzeitig auf verschiedenen Karten
   kai.send({ t: 'settings', map: 'fjord', botCount: 3 }); ben.send({ t: 'settings', spielart: 'dm', botCount: 2 }); await bis(() => kai.lobby.map === 'fjord' && ben.lobby.spielart === 'dm', 'eigene Einstellungen');

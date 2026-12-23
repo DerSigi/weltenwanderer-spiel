@@ -2002,7 +2002,7 @@ async function werkstattAbgleich(erzwingen) {
 if (location.pathname === '/werkstatt' && lobby.probe) createWerkstattFenster({ lobby, abgleich: werkstattAbgleich, esc });
 else if (!SHOT) { werkstattAbgleich(); setInterval(werkstattAbgleich, 20000); }
 if (lobby.active) texturenBereit.then(() => new Promise(f => setTimeout(f, 400))).then(() => { if (lobby.visible) return grafik.vorwaermen(); }).catch(e => console.warn('Vorwärmen', e));
-lobby.statistik?.verbinden(() => { if (!freunde.stand?.konto) return false; net.send({ t: 'haus', was: 'rangliste' }); return true; });
+lobby.statistik?.verbinden((mehr) => { if (!freunde.stand?.konto) return false; net.send({ t: 'haus', was: 'rangliste', ...mehr }); return true; });
 // Siegerehrung nach Team-Modi (src/ui/siegerehrung.js), steht auf der Bühne der Lobby
 const ehrung = createSiegerehrung({ buehne: () => lobby.buehne, esc, kopf: kopfHtml, titel: titelHtml });
 function ehrungAus() { ehrung.stopp(); document.body.classList.remove('ehrung-an'); }
