@@ -1,10 +1,30 @@
 // IDs von Skins, Gleitern, Siegesposen, Messern und Spielerkarten (Banner, Profilbild, Titel) für den Server (ohne Modelle): Prüfung von hello/look und zufällige Bots.
+// Outfits der Serien (characters/skins/serien.js)
+export const SERIEN_IDS = [
+  'kapitaen-kumulus', 'die-nachteule', 'turbo-tina', 'herr-gemuese', 'frau-raureif', 'donnerwart', 'der-blechbaron', 'schildmaid-sigrun',
+  'magnet-manni', 'schattenkatze', 'supertoni', 'quantenquirl', 'kurt-pfeilfein', 'meteorit-mira', 'kosmonautin-kira', 'mondschlosser-max',
+  'admiral-aschfahl', 'glimmermeisterin', 'lehrling-pelle', 'helmjaegerin', 'ziggi-von-zeta', 'grauer-gustav', 'droide-piepsi', 'goldi-protokoll',
+  'leerenlaeufer', 'pilotin-polaris', 'ninja-nebel', 'ninja-kirsche', 'ninja-giftgruen', 'samurai-sturm', 'stachel-sora', 'silber-saya',
+  'fuchsmaske', 'mecha-mika', 'mondkriegerin', 'kampfmoench', 'ritter-rost', 'schwarzritter', 'goldritterin', 'drachenritter',
+  'magier-murmel', 'hexe-holunder', 'waldlaeuferin', 'wikinger-wulf', 'koenig-kurt', 'prinzessin-pfeffer', 'hofnarr-hannes', 'barbarin-berta',
+  'paladin-pius', 'fee-funkel', 'steingolem', 'kuerbis-kalle', 'klapper-klaus', 'neon-knochen', 'graf-gurgel', 'werwolf-willi',
+  'frisch-gewickelt', 'bettlaken-bernd', 'teufelchen-tom', 'engel-erna', 'doktor-schnabel', 'vogelscheuche-vera', 'kaeptn-modergrog', 'brummi-baer',
+  'panda-paula', 'hoppel-horst', 'rosa-hase', 'fuchs-frieda', 'wolfgang-wolf', 'loewe-leo', 'tiger-tilda', 'frosch-fred',
+  'hai-herbert', 'pinguin-paul', 'enten-emil', 'glueckssau-gisela', 'mieze-moni', 'dackel-detlef', 'dino-dennis', 'drache-doro',
+  'eisbaer-edda', 'bananen-benno', 'burger-boris', 'pommes-petra', 'donut-doris', 'tomaten-theo', 'orangen-ottilie', 'brokkoli-bert',
+  'ananas-anke', 'kaese-konrad', 'gurken-gabi', 'dosen-dieter', 'koechin-kaethe', 'nikolaus-norbert', 'weihnachtsfrau-wanda', 'wichtel-willibald',
+  'rentier-ronny', 'schneemann-sven', 'lebkuchen-lotte', 'nussknacker-nils', 'christbaum-christa', 'paeckchen-pia', 'krampus-korbinian', 'ski-silke',
+  'gluehwein-gerd', 'stuermer-stefan', 'torfrau-tanja', 'korbjaeger-kevin', 'boxer-bodo', 'rockerin-rosa', 'dj-donnerbass', 'popstar-lilo',
+  'lil-ruecklicht', 'feuerwehr-fiona', 'polier-pohl', 'rallye-rolf', 'taucher-tim', 'agent-anton', 'direktorin-dagmar', 'sheriff-sepp',
+  'lasso-lara', 'piratin-pola', 'zirkus-zampano', 'clown-kuno', 'opa-ottmar', 'oma-ortrud'];
 export const SKIN_IDS = ['wanderer', 'pfadfinderin', 'moos-laeufer', 'pilzpilot', 'kaktuskumpel', 'kupferfalke', 'glutschmied',
   'tiefseetaucher', 'nebelfuchs', 'sturmkraehe', 'frostzacke', 'blechwanderer', 'lichtritter',
   'ombrellone-olivio', 'raviolo-rotolante', 'pantofola-pazza', 'melanzana-maestro', 'lampadino-lunatico', 'tostapane-turbo',
   'formaggio-fortezza', 'spaghettone-spaziale',
   'bob-moos', 'der-stein', 'roundhouse-karl', 'herr-docht', 'elan-rakete', 'chef-bruell', 'onkel-schnupp', 'billie-eilig', 'stahl-toni', 'kristallo-sieben', 'elwis', 'tayla-flink',
-  'der-frittenchef', 'don-gastro', 'herr-zufrieden', 'kaeptn-protz', 'lady-glamour', 'masse-maxe', 'der-kock'];
+  'der-frittenchef', 'don-gastro', 'herr-zufrieden', 'kaeptn-protz', 'lady-glamour', 'masse-maxe', 'der-kock', ...SERIEN_IDS];
+// Bots ziehen nur aus jedem vierten Outfit: höchstens so viele verschiedene Figurennetze wie vor den Serien (Ladezeit, Speicher)
+export const BOT_SKIN_IDS = SKIN_IDS.filter((_, i) => i % 4 === 0).slice(0, 41);
 export const GLIDER_IDS = ['standard', 'pizza-schirm', 'melonensegel', 'papierflieger', 'ballonbuendel', 'blaetterdrache', 'sternenfaenger',
   'pfannenwender', 'spielzeugrakete', 'roter-teppich', 'e-gitarre', 'goldschirm'];
 export const SIEGPOSE_IDS = ['stolz', 'siegesruf', 'wache', 'jubel', 'salut', 'staubfrei', 'herzensgruss', 'schulterwaffe',
