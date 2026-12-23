@@ -47,7 +47,7 @@ const STOFFE = {
   moebel: { surf: 'holz', kachel: [1.6, 0.6], staerke: 0.35, farbe: 0.8, roughness: 0.5, wetter: 'sauber' }, gold: { surf: 'metall', kachel: 1.5, staerke: 0.15, farbe: 0.3, roughness: 0.3, metalness: 0.9, wetter: 'sauber' },
   tuch: { surf: 'stoff', kachel: 2.6, staerke: 0.6, farbe: 0.7, roughness: 0.96, wetter: 'sauber' }, blank: { surf: 'metall', kachel: 1.4, staerke: 0.2, farbe: 0.3, roughness: 0.36, metalness: 0.75, wetter: 'sauber' },
   kacheln: { surf: 'beton', kachel: 0.6, staerke: 0.05, farbe: 0.12, roughness: 0.34, spiegel: true, wetter: 'kacheln' }, // Bäder, Küchen, Läden der Stadthäuser
-  leuchte: { surf: false, roughness: 0.6, emissive: 0xffdfae, emissiveIntensity: 1.5 }, hecke: { surf: 'gras', kachel: 1.1, staerke: 1.6, roughness: 0.96, wetter: 'sauber' },
+  leuchte: { surf: false, roughness: 0.6, emissive: 0xffdfae, emissiveIntensity: 1.5, raumlicht: true }, hecke: { surf: 'gras', kachel: 1.1, staerke: 1.6, roughness: 0.96, wetter: 'sauber' },
 };
 const _farben = new Map(), RUND = /^(Cylinder|Cone|Lathe|Sphere|Torus)/;
 // Faserrichtung und Abmessungen eines Bauteils aus seinen (schon gedrehten) Eckpunkten

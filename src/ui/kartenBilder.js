@@ -17,5 +17,6 @@ import reichstag from '../../texturen/karten/reichstag.webp';
 import grandcentral from '../../texturen/karten/grandcentral.webp';
 import luxor from '../../texturen/karten/luxor.webp';
 import himeji from '../../texturen/karten/himeji.webp';
-const BILD = { insel, fjord, mesa, delta, stadt, ahrweiler, viertel, weisseshaus, bank, alcatraz, louvre, wiesn, reichstag, grandcentral, luxor, himeji, zufall, 'zufall-klein': zufallKlein };
+import calvarienberg from '../../texturen/karten/calvarienberg.webp';
+const BILD = { insel, fjord, mesa, delta, stadt, ahrweiler, viertel, weisseshaus, bank, alcatraz, louvre, wiesn, reichstag, grandcentral, luxor, himeji, calvarienberg, zufall, 'zufall-klein': zufallKlein };
 export const kartenBild = (id) => BILD[id] || insel;

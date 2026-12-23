@@ -3,7 +3,7 @@
 import { createRequire } from 'node:module'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const HTML = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../dist/index.html'), ORDNER = process.argv[2] === '-' ? '' : process.argv[2], B = +(process.argv[4] || 1280), fehler = [], t0 = Date.now(); let offen = 0;
-const KLEIN = ['viertel', 'weisseshaus', 'bank', 'alcatraz', 'louvre', 'wiesn', 'reichstag', 'grandcentral', 'luxor', 'himeji'], KARTEN = process.argv[3]?.split(',') || ['insel', 'fjord', 'mesa', 'delta', 'stadt', 'ahrweiler', ...KLEIN];
+const KLEIN = ['viertel', 'weisseshaus', 'bank', 'alcatraz', 'louvre', 'wiesn', 'reichstag', 'grandcentral', 'luxor', 'himeji', 'calvarienberg'], KARTEN = process.argv[3]?.split(',') || ['insel', 'fjord', 'mesa', 'delta', 'stadt', 'ahrweiler', ...KLEIN];
 const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: B, height: Math.round(B * 9 / 16) } }); p.setDefaultTimeout(120000);
 p.on('pageerror', e => fehler.push('Ausnahme: ' + e.stack.slice(0, 600))); p.on('console', m => { if (m.type() === 'error') fehler.push(m.text().slice(0, 600)); });
 const w = (f, a) => p.evaluate(f, a), pruef = (ok, was, info = '') => { if (!ok) offen++; console.log(((Date.now() - t0) / 1000).toFixed(0).padStart(4) + ' s', ok ? 'ok    ' : 'FEHLER', was, info); };
@@ -18,7 +18,7 @@ try {
   });
   const waehle = async (id) => { // über die Pfeile im Menü, wie ein Spieler
     const art = id === 'zufall' ? null : KLEIN.includes(id) ? 'dm' : 'royale'; if (art) await w(a => document.querySelector(`#lbArten [data-art="${a}"]`).click(), art);
-    for (let i = 0; i < 8; i++) { if (await w(k => localStorage.getItem(localStorage.getItem('ww-spielart') === 'royale' ? 'ww-map' : 'ww-arena-map') === k, id)) return; await w(() => document.querySelector('#join [data-step=map][data-dir="1"]').click()); }
+    for (let i = 0; i < KLEIN.length + 3; i++) { if (await w(k => localStorage.getItem(localStorage.getItem('ww-spielart') === 'royale' ? 'ww-map' : 'ww-arena-map') === k, id)) return; await w(() => document.querySelector('#join [data-step=map][data-dir="1"]').click()); }
     throw new Error('Karte nicht wählbar: ' + id);
   };
   for (const id of KARTEN) {

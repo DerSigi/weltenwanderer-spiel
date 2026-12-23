@@ -12,7 +12,7 @@ const von = (typ) => P.objekte.filter(o => o.typ === typ);
 // Schiff und Stege: jeder Wegpunkt der Bots ist vom Übungsplatz aus erreichbar
 const start = N.naechster(LOBBY.x, heightAt(LOBBY.x, LOBBY.z), LOBBY.z, { weit: 6 }); let zahl = 0;
 for (const h of N.haeuser.filter(h => /^(steg|frachter)$/.test(h.art))) { zahl++; for (let i = h.von; i < h.bis; i++) assert.ok(N.weg(start, i), `${h.art}: ${N.punkt(i)} erreichbar`); }
-assert.equal(zahl, 4, 'ein Schiff, drei Stege');
+assert.equal(zahl, 6, 'ein Schiff, fünf Stege');
 // Wege auf dem Kai sind frei
 let kai = 0; for (let i = 0; i < P.netz.punkte.length; i++) for (let q = N.start[i]; q < N.start[i + 1]; q++) { const k = N.nachbar[q]; if (k < i || k >= P.netz.punkte.length || P.netz.punkte[i][0] > -499 || P.netz.punkte[k][0] > -499) continue; kai++; assert.ok(N.frei(i, k), `Weg am Kai ${N.punkt(i)} → ${N.punkt(k)} ist zu: ${N.grund}`); }
 assert.ok(kai > 45, kai + ' Wege am Kai');

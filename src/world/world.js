@@ -13,6 +13,8 @@ import { bodenTextur, createGras } from './gras.js';
 import { createWasser } from './wasser.js';
 import { wind } from '../nature/laub.js';
 import { baueStadt } from './stadt.js';
+import { Nahverkehr } from './nahverkehr.js';
+import { Geraete } from './geraete.js';
 import { Tueren } from './tueren.js';
 import { sammleInteraktives, inSchneise, PFOSTEN } from './interaktiv.js';
 import { kistenListe } from './kisten.js';
@@ -22,6 +24,7 @@ const VEGETATION = {
   fjord: { oak: 0.2, birch: 0.7, pine: 1.7, pineMin: 6, bush: 0.7, rock: 1.5, flowers: 0.35, grass: 0.6 },
   mesa: { oak: 0.04, birch: 0, pine: 0.04, bush: 0.45, rock: 2.2, rockSmall: 1.6, flowers: 0.12, grass: 0.22 },
   stadt: { oak: 0.34, birch: 0.25, pine: 0.02, bush: 0.3, rock: 0.02, rockSmall: 0.05, flowers: 0.12, grass: 0.8 },
+  calvarienberg: { oak: 5, birch: 2.5, pine: 1.2, pineMin: 0, bush: 1, rock: 0.2, rockSmall: 0.4, flowers: 1, grass: 1 },
   delta: { oak: 1.5, birch: 0.5, pine: 0.08, bush: 1.7, rock: 0.5, flowers: 1.1, grass: 1.1 },
 };
 
@@ -267,6 +270,8 @@ ROADS.push(
 const interaktiv = sammleInteraktives(placed, POIS, heightAt, (x, z) => roadDist(x, z) > 4 && !placed.some(o => Math.hypot(o.position.x - x, o.position.z - z) < (o.userData.footprint || 0) + 5));
 if (stadt) interaktiv.winden.push(...stadt.winden); // Kräne und Leuchtturm der Stadtkarte
 if (stadt) interaktiv.tueren = new Tueren(stadt.tueren); // Stadtkarten: Türen aller Häuser
+const verkehr = stadt && EX.verkehr ? new Nahverkehr(EX.verkehr, ctxFor) : null; colliders.verkehr = verkehr; // fahrende Bahn, Fähre, Aufzüge
+const geraete = stadt?.geraete.length ? new Geraete(stadt.geraete) : null; colliders.geraete = geraete; // Lichtschalter, Automaten, Radios
 colliders.tueren = interaktiv.tueren; colliders.glocken = interaktiv.glocken; // Collision übernimmt die beweglichen Blätter von hier
 { // feste Teile: Motorkästen der Winden und Pfosten der unteren Seilböcke
   const klotz = (w, h, d, x, y, z, ry, surf) => { const g = new THREE.BoxGeometry(w, h, d).rotateY(ry).translate(x, y + h / 2, z).toNonIndexed(); g.userData.oberflaeche = surf; colliders.push(g); };
@@ -308,7 +313,7 @@ const onRender = target.onBeforeRender = function(renderer, current, camera, ...
   if (camera.userData.umgebung) { if (stadt && lastEye.x === Infinity) stadt.inst.aktualisieren(camera.position, null); return; } // Aufnahme der Umgebungskarte: Pflanzen nicht umsortieren
   const eye = camera.position;
   const moved = lastEye.distanceToSquared(eye) >= 16 || lastDetail !== detailweite.wert, D = lastDetail = detailweite.wert, D2 = D * D;
-  if (!moved && lastRotation.angleTo(camera.quaternion)<.055 && Math.abs(lastFov-camera.fov)<2) return;
+  if (!moved && !stadt?.inst.neu && lastRotation.angleTo(camera.quaternion)<.055 && Math.abs(lastFov-camera.fov)<2) return;
   if (moved) { lastEye.copy(eye); for (const b of nahTeile) { const d = Math.hypot(b.x - eye.x, b.z - eye.z); for (const o of b.l) o.visible = d < (o.userData.fein ? 125 : 95) * D; } }
   lastRotation.copy(camera.quaternion);
   lastFov=camera.fov;
@@ -417,7 +422,7 @@ scene.add(clouds);
   // Diese Dinge erscheinen in Spiegelungen der Umgebungskarte
   for (const g of [terrain, water, ...placed]) g.traverse(o => o.layers.enable(1));
   colliders.interaktiv = interaktiv; colliders.kisten = (col) => kistenListe({ placed, POIS, beute: stadt?.beute }, col); // Winden, Seilrutschen und Kistenplätze für Bots
-  return { POIS, interaktiv, tueren: interaktiv.tueren.liste, animated, clouds, gras, terrain, water, colliders, placed, map: MAP_ID, dispose,
+  return { POIS, interaktiv, verkehr, geraete, tueren: interaktiv.tueren.liste, animated, clouds, gras, terrain, water, colliders, placed, map: MAP_ID, dispose,
     // nur Stadtkarten: Instanzen (für Collision), Kistenplätze, Hausgrundrisse, Plan
-    instanzen: stadt?.inst.liste, beute: stadt?.beute, grundrisse: stadt?.grundrisse, plan: stadt ? EX : null };
+    instanzen: stadt?.inst.liste, instanz: stadt?.inst, rolltreppen: stadt?.rolltreppen || [], beute: stadt?.beute, grundrisse: stadt?.grundrisse, plan: stadt ? EX : null };
 }

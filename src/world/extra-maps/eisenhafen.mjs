@@ -1,10 +1,12 @@
 // Eisenhafen 2.0: Hafen im Westen und Straßenleben, ergänzt den Plan aus stadt.mjs. Nur Daten, eigener Zufall: Häuser und Autos bleiben, wo sie sind.
 // plan.kais  [{ x, z, w, d }] befestigte Flächen über tiefem Wasser · plan.dampf [[x, z]] dampfende Kanaldeckel · plan.kraene [[x, z, Phase]] Drehkräne (stadtleben.js)
 import { HAUSTYPEN } from '../../buildings/stadt.js';
+import { EFEU, BILDER, KUERZEL } from '../../buildings/fassadenschmuck.js';
+import { aufzugAn } from '../../buildings/nahverkehr.js';
 
 const zufall = (s) => { const z = () => (s = (s * 48271) % 2147483647) / 2147483647; z(); z(); return z; };
 /** Halbe Maße [x, z] der Dinge auf dem Gehweg bei rot 0, dazu der Versatz ihrer Mitte nach vorn. */
-const MASS = { cafe1: [2.5, 0.6, 0.75], cafe2: [2.5, 0.6, 0.75], cafe3: [2.5, 0.6, 0.75], auslage: [1.35, 0.45, 0.52], tonnen: [1, 0.35, 0.42], blumenkasten: [0.9, 0.25, 0], kuebel: [0.4, 0.4, 0], aufsteller1: [0.33, 0.2, 0], aufsteller2: [0.33, 0.2, 0],
+const MASS = { cafe1: [2.5, 0.6, 0.75], cafe2: [2.5, 0.6, 0.75], cafe3: [2.5, 0.6, 0.75], auslage: [1.35, 0.45, 0.52], tonnen: [1, 0.35, 0.42], blumenkasten: [0.9, 0.25, 0], kuebel: [0.4, 0.4, 0], getraenke1: [0.5, 0.38, 0], getraenke2: [0.5, 0.38, 0], radio: [0.31, 0.22, 0], aufsteller1: [0.33, 0.2, 0], aufsteller2: [0.33, 0.2, 0],
   strassenbaum: [0.25, 0.25, 0], strassenbaum2: [0.35, 0.35, 0], zeitungskasten: [0.75, 0.2, 0], briefkasten: [0.28, 0.26, 0], telefon: [0.48, 0.42, 0], parkuhr: [0.06, 0.06, 0], fahrraeder: [1.05, 0.3, 0], litfass: [0.75, 0.75, 0], wartehaus: [1.82, 0.66, 0], bank: [1, 0.35, 0], beet: [1.5, 0.7, 0], fahnenmast: [0.15, 0.15, 0], brunnen: [5.3, 5.3, 0], eiche: [0.5, 0.5, 0] };
 /** Was schon auf dem Gehweg steht: Radius. */
 const RADIUS = { laterne: 0.35, ampel: 0.4, hydrant: 0.35, geruest: 3.4, kiosk: 2, stellung: 2.4, truemmer: 2.6, sperre: 3.2, muell: 1.4, seecontainer: 3.4, plakat: 4.2, plakat2: 4.2, leuchtwand: 5.4, leuchtwand2: 5.4, leuchtwand3: 5.4, leuchtwand4: 5.4, bus: 6, taxi: 3, wrack: 3, bank: 1.1, haltestelle: 0, hochbahn: 0 };
@@ -100,5 +102,35 @@ export function ausbau({ haeuser, bloecke, objekte, punkte, kanten, obj, pt, ket
   wasser('kutter3', KW - 26, 372, 1); wasser('kutter1', KW - 3.2, 330, 0); wasser('ruderboot', KW - 2.2, 306, 2);
   // Mole mit Leuchtturm, außen Wasserbausteine
   obj('leuchtturm', -640, 396, 0); for (let x = -643; x < -562; x += 10) { obj('steinwurf', x, 404, 1); } for (const q of [393, 399]) obj('steinwurf', -648, q, 0); for (let x = -643; x < -600; x += 10) obj('steinwurf', x, 388, 3); for (const x of [-575, -595, -615]) { obj('laterne', x, 389, 2); obj('bank', x - 6, 402, 2); }
-  return { kais, dampf, kraene };
+
+  // ---------- Nahverkehr zum Mitfahren (world/nahverkehr.js): zwei Hochbahnzüge, Fähre, Glasaufzüge ----------
+  const verkehr = [], NAMEN = ['BAHNHOF NORD', 'BAHNHOF OST', 'BAHNHOF MITTE', 'BAHNHOF SÜD'];
+  if (bahn) for (const [x, rot, phase] of [[1.72, 0, 0], [-1.72, 2, 0.5]]) verkehr.push({ art: 'bahn', x: bahn.x + x, y: 9.4, rot, halte: bahn.halte.map(q => q + 20), namen: NAMEN, phase }); // 9,4 = Gleisdeck
+  for (const [q, r] of [[-205, 1], [285, 8]]) { wasser('steg', KW, q, 3); kanten.push([pt(SP[0], q), reihen[r][0]]); } // Anleger; die Fähre legt am Stegkopf an
+  verkehr.push({ art: 'faehre', x: KW - 26.05 - 3.1, y: 0, rot: 0, halte: [-205, 285], namen: ['FISCHEREIHAFEN', 'LEUCHTTURM'], phase: 0 });
+  // Aufzüge an der Hofseite: erst der Turm, dann verteilt über die Stadt; der Platz vor der Hoftür muss frei sein
+  const lifte = [], rang = { nadel: 0, hoch2: 1, hoch1: 2, hoch3: 2, buero1: 3 }, HOECHSTENS = { nadel: 1, hoch1: 3, hoch2: 3, hoch3: 3, buero1: 3 }, anzahl = {};
+  for (const h of haeuser.filter(h => h.typ in rang).sort((a, b) => rang[a.typ] - rang[b.typ])) {
+    const A = aufzugAn(h.typ), rot = h.dir > 0 ? 0 : 2, hz = h.front - h.dir * HAUSTYPEN[h.typ].t / 2, x = h.x + h.dir * A.x, zz = hz + h.dir * A.z, vz = zz - h.dir * 1.2; if ((anzahl[h.typ] || 0) >= HOECHSTENS[h.typ] || lifte.some(l => Math.hypot(l[0] - x, l[1] - zz) < 150)) continue;
+    if (objekte.some(o => RADIUS[o.typ] && Math.abs(o.x - x) < 1.6 + RADIUS[o.typ] && Math.abs(o.z - vz) < 1.5 + RADIUS[o.typ] * 0.6)) continue;
+    lifte.push([x, zz]); anzahl[h.typ] = (anzahl[h.typ] || 0) + 1; obj('aufzug_' + h.typ, h.x, hz, rot); verkehr.push({ art: 'aufzug', x: +x.toFixed(3), y: G, z: +zz.toFixed(3), rot, hub: +A.hub.toFixed(3), haus: h.typ });
+  }
+  // ---------- Zum Benutzen: Getränkeautomaten und Radios (world/geraete.js), eigener Zufall ----------
+  const q = zufall(977), anWand = (h, t, versuche) => { const H = HAUSTYPEN[h.typ], m = Math.floor((H.b - 1) / 2.45), tuer = ((H.tuer ?? Math.floor(m / 2)) - (m - 1) / 2) * 2.45, frei = H.sockel ? 3 : 1.7, b = MASS[t][0]; for (let v = 0; v < versuche; v++) { const u = (q() - 0.5) * (H.b - 2 * b - 0.4); if (Math.abs(u - tuer) > frei + b && stelle(t, h.x + h.dir * u, h.front + h.dir * (MASS[t][1] + 0.06), h.dir > 0 ? 0 : 2)) return; } };
+  for (const h of haeuser) { const H = HAUSTYPEN[h.typ]; if (H.skelett) continue; const a = q(), b = q(), t = q() < 0.5 ? 'getraenke1' : 'getraenke2'; if (a < (H.geschaeft ? 0.5 : 0.22)) anWand(h, t, 8); if (b < (H.geschaeft ? 0.55 : 0.08)) anWand(h, 'radio', 8); }
+  if (bahn) for (const s of bahn.halte) for (const [x, r] of [[6.15, 3], [-6.15, 1]]) obj(r > 1 ? 'getraenke1' : 'getraenke2', bahn.x + x, s + 20 + (r > 1 ? 4.6 : -4.6), r, { y: 10.35 });
+  for (const [x, zz, r] of [[-545.2, -92, 1], [-545.2, 12, 1], [-545.2, 190, 1], [-503.9, -30, 3], [-503.9, 160, 3]]) stelle('radio', x, zz, r); for (const zz of [-60, 110, 250]) stelle('getraenke2', -504.2, zz, 3);
+  // ---------- Efeu und Graffiti an den Häusern (nur Optik, buildings/fassadenschmuck.js), eigener Zufall ----------
+  const e = zufall(613), nimm = (l) => l[Math.floor(e() * l.length)], art = (p, n) => p + (1 + Math.floor(e() * n)), licht = new Map(); for (const o of objekte) if (/^neon/.test(o.typ)) { const k = Math.round(o.z); if (!licht.has(k)) licht.set(k, []); licht.get(k).push(o.x); }
+  for (const h of haeuser) {
+    const H = HAUSTYPEN[h.typ]; if (H.skelett) continue; const m = Math.floor((H.b - 1) / 2.45), tuer = H.tuer ?? Math.floor(m / 2), boden = H.sockel ?? 0.12, dach = boden + H.n * (H.h ?? 3.4), rot = h.dir > 0 ? 0 : 2, hinten = h.front - h.dir * H.t, pfeiler = (k) => (k - m / 2) * 2.45; // Pfeiler k steht links von Achse k
+    const passt = Object.keys(EFEU).filter(t => EFEU[t] < dach - 0.6), wohn = !H.geschaeft && !H.erd && !H.schild && H.nutzung !== 'lager' && !H.turm;
+    if (wohn && !H.fahne && H.leiter !== 'vorn' && passt.length && e() < 0.42) { const l = []; for (let k = 1; k < m; k++) if (k !== tuer && k !== tuer + 1 && !(licht.get(Math.round(h.front)) || []).some(x => Math.abs(x - h.x - h.dir * pfeiler(k)) < 2.4)) l.push(k); if (l.length) obj(nimm(passt), h.x + h.dir * pfeiler(nimm(l)), h.front, rot, { y: +(G + boden).toFixed(2) }); }
+    if (H.nutzung !== 'lager' && !H.turm && H.leiter !== 'hinten' && passt.length && e() < 0.3) obj(nimm(passt), h.x + h.dir * pfeiler(1 + Math.floor(e() * (m - 1))), hinten, rot ? 0 : 2, { y: +(G + boden).toFixed(2) });
+    for (const [z0, r, s, p] of [[h.front, rot, h.dir, 0.3], [hinten, rot ? 0 : 2, -h.dir, 0.65]]) for (let v = 0; v < 2; v++) if (e() < p) { const k = 1 + Math.floor(e() * (m - 1)); if (m > 1 && !(s === h.dir && (H.geschaeft || k === tuer || k === tuer + 1))) obj(art('kuerzel', KUERZEL), h.x + h.dir * pfeiler(k), z0 + s * 0.005, r, { y: +(G + 0.45 + e() * 0.5).toFixed(2) }); }
+    // Freie Brandwand über dem niedrigeren Nachbarn: großes Schriftbild, vom Nachbardach aus gesprüht
+    for (const s of [-1, 1]) { const kante = h.x + s * H.b / 2, n = haeuser.find(o => o !== h && o.front === h.front && o.dir === h.dir && Math.abs(o.x - s * HAUSTYPEN[o.typ].b / 2 - kante) < 0.3); if (!n || H.seiten?.[s * h.dir < 0 ? 0 : 1]) continue; const N = HAUSTYPEN[n.typ], oben = (N.sockel ?? 0.12) + N.n * (N.h ?? 3.4); if (N.turm || dach - oben < 3 || e() < 0.35) continue; obj(art('graffiti', BILDER), kante + s * 0.005, h.front - h.dir * (H.t * 0.36 + e() * 3), s > 0 ? 1 : 3, { y: +(G + oben + 1.05).toFixed(2) }); }
+  }
+  for (const o of objekte.filter(o => /^(cont[123]|contoffen)$/.test(o.typ) && o.x < -500)) if (e() < 0.45) { const s = e() < 0.5 ? 1 : -1; if (o.rot % 2 === 0) obj(art('graffiti', BILDER), o.x + s * 1.27, o.z + (o.typ === 'cont3' ? 0 : (e() - 0.5) * 5), s > 0 ? 1 : 3, { y: +((o.y ?? G) + 0.16).toFixed(2) }); }
+  return { kais, dampf, kraene, verkehr };
 }

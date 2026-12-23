@@ -18,6 +18,7 @@ const POLSTER = [0x5a4a3c, 0x3f4a4c, 0x6a5a48, 0x4c3f3f].map(c => alsStoff(c, 's
 
 const LEISTE = alsStoff(0xcfcabd, 'wandrein');
 const W = 0.3, DECKE = 0.25, INNEN = 0.14; // Außenwand, Geschossdecke, Innenwand
+const DACHERDE = alsStoff(0x3d2f22, 'erde'), DACHGRUEN = [0x4a6e34, 0x5d7f3a, 0x3c5c38].map(c => alsStoff(c, 'glatt')), BLUETEN = [0xc23b55, 0xd9a52c, 0xb06ac2].map(c => alsStoff(c, 'glatt')), TUECHER = [0xd8d4c8, 0xc9d2da, 0x9a4a44, 0x55708f, 0xc9a860, 0x6f8f6a].map(c => alsStoff(c, 'tuch')), TOPF = alsStoff(0x9a5a3c, 'glatt');
 const zaehler = (s) => { s = (s * 7919 + 101) % 2147483647; const z = () => (s = (s * 48271) % 2147483647) / 2147483647; z(); z(); z(); return z; };
 
 /** Abstand Punkt–Strecke in der Ebene. */
@@ -45,8 +46,8 @@ export function haus(ctx, o) {
   const nutzung = o.nutzung || 'wohnen', erd = o.erd || nutzung, FARBE = stil === 'klinker' ? KLINKER : stil === 'kalk' ? KALK : BETON, ZIER = stil === 'beton' ? BETON : KALK;
   const xi = b / 2 - W, zi = t / 2 - W, Y = (k) => sockel + k * h, dachY = Y(n), X = b / 2, ZT = t / 2;
   S.innen = [X - 0.22, ZT - 0.22, 0, dachY - 0.1]; S.licht = true; S.mauer = false;
-  const navi = { p: [], k: [], aussen: [], fenster: [] }, tueren = [], beute = [], zimmer = [];
-  const EIN = einrichter(ctx, g, { innen: S.innen, geschaeft: o.geschaeft });
+  const navi = { p: [], k: [], aussen: [], fenster: [] }, tueren = [], beute = [], zimmer = [], scheiben = [], geraete = [];
+  const EIN = einrichter(ctx, g, { innen: S.innen, geschaeft: o.geschaeft, geraete });
   const kn = (x, y, zz) => navi.p.push([+x.toFixed(2), +y.toFixed(2), +zz.toFixed(2)]) - 1, kante = (a, c) => navi.k.push([a, c]);
   const kasten = (x0, x1, y0, y1, z0, z1, f, mod = S.modus) => { if (x1 - x0 < 0.005 || y1 - y0 < 0.005 || z1 - z0 < 0.005) return; S.add(f, new T.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), mod); };
   const steigen = [];
@@ -94,6 +95,8 @@ export function haus(ctx, o) {
     }
     voll(a, u1, y, y + hoch);
   }
+  /** Ganze Fensterscheibe merken: Mitte, halbe Breite, halbe Höhe; quer = steht entlang z (geht im Browser zu Bruch, game/zerstoerung.js). */
+  const scheibe = (achse, c, l, r, y0, y1) => { const [x, zz] = punkt(achse, c, (l + r) / 2); scheiben.push([x, (y0 + y1) / 2, zz, (r - l) / 2, (y1 - y0) / 2, achse === 'z' ? 1 : 0]); };
   const punkt = (achse, c, u) => achse === 'x' ? [u, c] : [c, u];
   function oeffnung(achse, c, y, aus, f, legen) {
     const l = f.u - f.b / 2, r = f.u + f.b / 2, y0 = y + f.y0, y1 = y + f.y1, D = aus ? W : INNEN, m = aus ? c - aus * W / 2 : c, hd = D / 2 + 0.03;
@@ -109,10 +112,11 @@ export function haus(ctx, o) {
         const mitte = y0 + (y1 - y0) * 0.5, off = S.z(); legen(l + k, r - k, y0, y0 + 0.05, m - 0.05, m + 0.05, F);
         if (!f.brett) { // Schiebefenster: obere Hälfte mit Scheibe, untere hochgeschoben oder zerschlagen
           legen(l + k, r - k, mitte - 0.025, mitte + 0.025, m - 0.04, m + 0.04, F);
+          if (off < 0.62) scheibe(achse, m, l + k, r - k, mitte, y1 - k);
           if (off < 0.62) legen(l + k, r - k, mitte, y1 - k, m - 0.006, m + 0.006, GLAS); else for (const s of [l + k, r - k]) { const q = 0.12 + S.z() * 0.2; legen(s === l + k ? s : s - q, s === l + k ? s + q : s, mitte + S.z() * 0.3, y1 - k, m - 0.005, m + 0.005, GLAS); }
         } else R.bretter(...(achse === 'x' ? [f.u, (y0 + y1) / 2, c + aus * 0.02] : [c + aus * 0.02, (y0 + y1) / 2, f.u]), achse === 'x' ? 0 : Math.PI / 2, f.b, y1 - y0, 5);
       }
-      if (f.art === 'schau') { for (const q of [-1, 1]) legen(f.u + q * f.b / 6 - 0.025, f.u + q * f.b / 6 + 0.025, y0, y1, m - 0.03, m + 0.03, F); legen(l, r, y1 - 0.62, y1 - 0.56, m - 0.03, m + 0.03, F); legen(l, r, y1 - 0.56, y1 - k, m - 0.005, m + 0.005, GLAS); }
+      if (f.art === 'schau') { scheibe(achse, m, l, r, y1 - 0.56, y1 - k); for (const q of [-1, 1]) legen(f.u + q * f.b / 6 - 0.025, f.u + q * f.b / 6 + 0.025, y0, y1, m - 0.03, m + 0.03, F); legen(l, r, y1 - 0.62, y1 - 0.56, m - 0.03, m + 0.03, F); legen(l, r, y1 - 0.56, y1 - k, m - 0.005, m + 0.005, GLAS); }
       if (f.art === 'loch') { const [x, zz] = punkt(achse, c, f.u); for (let i = 0; i < 9; i++) { const s = i % 2 ? 1 : -1, yy = y + S.z() * f.y1, q = 0.1 + S.z() * 0.16; legen(s > 0 ? r - q : l, s > 0 ? r : l + q, yy, yy + 0.09 + S.z() * 0.1, m - D / 2, m + D / 2, i % 3 ? KLINKER : PUTZ[2]); } R.schutt(...(achse === 'x' ? [x + 0.7, zz + (aus || 1) * 0.35] : [x + (aus || 1) * 0.35, zz + 0.7]), 0.5); }
     });
     if (aus && f.art !== 'tuer' && !skelett) optik(() => { legen(l - 0.1, r + 0.1, y0 - 0.12, y0, c + aus * 0.07, c - aus * 0.1, ZIER); legen(l - 0.12, r + 0.12, y1, y1 + 0.2, c + aus * 0.035, c - aus * 0.05, ZIER); });
@@ -177,7 +181,7 @@ export function haus(ctx, o) {
         for (const r of [p.A, p.B]) {
           const [quer, laengs] = p.achse === 'x' ? [r.z - tz, Math.abs(r.x - tx)] : [r.x - tx, Math.abs(r.z - tz)]; let v = r.k;
           if (laengs > Math.abs(quer) * 1.5) { const e = Math.sign(quer) * Math.min(0.85, Math.abs(quer)); v = p.achse === 'x' ? kn(tx, y, tz + e) : kn(tx + e, y, tz); kante(r.k, v); r.linien.push([navi.p[r.k], navi.p[v]]); } // flacher Winkel: erst gerade vor die Tür, sonst streift der Weg die Zarge
-          kante(v, q); r.linien.push([navi.p[v], navi.p[q]]); r.tuer.push([tx, tz]);
+          kante(v, q); r.linien.push([navi.p[v], navi.p[q]]); r.tuer.push([tx, tz, breit, p.achse]);
         }
       }
       if (!skelett || p.A.treppe || p.B.treppe) wand(p.achse, p.c, p.u0 - (p.achse === 'x' ? 0 : INNEN / 2), p.u1 + (p.achse === 'x' ? 0 : INNEN / 2), y, h - DECKE, 0, oe, FARBE, skelett ? BETON : wf, skelett ? [] : [{ r: p.A, s: seiteVon(p.A, p) }, { r: p.B, s: seiteVon(p.B, p) }]);
@@ -228,6 +232,7 @@ export function haus(ctx, o) {
     }
     if (!belegt(-1, 1, -1, 1) && b > 11 && o.wasserturm) wasserturm(-seite * (xi - 2.6), y, -zi + 2.6);
     beute.push({ x: -seite * (xi - 1.2), y, z: zi - 1.3, rot: Math.PI, dach: true });
+    if (!skelett) dachleben(y, [...auf.map(([x, q]) => [x, q, 1.5, 1.2]), [-seite * (xi - 1.2), zi - 1.3, 1.1, 1.1], ...(b > 11 && o.wasserturm ? [[-seite * (xi - 2.6), -zi + 2.6, 1.5, 1.5]] : []), ...(o.nutzung === 'buero' ? [[-seite * (X - 2.6), -zi + 1.5, 2.2, 2.6]] : [])], (x0, x1, z0, z1) => belegt(x0, x1, z0, z1) || z0 < hz + 1.7 && x1 > TB - 0.7 && x0 < TE + 0.7, [navi.p[d2], navi.p[dm]], TB, TE, hz, hh);
   }
   for (const [p, k] of navi.steigen) kante(p, treppenPunkt[k]);
   delete navi.steigen; delete navi.offen;
@@ -243,7 +248,7 @@ export function haus(ctx, o) {
   function fertig() {
     for (const i of o.scharnier || []) if (tueren[i]) tueren[i].ry += Math.PI; // Tür schlägt an der anderen Seite an, sonst steht das offene Blatt im Weg (prüft tools/test-interaktiv.mjs)
     const hoehe = turm.reduce((m, q) => Math.max(m, dachY + q[2] * h), dachY + 2.8);
-    g.userData = { name: o.name, footprint: Math.hypot(X, ZT), hoehe, masse: [b, t], navi, steigen, tueren, beute, raeume: zimmer, stockwerke: n }; return g;
+    g.userData = { name: o.name, footprint: Math.hypot(X, ZT), hoehe, masse: [b, t], navi, steigen, tueren, beute, raeume: zimmer, stockwerke: n, scheiben, geraete }; return g;
   }
   /** Einfassung mit Sturz, Vordach (nicht unter Markisen) und Lampe an der Haustür. */
   function haustuer(u, c, aus, y) {
@@ -310,6 +315,28 @@ export function haus(ctx, o) {
     let y = dachY; for (const [tb, tt, ts, tz = 0, tx = 0] of turm) { const hoch = ts * 3.4; const y1 = Math.round((y + hoch) / 3.4) * 3.4; kasten(tx - tb / 2, tx + tb / 2, y, y1, tz - tt / 2, tz + tt / 2, FASSADE); optik(() => { for (const s of [-1, 1]) kasten(tx - tb / 2 - 0.12, tx + tb / 2 + 0.12, y1 - 0.5, y1 + 0.9, tz + s * (tt / 2) - 0.2, tz + s * (tt / 2) + 0.2, KALK); for (const s of [-1, 1]) kasten(tx + s * (tb / 2) - 0.2, tx + s * (tb / 2) + 0.2, y1 - 0.5, y1 + 0.9, tz - tt / 2, tz + tt / 2, KALK); }); y = y1; }
     if (turm.length) { const [tb, tt, , tz = 0, tx = 0] = turm[turm.length - 1]; kasten(tx - tb * 0.22, tx + tb * 0.22, y, y + 3.6, tz - tt * 0.22, tz + tt * 0.22, BLECH); if (o.spitze) { S.add(KALK, new T.CylinderGeometry(tb * 0.16, tb * 0.34, 9, 8).translate(tx, y + 8, tz)); S.add(STAHL, new T.CylinderGeometry(0.15, tb * 0.13, o.spitze, 8).translate(tx, y + 12.5 + o.spitze / 2, tz)); } }
   }
+  /** Was auf Dächern steht: Hochbeete, Liegen, Pergola mit Lichterkette, Taubenschlag, Oberlicht, Antennen, Schüsseln, Schornsteine, Wäsche. Eigener Zufall, meidet voll [[x, z, hx, hz]], Ausstieg und Laufweg. */
+  function dachleben(y, voll, tabu, weg, TB, TE, hz, hh) {
+    const r = zaehler((o.plan ?? 1) * 53 + 9), wohnt = nutzung === 'wohnen', nimm = (l) => l[Math.floor(r() * l.length)], rund = (f, a, c, l, x, v, q, n = 8, d = [0, 0, 0]) => S.setz(f, new T.CylinderGeometry(a, c, l, n), [x, v, q], d);
+    const platz = (hx, hz, rand = 0.75) => { for (let v = 0; v < 40; v++) { const x = (r() - 0.5) * 2 * (xi - hx - rand), q = (r() - 0.5) * 2 * (zi - hz - rand); if (xi < hx + rand || tabu(x - hx - 0.5, x + hx + 0.5, q - hz - 0.5, q + hz + 0.5) || voll.some(e => Math.abs(e[0] - x) < e[2] + hx + 0.45 && Math.abs(e[1] - q) < e[3] + hz + 0.45) || schneidet(x, q, hx, hz, ...weg, 0.6)) continue; voll.push([x, q, hx, hz]); return [x, q]; } return null; };
+    const r2 = zaehler((o.plan ?? 1) * 59 + 3); // Kleinkram: je Detailstufe verschieden viel, darf die Plätze nicht verschieben
+    const busch = (x, v, q, g0, f) => { if (nah) for (let i = 0; i < 5; i++) S.setz(f, new T.IcosahedronGeometry(g0 * (0.6 + r2() * 0.4), 0), [x + (r2() - 0.5) * g0 * 1.6, v + r2() * g0, q + (r2() - 0.5) * g0 * 1.6], [r2() * 3, r2() * 3, 0]); else S.setz(f, new T.IcosahedronGeometry(g0 * 1.25, 0), [x, v + g0 * 0.5, q]); };
+    const DING = {
+      beet(p = platz(1.1, 0.45)) { if (!p) return; const [x, q] = p; kasten(x - 1.1, x + 1.1, y, y + 0.55, q - 0.42, q + 0.42, DIELE); optik(() => { if (fern) return; kasten(x - 1.02, x + 1.02, y + 0.55, y + 0.57, q - 0.35, q + 0.35, DACHERDE); for (let i = 0; i < 5; i++) { const u = x - 0.85 + i * 0.42; busch(u, y + 0.62, q, 0.17, DACHGRUEN[(i + (o.plan ?? 0)) % 3]); if (nah && i % 2) for (let j = 0; j < 4; j++) S.setz(BLUETEN[(i + (o.plan ?? 0)) % 3], new T.IcosahedronGeometry(0.045, 0), [u + (r2() - 0.5) * 0.35, y + 0.86 + r2() * 0.08, q + (r2() - 0.5) * 0.35]); } }); },
+      liege(p = platz(0.9, 1.0)) { if (!p) return; const [x, q] = p; optik(() => { if (fern) return; for (const s of [-1, 1]) { const u = x + s * 0.45, f = POLSTER[s > 0 ? 1 : 0]; S.setz(f, new T.BoxGeometry(0.58, 0.05, 1.15), [u, y + 0.34, q + 0.22]); S.setz(f, new T.BoxGeometry(0.58, 0.05, 0.75), [u, y + 0.56, q - 0.6], [0.75, 0, 0]); if (nah) for (const c of [-0.26, 0.26]) for (const e of [-0.3, 0.7]) kasten(u + c - 0.02, u + c + 0.02, y, y + 0.33, q + e - 0.02, q + e + 0.02, DIELE); } }); },
+      pergola(p = platz(1.6, 1.3)) { if (!p) return; const [x, q] = p; for (const u of [-1.5, 1.5]) for (const c of [-1.2, 1.2]) kasten(x + u - 0.06, x + u + 0.06, y, y + 2.35, q + c - 0.06, q + c + 0.06, DIELE); nur(() => kasten(x - 0.8, x + 0.8, y, y + 0.75, q - 0.35, q + 0.35, DIELE)); optik(() => { for (const c of [-1.2, 1.2]) kasten(x - 1.75, x + 1.75, y + 2.35, y + 2.47, q + c - 0.05, q + c + 0.05, DIELE); if (fern) return; for (let i = 0; i < 9; i++) kasten(x - 1.6 + i * 0.4 - 0.03, x - 1.6 + i * 0.4 + 0.03, y + 2.47, y + 2.55, q - 1.45, q + 1.45, DIELE); for (const l of [-0.75, 0.75]) kasten(x - 1.1, x + 1.1, y + 0.4, y + 0.46, q + l - 0.2, q + l + 0.2, DIELE); if (!nah) return; for (const l of [-0.75, 0.75]) for (const u of [-0.95, 0.95]) kasten(x + u - 0.03, x + u + 0.03, y, y + 0.4, q + l - 0.17, q + l + 0.17, DIELE); kasten(x - 0.8, x + 0.8, y + 0.7, y + 0.75, q - 0.35, q + 0.35, DIELE); for (const u of [-0.6, 0.6]) kasten(x + u - 0.04, x + u + 0.04, y, y + 0.7, q - 0.25, q + 0.25, DIELE);
+        for (const c of [-1.2, 1.2]) for (let i = 0; i < 9; i++) S.setz(F0.leuchte, new T.IcosahedronGeometry(0.045, 0), [x - 1.4 + i * 0.35, y + 2.24 - Math.sin((i % 4) / 4 * Math.PI) * 0.1, q + c]); }); },
+      tauben(p = platz(1.1, 0.8)) { if (!p) return; const [x, q] = p; kasten(x - 1, x + 1, y + 0.35, y + 1.75, q - 0.7, q + 0.7, DIELE); optik(() => { S.setz(DACHPAPPE, new T.BoxGeometry(2.3, 0.07, 1.8), [x, y + 1.86, q], [0.14, 0, 0]); if (fern) return; for (const u of [-0.9, 0.9]) for (const c of [-0.6, 0.6]) kasten(x + u - 0.05, x + u + 0.05, y, y + 0.35, q + c - 0.05, q + c + 0.05, DIELE); if (nah) { for (let i = 0; i < 5; i++) for (let k = 0; k < 2; k++) kasten(x - 0.8 + i * 0.36, x - 0.62 + i * 0.36, y + 0.65 + k * 0.5, y + 0.88 + k * 0.5, q + 0.7, q + 0.71, RAHMEN); kasten(x - 0.95, x + 0.95, y + 0.58, y + 0.61, q + 0.7, q + 0.92, DIELE); } }); },
+      oberlicht(p = platz(1.2, 0.8)) { if (!p) return; const [x, q] = p; kasten(x - 1.2, x + 1.2, y, y + 0.5, q - 0.8, q + 0.8, BLECH); nur(() => { for (const s of [-1, 1]) S.setz(BLECH, new T.BoxGeometry(2.3, 0.05, 0.95), [x, y + 0.72, q + s * 0.4], [s * 0.52, 0, 0]); }); optik(() => { if (fern) return; for (const s of [-1, 1]) S.setz(F0.leuchte, new T.BoxGeometry(2.3, 0.03, 0.95), [x, y + 0.72, q + s * 0.4], [s * 0.52, 0, 0]); if (nah) for (let i = 0; i < 6; i++) for (const s of [-1, 1]) S.setz(STAHL, new T.BoxGeometry(0.05, 0.05, 0.98), [x - 1.15 + i * 0.46, y + 0.735, q + s * 0.4], [s * 0.52, 0, 0]); }); },
+      waesche(p = platz(2.2, 0.7)) { if (!p) return; const [x, q] = p; optik(() => { if (fern) return; for (const s of [-1, 1]) { rund(STAHL, 0.035, 0.04, 2.1, x + s * 2.1, y + 1.05, q, 6); kasten(x + s * 2.1 - 0.03, x + s * 2.1 + 0.03, y + 2.02, y + 2.08, q - 0.55, q + 0.55, STAHL); } for (const c of [-0.5, 0, 0.5]) { kasten(x - 2.1, x + 2.1, y + 2.04, y + 2.05, q + c - 0.005, q + c + 0.005, RAHMEN); for (let u = -1.85; u < 1.6;) { const w = 0.35 + r2() * 0.75, l = w > 0.8 ? 1.15 : 0.45 + r2() * 0.45; if (r2() < 0.82 && u + w < 2) S.setz(TUECHER[Math.floor(r2() * 6)], new T.BoxGeometry(w, l, 0.015), [x + u + w / 2, y + 2.04 - l / 2, q + c], [(r2() - 0.5) * 0.14, 0, 0]); u += w + 0.08; } } }); },
+      antenne(p = platz(0.3, 0.3)) { if (!p) return; const [x, q] = p, h1 = 3.2 + r() * 1.8; optik(() => { rund(STAHL, 0.03, 0.045, h1, x, y + h1 / 2, q, 5); if (fern) return; for (let k = 0; k < 2; k++) { const v = y + h1 - 0.15 - k * 0.95, a = r2() * 3; S.setz(STAHL, new T.BoxGeometry(1.5, 0.03, 0.03), [x, v, q], [0, a, 0]); for (let i = 0; i < 6; i++) { const u = -0.68 + i * 0.27; S.setz(STAHL, new T.BoxGeometry(0.018, 0.018, 0.75 - i * 0.07), [x + Math.cos(a) * u, v, q - Math.sin(a) * u], [0, a, 0]); } } if (nah) for (let i = 0; i < 3; i++) { const a = i * 2.09; S.setz(STAHL, new T.CylinderGeometry(0.006, 0.006, Math.hypot(h1 * 0.7, 1.1), 3), [x + Math.cos(a) * 0.55, y + h1 * 0.35, q + Math.sin(a) * 0.55], [Math.sin(a) * -Math.atan2(1.1, h1 * 0.7), 0, Math.cos(a) * Math.atan2(1.1, h1 * 0.7)]); } }); },
+      schuessel(p = platz(0.45, 0.45)) { if (!p) return; const [x, q] = p; nur(() => rund(WEISS, 0.42, 0.12, 0.13, x, y + 0.95, q + 0.1, 8, [1.0, 0.5, 0])); optik(() => { if (fern) return; rund(STAHL, 0.03, 0.03, 0.8, x, y + 0.4, q, 6); rund(WEISS, 0.42, 0.12, 0.13, x, y + 0.95, q + 0.1, nah ? 16 : 8, [1.0, 0.5, 0]); if (nah) S.setz(STAHL, new T.BoxGeometry(0.02, 0.02, 0.5), [x + 0.12, y + 1.15, q + 0.34], [-0.5, 0.5, 0]); }); },
+      schlot(p = platz(0.55, 0.4)) { if (!p) return; const [x, q] = p; kasten(x - 0.5, x + 0.5, y, y + 1.5, q - 0.32, q + 0.32, stil === 'klinker' ? KLINKER : BETON); optik(() => { kasten(x - 0.56, x + 0.56, y + 1.5, y + 1.6, q - 0.38, q + 0.38, ZIER); if (!fern) for (const u of [-0.25, 0.25]) rund(TOPF, 0.12, 0.15, 0.4, x + u, y + 1.8, q, nah ? 12 : 6); }); },
+    };
+    const plan = wohnt ? ['schlot', nimm(['pergola', 'tauben', 'waesche']), 'beet', 'waesche', 'liege', 'antenne', 'schuessel', 'beet', 'schlot', 'schuessel'] : nutzung === 'lager' ? ['oberlicht', 'oberlicht', 'oberlicht', 'antenne', 'schuessel', 'schlot'] : ['oberlicht', 'antenne', 'schuessel', 'pergola', 'beet', 'beet', 'antenne', 'schuessel'];
+    for (const d of plan.slice(0, b < 10 ? 6 : 10)) DING[d]();
+    if (nah && !ctx.nurKollision && typeof document !== 'undefined') S.setz(F0.leuchte, new T.BoxGeometry(0.3, 0.12, 0.1), [(TB + TE) / 2, y + 2.42, hz + 0.16]); // Lampe über der Dachtür
+  }
   function wasserturm(x, y, q) {
     for (const a of [-1, 1]) for (const c of [-1, 1]) kasten(x + a * 0.95 - 0.07, x + a * 0.95 + 0.07, y, y + 3, q + c * 0.95 - 0.07, q + c * 0.95 + 0.07, STAHL);
     kasten(x - 1.2, x + 1.2, y + 3, y + 3.16, q - 1.2, q + 1.2, STAHL); S.add(DIELE, new T.CylinderGeometry(1.25, 1.3, 2.6, 14).translate(x, y + 4.46, q)); S.add(DACHPAPPE, new T.ConeGeometry(1.45, 0.9, 14).translate(x, y + 6.2, q));
@@ -340,6 +367,19 @@ export function haus(ctx, o) {
     for (const f of (r.fen || []).filter((_, i) => i % 2 === 0).slice(0, 2)) { const p = [f[0], y, f[1]], i = kn(...p); kante(r.k, i); navi.fenster.push([i, +f[2].toFixed(2)]); r.linien.push([c, p]); }
     if (!nah) return; // eigener Zufallszähler je Raum: Möbel können den Grundriss nie verschieben
     EIN.raum(r, y, h - DECKE, zaehler((o.plan ?? 1) * 1000 + k * 40 + i), (x, q, rot) => beute.push({ x, y, z: q, rot, raum: r.art }));
+    if (RAUM[r.art]?.licht) schalter(r, y);
+  }
+  /** Lichtschalter neben der ersten Tür mit freiem Platz daneben. */
+  function schalter(r, y) {
+    for (const [tx, tz, breit, achse] of r.tuer) {
+      if (!achse) continue; const x = achse === 'x', [m, l0, l1] = x ? [tx, r.x0, r.x1] : [tz, r.z0, r.z1], s = Math.sign(x ? r.z - tz : r.x - tx), c = (x ? tz : tx) + s * INNEN / 2;
+      for (const d of [1, -1]) {
+        const u = m + d * (breit / 2 + 0.2); if (u < l0 + 0.2 || u > l1 - 0.2 || r.tuer.some(t => t[0] !== tx && t[3] === achse && Math.abs((x ? t[1] - tz : t[0] - tx)) < 0.1 && Math.abs((x ? t[0] : t[1]) - u) < t[2] / 2 + 0.15)) continue;
+        const i = (a, b) => Math.abs(a) > b - 0.02 ? a + Math.sign(a) * 0.02 : null, p = [x ? u : c, y + 1.15, x ? c : u];
+        geraete.push({ art: 'licht', x: p[0], y: p[1], z: p[2], box: [i(r.x0, xi) ?? r.x0 + 0.012, y - 0.01, i(r.z0, zi) ?? r.z0 + 0.012, i(r.x1, xi) ?? r.x1 - 0.012, y + h - DECKE + 0.005, i(r.z1, zi) ?? r.z1 - 0.012] });
+        EIN.schalter(...p, x, s); return;
+      }
+    }
   }
 
   // ---------- Grundriss ----------

@@ -9,14 +9,14 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 const KASTEN = alsStoff(0x17181b, 'lack'), geht = (ctx) => !ctx.nurKollision && typeof document !== 'undefined';
 const stoffe = new Map(), takt = []; // takt: { m, art, saat, hell } wird in leuchte() bewegt
 const css = (c, a = 1) => `rgba(${c >> 16},${c >> 8 & 255},${c & 255},${a})`;
-function stoff(T, key, w, h, malen, { art = 'ruhig', hell = 2.2, wieder = false } = {}) {
+export function stoff(T, key, w, h, malen, { art = 'ruhig', hell = 2.2, wieder = false } = {}) {
   let m = stoffe.get(key); if (m) return m;
   const c = document.createElement('canvas'); c.width = w; c.height = h; malen(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; if (wieder) t.wrapS = t.wrapT = T.RepeatWrapping;
   m = new T.MeshStandardMaterial({ color: 0x0b0b0d, roughness: 0.45, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: hell }); stoffe.set(key, m); takt.push({ m, t, art, hell, saat: stoffe.size * 7.3 }); return m;
 }
-const einfarbig = (T, farbe, hell, art = 'ruhig') => { const key = ['e', farbe, hell, art].join(); let m = stoffe.get(key); if (!m) { m = new T.MeshStandardMaterial({ color: 0x222222, roughness: 0.4, emissive: farbe, emissiveIntensity: hell }); stoffe.set(key, m); takt.push({ m, art, hell, saat: stoffe.size * 3.1 }); } return m; };
-const netz = (K, geo, m, schatten = false) => { const o = new K.T.Mesh(geo, m); o.userData.optik = true; o.castShadow = schatten; K.g.add(o); return o; };
-const platte = (K, m, b, h, x, y, z, ry = 0) => netz(K, new K.T.PlaneGeometry(b, h).rotateY(ry).translate(x, y, z), m);
+export const einfarbig = (T, farbe, hell, art = 'ruhig') => { const key = ['e', farbe, hell, art].join(); let m = stoffe.get(key); if (!m) { m = new T.MeshStandardMaterial({ color: 0x222222, roughness: 0.4, emissive: farbe, emissiveIntensity: hell }); stoffe.set(key, m); takt.push({ m, art, hell, saat: stoffe.size * 3.1 }); } return m; };
+export const netz = (K, geo, m, schatten = false) => { const o = new K.T.Mesh(geo, m); o.userData.optik = true; o.castShadow = schatten; K.g.add(o); return o; };
+export const platte = (K, m, b, h, x, y, z, ry = 0) => netz(K, new K.T.PlaneGeometry(b, h).rotateY(ry).translate(x, y, z), m);
 
 /** Bewegt alle Lichter: Flackern defekter Röhren, Pulsieren, wandernde LEDs, laufende Schrift. */
 export function leuchte(t) {
@@ -60,10 +60,13 @@ const laufschrift = (nr) => (ctx) => {
   const K = start(ctx), b = 9, h = 0.8, farbe = [GELB, GRUEN, ROT][nr]; K.optik(() => { K.kasten(-b / 2 - 0.1, b / 2 + 0.1, -0.05, h + 0.05, 0, 0.2, KASTEN); }); K.fertig('Laufschrift', 4.6);
   if (geht(ctx)) { const m = stoff(K.T, 'l' + nr, 4096, 64, (g, W, H) => { g.fillStyle = css(farbe); g.font = 'bold 50px Arial, sans-serif'; g.textBaseline = 'middle'; const w = g.measureText(LAUFTEXT[nr]).width; g.save(); g.scale(W / w, 1); g.fillText(LAUFTEXT[nr], 0, H * 0.54); g.restore(); g.fillStyle = 'rgba(0,0,0,.8)'; for (let x = 0; x < W; x += 5) g.fillRect(x, 0, 1.6, H); for (let y = 0; y < H; y += 5) g.fillRect(0, y, W, 1.6); }, { art: 'lauf', hell: 3, wieder: true }); const p = platte(K, m, b, h, 0, h / 2, 0.206), uv = p.geometry.attributes.uv, anteil = b / h * 64 / 4096; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * anteil); } return K.g;
 };
+const LEDFARBEN = [[TUERKIS, BLAU], [ROSA, 0x8a5cff], [GELB, ROT]];
+/** Stoff der wandernden LED-Leisten, nr 0 türkis, 1 rosa, 2 gelb; eine Wiederholung je 12 m. */
+export const ledStoff = (T, nr) => stoff(T, 'k' + nr, 8, 256, (g, W, H) => { const v = g.createLinearGradient(0, 0, 0, H); v.addColorStop(0, css(LEDFARBEN[nr][0])); v.addColorStop(0.35, css(LEDFARBEN[nr][1])); v.addColorStop(0.7, css(LEDFARBEN[nr][1], 0.25)); v.addColorStop(1, css(LEDFARBEN[nr][0])); g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.fillStyle = v; g.fillRect(0, 0, W, H); }, { art: 'welle', hell: 2.4, wieder: true });
 /** Senkrechte LED-Leiste an einer Hausecke, Licht wandert nach oben. h = Länge in m. */
 const ledkante = (h, nr) => (ctx) => {
-  const K = start(ctx), F = [[TUERKIS, BLAU], [ROSA, 0x8a5cff], [GELB, ROT]][nr]; K.optik(() => { if (!K.fern) K.kasten(-0.13, 0.13, 0, h, 0, 0.07, KASTEN); }); K.fertig('LED-Leiste', 0.5, { hoehe: h });
-  if (geht(ctx)) { const m = stoff(K.T, 'k' + nr, 8, 256, (g, W, H) => { const v = g.createLinearGradient(0, 0, 0, H); v.addColorStop(0, css(F[0])); v.addColorStop(0.35, css(F[1])); v.addColorStop(0.7, css(F[1], 0.25)); v.addColorStop(1, css(F[0])); g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.fillStyle = v; g.fillRect(0, 0, W, H); }, { art: 'welle', hell: 2.4, wieder: true }), geo = new K.T.BoxGeometry(0.14, h, 0.05).translate(0, h / 2, 0.09), uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) * h / 12); netz(K, geo, m); } return K.g;
+  const K = start(ctx); K.optik(() => { if (!K.fern) K.kasten(-0.13, 0.13, 0, h, 0, 0.07, KASTEN); }); K.fertig('LED-Leiste', 0.5, { hoehe: h });
+  if (geht(ctx)) { const m = ledStoff(K.T, nr), geo = new K.T.BoxGeometry(0.14, h, 0.05).translate(0, h / 2, 0.09), uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) * h / 12); netz(K, geo, m); } return K.g;
 };
 /** Lichterkette quer über die Straße, entlang Z, Aufhängung auf y = 0. */
 const lichterkette = (l, bunt) => (ctx) => {

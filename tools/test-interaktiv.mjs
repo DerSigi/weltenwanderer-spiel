@@ -29,6 +29,9 @@ function durch(t, seite, quer = 0, { welt = col, ab = 1.5, mitte = false } = {})
   return -((p.x - t.x) * nx + (p.z - t.z) * nz);
 }
 
+/** Steht man am Startpunkt frei? In einem Möbelstück entscheidet sonst der Zufall, zu welcher Seite man herausrutscht. */
+function startFrei(welt, t, seite, ab) { const x = t.x + Math.sin(t.ry) * seite * ab, z = t.z + Math.cos(t.ry) * seite * ab, r = welt.capsule(fuss.set(x, boden(x, t.y + 0.3, z) + 0.47, z), 1.33, 0.35); return Math.hypot(r.dx, r.dz) < 0.02; }
+
 let n = 0;
 if (w.instanzen) { // Stadtkarten: zehntausende Türen, aber jeder Haustyp ist gleich gebaut. Jede Tür jedes Haustyps einmal.
   // In eingerichteten Häusern stehen Möbel und Wände nah an der Tür: offen heißt hier, sie versperrt nichts, was ohne sie frei wäre.
@@ -36,7 +39,7 @@ if (w.instanzen) { // Stadtkarten: zehntausende Türen, aber jeder Haustyp ist g
   for (const o of w.instanzen) for (let k = 0; k < (o.typ.daten.tueren || []).length; k++, id++) {
     if (da.has(o.typ.id + k)) continue; da.add(o.typ.id + k); const t = T.liste[id], ort = `${map} ${o.typ.id} Tür ${k} bei ${t.x.toFixed(1)}, ${t.y.toFixed(1)}, ${t.z.toFixed(1)}`; let seiten = 0;
     for (const seite of [1, -1]) {
-      let ab = 1.5, frei = 0; T.zuruecksetzen(); for (; ab > 0.55; ab -= 0.3) if ((frei = durch(t, seite, 0, { welt: ohne, ab, mitte: true })) > 0.4) break;
+      let ab, frei = 0; T.zuruecksetzen(); for (const streng of [true, false]) { for (ab = 1.5; ab > 0.55; ab -= 0.3) if ((!streng || startFrei(ohne, t, seite, ab)) && (frei = durch(t, seite, 0, { welt: ohne, ab, mitte: true })) > 0.4) break; if (frei > 0.4) break; }
       if (frei <= 0.4) continue; seiten++; const opt = { ab, mitte: true };
       if (durch(t, seite, 0, opt) >= 0) assert.fail(ort + ': zu, aber man kommt durch');
       for (const auf of [1, -1]) { T.setze(id, auf); zeit += 5000; const d = durch(t, seite, 0, opt); assert.ok(d > Math.min(1, frei - 0.15), `${ort}: offen (${auf}), aber versperrt von Seite ${seite}: ${d.toFixed(2)} statt ${frei.toFixed(2)}`); n++; }

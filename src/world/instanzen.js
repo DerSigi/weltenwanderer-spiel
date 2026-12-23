@@ -9,7 +9,7 @@ export const COS = [1, 0, -1, 0], SIN = [0, 1, 0, -1]; // rot 0–3 = Drehung um
 export const inWelt = (o, x, y, z) => [o.x + x * COS[o.rot] + z * SIN[o.rot], o.y + y, o.z - x * SIN[o.rot] + z * COS[o.rot]];
 
 /** Kollisionsdreiecke eines Modells zusammenfassen; teile = Oberfläche je Dreiecksbereich (für Einschläge), glas = hält nur Spieler auf, keine Strahlen (userData.durchschuss). */
-function kollision(gruppe) {
+export function kollision(gruppe) {
   const l = [], glas = [], teile = []; let n = 0; gruppe.updateMatrixWorld(true);
   gruppe.traverse(o => { if (!o.isMesh || o.userData.optik && !o.userData.durchschuss) return; const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(o.matrixWorld), a = g.attributes.position; if (o.userData.durchschuss) { glas.push(a.array); return; } l.push(a.array); n += a.count; teile.push(n, o.material?.userData?.surf || null); });
   if (!n) return null;
@@ -32,9 +32,16 @@ export class Instanzen {
   }
   add(id, x, y, z, rot = 0) { const t = this.typ(id), o = { typ: t, x, y, z, rot: ((rot % 4) + 4) % 4 }; t.liste.push(o); this.liste.push(o); return o; }
 
+  /** Tauscht das Aussehen gegen das beschädigte Modell (userData.kaputt) oder zurück. Die Kollision bleibt, wie sie ist. */
+  tausche(o, kaputt) {
+    const a = o.typ, b = a.daten.kaputt && this.typen.get(a.daten.kaputt); if (!b?.stufen.length || !!o.kaputt === kaputt) return false;
+    const [von, nach] = kaputt ? [a, b] : [b, a], i = von.liste.indexOf(o); von.liste.splice(i, 1); nach.liste.push(o); o.kaputt = kaputt; this.neu = true; return true; // neu: nächstes Bild verteilt neu, auch wenn die Kamera steht
+  }
+
   /** Zeichenpuffer anlegen. haus(id) = großes Modell: drei Stufen mit weiten Grenzen. */
   zeichnen(szene) {
     if (this.nurKollision) return;
+    for (const t of [...this.typen.values()]) if (t.daten.kaputt) this.typ(t.daten.kaputt).platz = t.liste.length;
     for (const t of this.typen.values()) {
       const H = t.daten.hoehe || 0; t.radius = Math.hypot(t.daten.footprint || 1, H / 2); t.mitte = H / 2; t.gross = !!H;
       t.grenzen = t.daten.klein ? [28, 120, 120] /* Kleinkram am Straßenrand: keine Fernstufe, Schatten nur nah */ : t.daten.masse ? [40, 260, Infinity] : t.gross ? [60, 300, Infinity] : [32, 110, (t.daten.footprint || 1) > 3.9 ? 900 : 380];
@@ -47,7 +54,7 @@ export class Instanzen {
         g.traverse(o => { if (!o.isMesh || !o.visible) return; const geo = o.matrixWorld.equals(EINS) ? o.geometry : o.geometry.clone().applyMatrix4(o.matrixWorld);
           const fach = o.userData.nahbei ? 3 : s;
           const im = new THREE.InstancedMesh(geo, o.material, 0);
-          im.instanceMatrix = t.puffer[fach] ||= new THREE.InstancedBufferAttribute(new Float32Array(t.liste.length * 16), 16).setUsage(THREE.DynamicDrawUsage);
+          im.instanceMatrix = t.puffer[fach] ||= new THREE.InstancedBufferAttribute(new Float32Array((t.platz || t.liste.length) * 16), 16).setUsage(THREE.DynamicDrawUsage);
           im.name = t.id + '/' + s; im.nahbei = !!o.userData.nahbei; im.count = 0; im.visible = false; im.frustumCulled = false; im.castShadow = o.castShadow && !(s === 0 && o.userData.fein) && !t.daten.schattenlos && !(s && t.daten.klein) && !(s === 2 && !t.gross); /* Schatten kleiner Dinge jenseits von 110 m sieht niemand */ im.receiveShadow = true; im.layers.enable(1); szene.add(im); m.push(im); });
         t.stufen.push(m);
       }
@@ -56,6 +63,7 @@ export class Instanzen {
   }
   /** Instanzen nach Entfernung und Blickfeld auf die Stufen verteilen. Zielfernrohr: Entfernung schrumpft mit dem Bildwinkel. detail = Detailweite aus den Grafikeinstellungen; ganz verschwinden darf dadurch nichts früher. */
   aktualisieren(auge, frustum, zoom = 1, detail = 1) {
+    this.neu = false;
     for (const t of this.typen.values()) {
       if (!t.stufen.length) continue;
       const n = t.anzahl, [g0, g1, g2] = t.grenzen;
@@ -87,7 +95,7 @@ const INNEN = 9, EINS = new THREE.Matrix4(), KUGEL = new THREE.Sphere();
 /** Kollision aller Instanzen: Raster aus Zellen, darin die Suchbäume der Typen. Von src/game/collision.js benutzt. */
 export class InstanzKollision {
   constructor(liste, zelle = 20) {
-    this.zelle = zelle; this.raster = new Map(); this.lauf = 0; this.ray = new THREE.Ray(); this.box = new THREE.Box3(); this.seg = new THREE.Line3(); this.a = new THREE.Vector3(); this.b = new THREE.Vector3(); this.treffer = [];
+    this.zelle = zelle; this.raster = new Map(); this.lauf = 0; this.box = new THREE.Box3(); this.a = new THREE.Vector3();
     for (const o of liste) {
       const k = o.typ.kol; if (!k) continue; const p = inWelt(o, k.box.min.x, k.box.min.y, k.box.min.z), q = inWelt(o, k.box.max.x, k.box.max.y, k.box.max.z);
       const e = { o, k, c: COS[o.rot], s: SIN[o.rot], lauf: 0, box: new THREE.Box3(new THREE.Vector3(Math.min(p[0], q[0]), p[1], Math.min(p[2], q[2])), new THREE.Vector3(Math.max(p[0], q[0]), q[1], Math.max(p[2], q[2]))) };
@@ -99,13 +107,7 @@ export class InstanzKollision {
     const Z = this.zelle, B = this.box.makeEmpty().expandByPoint(seg.start).expandByPoint(seg.end).expandByScalar(r), lauf = ++this.lauf; let bewegt = false;
     for (let i = Math.floor(B.min.x / Z); i <= Math.floor(B.max.x / Z); i++) for (let j = Math.floor(B.min.z / Z); j <= Math.floor(B.max.z / Z); j++) for (const e of this.raster.get(i * 4096 + j) || LEER) {
       if (e.lauf === lauf || !e.box.intersectsBox(B)) continue; e.lauf = lauf;
-      const L = this.seg, { o, c, s } = e, rein = (v, w) => { const x = w.x - o.x, z = w.z - o.z; v.set(x * c - z * s, w.y - o.y, x * s + z * c); }; rein(L.start, seg.start); rein(L.end, seg.end);
-      const lb = LB.makeEmpty().expandByPoint(L.start).expandByPoint(L.end).expandByScalar(r); let hier = false;
-      for (const { bvh } of e.k.glas ? [e.k, e.k.glas] : [e.k]) bvh.shapecast({ intersectsBounds: b => b.intersectsBox(lb), intersectsTriangle: tri => {
-        if (ausserhalb(tri, L, r)) return;
-        const d = tri.closestPointToSegment(L, this.a, this.b); if (d >= r) return; const dir = this.b.sub(this.a).normalize(); if (!isFinite(dir.x)) return;
-        L.start.addScaledVector(dir, r - d); L.end.addScaledVector(dir, r - d); hier = true; } });
-      if (hier) { bewegt = true; for (const [w, v] of [[seg.start, L.start], [seg.end, L.end]]) w.set(o.x + v.x * c + v.z * s, o.y + v.y, o.z - v.x * s + v.z * c); }
+      if (kapselAn(e, seg, r)) bewegt = true;
     }
     return bewegt;
   }
@@ -117,14 +119,33 @@ export class InstanzKollision {
     for (let n = 0; n < 400 && t <= grenze; n++) {
       for (const e of this.raster.get(i * 4096 + j) || LEER) {
         if (e.lauf === lauf) continue; e.lauf = lauf; const p = ray.intersectBox(e.box, this.a); if (!p || p.distanceTo(O) > grenze && !e.box.containsPoint(O)) continue;
-        const { o, c, s } = e, x = O.x - o.x, z = O.z - o.z; this.ray.origin.set(x * c - z * s, O.y - o.y, x * s + z * c); this.ray.direction.set(D.x * c - D.z * s, D.y, D.x * s + D.z * c);
-        const h = e.k.bvh.raycastFirst(this.ray, THREE.DoubleSide, 0, grenze); if (!h || h.distance > grenze) continue;
-        grenze = h.distance; best = h; best.e = e;
+        const h = strahlAn(e, ray, grenze); if (h) { grenze = h.distance; best = h; best.e = e; }
       }
       if (ti < tj) { t = ti; ti += di; i += si; } else { t = tj; tj += dj; j += sj; } if (t === Infinity) break;
     }
-    if (!best) return null; const { o, c, s, k } = best.e, p = best.point, q = best.face.normal; p.set(o.x + p.x * c + p.z * s, o.y + p.y, o.z - p.x * s + p.z * c); q.set(q.x * c + q.z * s, q.y, -q.x * s + q.z * c);
-    let l = 0; while (l < k.teile.length - 2 && best.face.a >= k.teile[l]) l += 2; best.oberflaeche = k.teile[l + 1]; delete best.e; return best;
+    return best && strahlFertig(best);
   }
 }
-const LEER = [], LB = new THREE.Box3();
+const LEER = [], LB = new THREE.Box3(), SEG = new THREE.Line3(), VA = new THREE.Vector3(), VB = new THREE.Vector3(), RAY = new THREE.Ray();
+const rein = (v, w, { o, c, s }) => { const x = w.x - o.x, z = w.z - o.z; v.set(x * c - z * s, w.y - o.y, x * s + z * c); };
+/** Kapselachse aus einem Eintrag { o: { x, y, z }, k: Kollision, c, s: Kosinus und Sinus der Drehung } schieben; true, wenn etwas verschoben wurde. Auch für bewegte Körper (nahverkehr.js). */
+export function kapselAn(e, seg, r) {
+  const L = SEG, { o, c, s } = e; rein(L.start, seg.start, e); rein(L.end, seg.end, e);
+  const lb = LB.makeEmpty().expandByPoint(L.start).expandByPoint(L.end).expandByScalar(r); let hier = false;
+  const pruefe = ({ bvh }) => bvh.shapecast({ intersectsBounds: b => b.intersectsBox(lb), intersectsTriangle: tri => {
+    if (ausserhalb(tri, L, r)) return;
+    const d = tri.closestPointToSegment(L, VA, VB); if (d >= r) return; const dir = VB.sub(VA).normalize(); if (!isFinite(dir.x)) return;
+    L.start.addScaledVector(dir, r - d); L.end.addScaledVector(dir, r - d); hier = true; } });
+  pruefe(e.k); if (e.k.glas) pruefe(e.k.glas); if (!hier) return false;
+  for (const [w, v] of [[seg.start, L.start], [seg.end, L.end]]) w.set(o.x + v.x * c + v.z * s, o.y + v.y, o.z - v.x * s + v.z * c);
+  return true;
+}
+/** Treffer eines Strahls auf einen Eintrag, noch in dessen Koordinaten; strahlFertig() rechnet ihn in die Welt um. */
+export function strahlAn(e, { origin: O, direction: D }, weit) {
+  const { o, c, s } = e, x = O.x - o.x, z = O.z - o.z; RAY.origin.set(x * c - z * s, O.y - o.y, x * s + z * c); RAY.direction.set(D.x * c - D.z * s, D.y, D.x * s + D.z * c);
+  const h = e.k.bvh.raycastFirst(RAY, THREE.DoubleSide, 0, weit); return h && h.distance <= weit ? h : null;
+}
+export function strahlFertig(best) {
+  const { o, c, s, k } = best.e, p = best.point, q = best.face.normal; p.set(o.x + p.x * c + p.z * s, o.y + p.y, o.z - p.x * s + p.z * c); q.set(q.x * c + q.z * s, q.y, -q.x * s + q.z * c);
+  let l = 0; while (l < k.teile.length - 2 && best.face.a >= k.teile[l]) l += 2; best.oberflaeche = k.teile[l + 1]; best.inst = o; delete best.e; return best;
+}

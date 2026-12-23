@@ -7,9 +7,11 @@
 //   wege      [{ x, z, w, d }] befestigte Wege im Park
 //   objekte   [{ typ, x, z, rot 0–3, y? }] Kürzel aus HAUSTYPEN (stadt.js) und MOEBEL (stadtmoebel.js), rot 0 = Tür nach Süden (+z)
 //   kais      [{ x, z, w, d }] befestigte Flächen über tiefem Wasser (freiwillig, eisenhafen.mjs)
+//   relief    { hoehe(x, z), wiese(x, z), farbe(x, z, h, imHaus) } Gelände mit Gefälle statt ebener Straßen (freiwillig, calvarienberg.mjs)
 //   netz      { punkte: [[x,z]], kanten: [[a,b]] } Wege für Bots im Freien; Haustüren hängt navnetz.js selbst an
 import { HAUSTYPEN } from '../../buildings/stadt.js';
 import { ausbau } from './eisenhafen.mjs';
+import { stelleMarkthalle, stelleBahnhofshalle } from '../../buildings/hallen.js';
 
 export const EBENE = 3, GEHWEG = 0.15;
 const zufall = (s) => { const z = () => (s = (s * 48271) % 2147483647) / 2147483647; z(); z(); return z; };
@@ -43,6 +45,7 @@ export function stadtPlan({ id, name, description, spalten, zeilen, size, vierte
     // Gehwegring: Ecken, Gassen, Hofmitte
     const E = [[-nx, -nz], [nx, -nz], [nx, nz], [-nx, nz]].map(([a, b]) => pt(x + a, zz + b)); ecken.set(i + ',' + j, E);
     const reihe = (ziel, liste) => { const s = liste.map(q => [q, pt(q, ziel)]).sort((a, b) => a[0] - b[0]); return s; };
+    const vorher = v.halle && [objekte, punkte, kanten, haeuser].map(l => [l, l.length]);
     if (v.art === 'haus') {
       const gN = zeile(x, zz, 2, v), gS = zeile(x, zz, 0, v);
       const hof = [x - nx, ...gN, ...gS, x + nx].sort((a, b) => a - b).map(q => [q, pt(q, zz)]), hofP = (q) => hof.find(h => h[0] === q)[1]; kette(hof.map(h => h[1]));
@@ -55,6 +58,7 @@ export function stadtPlan({ id, name, description, spalten, zeilen, size, vierte
       const M = pt(x, zz), S = [[0, -nz], [nx, 0], [0, nz], [-nx, 0]].map(([a, b]) => pt(x + a, zz + b)); kette([E[0], S[0], E[1], S[1], E[2], S[2], E[3], S[3], E[0]]); for (const p of [...S, ...E]) kanten.push([M, p]);
       v.platz?.(obj, x, zz, z, { W, D });
     }
+    if (v.halle) { for (const [l, n] of vorher) l.length = n; bloecke.at(-1).art = 'halle'; kette([...E, E[0]]); v.halle(obj, x, zz); } // Der Block wird erst wie immer gewürfelt und dann geräumt: So bleiben alle übrigen Häuser, wo sie sind
     moebel(i, j, x, zz, v);
   }
   // Übergänge an den Kreuzungen
@@ -93,7 +97,7 @@ export function stadtPlan({ id, name, description, spalten, zeilen, size, vierte
     for (const k of e) { let best = null, bd = 60; for (const p of v.netzRand.flat()) { const dd = Math.hypot(punkte[p][0] - punkte[E[k]][0], punkte[p][1] - punkte[E[k]][1]); if (dd < bd && (Math.abs(punkte[p][0] - punkte[E[k]][0]) < 24 || Math.abs(punkte[p][1] - punkte[E[k]][1]) < 24)) { bd = dd; best = p; } } if (best != null) kanten.push([E[k], best]); }
   }
   // Hochbahn über einer Avenue, Bahnhöfe ersetzen zwei Trassenstücke
-  if (bahn) for (let q = bahn.von; q < bahn.bis - 1; q += 20) { if (bahn.halte.includes(q)) { obj('haltestelle', bahn.x, q + 20, 0); q += 20; } else obj('hochbahn', bahn.x, q + 10, 0); }
+  if (bahn) for (let q = bahn.von; q < bahn.bis - 1; q += 20) { if (bahn.halte.includes(q)) { obj(bahn.halle === q ? 'haltestelle2' : 'haltestelle', bahn.x, q + 20, 0); q += 20; } else obj('hochbahn', bahn.x, q + 10, 0); }
 
   const mehr = ausbau?.({ haeuser, bloecke, objekte, punkte, kanten, obj, pt, kette, ecken, kz, bahn, W, D }); // Hafen und Straßenleben (eisenhafen.mjs)
   const parkBloecke = bloecke.filter(b => b.art === 'park');
@@ -117,12 +121,12 @@ const parade = { art: 'platz', leer: true, autos: ['limo2'], platz: () => {} };
 export default () => stadtPlan({
   id: 'stadt', name: 'Eisenhafen', description: 'Riesige Hafenstadt: Hochhäuser, Mietskasernen, Hochbahn. Fast jedes Haus ist begehbar, gekämpft wird Zimmer für Zimmer.',
   spalten: 10, zeilen: 18, size: 1500, samen: 2027, lobby: { x: 0, z: 595 },
-  bahn: { x: 300, von: -560, bis: 560, halte: [-460, -120, 200, 440] }, ausbau,
+  bahn: { x: 300, von: -560, bis: 560, halte: [-460, -120, 200, 440], halle: 200 }, ausbau,
   viertel(i, j, x, z) {
     const breit = z > 420 ? 500 - (z - 420) * 1.0 : z < -420 ? 500 - (-420 - z) * 0.9 : 500; if (Math.abs(x) + 50 > breit + 20) return null;
     if (i >= 3 && i <= 6 && j >= 3 && j <= 6) return { art: 'park', start: i === 3 && j === 3, breit: 4, tief: 4 };
     if (j === 17) return i === 4 || i === 5 ? parade : FINANZ;
-    if (j === 9 && (i === 4 || i === 5)) return neon; if (i === 1 && j === 12 || i === 8 && j === 4) return markt; if (i === 6 && j === 14) return markt;
+    if (j === 9 && (i === 4 || i === 5)) return neon; if (i === 1 && j === 12) return { ...markt, halle: stelleMarkthalle }; if (i === 7 && j === 12) return { ...MIET, halle: (obj, x, z) => stelleBahnhofshalle(obj, x + 6, z) }; if (i === 8 && j === 4) return markt; if (i === 6 && j === 14) return markt;
     if (i === 4 && j === 13) return TURM; if (i === 0 && j >= 4 && j <= 14) return HAFEN; if (i === 9 && j >= 9 && j <= 13) return HAFEN;
     if ((i * 7 + j * 5) % 17 === 0) return BAU; if (j >= 12 && i >= 3 && i <= 6) return FINANZ; if (j >= 14) return i < 3 ? MITTE : FINANZ;
     if (j >= 7 && j <= 11 && i >= 2 && i <= 6) return MITTE; if (j <= 2) return NORD; return i >= 7 || i <= 2 ? (j < 7 ? NORD : MIET) : MIET;

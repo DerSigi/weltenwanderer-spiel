@@ -89,7 +89,7 @@ export function buildKiosk(ctx) {
   const K = start(ctx), F = GRUEN; K.S.innen = [1.2, 0.8, 0, 2.4];
   K.kasten(-1.4, 1.4, 0, 1.05, 0.85, 0.95, F); K.kasten(-1.4, 1.4, 0, 2.5, -0.95, -0.88, F); K.kasten(-1.4, -1.33, 0, 2.5, -0.88, 0.95, F); K.kasten(1.33, 1.4, 0, 2.5, 0.2, 0.95, F); K.kasten(-1.55, 1.55, 2.5, 2.62, -1.1, 1.35, F); K.kasten(-1.4, 1.4, 1.05, 1.1, 0.6, 1.2, STAHL);
   K.optik(() => { if (!K.nah) return; for (let i = 0; i < 14; i++) K.kasten(-1.25 + i * 0.18, -1.11 + i * 0.18, 1.1, 1.3 + K.z() * 0.12, 0.7, 0.75, [WEISS, ROT, BLAU, CREME][i % 4]); for (let j = 0; j < 3; j++) for (let i = 0; i < 9; i++) K.kasten(-1.25 + i * 0.28, -1.03 + i * 0.28, 0.9 + j * 0.45, 1.22 + j * 0.45, -0.86, -0.83, [CREME, BLAU, WEISS, ROT, SILBER][(i * 3 + j) % 5]); });
-  return K.fertig('Zeitungskiosk', 1.8);
+  return K.fertig('Zeitungskiosk', 1.8, { kaputt: 'kioskk', haelt: 12 });
 }
 /** Gehwegüberdachung einer Baustelle: Deckung von oben, 6 m entlang x. */
 export function buildGeruest(ctx) {
@@ -133,15 +133,15 @@ function trasse(K, L) {
   K.optik(() => { if (K.fern) return; for (const x of [-2.45, -1.0, 1.0, 2.45]) K.kasten(x - 0.035, x + 0.035, DECK + 0.1, DECK + 0.22, -h, h, ROST); if (K.nah) for (let q = -h + 0.3; q < h; q += 0.62) for (const x of [-1.72, 1.72]) K.kasten(x - 1.15, x + 1.15, DECK, DECK + 0.1, q - 0.11, q + 0.11, K.P.woodDark); });
 }
 export function buildHochbahn(ctx) { const K = start(ctx); trasse(K, 20); return K.fertig('Hochbahn', 10); }
-/** Haltestelle, 40 m: Bahnsteige auf beiden Seiten, Treppen zum Gehweg. */
-export function buildHaltestelle(ctx) {
+/** Haltestelle, 40 m: Bahnsteige auf beiden Seiten, Treppen zum Gehweg. bruecke = Durchgang zur Bahnhofshalle in der Westwand (hallen.js). */
+export function buildHaltestelle(ctx, bruecke = false) {
   const K = start(ctx), { S, T } = K, L = 40, h = L / 2, PY = DECK + 0.95; trasse(K, L);
   const navi = { p: [], k: [], aussen: [], fenster: [] }, kn = (...p) => navi.p.push(p) - 1, kante = (a, b) => navi.k.push([a, b]), beute = [];
   for (const s of [-1, 1]) {
     const q = (a, b) => [Math.min(s * a, s * b), Math.max(s * a, s * b)], [x0, x1] = q(3.62, 7.0), [t0, t1] = q(7.0, 8.6), m = Math.round(PY / 0.2), lauf = m * 0.29, zo = s * 6, r = -s;
     K.kasten(x0, x1, PY - 0.25, PY, -h, h, BETON); for (const z of [-h + 5, 0, h - 5]) { const [p0, p1] = q(6.4, 6.8); K.kasten(p0, p1, 0, PY - 0.25, z - 0.2, z + 0.2, STAHL); }
     // Rückwand mit Lücke an der Treppe, Dach auf Stützen
-    const l0 = Math.min(zo, zo - r * 1.5), l1 = l0 + 1.5, [w0, w1] = q(6.92, 7.0); for (const [a, b] of [[-h, l0], [l1, h]]) K.kasten(w0, w1, PY, PY + 1.15, a, b, STAHL);
+    const l0 = Math.min(zo, zo - r * 1.5), l1 = l0 + 1.5, [w0, w1] = q(6.92, 7.0); for (const [a, b] of bruecke && s < 0 ? [[-h, l0], [l1, 11], [15, h]] : [[-h, l0], [l1, h]]) K.kasten(w0, w1, PY, PY + 1.15, a, b, STAHL);
     for (const z of [-h + 1, -h / 3, h / 3, h - 1]) { const [p0, p1] = q(6.7, 6.9); K.kasten(p0, p1, PY, PY + 3, z - 0.1, z + 0.1, STAHL); } K.kasten(...q(3.9, 7.4), PY + 3, PY + 3.12, -h, h, DACHPAPPE);
     // Treppe außen am Bahnsteig, Podest bei zo
     K.kasten(t0, t1, PY - 0.2, PY, l0, l1, STAHL); const za = r > 0 ? l1 : l0;
@@ -158,5 +158,5 @@ export function buildHaltestelle(ctx) {
 export const MOEBEL = {
   bus: buildBus,
   seecontainer: buildSeecontainer, muell: buildMuellcontainer, sperre: buildSperre, stellung: buildStellung, truemmer: buildTruemmer, laterne: buildLaterne, ampel: buildAmpel, hydrant: buildHydrant,
-  kiosk: buildKiosk, geruest: buildGeruest, plakat: (c) => buildPlakatwand(c, 1), plakat2: (c) => buildPlakatwand(c, 3), leuchtwand: (c) => buildLeuchtwand(c, 0), leuchtwand2: (c) => buildLeuchtwand(c, 1), leuchtwand3: (c) => buildLeuchtwand(c, 2), leuchtwand4: (c) => buildLeuchtwand(c, 3), bank: buildParkbank, hochbahn: buildHochbahn, haltestelle: buildHaltestelle,
+  kiosk: buildKiosk, geruest: buildGeruest, plakat: (c) => buildPlakatwand(c, 1), plakat2: (c) => buildPlakatwand(c, 3), leuchtwand: (c) => buildLeuchtwand(c, 0), leuchtwand2: (c) => buildLeuchtwand(c, 1), leuchtwand3: (c) => buildLeuchtwand(c, 2), leuchtwand4: (c) => buildLeuchtwand(c, 3), bank: buildParkbank, hochbahn: buildHochbahn, haltestelle: (c) => buildHaltestelle(c), haltestelle2: (c) => buildHaltestelle(c, true),
 };

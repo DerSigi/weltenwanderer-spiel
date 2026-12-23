@@ -28,6 +28,8 @@ export class Collision {
     this.version = (this.version || 0) + 1; // der Server erkennt daran, dass die neue Welt steht
     if (this.geo) this.geo.dispose();
     this.tueren = colliderGeos.tueren || null; this.glocken = colliderGeos.glocken || null; // bewegliche Türblätter und Bedienpunkte (world/interaktiv.js)
+    this.verkehr = colliderGeos.verkehr || null; // fahrende Körper (world/nahverkehr.js)
+    this.geraete = colliderGeos.geraete || null; // Schalter, Automaten, Radios (world/geraete.js)
     this.interaktiv = colliderGeos.interaktiv || null; this.kistenAus = colliderGeos.kisten || null; this.kistenListe = null;
     // Oberfläche je Dreieck (userData.oberflaeche der Teile) für passende Einschläge
     this.teile = []; let n = 0;
@@ -37,8 +39,8 @@ export class Collision {
     const boden = terrainMesh.geometry; // Gelände aus createTerrain ist ein Raster, nur fremde Netze (Tests) brauchen einen Suchbaum
     if (boden.userData.raster) this.gelaende = new Hoehenfeld(boden); else { const baum = new MeshBVH(boden); this.gelaende = { raycastFirst: (ray, far) => baum.raycastFirst(ray, THREE.DoubleSide, 0, far) }; }
   }
-  /** Dieselbe Welt ohne bewegliche Türblätter: für Wegenetze, denn Bots öffnen Türen selbst. */
-  ohneTueren() { return Object.create(this, { tueren: { value: null } }); }
+  /** Dieselbe Welt ohne bewegliche Türblätter und Fahrzeuge: für Wegenetze, denn Bots öffnen Türen selbst. */
+  ohneTueren() { return Object.create(this, { tueren: { value: null }, verkehr: { value: null } }); }
   /** Feste Kistenplätze der Karte (world/kisten.js), im Browser und auf dem Server gleich; entsteht beim ersten Gebrauch. */
   get kisten() { if (!this.kistenListe) { this.kistenListe = this.kistenAus?.(this) || []; this.kistenAus = null; } return this.kistenListe; }
   /** Wegenetz für Bots (nur Stadtkarten, sonst null); entsteht beim ersten Gebrauch. */
@@ -68,6 +70,7 @@ export class Collision {
         },
       });
       if (this.instanzen?.kapsel(seg, r)) moved = true;
+      if (this.verkehr?.kapsel(seg, r)) moved = true;
       if (!moved) break;
     }
     const dx = seg.start.x - sx, dy = seg.start.y - sy, dz = seg.start.z - sz;
@@ -80,6 +83,7 @@ export class Collision {
     const a = this.bvh.raycastFirst(this.ray, THREE.DoubleSide, 0, far);
     if (a) { best = a; best.oberflaeche = this.oberflaeche(a.face.a); }
     const c = this.instanzen?.strahl(this.ray, best ? best.distance : far); if (c) best = c;
+    const f = this.verkehr?.strahl(this.ray, best ? best.distance : far); if (f) best = f;
     const b = this.gelaende.raycastFirst(this.ray, best ? best.distance : far);
     if (b && (!best || b.distance < best.distance)) { best = b; best.gelaende = true; }
     return this.tueren?.strahl(origin, dir, best ? best.distance : far) || best;
@@ -89,7 +93,7 @@ export class Collision {
     while (lo < hi) { const m = (lo + hi) >> 1; if (ecke < T[m * 2]) hi = m; else lo = m + 1; }
     return T[lo * 2 + 1];
   }
-  /** Höchster Boden (Gebäudeboden) unter einem Punkt, sonst null. */
+  /** Höchster Boden (Gebäudeboden) unter einem Punkt, sonst null. Fahrende Körper zählen nicht: Beute und Gefallene blieben sonst in der Luft hängen. */
   floorBelow(x, y, z, maxDrop = 30) {
     this.ray.origin.set(x, y, z); this.ray.direction.set(0, -1, 0);
     const a = this.bvh.raycastFirst(this.ray, THREE.DoubleSide, 0, maxDrop);

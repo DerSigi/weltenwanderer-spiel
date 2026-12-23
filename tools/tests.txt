@@ -38,10 +38,14 @@ tools/test-treppen.mjs
 tools/test-blick.mjs
 tools/test-stadt.mjs allein
 tools/test-eisenhafen.mjs
+tools/test-nahverkehr.mjs
+tools/test-geraete.mjs
 tools/test-ahrweiler.mjs
 tools/test-bruecke.mjs
 tools/test-interaktiv.mjs
+tools/test-durchschuss.mjs
 tools/test-fahrzeuge.mjs
+tools/test-bordwaffen.mjs
 tools/test-sturz.mjs
 tools/test-profile.mjs
 tools/test-statistik.mjs
@@ -58,3 +62,4 @@ desktop/test-updater.mjs
 tools/test-neues.mjs
 tools/test-werkstatt.mjs
 tools/test-beute-sicht.mjs
+tools/test-hallen.mjs

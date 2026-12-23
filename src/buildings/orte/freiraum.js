@@ -8,7 +8,7 @@ import { buildKirsche, buildPalme, buildHeckenlaub, buildKranz, buildBeet } from
 import { buildLighthouse, buildWaterTower } from '../landmarks.js';
 import { buildWatchtower } from '../outpost.js';
 
-const teil = (name, footprint, bau, extra = {}) => (ctx) => {
+export const teil = (name, footprint, bau, extra = {}) => (ctx) => {
   const { THREE: T } = ctx, g = new T.Group(), S = sammler(ctx), nah = !ctx.stufe, fern = ctx.stufe === 2 && !ctx.nurKollision; S.mauer = false; S.ruhig = true;
   const p = (f, b, h, t, x, y, z, dreh = null, mod = S.modus) => { const G = new T.BoxGeometry(b, h, t); dreh ? S.setz(f, G, [x, y, z], dreh) : S.add(f, G.translate(x, y, z), mod); };
   const rund = (f, r0, r1, h, x, y, z, n = 16) => S.add(f, new T.CylinderGeometry(r0, r1, h, n).translate(x, y, z));
@@ -16,9 +16,9 @@ const teil = (name, footprint, bau, extra = {}) => (ctx) => {
   S.fertig(g); g.userData = { name, footprint, ...extra }; return g;
 };
 /** Einrichtungsgegenstand aus dinge.js im Freien. */
-const ding = (name, footprint, ...mehr) => (ctx) => { const { THREE: T } = ctx, g = new T.Group(), S = sammler(ctx); S.mauer = false; S.ruhig = true; stelle({ T, S, g, ctx, nah: (ctx.stufe || 0) < 2 }, name, 0, 0, 0, 0, mehr); S.fertig(g); g.userData = { name, footprint }; return g; };
+export const ding = (name, footprint, ...mehr) => (ctx) => { const { THREE: T } = ctx, g = new T.Group(), S = sammler(ctx); S.mauer = false; S.ruhig = true; stelle({ T, S, g, ctx, nah: (ctx.stufe || 0) < 2 }, name, 0, 0, 0, 0, mehr); S.fertig(g); g.userData = { name, footprint }; return g; };
 /** Fertiges Modell übernehmen: alles nur Optik, dazu ein fester Stamm. */
-const baum = (fn, name, r, h, k = 1) => (ctx) => {
+export const baum = (fn, name, r, h, k = 1) => (ctx) => {
   const { THREE: T } = ctx, g = new T.Group(); if (!ctx.nurKollision) { const b = fn({ ...ctx, far: ctx.stufe > 0 }); b.scale.setScalar(k); b.traverse(o => { if (o.isMesh) o.userData = { ...o.userData, optik: true }; }); g.add(b); }
   if (r) { const m = new T.Mesh(new T.CylinderGeometry(r * k, r * k * 1.2, h * k, 7).translate(0, h * k / 2 - 0.2, 0), ctx.toon(0x5a5146, { surf: 'rinde' })); m.visible = false; g.add(m); }
   g.userData = { name, footprint: 4 * k }; return g;

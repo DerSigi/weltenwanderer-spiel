@@ -4,11 +4,12 @@
 //
 // bauwerk(ctx, o), o:
 //   name, plan (Startwert des Zufalls), sockel (Höhe des Erdgeschossbodens, 0,12)
-//   farbe Außenwand, zier Gesimse und Rahmen, dach Dachbelag, bruestung (0,95)
+//   grund (0) Nummer der Etage auf Geländehöhe, wenn darunter noch Keller liegen
+//   farbe Außenwand (je Raum: aussen), zier Gesimse und Rahmen, dach Dachbelag, bruestung (0,95)
 //   fenster { b, y0, y1, giebel, gitter } Standardfenster
 //   etagen [{ h, raeume, oeff, fenster?, ding?, luken? }] von unten nach oben
 //     raeume [{ n, r: [x0,z0,x1,z1] oder Liste davon, w Wandfarbe, boden, decke, f Fensterabstand (0 = keine), p Paneel unten, art Füllmöbel,
-//               menge, luft (kein Boden, Geländer ringsum; wand: true = Wände), oval (runde Ecken), licht 'kron'|'feld'|null }]
+//               menge, luft (kein Boden, Geländer ringsum; wand: true = Wände), oval (runde Ecken), licht 'kron'|'feld'|'laterne'|null }]
 //             bilder: [Abstand, Breite, Höhe] Gemälde ringsum
 //             Räume mit gemeinsamer Kante bekommen eine Wand. Ohne Nachbar entsteht eine Außenwand, über dem Dach der unteren Etage eine Fassade.
 //     oeff   [[art, x, z, breite?, { y0, y1, giebel }?]] auf einer Wand: t Tür · d Flügeltür · b Bogen · o ganz offen · l Mauerdurchbruch · g Tor ·
@@ -54,7 +55,7 @@ export function bauwerk(ctx, o) {
     const l = [...e.raeume, ...(ET[e.k - 1]?.raeume || [])].flatMap(r => r.rs);
     e.xs = sortiert(l.flatMap(r => [r[0], r[2]])); e.zs = sortiert(l.flatMap(r => [r[1], r[3]])); e.loch = loecher(e.k); e.sperr = []; e.haengt = [];
   }
-  const [X0, X1, Z0, Z1] = [ET[0].xs[0], ET[0].xs.at(-1), ET[0].zs[0], ET[0].zs.at(-1)];
+  const GR = o.grund ?? 0, [X0, X1, Z0, Z1] = [ET[GR].xs[0], ET[GR].xs.at(-1), ET[GR].zs[0], ET[GR].zs.at(-1)];
 
   // Innenraum für das Licht: feines Raster je Etage, 0,2 m von den Außenwänden zurückgesetzt
   if (!ctx.nurKollision) {
@@ -107,7 +108,7 @@ export function bauwerk(ctx, o) {
       const oben = (q) => { const [px, pz] = achse === 'x' ? [(u0 + u1) / 2, c + q * 0.4] : [c + q * 0.4, (u0 + u1) / 2], w = k + 1 < ET.length && wer(k + 1, px, pz); return w && w.luft ? e.h : e.h - D + 0.04; };
       if (aus) {
         const v0 = verl(0) && achse === 'x' ? AUS : 0, v1 = verl(1) && achse === 'x' ? AUS : 0, z0 = verl(0) && achse === 'z' ? AUS : 0, z1 = verl(1) && achse === 'z' ? AUS : 0;
-        schicht(achse, c + aus * AUS, c - aus * MITTE, u0 - v0 - z0, u1 + v1 + z1, k ? e.y : -0.3, e.y + e.h, e.y, meine, e.farbe ?? farbe);
+        schicht(achse, c + aus * AUS, c - aus * MITTE, u0 - v0 - z0, u1 + v1 + z1, !k ? -0.3 : k === GR ? e.y - 0.6 : e.y, e.y + e.h, e.y, meine, r.aussen ?? e.farbe ?? farbe);
         schicht(achse, c - aus * MITTE, c - aus * INNEN, u0, u1, e.y, e.y + oben(-aus), e.y, meine, r.w ?? F.wand, r, -aus);
       } else {
         const inn = (ende) => { const u = ende ? u1 + 0.3 : u0 - 0.3; return verl(ende) && [-0.3, 0.3].every(q => hell(achse === 'x' ? wer(k, u, c + q) : wer(k, c + q, u))) ? HALB : 0; };
@@ -244,10 +245,11 @@ export function bauwerk(ctx, o) {
     }
   }
   function lampen(e, r) {
-    const art = r.licht || 'feld'; for (const a of r.rs) { const w = a[2] - a[0], d = a[3] - a[1], nx = Math.max(1, Math.round(w / (art === 'kron' ? 7 : 5))), nz = Math.max(1, Math.round(d / (art === 'kron' ? 7 : 4)));
+    const art = r.licht || 'feld'; for (const a of r.rs) { const w = a[2] - a[0], d = a[3] - a[1], nx = Math.max(1, Math.round(w / (art === 'feld' ? 5 : 7))), nz = Math.max(1, Math.round(d / (art === 'feld' ? 4 : 7)));
       for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
         const x = a[0] + (i + 0.5) * w / nx, q = a[1] + (j + 0.5) * d / nz; let y = null; for (let k = e.k + 1; k < ET.length; k++) { const u = wer(k, x, q); if (!u?.luft) { y = ET[k].y - D - 0.02; if (ET[k].loch.some(l => in_([l[0] - 0.5, l[1] - 0.5, l[2] + 0.5, l[3] + 0.5], x, q))) y = null; break; } } if (y == null || r.luft) continue;
         if (art === 'feld') { kasten(x - 0.75, x + 0.75, y - 0.07, y, q - 0.17, q + 0.17, F.blank); kasten(x - 0.7, x + 0.7, y - 0.085, y - 0.07, q - 0.13, q + 0.13, F.leuchte); }
+        else if (art === 'laterne') { for (const [f, r0, r1, h, t, n] of [[F.dunkel, 0.012, 0.012, 0.5, 0.25, 5], [F.dunkel, 0.03, 0.2, 0.16, 0.56, 6], [F.leuchte, 0.12, 0.085, 0.26, 0.77, 6], [F.dunkel, 0.1, 0.05, 0.06, 0.93, 6]]) S.add(f, new T.CylinderGeometry(r0, r1, h, n).translate(x, y - t, q)); for (let i = 0; i < 6; i++) { const w = i * Math.PI / 3; kasten(x + Math.cos(w) * 0.125 - 0.008, x + Math.cos(w) * 0.125 + 0.008, y - 0.9, y - 0.64, q + Math.sin(w) * 0.125 - 0.008, q + Math.sin(w) * 0.125 + 0.008, F.dunkel); } }
         else { const l = Math.min(1.9, (y - e.y) * 0.36), m = y - l, k = Math.min(1.5, l * 0.75); S.add(F.gold, new T.CylinderGeometry(0.02, 0.02, l, 6).translate(x, y - l / 2, q)); S.add(F.gold, new T.CylinderGeometry(0.16, 0.05, 0.08, 10).translate(x, y - 0.04, q)); S.add(F.gold, new T.SphereGeometry(0.13 * k, 10, 8).translate(x, m, q)); for (const [ra, h, n] of [[0.55 * k, 0, 8], [0.32 * k, 0.28 * k, 5]]) { S.add(F.gold, new T.TorusGeometry(ra, 0.018, 5, 20).rotateX(Math.PI / 2).translate(x, m + h, q)); for (let c = 0; c < n; c++) { const w2 = c / n * Math.PI * 2; S.add(F.weiss, new T.CylinderGeometry(0.018, 0.018, 0.12, 6).translate(x + Math.cos(w2) * ra, m + h + 0.07, q + Math.sin(w2) * ra)); S.add(F.leuchte, new T.SphereGeometry(0.03, 6, 5).scale(1, 1.6, 1).translate(x + Math.cos(w2) * ra, m + h + 0.17, q + Math.sin(w2) * ra)); } } }
       } }
   }
@@ -256,7 +258,7 @@ export function bauwerk(ctx, o) {
 
   function fertig() {
     if (fehler.length) throw new Error(o.name + ':\n  ' + fehler.join('\n  '));
-    const flaechen = ET[0].raeume.flatMap(r => r.rs).map(a => [(a[0] + a[2]) / 2, (a[1] + a[3]) / 2, a[2] - a[0], a[3] - a[1]]);
+    const flaechen = ET[GR].raeume.flatMap(r => r.rs).map(a => [(a[0] + a[2]) / 2, (a[1] + a[3]) / 2, a[2] - a[0], a[3] - a[1]]);
     g.userData = { name: o.name, footprint: Math.hypot(Math.max(-X0, X1), Math.max(-Z0, Z1)), hoehe: hoch + (o.aufbau || 2), masse: [2 * Math.max(-X0, X1), 2 * Math.max(-Z0, Z1)], flaechen, navi, steigen, tueren, durch, treppen: treppen.map(({ r, ri, y0, y1 }) => ({ r, ri, y0, y1 })), beute, stockwerke: ET.length - 1, hinweise, etagen: ET.map(e => e.y) }; return g;
   }
 }
