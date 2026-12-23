@@ -7,7 +7,8 @@
 //     hut: ['krone', { farbe }],                          // Kopfbedeckung (mehrere: [[…], […]])
 //     z: [['umhang', { farbe }], ['emblem', { form }]],   // Zubehör
 //   })
-import { flaeche, doppelt, xf, box, kissen, sph, cyl, ring, rohr, cone, dreh, schale, platte, form, richte, setze, feder, fell, gewichte, stufe, misch, rausch, wuerfel, kurve } from '../bausatz.js';
+import { CatmullRomCurve3, Vector3 } from 'three';
+import { schlauch, flaeche, doppelt, xf, box, kissen, sph, cyl, ring, rohr, cone, dreh, schale, platte, form, richte, setze, feder, fell, gewichte, stufe, misch, rausch, wuerfel, kurve } from '../bausatz.js';
 import { PI, sin, cos, SEITEN, ansicht, amHals, amBein, umhang, schoss, kapuze, kulleraugen, pelzkragen, schal, niet } from './teile.js';
 
 const abs = Math.abs;
@@ -33,8 +34,8 @@ export const FORMEN = {
 export const plakette = (name, gross, x, y, z, dicke = 0.006) => xf(platte(form(FORMEN[name].map(([a, b]) => [a * gross, b * gross])), dicke, 0.0015, 4), x, y, z - dicke);
 
 // ---------- Körper ----------
-const grund = (b, K, o, { ob, obHose, falten = 1, knie = false, stiefel = true, hand = 'leder', weit = 0, grob = 0.82 } = {}) => {
-  K.kleidung(b, { ob, obHose, falten, knie, stiefel, handschuhe: o.hand === 'haut' ? false : hand, weit, grob });
+const grund = (b, K, o, { ob, obHose, falten = 1, knie = false, stiefel = true, hand = 'leder', weit = 0, grob = 0.82, bein = {} } = {}) => {
+  K.kleidung(b, { ob, obHose, falten, knie, stiefel, knoechel: { ob: obHose, ...bein }, handschuhe: o.hand === 'haut' ? false : hand, weit, grob });
   if (o.hand === 'haut') for (const [, s] of SEITEN) K.hand(b, s, 'haut', 'haut', { handschuh: false });
 };
 const hosenbund = (b, farbe, ob = 'leder', schnalle = 0xc9a24a) => {
@@ -103,7 +104,7 @@ export const KOERPER = {
   },
   /** Weiches Fellkostüm mit hellem Bauch (Maskottchen, Tiere). */
   fell(b, K, o) {
-    grund(b, K, o, { ob: 'wolle', obHose: 'wolle', falten: 0.25, stiefel: false, hand: 'wolle', weit: 0.008 });
+    grund(b, K, o, { ob: 'wolle', obHose: 'wolle', falten: 0.25, stiefel: false, hand: 'wolle', weit: 0.008, bein: { dick: 0.072, fein: 0.058 } });
     if (o.bauch !== false) b.add('torso', 'bauch', 'filz', gewichte(doppelt(flaeche(16, 12, (u, v) => { const a = (u - 0.5) * 2, h = sin(v * PI) ** 0.5, y = 0.43 - v * 0.46; return [a * 0.125 * h, y, brustZ(y) - 0.012 - 0.022 * h * (1 - a * a) + a * a * 0.03]; }, { offen: true, dreh: true })), K.gewTorso));
     for (const [n, s] of SEITEN) {
       b.add('foot' + n, 'jacke', 'wolle', kissen(0.14, 0.11, 0.25, 0, -0.035, -0.055, 0, 0, 0, { e: 0.7, knitter: 0.004, nu: 18, nv: 9 }));
@@ -124,7 +125,7 @@ export const KOERPER = {
   },
   /** Segmentierter Blech- und Lackkörper mit Leuchtfeld. */
   roboter(b, K, o) {
-    grund(b, K, o, { ob: 'gummi', obHose: 'gummi', falten: 0.15, hand: 'metall', stiefel: false, grob: 0.75 }); const ob = o.ob || 'blech';
+    grund(b, K, o, { ob: 'gummi', obHose: 'gummi', falten: 0.15, hand: 'metall', stiefel: false, grob: 0.75, bein: { dick: 0.058, fein: 0.05 } }); const ob = o.ob || 'blech';
     b.add('torso', 'platte', ob, kissen(0.37, 0.27, 0.27, 0, 0.3, 0, 0, 0, 0, { e: 0.3 }), kissen(0.29, 0.11, 0.22, 0, 0.09, 0, 0, 0, 0, { e: 0.35 }));
     b.add('torso', 'licht', 'glimmen', plakette(o.form || 'kreis', 0.075, 0, 0.3, -0.137));
     b.add('torso', 'akzent', ob, ring(0.05, 0.009, 0, 0.3, -0.137, 0, 0, 0), kissen(0.1, 0.012, 0.01, 0, 0.12, -0.112), kissen(0.1, 0.012, 0.01, 0, 0.085, -0.112));
@@ -304,6 +305,15 @@ export const HUETE = {
 const fluegelFlach = (b, umriss, farbe, ob, { y = 0.34, z = 0.19, gross = 1, winkel = 0.42 } = {}) => {
   for (const s of [-1, 1]) b.add('torso', farbe, ob, gewichte(xf(platte(form(umriss.map(([x, v]) => [s * x * gross, v * gross])), 0.008, 0.002, 6), s * 0.045, y, z, 0, -s * winkel), () => ['torso', 1]));
 };
+// Schwänze: Verlauf ab der Hüfte (beginnt im Körper) und Dicke vom Ansatz bis zur Spitze
+const SCHWAENZE = {
+  fuchs: [[[0, -0.01, 0.09], [0, -0.07, 0.2], [0, -0.22, 0.33], [0.01, -0.35, 0.47], [0.02, -0.38, 0.64]], [0.03, 0.036, 0.058, 0.078, 0.082, 0.066, 0.02]],
+  echse: [[[0, -0.0, 0.05], [0, -0.07, 0.19], [0, -0.22, 0.34], [0.02, -0.36, 0.52], [0.05, -0.38, 0.72], [0.08, -0.29, 0.9]], [0.1, 0.094, 0.078, 0.058, 0.04, 0.025, 0.012]],
+  lang: [[[0, 0.0, 0.09], [0, -0.05, 0.2], [0, -0.21, 0.32], [0.02, -0.31, 0.47], [0.05, -0.22, 0.62], [0.07, -0.05, 0.66], [0.06, 0.06, 0.74]], [0.032, 0.028, 0.025, 0.023, 0.021, 0.019, 0.014]],
+  kurz: [[[0, 0.0, 0.09], [0, 0.0, 0.2], [0.01, 0.06, 0.31], [0.02, 0.17, 0.37]], [0.034, 0.028, 0.02, 0.01]],
+  teufel: [[[0, 0.0, 0.09], [0, -0.06, 0.2], [0, -0.24, 0.31], [0.03, -0.34, 0.46], [0.07, -0.25, 0.61], [0.09, -0.09, 0.66]], [0.03, 0.025, 0.02, 0.017, 0.014, 0.011]],
+  ringel: [[[0, 0.0, 0.1], [0, 0.0, 0.14], ...Array.from({ length: 17 }, (_, i) => { const a = i / 8 * PI * 2, q = 0.036 - i * 0.0009; return [sin(a) * q, cos(a) * q, 0.165 + i * 0.0062]; })], [0.02, 0.017, 0.015, 0.013, 0.008]],
+};
 export const ZUBEHOER = {
   umhang(b, K, o) { umhang(b, o.farbe ?? 'akzent', o.ob || 'satin', { lang: o.lang ?? 0.98, saum: o.zacken ? (u) => 0.1 * abs(((u * 5) % 1) - 0.5) : () => 0 }); for (const s of [-1, 1]) b.add('torso', 0xc9a24a, 'messing', sph(0.022, s * 0.105, 0.44, -0.082, 1, 1, 0.55)); },
   emblem(b, K, o) { const y = o.y ?? 0.3, z = brustZ(y) - (o.vor ?? 0.008); if (o.grund !== false) b.add('torso', o.grund ?? 0xf2f0e8, 'vinyl', plakette(o.rahmen || 'kreis', (o.gross ?? 0.085) * 1.4, 0, y, z)); b.add('torso', o.farbe ?? 'akzent', 'vinyl', plakette(o.form || 'stern', o.gross ?? 0.085, 0, y, z - 0.008)); },
@@ -317,11 +327,26 @@ export const ZUBEHOER = {
   koecher(b, K, o) { const f = o.farbe ?? 0x5a3a22; b.add('torso', f, 'leder', xf(cyl(0.055, 0.044, 0.42, 14), 0.02, 0.24, 0.175, 0, 0, -0.55)); for (let i = 0; i < 6; i++) { const x = 0.11 + (i % 3) * 0.026, y = 0.45 + (i % 2) * 0.03, z = 0.16 + Math.floor(i / 3) * 0.032; b.add('torso', 0xc8a878, 'holz', xf(cyl(0.004, 0.004, 0.16, 6), x, y, z, 0, 0, -0.55)); b.add('torso', o.federn ?? 'akzent', 'feder', xf(doppelt(flaeche(2, 3, (u, v) => [(u - 0.5) * 0.034 * sin(v * PI), v * 0.08, 0], { offen: true, dreh: false })), x + 0.03, y + 0.05, z, 0, 0, -0.55)); } },
   schwert(b, K, o) { const n = o.zwei ? [-1, 1] : [1]; for (const s of n) { const g = (teil, f, ob) => b.add('torso', f, ob, xf(teil, 0, 0.25, 0.185 + (s < 0 ? 0.022 : 0), 0, 0, s * -0.68)); g(box(0.045, 0.62, 0.012, 0, -0.04, 0), o.klinge ?? 0xc8ccd2, o.licht ? 'glimmen' : 'chrom'); g(box(0.15, 0.026, 0.028, 0, 0.29, 0), o.farbe ?? 0x6a5430, 'messing'); g(cyl(0.014, 0.014, 0.13, 10, 0, 0.368, 0), 0x2a1c14, 'leder'); g(sph(0.022, 0, 0.445, 0), o.farbe ?? 0x6a5430, 'messing'); } },
   rundschild(b, K, o) { const R = o.r ?? 0.21, M = (g) => xf(g, 0, 0.24, 0.19, PI / 2); b.add('torso', o.farbe ?? 0x8a2a1e, 'holz', M(cyl(R, R, 0.028, 32))); b.add('torso', o.rand ?? 0x9a9ea4, 'metall', ring(R, 0.013, 0, 0.24, 0.19, 0, 0, 0, 1, 1, 1, 40, 8), sph(0.05, 0, 0.24, 0.212, 1, 1, 0.55)); },
+  /** art: fuchs (buschig), puschel, ringel, teufel, lang (Katze, Hund), echse. Setzt im Rücken an und wird zur Spitze hin dünner. ende: quaste, raute oder flosse; ringe = Farbe der Streifen. */
   schwanz(b, K, o) {
-    const art = o.art || 'fuchs', f = o.farbe ?? 'fell', g = (geo) => gewichte(geo, () => ['hips', 1]);
-    if (art === 'fuchs') for (let i = 0; i < 8; i++) { const t = i / 7, r = 0.028 + 0.062 * sin(t * 2.6 + 0.25); b.add('hips', i > 5 ? (o.spitze ?? 0xf2f0ea) : f, 'wolle', g(sph(r, 0, -0.02 - 0.3 * sin(t * 2.1), 0.14 + 0.4 * t, 1, 1, 1.15, 12, 9))); }
-    else if (art === 'puschel') b.add('hips', f, 'wolle', g(sph(0.085, 0, 0.02, 0.17)));
-    else { const pts = art === 'ringel' ? [[0, 0, 0.13], [0, 0.02, 0.23], [0.05, 0.08, 0.25], [0.02, 0.1, 0.2]] : [[0, -0.02, 0.12], [0, -0.24, 0.3], [0.04, -0.34, 0.5], [0.12, -0.22, 0.66]]; b.add('hips', f, art === 'echse' ? 'latex' : 'wolle', g(rohr(pts, art === 'echse' ? 0.04 : 0.022, 24, 10))); if (art === 'teufel') b.add('hips', o.spitze ?? f, 'lack', g(xf(plakette('dreieck', 0.09, 0, 0, 0), 0.12, -0.22, 0.66, 0, 0, 2.6))); if (art === 'echse') for (let i = 0; i < 4; i++) b.add('hips', o.spitze ?? 'akzent', 'latex', g(cone(0.022, 0.06, 6, 0.01 * i, -0.13 - i * 0.06, 0.24 + i * 0.09))); }
+    const art = o.art || 'fuchs', f = o.farbe ?? 'fell', [pts, radien] = SCHWAENZE[o.kurz ? 'kurz' : art] || [], fest = (g) => gewichte(g, () => ['hips', 1]), an = (farbe, ob, ...g) => b.add('hips', farbe, ob, ...g.map(fest));
+    if (art === 'puschel') { const q = sph(0.075, 0, -0.01, 0.165, 1, 1, 1, 14, 10); an(f, 'wolle', q, fell(q, { n: 420, lang: 0.026, dick: 0.0034, neig: [0, -0.3, 0.3], wurzel: 0.85, saat: 3 })); return; }
+    if (art === 'fuchs') {
+      for (const [von, bis, farbe, n, saat] of [[0, 0.76, f, 520, 5], [0.76, 1, o.spitze ?? 0xf2f0ea, 260, 6]]) { const g = schlauch(pts, radien, { von, bis, nv: 18 }); an(farbe, 'wolle', g, fell(g, { n, lang: 0.045, dick: 0.0046, neig: [0, -0.5, 1.5], wurzel: 0.85, saat })); }
+      return;
+    }
+    const ob = o.ob || (art === 'echse' && f !== 'fell' ? 'latex' : 'wolle'), weg = new CatmullRomCurve3(pts.map((p) => new Vector3(...p))), ort = (t) => [weg.getPointAt(t), weg.getTangentAt(t)], dicke = (t) => kurve(radien.map((r, i) => [i / (radien.length - 1), r]), t)[0];
+    an(f, ob, schlauch(pts, radien, { nu: art === 'echse' ? 18 : 12, nv: art === 'ringel' ? 40 : 26 }));
+    if (o.ringe !== undefined) for (let i = 0; i < 6; i++) an(o.ringe, ob, schlauch(pts, radien, { von: 0.24 + i * 0.13, bis: 0.285 + i * 0.13, nv: 3, mehr: 0.0025 }));
+    const [p, d] = ort(1), spitze = o.spitze ?? f;
+    // Endstücke: flache Form, die in Verlängerung der Spitze steht (hochkant, von der Seite sichtbar)
+    const blattform = (umriss, dick) => { const w = Math.atan2(-d.y, Math.hypot(d.x, d.z)) + PI / 2; return xf(xf(platte(form(umriss), dick, 0.003, 4), 0, 0, -dick / 2, 0, PI / 2), p.x, p.y, p.z, w, 0, 0); };
+    if (art === 'teufel') an(spitze, 'lack', blattform([[-0.012, -0.01], [-0.058, -0.028], [0, 0.095], [0.058, -0.028], [0.012, -0.01]], 0.014));
+    if (o.ende === 'raute') an(spitze, 'latex', blattform([[0, -0.03], [-0.06, 0.035], [0, 0.13], [0.06, 0.035]], 0.016));
+    if (o.ende === 'flosse') an(spitze, ob, blattform([[-0.03, -0.07], [-0.11, 0.03], [-0.2, 0.13], [-0.09, 0.1], [0, 0.06], [0.07, 0.09], [0.14, 0.1], [0.08, 0.01], [0.03, -0.07]], 0.02));
+    if (o.ende === 'quaste') { const q = richte(sph(0.036, 0, 0.02, 0, 1, 1.5, 1, 10, 8), [p.x, p.y, p.z], [d.x, d.y, d.z]); an(spitze, 'wolle', q, fell(q, { n: 220, lang: 0.045, dick: 0.004, neig: [d.x * 2, d.y * 2, d.z * 2], wurzel: 0.85, saat: 4 })); }
+    // Zacken oben auf dem Echsenschwanz, senkrecht zum Verlauf und leicht nach hinten geneigt
+    if (art === 'echse' && o.ende !== 'flosse') for (let i = 0; i < 7; i++) { const t = 0.2 + i * 0.105, [q, r] = ort(t), R = dicke(t), l = Math.hypot(r.y, r.z), n = [0, r.z / l, -r.y / l], g = 0.35 + 0.65 * (1 - t); an(spitze, 'latex', richte(cone(0.034 * g, 0.1 * g, 8, 0, 0.035 * g, 0), [q.x, q.y + n[1] * R, q.z + n[2] * R], [0, n[1] + r.y * 0.5, n[2] + r.z * 0.5])); }
   },
   ruecken_zacken(b, K, o) { for (let i = 0; i < 5; i++) b.add('torso', o.farbe ?? 'akzent', 'latex', xf(cone(0.032 - i * 0.002, 0.11, 8), 0, 0.44 - i * 0.09, 0.15, 1.15)); },
   flossen(b, K, o) { const f = o.farbe ?? 'fell'; b.add('torso', f, 'latex', xf(platte(form([[0, 0], [0.2, 0.08], [0.13, -0.02], [0.12, -0.16], [0, -0.22]]), 0.016, 0.004), 0.008, 0.36, 0.12, 0, -PI / 2)); },
