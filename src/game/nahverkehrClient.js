@@ -1,6 +1,7 @@
 // Nahverkehr im Browser: zeichnet Hochbahn, Fähre und Aufzüge, nimmt mit, wer darauf steht, bedient Aufzüge, malt die Anzeigen und macht Geräusche.
 // Lage und Kollision rechnet world/nahverkehr.js aus der Serverzeit. main.js ruft schritt() vor der Bewegung und update() beim Zeichnen.
 import * as THREE from 'three';
+import { ABFAHRT } from '../buildings/hallen.js';
 import { VERKEHR, buildTuerblatt, buildTafel, buildBahnsteiglicht } from '../buildings/nahverkehr.js';
 
 const NAH = { bahn: 95, faehre: 80, aufzug: 45 }, WEIT = { bahn: 900, faehre: 900, aufzug: 420 }, KOERPER = 0.34; // m: volle Einzelheiten, Sichtweite; Radius der Spielfigur
@@ -34,6 +35,8 @@ export class NahverkehrClient {
       const n = this.schild(512, 72), l = this.kopie(this.vorlage('licht', () => buildBahnsteiglicht(this.bauCtx())), false); this.male(n, [[P.namen[i], '', '#e8f4ff']]); n.m.emissiveIntensity = 1.3; l.position.set(mitte, P.y + 0.95, z); // Leuchtröhren und Namensschilder
       for (const s of [-1, 1]) for (const q of [-14.5, 0, 14.5]) l.add(new THREE.Mesh(this.vorlage('name' + s + q, () => new THREE.PlaneGeometry(3.4, 0.48).rotateY(-s * Math.PI / 2).translate(s * 6.66, 2.2, q)), n.m)); g.add(l);
       g.visible = false; G.add(g); this.tafeln.push({ name: n, g, i, z, x: mitte, schild: s, zuege: bahn }); });
+    // Große Abfahrtstafel in der Bahnhofshalle: dasselbe Bild wie am Bahnsteig daneben
+    for (const h of this.world.instanzen.filter(o => o.typ.id === 'bahnhofshalle')) { const T = this.tafeln.reduce((a, b) => Math.abs(b.z - h.z) < Math.abs(a.z - h.z) ? b : a), m = new THREE.Mesh(this.vorlage('abfahrt', () => new THREE.PlaneGeometry(7.4, 1.7).rotateY(-Math.PI / 2)), T.schild.m); m.position.set(h.x + ABFAHRT[0] - 0.13, h.y + ABFAHRT[1], h.z + ABFAHRT[2]); T.g.add(m); }
   }
 
   // ---------- Mitfahren ----------

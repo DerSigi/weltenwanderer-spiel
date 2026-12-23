@@ -97,6 +97,7 @@ import { Stadtleben } from './game/stadtleben.js';
 import { GeraeteClient } from './game/geraeteClient.js';
 import { Zerstoerung } from './game/zerstoerung.js';
 import { NahverkehrClient } from './game/nahverkehrClient.js';
+import { RolltreppenClient } from './game/rolltreppen.js';
 import { FahrzeugClient } from './game/fahrzeugClient.js';
 import { createNahkampf, MESSERPLATZ } from './game/nahkampf.js';
 import { TODESART } from './net/fahrbetrieb.js';
@@ -155,7 +156,7 @@ function switchWorld(id) {
   kistenLeeren(); containers.length = 0; placeContainers();
   for (const iid of [...items.keys()]) removeItem(iid);
   for (const [rid, r] of remotes) if (r.dummy) removeRemote(rid);
-  teamMap.refresh(); blood.clear(); interaktiv.neueWelt(); stadtleben.neueWelt(); nahverkehr.neueWelt(); geraete.neueWelt(); zerstoerung.neueWelt(); grafik.neueWelt(world.terrain); world.gras?.userData.dichte(grafik.qualitaet.gras, grafik.qualitaet.grasweite);
+  teamMap.refresh(); blood.clear(); interaktiv.neueWelt(); stadtleben.neueWelt(); nahverkehr.neueWelt(); rolltreppen.neueWelt(); geraete.neueWelt(); zerstoerung.neueWelt(); grafik.neueWelt(world.terrain); world.gras?.userData.dichte(grafik.qualitaet.gras, grafik.qualitaet.grasweite);
   if (lobby.visible) grafik.vorwaermen().catch(e => console.warn('Vorwärmen', e)); // neue Shader übersetzen, solange noch die Lobby zu sehen ist
   return true;
 }
@@ -1724,7 +1725,7 @@ function update(dt, t) {
   messung.teil('bewegung'); clockT = t; killcam.schritt(); dt *= wiederholung.schritt(); /* Zeitlupe im Play of the Game und in der Killcam */ if (ehrung.aktiv) { for (const k in keys) keys[k] = false; firing = fireHeld = adsHeld = false; }
   // Zielen unterbricht einen Sprint, auch bei weiter gedrückter Umschalttaste.
   me.ads = canAim(me, adsHeld && !me.down && !me.seil && !fahrzeuge.belegt, currentWeapon()?.def);
-  fahrzeuge.schritt(dt, t); if (!wiederholung.aktiv) nahverkehr.schritt();
+  fahrzeuge.schritt(dt, t); if (!wiederholung.aktiv) { nahverkehr.schritt(); rolltreppen.schritt(dt); }
   if (me.alive && me.id && !me.sitz) {
     if (me.air === 'bus') { const b = busState(); if (b && b.k >= .83) jumpFromAirship(); }
     else if (me.air) {
@@ -1877,7 +1878,7 @@ function update(dt, t) {
   // Welt
   messung.teil('leben');
   for (const u of world.animated) u(t);
-  gear.update(dt, t, serverNow()); interaktiv.update(dt, t, lodZoom); stadtleben.update(dt, t); nahverkehr.update(dt, lodZoom); geraete.update(dt); zerstoerung.update(dt); fahrzeuge.update(dt, lodZoom);
+  gear.update(dt, t, serverNow()); interaktiv.update(dt, t, lodZoom); stadtleben.update(dt, t); nahverkehr.update(dt, lodZoom); rolltreppen.update(dt); geraete.update(dt); zerstoerung.update(dt); fahrzeuge.update(dt, lodZoom);
   kistenZeichnen(kistenSicht.bei(me.pos.x, me.pos.z), camera, lodZoom); beuteZeigen(items.values(), scene, camera.position, lodZoom / detailweite.wert);
   himmel.position.copy(camera.position); himmel.material.uniforms.time.value = t; himmel.material.uniforms.uHoch.value = modus.surf ? 1 : 0;
   effekte.update(dt); schiessstand.update(dt); updateDamageNumbers(dt);
@@ -2015,6 +2016,7 @@ $('lbEinst').addEventListener('click', () => grafikSettings.open());
 const gear = new GearClient({ scene, camera, me, remotes, isMate, toast, sound, col, heightAt, esc, $, get net() { return net; }, damageDummy: (r, dmg) => onHitRemote(r, dmg, false, 'glutregen') });
 const interaktiv = new InteraktivClient({ scene, camera, me, remotes, sound, tuerklang: new Tuerklang(sound, TUERKLAENGE), col, effekte, grafik, boden: heightAt, bauCtx: () => ctx0(11), get net() { return net; }, get world() { return world; } });
 const nahverkehr = new NahverkehrClient({ scene, camera, me, remotes, sound, col, effekte, jetzt: serverNow, bauCtx: () => ctx0(11), get net() { return net; }, get world() { return world; } });
+const rolltreppen = new RolltreppenClient({ scene, camera, me, get world() { return world; } });
 const geraete = new GeraeteClient({ scene, camera, me, sound, col, jetzt: serverNow, get net() { return net; }, get world() { return world; } });
 const zerstoerung = new Zerstoerung({ scene, camera, sound, effekte, get world() { return world; } });
 const stadtleben = new Stadtleben({ scene, camera, me, remotes, sound, effekte, grafik, boden: heightAt, bauCtx: () => ctx0(11), get world() { return world; } });
@@ -2222,7 +2224,7 @@ function finishShot() {
     document.body.prepend(img); renderer.domElement.style.visibility = 'hidden';
   }
 }
-if (params.has('test')) window.__ww = { nahverkehr, geraete, zerstoerung, aufgabe, messung, schiessstand, sound, bombenklang, schadenklang, onNet, egoWaffe, nahkampf, switchSlot, currentWeapon, schritt: (n) => { for (let i = 0; i < n; i++) update(1 / 30, 5 + i / 30); minimap.sofort(); }, karte: () => teamMap.open(), me, get modus() { return modus; }, game, remotes, grafik, renderer, scene, camera, fahrzeuge, lobby, ehrung, wiederholung, killcam, items, containers, heightAt, keys, update, interaktiv, get world() { return world; }, get net() { return net; }, get col() { return col; } }; // für tools/test-durchlauf.mjs
+if (params.has('test')) window.__ww = { rolltreppen, nahverkehr, geraete, zerstoerung, aufgabe, messung, schiessstand, sound, bombenklang, schadenklang, onNet, egoWaffe, nahkampf, switchSlot, currentWeapon, schritt: (n) => { for (let i = 0; i < n; i++) update(1 / 30, 5 + i / 30); minimap.sofort(); }, karte: () => teamMap.open(), me, get modus() { return modus; }, game, remotes, grafik, renderer, scene, camera, fahrzeuge, lobby, ehrung, wiederholung, killcam, items, containers, heightAt, keys, update, interaktiv, get world() { return world; }, get net() { return net; }, get col() { return col; } }; // für tools/test-durchlauf.mjs
 if (SHOT) {
   // Testmodus: ?shot=x,z,yaw,pitch,höhe[&demo=fp|bus|fall|glide][&sim=Tasten:Frames:yaw]
   const [x, z, yw, pt, hh] = SHOT.split(',').map(Number);

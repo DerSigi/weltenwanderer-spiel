@@ -61,3 +61,4 @@ desktop/test-updater.mjs
 tools/test-neues.mjs
 tools/test-werkstatt.mjs
 tools/test-beute-sicht.mjs
+tools/test-hallen.mjs

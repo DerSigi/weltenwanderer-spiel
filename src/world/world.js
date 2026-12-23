@@ -424,5 +424,5 @@ scene.add(clouds);
   colliders.interaktiv = interaktiv; colliders.kisten = (col) => kistenListe({ placed, POIS, beute: stadt?.beute }, col); // Winden, Seilrutschen und Kistenplätze für Bots
   return { POIS, interaktiv, verkehr, geraete, tueren: interaktiv.tueren.liste, animated, clouds, gras, terrain, water, colliders, placed, map: MAP_ID, dispose,
     // nur Stadtkarten: Instanzen (für Collision), Kistenplätze, Hausgrundrisse, Plan
-    instanzen: stadt?.inst.liste, instanz: stadt?.inst, beute: stadt?.beute, grundrisse: stadt?.grundrisse, plan: stadt ? EX : null };
+    instanzen: stadt?.inst.liste, instanz: stadt?.inst, rolltreppen: stadt?.rolltreppen || [], beute: stadt?.beute, grundrisse: stadt?.grundrisse, plan: stadt ? EX : null };
 }

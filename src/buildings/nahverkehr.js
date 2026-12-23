@@ -11,15 +11,15 @@ const lack = (c) => alsStoff(c, 'lack');
 const PETROL = lack(0x1f5a63), CREME = lack(0xc9c1a8), DUNKEL = lack(0x23272a), GELB = lack(0xd0982a), SITZ = alsStoff(0x8a4b2c, 'holz'), NOPPEN = lack(0x34383b), RUMPF = lack(0x1c3a4c), ROT = lack(0x7d2a22), PLANKE = alsStoff(0x74604a, 'holz'), CHROM = lack(0xa7adb0);
 let scheibe = null;
 /** Glasscheiben: halten Spieler auf, Schüsse und Blicke gehen durch. kaesten [[x0, x1, y0, y1, z0, z1]] */
-function glas(K, kaesten, fest = true) {
+export function glas(K, kaesten, fest = true) {
   const { T } = K, P = [], N = []; for (const [x0, x1, y0, y1, z0, z1] of kaesten) { const g = new T.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2).toNonIndexed(); P.push(...g.attributes.position.array); N.push(...g.attributes.normal.array); }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3));
   scheibe ??= new T.MeshStandardMaterial({ color: 0x9fc4cc, roughness: 0.06, metalness: 0.1, transparent: true, opacity: 0.17, depthWrite: false });
   const m = new T.Mesh(g, scheibe); m.userData.optik = true; m.userData.durchschuss = fest; m.name = 'Glas'; K.g.add(m); return m;
 }
-const licht = (K, farbe, hell, kaesten, art) => { if (K.S.modus === 'nur' || typeof document === 'undefined') return; for (const [x0, x1, y0, y1, z0, z1] of kaesten) { K.lichter ??= new Map(); const k = [farbe, hell, art].join(), l = K.lichter.get(k) || { farbe, hell, art, g: [] }; l.g.push(new K.T.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)); K.lichter.set(k, l); } };
-function lichterFertig(K, ctx) { if (ctx.nurKollision) return; for (const { farbe, hell, art, g } of K.lichter?.values() || []) netz(K, vereine(K.T, g), einfarbig(K.T, farbe, hell, art)); }
-function vereine(T, l) { const P = [], N = []; for (const q of l) { const g = q.toNonIndexed(); P.push(...g.attributes.position.array); N.push(...g.attributes.normal.array); } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); return g; }
+export const licht = (K, farbe, hell, kaesten, art) => { if (K.S.modus === 'nur' || typeof document === 'undefined') return; for (const [x0, x1, y0, y1, z0, z1] of kaesten) { K.lichter ??= new Map(); const k = [farbe, hell, art].join(), l = K.lichter.get(k) || { farbe, hell, art, g: [] }; l.g.push(new K.T.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)); K.lichter.set(k, l); } };
+export function lichterFertig(K, ctx) { if (ctx.nurKollision) return; for (const { farbe, hell, art, g } of K.lichter?.values() || []) netz(K, vereine(K.T, g), einfarbig(K.T, farbe, hell, art)); }
+export function vereine(T, l) { const P = [], N = []; for (const q of l) { const g = q.toNonIndexed(); P.push(...g.attributes.position.array); N.push(...g.attributes.normal.array); } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); return g; }
 
 // ---------- Hochbahn ----------
 /** Zug aus zwei Wagen, 33,4 m. Türen auf +x, Ursprung auf dem Gleisdeck in der Mitte des Gleises. */
