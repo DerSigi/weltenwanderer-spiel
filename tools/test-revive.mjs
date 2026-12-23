@@ -132,9 +132,11 @@ try {
     g.damage = schaden;
     const [a, b] = bots.filter(x => x.team === bots[0].team);
     assert.ok(a && b && a.alive && b.alive && a.state.po !== 'bus');
+    // Alle zu Fuß: wer gerade fährt oder fliegt, bliebe sonst am Ort seines Fahrzeugs
+    for (const o of g.players.values()) o.sitz = null; g.fz.clear();
     // Beide auf freien Platz, Gegner weit weg
     const y = heightAt(40, 418);
-    a.state.p = [40, y, 418]; b.state.p = [46, y, 418];
+    a.state.p = [40, y, 418]; b.state.p = [46, y, 418]; for (const o of [a, b]) if (o.state.po === 'sitz') o.state.po = 'idle';
     for (const o of g.players.values()) if (o !== a && o !== b && o.state) o.state.p = [o.state.p[0] + 3000, -50, 0];
     g.zone.cx = g.zone.ncx = 40; g.zone.cz = g.zone.ncz = 418; g.zone.r = g.zone.nr = 900; g.zone.waitEnd = g.zone.shrinkEnd = Infinity;
     g.damage(a, 200, human, 'grenzer', false);

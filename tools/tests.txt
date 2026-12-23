@@ -42,6 +42,7 @@ tools/test-ahrweiler.mjs
 tools/test-bruecke.mjs
 tools/test-interaktiv.mjs
 tools/test-fahrzeuge.mjs
+tools/test-bordwaffen.mjs
 tools/test-sturz.mjs
 tools/test-profile.mjs
 tools/test-statistik.mjs
