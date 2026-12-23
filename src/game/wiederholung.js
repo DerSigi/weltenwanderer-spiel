@@ -30,7 +30,7 @@ body.wiederholung.killcam #hud>#killfeed{opacity:0!important}body.wiederholung.k
 const TAT = ['', 'Abschuss', 'Doppelabschuss', 'Dreifachabschuss', 'Vierfachabschuss', 'Fünffachabschuss'];
 const winkel = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 
-/** o: { karte(name, ausweis), bombenklang, me, remotes, game, modus(), col, sound, esc, serverNow, send, addRemote, removeRemote, applyRemoteState, empfangen(m), tueren(liste), aufraeumen(), knall(p), loslassen(), verdeckt() } */
+/** o: { karte(spieler), bombenklang, me, remotes, game, modus(), col, sound, esc, serverNow, send, addRemote, removeRemote, applyRemoteState, empfangen(m), tueren(liste), aufraeumen(), knall(p), loslassen(), verdeckt() } */
 export function createWiederholung(o) {
   const { me, remotes, sound, bombenklang: klang } = o, st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   const el = document.createElement('div'); el.id = 'potg'; document.body.appendChild(el);
@@ -42,7 +42,7 @@ export function createWiederholung(o) {
   const zustand = (z) => ({ p: [z[1], z[2], z[3]], y: z[4], pi: z[5], po: z[6], w: z[7], rl: z[8] & 1, lu: z[8] & 2 ? 1 : 0 });
 
   /** Spielerkarte statt des bloßen Namens; ältere Gastgeber schicken keine */
-  function wer(p) { const an = !!(o.karte && p.ausweis); q('.leiste').classList.toggle('mitkarte', an); q('.wer').innerHTML = an ? o.karte(p.name, p.ausweis) : ''; }
+  function wer(p) { const an = !!(o.karte && p.ausweis); q('.leiste').classList.toggle('mitkarte', an); q('.wer').innerHTML = an ? o.karte(p) : ''; }
   function hinweis(n = 0, alle = 1) { q('.weiter').innerHTML = gestimmt && alle > 1 ? `Überspringen: ${n} von ${alle}` : `${kbd('Space')} überspringen${alle > 1 && n ? ` (${n} von ${alle})` : ''}`; }
   function geist(p) { const r = o.addRemote({ ...p, id: p.id + VERSATZ, inMatch: true, alive: true }); r.geist = true; return r; }
   function meldung(titel, text) { const e = q('.tat'); e.firstChild.textContent = titel; e.lastChild.textContent = text; e.classList.remove('an'); void e.offsetWidth; e.classList.add('an'); }

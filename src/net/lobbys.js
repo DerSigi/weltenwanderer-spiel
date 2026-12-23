@@ -4,14 +4,15 @@
 import { createAnmeldung } from './konto.js';
 import { profilKey } from './profile.js';
 import { hausChat } from './chat.js';
+import { clanNachricht } from './clans.js';
 
 const ZEICHEN = 'ABCDEFGHJKLMNPQRSTUVWXYZ', CODE_LEN = 5, EINLADUNG_MS = 3 * 60000;
 export const cleanCode = (c) => { c = String(c ?? '').toUpperCase().replace(/[^A-Z]/g, ''); return c.length === CODE_LEN ? c : null; };
 
 export class LobbyHaus {
-  /** raumBauen() → Kindprozess (fork), profiles = Profilspeicher, freunde = createFreunde(), max = höchste Zahl gleichzeitiger Lobbys */
-  constructor({ raumBauen, profiles, freunde, max = 8, log = () => {} }) {
-    Object.assign(this, { raumBauen, profiles, freunde, max, log }); this.anmelden = createAnmeldung(profiles);
+  /** raumBauen() → Kindprozess (fork), profiles = Profilspeicher, freunde = createFreunde(), clans = createClans(), max = höchste Zahl gleichzeitiger Lobbys */
+  constructor({ raumBauen, profiles, freunde, clans = null, max = 8, log = () => {} }) {
+    Object.assign(this, { raumBauen, profiles, freunde, clans, max, log }); this.anmelden = createAnmeldung(profiles);
     this.nutzer = new Map(); this.lobbys = new Map(); this.reserve = null; this.naechste = 1; this.sperre = false; this.meldung = 0;
   }
   // ---------- Räume ----------
@@ -99,6 +100,7 @@ export class LobbyHaus {
   handle(conn, m) {
     const u = conn.nutzer; if (!u) return;
     if (m.t === 'haus') { this.haus(u, m); return; }
+    if (m.t === 'clan') { clanNachricht(this, u, m); return; }
     if (m.t === 'chat' && hausChat(this, u, m)) return; // an alle Lobbys oder geflüstert
     // Aussehen und Stand merken, damit sie beim Lobbywechsel mitkommen
     if (m.t === 'look') { const { t, ...look } = m; Object.assign(u.hello, { skin: look.skin, glider: look.glider, profil: { ...u.hello.profil, ...look } }); }
@@ -152,11 +154,12 @@ export class LobbyHaus {
       const l = u.lobby, k = u.konto_; if (!l) continue;
       for (const [c, e] of u.einladungen) if (e.bis < t || !this.lobbys.has(c)) u.einladungen.delete(c);
       const s = JSON.stringify({ t: 'haus', online: alle, konto: !!k, lobby: { code: l.code, offen: l.offen },
-        leute: (belegung.get(l) || []).filter(o => o !== u && o.id).map(o => ({ id: o.id, c: o.c, name: o.name, freund: !k || !o.konto_ ? null : F.sind(k, o.konto_) ? 'ja' : F.wartet(o.konto_, k) ? 'angefragt' : 'nein' })),
-        freunde: k ? F.freunde(k).map(f => { const o = online.get(f), h = o?.lobby && kopf.get(o.lobby); return { name: F.zeige(f), on: !!o, c: o?.c, hier: !!o && o.lobby === l, laeuft: !!h?.laeuft, code: h && o.lobby.offen && o.lobby !== l ? h.code : null }; }).sort((a, b) => b.on - a.on || a.name.localeCompare(b.name)) : [],
+        leute: (belegung.get(l) || []).filter(o => o !== u && o.id).map(o => ({ id: o.id, c: o.c, name: o.name, clan: this.clans?.tag(o.konto_) || undefined, freund: !k || !o.konto_ ? null : F.sind(k, o.konto_) ? 'ja' : F.wartet(o.konto_, k) ? 'angefragt' : 'nein' })),
+        freunde: k ? F.freunde(k).map(f => { const o = online.get(f), h = o?.lobby && kopf.get(o.lobby); return { name: F.zeige(f), clan: this.clans?.tag(f) || undefined, on: !!o, c: o?.c, hier: !!o && o.lobby === l, laeuft: !!h?.laeuft, code: h && o.lobby.offen && o.lobby !== l ? h.code : null }; }).sort((a, b) => b.on - a.on || a.name.localeCompare(b.name)) : [],
         anfragen: k ? F.anfragen(k).map(F.zeige) : [], gesendet: k ? F.gesendet(k).map(F.zeige) : [],
         einladungen: [...u.einladungen].map(([code, e]) => ({ code, von: e.von })), lobbys: [...kopf].filter(([x]) => x.offen && x !== l).map(([, h]) => h) });
       if (s !== u.sah) { u.sah = s; u.conn.send(s); }
+      if (k && this.clans) { const c = JSON.stringify(this.clans.stand(k, z => online.has(z))); if (c !== u.clanSah) { u.clanSah = c; u.conn.send(c); } }
     }
   }
 
@@ -167,5 +170,5 @@ export class LobbyHaus {
   get startSperre() { return this.sperre; }
   set startSperre(v) { v = !!v; if (v === this.sperre) return; this.sperre = v; for (const l of this.lobbys.values()) l.raum.an({ sperre: v }); }
   broadcast(m) { m.now = Date.now(); const s = JSON.stringify(m); for (const u of this.nutzer.values()) u.conn.send(s); }
-  schliessen() { this.zu = true; for (const l of this.lobbys.values()) this.merken(l); this.freunde.flush(); this.profiles.flush(); }
+  schliessen() { this.zu = true; for (const l of this.lobbys.values()) this.merken(l); this.freunde.flush(); this.clans?.flush(); this.profiles.flush(); }
 }

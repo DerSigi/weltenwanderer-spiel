@@ -26,6 +26,7 @@ import { createOnline } from './ui/online.js';
 import { KATEGORIEN, EMOTES, gleiterById, emoteById } from './game/kosmetik.js';
 import * as Fortschritt from './game/fortschritt.js';
 import { aufgabenListe, aufgabeGeschafft } from './ui/aufgaben.js';
+import { createClan } from './ui/clan.js';
 import { buildAirship, buildGlider } from './vehicles/airship.js';
 import { zeigeGleiter } from './vehicles/schirm.js';
 import * as C from './items/containers.js';
@@ -839,7 +840,7 @@ function chatLeute() {
 function chatZeigen(m) {
   if (m.kanal === 'info') { chat.zeige(m); return; } const h = freunde.stand, platz = m.id ?? (h ? h.leute.find(p => p.c === (m.von ?? m.an))?.id : m.von ?? m.an);
   const ich = m.kanal !== 'privat' && (m.ich || m.id === me.id), fig = ich ? me : remotes.get(platz), name = m.name ?? nameOf(m.id).replace(/ · Bot$/, '');
-  const nr = m.von ?? m.an ?? (h ? h.leute.find(p => p.id === m.id)?.c : fig?.bot ? null : m.id); chat.zeige(m, name, fig?.color, !ich && nr ? { an: nr, name } : null);
+  const nr = m.von ?? m.an ?? (h ? h.leute.find(p => p.id === m.id)?.c : fig?.bot ? null : m.id); chat.zeige(m, name, fig?.color, !ich && nr ? { an: nr, name } : null, m.clan || clan.kuerzel(ich ? me.id : platz));
 }
 function showHitmarker() { const h = $('hitmarker'); h.classList.remove('show'); void h.offsetWidth; h.classList.add('show'); sound.hit(); }
 const dmgNums = [];
@@ -1060,7 +1061,7 @@ function lobbyRaeumen(m) {
 }
 function verarbeiten(m) {
   if (wiederholung.filtern(m)) return;
-  online.onNet(m); if (freunde.onNet(m)) { chat.neu(); return; } if (lobby.statistik?.onNet(m)) return;
+  online.onNet(m); if (clan.onNet(m)) { buehneLeute(); return; } if (freunde.onNet(m)) { chat.neu(); buehneLeute(); clan.neu(); return; } if (lobby.statistik?.onNet(m)) return;
   if (modus.onNet(m) && m.t !== 'stufe') return;
   switch (m.t) {
     case 'anmeldung': abgelehnt = true; kontoUI.abgelehnt(m, helloName); break; // Host lehnt ab: neu anmelden, dann zweites hello
@@ -1257,7 +1258,7 @@ function die(by, w, place, killerPos, bleedOut, gegner = null) {
   runde.ende = serverNow(); runde.platz = place || 0;
   $('deathtitle').textContent = modus.aktiv ? 'Ausgeschaltet' : place ? `Platz ${place}` : 'Eliminiert';
   $('deathtext').textContent = w === 'aufgabe' ? 'Du hast die Runde verlassen' : TODESART[w] ? TODESART[w] + (by && by !== 'jemand' ? ` · ${by}` : '') : bleedOut ? `Verblutet an einer Wunde von ${by}` : `Eliminiert von ${by}${w && (waffenDef(w) || GEAR[w]) ? ' mit ' + (waffenDef(w) || GEAR[w]).name : ''}`;
-  $('deathkarte').innerHTML = gegner?.ausweis ? karteHtml(gegner.name, gegner.ausweis) : ''; // Spielerkarte des Gegners
+  $('deathkarte').innerHTML = gegner?.ausweis ? karteHtml(gegner.name, gegner.ausweis, { clan: clan.kuerzel(gegner.id) }) : ''; // Spielerkarte des Gegners
   if (modus.zombies) $('deathtext').textContent += '. Ab der nächsten Welle bist du wieder dabei';
   document.querySelector('#death .deathkey').style.display = modus.aktiv ? 'none' : '';
   if (!me.collapse) { me.wantSpectate = false; cycleSpectate(1); }
@@ -1910,7 +1911,7 @@ const menue = createMenue({
   };
   menue.bereich({ id: 'runde', name: 'Runde', el, nur: () => started && !lobby.visible, auf() { fill(); clearInterval(uhr); uhr = setInterval(fill, 1000); }, zu() { clearInterval(uhr); } });
 }
-{ const el = document.createElement('section'); menue.bereich({ id: 'aufgaben', name: 'Aufgaben', el, nur: () => started && !lobby.visible, auf() { el.innerHTML = aufgabenListe(); } }); }
+{ const el = document.createElement('section'); menue.bereich({ id: 'aufgaben', name: 'Aufgaben', el, nur: () => started && !lobby.visible, auf() { el.innerHTML = aufgabenListe() + clan.pause(); } }); }
 createBotsMenue({ menue, game, me, remotes, send: m => net.send(m), aktiv: () => modus.aktiv, imSpiel: () => started && !lobby.visible, maxBots, warnung: n => vieleBots(n, true) });
 // Leise Klicks in allen Menüs
 {
@@ -1964,7 +1965,7 @@ const modus = createModusClient({ kopf: id => kopfHtml((id === me.id ? me : remo
 // ---------- Play of the Game (src/game/wiederholung.js) ----------
 const killcam = createKillcam({ me, remotes, col, sound, phase: () => game.phase, modus: () => modus, wiederholung: () => wiederholung, fahrzeuge: () => fahrzeuge, addRemote, removeRemote, verarbeiten,
   waffe: w => { const d = waffenDef(w) || GEAR[w]; return d ? `mit ${d.name}` : TODESART[w] || ''; }, verdeckt: () => lobby.visible });
-const wiederholung = createWiederholung({ karte: karteHtml, bombenklang, me, remotes, col, sound, serverNow, send: m => net.send(m), modus: () => modus, farbe: team => modus.farbe(team), addRemote, removeRemote, applyRemoteState, empfangen: verarbeiten,
+const wiederholung = createWiederholung({ karte: p => karteHtml(p.name, p.ausweis, { clan: clan.kuerzel(p.id) }), bombenklang, me, remotes, col, sound, serverNow, send: m => net.send(m), modus: () => modus, farbe: team => modus.farbe(team), addRemote, removeRemote, applyRemoteState, empfangen: verarbeiten,
   tueren: l => interaktiv.stand(l), tuerenJetzt: () => col.tueren?.offene() || [], aufraeumen: modusAufraeumen, spurenWeg: () => { blood.clear(); effekte.leeren(); }, zurueckhalten: m => killcam.zurueckhalten(m), knall: modusKnall, verdeckt: () => lobby.visible,
   loslassen: () => { firing = fireHeld = adsHeld = false; for (const k in keys) keys[k] = false; me.using = null; me.reloadT = 0; me.ads = false; stopEmote(); closeWheel(); teamMap.close(); } });
 
@@ -1995,12 +1996,14 @@ function surfWahl(seed) {
   return `<div class="reiter" role="radiogroup" aria-label="Strecke">${knopf('surfNeu', seed !== l.seed, 'Neue Strecke')}${knopf('surfRekord', seed === l.seed, `Rekordstrecke, ${l.w.toLocaleString('de-DE')} m`)}</div>`;
 }
 const freunde = createFreunde({ esc, toast, send: m => net.send(m), leitet: () => !!me.id && me.id === game.host, inRunde: () => game.phase !== 'lobby' && !lobby.visible });
+const clan = lobby.clan = createClan({ el: $('lbClan'), badge: $('lbClanTab'), esc, send: m => net?.send(m), haus: () => freunde.stand, ich: () => me.id, gewonnen: () => lobby.punkteNeu?.() });
+/** Mitspieler auf der Bühne der Lobby, mit Clan-Kürzel */
+function buehneLeute() { if (lobby.active && me.id) lobby.setParty(game.lobby.filter(p => p.id !== me.id && !p.bot).map(p => ({ id: p.id, name: p.name, skin: p.skin, color: p.color, ausweis: p.ausweis, host: p.id === game.host, clan: clan.kuerzel(p.id) })), me.id); }
 // Mitspieler-Karte in der Lobby (rechts) und Mitspieler auf der Bühne
 function hudParty() {
   if (!lobby.active || !me.id) return;
   freunde.neu();
-  const others = game.lobby.filter(p => p.id !== me.id && !p.bot);
-  lobby.setParty(others.map(p => ({ id: p.id, name: p.name, skin: p.skin, color: p.color, ausweis: p.ausweis, host: p.id === game.host })));
+  buehneLeute(); const others = game.lobby.filter(p => p.id !== me.id && !p.bot);
   const own = me.id === game.host, live = game.phase !== 'lobby', w = lobbyWahl(), art = modusById(own ? w.spielart : game.spielart), karteId = own ? w.map : lobbyKarte();
   const skinName = (id) => (KATEGORIEN.skin.liste.find(s => s.id === id) || KATEGORIEN.skin.liste[0]).name;
   const menschen = game.lobby.filter(p => !p.bot), warnung = own && mitBots(art) && vieleBots(botsMit(art, w.botCount, menschen.length), art.arena);
@@ -2037,7 +2040,7 @@ function fortschritt(r) {
 // Spielzeit zählt, solange eine Runde oder der Übungsplatz läuft und das Fenster sichtbar ist
 setInterval(() => { if (started && !document.hidden) { fortschritt(Fortschritt.addZeit(15)); if (game.phase === 'match' && !lobby.visible) aufgabe({ was: 'zeit', n: 15 }); } }, 15000);
 /** Tägliche Aufgaben zählen nur in einer Runde, an der man teilnimmt. */
-function aufgabe(e) { if (!me.inMatch) return; const fertig = Fortschritt.aufgabe(e); if (fertig.length) { aufgabeGeschafft(fertig); sound.melodie([659, 880], 120, 0.16); } }
+function aufgabe(e) { if (!me.inMatch) return; clan.melde(e); const fertig = Fortschritt.aufgabe(e); if (fertig.length) { aufgabeGeschafft(fertig); sound.melodie([659, 880], 120, 0.16); } }
 function aufgabeKill(v, w) { const t = v?.meinTreffer, passt = t && t.w === w; aufgabe({ was: 'kill', w, runde: me.kills, weit: passt ? t.weit : 0, kopf: passt && w !== 'messer' && t.kopf, hinten: passt && w === 'messer' && t.kopf }); } // beim Messer heißt „kopf“: von hinten
 const onServer = !hasStarter && location.protocol.startsWith('http') && params.get('solo') == null && (location.port !== '' || /^(\d+\.){3}\d+$/.test(location.hostname) || location.hostname === 'localhost' || location.hostname.endsWith('.local'));
 const online = createOnline({ server: onServer });
@@ -2132,7 +2135,7 @@ function finishShot() {
     document.body.prepend(img); renderer.domElement.style.visibility = 'hidden';
   }
 }
-if (params.has('test')) window.__ww = { messung, schiessstand, sound, bombenklang, schadenklang, onNet, egoWaffe, nahkampf, switchSlot, currentWeapon, schritt: (n) => { for (let i = 0; i < n; i++) update(1 / 30, 5 + i / 30); minimap.sofort(); }, karte: () => teamMap.open(), me, get modus() { return modus; }, game, remotes, grafik, renderer, scene, camera, fahrzeuge, lobby, ehrung, wiederholung, killcam, items, containers, heightAt, keys, update, interaktiv, get world() { return world; }, get net() { return net; }, get col() { return col; } }; // für tools/test-durchlauf.mjs
+if (params.has('test')) window.__ww = { aufgabe, messung, schiessstand, sound, bombenklang, schadenklang, onNet, egoWaffe, nahkampf, switchSlot, currentWeapon, schritt: (n) => { for (let i = 0; i < n; i++) update(1 / 30, 5 + i / 30); minimap.sofort(); }, karte: () => teamMap.open(), me, get modus() { return modus; }, game, remotes, grafik, renderer, scene, camera, fahrzeuge, lobby, ehrung, wiederholung, killcam, items, containers, heightAt, keys, update, interaktiv, get world() { return world; }, get net() { return net; }, get col() { return col; } }; // für tools/test-durchlauf.mjs
 if (SHOT) {
   // Testmodus: ?shot=x,z,yaw,pitch,höhe[&demo=fp|bus|fall|glide][&sim=Tasten:Frames:yaw]
   const [x, z, yw, pt, hh] = SHOT.split(',').map(Number);

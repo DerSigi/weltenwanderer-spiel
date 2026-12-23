@@ -15,8 +15,8 @@ export const bannerUrl = (id) => BANNER_BILD[id], bildUrl = (id) => BILD_BILD[id
 export function titelHtml(id) { const t = titelName(cleanAusweis({ titel: id }).titel); return `<i class="sktitel" style="--rar:${RARITIES[t.rarity].css}">${esc(t.name)}</i>`; }
 /** Kleines Profilbild für Tabellen, vor dem Namen. Ohne Karte (Übungspuppe, Zombie, alter Gastgeber) leer. */
 export const kopfHtml = (a) => (a ? `<i class="pb pb-${cleanAusweis(a).bild}"></i>` : '');
-/** Ganze Karte. zusatz = kleiner Text rechts vom Titel (z. B. Stufe), cls = weitere Klassen */
-export function karteHtml(name, a, { zusatz = '', cls = '' } = {}) {
+/** Ganze Karte. zusatz = kleiner Text rechts vom Titel (z. B. Stufe), cls = weitere Klassen, clan = Clan-Kürzel vor dem Namen */
+export function karteHtml(name, a, { zusatz = '', cls = '', clan = '' } = {}) {
   const k = cleanAusweis(a);
-  return `<div class="skarte bn-${k.banner} ${cls}"><i class="pb pb-${k.bild}"></i><div><b>${esc(name)}</b><span>${titelHtml(k.titel)}${zusatz ? `<small>${esc(zusatz)}</small>` : ''}</span></div></div>`;
+  return `<div class="skarte bn-${k.banner} ${cls}"><i class="pb pb-${k.bild}"></i><div><b>${clan ? `<span class="clan-tag">${esc(clan)}</span> ` : ''}${esc(name)}</b><span>${titelHtml(k.titel)}${zusatz ? `<small>${esc(zusatz)}</small>` : ''}</span></div></div>`;
 }

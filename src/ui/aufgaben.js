@@ -27,10 +27,10 @@ export const offeneAufgaben = () => F.aufgaben().filter(a => !a.fertig).length |
 const schlange = []; let el = null, laeuft = false;
 function naechste() {
   const a = schlange.shift(); laeuft = !!a; if (!a) { el.classList.remove('an'); return; }
-  el.innerHTML = `<small>Tägliche Aufgabe geschafft</small><b>${a.text}</b><em>+${F.punkteText(a.punkte)} für den Shop</em>`;
+  el.innerHTML = `<small>${a.kopf || 'Tägliche Aufgabe geschafft'}</small><b>${a.text}</b><em>${a.lohn || `+${F.punkteText(a.punkte)} für den Shop`}</em>`;
   el.classList.remove('an'); void el.offsetWidth; el.classList.add('an'); setTimeout(naechste, 4500);
 }
-/** Geschaffte Aufgaben nacheinander einblenden, getrennt vom Toast, den jede Eliminierung überschreibt */
+/** Geschaffte Aufgaben und Clan-Challenges (mit eigenem kopf und lohn) nacheinander einblenden, getrennt vom Toast, den jede Eliminierung überschreibt */
 export function aufgabeGeschafft(liste) {
   if (!liste.length) return;
   if (!el) { el = document.createElement('div'); el.id = 'aufgabe'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
