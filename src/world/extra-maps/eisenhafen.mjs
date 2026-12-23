@@ -1,6 +1,7 @@
 // Eisenhafen 2.0: Hafen im Westen und Straßenleben, ergänzt den Plan aus stadt.mjs. Nur Daten, eigener Zufall: Häuser und Autos bleiben, wo sie sind.
 // plan.kais  [{ x, z, w, d }] befestigte Flächen über tiefem Wasser · plan.dampf [[x, z]] dampfende Kanaldeckel · plan.kraene [[x, z, Phase]] Drehkräne (stadtleben.js)
 import { HAUSTYPEN } from '../../buildings/stadt.js';
+import { EFEU, BILDER, KUERZEL } from '../../buildings/fassadenschmuck.js';
 import { aufzugAn } from '../../buildings/nahverkehr.js';
 
 const zufall = (s) => { const z = () => (s = (s * 48271) % 2147483647) / 2147483647; z(); z(); return z; };
@@ -119,5 +120,17 @@ export function ausbau({ haeuser, bloecke, objekte, punkte, kanten, obj, pt, ket
   for (const h of haeuser) { const H = HAUSTYPEN[h.typ]; if (H.skelett) continue; const a = q(), b = q(), t = q() < 0.5 ? 'getraenke1' : 'getraenke2'; if (a < (H.geschaeft ? 0.5 : 0.22)) anWand(h, t, 8); if (b < (H.geschaeft ? 0.55 : 0.08)) anWand(h, 'radio', 8); }
   if (bahn) for (const s of bahn.halte) for (const [x, r] of [[6.15, 3], [-6.15, 1]]) obj(r > 1 ? 'getraenke1' : 'getraenke2', bahn.x + x, s + 20 + (r > 1 ? 4.6 : -4.6), r, { y: 10.35 });
   for (const [x, zz, r] of [[-545.2, -92, 1], [-545.2, 12, 1], [-545.2, 190, 1], [-503.9, -30, 3], [-503.9, 160, 3]]) stelle('radio', x, zz, r); for (const zz of [-60, 110, 250]) stelle('getraenke2', -504.2, zz, 3);
+  // ---------- Efeu und Graffiti an den Häusern (nur Optik, buildings/fassadenschmuck.js), eigener Zufall ----------
+  const e = zufall(613), nimm = (l) => l[Math.floor(e() * l.length)], art = (p, n) => p + (1 + Math.floor(e() * n)), licht = new Map(); for (const o of objekte) if (/^neon/.test(o.typ)) { const k = Math.round(o.z); if (!licht.has(k)) licht.set(k, []); licht.get(k).push(o.x); }
+  for (const h of haeuser) {
+    const H = HAUSTYPEN[h.typ]; if (H.skelett) continue; const m = Math.floor((H.b - 1) / 2.45), tuer = H.tuer ?? Math.floor(m / 2), boden = H.sockel ?? 0.12, dach = boden + H.n * (H.h ?? 3.4), rot = h.dir > 0 ? 0 : 2, hinten = h.front - h.dir * H.t, pfeiler = (k) => (k - m / 2) * 2.45; // Pfeiler k steht links von Achse k
+    const passt = Object.keys(EFEU).filter(t => EFEU[t] < dach - 0.6), wohn = !H.geschaeft && !H.erd && !H.schild && H.nutzung !== 'lager' && !H.turm;
+    if (wohn && !H.fahne && H.leiter !== 'vorn' && passt.length && e() < 0.42) { const l = []; for (let k = 1; k < m; k++) if (k !== tuer && k !== tuer + 1 && !(licht.get(Math.round(h.front)) || []).some(x => Math.abs(x - h.x - h.dir * pfeiler(k)) < 2.4)) l.push(k); if (l.length) obj(nimm(passt), h.x + h.dir * pfeiler(nimm(l)), h.front, rot, { y: +(G + boden).toFixed(2) }); }
+    if (H.nutzung !== 'lager' && !H.turm && H.leiter !== 'hinten' && passt.length && e() < 0.3) obj(nimm(passt), h.x + h.dir * pfeiler(1 + Math.floor(e() * (m - 1))), hinten, rot ? 0 : 2, { y: +(G + boden).toFixed(2) });
+    for (const [z0, r, s, p] of [[h.front, rot, h.dir, 0.3], [hinten, rot ? 0 : 2, -h.dir, 0.65]]) for (let v = 0; v < 2; v++) if (e() < p) { const k = 1 + Math.floor(e() * (m - 1)); if (m > 1 && !(s === h.dir && (H.geschaeft || k === tuer || k === tuer + 1))) obj(art('kuerzel', KUERZEL), h.x + h.dir * pfeiler(k), z0 + s * 0.005, r, { y: +(G + 0.45 + e() * 0.5).toFixed(2) }); }
+    // Freie Brandwand über dem niedrigeren Nachbarn: großes Schriftbild, vom Nachbardach aus gesprüht
+    for (const s of [-1, 1]) { const kante = h.x + s * H.b / 2, n = haeuser.find(o => o !== h && o.front === h.front && o.dir === h.dir && Math.abs(o.x - s * HAUSTYPEN[o.typ].b / 2 - kante) < 0.3); if (!n || H.seiten?.[s * h.dir < 0 ? 0 : 1]) continue; const N = HAUSTYPEN[n.typ], oben = (N.sockel ?? 0.12) + N.n * (N.h ?? 3.4); if (N.turm || dach - oben < 3 || e() < 0.35) continue; obj(art('graffiti', BILDER), kante + s * 0.005, h.front - h.dir * (H.t * 0.36 + e() * 3), s > 0 ? 1 : 3, { y: +(G + oben + 1.05).toFixed(2) }); }
+  }
+  for (const o of objekte.filter(o => /^(cont[123]|contoffen)$/.test(o.typ) && o.x < -500)) if (e() < 0.45) { const s = e() < 0.5 ? 1 : -1; if (o.rot % 2 === 0) obj(art('graffiti', BILDER), o.x + s * 1.27, o.z + (o.typ === 'cont3' ? 0 : (e() - 0.5) * 5), s > 0 ? 1 : 3, { y: +((o.y ?? G) + 0.16).toFixed(2) }); }
   return { kais, dampf, kraene, verkehr };
 }
