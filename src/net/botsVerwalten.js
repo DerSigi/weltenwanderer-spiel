@@ -19,7 +19,7 @@ export function botNachricht(game, p, msg, max) {
 }
 function dazu(game, team, max) {
   const m = game.modus, belegt = new Set(botListe(game).map(b => b.ai.i)); if (belegt.size >= max) return false;
-  let i = 0; while (belegt.has(i)) i++; // kleinste freie Nummer, damit kein Name doppelt vorkommt
+  let i = 0; while (belegt.has(i)) i++; // kleinste freie Nummer
   const bot = neuerBot(game, m, i, m.teams && (team === 1 || team === 2) ? team : 0);
   m.einsteigen(bot); m.neu = true; return true;
 }
