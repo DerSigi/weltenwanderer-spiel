@@ -1,4 +1,4 @@
-// Update eines Dauerservers im Browser: Hinweis in der Runde, Countdown in der Lobby, Neustart, Seite lädt von selbst neu und tritt wieder bei.
+// Update eines Dauerservers im Browser: Hinweis in der Runde, Neustart sofort in der Lobby, Seite lädt von selbst neu und tritt wieder bei.
 // Braucht Playwright und einen fertigen Build: node build.mjs && node tools/test-update-browser.mjs [Bildordner]
 import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { spawn } from 'node:child_process'; import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url';
 const { chromium } = createRequire(import.meta.url)('playwright'), BILDER = process.argv[2], ordner = fs.mkdtempSync(path.join(os.tmpdir(), 'ww-update-')), datei = path.join(ordner, 'update.json'), port = 20000 + Math.floor(Math.random() * 20000), t0 = Date.now();
@@ -15,9 +15,9 @@ try {
   await p.goto(`http://localhost:${port}/?grafik=niedrig&test=1`); await p.fill('#pname', 'Test'); await p.waitForTimeout(500); await p.click('#startbtn'); await p.waitForFunction(() => __ww.me.id, null, { polling: 200 }); await bremse(); ok('beigetreten');
   await p.evaluate(() => __ww.net.send({ t: 'settings', botCount: 0, spielart: 'dm' })); await p.waitForFunction(() => __ww.world.map === 'viertel', null, { polling: 200 }); await p.evaluate(() => __ww.net.send({ t: 'start' })); await p.waitForFunction(() => __ww.game.phase === 'match', null, { polling: 200 });
   fs.writeFileSync(datei, '{"version":"9.9"}'); await hinweis('wartet'); await p.waitForTimeout(1500); await bild('update-runde'); ok('Hinweis in der Runde: ' + await p.textContent('#updatehinweis'));
-  await p.evaluate(() => __ww.net.send({ t: 'returnLobby', aufgeben: 1 })); await hinweis('countdown'); await p.waitForTimeout(2500); await bild('update-countdown'); ok('Countdown: ' + await p.textContent('#updatehinweis'));
+  await p.evaluate(() => __ww.net.send({ t: 'returnLobby', aufgeben: 1 })); await hinweis('neustart'); await bild('update-neustart'); ok('Sofort in der Lobby: ' + await p.textContent('#updatehinweis'));
   await p.evaluate(() => { __ww.net.send({ t: 'start' }); window.alteSeite = true; }); await p.waitForTimeout(500); assert.equal(await p.evaluate(() => __ww.game.phase), 'lobby', 'Startsperre');
-  for (let i = 0; i < 90 && !fs.existsSync(datei + '.bereit'); i++) await schlaf(1000); assert(fs.existsSync(datei + '.bereit'), 'Freigabe'); await hinweis('neustart'); ok('Neustart freigegeben');
+  for (let i = 0; i < 10 && !fs.existsSync(datei + '.bereit'); i++) await schlaf(1000); assert(fs.existsSync(datei + '.bereit'), 'Freigabe'); ok('Neustart freigegeben');
   s.kill(); await schlaf(4000); s = starte(); // das macht sonst das Update-Skript
   await p.waitForFunction(() => !window.alteSeite && window.__ww?.me.id, null, { polling: 300 }); assert.equal(await p.evaluate(() => __ww.me.name ?? document.querySelector('#pname').value), 'Test'); await hinweis(null); ok('Seite neu geladen und wieder beigetreten');
   assert(!fs.existsSync(datei) && !fs.existsSync(datei + '.bereit'), 'Signaldateien weg'); assert.deepEqual(fehler, []); console.log('OK · Update im Browser');

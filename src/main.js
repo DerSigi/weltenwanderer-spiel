@@ -28,6 +28,7 @@ import { aufgabenListe, aufgabeGeschafft } from './ui/aufgaben.js';
 import { buildAirship, buildGlider } from './vehicles/airship.js';
 import { zeigeGleiter } from './vehicles/schirm.js';
 import * as C from './items/containers.js';
+import { kistenModelle } from './game/kistenModelle.js';
 import { kistenUmfeld } from './world/kistenRaster.js';
 import { createLocalConnection, createWsConnection, LOBBY, TEAM_COLORS, MEDS, MAX_BOTS } from './net/gamelogic.js';
 import { hasStarter, setupSpielnetz } from './net/spielnetz.js';
@@ -446,22 +447,15 @@ const containers = []; // { cid, kind, rot, weit, group, lid, x, y, z, opened };
 let kistenVorlagen = null, kistenSicht;
 const bewegteDeckel = new Set();
 const kistenVorlage = (g) => { g.userData = {}; g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); return g; };
-/** Kiste in die Szene holen oder herausnehmen. weit = Sichtweite: Häuser der Stadtkarten kürzer, dort sind es tausende. */
-function kisteZeigen(c, d, auge) {
-  const nah = d < c.weit && Math.abs(c.y - auge.y) < (c.weit < 60 ? 7 : 90);
-  if (!nah) { if (c.group?.parent) scene.remove(c.group); return; }
-  if (!c.group) {
-    const V = (kistenVorlagen ||= { chest: kistenVorlage(C.buildChest(ctx0(1))), crate: kistenVorlage(C.buildAmmoCrate(ctx0(2))) })[c.kind], g = c.group = V.clone(true); g.position.set(c.x, c.y, c.z); g.rotation.y = c.rot; if (c.weit < 60) g.traverse(o => { o.castShadow = false; }); // im Zimmer: kein Sonnenschatten, spart die Hälfte der Aufrufe
-    c.lid = g.getObjectByName('Deckel');
-    if (c.opened && c.lid) { c.openT = 1; c.lid.rotation.x = -1.75; }
-  }
-  if (!c.group.parent) scene.add(c.group);
-}
+const { zeigen: kisteZeigen, entfernen: kisteEntfernen } = kistenModelle(scene, kind => {
+  kistenVorlagen ||= { chest: kistenVorlage(C.buildChest(ctx0(1))), crate: kistenVorlage(C.buildAmmoCrate(ctx0(2))) };
+  return kistenVorlagen[kind];
+}, bewegteDeckel);
 /** Plätze wie auf dem Server (world/kisten.js); in die Szene kommen die Kisten erst in der Nähe. */
 function placeContainers() {
   bewegteDeckel.clear();
   for (const k of col.kisten) containers.push({ ...k, group: null, lid: null, opened: false });
-  kistenSicht = kistenUmfeld(containers, g => scene.remove(g));
+  kistenSicht = kistenUmfeld(containers, kisteEntfernen);
 }
 const myOpens = new Set(); // eigene Truhen (Ton spielt schon beim Öffnen)
 function setOpened(cid) {
@@ -1779,7 +1773,7 @@ function update(dt, t) {
   const look = new THREE.Vector3(); camera.getWorldDirection(look);
   // Auch außerhalb der Sichtweite zu Ende öffnen, falls man später zurückkehrt.
   for (const c of bewegteDeckel) {
-    if (c.openT != null) { c.openT = Math.min(1, c.openT + dt * 3); c.lid.rotation.x = -1.75 * c.openT; }
+    if (c.openT != null) { c.openT = Math.min(1, c.openT + dt * 3); if (c.lid) c.lid.rotation.x = -1.75 * c.openT; }
     if (c.openT == null || c.openT >= 1) bewegteDeckel.delete(c);
   }
   for (const c of kistenSicht.bei(me.pos.x, me.pos.z)) {

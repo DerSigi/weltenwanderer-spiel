@@ -48,7 +48,7 @@ export function kistenUmfeld(liste, entfernen) {
       spalte = i; zeile = j;
       const mx = (i + .5) * BREITE, mz = (j + .5) * BREITE;
       const moeglich = k => Math.abs(k.x - mx) <= k.weit + BREITE / 2 && Math.abs(k.z - mz) <= k.weit + BREITE / 2;
-      for (const k of nah) if (k.group?.parent && !moeglich(k)) entfernen(k.group);
+      for (const k of nah) if (k.group?.parent && !moeglich(k)) entfernen(k);
       nah = kistenBei(liste, mx, mz, weit + BREITE / 2).filter(moeglich);
       return nah;
     },
