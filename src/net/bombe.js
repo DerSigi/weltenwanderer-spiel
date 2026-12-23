@@ -3,6 +3,7 @@
 // Orte im Kartenmodul: arena.bombe = { plaetze: [{ name, p: [x, y, z, Radius] }], angreifer: [[x, y, z, Blick]…], verteidiger: […] }.
 // Verhalten der Bots: botsBombe.js.
 import { heightAt } from '../world/terrain.js';
+import { Geldraub } from './geldraub.js';
 import { Modus } from './modi.js';
 import { Surfmodus } from './surf.js';
 import { neuerBot, updateArenaBots } from './botsArena.js';
@@ -28,7 +29,7 @@ export function startKreis(plaetze) {
   const n = plaetze.length, x = plaetze.reduce((s, p) => s + p[0], 0) / n, z = plaetze.reduce((s, p) => s + p[2], 0) / n;
   return [x, z, Math.max(...plaetze.map(p => Math.hypot(p[0] - x, p[2] - z))) + 4].map(v => +v.toFixed(2));
 }
-export const neuerModus = (game, id, arena) => id === 'bombe' ? new Bombenmodus(game, arena) : id === 'zombies' ? new ZombieModus(game, arena) : id === 'surf' ? new Surfmodus(game) : new Modus(game, id, arena);
+export const neuerModus = (game, id, arena) => id === 'bombe' ? new Bombenmodus(game, arena) : id === 'zombies' ? new ZombieModus(game, arena) : id === 'surf' ? new Surfmodus(game) : id === 'geldraub' ? new Geldraub(game, arena) : new Modus(game, id, arena);
 
 export class Bombenmodus extends Modus {
   constructor(game, arena) {
