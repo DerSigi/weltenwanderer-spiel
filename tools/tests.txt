@@ -4,6 +4,7 @@
 tools/test-animation.mjs
 tools/test-match.mjs
 tools/test-bots-ki.mjs
+tools/test-bots-zielen.mjs
 tools/test-bots-verwalten.mjs
 tools/test-bot-namen.mjs
 tools/test-daecher.mjs

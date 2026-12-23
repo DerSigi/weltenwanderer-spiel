@@ -6,6 +6,7 @@ import { WEAPONS } from '../game/weapons.js';
 import { GEAR_FX, gearTier } from '../game/gear.js';
 import { cast } from '../game/field/tactics.mjs';
 import { schaden } from './fahrbetrieb.js';
+import { richte, anlegen, imVisier } from './botZielen.js';
 import { gehen, treib, springen, flach, standplatz, TEMPO } from './botWege.js';
 import { waffe, waffenwahl, nachladen, bewaffnet, gadget, gadgetsWirken, BEREICH } from './botBeute.js';
 
@@ -52,9 +53,9 @@ export function sicht(game, bot, hoch = 1.48) {
     const k = i < PRUEFEN - 3 || l.length <= PRUEFEN ? i : PRUEFEN - 3 + Math.floor(Math.random() * (l.length - PRUEFEN + 3));
     const other = l[k].other, aim = zielpunkt(other), real = aim.distanceTo(eye);
     if (real < .01 || !frei(game, eye, aim) || rauchDazwischen(game, eye, aim)) continue;
-    // Bemerken dauert: je weiter weg und je tiefer geduckt, desto länger; wer schießt, fällt sofort auf
-    if (!(ai.feind?.id === other.id && now - ai.feind.t < 5000)) {
-      const po = String(other.state.po), dauer = typ.reaktion * (.55 + real / 65) * (po.startsWith('crouch') ? 1.4 : po === 'prone' ? 2.2 : 1) * (now - (other.schussT || -1e9) < 900 || bot.vonId === other.id ? .45 : 1);
+    // Bemerken dauert: je weiter weg und je tiefer geduckt, desto länger; wer schießt, fällt eher auf
+    if (!(ai.feind?.id === other.id && !ai.feind.geahnt && now - ai.feind.t < 5000)) {
+      const po = String(other.state.po), dauer = typ.reaktion * (.55 + real / 65) * (po.startsWith('crouch') ? 1.4 : po === 'prone' ? 2.2 : 1) * (now - (other.schussT || -1e9) < 900 || bot.vonId === other.id ? .7 : 1);
       if (ai.auffall?.id !== other.id || now - ai.auffall.zuletzt > 1200) ai.auffall = { id: other.id, t: now, zuletzt: now }; ai.auffall.zuletzt = now; if (now - ai.auffall.t < dauer) return null;
     }
     return { other, aim, real };
@@ -75,15 +76,15 @@ export function hoere(game, bot, now, weit = 150) {
 const reichweite = (w) => w.pellets > 1 ? w.range * 0.6 : Math.min(w.scope ? 230 : 130, w.range * 0.9);
 /** Chance, dass eine Kugel trifft: Zielfehler (wird mit der Zeit kleiner) gegen die Breite des Gegners. */
 function chance(bot, w, z, now) {
-  const { ai } = bot, seit = Math.max(0, now - (ai.zielSeit || now)) / 1000, po = String(z.other.state.po), ich = bot.state.po;
+  const { ai } = bot, seit = Math.max(0, now - (ai.anlegen?.ab ?? now)) / 1000, po = String(z.other.state.po), ich = bot.state.po;
   let fehler = (w.scope ? 0.5 : 1.15) + 2.4 * Math.exp(-seit * 1.5); fehler += w.scope ? 0 : w.spread * 0.3; fehler *= ich === 'run' ? 1.7 : ich === 'walk' ? 1.15 : ich === 'crouch' || ich === 'prone' ? 0.85 : 1;
   fehler *= (po === 'run' ? 1.35 : po === 'slide' || z.other.state.lu ? 1.6 : 1) / ai.typ.koennen; const breit = Math.atan((po === 'prone' ? 0.22 : po.startsWith('crouch') ? 0.28 : 0.34) / Math.max(1, z.real)) * 57.3;
   return Math.min(0.46, 1 - Math.exp(-((breit / fehler) ** 2)));
 }
-/** Schießen, wenn die Waffe bereit ist. genau = Faktor auf die Trefferchance (aus dem Fahrzeug unruhiger). */
+/** Anlegen und schießen, wenn die Waffe bereit ist. genau = Faktor auf die Trefferchance (aus dem Fahrzeug unruhiger). */
 export function schiesse(game, bot, z, now, genau = 1) {
-  const { ai, state: s } = bot, weit = z.real; if (ai.zielId !== z.other.id) { ai.zielId = z.other.id; ai.zielSeit = now; }
-  if (!waffenwahl(bot, weit, now)) return; const it = waffe(bot), w = WEAPONS[it.w];
+  const { ai, state: s } = bot, weit = z.real, fertig = anlegen(bot, z.other.id, weit, WEAPONS[ai.w], now);
+  if (!waffenwahl(bot, weit, now) || !fertig) return; const it = waffe(bot), w = WEAPONS[it.w];
   if (weit > reichweite(w) || now < (ai.nextShot || 0)) return;
   // Fähigkeiten (src/game/field/tactics.mjs, gemeinsame Abklingzeit 12 s):
   // Barriere bei schwachem Schild im Gefecht, sonst Fokus (+35 % Schaden für 3,5 s).
@@ -162,7 +163,7 @@ function lage(game, bot, z, now) {
 const WAHL = [['druck', (t, L) => t.druck * 1.2 + L * .5], ['deckung', (t, L) => t.deckung * .95 - L * .15], ['halten', (t) => .35 + t.weite * .2], ['flanke', (t, L) => (t.id === 'taktiker' ? .75 : .3) + t.druck * .3 + L * .2]];
 /** Gefecht mit sichtbarem Gegner: bewegen und schießen. */
 export function gefecht(game, bot, z, now, dt) {
-  const { ai, state: s } = bot, t = ai.typ, q = z.other.state.p, L = z.real, w = waffe(bot), b = w ? BEREICH[w.w] : [0, 20], turm = !!ai.turm; let k = ai.kampf;
+  const { ai, state: s } = bot, t = ai.typ, q = z.other.state.p, L = z.real, w = waffe(bot), b = w ? BEREICH[w.w] : [0, 20], turm = !!ai.turm, blick = s.y, zielt = bewaffnet(bot) && !imVisier(bot, z.other.id, now), lauf = zielt ? TEMPO.gehen : TEMPO.laufen; let k = ai.kampf; // zielt: legt noch an und geht dabei langsamer
   if (!k || now >= k.bis || k.id !== z.other.id && now > k.ab + 900 || now - (bot.treffT || 0) < 150 && k.art === 'halten' && Math.random() < .3) {
     const l = lage(game, bot, z, now), leben = bot.hp + bot.shield, allein = !ai.trupp || ai.trupp.leute.length < 2; let art = null;
     if (!turm && (!bewaffnet(bot) || leben < t.flucht && l < .25 && L > 5 && game.zone.nr > 25 || l < -1.1 * t.mut - .35)) art = 'flucht';
@@ -175,8 +176,8 @@ export function gefecht(game, bot, z, now, dt) {
   const wunsch = Math.max(2.5, Math.min(b[1] * .8, Math.max(b[0] + 2, (b[0] + b[1]) * .32 * t.weite))), hin = Math.atan2(s.p[0] - q[0], s.p[2] - q[2]); let po = 'aim';
   const pendeln = (tempo) => { if (now > (k.dreh || 0)) { k.dreh = now + 500 + Math.random() * 900; if (Math.random() < .55) k.seite *= -1; } const a = hin + k.seite * 1.5 + (L > wunsch * 1.25 ? -k.seite * .6 : L < wunsch * .6 ? k.seite * .8 : 0); if (!treib(game, bot, a, tempo, dt)) { k.seite *= -1; return 'aim'; } return tempo > 3 ? 'run' : 'walk'; };
   if (k.art === 'turm') po = ai.laden || bot.hp < 40 ? 'crouch' : 'aim';
-  else if (k.art === 'druck' && L > Math.max(3, wunsch * .55)) { const r = L > 30 ? gehen(game, bot, q, now, dt, { tempo: TEMPO.sprinten, nah: 3 }) : null; if (r === 'nein') k.bis = 0; po = r ? s.po : treib(game, bot, hin + Math.sin(now * .003 + bot.id) * .55, TEMPO.laufen, dt) ? 'run' : (gehen(game, bot, q, now, dt, { tempo: TEMPO.laufen, nah: 3 }), s.po); }
-  else if (k.art === 'flanke' && flach(s.p, k.p) > 1.5) { if (gehen(game, bot, k.p, now, dt, { tempo: TEMPO.laufen, nah: 1.2 }) === 'nein') k.art = 'druck'; po = s.po; }
+  else if (k.art === 'druck' && L > Math.max(3, wunsch * .55)) { const r = L > 30 ? gehen(game, bot, q, now, dt, { tempo: zielt ? lauf : TEMPO.sprinten, nah: 3 }) : null; if (r === 'nein') k.bis = 0; po = r ? s.po : treib(game, bot, hin + Math.sin(now * .003 + bot.id) * .55, lauf, dt) ? 'run' : (gehen(game, bot, q, now, dt, { tempo: lauf, nah: 3 }), s.po); }
+  else if (k.art === 'flanke' && flach(s.p, k.p) > 1.5) { if (gehen(game, bot, k.p, now, dt, { tempo: lauf, nah: 1.2 }) === 'nein') k.art = 'druck'; po = s.po; }
   else if (k.art === 'deckung' && k.d) {
     if (!k.da) { const r = gehen(game, bot, k.d.p, now, dt, { tempo: TEMPO.sprinten, nah: .6 }); po = s.po; if (r === 'da') { k.da = now; k.bis = now + 3500 + Math.random() * 3500; } else if (r === 'nein') k.art = 'halten'; }
     else po = ai.laden || !k.d.offen || (now - k.da) % 2300 < 800 ? 'crouch' : 'aim'; // auftauchen, schießen, wegducken
@@ -185,7 +186,8 @@ export function gefecht(game, bot, z, now, dt) {
   if (po === 'walk' && k.hock < .3) po = 'crouchWalk';
   // Hüpfen im Nahkampf, mit Federstiefeln öfter
   if (L < 14 && ['run', 'walk'].includes(po) && now > (ai.hopsAb || 0)) { ai.hopsAb = now + 1500 + Math.random() * 2500; const f = gadget(bot, 'feet')?.g === 'federstiefel'; if (Math.random() < t.sprung + (f ? .4 : 0)) { const o = standplatz(game, [s.p[0] - Math.sin(hin + k.seite * 1.2) * (f ? 4 : 2.4), s.p[1], s.p[2] - Math.cos(hin + k.seite * 1.2) * (f ? 4 : 2.4)]); if (o && springen(game, bot, o, f ? 2 : 1.05, 5)) (game.gadgets ||= {}).federstiefel = (game.gadgets.federstiefel || 0) + (f ? 1 : 0); } }
-  s.po = po; s.y = hin; s.pi = Math.atan2(q[1] - s.p[1], Math.max(1, flach(q, s.p))); schiesse(game, bot, z, now);
+  if (zielt && L > 4 && (po === 'walk' || po === 'run')) po = 'aim'; // Waffe schon im Anschlag, das sieht der Gegner
+  s.po = po; s.pi = Math.atan2(q[1] - s.p[1], Math.max(1, flach(q, s.p))); if (richte(bot, blick, hin, dt)) schiesse(game, bot, z, now);
 }
 /** Weg vom Gegner: Gadget, dann hinter etwas Festes, dort heilt er sich (botHirn.js). */
 export function flucht(game, bot, q, now, dt) {
