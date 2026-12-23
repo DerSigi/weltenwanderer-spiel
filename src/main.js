@@ -41,6 +41,8 @@ import { BASE_FOV, AimView, canAim } from './game/aim.js';
 import { steige, setzeAuf } from './game/stufen.js';
 import { HALTUNG as STANCE, Haltung, Anlauf, tempoBei, rutschTempo, KRIECHEN, MESSER_TEMPO } from './game/bewegung.js';
 import { Sichtfeld } from './game/sichtfeld.js';
+import { Blickruhe, Abstand } from './game/blickruhe.js';
+import { blickFaktor, Aussetzer, fangeMaus, mausfang } from './game/maus.js';
 import { createEgoWaffe } from './game/egoWaffe.js';
 import { createEffekte } from './game/effekte.js';
 import { egoKoerper, jackenFarbe } from './characters/skins/apply.js';
@@ -173,7 +175,7 @@ const me = {
   meds: {}, bleed: { light: false, heavy: false }, using: null, deathT: -1, trailT: 0, down: null, helping: null,
 };
 me.pos.y = heightAt(me.pos.x, me.pos.z);
-const haltung = new Haltung(), anlauf = new Anlauf(), sichtfeld = new Sichtfeld(); // Ducken, Sprint-Anlauf, Bildwinkel nach Tempo
+const haltung = new Haltung(), anlauf = new Anlauf(), sichtfeld = new Sichtfeld(), blickruhe = new Blickruhe(), abstand = new Abstand(); // Ducken, Sprint-Anlauf, Bildwinkel nach Tempo, ruhiger Blick an Kanten
 const game = { phase: 'lobby', map: world.map, teamSize: 2, host: 0, bus: null, zone: null, timeOffset: 0, lobby: [], endInfo: null };
 const serverNow = () => Date.now() + game.timeOffset;
 let myModel = null, myGlider = null;
@@ -190,11 +192,11 @@ function lockFehler() {
   const rest = lockFrei + 1500 - performance.now(); clearTimeout(lockUhr);
   if (rest > 0) lockUhr = setTimeout(() => { if (!isLocked() && !menue.isOpen() && !lobby.visible) lock(); }, rest); else useDrag();
 }
-document.addEventListener('pointerlockerror',lockFehler);
+document.addEventListener('pointerlockerror', () => { if (!mausfang.versuch) lockFehler(); });
 /** sanft = nur versuchen (z. B. nach Esc, das der Browser nicht als Klick wertet) */
 function lock(sanft = false) {
   lockSanft = sanft; $('paused').style.display = 'none';
-  try { renderer.domElement.requestPointerLock()?.catch(lockFehler); }
+  try { fangeMaus(renderer.domElement, steuerung.direkt)?.catch(lockFehler); }
   catch { lockFehler(); }
 }
 // Tasten, Maustasten und Mausrad gehen durch tasten.js: e.code ist hier immer die Standardtaste der Aktion, e.roh die wirklich gedrückte
@@ -312,10 +314,12 @@ addEventListener('mousedown', e => {
   tasteRunter(t);
 });
 addEventListener('mouseup', e => { dragging = false; if (e.button > 2) e.preventDefault(); tasteHoch(Tasten.hoch('Mouse' + e.button)); });
+const aussetzer = new Aussetzer(); document.addEventListener('pointerlockchange', e => { if (isLocked()) aussetzer.neu(e.timeStamp); });
 addEventListener('mousemove', e => {
   if (!started || $('vpn').open || (!isLocked() && !dragging)) return;
-  const sens = 0.0022 / Math.max(1, aimView.factor) * steuerung.maus * (me.ads ? steuerung.zielen : 1);
-  me.yaw -= e.movementX * sens; me.pitch = Math.max(-1.5, Math.min(1.45, me.pitch - e.movementY * sens * (steuerung.umkehren ? -1 : 1)));
+  if (!aussetzer.gilt(e.movementX, e.movementY, e.timeStamp, innerWidth)) return;
+  const sens = blickFaktor(steuerung, aimView.factor, aimView.blend, !!currentWeapon()?.def?.scope);
+  me.yaw -= e.movementX * sens; me.pitch = Math.max(-1.5, Math.min(1.45, me.pitch - e.movementY * sens * steuerung.hoch * (steuerung.umkehren ? -1 : 1)));
 });
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
 
@@ -433,7 +437,7 @@ let koerperArt = null, meinLeben = null;
 function koerperAnsAuge() {
   myModel.updateMatrixWorld(true); myModel.userData.parts.head.getWorldPosition(mP).sub(me.pos);
   const sn = Math.sin(me.yaw), cs = Math.cos(me.yaw), vorn = -mP.x * sn - mP.z * cs, zurueck = vorn + 0.13 + 0.1 * Math.max(0, -me.pitch - 0.6);
-  myModel.position.x += sn * zurueck; myModel.position.z += cs * zurueck; myModel.position.y -= Math.max(0, mP.y - (me.eye - 0.16));
+  myModel.position.x += sn * zurueck + blickruhe.x; myModel.position.z += cs * zurueck + blickruhe.z; myModel.position.y -= Math.max(0, mP.y - (me.eye - 0.16));
 }
 function koerper(art) {
   if (!myModel || (koerperArt === art && myModel.userData.koerper)) return;
@@ -1028,7 +1032,7 @@ const teamMap = createTeamMap({
   onToggle: open => {
     firing = fireHeld = adsHeld = dragging = false;
     if (open) { mapRelock = isLocked() && !dragMode; if (isLocked()) document.exitPointerLock(); }
-    else if (mapRelock && started) { mapRelock = false; try { renderer.domElement.requestPointerLock()?.catch(() => {}); } catch (err) {} }
+    else if (mapRelock && started) { mapRelock = false; try { fangeMaus(renderer.domElement, steuerung.direkt)?.catch(() => {}); } catch (err) {} }
     $('paused').style.display = !open && started && game.phase === 'match' && !isLocked() && !dragMode ? 'block' : 'none';
   },
 });
@@ -1240,7 +1244,7 @@ function spawnAt(s) {
   me.pos.set(s.x, (s.y ?? heightAt(s.x, s.z)) + 0.05, s.z);
   const f = s.y != null ? null : col.floorBelow(s.x, me.pos.y + 3, s.z, 3.2); if (f != null && f > me.pos.y) me.pos.y = f + 0.05;
   me.seil = null; me.jumpBuf=-1; me.lastGround=clockT; me.fly=false; me.swimming=false; me.grounded=false; me.onFloor=false;
-  me.vel.set(0, 0, 0); me.stance = 'stand'; me.sliding = false; me.air = null; me.mantle = null; haltung.setze('stand'); anlauf.tempo = 0; me.eye = haltung.auge;
+  me.vel.set(0, 0, 0); me.stance = 'stand'; me.sliding = false; me.air = null; me.mantle = null; haltung.setze('stand'); anlauf.tempo = 0; blickruhe.null(); me.eye = haltung.auge;
 }
 function modusStart(m) {
   for (const z of m.stand.l) { const p = z[0] === me.id ? me : remotes.get(z[0]); if (p) { p.team = z[5]; p.inMatch = true; } }
@@ -1384,7 +1388,7 @@ function updateAirborne(dt) {
   const landed = res.ground || me.pos.y <= g || (g < WATER_LEVEL - 1.2 && me.pos.y < WATER_LEVEL - 1);
   if (landed) { me.jumpBuf=-1; me.lastGround=clockT; sound.land(); me.pos.y = Math.max(me.pos.y, g); me.air = null; me.vel.y = 0; me.vel.multiplyScalar(0.3); me.grounded = true; }
   const lim = extraMap()?.arena?.grenze || WORLD_SIZE / 2 - 5; me.pos.x = Math.max(-lim, Math.min(lim, me.pos.x)); me.pos.z = Math.max(-lim, Math.min(lim, me.pos.z));
-  haltung.setze('stand'); anlauf.halten(Math.hypot(me.vel.x, me.vel.z), true); me.eye = haltung.auge; me.surface = { name: me.air === 'fall' ? `Freier Fall · ${Math.round(above)} m` : me.air === 'glide' ? `Gleiten · ${Math.round(above)} m` : 'Gelandet' };
+  haltung.setze('stand'); anlauf.halten(Math.hypot(me.vel.x, me.vel.z), true); blickruhe.null(); me.eye = haltung.auge; me.surface = { name: me.air === 'fall' ? `Freier Fall · ${Math.round(above)} m` : me.air === 'glide' ? `Gleiten · ${Math.round(above)} m` : 'Gelandet' };
 }
 
 // ---------- Bewegung (Quake/Source-artig: Bodenreibung, Luftsteuerung, Bunny-Hopping) ----------
@@ -1413,6 +1417,7 @@ function tryMantle() {
   const hgt = top - me.pos.y; if (hgt < 0.45 || hgt > 1.95) { me.mdbg = 'h' + hgt.toFixed(2); return false; }
   const tgt = new THREE.Vector3(ax, top + 0.02, az); const r = col.capsule(tgt, 1.2, R * 0.9);
   if (Math.abs(r.dx) + Math.abs(r.dz) > 0.05 || r.dy < -0.02) { me.mdbg = 'blocked'; return false; }
+  if (me.stance === 'stand') { const s = col.capsule(tgt, STANCE.stand.h, R * 0.9); if (s.dy < -0.02 || Math.hypot(s.dx, s.dz) > 0.05) me.stance = 'crouch'; } // oben ist kein Platz zum Stehen
   me.mantle = { from: me.pos.clone(), to: tgt, t: 0, dur: 0.22 + hgt * 0.12, hgt }; me.vel.set(0, 0, 0); me.sliding = false;
   sound.mantle(); return true;
 }
@@ -1435,7 +1440,8 @@ function updateMovement(dt) {
   if (interaktiv.bewege(dt)) return; // Seilwinde/Seilrutsche
   if (me.mantle) {
     const m = me.mantle; m.t += dt; const k = Math.min(1, m.t / m.dur);
-    const up = Math.min(1, k * 1.6), fw = Math.max(0, (k - 0.35) / 0.65);
+    const weich = (q) => q * q * (3 - 2 * q), up = weich(Math.min(1, k * 1.6)), fw = weich(Math.max(0, (k - 0.35) / 0.65));
+    haltung.h = haltung.vorschau(me.stance, dt); // unter niedrigen Decken schon beim Hochziehen ducken
     me.pos.set(m.from.x + (m.to.x - m.from.x) * fw, m.from.y + (m.to.y - m.from.y) * up, m.from.z + (m.to.z - m.from.z) * fw);
     if (k >= 1) { me.mantle = null; me.vel.copy(fwd).multiplyScalar(3); me.grounded = true; }
     return;
@@ -1526,7 +1532,6 @@ function updateMovement(dt) {
   if (pushH>1e-4 && wasGrounded && !me.sliding && !me.swimming && !jumpedNow) {
     const st=steige(col,targetX,targetZ,oldY,g2,h,R,res,wish.x,wish.z);
     if (st) {
-      me.stufe=Math.max(-.3,Math.min(.12,(me.stufe||0)+oldY-st.y)); // Kamera gleitet nach
       me.pos.set(st.x,st.y,st.z); me.onFloor=me.grounded=stepped=true; me.vel.y=0;
       const s=Math.hypot(st.dx,st.dz);
       if (s>1e-4) { const nx=st.dx/s,nz=st.dz/s,into=me.vel.x*nx+me.vel.z*nz; if (into<0) { me.vel.x-=into*nx; me.vel.z-=into*nz; } }
@@ -1541,7 +1546,7 @@ function updateMovement(dt) {
   // oder Stürze von Dächern auf den Boden zurückzuziehen.
   if (!me.grounded && wasGrounded && !jumpedNow && !me.swimming && me.vel.y<=0) {
     const st=setzeAuf(col,me.pos.x,me.pos.z,oldY,heightAt(me.pos.x,me.pos.z),h,R);
-    if (st) { me.stufe=Math.max(-.3,Math.min(.12,(me.stufe||0)+oldY-st.y)); me.pos.y=st.y; me.vel.y=0; me.grounded=true; me.onFloor=st.gebaut; }
+    if (st) { me.pos.y=st.y; me.vel.y=0; me.grounded=true; me.onFloor=st.gebaut; }
   }
   if (me.grounded) {
     if (!wasGrounded && impactSpeed>3 && clockT-me.lastGround>.14 && !me.swimming) sound.land();
@@ -1549,10 +1554,14 @@ function updateMovement(dt) {
   }
   const lim = extraMap()?.arena?.grenze || WORLD_SIZE / 2 - 5; me.pos.x = Math.max(-lim, Math.min(lim, me.pos.x)); me.pos.z = Math.max(-lim, Math.min(lim, me.pos.z));
   if (me.pos.y < -30) spawnAt({ x: LOBBY.x, z: LOBBY.z });
-  // Auge = Haltung + Nachgleiten auf Stufen (me.stufe), damit Treppen nicht ruckeln
-  const nach=(me.stufe||0)*Math.exp(-18*dt); me.eye-=me.stufeAlt||0;
-  me.eye += ((me.swimming ? 1.5 : haltung.auge) - me.eye) * (1 - Math.exp(-(me.swimming ? 8 : 40) * dt));
-  me.eye+=me.stufeAlt=me.stufe=nach;
+}
+/** Ein Bewegungsschritt samt Auge: Höhe aus der Haltung, dazu gleitet der Blick über Stufen und Stöße hinweg (blickruhe.js). */
+function bewegeMitBlick(dt) {
+  const { x, y, z } = me.pos, v = Math.hypot(me.vel.x, me.vel.z), auge = me.eye - blickruhe.y; updateMovement(dt);
+  if (me.fly) { blickruhe.null(); return; }
+  const neu = auge + ((me.swimming ? 1.5 : haltung.auge) - auge) * (1 - Math.exp(-(me.swimming ? 8 : 40) * dt));
+  blickruhe.schritt(dt, me.pos.x - x, me.pos.y - y, me.pos.z - z, me.mantle ? Infinity : Math.max(v, Math.hypot(me.vel.x, me.vel.z)), me.grounded && !me.mantle && !me.seil, neu);
+  me.eye = neu + blickruhe.y;
 }
 
 // ---------- Kamera ----------
@@ -1598,7 +1607,8 @@ function updateCamera(dt, t) {
     camera.position.copy(platz).applyAxisAngle(HOCH, b.yaw).add(airship.position); camera.position.y += Math.sin(t * 0.9) * 0.03; camera.rotation.set(me.pitch, me.yaw, Math.sin(t * 0.7) * 0.006, 'YXZ');
   } else {
     const w = me.wippen, sp = 1 + anlauf.anteil * 0.7, wind = me.air === 'fall' ? Math.min(1, me.vel.length() / 50) : 0;
-    camera.position.set(me.pos.x + Math.cos(me.yaw) * Math.sin(ph) * 0.014 * w * sp, me.pos.y + (me.fly ? 1.7 : me.eye) + Math.cos(ph * 2) * 0.016 * w * sp, me.pos.z - Math.sin(me.yaw) * Math.sin(ph) * 0.014 * w * sp);
+    camera.position.set(me.pos.x + blickruhe.x + Math.cos(me.yaw) * Math.sin(ph) * 0.014 * w * sp, me.pos.y + (me.fly ? 1.7 : me.eye) + Math.cos(ph * 2) * 0.016 * w * sp, me.pos.z + blickruhe.z - Math.sin(me.yaw) * Math.sin(ph) * 0.014 * w * sp);
+    if (!me.air && !me.fly && !me.seil && !modus.surf) abstand.halte(dt, camera.position, col, heightAt);
     const seite = me.air === 'glide' ? me.vel.x * Math.cos(me.yaw) - me.vel.z * Math.sin(me.yaw) : 0;
     camera.rotation.set(me.pitch + Math.sin(t * 31) * 0.004 * wind, me.yaw + Math.sin(t * 23) * 0.003 * wind, Math.sin(ph) * 0.004 * w * sp - seite * 0.012 + (me.sliding ? 0.045 : 0) + Math.sin(t * 17) * 0.005 * wind, 'YXZ');
   }
@@ -1686,7 +1696,7 @@ function update(dt, t) {
       const steps=Math.max(1,Math.ceil(dt*90));
       const x=me.pos.x,z=me.pos.z;
       if (modus.surf) { modus.surf.bewege(dt, keys, t); anlauf.tempo = Math.min(modus.surf.lauf.tempo, STANCE.stand.speed * 1.6); wish.set(-Math.sin(me.yaw), 0, -Math.cos(me.yaw)); fwd.copy(wish); } // Surf-Parcours: eigene Bewegung
-      else if (!modus.still()) for(let i=0;i<steps;i++) updateMovement(dt/steps); // Countdown der Spielarten
+      else if (!modus.still()) for(let i=0;i<steps;i++) bewegeMitBlick(dt/steps); // Countdown der Spielarten
       modus.kauf?.halten(me.pos);
       const distance=Math.min(Math.hypot(me.pos.x-x,me.pos.z-z), modus.surf ? 7.7*dt : Infinity);
       me.moving=me.moving && distance>.1*dt;

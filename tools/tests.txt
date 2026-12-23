@@ -26,6 +26,7 @@ tools/test-karten.mjs
 tools/test-moduswechsel.mjs
 tools/test-kisten-raster.mjs
 tools/test-kapsel.mjs
+tools/test-blick.mjs
 tools/test-stadt.mjs allein
 tools/test-ahrweiler.mjs
 tools/test-bruecke.mjs

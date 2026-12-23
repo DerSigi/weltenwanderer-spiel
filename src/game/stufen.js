@@ -49,6 +49,7 @@ export function steige(col, zx, zz, y, boden, h, r, res, lx, lz) {
       const v = col.capsule(p.set(x + ex * 0.3, y + hub, z + ez * 0.3), h, r); if (0.3 + v.dx * ex + v.dz * ez < 0.2) return null;
     }
     const yNeu = tiefste(col, x, z, Math.max(boden, y - 0.01), y + hub, h, r, ex, ez);
+    if ((lx || lz) && yNeu < y + 0.004 && e < 0.012) return null; // kein Gewinn, nur die Nachsicht von traegt(): Sonst wippt man an Fußleisten Bild für Bild vor und zurück
     return yNeu > Math.max(hoch, y) + 0.02 ? null : { x, y: yNeu, z, dx: k.dx, dz: k.dz }; // höher als der Tritt hieße: über ein Geländer steigen
   }
   return null;
