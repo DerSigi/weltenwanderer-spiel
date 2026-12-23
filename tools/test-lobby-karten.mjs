@@ -26,7 +26,7 @@ try {
   await p.locator('#lbParty [data-act=mapPrev]').click(); await p.locator('#lbParty [data-act=mapPrev]').click(); pruef(await karte('viertel'), 'zweimal zurück');
   await p.locator('#lbParty [data-act=mapPrev]').click(); pruef(await p.waitForFunction(() => __ww.net.server.zufall, null, { polling: 100 }).then(() => true, () => false) && await text('#lbParty .karte b') === 'Zufällige Karte', 'zurück über den Anfang: Zufällige Karte'); await bild('lobby-zufall');
   // Neuere Karten stehen hinter dem Louvre: von hinten bis dorthin zurückblättern
-  for (let i = 5; i < klein; i++) await p.locator('#lbParty [data-act=mapPrev]').click();
+  for (let i = 4; i < klein; i++) await p.locator('#lbParty [data-act=mapPrev]').click();
   pruef(await karte('louvre') && !await w(() => __ww.net.server.zufall), 'weiter zurück: Louvre');
   const art = async (id) => { await w(i => document.querySelector(`#lbParty [data-act="art-${i}"], #lbParty [data-art="${i}"], #lbParty [data-act="art${i}"]`).click(), id); };
   await art('royale'); await p.waitForFunction(() => __ww.game.spielart === 'royale');
