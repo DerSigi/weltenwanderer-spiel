@@ -37,7 +37,7 @@ function russenhocke(p, t) {
 
 // Weiches Rauchbild, aus Zahlen gerechnet (läuft auch ohne Browser im Test)
 let rauch = null;
-function rauchBild() {
+export function rauchBild() {
   if (rauch) return rauch; const N = 64, d = new Uint8Array(N * N * 4);
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const X = x / N * 2 - 1, Y = y / N * 2 - 1, a = Math.atan2(Y, X), r = Math.hypot(X, Y) * (1 + 0.13 * sin(a * 3 + 1) + 0.08 * sin(a * 5 + r0(X, Y))), i = (y * N + x) * 4; d[i] = d[i + 1] = d[i + 2] = 255; d[i + 3] = 255 * Math.max(0, 1 - r) ** 1.6 * (0.75 + 0.25 * sin(X * 9 + Y * 4) * cos(Y * 8)); }
   rauch = new THREE.DataTexture(d, N, N); rauch.magFilter = rauch.minFilter = THREE.LinearFilter; rauch.needsUpdate = true; return rauch;
