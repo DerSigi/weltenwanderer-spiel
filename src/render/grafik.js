@@ -60,17 +60,19 @@ export function createGrafik(renderer, scene, camera, himmel) {
     if (!cam?.isPerspectiveCamera) return kaskaden(licht, cam);
     const fov = schattenFov(cam), s = schattenCam; if (s.fov !== fov || s.aspect !== cam.aspect) { s.fov = fov; s.aspect = cam.aspect; s.near = 0.5; s.far = cam.far; s.updateProjectionMatrix(); }
     s.matrixWorld.copy(cam.matrixWorld); s.matrixWorldInverse.copy(cam.matrixWorldInverse);
+    einBild = false; // three fragt die Zahl vor diesem Aufruf für die Schattenkarte ab, danach für die Beleuchtung: die braucht immer beide
     const fern = sonne.shadow.getMatrix(1); if (nurNah) fernAlt.copy(fern); // ohne neues Schattenbild gilt auch die alte Lage
     kaskaden(licht, s); if (nurNah) fern.copy(fernAlt);
   };
   // Die ferne Kaskade (der Großteil aller Schatten-Zeichenaufrufe) wird nur jedes zweite Bild erneuert: Dort bewegt sich
   // in einem Bild nichts Sichtbares. Springt, dreht oder zoomt die Kamera, sofort wieder, sonst fehlte am Rand der Schatten.
-  let nurNah = false; const fernAlt = new THREE.Matrix4(), fernOrt = new THREE.Vector3(), fernDrehung = new THREE.Quaternion(); let fernFov = 0, fernKarte = null;
+  let nurNah = false, einBild = false; const fernAlt = new THREE.Matrix4(), fernOrt = new THREE.Vector3(), fernDrehung = new THREE.Quaternion(); let fernFov = 0, fernKarte = null;
   const schattenFov = (cam) => Math.min(120, Math.ceil(cam.fov / cam.zoom / 20) * 20);
-  sonne.shadow.getViewportCount = () => nurNah ? 1 : 2;
+  sonne.shadow.getViewportCount = () => einBild ? 1 : 2;
   function schattenPlanen(cam, alles) {
     const karte = sonne.shadow.map;
     nurNah = !alles && !nurNah && !!karte && karte === fernKarte && !renderer.shadowMap.needsUpdate && schattenFov(cam) === fernFov && cam.position.distanceToSquared(fernOrt) < 4 && cam.quaternion.angleTo(fernDrehung) < 0.12;
+    einBild = nurNah;
     if (!nurNah) { fernKarte = karte; fernFov = schattenFov(cam); fernOrt.copy(cam.position); fernDrehung.copy(cam.quaternion); }
     if (karte) { karte.scissorTest = nurNah; karte.scissor.set(0, 0, karte.width / 2, karte.height); } // nur die nahe Hälfte löschen
   }
