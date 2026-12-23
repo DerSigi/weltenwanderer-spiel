@@ -300,6 +300,10 @@ body.ehrung-an #endscreen{background:linear-gradient(90deg,#050709f2 0,#050709d9
 #intro .st-tab th button{font-weight:500;color:var(--leise)}#intro .st-tab th button:hover{color:var(--weiss)}#intro .st-tab th[aria-sort] button{color:var(--weiss);border-bottom:2px solid var(--bern)}
 .st-rolle h2{margin:1.3em 0 .5em}.st-rolle p{margin:.6em 0 0;color:#c9cbc5}.st-rolle p.klein{font-size:.92em;color:var(--leise)}
 #intro .st-arten{display:flex;flex-wrap:wrap;gap:.35em;margin-bottom:1.1em}#intro .st-arten button{padding:.35em .8em;font-weight:600;background:var(--flaeche2);color:#d3d2ca}#intro .st-arten button:hover{color:var(--weiss)}#intro .st-arten button[aria-pressed=true]{background:var(--weiss);color:var(--tinte)}
+.st-welt,.st-seiten{display:flex;align-items:center;gap:.9em;color:var(--leise)}.st-welt{margin-bottom:1em}.st-welt b{color:var(--weiss)}.st-welt .knopf{margin-left:auto}.st-seiten{justify-content:flex-end;padding-top:.8em;font-variant-numeric:tabular-nums}
+#intro .st-welt input{box-sizing:border-box;width:14em;font:500 1.1em var(--tech);color:var(--weiss);background:var(--flaeche2);border:0;border-bottom:1px solid var(--bern);border-radius:0;padding:.35em .6em;user-select:text}.st-welt input:focus{outline:0;background:#ece7db2e}.st-welt input::placeholder{color:var(--leise)}
+#intro :is(.st-welt,.st-seiten) .knopf{padding:.4em .9em}#intro .st-seiten .knopf:disabled{opacity:.35;pointer-events:none}
+.st-tab tfoot td{position:sticky;bottom:0;background:var(--tinte);border-top:1px solid var(--bern)}
 @media(max-width:900px){.st-zahlen{grid-template-columns:repeat(4,auto)}.st-tab :is(th,td){padding-left:.6em}}
 /* Kopfzeile auf schmaleren Bildschirmen: enger, sonst rutschen Rufname und Anmelden aus dem Bild. Die EP stehen auch unter „Fortschritt“. */
 @media(min-width:901px) and (max-width:1500px){.lb-top{gap:1.7em}.lb-tabs{gap:1.1em}.lb-name label{display:none}}
