@@ -20,6 +20,7 @@ npm install
 node tools/test-alle.mjs       # alle Tests aus tools/tests.txt gleichzeitig, wie auf GitHub
 node tools/test-teams.mjs     # Teamzuteilung im Battle Royale: Menschen aus einer Lobby spielen zusammen
 node tools/test-interaktiv.mjs # Türen, Winden, Seilrutschen auf allen Karten; im Browser: tools/test-tueren-browser.mjs
+node tools/test-durchschuss.mjs # Durchschuss durch Holztüren: jede Waffe, jede Türart
 node tools/test-match.mjs      # Lobby, Bots, Teamgrößen und Rundenwechsel
 node tools/test-modi.mjs [Art] [Karte] # Spielarten: jede läuft mit Bots bis zum Ende (Karte = viertel, weisseshaus, bank, alcatraz, louvre, wiesn, reichstag, grandcentral, luxor, himeji; ohne Angabe Übungsbau)
 node tools/test-orte.mjs [Karte] # kleine Karten: jeder Raum, Startplatz und jedes Ziel erreichbar, Möbel nicht vor Türen
@@ -88,6 +89,7 @@ node dist/weltenwanderer-server.cjs 8080   # Server, dann http://localhost:8080 
 | `src/render/` | **Grafik.** `grafik.js`: einziger Zeichenweg des Spiels (`grafik.render(dt)`), Qualitätsstufen `STUFEN`, Sonne mit zwei Schattenkaskaden, Umgebungskarte. `texturen.js` + `texturDateien.js`: Texturstapel. `spiegelung.js`: Bildschirm-Spiegelungen (SSR). `gas.js`: Giftgas der Zone (Gasbank im Raum, `grafik.setGas({x,z,r})`, Schritte je Stufe in `STUFEN.gas`). `himmel.js`: Himmel und Sonnenstand |
 | `klaenge/` | Aufnahmen echter Schüsse (CC0, Herkunft in `klaenge/README.md`), geschnitten von `tools/klaenge.py`, eingebettet über `src/game/klangDateien.js` |
 | `src/game/tuerklang.js` | **Türgeräusche** je Bauart (`tuerBauart`: holz, stahl, gitter, scheune, tor) aus Aufnahmen echter Türen, `klaenge/tuer_*`, gemischt von `tools/tuerklaenge.py`, eingebettet über `tuerklangDateien.js`. Der Aufprall liegt in der Datei am Ende der Bewegung: Wer `TUER_ZEIT` ändert, mischt neu |
+| `src/game/durchschuss.js` | **Durchschuss:** Kugeln gehen durch Holztüren (`tuerBauart` holz und scheune), alles andere hält sie auf. Waffen mit `durchschuss: false` in `weapons.js` (nur die Dienstpistole) sind zu schwach. Schaden bleibt gleich. `schussweg()` ersetzt beim Schießen `col.raycast`; Bots zielen weiterhin nur auf Gegner, die sie sehen |
 | `src/game/bombenklang.js` | **Geräusche beim Entschärfen** (`klaenge/bombe_*`, gemischt von `tools/bombenklaenge.py`), auch in der Wiederholung. `hand` und `zange` dauern genau `ENTSCHAERFEN_MS` und `ZANGE_MS`: Wer die Zeiten ändert, mischt neu |
 | `texturen/` | Kachelbare PBR-Bilder (`_c` Farbe, `_n` Normale + Rauheit), erzeugt von `tools/texturen.py`, werden in die HTML-Datei eingebettet |
 | `src/net/gamelogic.js` | **Server-Logik** (läuft im Node-Server UND im Browser für Solo): Match, Zone, Truhen-Beute, Treffer, Blutung |

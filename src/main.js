@@ -54,6 +54,7 @@ import { Sound } from './game/sound.js';
 import { KLAENGE } from './game/klangDateien.js';
 import { TUERKLAENGE } from './game/tuerklangDateien.js';
 import { Tuerklang } from './game/tuerklang.js';
+import { schussweg } from './game/durchschuss.js';
 import { BOMBENKLAENGE } from './game/bombenklangDateien.js';
 import { Bombenklang } from './game/bombenklang.js';
 import { reloadDuration } from './game/reloadAnim.js';
@@ -754,6 +755,10 @@ function einschlag(h) {
   const p = h.point, wasser = p.y < WATER_LEVEL && heightAt(p.x, p.z) < WATER_LEVEL;
   effekte.treffer(p, h.face ? h.face.normal : null, wasser ? 'wasser' : h.gelaende ? BODEN.get(surfaceAt(p.x, p.y, p.z, false)) || 'erde' : UNTERGRUND[h.oberflaeche] || 'stein');
 }
+/** Durchschlagenes Türblatt (aus schussweg): Loch und Splitter auf beiden Seiten. */
+function durchschlag(h, dir) {
+  einschlag(h); einschlag({ ...h, point: h.point.clone().addScaledVector(dir, h.hinten - h.distance), face: { normal: h.face.normal.clone().negate() } });
+}
 
 // ---------- Schießen ----------
 const sound = new Sound(KLAENGE); sound.unlock(); // Ton beim ersten Klick bzw. Tastendruck freischalten
@@ -811,7 +816,7 @@ function fire() {
   for (let i = 0; i < d.pellets; i++) {
     rayDir.copy(camDir);
     if (spread > 0) { const a = Math.random() * Math.PI * 2, s = Math.sqrt(Math.random()) * spread; rgt.crossVectors(rayDir, up).normalize(); u2.crossVectors(rgt, rayDir); rayDir.addScaledVector(rgt, Math.cos(a) * s).addScaledVector(u2, Math.sin(a) * s).normalize(); }
-    const wh = col.raycast(origin, rayDir, d.range);
+    const { wand: wh, loecher } = schussweg(col, origin, rayDir, d.range, w.w); // Holztüren halten nur die Dienstpistole auf
     let ph = hitRemote(origin, rayDir, wh ? wh.distance : d.range); const fh = fahrzeuge.strahl(origin, rayDir, ph ? ph.t : wh ? wh.distance : d.range);
     const sh = fh ? null : schiessstand.strahl(origin, rayDir, ph ? ph.t : wh ? wh.distance : d.range, d); // Papier wertet er gleich, zurück kommen Stahl und Klappscheiben
     const abfall = (t) => t > d.range * 0.5 ? 1 - 0.5 * (t - d.range * 0.5) / (d.range * 0.5) : 1;
@@ -824,6 +829,7 @@ function fire() {
       onHitRemote(ph.r, dmg, ph.head); anyHit = true; effekte.treffer(end, null, 'koerper'); blood.spray(end, rayDir, ph.head ? 18 : 9, ph.head ? 1.2 : 0.9);
     } else if (wh) { end = wh.point.clone(); einschlag(wh); }
     else end = origin.clone().addScaledVector(rayDir, d.range);
+    if (loecher.length) { const bis = end.distanceTo(origin); for (const l of loecher) if (l.distance < bis) durchschlag(l, rayDir); }
     if (i < 3) { effekte.leuchtspur(muzzle, end, d.energy); if (i === 0) net.send({ t: 'shot', a: muzzle.toArray().map(v => +v.toFixed(2)), b: end.toArray().map(v => +v.toFixed(2)), w: w.w }); }
   }
   schiessstand.abgefeuert(); egoWaffe.schuss(); effekte.feuer(muzzle, camDir, { energie: d.energy, art: d.sound, ego: true });
@@ -1154,6 +1160,7 @@ function verarbeiten(m) {
       const def = WEAPONS[m.w], dir = tmpV.subVectors(b, a), weit = dir.length(); dir.divideScalar(weit || 1);
       if (Math.min(a.distanceTo(camera.position), b.distanceTo(camera.position)) < 400) { effekte.leuchtspur(a, b, def?.energy); if (r) fernFeuer(r, def, dir); }
       if (b.distanceTo(camera.position) < 140) { const h = col.raycast(tmpV2.copy(b).addScaledVector(dir, -0.4), dir, 0.8); if (h) einschlag(h); }
+      if (Math.min(a.distanceTo(camera.position), b.distanceTo(camera.position)) < 140) for (const l of schussweg(col, a, dir, Math.max(0, weit - 0.2), m.w).loecher) if (l.point.distanceTo(camera.position) < 140) durchschlag(l, dir); // Löcher in Holztüren
       sound.shot(def?.klang || def?.sound || 'rifle', a.distanceTo(me.pos), a, m.id); interaktiv.aufscheuchen(a); stadtleben.knall(a); break;
     }
     case 'hp': {

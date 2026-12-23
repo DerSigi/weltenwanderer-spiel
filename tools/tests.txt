@@ -40,6 +40,7 @@ tools/test-eisenhafen.mjs
 tools/test-ahrweiler.mjs
 tools/test-bruecke.mjs
 tools/test-interaktiv.mjs
+tools/test-durchschuss.mjs
 tools/test-fahrzeuge.mjs
 tools/test-sturz.mjs
 tools/test-profile.mjs
