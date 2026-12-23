@@ -1,1 +1,0 @@
-{"art":"emote","id":"ws-wischer","name":"Scheibenwischer","desc":"Hin und her und hin und her.","rarity":"common","preis":1,"dauer":1.6,"bilder":[{"t":0,"huefte":[0.04,0.9,0],"armR":[80,0,-25],"armL":[80,0,-55],"foreArmR":[20,0,0],"foreArmL":[20,0,0]},{"t":0.8,"huefte":[-0.04,0.9,0],"armR":[80,0,55],"armL":[80,0,25],"foreArmR":[20,0,0],"foreArmL":[20,0,0]}]}
