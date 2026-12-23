@@ -365,3 +365,5 @@ body.lobby-offen:has(#intro:not([data-tab=spielen]),#lbEmotes:not([hidden])) #ch
 #werkstatt li small { margin-left: 8px; opacity: .6; }
 #werkstatt .reihe button, #werkstatt .reihe .haupt b { font-size: 18px; }
 #werkstatt .reihe button { flex: 1; min-height: 40px; }
+/* Suche im Spind und Shop */
+#intro #lbSuche{width:12em;margin-left:auto;background:none;border:0;border-bottom:1px solid var(--linie);border-radius:0;padding:.15em 0;user-select:text;color-scheme:dark}#intro #lbSuche:focus{outline:0;border-color:var(--bern)}#intro #lbSuche[hidden]{display:none}.lb-pane[data-pane~=spind] #lbSuche~#lbSpindCount{margin-left:0}

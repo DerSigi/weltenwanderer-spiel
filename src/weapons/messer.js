@@ -1,4 +1,4 @@
-// Messer: das hat man immer dabei (Taste 3 oder mit leeren Händen). Sieben Bauformen, zwölf Klingenmuster, daraus die Liste MESSER für Spind, Shop und Kisten.
+// Messer: das hat man immer dabei (Taste 3 oder mit leeren Händen). Zehn Bauformen, viele Klingenmuster, daraus die Liste MESSER für Spind, Shop und Kisten.
 // Eigene Entwürfe und Namen, Muster aus dem Shader, keine Bilder. Neues Messer: Eintrag in MESSER, ID in src/net/skinIds.js, Freischaltung in src/game/kosmetik.js.
 // Gebaut wird in Millimetern mit der Klinge nach vorn (v) und der Schneide nach unten. Das fertige Modell steht in der Faust:
 // Ursprung = oberes Griffende wie bei den Waffen (WEAPONS_CONTRACT.md), Klinge nach oben und leicht nach vorn, Schneide vorn.
@@ -28,6 +28,15 @@ const G = {
           vec3 k=dFarbe(.05+.8*dBlitz(h+b*.45,R,.9)); c=mix(c,mix(k,c,.3),in_); kN=mix(kN,(h-.5)*.7,in_); c+=vec3(.35,.5,.62)*(1.-smoothstep(0.,w*1.2,abs(d)))*.35; }
         c*=.82; r=.06; m=.5;`,
   eis: 'vec2 z=q*vec2(.09,.13); float a=1e3,b=1e3,t=0.; for(int i=-1;i<2;i++)for(int j=-1;j<2;j++){ vec2 e=floor(z)+vec2(i,j); vec2 h=h2(e); float d=dot(abs(e+h-z),vec2(1.,.8)); if(d<a){b=a;a=d;t=h.x;}else b=min(b,d); } c=mix(A,B,t); c=mix(C,c,smoothstep(.02,.12,b-a)); r=.12+.3*t; m=.6;',
+  lava: 'float n=fb(q*.05+1.5*fb(q*.09)); float riss=1.-smoothstep(.0,.055,abs(n-.5)); c=mix(mix(A,B,fb(q*.4)),mix(C,D,fb(q*.2)),riss); r=mix(.7,.25,riss); m=mix(.35,.8,riss);',
+  platine: 'vec2 z=floor(q/4.5), f=fract(q/4.5); float h=h2(z).x; float bahn=h<.4?step(abs(f.y-.5),.1):h<.75?step(abs(f.x-.5),.1):step(abs(f.x-f.y),.13); float punkt=step(length(f-.5),.24)*step(.82,h2(z+7.).y); c=mix(mix(A,B,fb(q*.3)),C,max(bahn,punkt)); r=mix(.45,.18,max(bahn,punkt)); m=mix(.3,1.,max(bahn,punkt));',
+  maser: 'float w=q.y*.75+3.2*fb(q*vec2(.018,.075)); float s=smoothstep(.15,.85,fract(w)); c=mix(A,B,s); c=mix(c,C,smoothstep(.62,.8,fb(q*vec2(.05,.5)))); r=.55; m=.0;',
+  wabe: 'vec2 z=q*.13; vec2 g=vec2(1.,1.732), a=mod(z,g)-g*.5, b=mod(z-g*.5,g)-g*.5; vec2 k=dot(a,a)<dot(b,b)?a:b; float d=.5-max(abs(k.x),dot(abs(k),vec2(.5,.866))); float kante2=1.-smoothstep(.04,.09,d); float h=h2(floor((z-k)*4.+.5)).x; c=mix(mix(B,C,h),A,kante2); r=mix(.22,.6,kante2); m=.75;',
+  oel: 'float w=fb(q*.025+2.*fb(q*.04))*6.+q.x*.012; vec3 f=.5+.5*cos(6.2832*(w+vec3(0.,.33,.67))); c=mix(A,f,.78); r=.14; m=.95;',
+  sterne: 'float n=fb(q*.03); c=mix(A,B,smoothstep(.35,.75,n)); vec2 z=floor(q/2.6); vec2 h=h2(z); float st=step(.9,h.x)*(1.-smoothstep(.12,.42,length(fract(q/2.6)-.5))); c=mix(c,mix(C,D,h.y),st); r=.2; m=mix(.7,.2,st);',
+  schuppen: 'vec2 z=q*vec2(.16,.2); z.x+=.5*mod(floor(z.y),2.); vec2 f=fract(z)-vec2(.5,0.); float d=length(f*vec2(1.,.85)); float rand=smoothstep(.42,.62,d); c=mix(mix(B,C,clamp(f.y+.2*h2(floor(z)).x,0.,1.)),A,rand); r=mix(.2,.55,rand); m=.8; kN=vec3(f.x,f.y-.5,0.)*.5*(1.-rand);',
+  zucker: 'float w=fract((q.x+q.y*1.4)*.055); float s=smoothstep(.46,.5,w)-smoothstep(.96,1.,w); float d=smoothstep(.2,.24,w)-smoothstep(.29,.33,w); c=mix(mix(A,B,s),C,d); r=.18; m=.15;',
+  marmor: 'float w=q.x*.045+q.y*.02+5.*fb(q*.03)+1.2*fb(q*.12); float ader=1.-smoothstep(.0,.22,abs(sin(w*2.2))); c=mix(mix(A,B,fb(q*.02)),C,ader); c=mix(c,D,(1.-smoothstep(.0,.07,abs(sin(w*2.2))))*.9); r=.15; m=mix(.1,.9,ader);',
 };
 const MUSTER = {
   blank: { g: 'blank', f: STAHL }, satin: { g: 'blank', f: [0x8d9196, 0x5c6166, 0xc0c2c4] },
@@ -37,6 +46,10 @@ const MUSTER = {
   tiefsee: { g: 'nebel', f: [0x07123c, 0x1450c8, 0x3aa8f0, 0xbfe6ff] }, purpur: { g: 'nebel', f: [0x1c0530, 0x7a1bc0, 0xd0309a, 0xffb0e0] }, gift: { g: 'nebel', f: [0x03240f, 0x0c8a3a, 0x46e06a, 0xd6ffb0] }, glut: { g: 'nebel', f: [0x120404, 0x9c1010, 0xf04a12, 0xffc060] },
   witwe: { g: 'netz', f: [0xa80f16, 0x0c0a0b] }, tiger: { g: 'tiger', f: [0xe0941c, 0x3a1c08, 0xffc84a] }, gold: { g: 'blank', f: [0xf0b83c, 0xb87a1c, 0xffe08a] },
   haerte: { g: 'anlass', f: [0x1d49b0, 0x2a86e0, 0xd2a040, 0x7a3aa0] }, blaudiamant: { g: 'diamant', f: [0x1d4470, 0x4e84b2, 0xb3d6f1, 0xffffff] }, eis: { g: 'eis', f: [0x9fd0ea, 0x4a86b8, 0xf2fbff] },
+  lava: { g: 'lava', f: [0x1a1210, 0x2c211c, 0xff5a10, 0xffd040] }, platine: { g: 'platine', f: [0x06301c, 0x0c4a2c, 0xe0b848] }, maser: { g: 'maser', f: [0x5a3416, 0x9a6832, 0x2e1808] },
+  wabe: { g: 'wabe', f: [0x3a2404, 0xe89c10, 0xffd860] }, oelfilm: { g: 'oel', f: [0x3a3e48] }, sternen: { g: 'sterne', f: [0x05061a, 0x1c1450, 0xffffff, 0x9ad0ff] },
+  drachenhaut: { g: 'schuppen', f: [0x06140c, 0x0e5a34, 0x58d488] }, koi: { g: 'schuppen', f: [0x6a1c0c, 0xe8501c, 0xfff0d8] }, zuckerstange: { g: 'zucker', f: [0xf4f0ec, 0xc81420, 0x2a8a3a] },
+  marmorweiss: { g: 'marmor', f: [0xf0ece4, 0xc8c4bc, 0x8a8680, 0xc8a050] }, marmorschwarz: { g: 'marmor', f: [0x0c0c10, 0x202028, 0x9a7a30, 0xf0c860] },
 };
 /**
  * Blauer Diamant: drei Scharen gerader Schnittkanten teilen die Fläche in unregelmäßige Splitter, darunter liegt eine zweite, feinere Lage (die Rückseite
@@ -170,6 +183,27 @@ const FORMEN = {
     K.platte('edel', [[-5, 17, 3], [2, 16, 2], [2, -15, 2], [-5, -18, 3]], 15, { fase: 1.6, farbe: f.metall });
     return klinge({ dick: 5.4, fein: 9, ruecken: [[-3, 15], [22, 17], [47, 12.5], [69, 0], [86, -20], [94, -45]], schneide: [[-3, -12], [15, -11.5], [33, -15], [52, -24], [71, -36], [93.4, -46]] });
   },
+  kukri(K, f) {
+    // Geknickte Klinge, vorne schwer
+    oval(K, 'holz', [[-112, -9, 25, 33], [-96, -4, 22, 27], [-70, 0, 24, 29], [-44, 0, 21, 26], [-20, 0, 24, 30], [-7, 0, 23, 29]], { farbe: f.griff });
+    for (const v of [-80, -36]) K.beid(x => K.schraube(x * 11.6, 0, v, 3.4, x > 0 ? 'x' : '-x', 'stift', { stoff: 'messing', farbe: f.metall }));
+    K.platte('messing', [[-8, 17, 3], [2, 16, 2], [2, -16, 2], [-8, -17, 3]], 17, { fase: 1.6, farbe: f.metall });
+    return klinge({ dick: 6.5, fein: 8, ruecken: [[-3, 14], [30, 16], [55, 17], [85, 9], [115, -5], [140, -22], [156, -34]], schneide: [[-3, -10], [30, -12], [55, -18], [85, -34], [115, -44], [140, -44], [155.5, -35]] });
+  },
+  beil(K, f) {
+    // Kurzes, breites Hackmesser mit Aufhängeloch
+    oval(K, 'holz', [[-108, 0, 25, 31], [-92, 0, 23, 28], [-60, 0, 24, 29], [-30, 0, 22, 27], [-7, 0, 24, 30]], { farbe: f.griff });
+    for (const v of [-86, -52, -22]) K.beid(x => K.schraube(x * 11.8, 0, v, 3.8, x > 0 ? 'x' : '-x', 'stift', { stoff: 'messing', farbe: f.metall }));
+    K.platte('stahl', [[-8, 18, 2], [4, 18, 2], [4, -18, 2], [-8, -18, 2]], 14, { fase: 1.2, farbe: f.metall });
+    K.bolzen('loch', 0, 6, 98, 6, 7);
+    return klinge({ dick: 5.5, ruecken: [[-3, 16], [12, 24], [40, 26], [80, 26], [105, 25], [118, 20]], schneide: [[-3, -12], [12, -44], [40, -48], [80, -48], [105, -46], [118, -34]] });
+  },
+  machete(K, f) {
+    oval(K, 'gummi', [[-116, -6, 26, 36], [-100, -2, 22, 27], [-70, 0, 24, 29], [-40, 0, 22, 28], [-7, 0, 25, 31]], { farbe: f.griff });
+    for (const v of [-84, -30]) K.beid(x => K.schraube(x * 12, 0, v, 3.6, x > 0 ? 'x' : '-x', 'inbus', { farbe: f.metall }));
+    K.platte('stahl', [[-9, 22, 3], [1, 20, 2], [1, -20, 2], [-9, -24, 3]], 16, { fase: 1.4, farbe: f.metall });
+    return klinge({ dick: 4.6, ruecken: [[-3, 13], [45, 14], [95, 17], [140, 20], [165, 14], [178, 1]], schneide: [[-3, -12], [45, -15], [95, -22], [140, -27], [165, -22], [177.6, -3]] });
+  },
 };
 
 // ---------- Liste ----------
@@ -195,6 +229,21 @@ export const MESSER = [
   M('kralle-purpurnebel', 'Krallenmesser Purpurnebel', 'legendary', 'kralle', 'purpur', 'Violetter Nebel, in Stahl gefangen.', { griff: 0x1e1428, metall: 0x8a7a9a }),
   M('kralle-vulkan', 'Krallenmesser Vulkan', 'legendary', 'kralle', 'glut', 'Unter der Oberfläche glüht es noch.', { griff: 0x1c1514, metall: 0x6a5a50 }),
   M('feld-goldrausch', 'Feldmesser Goldrausch', 'legendary', 'feld', 'gold', 'Völlig unpraktisch. Deshalb will es jeder.', { griff: 0x1a1a1c, metall: 0xe0aa38 }),
+  M('feld-bretterbude', 'Feldmesser Bretterbude', 'common', 'feld', 'maser', 'Sieht aus wie Holz. Ist zum Glück keins.', { griff: 0x5a3a1c, metall: 0x8a6a3a }),
+  M('kukri-blank', 'Haumesser Werkstatt', 'uncommon', 'kukri', 'satin', 'Vorne schwer, hinten ehrlich.', { griff: 0x5a3418, metall: 0xb08a40 }),
+  M('beil-metzgerei', 'Hackbeil Feierabend', 'uncommon', 'beil', 'blank', 'Eigentlich für Schnitzel.', { griff: 0x6a3a1c, metall: 0x9a9ea4 }),
+  M('machete-gestruepp', 'Machete Gestrüpp', 'uncommon', 'machete', 'pixel', 'Macht Wege, wo keine sind.', { griff: 0x2a3020 }),
+  M('jagd-bienenstock', 'Jagdmesser Bienenstock', 'rare', 'jagd', 'wabe', 'Süß, bis es sticht.', { griff: 0x2a1c08, metall: 0xc8922c }),
+  M('klapp-platine', 'Klappmesser Leiterbahn', 'rare', 'klapp', 'platine', 'Frisch vom Lötkolben.', { griff: 0x0c3a24, metall: 0xd0a840 }),
+  M('dolch-marmorsaal', 'Dolch Marmorsaal', 'rare', 'dolch', 'marmorweiss', 'Aus einem Palast, der ihn vermisst.', { griff: 0xd8d0c0, metall: 0xc8a050 }),
+  M('feld-zuckerstange', 'Feldmesser Zuckerstange', 'rare', 'feld', 'zuckerstange', 'Bitte nicht ablecken.', { griff: 0xb81c24, metall: 0xe8e4dc }),
+  M('machete-koi', 'Machete Koiteich', 'epic', 'machete', 'koi', 'Schuppen in Orange, die im Licht schwimmen.', { griff: 0x1c1a1a, metall: 0xc8a050 }),
+  M('kukri-sternenhimmel', 'Haumesser Sternenhimmel', 'epic', 'kukri', 'sternen', 'Eine klare Nacht zum Mitnehmen.', { griff: 0x14122a, metall: 0x9aa8d0 }),
+  M('falter-oelfilm', 'Faltermesser Ölfleck', 'epic', 'falter', 'oelfilm', 'Schillert wie die Pfütze an der Tankstelle.', { griff: 0x2a2e38, metall: 0x8a80c0 }),
+  M('beil-marmorschwarz', 'Hackbeil Nachtmarmor', 'epic', 'beil', 'marmorschwarz', 'Goldadern in tiefem Schwarz.', { griff: 0x141414, metall: 0xc8a040 }),
+  M('kralle-drachenhaut', 'Krallenmesser Drachenschuppe', 'legendary', 'kralle', 'drachenhaut', 'Dem Drachen ist eine ausgefallen.', { griff: 0x0c1c14, metall: 0x3a8a5a }),
+  M('machete-magma', 'Machete Magmaader', 'legendary', 'machete', 'lava', 'Die Risse glimmen noch.', { griff: 0x1a1210, metall: 0x8a4a2a }),
+  M('kukri-magma', 'Haumesser Glutnest', 'legendary', 'kukri', 'lava', 'Frisch aus dem Krater.', { griff: 0x241410, metall: 0xa05a30 }),
   M('karambit-creator', 'Creator-Karambit Blue Gem', 'legendary', 'karambit', 'blaudiamant', 'Aus einem einzigen blauen Diamanten geschliffen. In der Klinge schläft ein Drache.', { griff: 0x15171c, metall: 0x8dbbe0 }), // nur für ein Konto, siehe NUR_FUER in src/net/skinIds.js
 ];
 export const messerById = (id) => MESSER.find(m => m.id === id) || MESSER[0];

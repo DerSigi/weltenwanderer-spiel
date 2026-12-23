@@ -7,6 +7,7 @@ import { buildWorld } from '../src/world/world.js';
 import { siegerehrung, EHRUNG_MS, TABELLE_MS, HOECHSTENS } from '../src/net/siegerehrung.js';
 import { SIEGPOSE_IDS } from '../src/net/skinIds.js';
 import { POSEN } from '../src/characters/siegesposen.js';
+import { POSEN_SERIE } from '../src/characters/posen-serie.js';
 
 // Auswahl bei großen Teams
 const viele = Array.from({ length: 40 }, (_, i) => ({ id: i + 1, bot: i > 0, name: 'S' + i, kills: i, punkte: i, siegpose: 'stolz' })), g = siegerehrung(viele);
@@ -29,8 +30,8 @@ game.leave(c2); game.handle(c1, { t: 'settings', teamSize: 1, botCount: 2 }); ga
 
 // Posen: jede läuft 12 s ohne ungültige Zahlen, ohne Sprünge und nicht im Boden
 const THREE = await import('three'), { buildPlayer } = await import('../src/characters/player.js'), { ruesten } = await import('../src/characters/siegesposen.js'), { toon, palette, mesh } = await import('../src/world/materials.js');
-assert.deepEqual(POSEN.map(p => p.id), SIEGPOSE_IDS);
-for (const pose of POSEN) {
+const ALLE_POSEN = [...POSEN, ...POSEN_SERIE]; assert.deepEqual(ALLE_POSEN.map(p => p.id), SIEGPOSE_IDS);
+for (const pose of ALLE_POSEN) {
   const f = buildPlayer({ THREE, toon, palette, mesh, rng: () => 0.3 }), P = f.userData.parts; ruesten(f, pose); assert.equal(P.handR.children.length, pose.waffe ? 1 : 0);
   const teile = ['head', 'palmL', 'palmR', 'footL', 'footR'], v = new THREE.Vector3(), alt = {}; let tief = 9, sprung = 0, wo = '';
   for (let t = 0; t < 12; t += 1 / 60) {

@@ -30,10 +30,12 @@ export const GLIDER_IDS = ['standard', 'pizza-schirm', 'melonensegel', 'papierfl
   // vehicles/gliders-3.js
   'regenbogen', 'zielflagge', 'fliegenpilz', 'feuerstuhl', 'sternennacht', 'waldtarnschirm', 'wuestenschirm', 'leopardenschirm', 'milchkuh', 'sonnenaufgang', 'herzflieger', 'ozeanwelle', 'grinsekeks', 'gewitterfront', 'salamipizza', 'spinnweb', 'glueckskleeblatt', 'zuckerstange', 'neonraver', 'bienenschwarm', 'fledermausschwingen', 'drachenschwingen', 'smaragddrache', 'monarchfalter', 'blaufalter', 'adlerschwingen', 'engelsschwingen', 'sternschnuppe', 'libellenfluegel'];
 export const SIEGPOSE_IDS = ['stolz', 'siegesruf', 'wache', 'jubel', 'salut', 'staubfrei', 'herzensgruss', 'schulterwaffe',
-  'verbeugung', 'schattenboxen', 'muskelspiel', 'waffenhoch', 'feierabend', 'kniefall', 'salto'];
+  'verbeugung', 'schattenboxen', 'muskelspiel', 'waffenhoch', 'feierabend', 'kniefall', 'salto',
+  'heldenblick', 'nummer-eins', 'schleicher', 'denkerpose', 'kusshand', 'alle-meine', 'rockstar', 'rauchfahne', 'gewehrgitarre', 'schwebesitz'];
 export const MESSER_IDS = ['feldmesser', 'feld-nachtwache', 'feld-unterholz', 'jagd-dachbodenfund', 'klapp-hosentasche', 'jagd-wellenstahl', 'klapp-haerteofen',
   'dolch-raureif', 'falter-quecksilber', 'jagd-dschungelkatze', 'klapp-abendglut', 'dolch-spinnenkeller', 'falter-giftkueche',
-  'kralle-wellenstahl', 'dolch-tiefsee', 'falter-zuckerwatte', 'kralle-purpurnebel', 'kralle-vulkan', 'feld-goldrausch', 'karambit-creator'];
+  'kralle-wellenstahl', 'dolch-tiefsee', 'falter-zuckerwatte', 'kralle-purpurnebel', 'kralle-vulkan', 'feld-goldrausch', 'karambit-creator',
+  'feld-bretterbude', 'kukri-blank', 'beil-metzgerei', 'machete-gestruepp', 'jagd-bienenstock', 'klapp-platine', 'dolch-marmorsaal', 'feld-zuckerstange', 'machete-koi', 'kukri-sternenhimmel', 'falter-oelfilm', 'beil-marmorschwarz', 'kralle-drachenhaut', 'machete-magma', 'kukri-magma'];
 // Spielerkarte (src/game/ausweis.js). Profilbilder: ein Porträt je Outfit und die eigenen Motive
 export const BANNER_IDS = ['feldweg', 'stahlblech', 'waldtarn', 'altholz', 'fjordlicht', 'auwald', 'kugelfang', 'tafelland', 'hinterhof', 'inselknast', 'blutmond',
   'grossstadt', 'siegesgold', 'warnband', 'stadttarn', 'wuestentarn', 'sattelleder', 'glaspyramide', 'karbon', 'glutriss', 'polarlicht'];
@@ -41,7 +43,7 @@ export const BILD_IDS = [...SKIN_IDS, 'motiv-truhe', 'motiv-verband', 'motiv-gew
   'motiv-scharfschuetze', 'motiv-kralle'];
 export const TITEL_IDS = ['neuling', 'weltenwanderer', 'kistenknacker', 'frischluftfan', 'ruhiger-finger', 'stammgast', 'gipfelstuermer', 'tueroeffner',
   'flaggendieb', 'huegelkoenig', 'roter-draht', 'zombieschreck', 'wellenreiter', 'waffensammler', 'alter-hase', 'albtraum', 'seriensieger',
-  'legende', 'campingurlauber', 'lag-schuld', 'chef-vom-dienst', 'beruflich-hier', 'unbezahlbar'];
+  'legende', 'spaetzuender', 'dauerlaeufer', 'sammelwut', 'frontschwein', 'knochenbrecher', 'unverwuestlich', 'dreierpack', 'dorfaeltester', 'grossmeister', 'snackpause', 'nur-gucken', 'mama-ruft', 'kein-plan', 'erst-kaffee', 'buschbewohner', 'heimwerker', 'dachschaden', 'gratis-loot', 'hauptfigur', 'campingurlauber', 'lag-schuld', 'chef-vom-dienst', 'beruflich-hier', 'unbezahlbar'];
 /** Einzelstücke: Messer → Konto (Schlüssel wie profilKey), das es als einziges besitzt. Alle anderen sehen es nur im Spiel in dessen Hand, nie in Spind, Shop oder Fortschritt. */
 export const NUR_FUER = { 'karambit-creator': 'sigi' };
 /** Darf dieses Konto (profilKey des angemeldeten Namens, null = Gast) das Messer führen? */
