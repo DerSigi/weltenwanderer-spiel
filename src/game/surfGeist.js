@@ -4,7 +4,7 @@
 import { kontoName } from './konto.js';
 
 const SCHRITT = 0.1, MAX = 18000, KURZ = 30; // s zwischen zwei Punkten; höchstens 30 Minuten; kürzere Läufe (m) sind keinen Geist wert
-const schluessel = () => 'ww-surf-geist2:' + (kontoName() || '').toLowerCase();
+const schluessel = () => 'ww-surf-geist3:' + (kontoName() || '').toLowerCase();
 const ganz = (v) => Number.isInteger(v);
 
 /** Lauf: { seed, k = Startpunkt (Stück * 2 + Weg), an dem er begann, w = Meter ohne Sturz, m = [[Stück, Nummer des Punkts, Meter], …] je Kontrollpunkt samt Start, d = [x, y, z, Ort auf der Strecke, …] } in dm, ab dem zweiten Punkt als Unterschied */
