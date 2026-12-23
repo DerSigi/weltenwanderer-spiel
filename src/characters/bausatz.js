@@ -175,6 +175,19 @@ export const cone = (r, h, seg, ...a) => xf(new THREE.ConeGeometry(r, h, seg), .
 /** Ring, liegt ohne Drehung waagerecht (Achse Y). */
 export const ring = (r, t, x = 0, y = 0, z = 0, rx = Math.PI / 2, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1, seg = 20, rad = 6, arc = Math.PI * 2) => xf(new THREE.TorusGeometry(r, t, rad, seg, arc), x, y, z, rx, ry, rz, sx, sy, sz);
 export const rohr = (pts, r, seg = 20, rad = 7) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))), seg, r, rad, false);
+/**
+ * Geschlossener Schlauch entlang pts mit eigener Dicke je Stelle (radien gleichmäßig über die Länge verteilt) und runden Enden, z. B. für Schwänze.
+ * von/bis = nur dieser Abschnitt (0…1), mehr = Aufschlag auf die Dicke (Ringe, Streifen).
+ */
+export function schlauch(pts, radien, { nu = 14, nv = 26, von = 0, bis = 1, mehr = 0 } = {}) {
+  const k = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))), F = k.computeFrenetFrames(200, false), tab = radien.map((r, i) => [i / (radien.length - 1), r]), E = 4, p = new THREE.Vector3();
+  return flaeche(nu, nv + 2 * E, (u, v) => {
+    // Die ersten und letzten E Ringe bilden die Halbkugeln der Enden
+    const j = Math.round(v * (nv + 2 * E)), h = j < E ? (E - j) / E : j > nv + E ? (j - nv - E) / E : 0, t = von + (bis - von) * Math.max(0, Math.min(1, (j - E) / nv)), i = Math.round(t * 200), r = kurve(tab, t)[0] + mehr;
+    const a = u * Math.PI * 2, q = h === 1 ? 0 : r * Math.cos(h * Math.PI / 2), l = r * Math.sin(h * Math.PI / 2) * (j < E ? -1 : 1);
+    k.getPointAt(t, p).addScaledVector(F.tangents[i], l).addScaledVector(F.normals[i], Math.cos(a) * q).addScaledVector(F.binormals[i], Math.sin(a) * q); return [p.x, p.y, p.z];
+  });
+}
 /** Drehkörper aus [radius, y] von unten nach oben. */
 export const dreh = (pts, seg = 28, ...a) => xf(new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(Math.max(r, 0.0002), y)), seg), ...a);
 export const form = (pts) => { const s = new THREE.Shape(); pts.forEach(([x, y], i) => (i ? s.lineTo(x, y) : s.moveTo(x, y))); return s; };

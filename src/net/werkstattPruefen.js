@@ -38,7 +38,8 @@ function teil(t, i, skin) {
   if (skin) o.an = wahl(t.an, GELENKNAMEN, wo + '.an');
   if (form === 'quader' || form === 'kissen') o.masse = vek(t.masse, 3, 0.001, g, wo + '.masse');
   if (form === 'kissen') o.rund = zahl(t.rund ?? 0.35, 0.1, 1, wo + '.rund');
-  if (form === 'kugel' || form === 'kegel' || form === 'rohr' || form === 'ring') o.radius = mass(t.radius, 'radius');
+  if (form === 'kugel' || form === 'kegel' || form === 'ring') o.radius = mass(t.radius, 'radius');
+  if (form === 'rohr') o.radius = Array.isArray(t.radius) ? (t.radius.length >= 2 && t.radius.length <= 8 ? t.radius.map((r) => mass(r, 'radius')) : nein(wo + '.radius', '2 bis 8 Zahlen erwartet')) : mass(t.radius, 'radius');
   if (form === 'zylinder') o.radius = Array.isArray(t.radius) ? vek(t.radius, 2, 0, g, wo + '.radius') : Array(2).fill(mass(t.radius, 'radius'));
   if (form === 'zylinder' || form === 'kegel') o.hoehe = mass(t.hoehe, 'hoehe');
   if (form === 'ring') { o.dicke = mass(t.dicke, 'dicke'); o.bogen = zahl(t.bogen ?? 360, 5, 360, wo + '.bogen'); }

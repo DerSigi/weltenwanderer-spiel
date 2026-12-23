@@ -2,6 +2,7 @@
 # Ein Test je Zeile. Neue Tests hier eintragen, nicht in .github/workflows.
 # Zusatz „allein“: Der Test misst echte Rechenzeit und läuft nach den anderen einzeln.
 tools/test-animation.mjs
+tools/test-figuren.mjs
 tools/test-match.mjs
 tools/test-bots-ki.mjs
 tools/test-bots-zielen.mjs

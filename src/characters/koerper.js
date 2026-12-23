@@ -229,7 +229,7 @@ export function schlauchtuch(bau, hoch, farbe = 'tuch') {
 }
 
 // ---------- Kleidung ----------
-export function kleidung(bau, { ob = 'tarn', obHose = 'tarn', aermel = true, falten = 1, handschuhe = 'leder', stiefel = true, knie = true, weit = 0, grob = 1 } = {}) {
+export function kleidung(bau, { ob = 'tarn', obHose = 'tarn', aermel = true, falten = 1, handschuhe = 'leder', stiefel = true, knoechel = null, knie = true, weit = 0, grob = 1 } = {}) {
   const w = weit, N = (n) => Math.round(n * grob);
   // Jacke
   bau.add('torso', 'jacke', ob, gewichte(stoffrohr([[0.505, 0.066, 0.064, 0, 0.012], [0.478, 0.074, 0.07, 0, 0.012], [0.452, 0.112, 0.08, 0, 0.012], [0.42, 0.17, 0.097, 0, 0.01], [0.36, 0.186, 0.114, 0, 0.004], [0.27, 0.18 + w, 0.121 + w, 0, -0.003], [0.15, 0.167 + w, 0.115 + w, 0, -0.002], [0.05, 0.16 + w, 0.11 + w, 0, 0], [-0.03, 0.166 + w, 0.115 + w, 0, 0.002], [-0.09, 0.176 + w, 0.126 + w, 0, 0.004], [-0.16, 0.194 + w, 0.14 + w, 0, 0.004]], N(26), N(21), (y) => falten * (0.004 + 0.007 * glocke(y, 0.02, 0.1) + 0.004 * glocke(y, 0.33, 0.08)) * (y > 0.44 ? 0.3 : 1), 3), gewTorso));
@@ -243,9 +243,14 @@ export function kleidung(bau, { ob = 'tarn', obHose = 'tarn', aermel = true, fal
     bau.add('leg' + n, 'hose', obHose, gewichte(stoffrohr([[0.05, 0.068, 0.088, 0, 0.004], [0.0, 0.08, 0.098, 0, 0.003], [-0.04, 0.09, 0.105, 0, 0.002], [-0.07, 0.092 + w, 0.103 + w, 0, 0], [-0.17, 0.085 + w, 0.092 + w, 0, -0.002], [-0.3, 0.074 + w, 0.08 + w, 0, -0.003], [-0.41, 0.065 + w, 0.069 + w, 0, -0.002], [-0.47, 0.065 + w, 0.068 + w, 0, 0.003], [-0.54, 0.066 + w, 0.072 + w, 0, 0.011], [-0.61, 0.064 + w, 0.068 + w, 0, 0.009], [-0.655, 0.064 + w, 0.066 + w, 0, 0.004], [-0.685, 0.052, 0.054, 0, 0.002], [-0.7, 0.03, 0.03, 0, 0]], N(16), N(27), (y) => falten * (0.0035 + 0.01 * glocke(y, -0.43, 0.085) + 0.007 * glocke(y, -0.64, 0.045) + 0.005 * glocke(y, -0.03, 0.06)), 21 + s), gewBein(s)));
     if (obHose === 'tarn') { bau.add('leg' + n, 'hose', obHose, kissen(0.03, 0.15, 0.12, s * 0.091, -0.235, 0.0, 0, 0, s * 0.07, { e: 0.35, knitter: 0.003, nu: 14, nv: 7, saat: 4 + s }), kissen(0.036, 0.045, 0.126, s * 0.0945, -0.173, 0.0, 0, 0, s * 0.07, { e: 0.35, nu: 14, nv: 4 })); }
     if (knie) kniepolster(bau, s);
-    if (stiefel) stiefelpaar(bau, s);
+    if (stiefel) stiefelpaar(bau, s); else if (knoechel) unterbein(bau, s, knoechel);
     if (handschuhe) hand(bau, s, 'handschuh', handschuhe);
   }
+}
+/** Bein vom Hosenende (gut 10 cm über dem Fuß) bis in den Fuß. Nötig bei jedem Kostüm ohne Stiefel, sonst schweben die Füße. dick = Radius oben, fein = Radius am Knöchel. */
+export function unterbein(bau, s, { farbe = 'hose', ob = 'stoff', dick = 0.064, fein = 0.056 } = {}) {
+  const n = s < 0 ? 'L' : 'R';
+  bau.add('shin' + n, farbe, ob, gewichte(stoffrohr([[-0.19, dick * 0.9, dick * 0.95, 0, 0.004], [-0.24, dick, dick * 1.04, 0, 0.004], [-0.33, misch(dick, fein, 0.6), misch(dick, fein, 0.5), 0, 0.003], [-0.385, fein, fein * 1.08, 0, 0.002], [-0.435, fein, fein * 1.12, 0, -0.002], [-0.445, fein * 0.7, fein * 0.8, 0, -0.002]], 16, 12, () => 0.002, 41 + s), (x, y) => { const f = stufe(-0.33, -0.42, y); return ['shin' + n, 1 - f, 'foot' + n, f]; }));
 }
 export function kniepolster(bau, s) {
   const n = s < 0 ? 'L' : 'R', g = kissen(0.115, 0.15, 0.04, 0, -0.008, -0.066, 0.02, 0, 0, { e: 0.6, nu: 18, nv: 8 }); biege(g, 5.5);
