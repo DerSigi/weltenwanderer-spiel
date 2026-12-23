@@ -28,8 +28,8 @@ export const grandcentral = (ctx) => bauwerk(ctx, {
         { n: 'Südgalerie', r: [-18, 8, 18, 12], ...marmor, f: 3.8 }, { n: 'Nordgalerie', r: [-18, -16, 18, -12], ...marmor, f: 3.8 },
         { n: 'Stationsbüros', r: [-28, -16, -18, 12], ...buero, art: 'buero', menge: 0.6 }, { n: 'Klubrestaurant', r: [18, -16, 28, 12], ...buero, art: 'salon', menge: 0.7 },
       ],
-      oeff: [['o', -15, 8, 4], ['o', 15, 8, 4], ['o', -15, -12, 4], ['o', 15, -12, 4], ['t', -18, 10], ['t', -18, -14], ['t', 18, 10], ['t', 18, -14], ['d', -18, -2], ['d', 18, -2]],
-      ding: [['kantinentisch', -15, 3, 1], ['kantinentisch', 15, -6, 1], ['bank', 0, 11, 2], ['bank', 0, -15, 0]] },
+      oeff: [['o', -15, 8, 4], ['o', 15, 8, 4], ['o', -15, -12, 4], ['o', 15, -12, 4], ['t', -18, 10], ['t', -18, -14], ['t', 18, 10], ['t', 18, -14], ['d', -18, 5.5], ['d', 18, -5.5]],
+      ding: [['bank', 0, 11, 2], ['bank', 0, -15, 0]] },
   ],
   treppen: [{ r: [-17.6, -4, -15.4, 3], ri: 'n', von: 0, nach: 1, art: 'stein', laeufer: F.teppichrot }, { r: [15.4, -4, 17.6, 3], ri: 's', von: 0, nach: 1, art: 'stein', laeufer: F.teppichrot }],
   extra({ T, S, kasten, optik, nah, stufe, F: f }) {

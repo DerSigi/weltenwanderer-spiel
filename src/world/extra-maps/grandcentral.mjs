@@ -16,7 +16,7 @@ const liste = [
   ['transporter', -38, -4, 0], ['seecontainer', -46, 10, 0], ['stellung', -36, 10, 3], ['muell', -34, -14, 1], ['kisten', -44, -12, 0],
   ['transporter', 38, 6, 0], ['seecontainer', 46, -8, 0], ['stellung', 36, -10, 1], ['muell', 34, 14, 1], ['geruest', 33, -2, 1],
   ...[[-24, 16], [24, 16], [-8, 29], [8, 29], [-31, -2], [31, 2], [-40, 50], [40, 50], [-20, -20], [20, -20]].map(([x, z]) => ['laterne', x, z, 0]), ['ampel', -46, 28, 0], ['ampel', 46, 30, 2], ['hydrant', 18, 16, 0], ...[-14, -7, 7, 14].map(x => ['poller', x, 15, 0]),
-  ...[['hoch1', 24], ['buero2', 18], ['hoch3', 24], ['nadel', 36]].map(([t], i) => [t, -42 + i * 28, 80, 2]), ['buero1', -80, -20, 1], ['hoch2', -80, 24, 1], ['hoch1', 80, -24, 3], ['buero2', 80, 20, 3],
+  ['hoch1', -44, 80, 2], ['buero2', -22, 80, 2], ['hoch3', 0, 80, 2], ['nadel', 31, 80, 2], ['buero1', -80, -20, 1], ['hoch2', -80, 24, 1], ['hoch1', 80, -24, 3], ['buero2', 80, 20, 3],
 ];
 export default () => ({
   id: 'grandcentral', size: 400, lobby: { x: 0, z: 50 }, pois: [['Haupthalle', 0, -2], ['Gleise', 0, -36], ['42. Straße', 0, 28], ['Wartesaal', -23, 0]], roads: [],
