@@ -248,6 +248,13 @@ export const KULISSEN = {
     dunst: [[.32, .3, .34], [.8, .55, .34], [34, .008, .8]], strahlen: [.05, .04, .025], unscharf: 1.9, hell: 1, teilchen: [1, .8, .5], boden: pflaster,
     baue(K) { ausKarte(K, 'wiesn', [6, 52], { aus: ['transporter', 'stellung', 'seecontainer'], nur: (o) => o.z < 45 }); },
   },
+  // Reichstag: Morgenlicht auf dem Platz vor dem Portikus
+  reichstag: {
+    sonne: [0.75, 0.45, 0.5], licht: [0xffe6c8, 5.2], kante: 0xffe0b8, umgebung: 0.65, fuehrung: 0.35, rueck: 0.2, weite: 55,
+    himmel: [[1.3, 1.15, .95], [.7, .84, 1.05], [.22, .4, .7], [.55, .6, .68], [2.3, 1.9, 1.4], [1.4, 1.05, .7], [26, 20, 13]], wolken: 0.7,
+    dunst: [[.4, .44, .52], [.72, .66, .56], [40, .006, .8]], strahlen: [.03, .03, .025], unscharf: 1.8, hell: 0.92, boden: pflaster,
+    baue(K) { ausKarte(K, 'reichstag', [6, 58], { aus: ['bus', 'transporter', 'betonwand', 'stellung'], nur: (o) => o.z < 45 }); },
+  },
 };
 
 /** Scheinwerferkegel von a nach b, läuft nach außen aus */

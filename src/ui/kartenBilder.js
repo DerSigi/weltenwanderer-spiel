@@ -12,5 +12,6 @@ import louvre from '../../texturen/karten/louvre.webp';
 import wiesn from '../../texturen/karten/wiesn.webp';
 import zufall from '../../texturen/karten/zufall.webp';
 import zufallKlein from '../../texturen/karten/zufall-klein.webp';
-const BILD = { insel, fjord, mesa, delta, stadt, viertel, weisseshaus, bank, alcatraz, louvre, wiesn, zufall, 'zufall-klein': zufallKlein };
+import reichstag from '../../texturen/karten/reichstag.webp';
+const BILD = { insel, fjord, mesa, delta, stadt, viertel, weisseshaus, bank, alcatraz, louvre, wiesn, reichstag, zufall, 'zufall-klein': zufallKlein };
 export const kartenBild = (id) => BILD[id] || insel;
