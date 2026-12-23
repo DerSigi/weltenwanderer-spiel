@@ -241,6 +241,13 @@ export const KULISSEN = {
       schein.userData.kulisse = true; K.netz(p, schein); K.S.t(glut, new THREE.BoxGeometry(9.6, 0.05, 7.6), -3, 0.02, Z - 1);
       for (const y of [1.9, 6.8]) { K.S.t(glut, new THREE.BoxGeometry(40, 2.9, 0.05), -3, y, Z - 12.9); for (const s of [-1, 1]) K.S.t(glut, new THREE.BoxGeometry(0.05, 2.9, 34), -3 + s * 23, y, Z + 6); } },
   },
+  // Oktoberfest: Abendsonne über der Budengasse, Festzelt und Riesenrad im Hintergrund
+  wiesn: {
+    sonne: [-0.7, 0.4, 0.45], licht: [0xffd2a0, 5], kante: 0xffc890, umgebung: 0.7, fuehrung: 0.4, rueck: 0.25, weite: 50,
+    himmel: [[1.3, .9, .66], [.56, .62, .82], [.14, .25, .55], [.4, .4, .48], [2.4, 1.7, 1.1], [1.4, .9, .55], [26, 17, 9]], wolken: 0.8,
+    dunst: [[.32, .3, .34], [.8, .55, .34], [34, .008, .8]], strahlen: [.05, .04, .025], unscharf: 1.9, hell: 1, teilchen: [1, .8, .5], boden: pflaster,
+    baue(K) { ausKarte(K, 'wiesn', [6, 52], { aus: ['transporter', 'stellung', 'seecontainer'], nur: (o) => o.z < 45 }); },
+  },
 };
 
 /** Scheinwerferkegel von a nach b, läuft nach außen aus */

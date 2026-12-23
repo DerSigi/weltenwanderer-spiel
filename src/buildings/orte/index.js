@@ -4,5 +4,6 @@ import { weisseshaus } from './weisseshaus.js';
 import { bank as notenbank } from './bank.js';
 import { alcatraz } from './alcatraz.js';
 import { louvre } from './louvre.js';
+import { wiesn } from './wiesn.js';
 
-export const ORTE = { ...FREIRAUM, weisseshaus, notenbank, alcatraz, louvre };
+export const ORTE = { ...FREIRAUM, weisseshaus, notenbank, alcatraz, louvre, wiesn };

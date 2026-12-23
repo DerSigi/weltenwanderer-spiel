@@ -118,7 +118,8 @@ const gemerkteKarte = (art) => { const l = kartenWahl(art); return (l.find(m => 
 // Bei „Zufällige Karte“ steht bis zum Auslosen die erste Karte der Spielart da.
 const startKarte = (art) => { const id = gemerkteKarte(art); return id === ZUFALL.id ? kartenFuer(art)[0].id : id; };
 // Ist eine Runden-Spielart gemerkt, gleich ihre Karte bauen, sonst lädt das Spiel beim Beitreten ein zweites Mal
-let world = buildWorld(scene, { lowDetail: !!SHOT, map: !SHOT && !params.get('karte') && modusById(chosenArt).arena ? startKarte(modusById(chosenArt)) : startKarte(modusById('royale')) });
+// Testbilder (?shot) zeigen genau die gewünschte Karte, auch eine kleine
+let world = buildWorld(scene, { lowDetail: !!SHOT, map: SHOT && params.get('karte') ? chosenMap : !SHOT && !params.get('karte') && modusById(chosenArt).arena ? startKarte(modusById(chosenArt)) : startKarte(modusById('royale')) });
 let maske = grundrisse(world.colliders, world.grundrisse), karte = null; // Luftbild für Minikarte und Inselkarte (kartenbild.js), entsteht beim ersten Zeichnen
 const luftbild = () => karte ||= luftbildBauen(world.terrain, maske);
 const standBau = baueStand(ctx0(5), scene); world.colliders.push(...standBau.userData.fest); // Schießstand, steht über jeder Karte
