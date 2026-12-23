@@ -11,6 +11,7 @@ import reichstag from './reichstag.mjs';
 import grandcentral from './grandcentral.mjs';
 import luxor from './luxor.mjs';
 import himeji from './himeji.mjs';
+import calvarienberg from './calvarienberg.mjs';
 
 export const STADTKARTEN = [
   { id: 'stadt', name: 'Eisenhafen', description: 'Riesige Hafenstadt mit Hochhäusern und Hochbahn. Fast jedes Haus ist begehbar, gekämpft wird Zimmer für Zimmer.', plan: stadt },
@@ -25,6 +26,7 @@ export const STADTKARTEN = [
   { id: 'grandcentral', name: 'Grand Central', description: 'Bahnhof in New York. Hohe Haupthalle mit Balkonen und Sternenhimmel, dahinter Gleise mit offenen Waggons.', arena: true, bombe: true, plan: grandcentral },
   { id: 'luxor', name: 'Luxor', description: 'Tempel in Ägypten. Säulenhalle, Schatzkammer und Grabkammer, draußen Sphingen, Obelisken und eine Stufenpyramide.', arena: true, bombe: true, plan: luxor },
   { id: 'himeji', name: 'Burg Himeji', description: 'Burg in Japan. Dreistöckiger Turm mit Ziegeldächern, dazu Torii, Kirschblüten und Koiteich.', arena: true, bombe: true, plan: himeji },
+  { id: 'calvarienberg', name: 'Calvarienberg', description: 'Klosterberg über der Ahr in Ahrweiler. Kreuzgang, Kirche mit Krypta, Weinkeller und Bibliotheksturm, draußen Kreuzweg und Weinberg am Hang. Kartendaten © OpenStreetMap-Mitwirkende, Overture Maps.', arena: true, bombe: true, plan: calvarienberg },
 ];
 const fertig = new Map();
 const glatt = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
@@ -47,5 +49,6 @@ export function stadtWelt(id) {
     kartenfarbe(x, z) { if (stadtrand(x, z) > 0) return kai(x, z) ? [128, 126, 120] : null; const b = block(x, z); if (!b) return [74, 76, 78]; if (b.art === 'park') return feld(x, z).w.some(w => drin(w, x, z)) ? [150, 144, 128] : [86, 104, 62]; if (welt.grundriss?.(x, z)) return [168, 150, 134]; return [118, 117, 112]; },
   };
   if (p.altstadt) Object.assign(welt, { wiese: ahrWiese, kartenfarbe: (x, z) => (stadtrand(x, z) > 0 ? null : ahrFarbe(x, z)) });
+  if (p.relief) { const { hoehe, wiese, farbe, ufer } = p.relief; Object.assign(welt, { ufer, heightAt: hoehe, gelaende: hoehe, wiese, kartenfarbe: (x, z) => farbe(x, z, hoehe(x, z), !!welt.grundriss?.(x, z)) }); } // Karte mit Gefälle: das Gelände selbst ist der Boden
   fertig.set(id, welt); return welt;
 }

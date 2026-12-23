@@ -27,7 +27,7 @@ export function baueStadt(szene, plan, { ctxFor, collisionOnly = false } = {}) {
   const E = plan.ebene, G = E + GEHWEG, colliders = [], placed = [];
   // ---------- Boden ----------
   const asphalt = flaechen(), gehweg = flaechen(), linien = flaechen(), park = flaechen(), kai = flaechen();
-  if (!plan.altstadt) for (const c of plan.zellen) asphalt.oben(c.x - c.w / 2, c.x + c.w / 2, c.z - c.d / 2, c.z + c.d / 2, E);
+  if (!plan.altstadt && !plan.relief) for (const c of plan.zellen) asphalt.oben(c.x - c.w / 2, c.x + c.w / 2, c.z - c.d / 2, c.z + c.d / 2, E);
   for (const b of plan.bloecke) {
     const x0 = b.x - b.w / 2, x1 = b.x + b.w / 2, z0 = b.z - b.d / 2, z1 = b.z + b.d / 2;
     if (b.art === 'park') { const r = 3.4; gehweg.oben(x0, x1, z0, z0 + r, G); gehweg.oben(x0, x1, z1 - r, z1, G); gehweg.oben(x0, x0 + r, z0 + r, z1 - r, G); gehweg.oben(x1 - r, x1, z0 + r, z1 - r, G); if (collisionOnly) continue; } else gehweg.oben(x0, x1, z0, z1, G);
@@ -47,7 +47,7 @@ export function baueStadt(szene, plan, { ctxFor, collisionOnly = false } = {}) {
   const inst = new Instanzen(STADTTEILE, ctxFor, { nurKollision: collisionOnly });
   const tueren = [], beute = [], grundrisse = [], winden = [], geraete = [];
   for (const o of plan.objekte) {
-    const h = plan.block(o.x, o.z) ? G : E, i = inst.add(o.typ, o.x, o.y ?? h, o.z, o.rot), d = i.typ.daten;
+    const h = plan.relief ? plan.relief.hoehe(o.x, o.z) : plan.block(o.x, o.z) ? G : E, i = inst.add(o.typ, o.x, o.y ?? h, o.z, o.rot), d = i.typ.daten;
     if (d.flaechen) for (const [x, z, b, t] of d.flaechen) { const [X, , Z] = inWelt(i, x, 0, z); grundrisse.push(o.rot % 2 ? [X, Z, t, b] : [X, Z, b, t]); }
     else if (d.masse) grundrisse.push(o.rot % 2 ? [o.x, o.z, d.masse[1], d.masse[0]] : [o.x, o.z, ...d.masse]);
     for (const t of d.tueren || []) { const [x, y, z] = inWelt(i, t.x, t.y, t.z); tueren.push({ ...t, x: +x.toFixed(3), y: +y.toFixed(3), z: +z.toFixed(3), ry: t.ry + o.rot * Math.PI / 2 }); /* volle Drehung: das Scharnier dreht mit dem Haus */ }

@@ -7,6 +7,7 @@
 //   wege      [{ x, z, w, d }] befestigte Wege im Park
 //   objekte   [{ typ, x, z, rot 0–3, y? }] Kürzel aus HAUSTYPEN (stadt.js) und MOEBEL (stadtmoebel.js), rot 0 = Tür nach Süden (+z)
 //   kais      [{ x, z, w, d }] befestigte Flächen über tiefem Wasser (freiwillig, eisenhafen.mjs)
+//   relief    { hoehe(x, z), wiese(x, z), farbe(x, z, h, imHaus) } Gelände mit Gefälle statt ebener Straßen (freiwillig, calvarienberg.mjs)
 //   netz      { punkte: [[x,z]], kanten: [[a,b]] } Wege für Bots im Freien; Haustüren hängt navnetz.js selbst an
 import { HAUSTYPEN } from '../../buildings/stadt.js';
 import { ausbau } from './eisenhafen.mjs';
