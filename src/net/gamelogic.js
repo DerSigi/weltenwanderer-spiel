@@ -1,7 +1,7 @@
 import { spawnBots, updateBots, clearBots } from './bots.js';
-import { cleanSkin, cleanGlider, cleanSiegpose, cleanAusweis } from './skinIds.js';
+import { cleanSkin, cleanGlider, cleanSiegpose, cleanAusweis, darfMesser } from './skinIds.js';
 import { siegerehrung, beenden, willZurueck } from './siegerehrung.js';
-import { cleanProfil } from './profile.js';
+import { cleanProfil, profilKey } from './profile.js';
 import { arenaNetz } from './botsArena.js';
 import { modusById, kleineKarte, KLASSEN } from './modi.js';
 import { neuerModus } from './bombe.js';
@@ -109,10 +109,12 @@ export class GameServer {
   addItem(it) { const item = { id: this.nextItem++, ...it }; item.x = +item.x.toFixed(2); item.z = +item.z.toFixed(2); if (item.y != null) item.y = +(+item.y).toFixed(2); this.items.set(item.id, item); return item; }
   ring(x, z, i, n, r = 0.9) { const a = (i / n) * Math.PI * 2 + 0.4; return { x: x + Math.cos(a) * r, z: z + Math.sin(a) * r }; }
 
+  /** Einzelstücke (NUR_FUER) darf nur das angemeldete Konto zeigen, bei allen anderen wird daraus das Feldmesser. Ohne Profilspeicher (Solo) gibt es keine Konten. */
+  pruefeMesser(p, s) { if (this.profiles && typeof s?.w === 'string' && s.w.startsWith('messer:') && !darfMesser(s.w.slice(7), p.konto ? profilKey(p.name) : null)) s.w = 'messer:feldmesser'; }
   handle(conn, msg) {
     const p = conn.player; if (!p || fahrNachricht(this, p, msg)) return;
     switch (msg.t) {
-      case 'state': if (this.modus && (!p.alive || msg.s?.po === 'dead')) break; p.state = msg.s; this.broadcast({ t: 'state', id: p.id, s: msg.s }, p); break;
+      case 'state': if (this.modus && (!p.alive || msg.s?.po === 'dead')) break; this.pruefeMesser(p, msg.s); p.state = msg.s; this.broadcast({ t: 'state', id: p.id, s: msg.s }, p); break;
       case 'shot': p.schutz = 0; if (msg.w !== 'messer') { p.schussT = this.now(); laerm(this, p.state?.p, p); } this.broadcast({ t: 'shot', id: p.id, a: msg.a, b: msg.b, w: msg.w, ...(msg.h && { h: 1 }) }, p); break;
       case 'hit': {
         const v = this.players.get(msg.target);

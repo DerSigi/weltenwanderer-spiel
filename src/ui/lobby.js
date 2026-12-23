@@ -313,7 +313,7 @@ export function createLobby({ onLook, onEmote, poseOf, sound = null, renderer = 
   const imShop = () => intro.dataset.tab === 'shop';
   /** Spind: alles außer ungekaufter Ware. Shop: nur Ware, Ungekauftes zuerst, dann nach Preis. */
   function regal() {
-    const st = F.stats(), alle = KATEGORIEN[lobby.kat].liste.map(s => ({ s, u: F.unlockInfo(s.id, st, lobby.kat) }));
+    const st = F.stats(), alle = KATEGORIEN[lobby.kat].liste.map(s => ({ s, u: F.unlockInfo(s.id, st, lobby.kat) })).filter(x => !x.u.geheim);
     return imShop() ? alle.filter(x => x.u.ware).sort((a, b) => a.u.frei - b.u.frei || (a.u.preis || 99) - (b.u.preis || 99)) : alle.filter(x => !x.u.ware || x.u.frei);
   }
   const gewaehlt = () => (lobby.kat === 'emote' ? lobby.emoteId : lobby.preview || getragen(lobby.kat));
@@ -398,7 +398,7 @@ export function createLobby({ onLook, onEmote, poseOf, sound = null, renderer = 
     const st = F.stats(), h = Math.floor(st.minuten / 60), m = st.minuten % 60;
     const kacheln = [['Stufe', st.level], ['Spielzeit', h ? `${h}:${String(m).padStart(2, '0')} h` : `${m} min`], ['Runden', st.matches], ['Eliminierungen', st.kills], ['Siege', st.siege], ['Siegpunkte', F.punkte()], ['EP gesamt', st.ep.toLocaleString('de-DE')]];
     const naechste = Object.entries(KATEGORIEN).flatMap(([k, kat]) => kat.liste.map(s => ({ s, k, u: F.unlockInfo(s.id, st, k) })))
-      .filter(x => !x.u.frei && !x.u.ware && !x.u.mit).sort((a, b) => b.u.anteil - a.u.anteil).slice(0, 5);
+      .filter(x => !x.u.frei && !x.u.ware && !x.u.mit && !x.u.geheim).sort((a, b) => b.u.anteil - a.u.anteil).slice(0, 5);
     $('lbStats').innerHTML = kacheln.map(([k, v]) => `<div><b>${v}</b><small>${k}</small></div>`).join('');
     $('lbNext').innerHTML = naechste.length ? naechste.map(({ s, k, u }) => `<li style="--rar:${RARITIES[s.rarity].css}">${bildchen(k, s.id)}<div><b>${esc(s.name)}</b><small>${esc(ART_NAME[k])}</small><i class="bar"><i style="width:${(u.anteil * 100).toFixed(0)}%"></i></i></div><span class="stand">${esc(u.text)}<br>${u.wert} von ${u.ziel}</span></li>`).join('') : '<li><b>Alles freigeschaltet</b></li>';
     $('lbEpInfo').textContent = `EP pro Minute ${F.EP.minute}, pro Runde ${F.EP.match}, pro Eliminierung ${F.EP.kill}, pro Sieg ${F.EP.sieg}. Jeder Sieg bringt außerdem einen Siegpunkt für den Shop.`;
