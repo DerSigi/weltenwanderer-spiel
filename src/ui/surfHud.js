@@ -22,7 +22,7 @@ export function createSurfHud({ hud, esc }) {
       setze(weite, meter(l.ort)); setze(neben, `<span>Etappe <b>${d.etappe + 1}</b></span><span class="${neu ? 'neu' : ''}">Ohne Sturz <b>${meter(l.serie)}</b></span><span>Rekord <b>${meter(d.rekord)}</b></span>${d.geist == null ? '' : `<span class="geist">Geist <b>${d.geist === 0 ? 'gleichauf' : `${meter(Math.abs(d.geist))} ${d.geist > 0 ? 'vor dir' : 'hinter dir'}`}</b></span>`}`); setze(tempo, String(Math.round(l.tempo * 3.6)));
       const leicht = '<span class="leicht">leicht</span>', schwer = `<span class="schwer">schwer, +${BONUS} m</span>`; setze(gabel, d.gabel == null ? '' : (d.gabel ? [leicht, schwer] : [schwer, leicht]).map((s, i) => `<div>${i ? `${s} →` : `← ${s}`}</div>`).join(''));
       hilfe.classList.toggle('weg', !d.hilfe && d.vor <= 0);
-      if (d.vor > 0 || d.hilfe) setze(hilfe, `<b>${d.vor > 0 ? Math.ceil(d.vor) : 'Los'}</b>Lauf durch das Tor. Auf der Schräge <em>nicht</em> ${kbd('KeyW')} drücken: links vom First ${kbd('KeyD')}, rechts vom First ${kbd('KeyA')} halten und mit der Maus lenken.<br>${kbd('Space')} halten hüpft von selbst, ${kbd('KeyI')} dreht das Messer, ${kbd('KeyG')} setzt dich zurück.`);
+      if (d.vor > 0 || d.hilfe) setze(hilfe, `<b>${d.vor > 0 ? Math.ceil(d.vor) : 'Los'}</b>Lauf durch das Tor. Auf der Schräge <em>nicht</em> ${kbd('KeyW')} drücken: links vom First ${kbd('KeyD')}, rechts vom First ${kbd('KeyA')} halten und mit der Maus lenken.<br>Vor <em>roten Sperren</em> auf der Schräge tiefer oder höher fahren.<br>${kbd('Space')} halten hüpft von selbst, ${kbd('KeyI')} dreht das Messer, ${kbd('KeyG')} setzt dich zurück.`);
       if (d.tab) setze(document.getElementById('scoreboard'), '<h3>Surf</h3>' + tabelle(d.m, d.ich, d.name));
     },
   };
