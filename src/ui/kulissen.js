@@ -78,7 +78,12 @@ function ausKarte(K, id, [ox, oz], { dreh = 0, y = 0, weit = 170, aus = [], nur 
   for (const o of plan.objekte) {
     if (aus.includes(o.typ) || !nur(o)) continue; const [x, z] = hier(o.x, o.z), gross = !!(HAEUSER[o.typ] || o.typ === 'hochbahn' || o.x === 0 && o.z === 0), rand = gross ? 45 : 6;
     if (z > (gross ? 14 : -3) || z < -weit || Math.abs(x) > 12 - z * 0.75 + rand || !gross && Math.hypot(x, z) < FREI + 3) continue;
-    K.stelle(MODELLE[o.typ], x, z, o.rot * Math.PI / 2 + dreh, { y: (o.y ?? (plan.block(o.x, o.z) ? plan.ebene + 0.15 : plan.ebene)) - plan.ebene - y + hoehe, saat: 7, stufe: HAEUSER[o.typ] ? (z < -90 ? 2 : 1) : gross ? 1 : z < -30 ? 1 : 0 });
+    K.stelle(MODELLE[o.typ], x, z, o.rot * Math.PI / 2 + dreh, { y: (o.y ?? (plan.relief ? plan.relief.hoehe(o.x, o.z) : plan.block(o.x, o.z) ? plan.ebene + 0.15 : plan.ebene)) - plan.ebene - y + hoehe, saat: 7, stufe: HAEUSER[o.typ] ? (z < -90 ? 2 : 1) : gross ? 1 : z < -30 ? 1 : 0 });
+  }
+  if (plan.relief) { // Karte mit Gefälle: der Hang als eigenes Netz, die Figuren stehen auf der ebenen Fläche davor
+    const g = new THREE.PlaneGeometry(200, 150, 125, 94).rotateX(-Math.PI / 2).translate(0, 0, -78), P = g.attributes.position, F = new Float32Array(P.count * 3), gras = new THREE.Color(0x55632f), weg = new THREE.Color(0x7d6f58);
+    for (let i = 0; i < P.count; i++) { const a = P.getX(i), b = P.getZ(i), x = ox + a * c + b * s, z = oz - a * s + b * c; P.setY(i, plan.relief.hoehe(x, z) - plan.ebene - y - 0.05); F.set((plan.relief.wiese(x, z) ? gras : weg).toArray(), i * 3); }
+    g.setAttribute('color', new THREE.BufferAttribute(F, 3)); g.computeVertexNormals(); K.netz(g, toon(0xffffff, { vertexColors: true, surf: 'gras', kachel: 0.45, staerke: 1, roughness: 0.95 }), true);
   }
   // Gehwege (höher als die Straße) oder Wege auf dem Rasen als flache Platten
   for (const b of wege ? plan.wege : y < 0.1 ? plan.bloecke : []) {
@@ -281,6 +286,12 @@ export const KULISSEN = {
     baue(K) { ausKarte(K, 'luxor', [3, 60], { aus: ['stellung', 'sandsack', 'mauer'], nur: (o) => o.z < 50 }); },
   },
   // Burg Himeji: rosa Morgenhimmel, Kirschblüten vor dem weißen Turm
+  calvarienberg: { // aus dem Tal die Klostertreppe hinauf
+    sonne: [0.7, 0.42, 0.45], licht: [0xffdcae, 4.6], kante: 0xffd6a0, umgebung: 0.85, fuehrung: 0.4, rueck: 0.25, weite: 60,
+    himmel: [[1.2, .98, .74], [.55, .70, 1.0], [.18, .36, .72], [.42, .44, .48], [2.2, 1.7, 1.1], [1.2, .9, .6], [24, 18, 10]], wolken: 0.65,
+    dunst: [[.38, .42, .46], [.80, .64, .44], [45, .006, .8]], strahlen: [.06, .045, .03], unscharf: 1.6, hell: 0.95, teilchen: [1, .9, .6], boden: wiese,
+    baue(K) { ausKarte(K, 'calvarienberg', [7, -79], { dreh: Math.PI, y: 0.2, aus: ['kistenstapel', 'fass', 'karren', 'busch', 'stellung', 'transporter', 'klostermauer'] }); },
+  },
   himeji: {
     sonne: [-0.75, 0.32, 0.5], licht: [0xffd6c8, 4.8], kante: 0xffc4d0, umgebung: 0.75, fuehrung: 0.4, rueck: 0.25, weite: 50,
     himmel: [[1.2, .85, .82], [.66, .62, .84], [.2, .3, .6], [.45, .42, .5], [2.2, 1.6, 1.3], [1.4, .9, .8], [22, 15, 12]], wolken: 0.7,

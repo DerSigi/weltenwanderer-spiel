@@ -9,5 +9,7 @@ import { reichstag } from './reichstag.js';
 import { grandcentral } from './grandcentral.js';
 import { luxor } from './luxor.js';
 import { himeji } from './himeji.js';
+import { calvarienberg } from './calvarienberg.js';
+import { KREUZWEG } from './kreuzweg.js';
 
-export const ORTE = { ...FREIRAUM, weisseshaus, notenbank, alcatraz, louvre, wiesn, reichstag, grandcentral, luxor, himeji };
+export const ORTE = { ...FREIRAUM, weisseshaus, notenbank, alcatraz, louvre, wiesn, reichstag, grandcentral, luxor, himeji, ...KREUZWEG, calvarienberg };

@@ -201,7 +201,7 @@ export function createTerrain(segments = 400, collisionOnly = false) {
     wetSand.copy(MC[1]).multiplyScalar(0.72); C.rock.lerp(MC[3], 0.45); rockWarm.copy(MC[3]).lerp(MC[4], 0.3);
   }
   const heu = new THREE.Color(0x8d8350), saat = new THREE.Color(0x556b2c), klee = new THREE.Color(0x3f5426), waldboden = new THREE.Color(0x39401f), wald = makeNoise2D(77);
-  let plaetze, wege;
+  let plaetze, wege; const ufer = extra?.ufer ?? 0; // Bach und Fluss: um so viele Meter schmalerer Sandstreifen als am Meer
   for (let i = 0; i < pos.count; i++) {
     const x = PA[i * 3], y = PA[i * 3 + 1], z = PA[i * 3 + 2], slope = 1 - nrm.getY(i);
     if (i % n === 0) { plaetze = platzZeile(z, 0); wege = wegZeile(z); }
@@ -218,7 +218,7 @@ export function createTerrain(segments = 400, collisionOnly = false) {
       c.lerp(waldboden, Math.max(dicht * 0.5, k * smooth(2.6, 0.6, Math.min(rain, rain2)) * 0.55));
       } else c.lerp(waldboden, dicht * 0.5);
     }
-    if (y < 2.6) c.lerp(C.sand, smooth(2.6, 1.0, y));
+    const strand = y + ufer; if (strand < 2.6) c.lerp(C.sand, smooth(2.6, 1.0, strand));
     if (y < 0.6) c.lerp(wetSand, smooth(0.6, -0.5, y));
     const rd = wege.length ? roadDist(x, z, wege) : 1e9; let weg = smooth(4.2, 1.6, rd); if (rd < 4) c.lerp(C.dirt, smooth(4, 1.5, rd));
     for (const p of plaetze) { if (Math.abs(x-p.x)>p.r || Math.abs(z-p.z)>p.r) continue; const d = Math.hypot(x - p.x, z - p.z); if (d < p.r) { const k = smooth(p.r, p.r * 0.35, d); c.lerp(C.dirt, k * 0.12); weg = Math.max(weg, k * 0.26); } }
@@ -238,7 +238,7 @@ export function createTerrain(segments = 400, collisionOnly = false) {
     if (y < -1) c.lerp(tmp.set(0x5e5640), 0.7);
     colors[i * 3] = c.r; colors[i * 3 + 1] = c.g; colors[i * 3 + 2] = c.b;
     const sn = Math.max(y > 150 ? smooth(150, 185, y + v * 22) * smooth(0.62, 0.38, slope) : 0, MC && MC[4].r > 0.6 && MC[4].b > 0.6 ? smooth(32, 46, y + v * 5) * smooth(0.7, 0.4, slope) : 0);
-    boden[i * 4] = weg; boden[i * 4 + 1] = smooth(2.9, 1.2, y); boden[i * 4 + 2] = rk; boden[i * 4 + 3] = sn;
+    boden[i * 4] = weg; boden[i * 4 + 1] = smooth(2.9, 1.2, strand); boden[i * 4 + 2] = rk; boden[i * 4 + 3] = sn;
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.setAttribute('boden', new THREE.BufferAttribute(boden, 4));

@@ -22,6 +22,7 @@ const VEGETATION = {
   fjord: { oak: 0.2, birch: 0.7, pine: 1.7, pineMin: 6, bush: 0.7, rock: 1.5, flowers: 0.35, grass: 0.6 },
   mesa: { oak: 0.04, birch: 0, pine: 0.04, bush: 0.45, rock: 2.2, rockSmall: 1.6, flowers: 0.12, grass: 0.22 },
   stadt: { oak: 0.34, birch: 0.25, pine: 0.02, bush: 0.3, rock: 0.02, rockSmall: 0.05, flowers: 0.12, grass: 0.8 },
+  calvarienberg: { oak: 5, birch: 2.5, pine: 1.2, pineMin: 0, bush: 1, rock: 0.2, rockSmall: 0.4, flowers: 1, grass: 1 },
   delta: { oak: 1.5, birch: 0.5, pine: 0.08, bush: 1.7, rock: 0.5, flowers: 1.1, grass: 1.1 },
 };
 
