@@ -14,16 +14,19 @@ export function zielGrad(tempo, h = 1.8, lage = 'boden') {
 }
 
 export class Sichtfeld {
-  grad = 0; v = 0;
+  grad = 0; v = 0; basis = 0; staerke = 1; // aus den Einstellungen: Grad über dem Grundwinkel, Stärke des Tempo-Effekts
   /** Gefederter Wert in Grad, unabhängig von der Bildrate. */
   update(dt, tempo, h, lage) {
     const ziel = zielGrad(tempo, h, lage), x = this.grad - ziel, c = this.v + FEDER * x, e = Math.exp(-FEDER * dt);
     this.grad = ziel + (x + c * dt) * e; this.v = (this.v - FEDER * c * dt) * e;
     return this.grad;
   }
+  /** Anteil des gewählten Sichtfelds am Bildwinkel (1 = Standard). Detailstufen rechnen ihn heraus: Wer weit stellt, sieht Gegner genauso weit. */
+  weite = 1;
   /** zoomFov = Bildwinkel aus der Zieloptik, basis = Grundwinkel, zielen = 0..1. */
   winkel(zoomFov, basis, zielen) {
-    const w = this.grad * (zielen > 0.995 ? 0 : 1 - zielen); if (Math.abs(w) < 1e-4) return zoomFov;
+    const frei = zielen > 0.995 ? 0 : 1 - zielen, w = (this.basis + this.grad * this.staerke) * frei;
+    this.weite = halb(basis + this.basis * frei) / halb(basis); if (Math.abs(w) < 1e-4) return zoomFov;
     return Math.atan(halb(zoomFov) * halb(basis + w) / halb(basis)) * 360 / Math.PI;
   }
 }

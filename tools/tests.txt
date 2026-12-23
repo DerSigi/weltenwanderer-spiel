@@ -41,6 +41,7 @@ tools/test-clans.mjs
 tools/test-emotes.mjs
 tools/test-update.mjs
 tools/test-leistung.mjs
+tools/test-grafik.mjs
 src/world/extra-maps/test.mjs
 desktop/test-updater.mjs
 tools/test-neues.mjs

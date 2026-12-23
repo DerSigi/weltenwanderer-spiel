@@ -29,6 +29,8 @@ const VEGETATION = {
  * Baut die Welt der Karte `map` (Standard: Lindenau-Insel) in eine eigene Gruppe unter `target`.
  * dispose() entfernt sie wieder, damit eine andere Karte gebaut werden kann.
  */
+/** Detailweite aus den Grafikeinstellungen (1 = Standard), setzt main.js */
+export const detailweite = { wert: 1 };
 export function buildWorld(target, { lowDetail = false, collisionOnly = false, map } = {}) {
 setMap(map);
 const EX = extraMap();
@@ -294,7 +296,7 @@ const nearPad = (x, z, extra) => pads.some(p => Math.hypot(x - p.x, z - p.z) < (
 // Schattenwerfer hinter der Kamera erhalten. Der Rand puffert kleine Drehungen.
 const viewFrustum = new THREE.Frustum(), viewProj = new THREE.Matrix4();
 const bounds = new THREE.Sphere(), lastRotation = new THREE.Quaternion();
-let lastFov = 0;
+let lastFov = 0, lastDetail = 1;
 const vegetation = [];
 const lastEye = new THREE.Vector3(Infinity,0,0);
 // Zierde und Ziegel-/Steinlagen der Gebäude nur in der Nähe zeichnen (dahinter liegen glatte Flächen gleicher Farbe).
@@ -304,26 +306,26 @@ const onRender = target.onBeforeRender = function(renderer, current, camera, ...
   beforeRender.call(this, renderer, current, camera, ...args);
   if (camera.userData.umgebung) { if (stadt && lastEye.x === Infinity) stadt.inst.aktualisieren(camera.position, null); return; } // Aufnahme der Umgebungskarte: Pflanzen nicht umsortieren
   const eye = camera.position;
-  const moved = lastEye.distanceToSquared(eye) >= 16;
+  const moved = lastEye.distanceToSquared(eye) >= 16 || lastDetail !== detailweite.wert, D = lastDetail = detailweite.wert, D2 = D * D;
   if (!moved && lastRotation.angleTo(camera.quaternion)<.055 && Math.abs(lastFov-camera.fov)<2) return;
-  if (moved) { lastEye.copy(eye); for (const b of nahTeile) { const d = Math.hypot(b.x - eye.x, b.z - eye.z); for (const o of b.l) o.visible = d < (o.userData.fein ? 125 : 95); } }
+  if (moved) { lastEye.copy(eye); for (const b of nahTeile) { const d = Math.hypot(b.x - eye.x, b.z - eye.z); for (const o of b.l) o.visible = d < (o.userData.fein ? 125 : 95) * D; } }
   lastRotation.copy(camera.quaternion);
   lastFov=camera.fov;
   viewFrustum.setFromProjectionMatrix(viewProj.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
-  stadt?.inst.aktualisieren(eye, viewFrustum, Math.min(1, Math.tan(camera.fov * Math.PI / 360) / 0.7));
+  stadt?.inst.aktualisieren(eye, viewFrustum, Math.min(1, Math.tan(camera.fov * Math.PI / 360) / 0.7), D);
   for (const { matrices, near, far, cutoff, limit } of vegetation) {
     if (!moved && limit<=48**2) continue;
     let n=0, f=0;
     for (const matrix of matrices) {
       const m = matrix.elements;
       const distance2 = (m[12]-eye.x)**2 + (m[13]-eye.y)**2 + (m[14]-eye.z)**2;
-      if(distance2>limit) continue;
+      if(distance2>limit*Math.max(1,D2)) continue; // früher ausblenden gibt es nicht, sonst fehlte Deckung
       if(distance2>100**2) {
         bounds.center.set(m[12],m[13],m[14]);
         bounds.radius=27+.09*Math.sqrt(distance2);
         if (!viewFrustum.intersectsSphere(bounds)) continue;
       }
-      const close = distance2 < cutoff;
+      const close = distance2 < cutoff*D2;
       const index = close ? n++ : f++;
       for (const im of close ? near : far) im.setMatrixAt(index, matrix);
     }
