@@ -1,6 +1,7 @@
 // Eisenhafen 2.0: Hafen im Westen und Straßenleben, ergänzt den Plan aus stadt.mjs. Nur Daten, eigener Zufall: Häuser und Autos bleiben, wo sie sind.
 // plan.kais  [{ x, z, w, d }] befestigte Flächen über tiefem Wasser · plan.dampf [[x, z]] dampfende Kanaldeckel · plan.kraene [[x, z, Phase]] Drehkräne (stadtleben.js)
 import { HAUSTYPEN } from '../../buildings/stadt.js';
+import { aufzugAn } from '../../buildings/nahverkehr.js';
 
 const zufall = (s) => { const z = () => (s = (s * 48271) % 2147483647) / 2147483647; z(); z(); return z; };
 /** Halbe Maße [x, z] der Dinge auf dem Gehweg bei rot 0, dazu der Versatz ihrer Mitte nach vorn. */
@@ -100,5 +101,18 @@ export function ausbau({ haeuser, bloecke, objekte, punkte, kanten, obj, pt, ket
   wasser('kutter3', KW - 26, 372, 1); wasser('kutter1', KW - 3.2, 330, 0); wasser('ruderboot', KW - 2.2, 306, 2);
   // Mole mit Leuchtturm, außen Wasserbausteine
   obj('leuchtturm', -640, 396, 0); for (let x = -643; x < -562; x += 10) { obj('steinwurf', x, 404, 1); } for (const q of [393, 399]) obj('steinwurf', -648, q, 0); for (let x = -643; x < -600; x += 10) obj('steinwurf', x, 388, 3); for (const x of [-575, -595, -615]) { obj('laterne', x, 389, 2); obj('bank', x - 6, 402, 2); }
-  return { kais, dampf, kraene };
+
+  // ---------- Nahverkehr zum Mitfahren (world/nahverkehr.js): zwei Hochbahnzüge, Fähre, Glasaufzüge ----------
+  const verkehr = [], NAMEN = ['BAHNHOF NORD', 'BAHNHOF OST', 'BAHNHOF MITTE', 'BAHNHOF SÜD'];
+  if (bahn) for (const [x, rot, phase] of [[1.72, 0, 0], [-1.72, 2, 0.5]]) verkehr.push({ art: 'bahn', x: bahn.x + x, y: 9.4, rot, halte: bahn.halte.map(q => q + 20), namen: NAMEN, phase }); // 9,4 = Gleisdeck
+  for (const [q, r] of [[-205, 1], [285, 8]]) { wasser('steg', KW, q, 3); kanten.push([pt(SP[0], q), reihen[r][0]]); } // Anleger; die Fähre legt am Stegkopf an
+  verkehr.push({ art: 'faehre', x: KW - 26.05 - 3.1, y: 0, rot: 0, halte: [-205, 285], namen: ['FISCHEREIHAFEN', 'LEUCHTTURM'], phase: 0 });
+  // Aufzüge an der Hofseite: erst der Turm, dann verteilt über die Stadt; der Platz vor der Hoftür muss frei sein
+  const lifte = [], rang = { nadel: 0, hoch2: 1, hoch1: 2, hoch3: 2, buero1: 3 }, HOECHSTENS = { nadel: 1, hoch1: 3, hoch2: 3, hoch3: 3, buero1: 3 }, anzahl = {};
+  for (const h of haeuser.filter(h => h.typ in rang).sort((a, b) => rang[a.typ] - rang[b.typ])) {
+    const A = aufzugAn(h.typ), rot = h.dir > 0 ? 0 : 2, hz = h.front - h.dir * HAUSTYPEN[h.typ].t / 2, x = h.x + h.dir * A.x, zz = hz + h.dir * A.z, vz = zz - h.dir * 1.2; if ((anzahl[h.typ] || 0) >= HOECHSTENS[h.typ] || lifte.some(l => Math.hypot(l[0] - x, l[1] - zz) < 150)) continue;
+    if (objekte.some(o => RADIUS[o.typ] && Math.abs(o.x - x) < 1.6 + RADIUS[o.typ] && Math.abs(o.z - vz) < 1.5 + RADIUS[o.typ] * 0.6)) continue;
+    lifte.push([x, zz]); anzahl[h.typ] = (anzahl[h.typ] || 0) + 1; obj('aufzug_' + h.typ, h.x, hz, rot); verkehr.push({ art: 'aufzug', x: +x.toFixed(3), y: G, z: +zz.toFixed(3), rot, hub: +A.hub.toFixed(3), haus: h.typ });
+  }
+  return { kais, dampf, kraene, verkehr };
 }

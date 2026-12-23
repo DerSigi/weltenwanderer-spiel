@@ -98,7 +98,7 @@ export class Tueren {
           if (ein >= aus || ein <= 1e-6 || ein >= bd) continue;
           bd = ein; const g = achse === 1 ? (vq > 0 ? -1 : 1) : (va > 0 ? -1 : 1);
           best ??= { point: new Vector3(), face: { normal: new Vector3() }, oberflaeche: 'holz' };
-          best.distance = ein; best.tuer = id;
+          best.distance = ein; best.hinten = aus; best.tuer = id; // hinten: hier tritt der Strahl wieder aus
           if (achse === 2) best.face.normal.set(0, dir.y > 0 ? -1 : 1, 0); else if (achse === 1) best.face.normal.set(-o.dz * g, 0, o.dx * g); else best.face.normal.set(o.dx * g, 0, o.dz * g);
         }
       }
