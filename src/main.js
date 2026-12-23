@@ -44,6 +44,7 @@ import { Sichtfeld } from './game/sichtfeld.js';
 import { Blickruhe, Abstand } from './game/blickruhe.js';
 import { blickFaktor, Aussetzer, fangeMaus, mausfang } from './game/maus.js';
 import { createEgoWaffe } from './game/egoWaffe.js';
+import { HaltungsBild, hoeheZumAuge } from './game/haltungsbild.js';
 import { createEffekte } from './game/effekte.js';
 import { egoKoerper, jackenFarbe } from './characters/skins/apply.js';
 import { createGrafikSettings } from './ui/grafikSettings.js';
@@ -788,7 +789,7 @@ function fire() {
   let spread = d.spread * (me.ads ? (d.scope ? 0.01 : 0.35) : 1) * (me.moving ? 1.6 : 1) * (haltung.jetzt === 'crouch' ? 0.75 : haltung.jetzt === 'prone' ? 0.55 : 1) * (me.grounded ? 1 : 2.5);
   spread = THREE.MathUtils.degToRad(spread);
   const camDir = new THREE.Vector3(); camera.getWorldDirection(camDir);
-  const muzzle = egoWaffe.muendung(new THREE.Vector3());
+  egoWaffe.anlegen(); const muzzle = egoWaffe.muendung(new THREE.Vector3());
   const eyeP = me.pos.clone().setY(me.pos.y + me.eye);
   const startDist = Math.max(0, tmpV2.copy(eyeP).sub(camera.position).dot(camDir));
   const origin = camera.position.clone().addScaledVector(camDir, startDist);
@@ -1566,7 +1567,8 @@ function bewegeMitBlick(dt) {
 
 // ---------- Kamera ----------
 const zielPerson = { alive: true, air: null, ads: false, sprint: false, vel: { x: 0, z: 0 } }; // Zoom ohne Tempo: das Sichtfeld rechnet sichtfeld.js
-const zustand = { zielen: 0, tempo: 0, sprint: 0, ducken: 0, boden: true, laden: null, yaw: 0, pitch: 0, phase: 0, sichtbar: false, t: 0 };
+const haltungsBild = new HaltungsBild();
+const zustand = { liegen: 0, stuetz: 0, rutsch: 0, hub: 0, zielen: 0, tempo: 0, sprint: 0, ducken: 0, boden: true, laden: null, yaw: 0, pitch: 0, phase: 0, sichtbar: false, t: 0 };
 const PLATZ = new THREE.Vector3(1.75, 1.65, 2.2), kV = new THREE.Vector3(), HOCH = new THREE.Vector3(0, 1, 0);
 const drehTo = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 const AUGE = { prone: STANCE.prone.eye, down: 0.42, downCrawl: 0.42, crouch: STANCE.crouch.eye, crouchWalk: STANCE.crouch.eye, slide: STANCE.slide.eye, sitz: 0.8 };
@@ -1588,6 +1590,7 @@ function sterben() {
 }
 function updateCamera(dt, t) {
   const lebt = me.alive, def = lebt ? currentWeapon()?.def : null, tempo = Math.hypot(me.vel.x, me.vel.z);
+  if (lebt) haltungsBild.update(dt, me.sitz ? STANCE.stand.h : haltung.h, me.sliding);
   const r = !lebt && !(me.collapse && me.deathT >= 0 && me.deathT < 3.2) && me.spectate ? remotes.get(me.spectate) : null, vorher = me.zuschau; me.zuschau = r ? r.id : null;
   // Bildwinkel: Zieloptik × Tempo
   zielPerson.alive = lebt; zielPerson.air = me.air; zielPerson.ads = me.ads;
@@ -1610,12 +1613,13 @@ function updateCamera(dt, t) {
     camera.position.set(me.pos.x + blickruhe.x + Math.cos(me.yaw) * Math.sin(ph) * 0.014 * w * sp, me.pos.y + (me.fly ? 1.7 : me.eye) + Math.cos(ph * 2) * 0.016 * w * sp, me.pos.z + blickruhe.z - Math.sin(me.yaw) * Math.sin(ph) * 0.014 * w * sp);
     if (!me.air && !me.fly && !me.seil && !modus.surf) abstand.halte(dt, camera.position, col, heightAt);
     const seite = me.air === 'glide' ? me.vel.x * Math.cos(me.yaw) - me.vel.z * Math.sin(me.yaw) : 0;
-    camera.rotation.set(me.pitch + Math.sin(t * 31) * 0.004 * wind, me.yaw + Math.sin(t * 23) * 0.003 * wind, Math.sin(ph) * 0.004 * w * sp - seite * 0.012 + (me.sliding ? 0.045 : 0) + Math.sin(t * 17) * 0.005 * wind, 'YXZ');
+    camera.rotation.set(me.pitch + Math.sin(t * 31) * 0.004 * wind, me.yaw + Math.sin(t * 23) * 0.003 * wind, Math.sin(ph) * 0.004 * w * sp - seite * 0.012 + haltungsBild.roll + Math.sin(t * 17) * 0.005 * wind, 'YXZ');
   }
   // Waffe und eigener Körper
   egoWaffeWaehlen(r);
   const z = zustand; z.t = t; z.zielen = r ? (r.pose === 'aim' ? 1 : 0) : blend; z.tempo = r ? r.blick.tempo : tempo; z.sprint = r ? (r.pose === 'run' ? 1 : 0) : me.reloadT > 0 || !me.sprint || modus.surf ? 0 : anlauf.anteil; // im Surf-Parcours bleibt das Messer oben, damit man es im Lauf ansehen kann
-  z.ducken = r ? (String(r.pose).startsWith('crouch') ? 1 : 0) : Math.max(0, Math.min(1, (STANCE.stand.h - haltung.h) / 0.6)); z.boden = r ? true : me.grounded; z.yaw = r ? r.blick.yaw : me.yaw; z.pitch = r ? r.blick.pitch : me.pitch;
+  if (r) haltungsBild.update(dt, r.pose === 'sitz' ? STANCE.stand.h : hoeheZumAuge(r.blick.auge), r.pose === 'slide');
+  z.ducken = haltungsBild.ducken; z.liegen = haltungsBild.liegen; z.stuetz = haltungsBild.stuetz; z.rutsch = haltungsBild.rutsch; z.hub = haltungsBild.hub; z.boden = r ? true : me.grounded; z.yaw = r ? r.blick.yaw : me.yaw; z.pitch = r ? r.blick.pitch : me.pitch;
   z.phase = r ? (r.phase = ((r.phase || 0) + r.blick.tempo * dt * 2.2) % (2 * Math.PI)) : ph; z.laden = !r && me.reloadT > 0 && me.reloadDur ? 1 - me.reloadT / me.reloadDur : null;
   z.sichtbar = r ? !!r.wid && r.alive && !r.emoteKey && !['fall', 'glide', 'bus', 'down', 'downCrawl'].includes(r.pose) : lebt && !scoped && !me.down && !me.air && !me.emote && !me.fly && !me.mantle && !me.seil && !me.swimming && !fahrzeuge.faehrt;
   if (r && z.zielen !== me.fremdZiel) { me.fremdZiel = (me.fremdZiel ?? 0) + (z.zielen - (me.fremdZiel ?? 0)) * (1 - Math.exp(-14 * dt)); z.zielen = me.fremdZiel; }
