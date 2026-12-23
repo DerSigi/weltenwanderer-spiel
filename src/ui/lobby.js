@@ -121,7 +121,7 @@ export function createLobby({ onLook, onEmote, poseOf, sound = null, renderer = 
       const [x, z] = SLOTS[i], g = sockel(false, party, x, z);
       const f = buildSkinnedPlayer(ctx(Math.abs(p.id) * 31 + 7), skinById(p.skin), p.color ?? JACKE);
       f.rotation.y = Math.PI - x * 0.12; g.add(f);
-      partyList.push({ id: p.id, f, tag: tag('', karteHtml(p.name, p.ausweis, { zusatz: p.host ? 'Anführer' : 'Bereit' })), t: i * 1.7, emoteKey: null, emoteT0: 0 });
+      partyList.push({ id: p.id, f, tag: tag(x < 0 ? 'links' : '', karteHtml(p.name, p.ausweis, { zusatz: p.host ? 'Anführer' : 'Bereit' })), t: i * 1.7, emoteKey: null, emoteT0: 0 });
       i++;
     }
     for (const p of holos.slice(0, Math.max(0, SLOTS.length - i))) {

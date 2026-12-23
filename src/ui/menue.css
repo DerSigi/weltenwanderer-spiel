@@ -338,4 +338,4 @@ body.lobby-offen:has(#intro:not([data-tab=spielen]),#lbEmotes:not([hidden])) #ch
 #potg .skarte{font-size:clamp(14px,1.9vmin,24px)}
 #ehrung .namen .pb{display:block;width:2.7em;height:2.7em;margin:0 auto .3em}#ehrung .namen .sktitel{display:block;font-size:.82em}#ehrung.eng .namen :is(.pb,.sktitel){display:none}
 .lb-pane[data-pane~=spind] .lb-kopf{flex-wrap:wrap;gap:.3em 1.2em}#intro .lb-kats{gap:.95em}#intro .lb-kats button{font-size:1.3em}#lbSpindCount{white-space:nowrap;margin-left:auto}
-#lbTags.eng .skarte{width:13.6em}
+#lbTags.eng .skarte{width:13.6em}#lbTags.eng .links{margin-left:1.8em} /* nicht hinter das Menü */
