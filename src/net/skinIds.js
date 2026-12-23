@@ -24,8 +24,10 @@ export const TITEL_IDS = ['neuling', 'weltenwanderer', 'kistenknacker', 'frischl
 export const NUR_FUER = { 'karambit-creator': 'sigi' };
 /** Darf dieses Konto (profilKey des angemeldeten Namens, null = Gast) das Messer führen? */
 export const darfMesser = (id, konto) => !Object.hasOwn(NUR_FUER, id) || NUR_FUER[id] === konto;
-export const cleanSkin = (s) => (SKIN_IDS.includes(s) ? s : 'wanderer');
-export const cleanGlider = (g) => (GLIDER_IDS.includes(g) ? g : 'standard');
+// Stücke aus der Werkstatt heißen 'w-…' und stehen nicht in den Listen. Wer eines nicht kennt, sieht die Grundfigur.
+const werkstatt = (s) => typeof s === 'string' && /^w-[a-z0-9-]{1,32}$/.test(s);
+export const cleanSkin = (s) => (SKIN_IDS.includes(s) || werkstatt(s) ? s : 'wanderer');
+export const cleanGlider = (g) => (GLIDER_IDS.includes(g) || werkstatt(g) ? g : 'standard');
 export const cleanSiegpose = (p) => (SIEGPOSE_IDS.includes(p) ? p : 'stolz');
 export const cleanMesser = (m) => (MESSER_IDS.includes(m) ? m : 'feldmesser');
 /** Spielerkarte { banner, bild, titel }, Unbekanntes wird zum Standard */

@@ -75,7 +75,7 @@ export function buildPlayer({ THREE = DREI, palette, mesh, rng, bodyColor, look 
   handR.userData.rest = handR.position.clone(); g.foreArmR.add(handR);
 
   const kopfart = L.headStyle == null && headStyle === 0 ? 'helm' : headStyle;
-  const roh = kostuem ? form(kostuem.id, kostuem.bau) : form('grund' + kopfart, (b) => grundfigur(b, kopfart));
+  const roh = kostuem ? form(kostuem.formKey || kostuem.id, kostuem.bau) : form('grund' + kopfart, (b) => grundfigur(b, kopfart));
   haeute(root, g, roh, farbe(roh, {
     jacke: jacket, hose: pants, haut: hautton(skin, 0.8), lippe: hautton(skin, 0.6), haar: hairCol, braue: hairCol, haube: 0x3a3a34, iris: [0x5a3d24, 0x4a5f6e, 0x55603a][hairCol % 3], weiss_auge: 0xb9afa3,
     tuch: scarfCol, kappe: capCol, helm: shade(pants, 1.05), traeger: 0x4b4a3a, gurt: 0x554f40, rucksack: 0x55513e, schwarz: 0x1b1c1d, geraet: 0x3b3e36, abzeichen: jacket,
