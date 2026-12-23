@@ -7,6 +7,7 @@ import { einsteigen, aussteigen, sitzwechsel, sitzOrt } from './fahrbetrieb.js';
 import { landing } from './bots.js';
 import { sicht, schiesse } from './botKampf.js';
 import { gehen, TEMPO } from './botWege.js';
+import { kanonier, mgSchuetze, jagdflug } from './botBord.js';
 
 const klemme = (v, a, b) => Math.max(a, Math.min(b, v)), weit = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const kollegen = (game, bot) => [...game.players.values()].filter(o => o !== bot && o.team === bot.team && o.alive && o.inMatch && !o.down && !o.sitz && o.state?.p && !['bus', 'fall', 'glide'].includes(o.state.po));
@@ -60,7 +61,7 @@ export function fahrtBot(game, bot, now, dt, zone) {
   const hier0 = [z.x, z.z];
   if (bot.sitz.i > 0) { // Mitfahrer
     s.w = ai.w; s.y = +blick.toFixed(3); const fahrer = game.players.get(f.s[0]);
-    if (ziel) { s.y = Math.atan2(s.p[0] - ziel.aim.x, s.p[2] - ziel.aim.z); schiesse(game, bot, ziel, now, 0.6); }
+    if (d.sitze[bot.sitz.i].waffe) mgSchuetze(game, bot, f, ziel, now); else if (ziel) { s.y = Math.atan2(s.p[0] - ziel.aim.x, s.p[2] - ziel.aim.z); schiesse(game, bot, ziel, now, 0.6); }
     // Der Mensch ist ausgestiegen: mit ihm aussteigen statt allein davonzufahren
     if (!fahrer && draussen(ai, hier0)) { if (Math.hypot(z.vx, z.vz) < 3 && aussteigen(game, bot)) ai.meide = now + 6000; return; }
     if (!fahrer && !sitzwechsel(game, bot, 0)) return; if (!fahrer) { Object.assign(ai, { fahrtSeit: now, flug: 'hoch', steckt: 0, fahrziel: null, mut: 1 - ai.typ.druck * (.6 + Math.random() * .4), warte: 0, zurueck: 0 }); }
@@ -68,11 +69,15 @@ export function fahrtBot(game, bot, now, dt, zone) {
   }
   s.w = null; s.y = +z.ya.toFixed(3); const e = ai.eingabe ||= { gas: 0, lenk: 0, hoch: 0, bremse: false, an: true }; e.an = true; e.hoch = 0; if (now < ai.warte && f.s.includes(0)) { e.gas = e.lenk = 0; return; }
   const hier = [z.x, z.z], raus = weit(hier, [zone.x, zone.z]) > zone.r - 25, mitte = [game.zone.ncx, game.zone.ncz], dauer = now - ai.fahrtSeit;
+  if (d.jet) return jagdflug(game, bot, f, e, now, raus, mitte, () => aussteigen(game, bot) && (ai.meide = now + 40000));
   if (d.art === 'luft') return fliegen(game, bot, f, e, ai, now, raus, mitte, hier);
   const neuesZiel = () => { const a = Math.random() * 6.28, r = Math.min(game.zone.nr * .7, 260) * Math.sqrt(Math.random()); return [mitte[0] + Math.cos(a) * r, mitte[1] + Math.sin(a) * r]; };
   if (d.art === 'wasser') {
     if (!ai.fahrziel) { const l = game.plaetze.filter(p => p.a === 'boot' && weit([p.x, p.z], hier) > 60).sort((a, b) => weit([a.x, a.z], mitte) - weit([b.x, b.z], mitte)); const p = l[Math.floor(Math.random() * Math.min(3, l.length))]; ai.fahrziel = p ? [p.x, p.z] : hier; }
     lenken(game, f, ai, ai.fahrziel, d.vmax * 0.8, true); if (weit(hier, ai.fahrziel) < 16 || dauer > 80000 || ai.steckt > 2 || f.hp < 150 || (raus && dauer > 15000)) { alleRaus(game, f, now); if (bot.sitz && now > ai.zurueck) { ai.fahrziel = null; ai.steckt = 0; } } return;
+  }
+  if (d.turm) { // Panzer: Gegner bekämpfen, dabei langsam weiterfahren statt auszusteigen
+    kanonier(game, bot, f, e, ziel, now); if (ziel && !raus) { ai.zielT = now; if (ziel.real < 90) { e.gas = 0; e.lenk = 0; e.bremse = true; return; } }
   }
   // Teamkollegen abholen, sonst zur Zone
   const wartet = f.s.includes(0) && !raus && kollegen(game, bot).filter(k => weit([k.state.p[0], k.state.p[2]], hier) < 220 && !(ai.abgeholt || []).includes(k.id)).sort((a, b) => weit([a.state.p[0], a.state.p[2]], hier) - weit([b.state.p[0], b.state.p[2]], hier))[0];
@@ -81,8 +86,8 @@ export function fahrtBot(game, bot, now, dt, zone) {
   if (!raus && B?.art !== 'ping' && draussen(ai, hier)) { e.gas = 0; e.bremse = true; if (Math.hypot(z.vx, z.vz) < 3) alleRaus(game, f, now); return; }
   const m = B?.art !== 'ping' && zumMenschen(ai, zone); if (m) ai.fahrziel = [m[0], m[2]]; else if (!ai.fahrziel) ai.fahrziel = neuesZiel();
   lenken(game, f, ai, raus ? mitte : ai.fahrziel, d.vmax * 0.72); const v = Math.hypot(z.vx, z.vz), da = weit(hier, ai.fahrziel) < 15;
-  if (ziel && !raus && ziel.real < 55 && ai.mut < 0.35 && !ziel.other.sitz) { lenken(game, f, ai, [ziel.aim.x, ziel.aim.z], d.vmax * 0.8); return; } // Draufgänger fahren drauf
-  if ((ziel && !raus && ziel.real < 60 && dauer > 6000) || ai.steckt > (raus ? 2 : 4) || f.hp < 170 || (!raus && (da || dauer > 75000 + ai.mut * 60000))) { e.gas = 0; e.bremse = true; if (v < 3) alleRaus(game, f, now); }
+  if (ziel && !raus && ziel.real < 55 && ai.mut < 0.35 && !ziel.other.sitz && !d.turm) { lenken(game, f, ai, [ziel.aim.x, ziel.aim.z], d.vmax * 0.8); return; } // Draufgänger fahren drauf
+  if ((ziel && !raus && ziel.real < 60 && dauer > 6000 && !d.turm) || ai.steckt > (raus ? 2 : 4) || f.hp < 170 || (!raus && (da || dauer > (d.turm ? 200000 : 75000) + ai.mut * 60000))) { e.gas = 0; e.bremse = true; if (v < 3) alleRaus(game, f, now); }
 }
 function fliegen(game, bot, f, e, ai, now, raus, mitte, hier) {
   const z = f.z, col = game.collision, h = z.y - Math.max(0, bodenUnter(col, z.x, z.y, z.z, 1)), v = -z.vx * Math.sin(z.ya) - z.vz * Math.cos(z.ya); e.gas = e.lenk = 0;

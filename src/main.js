@@ -94,6 +94,7 @@ import { InteraktivClient, poseSeil } from './game/interaktivClient.js';
 import { FahrzeugClient } from './game/fahrzeugClient.js';
 import { createNahkampf, MESSERPLATZ } from './game/nahkampf.js';
 import { TODESART } from './net/fahrbetrieb.js';
+import { BORDWAFFEN } from './game/fahrzeugDaten.js';
 import { baueStand, createSchiessstand } from './game/schiessstand.js';
 import { createTeamMap } from './game/map.js';
 import { findDownedMate, updateReviveHud } from './game/revive.js';
@@ -791,7 +792,7 @@ function hitRemote(origin, dir, maxDist) {
   return best;
 }
 const RECOIL = { pistol: 0.012, revolver: 0.04, shotgun: 0.05, smg: 0.006, rifle: 0.009, lmg: 0.008, sniper: 0.07, energy: 0.004 };
-function canShoot() { return !modus.gesperrt() && me.alive && !fahrzeuge.faehrt && !me.down && !me.helping && !me.swimming && !me.air && !me.mantle && !me.seil && me.reloadT <= 0 && !me.using; }
+function canShoot() { return !modus.gesperrt() && me.alive && !fahrzeuge.belegt && !me.down && !me.helping && !me.swimming && !me.air && !me.mantle && !me.seil && me.reloadT <= 0 && !me.using; }
 function fire() {
   const w = currentWeapon();
   if (w && me.reloadT > 0 && w.def.rl === 'shell' && w.ammo > 0) me.reloadT = 0; // Patronen-Nachladen abbrechen
@@ -1147,10 +1148,10 @@ function verarbeiten(m) {
     case 'state': { const r = remotes.get(m.id); if (r) applyRemoteState(r, m.s); break; }
     case 'states': for (const [id, st] of m.l) { const r = remotes.get(id); if (r) applyRemoteState(r, st); } break;
     case 'shot': {
-      const r = remotes.get(m.id); const a = new THREE.Vector3().fromArray(m.a), b = new THREE.Vector3().fromArray(m.b);
+      const bord = Object.hasOwn(BORDWAFFEN, m.w) && BORDWAFFEN[m.w], r = remotes.get(m.id); const a = new THREE.Vector3().fromArray(m.a), b = new THREE.Vector3().fromArray(m.b);
       if (m.w === 'messer') { if (r) { r.leben.hieb(m.h); if (r.id === me.zuschau) egoWaffe.hieb(m.h ? 'stich' : 'hieb'); sound.messer(m.h ? 'stich' : 'hieb', a, m.id); } break; }
-      const def = WEAPONS[m.w], dir = tmpV.subVectors(b, a), weit = dir.length(); dir.divideScalar(weit || 1);
-      if (Math.min(a.distanceTo(camera.position), b.distanceTo(camera.position)) < 400) { effekte.leuchtspur(a, b, def?.energy); if (r) fernFeuer(r, def, dir); }
+      const def = bord || WEAPONS[m.w], dir = tmpV.subVectors(b, a), weit = dir.length(); dir.divideScalar(weit || 1);
+      if (Math.min(a.distanceTo(camera.position), b.distanceTo(camera.position)) < 400) { effekte.leuchtspur(a, b, def?.energy); if (bord) fahrzeuge.bord.feuer(a, dir); else if (r) fernFeuer(r, def, dir); }
       if (b.distanceTo(camera.position) < 140) { const h = col.raycast(tmpV2.copy(b).addScaledVector(dir, -0.4), dir, 0.8); if (h) einschlag(h); }
       sound.shot(def?.klang || def?.sound || 'rifle', a.distanceTo(me.pos), a, m.id); interaktiv.aufscheuchen(a); break;
     }
@@ -1340,7 +1341,7 @@ function hurtFlash(zone) { const v = $('vignette'); v.classList.toggle('zone', !
 let sendT = 0;
 function sendState(dt) {
   if (wiederholung.aktiv) return; sendT += dt; if (sendT < 1 / 15) return; sendT = 0;
-  const w = me.down || fahrzeuge.faehrt ? null : inHand();
+  const w = me.down || fahrzeuge.belegt ? null : inHand();
   net.send({ t: 'state', s: { p: [+me.pos.x.toFixed(2), +me.pos.y.toFixed(2), +me.pos.z.toFixed(2)], y: +me.yaw.toFixed(3), pi: +me.pitch.toFixed(3), po: currentPose(), w,
     inv: me.inv.map(i => i && { w: i.w, m: i.ammo }), am: me.ammo, md: me.meds, gr: gear.stateList(), u: me.using ? 1 : 0, rl: me.reloadT > 0 ? 1 : 0, lu: inLuft() ? 1 : 0 } });
 }
@@ -1601,7 +1602,7 @@ function zuschauen(r, dt, neu) {
   const k = neu ? 1 : 1 - Math.exp(-14 * dt), v = Math.hypot(r.cur.x - b.x, r.cur.z - b.z) / Math.max(dt, 1e-3);
   b.yaw = drehTo(b.yaw, r.yaw, k); b.pitch += (r.pitch - b.pitch) * k; b.auge += ((AUGE[r.pose] ?? 1.65) - b.auge) * (neu ? 1 : 1 - Math.exp(-9 * dt));
   b.tempo += ((neu || v > 60 ? 0 : v) - b.tempo) * (neu ? 1 : 1 - Math.exp(-6 * dt)); b.x = r.cur.x; b.z = r.cur.z;
-  camera.position.set(r.cur.x, r.cur.y + b.auge, r.cur.z); camera.rotation.set(b.pitch, b.yaw, 0, 'YXZ');
+  camera.position.set(r.cur.x, r.cur.y + b.auge, r.cur.z); camera.rotation.set(b.pitch, b.yaw, 0, 'YXZ'); fahrzeuge.zuschauen(r, camera);
 }
 /** Tod: Der Blick bleibt am Kopf der fallenden Figur, kippt zur Seite und kommt knapp über dem Boden zur Ruhe. */
 function sterben() {
@@ -1644,11 +1645,11 @@ function updateCamera(dt, t) {
   if (r) haltungsBild.update(dt, r.pose === 'sitz' ? STANCE.stand.h : hoeheZumAuge(r.blick.auge), r.pose === 'slide');
   z.ducken = haltungsBild.ducken; z.liegen = haltungsBild.liegen; z.stuetz = haltungsBild.stuetz; z.rutsch = haltungsBild.rutsch; z.hub = haltungsBild.hub; z.boden = r ? true : me.grounded; z.yaw = r ? r.blick.yaw : me.yaw; z.pitch = r ? r.blick.pitch : me.pitch;
   z.phase = r ? (r.phase = ((r.phase || 0) + r.blick.tempo * dt * 2.2) % (2 * Math.PI)) : ph; z.laden = !r && me.reloadT > 0 && me.reloadDur ? 1 - me.reloadT / me.reloadDur : null;
-  z.sichtbar = r ? !!r.wid && r.alive && !r.emoteKey && !['fall', 'glide', 'bus', 'down', 'downCrawl'].includes(r.pose) : lebt && !scoped && !me.down && !me.air && !me.emote && !me.fly && !me.mantle && !me.seil && !me.swimming && !fahrzeuge.faehrt;
+  z.sichtbar = r ? !!r.wid && r.alive && !r.emoteKey && !['fall', 'glide', 'bus', 'down', 'downCrawl'].includes(r.pose) : lebt && !scoped && !me.down && !me.air && !me.emote && !me.fly && !me.mantle && !me.seil && !me.swimming && !fahrzeuge.belegt;
   if (r && z.zielen !== me.fremdZiel) { me.fremdZiel = (me.fremdZiel ?? 0) + (z.zielen - (me.fremdZiel ?? 0)) * (1 - Math.exp(-14 * dt)); z.zielen = me.fremdZiel; }
   egoWaffe.update(dt, z);
   grafik.ziel = !r && scoped ? 0 : z.zielen; grafik.unterWasser = camera.position.y < WATER_LEVEL && heightAt(camera.position.x, camera.position.z) < WATER_LEVEL;
-  koerper(!lebt ? (me.collapse && me.inMatch !== false ? (r ? 'voll' : 'schatten') : 'aus') : me.fly || me.air === 'bus' ? 'aus' : me.sitz ? (fahrzeuge.faehrt ? 'emote' : 'ego') : me.emote || me.seil || me.air === 'glide' ? 'emote' : me.down || me.sliding || me.swimming || me.mantle || me.air === 'fall' || haltung.h < 1 ? 'schatten' : 'ego');
+  koerper(!lebt ? (me.collapse && me.inMatch !== false ? (r ? 'voll' : 'schatten') : 'aus') : me.fly || me.air === 'bus' ? 'aus' : me.sitz ? (fahrzeuge.belegt ? 'emote' : 'ego') : me.emote || me.seil || me.air === 'glide' ? 'emote' : me.down || me.sliding || me.swimming || me.mantle || me.air === 'fall' || haltung.h < 1 ? 'schatten' : 'ego');
   $('scope').style.display = scoped && me.alive ? 'block' : 'none';
   const label = me.ads && def ? String(def.zoom).replace('.', ',') + '×' : '';
   if ($('magnification').textContent !== label) $('magnification').textContent = label;
@@ -1711,7 +1712,7 @@ const clock = new THREE.Timer(); clock.connect(document); let clockT = 0;
 function update(dt, t) {
   messung.teil('bewegung'); clockT = t; killcam.schritt(); dt *= wiederholung.schritt(); /* Zeitlupe im Play of the Game und in der Killcam */ if (ehrung.aktiv) { for (const k in keys) keys[k] = false; firing = fireHeld = adsHeld = false; }
   // Zielen unterbricht einen Sprint, auch bei weiter gedrückter Umschalttaste.
-  me.ads = canAim(me, adsHeld && !me.down && !me.seil && !fahrzeuge.faehrt, currentWeapon()?.def);
+  me.ads = canAim(me, adsHeld && !me.down && !me.seil && !fahrzeuge.belegt, currentWeapon()?.def);
   fahrzeuge.schritt(dt, t);
   if (me.alive && me.id && !me.sitz) {
     if (me.air === 'bus') { const b = busState(); if (b && b.k >= .83) jumpFromAirship(); }
@@ -1739,7 +1740,7 @@ function update(dt, t) {
   // Waffe
   const w = currentWeapon();
   if (me.reloadT > 0) { me.reloadT -= dt; if (me.reloadT <= 0) { me.reloadT = 0; finishReload(); } }
-  me.ads = canAim(me, adsHeld && !me.down && !me.seil && !fahrzeuge.faehrt, w?.def);
+  me.ads = canAim(me, adsHeld && !me.down && !me.seil && !fahrzeuge.belegt, w?.def);
   updateCamera(dt, t); wiederholung.kamera(camera); gear.applyShake(dt); camera.updateMatrixWorld(); treffer.update(dt); sound.setListener(camera);
 
   // Modelle
@@ -1756,7 +1757,7 @@ function update(dt, t) {
     }
     if (me.sitz && me.alive) fahrzeuge.meineFigur(myModel, myModel.userData.parts, !!me.inv[me.slot]); else if (me.alive) koerperAnsAuge(); if (me.seil) interaktiv.greifeSelbst(myModel.userData.parts);
     zeigeGleiter(myGlider, pose === 'glide', dt, t);
-    if (bodyWeapon) bodyWeapon.visible = !me.down && !(me.sitz && !me.inv[me.slot]) && !fahrzeuge.faehrt && !me.emote && !me.air && !me.seil;
+    if (bodyWeapon) bodyWeapon.visible = !me.down && !(me.sitz && !me.inv[me.slot]) && !fahrzeuge.belegt && !me.emote && !me.air && !me.seil;
   }
   // Schussrichtung und Mündung aus dem aktuellen Bild übernehmen.
   me.fireCd -= dt;
@@ -1871,7 +1872,7 @@ function update(dt, t) {
   const stanceName = !me.alive ? 'Zuschauer' : me.sitz ? (fahrzeuge.faehrt ? 'Am Steuer' : 'Mitfahrt') : me.down ? 'Am Boden' : me.air === 'bus' ? 'Im Luftschiff' : me.air ? '' : me.mantle ? 'Klettern' : me.swimming ? 'Schwimmen' : me.sliding ? 'Rutschen' : !me.grounded ? 'In der Luft' : { stand: me.moving ? (me.sprint && anlauf.anteil > 0.95 ? 'Sprinten' : '') : Math.hypot(me.vel.x,me.vel.z)>1 ? 'Rutschen' : '', crouch: 'Geduckt', prone: 'Liegend' }[haltung.jetzt];
   $('status').textContent = stanceName;
   const cw = currentWeapon();
-  $('crosshair').style.display = me.alive && !me.down && !me.air && !fahrzeuge.faehrt && !aimView.scoped ? 'block' : 'none';
+  $('crosshair').style.display = me.alive && !me.down && !me.air && !fahrzeuge.belegt && !aimView.scoped ? 'block' : 'none';
   $('crosshair').style.setProperty('--s', (cw ? 6 + Math.min(40, cw.def.spread * (me.ads ? 0.35 : 1) * (me.moving ? 1.6 : 1) * 5) : 6) + 'px');
   hudReload(cw); hudMagazin(cw);
   hinweise.update(dt, game.phase === 'match' && me.alive && !me.down && !me.air && !me.sitz && !lobby.visible && !menue.isOpen() && !teamMap.isOpen() && !keys.Tab ? { arena: !!modus.aktiv, surf: !!modus.surf, laeuft: me.moving, sprint: me.sprint, geduckt: haltung.jetzt !== 'stand', hp: me.hp, heilt: Object.values(me.meds).some(n => n > 0), waffen: me.inv.filter(Boolean).length, team: mitTeams() } : null);
@@ -2018,7 +2019,9 @@ const wiederholung = createWiederholung({ karte: p => karteHtml(p.name, p.auswei
   loslassen: () => { firing = fireHeld = adsHeld = false; for (const k in keys) keys[k] = false; me.using = null; me.reloadT = 0; me.ads = false; stopEmote(); closeWheel(); teamMap.close(); } });
 
 // ---------- Fahrzeuge (src/game/fahrzeugClient.js) ----------
-const fahrzeuge = new FahrzeugClient({ scene, camera, me, remotes, keys, col, sound, effekte, ctx0, esc, isMate, get net() { return net; }, phase: () => game.phase, melden: () => sendState(1), uhr: () => clockT, gesperrt: () => lobby.visible,
+const fahrzeuge = new FahrzeugClient({ scene, camera, me, remotes, keys, col, sound, effekte, ctx0, esc, isMate, get net() { return net; }, phase: () => game.phase, melden: () => sendState(1), uhr: () => clockT, gesperrt: () => lobby.visible, pause: () => teamMap.isOpen() || menue.isOpen(),
+  trefferPerson: (o, r, weit) => hitRemote(o, r, weit), trefferZeigen: () => showHitmarker(), einschlag: h => einschlag(h), aufscheuchen: p => interaktiv.aufscheuchen(p),
+  personGetroffen: (r, dmg, kopf, w, ort, dir) => { onHitRemote(r, dmg, kopf, w); effekte.treffer(ort, null, 'koerper'); blood.spray(ort, dir, 9, 0.9); },
   beben: k => { gear.shake = Math.max(gear.shake || 0, k); }, beimAussteigen: () => { haltung.setze('stand'); anlauf.tempo = 0; } });
 
 // ---------- Schießstand (src/game/schiessstand.js) ----------
