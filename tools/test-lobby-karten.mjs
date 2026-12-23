@@ -1,5 +1,6 @@
 // Kartenwahl im Browser: je Spielart die passenden Karten, getrennt gemerkt, Vor und Zurück, Taste K, neu geladen, Runde starten.
 // Braucht Playwright und einen fertigen Build: node build.mjs && node tools/test-lobby-karten.mjs [Bildordner|-] [1|2|3|4] (Teil 1: wählen, Teil 2: neu laden und starten, Teil 3: zufällige Karte, Teil 4: Moduswechsel, einzeln gleichzeitig startbar)
+import { STADTKARTEN } from '../src/world/extra-maps/staedte.mjs';
 import { createRequire } from 'node:module'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const HTML = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../dist/index.html'), ORDNER = process.argv[2] === '-' ? '' : process.argv[2], TEIL = process.argv[3] || '1234', t0 = Date.now(), fehler = []; let offen = 0;
@@ -17,13 +18,16 @@ try {
   await laden(); await bild('start');
   pruef(await text('#lbMapPick') === '1 / 6', 'Battle Royale: fünf große Karten und Zufall', await text('#lbMapPick'));
   await w(() => localStorage.setItem('ww-spielart', 'dm')); await laden();
-  pruef(await text('#lbMapPick') === '1 / 6' && await text('#lbMapName') === 'Speicherviertel', 'Deathmatch: fünf kleine Karten und Zufall', await text('#lbMapName'));
+  const klein = STADTKARTEN.filter(m => m.arena).length;
+  pruef(await text('#lbMapPick') === `1 / ${klein + 1}` && await text('#lbMapName') === 'Speicherviertel', 'Deathmatch: alle kleinen Karten und Zufall', await text('#lbMapName'));
   await p.locator('#join [data-step=map][data-dir="1"]').click(); const erste = await text('#lbMapName'); pruef(erste !== 'Speicherviertel', 'nächste Karte', erste); await bild('start-karte');
   await p.fill('#pname', 'Test'); await start(); pruef(await karte('weisseshaus'), 'beigetreten auf der gewählten Karte'); await p.waitForTimeout(1500); await bild('lobby');
   await p.locator('#lbParty [data-act=mapNext]').click(); pruef(await karte('bank'), 'Pfeil: Notenbank');
   await p.locator('#lbParty [data-act=mapPrev]').click(); await p.locator('#lbParty [data-act=mapPrev]').click(); pruef(await karte('viertel'), 'zweimal zurück');
   await p.locator('#lbParty [data-act=mapPrev]').click(); pruef(await p.waitForFunction(() => __ww.net.server.zufall, null, { polling: 100 }).then(() => true, () => false) && await text('#lbParty .karte b') === 'Zufällige Karte', 'zurück über den Anfang: Zufällige Karte'); await bild('lobby-zufall');
-  await p.locator('#lbParty [data-act=mapPrev]').click(); pruef(await karte('louvre') && !await w(() => __ww.net.server.zufall), 'weiter zurück: Louvre');
+  // Neuere Karten stehen hinter dem Louvre: von hinten bis dorthin zurückblättern
+  for (let i = 5; i < klein; i++) await p.locator('#lbParty [data-act=mapPrev]').click();
+  pruef(await karte('louvre') && !await w(() => __ww.net.server.zufall), 'weiter zurück: Louvre');
   const art = async (id) => { await w(i => document.querySelector(`#lbParty [data-act="art-${i}"], #lbParty [data-art="${i}"], #lbParty [data-act="art${i}"]`).click(), id); };
   await art('royale'); await p.waitForFunction(() => __ww.game.spielart === 'royale');
   pruef(await text('#lbParty .karte b') === 'Lindenau-Insel' && await w(() => __ww.world.map === 'louvre'), 'Insel in der Vorschau, Louvre bleibt geladen');
