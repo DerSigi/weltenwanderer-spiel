@@ -8,6 +8,7 @@ import { neuerModus } from './bombe.js';
 import { botNachricht, botListe } from './botsVerwalten.js';
 import { createAnmeldung } from './konto.js';
 import { able, tryKnock, hurtDowned, teamWipe, clearDown, startRevive, stopHelping, tickDowned } from './revive.js';
+import { geschuetzt } from './bordwaffen.js';
 import { aufstellen, kartenwechsel, tickFahrzeuge, fahrNachricht, fahrzeugListe, schaden } from './fahrbetrieb.js';
 // Spiel-Logik des Servers (Battle Royale). Läuft im LAN-Server (Node) und im Solo-Modus im Browser.
 import { nutze, tuerenZu } from './interaktiv.js';
@@ -329,7 +330,7 @@ export class GameServer {
     for (const f of this.fz.values()) { const d = Math.hypot(f.z.x - pt[0], f.z.y + 0.9 - pt[1], f.z.z - pt[2]); if (d < R + 1.5) schaden(this, f, GEAR_FX.strikeDmg * 3 * (1 - d / (R + 1.5) * 0.7), by, 'glutregen'); }
     for (const v of this.players.values()) {
       if (!v.alive || !v.inMatch || !v.state || !v.state.p || v.state.po === 'bus') continue;
-      if (v.team === by.team) continue; // kein Teamschaden, auch nicht für den Rufer
+      if (v.team === by.team || geschuetzt(this, v)) continue; // kein Teamschaden, auch nicht für den Rufer; im Panzer ist man sicher
       const d = Math.hypot(v.state.p[0] - pt[0], (v.state.p[1] + 0.9) - pt[1], v.state.p[2] - pt[2]); if (d >= R) continue;
       this.damage(v, Math.round(GEAR_FX.strikeDmg * (1 - d / R * 0.7)), by, 'glutregen', false, pt.slice(0, 3));
     }

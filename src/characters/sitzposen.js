@@ -9,6 +9,7 @@ const HUEFTE = 0.11, GELENK = [0.09, -0.05];
 const ART = {
   lenkrad: { neigung: 0.1, spreiz: 0.12 }, knueppel: { neigung: 0.02, spreiz: 0.16 }, motorrad: { neigung: -0.3, spreiz: 0.3 },
   sitz: { neigung: 0.1, spreiz: 0.08, fuss: [[-0.12, -0.2, -0.52], [0.12, -0.2, -0.52]] }, sozius: { neigung: -0.1, spreiz: 0.34, fuss: [[-0.21, -0.46, -0.06], [0.21, -0.46, -0.06]] },
+  luke: { neigung: -0.06, spreiz: 0.1, fuss: [[-0.12, -0.75, -0.05], [0.12, -0.75, 0.05]] },
   tuer: { neigung: 0.04, spreiz: 0.14, fuss: [[-0.13, -0.5, -0.5], [0.13, -0.5, -0.46]] },
 };
 function beine(p, fuss, spreiz, gier, t) {

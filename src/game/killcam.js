@@ -126,7 +126,7 @@ export function createKillcam(o) {
       }; return netz;
     },
     /** Während der Killcam: true = gemerkt und später nachgeholt oder verworfen (Schüsse). */
-    zurueckhalten(m) { if (WARTET.has(m.t)) wartend.push(m); return m.t === 'shot' || WARTET.has(m.t); },
+    zurueckhalten(m) { if (WARTET.has(m.t)) wartend.push(m); return m.t === 'shot' || m.t === 'granate' || m.t === 'einschlag' || WARTET.has(m.t); },
     /** Vor jedem Bild: nach dem Tod schneiden, je Bild einen Doppelgänger bauen, dann abspielen. */
     schritt() {
       if (!tod) return; if (me.alive || o.verdeckt() || o.phase() !== 'match') { abbrechen(); return; }
