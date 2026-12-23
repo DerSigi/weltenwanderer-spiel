@@ -10,7 +10,7 @@ import { createAnmeldung } from './konto.js';
 import { able, tryKnock, hurtDowned, teamWipe, clearDown, startRevive, stopHelping, tickDowned } from './revive.js';
 import { aufstellen, kartenwechsel, tickFahrzeuge, fahrNachricht, fahrzeugListe, schaden } from './fahrbetrieb.js';
 // Spiel-Logik des Servers (Battle Royale). Läuft im LAN-Server (Node) und im Solo-Modus im Browser.
-import { nutze, tuerenZu } from './interaktiv.js';
+import { nutze, tuerenZu, beuteHoehe } from './interaktiv.js';
 import { laerm } from './botKampf.js';
 import { hoertPing } from './botTeam.js';
 import { lobbyChat } from './chat.js';
@@ -87,7 +87,7 @@ export class GameServer {
     this.players.set(id, p); conn.player = p;
     if (!this.host || !this.players.has(this.host)) this.host = id;
     this.sendTo(p, { t: 'welcome', map: this.map, id, color: p.color, skin: p.skin, glider: p.glider, siegpose: p.siegpose, ausweis: p.ausweis, name: p.name, profil: saved || undefined, konto: p.konto ? (konto.neu ? 'neu' : 'ok') : undefined, spawn: this.lobbySpot(), phase: this.phase, teamSize: this.teamSize, host: this.host,
-      items: [...this.items.values()], opened: [...this.opened], tueren: this.collision?.tueren?.offene() || [], bus: this.bus, zone: this.zone, fahrzeuge: fahrzeugListe(this), spielart: this.spielart, modus: this.modus ? this.modus.info() : undefined,
+      items: [...this.items.values()], opened: [...this.opened], tueren: this.collision?.tueren?.offene() || [], aufzuege: this.collision?.verkehr?.stand(), bus: this.bus, zone: this.zone, fahrzeuge: fahrzeugListe(this), spielart: this.spielart, modus: this.modus ? this.modus.info() : undefined,
       players: [...this.players.values()].filter(o => o !== p).map(o => ({ id: o.id, bot: !!o.bot, zombie: o.zombie, name: o.name, color: o.color, skin: o.skin, glider: o.glider, siegpose: o.siegpose, ausweis: o.ausweis, team: o.team, hp: o.hp, sh: o.shield || 0, alive: o.alive, inMatch: o.inMatch, kills: o.kills, state: o.state, down: o.down ? o.down.until : 0 })) });
     this.broadcast({ t: 'join', id, name: p.name, color: p.color, skin: p.skin, glider: p.glider, siegpose: p.siegpose, ausweis: p.ausweis, team: p.team, alive: p.alive }, p);
     if (this.modus && this.phase === 'match') this.modus.beitreten(p); // in den Spielarten steigt man mitten in der Runde ein
@@ -106,7 +106,7 @@ export class GameServer {
     if (this.phase === 'match') teamWipe(this, p.team);
     if (this.phase === 'match' || this.phase === 'bus') this.checkWin();
   }
-  addItem(it) { const item = { id: this.nextItem++, ...it }; item.x = +item.x.toFixed(2); item.z = +item.z.toFixed(2); if (item.y != null) item.y = +(+item.y).toFixed(2); this.items.set(item.id, item); return item; }
+  addItem(it) { const item = { id: this.nextItem++, ...it }; item.x = +item.x.toFixed(2); item.z = +item.z.toFixed(2); if (item.y != null) item.y = beuteHoehe(this, item.x, item.y, item.z); if (item.y != null) item.y = +(+item.y).toFixed(2); this.items.set(item.id, item); return item; }
   ring(x, z, i, n, r = 0.9) { const a = (i / n) * Math.PI * 2 + 0.4; return { x: x + Math.cos(a) * r, z: z + Math.sin(a) * r }; }
 
   /** Einzelstücke (NUR_FUER) darf nur das angemeldete Konto zeigen, bei allen anderen wird daraus das Feldmesser. Ohne Profilspeicher (Solo) gibt es keine Konten. */
