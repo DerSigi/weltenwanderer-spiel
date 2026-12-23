@@ -85,6 +85,7 @@ import { createChat } from './ui/chat.js';
 import { GEAR, gearModel, gearRarity, gearItem } from './game/gear.js';
 import { GearClient } from './game/gearClient.js';
 import { createWiederholung } from './game/wiederholung.js';
+import { zuschauZiele, zuschauErlaubt, naechstesZiel } from './game/zuschauen.js';
 import { createKillcam } from './game/killcam.js';
 import { createModusClient } from './game/modusClient.js';
 import { groesseVon } from './game/zombieClient.js';
@@ -124,7 +125,7 @@ let chosenMap = (id => id === ZUFALL.id ? id : cleanMap(id))(params.get('karte')
 let chosenArt = modusById((() => { try { return localStorage.getItem('ww-spielart'); } catch (e) { return null; } })()).id;
 // Kleine Karte für die Runden-Modi, getrennt gemerkt
 let chosenArena = (() => { const l = MAPS.filter(m => m.arena), id = params.get('karte') || (() => { try { return localStorage.getItem('ww-arena-map'); } catch (e) { return null; } })(); return ([...l, ZUFALL].find(m => m.id === id) || l[0]).id; })();
-const kartenWahl = (art) => [...kartenFuer(art), ZUFALL];
+const kartenWahl = (art) => art.karte ? kartenFuer(art) : [...kartenFuer(art), ZUFALL];
 const gemerkteKarte = (art) => { const l = kartenWahl(art); return (l.find(m => m.id === (kleineKarte(art) ? chosenArena : chosenMap)) || l[0]).id; };
 // Bei „Zufällige Karte“ steht bis zum Auslosen die erste Karte der Spielart da.
 const startKarte = (art) => { const id = gemerkteKarte(art); return id === ZUFALL.id ? kartenFuer(art)[0].id : id; };
@@ -980,7 +981,7 @@ function sendArt(id) {
 const stepArt = (dir) => MODI[(MODI.findIndex(m => m.id === game.spielart) + dir + MODI.length) % MODI.length].id;
 /** „Trios“ im Battle Royale, sonst der Name der Spielart */
 const artName = () => { const a = modusById(game.spielart); return a.arena ? a.name : MODUS[game.teamSize] || 'Solo'; };
-const artHinweis = (art) => art.koop ? `Alle in einem Team, Bots füllen auf ${art.koop} auf` : art.ohneBots ? 'Jeder für sich, ohne Schaden und ohne Zeitlimit' : art.plaetze ? 'Fünf gegen fünf, Bots füllen auf' : art.teams ? 'Zwei Teams, Wiedereinstieg' : 'Jeder gegen jeden, Wiedereinstieg';
+const artHinweis = (art) => art.id === 'geldraub' ? 'Team 1 raubt die Bank aus, Team 2 bewacht sie' : art.koop ? `Alle in einem Team, Bots füllen auf ${art.koop} auf` : art.ohneBots ? 'Jeder für sich, ohne Schaden und ohne Zeitlimit' : art.plaetze ? 'Fünf gegen fünf, Bots füllen auf' : art.teams ? 'Zwei Teams, Wiedereinstieg' : 'Jeder gegen jeden, Wiedereinstieg';
 /** Eigenes Team in der Lobby. leute(t) = Mitspieler dieses Teams, voll(t) = kein Platz mehr */
 let wunschTeam = 0; // im Startmenü gewählt, geht beim Beitreten an den Server
 const teamReihe = (teams, an, leute = () => [], voll = () => false) => `<div class="lb-team"><span>Dein Team</span><div class="reiter" role="radiogroup" aria-label="Dein Team">${[0, ...teams].map(t =>
@@ -1307,13 +1308,9 @@ function zurLobby(aufgeben = false) {
   stopEmote(); closeWheel(); if (!lobby.visible) lobby.show(); hudParty();
 }
 function cycleSpectate(dir) {
-  const alive = [...remotes.values()].filter(r => !r.dummy && r.alive && r.inMatch !== false && r.pose !== 'bus');
-  if (modus.kauf && alive.some(isMate)) for (let i = alive.length - 1; i >= 0; i--) if (!isMate(alive[i])) alive.splice(i, 1); // mit Einkauf (Sprengsatz, Zombies) sieht man nur dem eigenen Team zu
-  alive.sort((a, b) => (isMate(b) - isMate(a)) || a.id - b.id);
-  if (!alive.length) { me.spectate = null; $('spectating').textContent = ''; return; }
-  const i = Math.max(0, alive.findIndex(r => r.id === me.spectate));
-  me.spectate = alive[(i + dir + alive.length) % alive.length].id;
-  const r = remotes.get(me.spectate); $('spectating').textContent = r ? `Du siehst ${r.name} zu. Klick: nächster Spieler, Enter: Lobby` : '';
+  const ziele = zuschauZiele([...remotes.values()], isMate, modus.wieder > 0), r = naechstesZiel(ziele, me.spectate, dir);
+  me.spectate = r ? r.id : null;
+  $('spectating').textContent = r ? `Du siehst ${r.name} zu. ${ziele.length > 1 ? `Klick: nächster ${isMate(r) ? 'Mitspieler' : 'Spieler'}, ` : ''}Enter: Lobby` : '';
 }
 function bleedTrail(ent, pos, dt) {
   ent.trailT = (ent.trailT || 0) - dt; if (ent.trailT > 0) return;
@@ -1771,7 +1768,10 @@ function update(dt, t) {
 
   if (me.alive && (me.bleed.light || me.bleed.heavy)) bleedTrail(me, me.pos, dt);
   if (!me.alive && me.deathT >= 0) { me.deathT += dt; if (me.deathT > 3.2 && me.spectate == null && me.wantSpectate) { me.wantSpectate = false; cycleSpectate(1); } }
-  if (modus.kauf && !wiederholung.aktiv && !me.alive && me.spectate != null && !remotes.get(me.spectate)?.alive && (me.zuschauT = (me.zuschauT || 0) + dt) > 1.5) { me.zuschauT = 0; cycleSpectate(1); } // beobachteter Mitspieler ist gefallen
+  if (!me.alive && !me.wantSpectate && game.phase === 'match' && !wiederholung.aktiv) { // beobachteter Spieler gefallen oder ein Mitspieler wieder da: weiterschalten
+    if (zuschauErlaubt(remotes.get(me.spectate), [...remotes.values()], isMate, modus.wieder > 0)) me.zuschauT = 0;
+    else if ((me.zuschauT = (me.zuschauT || 0) + dt) > 1.5) { me.zuschauT = 0; cycleSpectate(1); }
+  }
   updateMed(dt); blood.update(dt); updateBodyFx(dt, t); hudRevive();
   lodFrame++; const lodZoom = Math.tan(camera.fov * Math.PI / 360) / Math.tan(BASE_FOV * Math.PI / 360) / sichtfeld.weite;
   gleiterBau = 2; let nahe = 0; const vorn = camera.getWorldDirection(blickrichtung), auge = camera.position, gross = remotes.size > 40 && !!modus.aktiv; // Spielarten mit vielen Bots: auch das eigene Team ist dann eine Menge

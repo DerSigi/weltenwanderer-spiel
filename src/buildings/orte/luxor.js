@@ -51,6 +51,8 @@ export const luxor = (ctx) => bauwerk(ctx, {
     // Fackeln
     if (stufe < 2) optik(() => { for (const x of [-13.7, 13.7]) for (const z of [-6, 6]) { kasten(x - 0.08, x + 0.08, y + 2.1, y + 2.7, z - 0.08, z + 0.08, f.nussbaum); S.add(f.leuchte, new T.ConeGeometry(0.17, 0.5, 8).translate(x, y + 2.95, z)); } });
     S.drin = false;
+    // Balkone vor den Sonnenkapellen: Die Öffnungen führten sonst ins Leere. Über die Brüstung kann man in den Vorhof springen
+    for (const x of [-20, 20]) { const b = y + H; kasten(x - 2.2, x + 2.2, b - 0.3, b, 13, 15.2, f.sandstein); kasten(x - 2.2, x + 2.2, b, b + 0.9, 15, 15.2, f.sandstein); for (const s of [-1, 1]) kasten(x + s * 2.1 - 0.1, x + s * 2.1 + 0.1, b, b + 0.9, 13.06, 15, f.sandstein); for (const s of [-1.6, 1.6]) kasten(x + s - 0.2, x + s + 0.2, b - 1, b - 0.3, 13.06, 14.2, f.kalkstein); }
     // Gesims (Hohlkehle) um das Dach
     for (const [a, b, c, d] of [[-26.6, 26.6, -13.6, -13.1], [-26.6, 26.6, 13.1, 13.6], [-26.6, -26.1, -13.1, 13.1], [26.1, 26.6, -13.1, 13.1]]) kasten(a, b, D + 0.7, D + 1.25, c, d, f.kalkstein);
   },

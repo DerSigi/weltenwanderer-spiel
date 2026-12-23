@@ -10,8 +10,10 @@ tools/test-daecher.mjs
 tools/test-rohbau.mjs
 tools/test-teams.mjs
 tools/test-modi.mjs
+tools/test-geldraub.mjs
 tools/test-surf.mjs
 tools/test-orte.mjs
+tools/test-durchgaenge.mjs
 tools/test-bombe.mjs
 tools/test-zombies.mjs
 tools/test-bombenklang.mjs
@@ -23,11 +25,13 @@ tools/test-hueftschuss.mjs
 tools/test-einzelstueck.mjs
 tools/test-revive.mjs
 tools/test-killcam-schnitt.mjs
+tools/test-zuschauen.mjs
 tools/test-ping.mjs
 tools/test-karten.mjs
 tools/test-moduswechsel.mjs
 tools/test-kisten-raster.mjs
 tools/test-kapsel.mjs
+tools/test-treppen.mjs
 tools/test-blick.mjs
 tools/test-stadt.mjs allein
 tools/test-ahrweiler.mjs
