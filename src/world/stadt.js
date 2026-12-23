@@ -8,6 +8,7 @@ import { MOEBEL } from '../buildings/stadtmoebel.js';
 import { ORTE } from '../buildings/orte/index.js';
 import { GEHWEG } from './extra-maps/stadt.mjs';
 import { makeRng } from './noise.js';
+import { baueAhrweiler } from '../buildings/ahrweiler.js';
 
 /** Sammelt waagerechte und senkrechte Rechtecke zu einem Netz. */
 function flaechen() {
@@ -28,7 +29,7 @@ export function baueStadt(szene, plan, { ctxFor, collisionOnly = false } = {}) {
   const E = plan.ebene, G = E + GEHWEG, colliders = [], placed = [];
   // ---------- Boden ----------
   const asphalt = flaechen(), gehweg = flaechen(), linien = flaechen(), park = flaechen();
-  for (const c of plan.zellen) asphalt.oben(c.x - c.w / 2, c.x + c.w / 2, c.z - c.d / 2, c.z + c.d / 2, E);
+  if (!plan.altstadt) for (const c of plan.zellen) asphalt.oben(c.x - c.w / 2, c.x + c.w / 2, c.z - c.d / 2, c.z + c.d / 2, E);
   for (const b of plan.bloecke) {
     const x0 = b.x - b.w / 2, x1 = b.x + b.w / 2, z0 = b.z - b.d / 2, z1 = b.z + b.d / 2;
     if (b.art === 'park') { const r = 3.4; gehweg.oben(x0, x1, z0, z0 + r, G); gehweg.oben(x0, x1, z1 - r, z1, G); gehweg.oben(x0, x0 + r, z0 + r, z1 - r, G); gehweg.oben(x1 - r, x1, z0 + r, z1 - r, G); if (collisionOnly) continue; } else gehweg.oben(x0, x1, z0, z1, G);
@@ -52,11 +53,14 @@ export function baueStadt(szene, plan, { ctxFor, collisionOnly = false } = {}) {
     if (d.beute?.length) beute.push({ i, plaetze: d.beute, haus: !!d.masse });
   }
   inst.zeichnen(szene);
+  // Ahrweiler: Häuser in beliebigen Winkeln, eigener Aufbau samt Boden (src/buildings/ahrweiler.js)
+  const eigen = plan.altstadt ? baueAhrweiler(szene, plan, { ctxFor, collisionOnly }) : null;
+  if (eigen) colliders.push(...eigen.colliders);
   // Grundrisse für die Karte (Minikarte fragt punktweise)
   { const R = 40, r = new Map(); for (const g of grundrisse) for (let i = Math.floor((g[0] - g[2] / 2) / R); i <= Math.floor((g[0] + g[2] / 2) / R); i++) for (let j = Math.floor((g[1] - g[3] / 2) / R); j <= Math.floor((g[1] + g[3] / 2) / R); j++) { const k = i * 1000 + j; if (!r.has(k)) r.set(k, []); r.get(k).push(g); }
     plan.grundrisse = grundrisse; plan.grundriss = (x, z) => (r.get(Math.floor(x / R) * 1000 + Math.floor(z / R)) || []).some(g => Math.abs(x - g[0]) < g[2] / 2 && Math.abs(z - g[1]) < g[3] / 2); }
 
-  return { inst, tueren, beute: kistenplaetze(beute, plan, inst.liste), grundrisse, colliders, placed };
+  return { inst, tueren, beute: eigen ? eigen.beute : kistenplaetze(beute, plan, inst.liste), grundrisse, colliders, placed };
 }
 
 /** Kisten: auf jeder Etage mindestens eine Truhe, dazu in jedem fünften Zimmer noch etwas; draußen an Stellungen und Trümmern. */

@@ -9,6 +9,7 @@ import { stadtWelt } from '../world/extra-maps/staedte.mjs';
 import { HAEUSER } from '../buildings/stadt.js';
 import { MOEBEL } from '../buildings/stadtmoebel.js';
 import { ORTE } from '../buildings/orte/index.js';
+import { baueAhrweiler } from '../buildings/ahrweiler.js';
 import { buildCottage, buildInn, buildWell } from '../buildings/village.js';
 import { buildWindmill, buildBarn } from '../buildings/farm.js';
 import { buildLighthouse, buildWaterTower, buildMineEntrance, buildChapel, buildStoneWall, buildLogPile, buildCrateStack, buildShed } from '../buildings/landmarks.js';
@@ -200,6 +201,17 @@ export const KULISSEN = {
     himmel: [[1.0, .62, .36], [.40, .42, .50], [.10, .16, .28], [.24, .24, .28], [1.5, .82, .42], [1.8, 1.0, .5], [30, 18, 9]], wolken: 0.8,
     dunst: [[.20, .20, .24], [.80, .46, .24], [45, .007, .88]], strahlen: [.24, .15, .085], unscharf: 2.2, hell: 1.05, boden: { ...strasse, nass: -0.03 },
     baue(K) { ausKarte(K, 'stadt', [1.2, 556], { weit: 260 }); },
+  },
+  // Ahrweiler: Marktplatz mit St. Laurentius im Abendlicht
+  ahrweiler: {
+    sonne: [-0.75, 0.45, 0.3], licht: [0xffdcae, 4.6], kante: 0xffd6a0, umgebung: 0.8, fuehrung: 0.4, rueck: 0.2, weite: 55,
+    himmel: [[1.2, .98, .72], [.55, .70, 1.0], [.18, .36, .72], [.40, .42, .46], [2.2, 1.7, 1.1], [1.2, .9, .6], [24, 18, 10]], wolken: 0.7,
+    dunst: [[.34, .38, .46], [.80, .62, .42], [38, .007, .85]], strahlen: [.07, .05, .035], unscharf: 1.8, hell: 0.95, boden: { ...pflaster },
+    baue(K) {
+      const O = [-90, 46], plan = stadtWelt('ahrweiler'), g = new THREE.Group();
+      baueAhrweiler(g, plan, { ctxFor: (saat) => ctx(saat, 0), nur: (x, z) => z < O[1] - 8 && z > O[1] - 130 && Math.abs(x - O[0]) < 30 + (O[1] - z) * 0.8 });
+      g.position.set(-O[0], -plan.ebene, -O[1]); K.gruppe.add(g);
+    },
   },
   // Speicherviertel: Backsteinhäuser mit Feuerleitern nach dem Regen
   viertel: {
