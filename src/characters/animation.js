@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { M } from './bausatz.js';
 import { posePlayer, halteWaffe, armIK } from './player.js';
 
-const { THIGH, SHIN, ANKLE_H, HIP, HIPS_Y } = M, TAU = Math.PI * 2, BEIN = THIGH + SHIN, sin = Math.sin, cos = Math.cos;
+const { THIGH, SHIN, UPPER_ARM, WRIST, ANKLE_H, HIP, HIPS_Y } = M, TAU = Math.PI * 2, BEIN = THIGH + SHIN, sin = Math.sin, cos = Math.cos;
 const klemm = (x, a = 0, b = 1) => (x < a ? a : x > b ? b : x), misch = (a, b, k) => a + (b - a) * k;
 const glatt = (x) => { x = klemm(x); return x * x * (3 - 2 * x); }, stufe = (a, b, x) => glatt((x - a) / (b - a));
 const winkel = (a) => Math.atan2(sin(a), cos(a)), nach = (dt, tempo) => 1 - Math.exp(-dt * tempo);
@@ -82,7 +82,7 @@ export class Leben {
   }
   /** Anderer Körper (Skinwechsel) oder neu eingesetzt: ohne Überblenden beginnen. */
   neu(parts) {
-    this.parts = parts; this.key = null; this.k = 1; this.kDauer = 0.2;
+    this.parts = parts; this.key = null; this.k = 1; this.kDauer = 0.2; this.stuetzt = false; this.beuge = 0;
     this.vx = this.vz = this.ax = this.az = 0; this.gang = 0; this.ducken = 0; this.aim = 0; this.luft = 0; this.laden = 0; this.nick = 0; this.lauf = 0;
     this.huefte = 0; this.hoehe = 0.93; this.feder = this.federV = 0; this.yaw = null; this.kampf = 0; this.stand = 0; this.prankeT = null; this.stoss = this.treff = 0; this.treffSeite = 1; this.bank = 0;
     this.gewicht = 0; this.gewichtZiel = 0; this.gewichtBis = 0; this.breit = 0; this.blickG = this.blickN = this.zielG = this.zielN = 0; this.blickBis = 0;
@@ -115,6 +115,7 @@ export class Leben {
     const v = this.v = Math.hypot(this.vx, this.vz), hockt = pose === 'crouch' || pose === 'crouchWalk';
     this.gang += ((v > 0.35 ? 1 : 0) - this.gang) * nach(dt, v > 0.35 ? 13 : 9);
     this.ducken += ((hockt ? 1 : 0) - this.ducken) * nach(dt, 10);
+    this.beuge += (Math.abs((hockt ? 1 : 0) - this.ducken) - this.beuge) * nach(dt, 14); // beim Hinhocken und Aufstehen beugt sich der Oberkörper kurz vor
     this.kampf = Math.max(0, this.kampf - dt);
     const zielt = pose === 'aim' || (this.kampf > 2.1 && STEHEND[pose] && !lage.laden && v < 5.5);
     this.aim += ((zielt ? 1 : 0) - this.aim) * nach(dt, zielt ? 16 : 7);
@@ -199,12 +200,31 @@ export class Leben {
   // ---------- Überblenden ----------
   /** Läuft seit dem letzten Aufruf eine andere Haltung, wird aus der jetzigen Gelenkstellung weich hinübergeblendet. */
   wechsel(key, dauer) {
-    if (key === this.key) return; const erst = this.key === null; this.key = key; if (erst) { this.k = 1; return; }
+    if (key === this.key) return; const erst = this.key === null, vor = this.key; this.key = key; this.stuetzt = !erst && (key === 'prone' && vor === 'steh' || key === 'steh' && vor === 'prone'); if (this.stuetzt) dauer = 0.48; if (erst) { this.k = 1; return; }
     TEILE.forEach((n, i) => { const p = this.parts[n]; this.von[i].p.copy(p.position); this.von[i].q.copy(p.quaternion); }); this.k = 0; this.kDauer = dauer;
   }
   blenden(dt) {
     if (this.k >= 1) return; this.k = Math.min(1, this.k + dt / this.kDauer); const k = glatt(this.k);
     TEILE.forEach((n, i) => { const p = this.parts[n], v = this.von[i]; p.position.lerpVectors(v.p, p.position, k); p.quaternion.copy(qA.copy(v.q).slerp(p.quaternion, k)); });
+    if (this.stuetzt) this.stuetzen(this.parts, sin(this.k * Math.PI));
+  }
+  /** Zwischen Hocken und Liegen: linke Hand geht zum Boden und trägt, der Kopf bleibt oben, Knie und Füße bleiben über dem Boden. */
+  stuetzen(p, b) {
+    let tief = 0;
+    for (const [leg, shin] of [[p.legL, p.shinL], [p.legR, p.shinR]]) {
+      const knie = vZ.set(0, -THIGH, 0).applyQuaternion(leg.quaternion).add(leg.position).applyQuaternion(p.hips.quaternion).y + p.hips.position.y;
+      const fuss = knie + vD.set(0, -SHIN, 0).applyQuaternion(shin.quaternion).applyQuaternion(leg.quaternion).applyQuaternion(p.hips.quaternion).y;
+      tief = Math.max(tief, 0.08 - knie, 0.1 - fuss);
+    }
+    p.hips.position.y += tief * klemm(b * 3); p.head.rotation.x += 0.25 * b;
+    // Von der Waffe zum Boden links vorn: Handgelenk und Ellbogen wandern im Raum des Oberkörpers, so knickt der Arm unterwegs nicht um
+    const k = glatt(b), arm = p.armL, fore = p.foreArmL; vD.set(0, -UPPER_ARM, 0).applyQuaternion(arm.quaternion); // Ellbogen
+    vU.set(0, -WRIST, 0).applyQuaternion(fore.quaternion).applyQuaternion(arm.quaternion).add(vD); aX.copy(vD).addScaledVector(vU, -vD.dot(vU) / Math.max(1e-6, vU.lengthSq())).normalize(); vU.add(arm.position);
+    qH.copy(p.hips.quaternion).multiply(p.torso.quaternion);
+    vP.copy(p.torso.position).applyQuaternion(p.hips.quaternion).add(p.hips.position); vZ.copy(p.armL.position).applyQuaternion(qH).add(vP);
+    vZ.set(vZ.x - 0.1, 0.05, vZ.z - 0.16).sub(vP).applyQuaternion(qH.invert());
+    const weit = misch(vU.distanceTo(arm.position), Math.min(vZ.distanceTo(arm.position), (UPPER_ARM + WRIST) * 0.98), k); vU.lerp(vZ, k).sub(arm.position).setLength(weit).add(arm.position); // im Bogen um die Schulter
+    armIK(arm, fore, vU, aX.lerp(vP.set(-1, 0.2, 0.3), k)); p.palmL.quaternion.slerp(qA.identity(), k);
   }
   /** Fremde Pose (Emote): fn setzt die Gelenke, hier wird nur übergeblendet. */
   fremd(dt, key, fn) { this.wechsel(key, 0.3); fn(); this.blenden(dt); this.stand = 0; }
@@ -279,7 +299,7 @@ export class Leben {
     // --- Oberkörper: im Raum der Figur vorgeben, damit er ruhig über dem Becken steht ---
     const vorR = -this.vz, neig = -(misch(0.02, 0.1, l) + sp * 0.17) * klemm(vorR / Math.max(v, 0.5), -0.5, 1) * g + klemm(this.az * 0.012, -0.13, 0.16);
     const ruhig = this.stand > 0 ? stufe(1.6, 3.2, this.stand) * (1 - a) * (1 - this.laden) * (this.kampf > 0 ? 0 : 1) * (this.ruhig ? 0 : 1) * (1 - d * 0.6) : 0;
-    const tn = neig - 0.02 - 0.3 * d - 0.06 * a + atem * 0.011 - this.luft * 0.1 + o.tNick + this.nick * misch(w ? 0.55 : 0.4, 0.75, a) - this.treff * 0.22 + this.stoss * 0.05 + this.feder * 1.1 + mitte * 0.012 * l * g;
+    const tn = neig - 0.02 - 0.3 * d - 0.06 * a + atem * 0.011 - this.luft * 0.1 + o.tNick + this.nick * misch(w ? 0.55 : 0.4, 0.75, a) - this.treff * 0.22 + this.stoss * 0.05 + this.feder * 1.1 - 0.24 * this.beuge * (1 - a * 0.6) + mitte * 0.012 * l * g;
     const tg = (w ? misch(-0.42 * (1 - ruhig * 0.55), -0.5, a) * (1 - sp * 0.35) : 0) + cos(w1) * misch(0.07, w ? 0.09 : 0.2, l) * g + this.blickG * 0.28 * (1 - a) + o.tGier + this.treff * 0.3 * this.treffSeite + hg * (w ? 0.12 : 0.3) * still;
     const tr = gew * 0.03 - hr * 0.35 + this.bank + klemm(-this.ax * 0.008, -0.1, 0.1) + o.tRoll;
     dreh(qT, tn, tg, tr); p.torso.quaternion.copy(qA.copy(qH).invert()).multiply(qT);
