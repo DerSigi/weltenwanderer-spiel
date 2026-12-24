@@ -15,13 +15,13 @@ const FLAG_TEXT = {
   gerettet: ['Eure Flagge ist zurück', 'Der Gegner hat seine Flagge zurück'], zurueck: ['Eure Flagge ist zurück', 'Die Gegnerflagge ist wieder am Platz'], erobert: ['Der Gegner erobert eure Flagge', 'Flagge erobert!'],
 };
 
-export function createModusClient({ scene, camera, hud, esc, toast, sound, me, remotes, game, send, serverNow, ausruesten, maus, knall, aufraeumen, verdeckt, auffuellen, bombenklang, ansehen, surfFigur, kopf }) {
+export function createModusClient({ scene, camera, hud, esc, toast, sound, me, remotes, game, send, serverNow, ausruesten, maus, knall, aufraeumen, verdeckt, auffuellen, bombenklang, ansehen, surfFigur, kopf, kontrollpunkt }) {
   const farbe = (team) => !team ? NIEMAND : team === me.team ? WIR : GEGNER;
   const anzeige = createModusHud({ hud, camera, esc, kopf }), welt = createModusWelt(scene, farbe);
   const name = (id) => id === me.id ? me.name : remotes.get(id)?.name || '?', team = (id) => id === me.id ? me.team : remotes.get(id)?.team;
   const kaufHud = createKaufHud(hud), teile = { scene, hud, esc, toast, sound, me, remotes, game, send, serverNow, farbe, name, anlegen: ausruesten, maus, knall, aufraeumen, verdeckt, auffuellen, bombenklang, kaufHud };
   const bombe = createBombeClient(teile), zombies = createZombieClient(teile), istBombe = () => C.aktiv?.id === 'bombe', istZombies = () => C.aktiv?.id === 'zombies';
-  const surf = createSurfClient({ scene, hud, esc, sound, toast, me, send, serverNow, name, ansehen, figur: surfFigur }), istSurf = () => C.aktiv?.id === 'surf';
+  const surf = createSurfClient({ scene, hud, esc, sound, toast, me, send, serverNow, name, ansehen, figur: surfFigur, kontrollpunkt }), istSurf = () => C.aktiv?.id === 'surf';
   let klasse = 'sturm'; try { const k = localStorage.getItem('ww-klasse'); if (KLASSEN.some(x => x.id === k)) klasse = k; } catch (e) {}
   const C = {
     aktiv: null, wieder: 0, gebaut: null,

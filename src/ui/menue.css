@@ -145,7 +145,7 @@ body.lobby-offen #intro:not([data-tab=spielen]){background:linear-gradient(270de
 .lb-rechts>#lbHeute{box-sizing:border-box;width:100%;margin-bottom:auto;padding:.8em 1em .9em;background:#070a0cb8;pointer-events:none;animation:hineinR .28s ease-out}
 #lbHeute h2{display:flex;justify-content:space-between;align-items:baseline;margin:0 0 .35em;font-size:1.25em;line-height:1.1;font-weight:700}#lbHeute h2 small{font-size:.8em;font-weight:500;color:var(--leise)}
 #lbHeute ul{list-style:none;margin:0;padding:0}#lbHeute li{display:grid;grid-template-columns:1fr auto;column-gap:1em;align-items:baseline;padding:.35em 0 .3em;line-height:1.2}#lbHeute li small{color:var(--leise);white-space:nowrap;font-variant-numeric:tabular-nums}
-#lbHeute em{font-style:normal;font-weight:600;color:var(--bern)}#lbHeute .bar{grid-column:1/-1;margin-top:.35em}#lbHeute .fertig>span{color:var(--leise)}
+#lbHeute em{font-style:normal;font-weight:600;color:var(--bern)}#lbHeute .bar{grid-column:1/-1;margin-top:.35em}#lbHeute .fertig>span{color:var(--leise)}#lbHeute li .wo{display:block;margin-top:.1em}
 @media(max-width:900px),(max-height:480px){#lbHeute{display:none}}
 #aufgabe{position:fixed;left:50%;top:27%;z-index:55;transform:translateX(-50%);padding:.7em 1.4em .8em;background:#050709d9;border-bottom:3px solid var(--bern);text-align:center;font-family:var(--tech);font-size:clamp(14px,min(.95vw,1.69vh),30px);font-weight:500;line-height:1.25;color:var(--weiss);pointer-events:none;opacity:0;visibility:hidden}#aufgabe.an{animation:aufgabe 4.4s forwards}
 #aufgabe small{display:block;color:var(--leise);font-size:1em}#aufgabe b{display:block;font-size:1.6em;font-weight:700}#aufgabe em{display:block;font-style:normal;font-weight:600;font-size:1.15em;color:var(--bern)}
