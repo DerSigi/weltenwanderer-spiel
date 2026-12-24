@@ -18,7 +18,7 @@ export function aufgabenListe() {
 export function aufgabenKurz() {
   return `<h2>Tägliche Aufgaben<small>Siegpunkte</small></h2><ul>${F.aufgaben().map(a => {
     const t = a.teiler || 1;
-    return `<li class="${a.fertig ? 'fertig' : ''}"><span>${a.text} <small>${a.fertig ? 'Geschafft' : `${ganz(Math.floor(a.stand / t))} von ${ganz(a.ziel / t)}`}</small></span><em>+${a.punkte}</em><i class="bar"><i style="width:${(a.stand / a.ziel * 100).toFixed(0)}%"></i></i></li>`;
+    return `<li class="${a.fertig ? 'fertig' : ''}"><span>${a.text} <small>${a.fertig ? 'Geschafft' : `${ganz(Math.floor(a.stand / t))} von ${ganz(a.ziel / t)}`}</small>${a.wo && !a.fertig ? `<small class="wo">${a.wo}</small>` : ''}</span><em>+${a.punkte}</em><i class="bar"><i style="width:${(a.stand / a.ziel * 100).toFixed(0)}%"></i></i></li>`;
   }).join('')}</ul>`;
 }
 /** Offene Aufgaben als Zahl am Reiter */

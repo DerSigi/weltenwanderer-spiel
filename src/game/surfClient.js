@@ -10,7 +10,7 @@ import { addWeite, weite } from './fortschritt.js';
 
 const HILFE = 9; // Sekunden, die die Kurzhilfe nach dem Start stehen bleibt
 
-export function createSurfClient({ scene, hud, esc, sound, toast, me, send, serverNow, name, ansehen, figur }) {
+export function createSurfClient({ scene, hud, esc, sound, toast, me, send, serverNow, name, ansehen, figur, kontrollpunkt }) {
   const anzeige = createSurfHud({ hud, esc }); let m = null, strecke = null, lauf = null, welt = null, meldeT = 0, rekordAlt = 0, laeufe = null, geist = null, hilfe = 0, wind = null; const e = { yaw: 0, vor: 0, seite: 0, sprung: false };
   /** Ein Lauf ist vorbei: Rekord ins Profil (Bestenliste), Aufnahme für den Geist behalten. */
   const merken = () => { if (!lauf) return; addWeite('surf', lauf.besteSerie); laeufe.beende(lauf.serie); };
@@ -26,7 +26,7 @@ export function createSurfClient({ scene, hud, esc, sound, toast, me, send, serv
   const blick = () => { me.yaw = lauf.yaw; me.pitch = -0.08; };
   function melden(art, t) {
     if (art === 'tor') { sound.whoosh?.(null, 0.5); sound.beep(330, 0.35, 'triangle', 0.12, 2.2); if (t.ende && t.schwer) toast(`Schwerer Weg geschafft, +${BONUS} m`, '#f5a623'); }
-    else if (art === 'kontrolle') { sound.beep(740, 0.2, 'triangle', 0.14, 1.4); laeufe.kontrolle(marke(t.i, lauf.kontrollWeg), lauf.ort); toast(`Kontrollpunkt, Etappe ${t.etappe + 1} geschafft`, '#f5a623'); }
+    else if (art === 'kontrolle') { sound.beep(740, 0.2, 'triangle', 0.14, 1.4); laeufe.kontrolle(marke(t.i, lauf.kontrollWeg), lauf.ort); toast(`Kontrollpunkt, Etappe ${t.etappe + 1} geschafft`, '#f5a623'); kontrollpunkt?.(); }
     else if (art === 'landung') sound.land(); else if (art === 'aufsetzen') sound.click(500, 0.12, 0.16, 'lowpass', 0.7);
     else if (art === 'sturz') { if (t) toast('Sperre getroffen', '#ff6b5e'); merken(); sound.beep(220, 0.4, 'triangle', 0.14, 0.5); meldeT = 9; }
   }

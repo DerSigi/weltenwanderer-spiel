@@ -28,6 +28,7 @@ import { createFreunde, helloZusatz, eingeladen } from './ui/freunde.js';
 import { createOnline } from './ui/online.js';
 import { KATEGORIEN, EMOTES, gleiterById, emoteById } from './game/kosmetik.js';
 import * as Fortschritt from './game/fortschritt.js';
+import { createAufgabenEreignisse } from './game/aufgabenEreignisse.js';
 import { aufgabenListe, aufgabeGeschafft } from './ui/aufgaben.js';
 import { createClan } from './ui/clan.js';
 import { buildAirship, buildGlider } from './vehicles/airship.js';
@@ -1109,7 +1110,7 @@ function lobbyRaeumen(m) {
 }
 function verarbeiten(m) {
   if (wiederholung.filtern(m)) return;
-  online.onNet(m); if (clan.onNet(m)) { buehneLeute(); return; } if (freunde.onNet(m)) { chat.neu(); buehneLeute(); clan.neu(); return; } if (lobby.statistik?.onNet(m)) return;
+  tagwerk.nachricht(m); online.onNet(m); if (clan.onNet(m)) { buehneLeute(); return; } if (freunde.onNet(m)) { chat.neu(); buehneLeute(); clan.neu(); return; } if (lobby.statistik?.onNet(m)) return;
   if (modus.onNet(m) && m.t !== 'stufe') return;
   switch (m.t) {
     case 'anmeldung': abgelehnt = true; kontoUI.abgelehnt(m, helloName); break; // Host lehnt ab: neu anmelden, dann zweites hello
@@ -1203,7 +1204,7 @@ function verarbeiten(m) {
       if (m.victim === me.id && m.wieder) modus.wieder = m.wieder;
       if (m.victim === me.id && me.inMatch) Fortschritt.addTod(game.spielart);
       if (m.victim === me.id) die(m.zone ? 'dem Giftgas' : k ? k.name : 'jemand', m.w, m.place, kp, m.bleed, k && k !== me && !k.zombie ? k : null);
-      else { if (m.killer === me.id && me.inMatch) { if (v?.zombie) fortschritt(Fortschritt.addZombie(game.spielart, me.kills)); else { fortschritt(Fortschritt.addKill(game.spielart, me.kills, !!v && !v.bot)); aufgabeKill(v, m.w); } } const r = remotes.get(m.victim); if (r) { r.meinTreffer = null; r.killerPos = kp; r.bleedOut = m.bleed; r.alive = false; r.bleed = null; r.down = null; } if (me.helping && me.helping.id === m.victim) me.helping = null; if (m.killer === me.id && !v?.zombie) toast(`Du hast ${v ? v.name : 'jemanden'} eliminiert`, '#f5a623'); }
+      else { if (m.killer === me.id && me.inMatch) { fortschritt(v?.zombie ? Fortschritt.addZombie(game.spielart, me.kills) : Fortschritt.addKill(game.spielart, me.kills, !!v && !v.bot)); tagwerk.kill(v, m.w); } const r = remotes.get(m.victim); if (r) { r.meinTreffer = null; r.killerPos = kp; r.bleedOut = m.bleed; r.alive = false; r.bleed = null; r.down = null; } if (me.helping && me.helping.id === m.victim) me.helping = null; if (m.killer === me.id && !v?.zombie) toast(`Du hast ${v ? v.name : 'jemanden'} eliminiert`, '#f5a623'); }
       break;
     }
     case 'phase': {
@@ -1246,7 +1247,7 @@ function verarbeiten(m) {
     case 'highlight': menue.close('aktion'); chat.schliessen(); wiederholung.start(m.h); break;
     case 'end': {
       game.phase = 'end'; game.endInfo = m; const won = m.team != null && m.team === me.team && me.inMatch;
-      if (won) { sound.win(); fortschritt(Fortschritt.addSieg(game.spielart)); aufgabe({ was: 'sieg' }); toast(`+1 Siegpunkt, du hast jetzt ${Fortschritt.punkte()} für den Shop`, '#f5a623'); }
+      if (won) { sound.win(); fortschritt(Fortschritt.addSieg(game.spielart)); aufgabe({ was: 'sieg', art: game.spielart }); toast(`+1 Siegpunkt, du hast jetzt ${Fortschritt.punkte()} für den Shop`, '#f5a623'); }
       if (me.inMatch) { partnerMerken(); partnerBuchen(won); }
       menue.close('aktion'); chat.schliessen(); rundenEnde(won, m);
       // Team-Modi: erst das Siegerteam mit seinen Posen, dann die Tabelle
@@ -2030,7 +2031,7 @@ const bombenklang = new Bombenklang(sound, BOMBENKLAENGE);
 const modus = createModusClient({ kopf: id => kopfHtml((id === me.id ? me : remotes.get(id))?.ausweis), bombenklang, scene, camera, hud: $('hud'), esc, toast, sound, me, remotes, game, serverNow, send: m => net.send(m),
   ausruesten: b => { clearInventory(); ausruesten([b.haupt, b.neben], b.gadget); }, auffuellen, verdeckt: () => lobby.visible || menue.isOpen() || teamMap.isOpen(),
   maus: frei => { firing = fireHeld = adsHeld = dragging = false; if (frei) { if (isLocked()) document.exitPointerLock(); } else if (!dragMode && !lobby.visible && !menue.isOpen()) lock(true); },
-  aufraeumen: modusAufraeumen, knall: modusKnall, ansehen: () => waffeAnsehen(),
+  aufraeumen: modusAufraeumen, knall: modusKnall, kontrollpunkt: () => aufgabe({ was: 'kontrolle' }), ansehen: () => waffeAnsehen(),
   surfFigur: () => buildSkinnedPlayer(ctx0(7), skinById(Fortschritt.profil().skin), 0x8fd8ff) });
 
 // ---------- Play of the Game (src/game/wiederholung.js) ----------
@@ -2128,7 +2129,7 @@ function fortschritt(r) {
 setInterval(() => { if (started && !document.hidden) { fortschritt(Fortschritt.addZeit(15)); if (game.phase === 'match' && !lobby.visible) aufgabe({ was: 'zeit', n: 15 }); } }, 15000);
 /** Tägliche Aufgaben zählen nur in einer Runde, an der man teilnimmt. */
 function aufgabe(e) { if (!me.inMatch) return; clan.melde(e); const fertig = Fortschritt.aufgabe(e); if (fertig.length) { aufgabeGeschafft(fertig); sound.melodie([659, 880], 120, 0.16); } }
-function aufgabeKill(v, w) { const t = v?.meinTreffer, passt = t && t.w === w; aufgabe({ was: 'kill', w, runde: me.kills, weit: passt ? t.weit : 0, kopf: passt && w !== 'messer' && t.kopf, hinten: passt && w === 'messer' && t.kopf }); } // beim Messer heißt „kopf“: von hinten
+const tagwerk = createAufgabenEreignisse({ me, melde: aufgabe });
 const onServer = !hasStarter && location.protocol.startsWith('http') && params.get('solo') == null && (location.port !== '' || /^(\d+\.){3}\d+$/.test(location.hostname) || location.hostname === 'localhost' || location.hostname.endsWith('.local'));
 const online = createOnline({ server: onServer });
 $('mode').value=onServer?'2':'1';

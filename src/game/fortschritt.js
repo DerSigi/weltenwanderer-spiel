@@ -157,7 +157,7 @@ export function aufgaben() {
   data.auf = tagesWechsel(data.auf);
   return aufgabenFuer(data.auf.t).map(a => { const [stand, p] = data.auf.a[a.id] || [0, 0]; return { ...a, stand, fertig: p > 0 }; });
 }
-/** Ereignis aus einer Runde melden: { was: 'kill', w, kopf, hinten, weit, runde } | { was: 'schaden' | 'zeit', n } | { was: 'kiste' | 'sieg' }. → gerade geschaffte Aufgaben */
+/** Ereignis aus einer Runde melden: { was: 'kill', w, kopf, hinten, weit, runde, serie, arten } | { was: 'schaden' | 'zeit', n } | { was: 'sieg', art } | { was: 'kiste' } und die aus aufgabenEreignisse.js. → gerade geschaffte Aufgaben */
 export function aufgabe(e) {
   data.auf = tagesWechsel(data.auf); const { geaendert, fertig } = melde(data.auf, e);
   if (fertig.length) sichern(); else if (geaendert && !spaeter) spaeter = setTimeout(sichern, 1500); // Schaden kommt bei Dauerfeuer oft, gespeichert wird gebündelt

@@ -4,45 +4,65 @@
 // Die Punkte werden beim Erfüllen festgeschrieben: Wer hier Belohnungen ändert, ändert nichts an schon verdienten Punkten.
 
 export const PUNKTE = { leicht: 1, mittel: 1, schwer: 2 };
-const PISTOLEN = ['stechling', 'donnerhahn'], MP = ['wespe'], GEWEHRE = ['grenzer', 'dreischlag'], FLINTEN = ['flintbuechse', 'doppelzorn'], SCHARF = ['falkenauge'], MESSER = ['messer'];
+const PISTOLEN = ['stechling', 'donnerhahn'], MP = ['wespe'], GEWEHRE = ['grenzer', 'dreischlag'], FLINTEN = ['flintbuechse', 'doppelzorn'], SCHARF = ['falkenauge'], MESSER = ['messer'], MG = ['hornisse'], BORD = ['kanone', 'turmmg', 'bordkanone'];
 export const FERN = 40; // Meter, ab denen eine Eliminierung als weit entfernt zählt
+export const NAH = 8; // Meter, bis zu denen sie als nah zählt
 const mit = (liste) => (e) => +liste.includes(e.w);
-// was = Ereignis (kill, schaden, kiste, zeit, sieg), zaehlt(e) = wie viel es bringt (sonst 1), hoechst = bester Einzelwert statt Summe,
-// teiler = Anzeige in größeren Einheiten, gruppe = nie zwei Aufgaben derselben Gruppe an einem Tag, wo = Hinweis für die Anzeige
+// was = Ereignis (kill, schaden, kiste, zeit, sieg und die aus src/game/aufgabenEreignisse.js), zaehlt(e) = wie viel es bringt (sonst 1), hoechst = bester Einzelwert statt Summe,
+// teiler = Anzeige in größeren Einheiten, gruppe = nie zwei Aufgaben derselben Gruppe an einem Tag, wo = geht nur in dieser Spielart (Hinweis für die Anzeige)
 export const AUFGABEN = {
   leicht: [
+    { id: 'runden', was: 'runde', ziel: 3, text: 'Spiele 3 Runden bis zum Ende' },
     { id: 'kills', was: 'kill', ziel: 10, text: 'Eliminiere 10 Gegner' },
+    { id: 'nah', was: 'kill', ziel: 5, text: `Eliminiere 5 Gegner aus weniger als ${NAH} Metern`, zaehlt: (e) => +(e.weit > 0 && e.weit < NAH) },
     { id: 'kisten', was: 'kiste', ziel: 8, text: 'Öffne 8 Kisten', wo: 'Battle Royale' },
     { id: 'schaden', was: 'schaden', ziel: 1500, text: 'Verursache 1.500 Schaden', zaehlt: (e) => e.n },
     { id: 'pistole', was: 'kill', ziel: 4, text: 'Eliminiere 4 Gegner mit Pistole oder Revolver', zaehlt: mit(PISTOLEN) },
+    { id: 'zombies', was: 'zombie', ziel: 40, text: 'Erledige 40 Zombies', wo: 'Zombies' },
     { id: 'zeit', was: 'zeit', ziel: 1200, teiler: 60, text: 'Spiele 20 Minuten in Runden', zaehlt: (e) => e.n },
+    { id: 'lauf', was: 'kill', ziel: 3, hoechst: true, text: 'Schaffe 3 Eliminierungen, ohne zu sterben', zaehlt: (e) => e.serie },
   ],
   mittel: [
+    { id: 'fern', was: 'kill', ziel: 3, gruppe: 'fern', text: `Eliminiere 3 Gegner aus mehr als ${FERN} Metern`, zaehlt: (e) => +(e.weit > FERN) },
+    { id: 'flaggen', was: 'flagge', ziel: 2, text: 'Erobere 2 Flaggen', wo: 'Capture the Flag' },
     { id: 'kopf', was: 'kill', ziel: 5, gruppe: 'kopf', text: 'Eliminiere 5 Gegner mit einem Kopftreffer', zaehlt: (e) => +!!e.kopf },
+    { id: 'wellen', was: 'welle', ziel: 6, text: 'Überstehe 6 Zombie-Wellen', wo: 'Zombies' },
+    { id: 'mg', was: 'kill', ziel: 6, text: 'Eliminiere 6 Gegner mit dem LMG-249', zaehlt: mit(MG) },
+    { id: 'sprengsatz', was: 'sprengsatz', ziel: 2, text: 'Lege oder entschärfe 2 Sprengsätze', wo: 'Sprengsatz' },
     { id: 'mp', was: 'kill', ziel: 6, text: 'Eliminiere 6 Gegner mit der Maschinenpistole', zaehlt: mit(MP) },
+    { id: 'kontrollen', was: 'kontrolle', ziel: 4, text: 'Erreiche 4 Kontrollpunkte beim Surfen', wo: 'Surf' },
+    { id: 'helfen', was: 'helfen', ziel: 2, text: 'Hilf 2 Mitspielern wieder auf', wo: 'Battle Royale im Team, Zombies' },
+    { id: 'marken', was: 'marke', ziel: 8, text: 'Hebe 8 Marken auf', wo: 'Marken sammeln' },
     { id: 'messer', was: 'kill', ziel: 3, gruppe: 'messer', text: 'Eliminiere 3 Gegner mit dem Messer', zaehlt: mit(MESSER) },
     { id: 'gewehr', was: 'kill', ziel: 10, text: 'Eliminiere 10 Gegner mit AR-556 oder BR-7', zaehlt: mit(GEWEHRE) },
     { id: 'flinte', was: 'kill', ziel: 5, text: 'Eliminiere 5 Gegner mit einer Schrotflinte', zaehlt: mit(FLINTEN) },
-    { id: 'fern', was: 'kill', ziel: 3, gruppe: 'fern', text: `Eliminiere 3 Gegner aus mehr als ${FERN} Metern`, zaehlt: (e) => +(e.weit > FERN) },
   ],
   schwer: [
+    { id: 'royale', was: 'sieg', ziel: 1, text: 'Gewinne eine Runde Battle Royale', wo: 'Battle Royale', zaehlt: (e) => +(e.art === 'royale') },
+    { id: 'scharf', was: 'kill', ziel: 4, gruppe: 'fern', text: 'Eliminiere 4 Gegner mit dem Scharfschützengewehr', zaehlt: mit(SCHARF) },
+    { id: 'arten', was: 'kill', ziel: 4, hoechst: true, text: 'Eliminiere Gegner mit 4 verschiedenen Waffen in einer Runde', zaehlt: (e) => e.arten },
+    { id: 'bord', was: 'kill', ziel: 3, text: 'Eliminiere 3 Gegner mit den Waffen von Panzer oder Jagdflugzeug', wo: 'Battle Royale', zaehlt: mit(BORD) },
+    { id: 'kopfviel', was: 'kill', ziel: 12, gruppe: 'kopf', text: 'Eliminiere 12 Gegner mit einem Kopftreffer', zaehlt: (e) => +!!e.kopf },
+    { id: 'gungame', was: 'sieg', ziel: 1, text: 'Gewinne eine Runde Gungame', wo: 'Gungame', zaehlt: (e) => +(e.art === 'gungame') },
+    { id: 'laufviel', was: 'kill', ziel: 8, hoechst: true, text: 'Schaffe 8 Eliminierungen, ohne zu sterben', zaehlt: (e) => e.serie },
     { id: 'hinten', was: 'kill', ziel: 3, gruppe: 'messer', text: 'Eliminiere 3 Gegner mit dem Messer von hinten', zaehlt: (e) => +(e.w === 'messer' && !!e.hinten) },
     { id: 'siege', was: 'sieg', ziel: 2, text: 'Gewinne 2 Runden' },
-    { id: 'scharf', was: 'kill', ziel: 4, gruppe: 'fern', text: 'Eliminiere 4 Gegner mit dem Scharfschützengewehr', zaehlt: mit(SCHARF) },
     { id: 'serie', was: 'kill', ziel: 12, hoechst: true, text: 'Schaffe 12 Eliminierungen in einer Runde', zaehlt: (e) => e.runde },
-    { id: 'kopfviel', was: 'kill', ziel: 12, gruppe: 'kopf', text: 'Eliminiere 12 Gegner mit einem Kopftreffer', zaehlt: (e) => +!!e.kopf },
-    { id: 'messerviel', was: 'kill', ziel: 8, gruppe: 'messer', text: 'Eliminiere 8 Gegner mit dem Messer', zaehlt: mit(MESSER) },
+    { id: 'welle', was: 'welle', ziel: 8, hoechst: true, text: 'Überstehe 8 Zombie-Wellen in einer Runde', wo: 'Zombies', zaehlt: (e) => e.runde },
     { id: 'fernviel', was: 'kill', ziel: 8, gruppe: 'fern', text: `Eliminiere 8 Gegner aus mehr als ${FERN} Metern`, zaehlt: (e) => +(e.weit > FERN) },
+    { id: 'messerviel', was: 'kill', ziel: 8, gruppe: 'messer', text: 'Eliminiere 8 Gegner mit dem Messer', zaehlt: mit(MESSER) },
+    { id: 'kopffern', was: 'kill', ziel: 3, gruppe: 'kopf', text: `Eliminiere 3 Gegner mit einem Kopftreffer aus mehr als ${FERN} Metern`, zaehlt: (e) => +(!!e.kopf && e.weit > FERN) },
   ],
 };
 const TAG_MS = 864e5;
 /** Laufende Nummer des Kalendertags, gewechselt wird um Mitternacht Ortszeit. */
 export const tagNr = (d = new Date()) => Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / TAG_MS);
-/** Die drei Aufgaben eines Tages. Jede Liste läuft der Reihe nach durch, die Längen sind teilerfremd, also wechseln die Kombinationen lange. */
+/** Die drei Aufgaben eines Tages. Jede Liste läuft der Reihe nach durch, die Längen sind teilerfremd, also wechseln die Kombinationen lange.
+ *  Die schwere wird übersprungen, wenn sie zur mittleren zu ähnlich ist oder eine zweite Spielart verlangen würde. */
 export function aufgabenFuer(tag) {
   const nimm = (stufe, i) => { const l = AUFGABEN[stufe]; return { ...l[i % l.length], stufe, punkte: PUNKTE[stufe] }; };
-  const m = nimm('mittel', tag); let i = tag, s; do s = nimm('schwer', i++); while (s.gruppe && s.gruppe === m.gruppe);
-  return [nimm('leicht', tag), m, s];
+  const l = nimm('leicht', tag), m = nimm('mittel', tag); let i = tag, s; do s = nimm('schwer', i++); while (s.gruppe && s.gruppe === m.gruppe || s.wo && (l.wo || m.wo));
+  return [l, m, s];
 }
 
 export const leererStand = () => ({ t: 0, alt: 0, a: {} });
