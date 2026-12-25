@@ -14,7 +14,7 @@ let now = 1e6;
 function runde(art, bots) {
   const g = new GameServer(welt); g.now = () => now; const post = [], host = { send: s => post.push(JSON.parse(s)) }, gast = { send() {} };
   const ich = g.join(host, 'Host'), er = g.join(gast, 'Gast');
-  g.handle(host, { t: 'settings', map: 'viertel', spielart: art, botCount: bots }); g.handle(host, { t: 'start' }); assert.equal(g.phase, 'match');
+  g.handle(host, { t: 'settings', map: 'viertel', spielart: art, botCount: bots }); for (const c of [host, gast]) g.handle(c, { t: 'karteFertig', map: g.map }); g.handle(host, { t: 'start' }); assert.equal(g.phase, 'match');
   return { g, post, host, gast, ich, er, bots: () => [...g.players.values()].filter(p => p.bot), tick: (n = 1) => { while (n--) { now += 100; g.tick(); } } };
 }
 { // Deathmatch: mit null Bots beginnen, zwei dazu, sie laufen, einen kicken
