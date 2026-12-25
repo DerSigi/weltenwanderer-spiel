@@ -141,7 +141,7 @@ export class InteraktivClient {
     const a = this.anim.get(id), von = a ? a.jetzt : this.gezeigt.get(id) || 0; if (!a && von === z) return;
     this.gezeigt.set(id, z); if (!a && Math.hypot(t.x - this.auge.x, t.z - this.auge.z) > SICHT + 10) return; // außer Sicht: Stadtkarten haben Zehntausende Türen
     this.anim.set(id, { von, nach: z, jetzt: von, t: 0, dauer: TUER_ZEIT[t.typ] }); this.schmutzig = true;
-    const at = { x: t.x, y: t.y + 1.2, z: t.z }, S = this.sound, k = 1 / (1 + S.dist(at) / 9); if (k < 0.05) return;
+    const at = { x: t.x, y: t.y + 1.2, z: t.z }, S = this.sound, k = this.tuerklang.staerke(t, !!z, S.dist(at)); if (k <= 0) return;
     if (by !== this.me.id) S.emit('door', at, k, 'tuer' + id);
     this.tuerklang.spiele(t, id, !!z, at);
   }

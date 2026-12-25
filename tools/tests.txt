@@ -20,6 +20,7 @@ tools/test-durchgaenge.mjs
 tools/test-bombe.mjs
 tools/test-zombies.mjs
 tools/test-bombenklang.mjs
+tools/test-flugtruhenklang.mjs
 tools/test-siegerehrung.mjs
 tools/test-schild.mjs
 tools/test-messer.mjs

@@ -56,6 +56,8 @@ import { Sound } from './game/sound.js';
 import { KLAENGE } from './game/klangDateien.js';
 import { TUERKLAENGE } from './game/tuerklangDateien.js';
 import { Tuerklang } from './game/tuerklang.js';
+import { FLUGKLAENGE, TRUHENKLAENGE } from './game/flugTruhenDateien.js';
+import { Truhenklang } from './game/truhenklang.js';
 import { schussweg } from './game/durchschuss.js';
 import { BOMBENKLAENGE } from './game/bombenklangDateien.js';
 import { Bombenklang } from './game/bombenklang.js';
@@ -498,7 +500,7 @@ function setOpened(cid) {
   const c = kistenSicht.nachId.get(cid); if (!c || c.opened) return;
   c.opened = true; c.openT = 0; if (c.lid) bewegteDeckel.add(c);
   const selbst = myOpens.delete(cid); if (selbst) aufgabe({ was: 'kiste' });
-  if (!selbst && game.phase !== 'lobby') sound.open(new THREE.Vector3(c.x, c.y + 0.5, c.z), 'kiste' + cid);
+  if (!selbst && game.phase !== 'lobby') truhenklang.oeffne(c.kind, new THREE.Vector3(c.x, c.y + 0.5, c.z), 'kiste' + cid);
 }
 
 // ---------- Bodenbeute ----------
@@ -550,7 +552,7 @@ function interact() {
   if (focus.type === 'item') { if (clockT - pendingPickup > 0.4) { pendingPickup = clockT; net.send({ t: 'pickup', id: focus.obj.userData.item.id }); } }
   else if (focus.type === 'container' && !focus.obj.opened) {
     const c = focus.obj; const f = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), c.rot);
-    net.send({ t: 'open', cid: c.cid, kind: c.kind, x: c.x + f.x * 0.9, z: c.z + f.z * 0.9, y: c.y }); sound.open(); myOpens.add(c.cid);
+    net.send({ t: 'open', cid: c.cid, kind: c.kind, x: c.x + f.x * 0.9, z: c.z + f.z * 0.9, y: c.y }); truhenklang.oeffne(c.kind); myOpens.add(c.cid);
   }
 }
 
@@ -1775,7 +1777,7 @@ function update(dt, t) {
   const w = currentWeapon();
   if (me.reloadT > 0) { me.reloadT -= dt; if (me.reloadT <= 0) { me.reloadT = 0; finishReload(); } }
   me.ads = canAim(me, adsHeld && !me.down && !me.seil && !fahrzeuge.belegt, w?.def);
-  updateCamera(dt, t); wiederholung.kamera(camera); gear.applyShake(dt); camera.updateMatrixWorld(); treffer.update(dt); sound.setListener(camera);
+  updateCamera(dt, t); wiederholung.kamera(camera); gear.applyShake(dt); camera.updateMatrixWorld(); treffer.update(dt); sound.setListener(camera); truhenklang.schritt(kistenSicht.bei(camera.position.x, camera.position.z), !wiederholung.aktiv);
 
   // Modelle
   messung.teil('figuren');
@@ -2051,7 +2053,7 @@ grafik.onBild(b => { sichtfeld.basis = b.sichtfeld - BASE_FOV; sichtfeld.staerke
 // ---------- Spielarten der kleinen Karte ----------
 const modusAufraeumen = () => { gear.clearDeployables(); blood.clear(); effekte.leeren(); };
 const modusKnall = p => { for (let i = 0; i < 6; i++) gear.explode(i ? p.clone().add(new THREE.Vector3(Math.cos(i * 1.26) * 4, 0.3, Math.sin(i * 1.26) * 4)) : p, false, i > 0); };
-const bombenklang = new Bombenklang(sound, BOMBENKLAENGE);
+const bombenklang = new Bombenklang(sound, BOMBENKLAENGE), truhenklang = new Truhenklang(sound, TRUHENKLAENGE);
 const modus = createModusClient({ kopf: id => kopfHtml((id === me.id ? me : remotes.get(id))?.ausweis), bombenklang, scene, camera, hud: $('hud'), esc, toast, sound, me, remotes, game, serverNow, send: m => net.send(m),
   ausruesten: b => { clearInventory(); ausruesten([b.haupt, b.neben], b.gadget); }, auffuellen, verdeckt: () => lobby.visible || menue.isOpen() || teamMap.isOpen(),
   maus: frei => { firing = fireHeld = adsHeld = dragging = false; if (frei) { if (isLocked()) document.exitPointerLock(); } else if (!dragMode && !lobby.visible && !menue.isOpen()) lock(true); },
@@ -2066,7 +2068,7 @@ const wiederholung = createWiederholung({ karte: p => karteHtml(p.name, p.auswei
   loslassen: () => { firing = fireHeld = adsHeld = false; for (const k in keys) keys[k] = false; me.using = null; me.reloadT = 0; me.ads = false; stopEmote(); closeWheel(); teamMap.close(); } });
 
 // ---------- Fahrzeuge (src/game/fahrzeugClient.js) ----------
-const fahrzeuge = new FahrzeugClient({ scene, camera, me, remotes, keys, col, sound, effekte, ctx0, esc, isMate, get net() { return net; }, phase: () => game.phase, melden: () => sendState(1), uhr: () => clockT, gesperrt: () => lobby.visible, pause: () => teamMap.isOpen() || menue.isOpen(),
+const fahrzeuge = new FahrzeugClient({ scene, camera, me, remotes, keys, col, sound, flugklaenge: FLUGKLAENGE, effekte, ctx0, esc, isMate, get net() { return net; }, phase: () => game.phase, melden: () => sendState(1), uhr: () => clockT, gesperrt: () => lobby.visible, pause: () => teamMap.isOpen() || menue.isOpen(),
   trefferPerson: (o, r, weit) => hitRemote(o, r, weit), trefferZeigen: () => showHitmarker(), einschlag: h => einschlag(h), aufscheuchen: p => interaktiv.aufscheuchen(p),
   personGetroffen: (r, dmg, kopf, w, ort, dir) => { onHitRemote(r, dmg, kopf, w); effekte.treffer(ort, null, 'koerper'); blood.spray(ort, dir, 9, 0.9); },
   beben: k => { gear.shake = Math.max(gear.shake || 0, k); }, beimAussteigen: () => { haltung.setze('stand'); anlauf.tempo = 0; } });
@@ -2249,7 +2251,7 @@ function finishShot() {
     document.body.prepend(img); renderer.domElement.style.visibility = 'hidden';
   }
 }
-if (params.has('test')) window.__ww = { rolltreppen, nahverkehr, geraete, zerstoerung, aufgabe, messung, schiessstand, sound, bombenklang, schadenklang, onNet, egoWaffe, nahkampf, switchSlot, currentWeapon, schritt: (n) => { for (let i = 0; i < n; i++) update(1 / 30, 5 + i / 30); minimap.sofort(); }, karte: () => teamMap.open(), me, get modus() { return modus; }, game, remotes, grafik, renderer, scene, camera, fahrzeuge, lobby, ehrung, wiederholung, killcam, items, containers, heightAt, keys, update, interaktiv, get world() { return world; }, get net() { return net; }, get col() { return col; } }; // für tools/test-durchlauf.mjs
+if (params.has('test')) window.__ww = { truhenklang, rolltreppen, nahverkehr, geraete, zerstoerung, aufgabe, messung, schiessstand, sound, bombenklang, schadenklang, onNet, egoWaffe, nahkampf, switchSlot, currentWeapon, schritt: (n) => { for (let i = 0; i < n; i++) update(1 / 30, 5 + i / 30); minimap.sofort(); }, karte: () => teamMap.open(), me, get modus() { return modus; }, game, remotes, grafik, renderer, scene, camera, fahrzeuge, lobby, ehrung, wiederholung, killcam, items, containers, heightAt, keys, update, interaktiv, get world() { return world; }, get net() { return net; }, get col() { return col; } }; // für tools/test-durchlauf.mjs
 if (SHOT) {
   // Testmodus: ?shot=x,z,yaw,pitch,höhe[&demo=fp|bus|fall|glide][&sim=Tasten:Frames:yaw]
   const [x, z, yw, pt, hh] = SHOT.split(',').map(Number);

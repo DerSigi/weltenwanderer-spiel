@@ -56,7 +56,7 @@ const LICHT_AN = new THREE.MeshStandardMaterial({ color: 0xfff0d0, emissive: 0xf
 
 export class FahrzeugClient {
   constructor(o) {
-    Object.defineProperties(this, Object.getOwnPropertyDescriptors(o)); this.liste = new Map(); this.ich = null; this.sitz = -1; this.sitzVon = new Map(); this.hart = 0; this.sendT = 0; this.nahe = null; this.eingabe = { gas: 0, lenk: 0, hoch: 0, bremse: false, an: true }; this.klang = new Motorklang(o.sound);
+    Object.defineProperties(this, Object.getOwnPropertyDescriptors(o)); this.liste = new Map(); this.ich = null; this.sitz = -1; this.sitzVon = new Map(); this.hart = 0; this.sendT = 0; this.nahe = null; this.eingabe = { gas: 0, lenk: 0, hoch: 0, bremse: false, an: true }; this.klang = new Motorklang(o.sound, o.flugklaenge);
     this.q = new THREE.Quaternion(); this.q2 = new THREE.Quaternion(); this.e = new THREE.Euler(0, 0, 0, 'YXZ'); this.v = new THREE.Vector3(); this.p = {}; this.tipT = 0; this.bord = new BordClient(this);
     if (typeof document !== 'undefined') { const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st); this.el = document.createElement('div'); this.el.id = 'fahrt'; document.getElementById('hud').appendChild(this.el); }
   }

@@ -18,22 +18,31 @@ Lizenz **CC0 1.0** (gemeinfrei, Weitergabe ohne Auflagen): https://opengameart.o
 Das Energiegewehr hat kein echtes Vorbild, sein Klang wird weiter live erzeugt.
 Neu erzeugen: Archiv entpacken, dann `python3 -I tools/klaenge.py "<Ordner>/Prepared SFX Library"`.
 
-# Türgeräusche
-`tuer_<bauart>_<auf|zu>_<n>` sind aus Aufnahmen echter Türen gemischt (Klinke, Scharnier, Aufprall, Schloss), alle von Wikimedia Commons und dort als gemeinfrei (Public Domain) bzw. CC0 ausgewiesen:
+# Türen, Truhen, Helikopter und Jagdflugzeug
+Geschnitten von `tools/klangschnitt.py` aus drei Sammlungen auf archive.org, alle dort als **CC0 1.0** (gemeinfrei, ohne Auflagen) ausgewiesen:
+- **Gold Tapes** und **Red Library**: Archiv der USC School of Cinematic Arts bzw. Sunset Editorial
+- **SSE Library**: Sunset Editorial
+- **The Designer's Choice Collection** von Nicholas A. Judy
 
-| Aufnahme | Verwendet für |
-|---|---|
-| [Door handle creaking](https://commons.wikimedia.org/wiki/File:Door_handle_creaking.ogg) | Klinke, Knarren (Holz) |
-| [Springlocked cellar door](https://commons.wikimedia.org/wiki/File:Springlocked_cellar_door.ogg) | Schloss, Einrasten, Ratsche am Tor |
-| [Squeaky door](https://commons.wikimedia.org/wiki/File:Squeaky_door.ogg) | Knarren (Holz, Scheune) |
-| [Squeaky door hinge](https://commons.wikimedia.org/wiki/File:Squeaky_door_hinge.ogg) | Scharnier (Gitter) |
-| [Garage door closing](https://commons.wikimedia.org/wiki/File:Garage_door_closing.ogg), [Garage door opening](https://commons.wikimedia.org/wiki/File:Garage_door_opening.ogg) | Aufprall, Lauf des Tors |
-| [Dreadful jarring of dis](https://commons.wikimedia.org/wiki/File:Dreadful_jarring_of_dis.ogg) | Aufprall |
-| [Rusty metal door clasp](https://commons.wikimedia.org/wiki/File:Rusty_metal_door_clasp.ogg) | Riegel, Aufprall (Stahl, Gitter) |
-| [Metal cabinet door jarring](https://commons.wikimedia.org/wiki/File:Metal_cabinet_door_jarring.ogg), [Open metallic door](https://commons.wikimedia.org/wiki/File:Open_metallic_door.ogg) | Scharnier (Stahl, Gitter) |
-| [Portail du cimetière du Mas Rillier](https://commons.wikimedia.org/wiki/File:Son_de_l%27ouverture_et_fermeture_du_portail_du_cimeti%C3%A8re_du_Mas_Rillier.ogg) (CC0, als `Portail.ogg` speichern) | Scheune, Tor, Scheppern |
+| Sammlung | Aufnahme | Verwendet für |
+|---|---|---|
+| [GOLD TAPE: 36 Helicopters](https://archive.org/details/GOLD_TAPE_36_Helicopters) | G36-19 Helicopter Constant Hover | Helikopter |
+| [GOLD TAPE: 08 09 10 11 Aircraft Jets](https://archive.org/details/GOLD_TAPE_08_09_10_11_Aircraft-Jets) | G08-26 Jet Idles | Jagdflugzeug im Leerlauf |
+| | G10-04 F-105 Jet Constant Whine | Jagdflugzeug mit Schub |
+| [GOLD TAPE: 31 Doors](https://archive.org/details/GOLD_TAPE_31_Doors) | G31-02, G31-07, G31-08 | Haus- und Zimmertüren |
+| | G31-09, G31-15, G31-42 | Stahltüren |
+| [Red Library: Doors](https://archive.org/details/Red_Library_Doors) | R09-01 Metal Door Slam | Stahltüren |
+| | R18-51 Door Hinge Squeaks, R30-22 Wood Door Hardware Variety | Deckel und Schloss der Truhe, Riegel am Tor |
+| [SSE Library: DOORS](https://archive.org/details/SSE_Library_DOORS) | Wooden door opens and closes, Light wooden door open & close | Haus- und Zimmertüren |
+| | Large wooden door opens slowly with extreme … | Scheune, Tor, Deckel der Truhe |
+| | Sliding wooden door | Tor |
+| | Jail door squeak | Gittertüren |
+| [Designer's Choice: Doors](https://archive.org/details/Designers-Choice-Collection-Doors) | Wooden Treasure Chest Close | Anschlag des Truhendeckels |
+| [Designer's Choice: Objects](https://archive.org/details/Designers-Choice-Collection-Objects) | Lunchbox, Metal; Toolbox | Munitionskiste |
+| [Designer's Choice: Musical](https://archive.org/details/Designers-Choice-Collection-Musical) | Wind Chimes, Large, Pentatonic | Klingen geschlossener Truhen |
 
-Neu erzeugen: Aufnahmen in einen Ordner laden, dann `python3 -I tools/tuerklaenge.py <Ordner>`.
+`heli_*`, `jet_*` und `truhe_nah` sind Schleifen: 0,1 s Überhang vorn und hinten, dazwischen genau ganze Sekunden.
+Neu erzeugen: Aufnahmen in einen Ordner laden (Leerzeichen im Namen als Unterstrich), dann `python3 -I tools/klangschnitt.py <Ordner>`.
 
 # Sprengsatz entschärfen
 `bombe_hand` (7 s), `bombe_zange` (4 s, mit Entschärfzange), `bombe_abbruch` und `bombe_fertig` sind aus Aufnahmen von Wikimedia Commons gemischt, gemeinfrei bzw. CC0. Tastenfeld, Brummen und das Auslaufen der Elektronik sind gerechnet.
