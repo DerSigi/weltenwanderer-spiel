@@ -19,7 +19,7 @@ await p.goto(`http://127.0.0.1:${web.address().port}/?grafik=niedrig&test=1&solo
 assert.equal(await text('#lbNeu b'), titel(LISTE[0])); const kasten = (s) => p.locator(s).boundingBox(), karte = await kasten('#lbNeu'), auf = await kasten('#lbHeute'), knopf = await kasten('#lbEmoteBtn');
 assert(auf.y + auf.height <= karte.y && karte.y + karte.height <= knopf.y, 'Karte zwischen Aufgaben und Knöpfen'); await bild('start'); console.log('ok Startbildschirm');
 await p.evaluate(() => document.querySelector('#lbNeu').click()); assert.equal(await p.locator('button[data-tab=neues]').getAttribute('aria-selected'), 'true');
-assert.equal(await p.locator('[data-ne]').count(), LISTE.length); assert.equal(await text('[data-ne]'), titel(LISTE[0]) + await text('[data-ne] small')); assert.equal(await text('.ne-inhalt h2'), titel(LISTE[0])); await bild('neueste'); console.log('ok Liste');
+assert.equal(await p.locator('[data-ne]').count(), LISTE.length); assert.equal(await text('[data-ne]'), titel(LISTE[0]) + await text('[data-ne] small')); assert.equal(await text('.ne-inhalt h2'), titel(LISTE[0])); assert.match(await text('.ne-wann'), /von (Krewan|DerSigi)/); assert.doesNotMatch(await text('.ne-inhalt'), /– Krewan/); await bild('neueste'); console.log('ok Liste');
 // Jedes Update ist wählbar, alle Bilder laden
 const gesehen = await p.evaluate(async () => {
   const aus = [];
@@ -31,7 +31,7 @@ const gesehen = await p.evaluate(async () => {
 });
 for (const [i, u] of LISTE.entries()) {
   const [kopf, gewaehlt, breit] = gesehen[i]; assert.equal(kopf, titel(u)); assert.equal(gewaehlt, 1);
-  assert.equal(breit.length, u.punkte.flatMap(x => x[2] || []).length); assert(breit.every(w => w >= 400), 'Bild lädt nicht: ' + kopf);
+  assert.equal(breit.length, u.punkte.flatMap(x => x[2].bilder || []).length); assert(breit.every(w => w >= 400), 'Bild lädt nicht: ' + kopf);
 }
 const bilder = gesehen.reduce((n, g) => n + g[2].length, 0);
 console.log(`ok ${LISTE.length} Updates mit ${bilder} Bildern`);
