@@ -3,7 +3,7 @@
 import { TEILE, ursache, ursacheText } from '../net/leistung.js';
 import { schalter } from './menue.js';
 
-const CSS = `#leistung{position:fixed;left:var(--hud-edge);top:calc(var(--hud-edge) + 1.4em);z-index:58;pointer-events:none;width:252px;padding:8px 10px;background:#07090bd9;color:var(--weiss);font:500 14px/1.35 var(--tech);font-variant-numeric:tabular-nums}
+const CSS = `#leistung{position:fixed;left:var(--hud-edge);top:calc(var(--hud-edge) + 1.4em);z-index:58;pointer-events:none;width:252px;padding:8px 10px;background:#06121ad9;color:var(--weiss);font:500 14px/1.35 var(--tech);font-variant-numeric:tabular-nums}
 #leistung[hidden]{display:none}#leistung canvas{display:block;width:232px;height:44px;margin-bottom:5px}#leistung p{display:flex;justify-content:space-between;gap:8px;margin:0;white-space:nowrap}#leistung p span:first-child{overflow:hidden;text-overflow:ellipsis}#leistung .ruck{display:block;margin-top:4px;color:var(--bern2);white-space:normal}
 #leistungSet .le-teile{width:100%;border-collapse:collapse;font-size:1.05em;margin-bottom:1.6em}#leistungSet .le-teile :is(td,th){padding:.32em 0 .32em 1em;border-top:1px solid var(--linie);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}#leistungSet .le-teile th{border:0;font-weight:500;font-size:.88em;color:var(--leise)}#leistungSet .le-teile :is(td,th):first-child{padding-left:0;text-align:left}
 #leistungSet .le-ruck{margin:.4em 0 1.4em;padding:0;list-style:none;font-size:1.05em}#leistungSet .le-ruck li{display:grid;grid-template-columns:5em 5em 1fr;gap:1em;padding:.32em 0;border-top:1px solid var(--linie);font-variant-numeric:tabular-nums}#leistungSet .le-ruck small{color:var(--leise);font-size:.92em}#leistungSet .zahlen{margin:1.3em 0 1.4em}`;
@@ -35,8 +35,8 @@ export function createLeistung({ messung, menue, esc, senden }) {
   const summe = (o) => Object.values(o).reduce((s, v) => s + v[0], 0), hatGpu = (s) => Object.keys(s.gpu).length > 0;
   function kurz() {
     c.clearRect(0, 0, 464, 88); const n = Math.min(messung.dtN, 116);
-    c.fillStyle = '#ece7db40'; for (const ms of [16.7, 33.3]) c.fillRect(0, 88 - ms * 1.7, 464, 1); // Linien bei 60 und 30 FPS
-    for (let i = 0; i < n; i++) { const dt = messung.dts[(messung.dtN - n + i) % 120], h = Math.min(88, dt * 1.7); c.fillStyle = dt > 34 ? '#e8483b' : dt > 20 ? '#e8a33b' : '#ece7db'; c.fillRect(464 - (n - i) * 4, 88 - h, 3, h); }
+    c.fillStyle = '#e6f1ec40'; for (const ms of [16.7, 33.3]) c.fillRect(0, 88 - ms * 1.7, 464, 1); // Linien bei 60 und 30 FPS
+    for (let i = 0; i < n; i++) { const dt = messung.dts[(messung.dtN - n + i) % 120], h = Math.min(88, dt * 1.7); c.fillStyle = dt > 34 ? '#e8483b' : dt > 20 ? '#e8a33b' : '#e6f1ec'; c.fillRect(464 - (n - i) * 4, 88 - h, 3, h); }
     const s = stand(); if (!s) { text.innerHTML = '<p>Messung läuft an</p>'; return; }
     const top = Object.entries(TEILE).map(([t, name]) => [name, Math.max(s.teile[t]?.[0] || 0, s.gpu[t]?.[0] || 0)]).sort((a, b) => b[1] - a[1]).slice(0, 3), r = messung.letzte[0];
     text.innerHTML = `<p><span>Bild</span><span>${zahl(s.p50)} ms</span></p><p><span>Prozessor</span><span>${zahl(summe(s.teile))} ms</span></p><p><span>Grafikkarte</span><span>${hatGpu(s) ? `${zahl(summe(s.gpu))} ms` : 'keine Angabe'}</span></p>` +

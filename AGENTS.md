@@ -153,6 +153,7 @@ node dist/weltenwanderer-server.cjs 8080   # Server, dann http://localhost:8080 
 | `src/buildings/`, `src/nature/`, `src/weapons/`, `src/characters/`, `src/vehicles/`, `src/items/` | Modelle als JS-Funktionen |
 | `desktop/`, `.github/workflows/desktop.yml` | Desktop-App (Electron) mit Auto-Update, siehe `DESKTOP-APP.md` |
 | `index.template.html` | HUD/CSS, `/*BUNDLE*/` wird beim Build ersetzt |
+| `STIL.md` | Stil-Leitfaden für alle Oberflächen, dazu `src/ui/stil.css`, `welten.js`, `symbole.js`, `logo.js` und das Portal `src/game/portal.js` |
 | `CONTRACT.md`, `WEAPONS_CONTRACT.md` | Pflichtregeln für neue Modelle |
 
 ## Grafik: so ist sie gebaut
@@ -167,7 +168,7 @@ node dist/weltenwanderer-server.cjs 8080   # Server, dann http://localhost:8080 
 - **Schatten:** Die ferne Kaskade wird nur jedes zweite Bild erneuert (`schattenPlanen` in `grafik.js`). Kisten (`kistenModelle.js`) und Türblätter (`interaktivClient.js`, fern mit `baueBlattFern`) sind Instanzen: Neue Türart braucht auch eine ferne Form.
 - **Liegende Beute:** `src/game/beuteSicht.js` nimmt ferne Teile ganz aus der Szene (`SICHT`, `SCHATTEN` in Metern). Wer Beute sucht, nimmt die Liste `items` in `main.js`, nicht die Szene.
 - **Leistung:** Geometrien je Material zusammenführen, keine weiteren Echtzeitlichter in der Welt, im Bildtakt nichts allokieren. Weggeworfene Figuren und Modelle mit `geometry.dispose()` freigeben.
-- **Menüs und HUD:** ein Stil mit dem Launcher (`desktop/start/`). Schrift Barlow Condensed (`var(--tech)`, 500/600/700, bindet `build.mjs` ein), Knochenweiß `--weiss` für Text und Hauptaktion, Dämmerungsorange `--bern` als einziger Akzent, leiser Text `--leise`, Flächen `--flaeche`/`--flaeche2` ohne Rahmen und Rundungen. Große Überschriften in Versalien, sonst normale Schreibweise, keine gesperrte Schrift, keine Emojis. HUD-CSS und Variablen in `index.template.html`, alles andere in `src/ui/menue.css` (Maße in `em`, damit 720p bis 4K gleich wirken).
+- **Menüs und HUD:** Regeln, Farben, Schriften, Symbole und Bausteine stehen in **`STIL.md`** (seit 3.0). Variablen und Bausteine `ww-*` in `src/ui/stil.css`, HUD-CSS in `index.template.html`, die Menüs in `src/ui/menue.css` (Maße in `em`, damit 720p bis 4K gleich wirken). Keine eigenen Farbwerte, die Akzentfarbe `--welt` wechselt mit der Karte (`src/ui/welten.js`).
 - **Neue Einstellung oder neuer Bereich im Menü:** `menue.bereich({ id, name, taste?, el, auf?, zu? })` aus `src/ui/menue.js`, Zeilen mit `regler()`/`schalter()`. 
 - **Tasten sind frei belegbar** (`src/game/tasten.js`, Menü `src/ui/steuerung.js`, je Konto in `localStorage` `ww-tasten`). Im Spielcode steht immer die Standardtaste (`e.code === 'KeyE'`, `keys.KeyW`), die gedrückte Taste wird vorher übersetzt; die echte Taste ist `e.roh`. **Neue Taste:** eine Zeile in `AKTIONEN`, Abfrage in `tasteRunter()` in `main.js`, kein eigener `keydown`-Listener. Hinweise immer mit `kbd('KeyE')` bzw. `<kbd data-t="KeyE">`, Meldungen mit `taste('KeyE')`, nie den Buchstaben fest hinschreiben. Fest bleiben Esc, Enter und F-Tasten. Test: `node tools/test-tasten.mjs [Bildordner]`.
 - **Kartenbilder** (Lobby, Pause): `node tools/kartenbilder.mjs [karte]` nimmt sie im Spiel auf (`texturen/karten/`). Neue Karte: Kamera dort und Bild in `src/ui/kartenBilder.js` ergänzen.

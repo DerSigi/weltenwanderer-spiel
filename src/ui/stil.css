@@ -1,0 +1,67 @@
+/* Stil von Weltenwanderer 3.0. Hier stehen alle Farben, Schriften, Zeiten und Bausteine, Beschreibung in STIL.md.
+   Wer den Look ändern will, ändert ihn hier. Neue Oberflächen nehmen nur diese Variablen und die Klassen ww-*, nie eigene Farbwerte.
+   Die Akzentfarbe --welt wechselt mit der Karte: setzeWelt(id) in src/ui/welten.js. build.mjs setzt diese Datei vor menue.css ein. */
+:root{
+  /* Grund: die Nacht zwischen den Welten */
+  --nacht:#07141a;--nacht2:#0b1920;--nacht3:#10242d;--nacht4:#1c3640;
+  /* Text */
+  --weiss:#eef4ef;--leise:#a3b7b7;--tinte:#06161b;
+  /* Licht der gewählten Welt (Vorgabe: Portallicht), überschreibt setzeWelt() */
+  --welt:#6fe0cf;--welt-hell:color-mix(in srgb,var(--welt) 62%,#fff);--welt-tief:color-mix(in srgb,var(--welt) 34%,var(--nacht));--glut:color-mix(in srgb,var(--welt) 45%,#0000);
+  --portal:#6fe0cf;
+  /* Feste Bedeutungen */
+  --gold:#f3cb6b;--gruen:#8fdca6;--rot:#ff8f7d;--schild:#86c5f0;--gas:#b9e233;
+  /* Flächen und Linien */
+  --flaeche:#08141ac7;--flaeche-dicht:#08141af2;--flaeche2:#dff2ef21;--flaeche3:#dff2ef38;--linie:#dff2ef2b;--linie2:#dff2ef5c;
+  /* Papier: nur für Dinge, die in der Welt aus Papier sind (Reisekarte, Reisepass, Fahrkarten) */
+  --papier:#cfd3bf;--papier2:#b9c0ab;--papier-tinte:#1b3238;--papier-leise:#4d6263;--stempel:color-mix(in srgb,var(--welt) 52%,#12262c);
+  /* Schrift: Archivo breit für Titel und große Zahlen, Barlow Condensed für alles andere */
+  --titel:"Archivo Breit","Archivo Expanded","Arial Black",system-ui,sans-serif;
+  --tech:"Barlow Condensed","Avenir Next Condensed","Roboto Condensed",Bahnschrift,"Arial Narrow","Liberation Sans Narrow","Helvetica Neue",system-ui,sans-serif;
+  /* Form und Bewegung */
+  --rund:.28em;--rund-gross:.5em;--schnell:.14s;--ruhig:.32s;--weit:.75s;--schwung:cubic-bezier(.16,.84,.24,1);--feder:cubic-bezier(.3,1.5,.5,1);
+  /* Alte Namen, zeigen auf die neuen */
+  --bern:var(--welt);--bern2:var(--welt-hell);--matt:var(--leise)}
+@property --welt{syntax:"<color>";inherits:true;initial-value:#6fe0cf}
+:root{transition:--welt .6s}
+
+/* ---------- Bausteine (überall benutzbar, Maße in em) ---------- */
+.ww-titel{margin:0;font:800 2.2em/1 var(--titel);letter-spacing:-.015em;text-wrap:balance}
+.ww-gross{font:800 1em/1 var(--titel);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.ww-flaeche{box-sizing:border-box;background:var(--flaeche);border-radius:var(--rund-gross);box-shadow:inset 0 1px 0 #dff2ef1f}
+.ww-dicht{background:var(--flaeche-dicht)}
+/* Hauptaktion: Licht der Welt, höchstens einmal je Bildschirm */
+.ww-haupt{display:block;box-sizing:border-box;padding:.85em 1.3em .8em;border:0;border-radius:var(--rund-gross);font:600 1em/1.25 var(--tech);text-align:left;color:var(--tinte);background:var(--welt);cursor:pointer;transition:background var(--schnell),box-shadow var(--ruhig),transform var(--ruhig) var(--schwung)}
+.ww-haupt b{display:block;font:800 1.9em/1 var(--titel);letter-spacing:-.02em}
+.ww-haupt:hover:enabled{background:var(--welt-hell);box-shadow:0 0 2.6em var(--glut)}.ww-haupt:active:enabled{transform:scale(.985)}
+.ww-haupt:disabled{color:var(--leise);background:var(--flaeche2);cursor:default}
+.ww-knopf{box-sizing:border-box;padding:.5em 1em;border:0;border-radius:var(--rund);font:600 1em/1.25 var(--tech);color:var(--weiss);background:var(--flaeche2);cursor:pointer;transition:background var(--schnell),color var(--schnell)}
+.ww-knopf:hover:enabled{background:var(--weiss);color:var(--tinte)}.ww-knopf:disabled{opacity:.45;cursor:default}.ww-knopf[aria-pressed=true],.ww-knopf[aria-checked=true]{background:var(--welt);color:var(--tinte)}
+/* Reiter: das Licht der Welt fällt unter dem gewählten Eintrag durch */
+.ww-reiter{display:flex;flex-wrap:wrap;gap:.2em 1.4em}
+.ww-reiter>button{position:relative;padding:.3em 0;border:0;font:600 1.2em/1.2 var(--tech);color:var(--leise);background:none;cursor:pointer;transition:color var(--schnell)}
+.ww-reiter>button:hover{color:var(--weiss)}
+.ww-reiter>button:is([aria-selected=true],[aria-checked=true],[aria-current=true]){color:var(--weiss)}
+.ww-reiter>button::after{content:"";position:absolute;left:0;right:0;bottom:-.05em;height:2px;background:var(--welt);box-shadow:0 0 .7em .1em var(--glut);transform:scaleX(0);transition:transform var(--ruhig) var(--schwung)}
+.ww-reiter>button:is([aria-selected=true],[aria-checked=true],[aria-current=true])::after{transform:none}
+/* Karte in einem Gitter (Ware, Skin, Aufsatz): --rar = Farbe der Seltenheit */
+.ww-karte{position:relative;overflow:hidden;box-sizing:border-box;padding:0;border:0;border-radius:var(--rund);font:600 1em/1.15 var(--tech);text-align:left;color:var(--weiss);background:radial-gradient(120% 70% at 50% 108%,color-mix(in srgb,var(--rar,#0000) 42%,#0000),#0000),linear-gradient(var(--nacht4),var(--nacht3));cursor:pointer;transition:transform var(--ruhig) var(--schwung)}
+.ww-karte::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--rar,var(--linie))}
+.ww-karte:hover:enabled{transform:translateY(-3px)}.ww-karte:is([aria-selected=true],[aria-checked=true]){outline:2px solid var(--weiss)}
+.ww-zeile{display:flex;align-items:center;gap:.8em;padding:.55em 0;border-top:1px solid var(--linie)}
+.ww-balken{display:block;height:4px;border-radius:2px;background:var(--linie);overflow:hidden}.ww-balken>i{display:block;height:100%;border-radius:2px;background:var(--welt);transition:width .9s var(--schwung)}
+.ww-marke{display:inline-block;padding:.1em .55em;border-radius:var(--rund);font:600 .9em/1.35 var(--tech);color:var(--tinte);background:var(--welt)}
+.ww-leise{color:var(--leise)}
+/* Symbol aus symbole.js: Form in Textfarbe, ein Teil im Licht der Welt */
+.ww-symbol{display:inline-block;flex:none;width:1.5em;height:1.5em;vertical-align:-.35em;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ww-symbol .l{stroke:var(--symbol-licht,var(--welt))}.ww-symbol .f{fill:currentColor;stroke:none}.ww-symbol .l.f{fill:var(--symbol-licht,var(--welt));stroke:none}
+.ww-waffe{display:inline-block;flex:none;width:3.75em;height:1.5em;vertical-align:-.35em;fill:currentColor}
+.ww-logo .ring{fill:none;stroke:var(--welt);stroke-width:6}.ww-logo .w{fill:var(--weiss)}
+/* Stempel im Reisepass und für verdiente Belohnungen: data-neu lässt ihn einschlagen */
+.ww-stempel[data-neu]{animation:ww-stempeln .5s var(--schwung) both}
+@keyframes ww-stempeln{0%{opacity:0;transform:scale(2.4) rotate(9deg)}45%{opacity:1;transform:scale(.93)}65%{transform:scale(1.04)}100%{transform:none}}
+@keyframes ww-auf{from{opacity:0;transform:translateY(.8em)}}@keyframes ww-sicht{from{opacity:0}}
+/* Portal öffnet sich: Bild oder Fläche erscheint aus der Mitte (--px, --py = Mitte) */
+.ww-portal-auf{animation:ww-portal-auf .9s var(--schwung) both}@keyframes ww-portal-auf{from{clip-path:circle(0 at var(--px,50%) var(--py,50%))}to{clip-path:circle(142% at var(--px,50%) var(--py,50%))}}
+kbd{border-radius:.2em}
+@media(prefers-reduced-motion:reduce){.ww-stempel[data-neu],.ww-portal-auf{animation:none}:root{transition:none}}

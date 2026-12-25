@@ -6,7 +6,7 @@ const SPAN = 150;   // sichtbarer Winkel in Grad
 const NAMES = { 0: 'N', 45: 'NO', 90: 'O', 135: 'SO', 180: 'S', 225: 'SW', 270: 'W', 315: 'NW' };
 const CSS = `
 #compass{position:fixed;left:50%;top:var(--hud-edge,12px);transform:translateX(-50%);width:min(40vw,520px);height:42px;pointer-events:none;
-  background:linear-gradient(90deg,transparent,#0a0d1070 22%,#0a0d1070 78%,transparent)}
+  background:linear-gradient(90deg,transparent,#0a171e70 22%,#0a171e70 78%,transparent)}
 #compass canvas{width:100%;height:100%;display:block}
 #hud #topbar{top:calc(var(--hud-edge,12px) + 46px)}`;
 const FONT = '"Barlow Condensed","Avenir Next Condensed","Roboto Condensed",Bahnschrift,"Arial Narrow","Helvetica Neue",system-ui,sans-serif'; // wie --tech im Template

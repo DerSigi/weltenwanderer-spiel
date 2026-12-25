@@ -21,7 +21,7 @@ const BAU = { auto: buildAuto, motorrad: buildMotorrad, boot: buildBoot, heli: b
 const NAH = 130, FERN = 1100, SCHATTEN = 75, AUGE = 0.8, SENDEN = 1 / 15; // Meter bzw. Sekunden
 const klemme = (v, a, b) => Math.max(a, Math.min(b, v)), zufall = (a, b) => a + Math.random() * (b - a);
 const CSS = `
-#fahrt{display:none;position:fixed;left:50%;bottom:var(--hud-edge);transform:translateX(-50%);text-align:center;font-family:var(--tech);color:var(--hud-text);text-shadow:var(--hud-shadow);min-width:clamp(230px,34vmin,380px);padding:.5em 1.2em calc(var(--hud-fs-3) * 3.6);background:radial-gradient(ellipse at 50% 70%,#0a0d10a6,#0a0d1066 55%,#0a0d1000 78%)}
+#fahrt{display:none;position:fixed;left:50%;bottom:var(--hud-edge);transform:translateX(-50%);text-align:center;font-family:var(--tech);color:var(--hud-text);text-shadow:var(--hud-shadow);min-width:clamp(230px,34vmin,380px);padding:.5em 1.2em calc(var(--hud-fs-3) * 3.6);background:radial-gradient(ellipse at 50% 70%,#0a171ea6,#0a171e66 55%,#0a171e00 78%)}
 #fahrt.an{display:block}#fahrt .kopf{display:flex;align-items:flex-end;justify-content:center;gap:1.1em}
 #fahrt .wert b{font-size:calc(var(--hud-fs-1) * 1.35);font-weight:500;line-height:1;font-variant-numeric:tabular-nums}#fahrt .wert small{font-size:var(--hud-fs-3);color:var(--hud-text-dim);margin-left:.35em}
 #fahrt .name{font-size:var(--hud-fs-3);color:var(--hud-text);margin-bottom:.15em}
