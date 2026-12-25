@@ -41,6 +41,7 @@ node tools/test-kulissen-browser.mjs [Bildordner|-] [Karten] [Breite] # Lobby-Hi
 node tools/test-siegerehrung.mjs # Siegerteam in `end`, Rückkehr in die Lobby, alle Siegesposen; im Browser: tools/test-siegerehrung-browser.mjs [Bildordner|-] [Breite] [Spielart] [Bots] [sieg|niederlage]
 node tools/test-shop.mjs     # Shop: jede Ware hat Modell und ID, Käufe, Kisten, Chancen; im Browser: tools/test-shop-browser.mjs [Bildordner] [Siege=30]
 node tools/test-ausweis.mjs  # Spielerkarte: Listen, Bilder, Freischaltung, Speichern, Weitergabe; im Browser: tools/test-ausweis-browser.mjs [Bildordner]
+node tools/test-neues.mjs    # Neuigkeiten: Liste, Patch Notes, Bilder; im Browser: tools/test-neues-browser.mjs [Bildordner|-] [Breite]
 node tools/test-aufgaben.mjs # Tägliche Aufgaben: Auswahl, Zählen, Tageswechsel, Punkte; im Browser: tools/test-aufgaben-browser.mjs [Bildordner]
 node tools/test-clans.mjs    # Clans und Clan-Challenges: Regeln, Zählen, Belohnung; am fertigen Server: tools/test-clans-server.mjs, im Browser: tools/test-clans-browser.mjs [Bildordner]
 node tools/test-emotes.mjs   # Emotes mit Requisiten: keine Sprünge, Füße über dem Boden, Requisiten verschwinden
@@ -226,6 +227,7 @@ Neue Nachrichten in **beiden** Dateien (`gamelogic.js` und `main.js` → `onNet`
 6. **Protokoll:** Im selben Pull Request in `HANDOFF.md` oben eine Zeile ergänzen (Datum, wer, auf wessen Wunsch, was, welche Dateien, was offen ist). Bei Konflikten dort beide Zeilen behalten.
    **Patch Notes sind Pflicht** (Torbens Wunsch vom 22.12.2026), sobald ein Pull Request etwas am Spiel ändert: `**Titel** (auf … Wunsch, #Nr): **Patch Notes:** Text. **Technik:** …`. Titel und Text zeigt der Lobby-Reiter „Neuigkeiten“ allen Spielern, `tools/neues.mjs` holt sie beim Bauen.
    Ein bis drei einfache Sätze: was neu ist, was man davon hat, welche Taste oder welches Menü. Keine Dateinamen, keine internen Begriffe, keine `**` im Text. Bei Fehlern sagen, was vorher schiefging. Geänderte Spielwerte mit alt und neu nennen.
+   **Bild dazu** (Torbens Wunsch vom 25.12.2026), wenn man die Änderung sehen kann: `node tools/neues.mjs bild "<Titel>" <Aufnahme>` legt es verkleinert unter `texturen/neues/` ab, ein zweites mit angehängter `2`. Der Dateiname entsteht aus dem Titel, mehr ist nicht nötig. Wer den Titel ändert, benennt das Bild mit um. Das neueste Update steht samt Bild auf dem Startbildschirm der Lobby.
    Steht in der Klammer „auf Torbens Wunsch“, unterschreibt `tools/neues.mjs` den Text von selbst mit „– Krewan“ (Torbens Wunsch). Die Patch Notes von Kais Seite bleiben ohne Unterschrift.
    Ändert sich für Spieler nichts, statt der Patch Notes `Kein Spielcode.` schreiben, dann fehlt die Zeile dort. Vorschau der ganzen Liste nach dem Merge: `node tools/neues.mjs`. Den Wortlaut kann man später verbessern, es gilt immer der heutige Stand der Zeile.
 7. Bestehende Spielwerte (Waffenschaden, Zonenzeiten …) nur ändern, wenn Kai es verlangt; dann im Protokoll nennen.
