@@ -64,6 +64,7 @@ import { createSoundViz } from './game/soundViz.js';
 import { createAudioSettings } from './ui/audioSettings.js';
 import { createMenue } from './ui/menue.js';
 import { createFps } from './ui/fps.js';
+import { createStartWarten } from './ui/startWarten.js';
 import { createLeistung } from './ui/leistung.js';
 import { messung } from './game/messung.js';
 import { createTrefferanzeige } from './ui/trefferanzeige.js';
@@ -149,6 +150,7 @@ world.colliders.length = 0;
 grafik.onStufe(q => { world.gras?.userData.dichte(q.gras, q.grasweite); detailweite.wert = q.detail; });
 // Andere Texturgröße oder Filterung gilt sofort. Nicht, wenn nur die Automatik heruntergeht: Das Umladen ruckelt.
 grafik.onStufe(q => { if (grafik.wahl === 'auto' && grafik.stufe !== 'hoch' || q.textur === texturWahl.textur && q.filter === texturWahl.filter) return; texturWahl = q; texturenBereit.then(() => ladeTexturen(TEXTUREN, q.textur, q.filter)).catch(e => console.warn('Texturen', e)); });
+let vorgewaermt = null; // Shader der neuen Karte, läuft im Hintergrund (geladenMelden)
 /** Kartenwechsel: Welt, Kollision, Kisten, Bodenbeute, Minikarte und Inselkarte neu aufbauen. */
 function switchWorld(id) {
   id = cleanMap(id); if (id === world.map) return false;
@@ -158,7 +160,7 @@ function switchWorld(id) {
   for (const iid of [...items.keys()]) removeItem(iid);
   for (const [rid, r] of remotes) if (r.dummy) removeRemote(rid);
   teamMap.refresh(); blood.clear(); interaktiv.neueWelt(); stadtleben.neueWelt(); nahverkehr.neueWelt(); rolltreppen.neueWelt(); geraete.neueWelt(); zerstoerung.neueWelt(); grafik.neueWelt(world.terrain); world.gras?.userData.dichte(grafik.qualitaet.gras, grafik.qualitaet.grasweite);
-  if (lobby.visible) grafik.vorwaermen().catch(e => console.warn('Vorwärmen', e)); // neue Shader übersetzen, solange noch die Lobby zu sehen ist
+  vorgewaermt = lobby.visible || zusammen() ? grafik.vorwaermen().catch(e => console.warn('Vorwärmen', e)) : null; // neue Shader übersetzen, solange noch die Lobby zu sehen ist oder andere auch noch laden
   return true;
 }
 const _bo = new THREE.Vector3(), _bd = new THREE.Vector3(0, -1, 0);
@@ -980,7 +982,17 @@ function karteWaehlen(id) { if (me.id !== game.host) return; const art = modusBy
 // Beim Durchblättern zählt nur die letzte Karte: gebaut (und an den Server geschickt) wird erst nach kurzer Pause oder beim Start
 let kartenWunsch = null, kartenTimer = 0;
 function karteSenden() { clearTimeout(kartenTimer); if (!kartenWunsch) return; const map = kartenWunsch; kartenWunsch = null; net.send({ t: 'settings', map }); }
-function rundeStarten() { karteSenden(); net.send({ t: 'start' }); }
+function rundeStarten() { karteSenden(); net.send(startWarten.laeuft ? { t: 'start', ohne: 1 } : { t: 'start' }); }
+/** Spielen noch andere Menschen in dieser Lobby? */
+function zusammen(l = game.lobby) { return l.some(p => p.id !== me.id && !p.bot); }
+/** Dem Server melden, dass die Karte steht: Er beginnt die Runde erst, wenn das alle getan haben. Zu mehreren zählen auch Texturen und Shader dazu, höchstens LADEN_MAX. */
+const LADEN_MAX = 20000;
+function geladenMelden(map, mehrere) {
+  const fertig = () => net.send({ t: 'karteFertig', map }); if (!mehrere) { fertig(); return; }
+  Promise.race([Promise.allSettled([texturenBereit, vorgewaermt]), new Promise(f => setTimeout(f, LADEN_MAX))]).then(fertig);
+}
+const startWarten = createStartWarten({ ich: () => me.id, name: id => game.lobby.find(p => p.id === id)?.name || 'Jemand', leitet: () => me.id === game.host, jetzt: () => Date.now() + (game.timeOffset || 0),
+  bereit: () => { if (lobby.visible) lobby.hide(); } }); // wer fertig ist, wartet auf dem Übungsplatz
 // Spielart wählen (nur Host, nur in der Lobby), ebenfalls gemerkt. Der Server wechselt dazu selbst auf die passende Karte.
 function rememberArt(id) { chosenArt = id; try { localStorage.setItem('ww-spielart', id); } catch (e) {} }
 function sendArt(id) {
@@ -1089,6 +1101,7 @@ function zustellen(m) {
   if (kartenbau) { kartenbau.push(m); return; }
   const ziel = m.t === 'map' || m.t === 'welcome' && (!istHostWahl(m) || wunschKarte() === cleanMap(m.map)) ? cleanMap(m.map) : null;
   if (!ziel || ziel === world.map || SHOT) { still(() => verarbeiten(m)); return; }
+  if (m.t === 'welcome') net.send({ t: 'laedt', map: ziel }); // ein Start wartet auch auf Leute, die gerade erst dazukommen
   kartenbau = []; $('laden').querySelector('b').textContent = mapName(ziel); $('laden').hidden = false;
   let los = () => {
     los = () => {}; const rest = kartenbau; kartenbau = null; messung.ereignis('Karte ' + ziel);
@@ -1134,6 +1147,7 @@ function verarbeiten(m) {
       if (hostPick && !SHOT) {
         net.send({t:'settings',teamSize:+$('mode').value,botCount:clampBots(+$('bots').value)});
       }
+      if (world.map === game.map) geladenMelden(m.map, zusammen(m.players));
       if (hostPick) net.send({ t: 'settings', map: wunschKarte(), ...(!SHOT && { spielart: chosenArt }) });
       if (hostPick && !SHOT && wunschTeam && modusById(chosenArt).teams) net.send({ t: 'team', team: wunschTeam });
       break;
@@ -1142,7 +1156,7 @@ function verarbeiten(m) {
       fahrzeuge.leeren(); // die neuen Fahrzeuge schickt der Server, sobald die Karte steht
       if (!kartenWunsch || game.zufall) game.map = cleanMap(m.map);
       if (switchWorld(m.map)) toast(`Karte: ${mapName(m.map)}`, '#7fe0ff');
-      net.send({ t: 'karteFertig', map: m.map }); // der Rundenstart wartet bei einem Kartenwechsel darauf
+      geladenMelden(m.map, zusammen());
       for (const iid of [...items.keys()]) removeItem(iid);
       if (game.phase === 'lobby') { for (const [rid, r] of remotes) if (r.dummy) removeRemote(rid); if (schiessstand.drin()) platz = m.spawn; else spawnAt(m.spawn); addDummies(); }
       hudLobby(); hudParty(); break;
@@ -1207,8 +1221,9 @@ function verarbeiten(m) {
       else { if (m.killer === me.id && me.inMatch) { fortschritt(v?.zombie ? Fortschritt.addZombie(game.spielart, me.kills) : Fortschritt.addKill(game.spielart, me.kills, !!v && !v.bot)); tagwerk.kill(v, m.w); } const r = remotes.get(m.victim); if (r) { r.meinTreffer = null; r.killerPos = kp; r.bleedOut = m.bleed; r.alive = false; r.bleed = null; r.down = null; } if (me.helping && me.helping.id === m.victim) me.helping = null; if (m.killer === me.id && !v?.zombie) toast(`Du hast ${v ? v.name : 'jemanden'} eliminiert`, '#f5a623'); }
       break;
     }
+    case 'warten': startWarten.setze(m); break; // Rundenstart wartet auf Leute, die noch laden
     case 'phase': {
-      ehrungAus();
+      ehrungAus(); startWarten.setze(null);
       teamMap.clearPings(); if (m.phase === 'bus' || m.phase === 'arena' || m.phase === 'lobby') { interaktiv.stand(); nahverkehr.stand(); geraete.stand(); zerstoerung.zuruecksetzen(); }
       if (m.phase === 'bus' || m.phase === 'lobby') { gear.clearDeployables(); $('spectating').textContent=''; blood.clear(); effekte.leeren(); me.collapse = null; me.deathT = -1; me.wantSpectate = false; me.down = null; me.helping = null; for (const r of remotes.values()) { r.collapse = null; r.bleed = null; r.down = null; } }
       if (m.phase === 'bus') {

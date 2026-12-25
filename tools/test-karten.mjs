@@ -57,6 +57,7 @@ try {
     const chests = spots.filter(s => s.kind === 'chest').length, crates = spots.filter(s => s.kind === 'crate').length;
     assert.ok(chests >= 40 && crates >= 25, `${id}: ${chests} Truhen, ${crates} Kisten`);
 
+    for (const box of [host, guest]) game.handle(box, { t: 'karteFertig', map: id }); // beide haben geladen
     game.handle(host, { t: 'start' });
     assert.equal(game.phase, 'match');
     const half = WORLD_SIZE / 2;
@@ -82,6 +83,7 @@ try {
   const gast = inbox('Spät'); wahl({ spielart: 'tdm' }, 'louvre'); game.join(gast, 'Spät'); assert.equal(gast.list[0].map, 'louvre'); game.leave(gast); wahl({ spielart: 'royale' }, 'insel');
   // Zufällige Karte: vor jeder Runde neu ausgelost, passend zur Spielart, nie zweimal dieselbe, Start erst wenn alle gebaut haben
   const start = (art) => {
+    for (const p of game.players.values()) if (!p.bot) game.handle(p.conn, { t: 'karteFertig', map: game.map }); // die Karte aus der Lobby steht schon
     host.list.length = 0; game.handle(host, { t: 'start' });
     const m = host.list.find(x => x.t === 'map'), id = game.map;
     if (m) {
@@ -96,8 +98,8 @@ try {
     let davor = null; const gesehen = new Set(); for (let i = 0; i < 12; i++) { const id = start(art); assert.notEqual(id, davor); gesehen.add(id); davor = id; }
     assert.ok(gesehen.size >= 3, [...gesehen].join()); assert.ok(host.list.at(-1).zufall, 'bleibt nach der Runde gewählt');
   }
-  game.handle(host, { t: 'settings', spielart: 'royale', map: 'fjord' }); assert.ok(!game.zufall); // Wer nie fertig wird, hält die Runde nur 20 s auf
-  game.gespielt = 'fjord'; game.handle(host, { t: 'settings', map: 'zufall' }); game.handle(host, { t: 'start' }); assert.equal(game.phase, 'lobby'); now += 20000; tick(); assert.equal(game.phase, 'match'); game.backToLobby(); wahl({ map: 'insel' }, 'insel');
+  game.handle(host, { t: 'settings', spielart: 'royale', map: 'fjord' }); assert.ok(!game.zufall); // Wer nie fertig wird, hält die Runde zu mehreren höchstens 90 s auf
+  game.gespielt = 'fjord'; game.handle(host, { t: 'settings', map: 'zufall' }); game.handle(host, { t: 'start' }); assert.equal(game.phase, 'lobby'); now += 20000; tick(); assert.equal(game.phase, 'lobby', 'nach 20 s noch nicht'); now += 70000; tick(); assert.equal(game.phase, 'match'); game.backToLobby(); wahl({ map: 'insel' }, 'insel');
   assert.equal(game.map, 'insel'); assert.equal(LOBBY.x, 40); assert.equal(LOBBY.z, 418);
   console.log('OK · Kartenwahl, Spätbeitritt, Beute, Bots, Zone und Rückkehr zur Lindenau-Insel');
 } finally { Math.random = random; }

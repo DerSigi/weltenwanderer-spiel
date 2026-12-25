@@ -32,6 +32,7 @@ tools/test-zuschauen.mjs
 tools/test-ping.mjs
 tools/test-karten.mjs
 tools/test-moduswechsel.mjs
+tools/test-startwarten.mjs
 tools/test-kisten-raster.mjs
 tools/test-kapsel.mjs
 tools/test-treppen.mjs
