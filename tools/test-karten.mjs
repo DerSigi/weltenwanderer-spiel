@@ -57,6 +57,7 @@ try {
     const chests = spots.filter(s => s.kind === 'chest').length, crates = spots.filter(s => s.kind === 'crate').length;
     assert.ok(chests >= 40 && crates >= 25, `${id}: ${chests} Truhen, ${crates} Kisten`);
 
+    for (const box of [host, guest]) game.handle(box, { t: 'karteFertig', map: id }); // beide haben geladen
     game.handle(host, { t: 'start' });
     assert.equal(game.phase, 'match');
     const half = WORLD_SIZE / 2;
@@ -82,6 +83,7 @@ try {
   const gast = inbox('Spät'); wahl({ spielart: 'tdm' }, 'louvre'); game.join(gast, 'Spät'); assert.equal(gast.list[0].map, 'louvre'); game.leave(gast); wahl({ spielart: 'royale' }, 'insel');
   // Zufällige Karte: vor jeder Runde neu ausgelost, passend zur Spielart, nie zweimal dieselbe, Start erst wenn alle gebaut haben
   const start = (art) => {
+    for (const p of game.players.values()) if (!p.bot) game.handle(p.conn, { t: 'karteFertig', map: game.map }); // die Karte aus der Lobby steht schon
     host.list.length = 0; game.handle(host, { t: 'start' });
     const m = host.list.find(x => x.t === 'map'), id = game.map;
     if (m) {
