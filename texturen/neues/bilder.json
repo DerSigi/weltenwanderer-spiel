@@ -1,0 +1,14 @@
+{
+  "Geldraub in der Notenbank": ["karten/bank"],
+  "Freie Türen auf den kleinen Karten": ["karten/alcatraz"],
+  "Neue Karte Burg Himeji": ["karten/himeji"],
+  "Neue Karte Luxor": ["karten/luxor"],
+  "Neue Karte: Ahrweiler": ["karten/ahrweiler"],
+  "Neue Karte Grand Central": ["karten/grandcentral"],
+  "Neue Karte Reichstag": ["karten/reichstag"],
+  "Neue Karte Oktoberfest": ["karten/wiesn"],
+  "Weniger Grafikdaten beim Umschauen in Eisenhafen": ["karten/stadt"],
+  "Vier neue Karten nach echten Orten": ["karten/weisseshaus", "karten/bank", "karten/alcatraz", "karten/louvre"],
+  "Sieben neue Spielarten": ["karten/viertel"],
+  "Neue Karte Eisenhafen": ["karten/stadt"]
+}
