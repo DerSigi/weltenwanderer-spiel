@@ -5,6 +5,7 @@
 //              Client → Server: einsteigen {f}, aussteigen, sitzwechsel, fahrt {z, h}, fztreffer {f, dmg}, hupe
 import { heightAt, WATER_LEVEL, MAP_ID, extraMap } from '../world/terrain.js';
 import { FAHRZEUGE, BORDWAFFEN, stellplaetze, neuerZustand, simuliere, ruht, packen, entpacken, zurWelt, insFahrzeug, sitzPunkt, bodenUnter, RUHE } from '../game/fahrphysik.js';
+import { NICHT_IM_ROYALE } from '../game/fahrzeugDaten.js';
 import { bordNachricht, durchschlag, tickGranaten } from './bordwaffen.js';
 
 export const TODESART = { unfall: 'Unfall', ueberfahren: 'Überfahren', explosion: 'Fahrzeugexplosion', bombe: 'Sprengsatz', zombie: 'Zombie', saeure: 'Säure', kanone: 'Panzerkanone', turmmg: 'Turm-MG', bordkanone: 'Bordkanonen' };
@@ -15,11 +16,12 @@ export const fahrzeugListe = (game) => [...game.fz.values()].map(info);
 export const andere = (game, f) => [...game.fz.values()].filter(o => o !== f);
 export const sitzOrt = (f, i) => zurWelt(f.z, sitzPunkt(FAHRZEUGE[f.a], f.z, i));
 
-/** Alle Fahrzeuge auf ihre Stellplätze (Start, neue Runde, neue Karte). */
+/** Alle Fahrzeuge auf ihre Stellplätze (Start, neue Runde, neue Karte). In der Runde Battle Royale fehlen die aus NICHT_IM_ROYALE; game.alleFahrzeuge = true (Tests) hebt das auf. */
 export function aufstellen(game, neu = false) {
   if (neu || !game.plaetze) game.plaetze = game.collision && !extraMap()?.arena ? stellplaetze(game.collision) : []; // die kleinen Häuserkampf-Karten bleiben ohne Fahrzeuge
   for (const p of game.players.values()) p.sitz = null;
-  game.granaten = []; game.fz.clear(); game.plaetze.forEach((p, i) => game.fz.set(i + 1, { id: i + 1, a: p.a, z: neuerZustand(p.x, p.y, p.z, p.ya), hp: FAHRZEUGE[p.a].hp, s: FAHRZEUGE[p.a].sitze.map(() => 0), wrack: 0, platz: p, opfer: new Map(), ...(vorrat(p.a) && { mun: vorrat(p.a) }) }));
+  const ohne = game.phase === 'match' && !game.modus && !game.alleFahrzeuge ? NICHT_IM_ROYALE : [];
+  game.granaten = []; game.fz.clear(); game.plaetze.filter(p => !ohne.includes(p.a)).forEach((p, i) => game.fz.set(i + 1, { id: i + 1, a: p.a, z: neuerZustand(p.x, p.y, p.z, p.ya), hp: FAHRZEUGE[p.a].hp, s: FAHRZEUGE[p.a].sitze.map(() => 0), wrack: 0, platz: p, opfer: new Map(), ...(vorrat(p.a) && { mun: vorrat(p.a) }) }));
   if (game.players.size) game.broadcast({ t: 'fahrzeuge', l: fahrzeugListe(game) });
 }
 /** Im Browser tauscht main.js die Kollisionswelt erst nach der Nachricht `map`: solange warten. */

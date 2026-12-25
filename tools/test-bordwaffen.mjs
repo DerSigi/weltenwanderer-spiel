@@ -15,7 +15,7 @@ let now = 100000; const K = BORDWAFFEN.kanone, B = BORDWAFFEN.bordkanone, H = 29
 const netz = () => { const l = []; return { l, send: s => l.push(JSON.parse(s)), letzte: t => l.filter(m => m.t === t).at(-1) }; }, tick = (g, n = 1) => { while (n--) { now += 100; g.tick(); } };
 /** Duell: A sitzt im Fahrzeug `art`, B steht (state.p) wo der Versuch ihn braucht. */
 function duell(art, platz = 0) {
-  const g = new GameServer(col); g.map = 'insel'; g.now = () => now; g.botCount = 0; const a = netz(), b = netz(), p = g.join(a, 'A'), q = g.join(b, 'B'); g.teamSize = 1; g.startMatch();
+  const g = new GameServer(col); g.map = 'insel'; g.now = () => now; g.botCount = 0; g.alleFahrzeuge = true; const a = netz(), b = netz(), p = g.join(a, 'A'), q = g.join(b, 'B'); g.teamSize = 1; g.startMatch();
   const f = [...g.fz.values()].find(f => f.a === art); p.state = { p: [f.z.x + 2, f.z.y, f.z.z], po: 'idle' }; q.state = { p: [f.z.x + 300, 0, f.z.z], po: 'idle' }; g.handle(a, { t: 'einsteigen', f: f.id }); assert.equal(p.sitz?.f, f.id);
   while (p.sitz.i !== platz) g.handle(a, { t: 'sitzwechsel' }); return { g, a, b, p, q, f };
 }
