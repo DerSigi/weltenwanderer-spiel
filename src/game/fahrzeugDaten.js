@@ -90,3 +90,5 @@ export const BORDWAFFEN = {
   bordkanone: { name: 'Bordkanonen', takt: 0.07, dauer: 3.2, mun: 420, spread: 0.45, range: 600, dmg: 22, fz: 36, durch: 2.5, zoom: 1.7, sound: 'lmg' }, // durch: Panzerung schützt schlechter
 };
 export const FAHRZEUG_ARTEN = Object.keys(FAHRZEUGE);
+/** Stehen nicht in Runden Battle Royale (Torbens Wunsch, #217), sind aber fertig und überall sonst einsetzbar. Leere Liste = wieder dabei. */
+export const NICHT_IM_ROYALE = ['panzer', 'jet'];

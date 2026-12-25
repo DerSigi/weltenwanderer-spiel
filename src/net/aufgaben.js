@@ -4,7 +4,7 @@
 // Die Punkte werden beim Erfüllen festgeschrieben: Wer hier Belohnungen ändert, ändert nichts an schon verdienten Punkten.
 
 export const PUNKTE = { leicht: 1, mittel: 1, schwer: 2 };
-const PISTOLEN = ['stechling', 'donnerhahn'], MP = ['wespe'], GEWEHRE = ['grenzer', 'dreischlag'], FLINTEN = ['flintbuechse', 'doppelzorn'], SCHARF = ['falkenauge'], MESSER = ['messer'], MG = ['hornisse'], BORD = ['kanone', 'turmmg', 'bordkanone'];
+const PISTOLEN = ['stechling', 'donnerhahn'], MP = ['wespe'], GEWEHRE = ['grenzer', 'dreischlag'], FLINTEN = ['flintbuechse', 'doppelzorn'], SCHARF = ['falkenauge'], MESSER = ['messer'], MG = ['hornisse'];
 export const FERN = 40; // Meter, ab denen eine Eliminierung als weit entfernt zählt
 export const NAH = 8; // Meter, bis zu denen sie als nah zählt
 const mit = (liste) => (e) => +liste.includes(e.w);
@@ -35,13 +35,13 @@ export const AUFGABEN = {
     { id: 'marken', was: 'marke', ziel: 8, text: 'Hebe 8 Marken auf', wo: 'Marken sammeln' },
     { id: 'messer', was: 'kill', ziel: 3, gruppe: 'messer', text: 'Eliminiere 3 Gegner mit dem Messer', zaehlt: mit(MESSER) },
     { id: 'gewehr', was: 'kill', ziel: 10, text: 'Eliminiere 10 Gegner mit AR-556 oder BR-7', zaehlt: mit(GEWEHRE) },
-    { id: 'flinte', was: 'kill', ziel: 5, text: 'Eliminiere 5 Gegner mit einer Schrotflinte', zaehlt: mit(FLINTEN) },
+    { id: 'flinte', was: 'kill', ziel: 5, gruppe: 'flinte', text: 'Eliminiere 5 Gegner mit einer Schrotflinte', zaehlt: mit(FLINTEN) },
   ],
   schwer: [
     { id: 'royale', was: 'sieg', ziel: 1, text: 'Gewinne eine Runde Battle Royale', wo: 'Battle Royale', zaehlt: (e) => +(e.art === 'royale') },
     { id: 'scharf', was: 'kill', ziel: 4, gruppe: 'fern', text: 'Eliminiere 4 Gegner mit dem Scharfschützengewehr', zaehlt: mit(SCHARF) },
     { id: 'arten', was: 'kill', ziel: 4, hoechst: true, text: 'Eliminiere Gegner mit 4 verschiedenen Waffen in einer Runde', zaehlt: (e) => e.arten },
-    { id: 'bord', was: 'kill', ziel: 3, text: 'Eliminiere 3 Gegner mit den Waffen von Panzer oder Jagdflugzeug', wo: 'Battle Royale', zaehlt: mit(BORD) },
+    { id: 'flinteviel', was: 'kill', ziel: 10, gruppe: 'flinte', text: 'Eliminiere 10 Gegner mit einer Schrotflinte', zaehlt: mit(FLINTEN) }, // Platz der Aufgabe mit den Bordwaffen (kanone, turmmg, bordkanone), die ohne Panzer und Jagdflugzeug im Battle Royale (#217) nicht zu schaffen ist
     { id: 'kopfviel', was: 'kill', ziel: 12, gruppe: 'kopf', text: 'Eliminiere 12 Gegner mit einem Kopftreffer', zaehlt: (e) => +!!e.kopf },
     { id: 'gungame', was: 'sieg', ziel: 1, text: 'Gewinne eine Runde Gungame', wo: 'Gungame', zaehlt: (e) => +(e.art === 'gungame') },
     { id: 'laufviel', was: 'kill', ziel: 8, hoechst: true, text: 'Schaffe 8 Eliminierungen, ohne zu sterben', zaehlt: (e) => e.serie },

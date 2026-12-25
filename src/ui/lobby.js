@@ -28,7 +28,7 @@ import { kontoName } from '../game/konto.js';
 import { createBuehne } from './buehne.js';
 import { klappe, klappKopf } from './freunde.js';
 import { createStatistik } from './statistik.js';
-import { zeigeNeues } from './neuigkeiten.js';
+import { zeigeNeues, neuestesKarte } from './neuigkeiten.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -438,6 +438,8 @@ export function createLobby({ onLook, onEmote, poseOf, sound = null, renderer = 
     if (name === 'neues') zeigeNeues($('lbNeues'), esc);
   }
   intro.querySelector('.lb-tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) tab(b.dataset.tab); });
+
+  neuestesKarte($('lbNeu'), esc, () => { tab('neues'); zeigeNeues($('lbNeues'), esc, true); });
 
   hudLevel(); rebuild(); setMyTag();
   const q = new URLSearchParams(location.search);

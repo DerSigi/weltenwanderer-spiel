@@ -4,6 +4,8 @@
 //   Fehlt die Zeile, steht der Titel des Pull Requests da. Es gilt der heutige Wortlaut, Patch Notes lassen sich also nachträglich verbessern.
 // - Bringt er eine neue Version in neuigkeiten.json mit, fasst die alles davor zusammen, und die Zählung der Updates beginnt neu.
 // Ohne Git (ZIP) oder ohne die ältere Historie bleiben die Versionen aus neuigkeiten.json.
+// Bilder: texturen/neues/<kennung(Titel)>.webp gehört von selbst zum Punkt mit diesem Titel, weitere heißen …-2.webp, …-3.webp. Ausnahmen und schon vorhandene
+// Kartenbilder („karten/<id>“) stehen in texturen/neues/bilder.json. Einbauen: node tools/neues.mjs bild "<Titel>" <Bilddatei> [Nummer]
 // Ansehen: node tools/neues.mjs
 import fs from 'node:fs'; import path from 'node:path'; import { execFileSync } from 'node:child_process'; import { fileURLToPath } from 'node:url';
 const ORDNER = fileURLToPath(new URL('..', import.meta.url)), SPIEL = /^(src|texturen|klaenge|desktop|Spielrunde)\/(?!.*\.md$)|^index\.template\.html$/;
@@ -25,8 +27,26 @@ function kurz(text) {
   for (const s of t.split(/(?<=[.!?])\s+(?=[A-ZÄÖÜ„])/)) { if (/`|\.m?js\b|\bClaude\b|unverändert\.$|^Offen\b/.test(s)) continue; if (aus && aus.length + s.length > 260) break; aus += (aus ? ' ' : '') + s; }
   return aus;
 }
+/** Dateiname zu einem Titel: „Neue Karte: Luxor“ → neue-karte-luxor */
+export const kennung = (titel) => titel.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').normalize('NFD').replace(/[\u0300-\u036f’']/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const BILDORDNER = path.join('texturen', 'neues');
+/** Hängt an jeden Punkt mit Bildern deren Namen: [Titel, Text, [Bild, …]] */
+function bebildern(liste, ordner) {
+  const o = path.join(ordner, BILDORDNER), da = (n) => fs.existsSync(path.join(o, n + '.webp')), fest = fs.existsSync(path.join(o, 'bilder.json')) ? JSON.parse(fs.readFileSync(path.join(o, 'bilder.json'), 'utf8')) : {};
+  for (const u of liste) u.punkte = u.punkte.map(([titel, text]) => {
+    const k = kennung(titel), bilder = [...(da(k) ? [k] : []), ...(fest[titel] || [])];
+    for (let i = 2; da(`${k}-${i}`); i++) bilder.push(`${k}-${i}`);
+    return bilder.length ? [titel, text, bilder] : [titel, text];
+  });
+  return liste;
+}
+/** Die gebrauchten Bilder aus texturen/neues/ als data-Adressen, Kartenbilder hat das Spiel schon */
+export function neuesBilder(liste, ordner = ORDNER) {
+  const namen = new Set(liste.flatMap(u => u.punkte.flatMap(p => p[2] || [])).filter(n => !n.startsWith('karten/')));
+  return Object.fromEntries([...namen].map(n => [n, 'data:image/webp;base64,' + fs.readFileSync(path.join(ordner, BILDORDNER, n + '.webp'), 'base64')]));
+}
 const punkt = ([titel, text]) => [titel, text && text[0].toUpperCase() + text.slice(1)];
-/** Neueste zuerst: [{ zeit? (Sekunden), datum?, version?, punkte: [[Titel, Text]] }]. Erst jedes Update seit der letzten Version, dann die Versionen. */
+/** Neueste zuerst: [{ zeit? (Sekunden), datum?, version?, punkte: [[Titel, Text, Bilder?]] }]. Erst jedes Update seit der letzten Version, dann die Versionen. */
 export function neues(ordner = ORDNER) {
   const git = (...a) => execFileSync('git', a, { cwd: ordner, encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'] });
   const datei = (stand, name) => { try { return git('show', `${stand}:${name}`); } catch { return ''; } }, version = (stand) => JSON.parse(datei(stand, 'neuigkeiten.json') || '[]')[0]?.version;
@@ -42,6 +62,13 @@ export function neues(ordner = ORDNER) {
       updates.push({ zeit: +zeit, punkte: (punkte.length ? punkte : [[titel, heute.get(titel) || '']]).map(punkt) });
     }
   } catch { /* kein Git oder nur ein Teil der Historie */ }
-  return [...updates, ...versionen];
+  return bebildern([...updates, ...versionen], ordner);
 }
-if (process.argv[1] === fileURLToPath(import.meta.url)) for (const u of neues()) console.log(`\n${u.zeit ? new Date(u.zeit * 1000).toLocaleString('de-DE') : u.datum}${u.version ? ' · Version ' + u.version : ''}\n` + u.punkte.map(([t, s]) => `  ${t}${s ? ': ' + s : ''}`).join('\n'));
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const [was, titel, datei, nr] = process.argv.slice(2);
+  if (was === 'bild') { // auf 800 × 450 zuschneiden, braucht ffmpeg
+    const ziel = path.join(ORDNER, BILDORDNER, kennung(titel) + (nr > 1 ? '-' + nr : '') + '.webp'); fs.mkdirSync(path.dirname(ziel), { recursive: true });
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', datei, '-vf', 'scale=800:450:force_original_aspect_ratio=increase:flags=lanczos,crop=800:450', '-frames:v', '1', '-quality', '74', ziel], { stdio: 'inherit' });
+    console.log(path.relative(ORDNER, ziel), Math.round(fs.statSync(ziel).size / 1024), 'KB');
+  } else for (const u of neues()) console.log(`\n${u.zeit ? new Date(u.zeit * 1000).toLocaleString('de-DE') : u.datum}${u.version ? ' · Version ' + u.version : ''}\n` + u.punkte.map(([t, s, b]) => `  ${b ? `[${b.length} ${b.length > 1 ? 'Bilder' : 'Bild'}] ` : ''}${t}${s ? ': ' + s : ''}`).join('\n'));
+}
