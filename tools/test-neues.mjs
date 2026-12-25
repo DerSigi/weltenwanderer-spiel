@@ -1,6 +1,6 @@
 // Prüft die Liste für den Reiter „Neuigkeiten“ an einem kleinen Git-Repo: node tools/test-neues.mjs
 import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { execFileSync } from 'node:child_process';
-import { neues, protokoll } from './neues.mjs';
+import { kennung, neues, neuesBilder, protokoll } from './neues.mjs';
 const o = fs.mkdtempSync(path.join(os.tmpdir(), 'ww-neues-')); let uhr = 1700000000, nr = 0;
 const git = (...a) => execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', '-c', 'commit.gpgsign=false', ...a], { cwd: o, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, GIT_COMMITTER_DATE: `${++uhr} +0000`, GIT_AUTHOR_DATE: `${uhr} +0000` } });
 const schreib = (name, text) => { fs.mkdirSync(path.dirname(path.join(o, name)), { recursive: true }); fs.writeFileSync(path.join(o, name), text); };
@@ -25,11 +25,20 @@ try {
   pr('Zwei', { 'texturen/a.webp': '1' }, '**Eins**: a.', '**Umbau** (#7): Kein Spielcode.', '**Zwei**: b.'); assert.deepEqual(titel(), ['Eins + Zwei', 'Ohne Protokollzeile', 'Leiser Motor', '1.1: Punkt 1.1', '1.0: Punkt 1.0']);
   pr('Patch', { 'src/a.js': '5' }, '**Sprung** (auf Kais Wunsch, #9): **Patch Notes:** Du springst jetzt höher (1,2 m). **Technik:** Wert in `bewegung.js`.'); assert.deepEqual(neues(o)[0].punkte, [['Sprung', 'Du springst jetzt höher (1,2 m).']], 'Patch Notes gehen vor');
   schreib('HANDOFF.md', fs.readFileSync(path.join(o, 'HANDOFF.md'), 'utf8').replace('**Eins**: a.', '**Eins**: a.\n- 2026-12-22 · Claude · **Eins**: **Patch Notes:** Besser erklärt.')); assert.equal(neues(o)[1].punkte[0][1], 'Besser erklärt.', 'nachträglich verbessert, auch bei doppelter Zeile'); git('checkout', '-q', 'HANDOFF.md');
+  // Bilder: nach dem Titel benannt, weitere mit Nummer, Ausnahmen in bilder.json
+  assert.equal(kennung('Käpt’n Größe: „Neu“ – 2 Türen'), 'kaeptn-groesse-neu-2-tueren');
+  for (const n of ['sprung', 'sprung-2', 'fremd']) schreib(`texturen/neues/${n}.webp`, n); schreib('texturen/neues/bilder.json', '{"Zwei":["karten/luxor","sprung"]}');
+  assert.deepEqual(neues(o)[0].punkte[0][2], ['sprung', 'sprung-2']); assert.deepEqual(neues(o)[1].punkte.map(p => p[2]), [undefined, ['karten/luxor', 'sprung']]);
+  assert.deepEqual(Object.keys(neuesBilder(neues(o), o)), ['sprung', 'sprung-2'], 'nur gebrauchte Bilder, Kartenbilder hat das Spiel schon'); fs.rmSync(path.join(o, 'texturen/neues'), { recursive: true });
   git('checkout', '-q', '-b', 'arbeit', 'main~1'); git('merge', '-q', '--no-ff', '-m', 'main übernommen', 'main'); assert.equal(titel()[0], 'Sprung', 'gilt auch auf einem Arbeitsbranch');
   fs.rmSync(path.join(o, '.git'), { recursive: true }); assert.deepEqual(titel(), ['1.1: Punkt 1.1', '1.0: Punkt 1.0'], 'ohne Git bleiben die Versionen');
   const signiert = (wunsch, text) => protokoll(`- 2026-12-22 · Claude · **A** (${wunsch}, #1): **Patch Notes:** ${text} **Technik:** x.`).get('A');
   assert.equal(signiert('auf Torbens Wunsch', 'Neu.'), 'Neu. – Krewan'); assert.equal(signiert('auf Torbens Wunsch', 'Neu. – Krewan'), 'Neu. – Krewan', 'nicht doppelt'); assert.equal(signiert('auf Kais Wunsch', 'Neu für Torbens Wunsch.'), 'Neu für Torbens Wunsch.', 'nur Torbens Seite');
   assert.equal(protokoll('- 2026-12-22 · ChatGPT · **Menü** (auf Kais Wunsch, #1). Alle sehen die Karte. Offen bleibt ein Test.').get('Menü'), 'Alle sehen die Karte.', 'Punkt statt Doppelpunkt');
   assert(protokoll(fs.readFileSync(new URL('../HANDOFF.md', import.meta.url), 'utf8')).size > 20, 'Format der Protokollzeilen in HANDOFF.md');
-  console.log('Neuigkeiten: Updates, Protokollzeilen und Versionen stimmen');
+  // Die echten Bilder: jeder Name in bilder.json gibt es, keines ist zu groß
+  const bo = new URL('../texturen/neues/', import.meta.url), wurzel = new URL('../texturen/', import.meta.url);
+  for (const [t, l] of Object.entries(JSON.parse(fs.readFileSync(new URL('bilder.json', bo), 'utf8')))) for (const n of l) assert(fs.existsSync(new URL((n.startsWith('karten/') ? n : 'neues/' + n) + '.webp', wurzel)), `Bild ${n} zu „${t}“ fehlt`);
+  for (const n of fs.readdirSync(bo)) assert(fs.statSync(new URL(n, bo)).size < 120e3, `texturen/neues/${n} ist zu groß, mit „node tools/neues.mjs bild“ einbauen`);
+  console.log('Neuigkeiten: Updates, Bilder, Protokollzeilen und Versionen stimmen');
 } finally { fs.rmSync(o, { recursive: true, force: true }); }

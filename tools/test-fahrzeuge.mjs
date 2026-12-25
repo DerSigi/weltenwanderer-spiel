@@ -7,6 +7,7 @@ import { Collision } from '../src/game/collision.js';
 import { buildWorld } from '../src/world/world.js';
 import { heightAt } from '../src/world/terrain.js';
 import { FAHRZEUGE, packen, neuerZustand, simuliere, fussgaenger, strahlTreffer, zurWelt, insFahrzeug } from '../src/game/fahrphysik.js';
+import { NICHT_IM_ROYALE } from '../src/game/fahrzeugDaten.js';
 import { makeRng } from '../src/world/noise.js';
 
 const karte = process.argv[3] || 'insel', viel = process.argv[2] === 'bots';
@@ -38,6 +39,10 @@ const neu = () => { const g = new GameServer(col); g.map = karte; g.now = () => 
   p.state = { p: [f.z.x + 1.5, f.z.y, f.z.z], po: 'idle' }; q.state = { p: [f.z.x - 1.5, f.z.y, f.z.z], po: 'idle' }; g.handle(a, { t: 'einsteigen', f: f.id }); g.handle(b, { t: 'einsteigen', f: f.id }); assert.ok(p.sitz && !q.sitz);
   const s = -Math.sin(f.z.ya), c = -Math.cos(f.z.ya); q.state.p = [f.z.x + s * 2, f.z.y, f.z.z + c * 2]; f.z.vx = s * 12; f.z.vz = c * 12; tick(g); assert.equal(q.hp, 100 - 63, 'überfahren'); f.z.vx = f.z.vz = 0; q.state.p[0] += 60;
   g.handle(b, { t: 'fztreffer', f: f.id, dmg: 400 }); g.handle(b, { t: 'fztreffer', f: f.id, dmg: 400 }); assert.ok(!p.alive, 'Explosion tötet Insassen'); assert.equal(a.letzte('kill').killer, q.id); assert.equal(g.phase, 'end');
+}
+{ // Battle Royale ohne Panzer und Jagdflugzeug, alle anderen Fahrzeuge an ihrem Platz; auf dem Übungsplatz und danach stehen wieder alle
+  const g = neu(), a = netz('A'); g.join(a, 'A'); g.join(netz('B'), 'B'); const orte = () => [...g.fz.values()].map(f => `${f.a} ${f.z.x} ${f.z.z}`), vorher = orte(), gesperrt = (o) => NICHT_IM_ROYALE.includes(o.split(' ')[0]); assert.ok(vorher.some(gesperrt));
+  g.startMatch(); assert.deepEqual(orte(), vorher.filter(o => !gesperrt(o))); assert.ok(!a.letzte('fahrzeuge').l.some(f => NICHT_IM_ROYALE.includes(f.a)), 'auch nicht beim Client'); g.backToLobby(); assert.deepEqual(orte(), vorher);
 }
 { // Fußgänger und Strahl
   const z = neuerZustand(0, 0, 0), r = fussgaenger('auto', z, { x: 1, y: 0, z: 0.5 }); assert.ok(r.dx > 0); assert.equal(fussgaenger('auto', z, { x: 4, y: 0, z: 0 }), null); assert.ok(Math.abs(strahlTreffer('auto', z, { x: 5, y: 0.7, z: 0.5 }, { x: -1, y: 0, z: 0 }, 50) - 4.08) < 0.01);

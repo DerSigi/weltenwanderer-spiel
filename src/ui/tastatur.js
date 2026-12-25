@@ -13,7 +13,7 @@ export function createTastatur({ einstellungen }) {
       const l = [...intro.querySelectorAll('.lb-tabs [data-tab]')], i = l.findIndex(b => b.dataset.tab === intro.dataset.tab); if (e.repeat) return;
       l[(i + (e.code === 'KeyE' ? 1 : -1) + l.length) % l.length].click();
     } else if (e.code === 'Escape') { if (e.repeat) return; if (intro.dataset.tab === 'spielen') einstellungen(); else intro.querySelector('.lb-tabs [data-tab=spielen]').click(); } 
-    else if (!pfeile(e, document.activeElement?.closest('.lb-tabs,.arten,.reiter,.lb-grid'))) return;
+    else if (!pfeile(e, document.activeElement?.closest('.lb-tabs,.arten,.reiter,.lb-grid,.ne-liste'))) return;
     e.preventDefault(); e.stopImmediatePropagation();
   }, true);
 }
