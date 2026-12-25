@@ -25,10 +25,10 @@ export const AUFSAETZE = {
   laser:      { name: 'Laser', platz: 'griff', rarity: 'uncommon', fuer: ['stechling', 'flintbuechse', 'wespe', 'grenzer', 'sternbrecher'], werte: { spread: 0.75 }, fuerSchrot: { spread: 0.9 }, text: '25 % weniger Streuung aus der Hüfte (Schrotflinte 10 %)' },
   zweibein:   { name: 'Zweibein', platz: 'griff', rarity: 'rare', fuer: ['grenzer', 'dreischlag'], werte: { tiefRueck: 0.5, tiefStreu: 0.7 }, text: 'Geduckt und liegend halber Rückstoß und 30 % weniger Streuung' },
   erweitert:  { name: 'Großes Magazin', platz: 'magazin', rarity: 'uncommon', fuer: ['stechling', 'flintbuechse', 'wespe', 'grenzer', 'dreischlag', 'hornisse', 'falkenauge', 'sternbrecher'], werte: { reload: 1.1 }, mag: { stechling: 20, flintbuechse: 7, wespe: 40, grenzer: 40, dreischlag: 33, hornisse: 130, falkenauge: 7, sternbrecher: 52 }, text: 'Mehr Schuss im Magazin, Nachladen dauert 10 % länger' },
-  schnell:    { name: 'Schnelllader', platz: 'magazin', rarity: 'rare', fuer: WEAPON_IDS, werte: { reload: 0.78 }, text: 'Nachladen geht 22 % schneller' },
+  schnell:    { name: 'Schnelllader', platz: 'magazin', rarity: 'rare', fuer: ['stechling', 'flintbuechse', 'wespe', 'grenzer', 'dreischlag', 'donnerhahn', 'hornisse', 'falkenauge', 'doppelzorn', 'sternbrecher'], werte: { reload: 0.78 }, text: 'Nachladen geht 22 % schneller' },
 };
 export const AUFSATZ_IDS = Object.keys(AUFSAETZE);
-export const RANG = Object.keys(RARITIES);
+export const RANG = ['common', 'uncommon', 'rare', 'epic', 'legendary']; // beim Laden nichts aus weapons.js benutzen, das lädt über die Modelle diese Datei
 const rang = (id) => RANG.indexOf(AUFSAETZE[id].rarity);
 
 export const passt = (x, w) => !!AUFSAETZE[x]?.fuer.includes(w);
