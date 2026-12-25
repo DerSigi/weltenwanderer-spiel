@@ -26,6 +26,8 @@ import * as F from '../game/fortschritt.js';
 import { aufgabenListe, aufgabenKurz, offeneAufgaben } from './aufgaben.js';
 import { kontoName } from '../game/konto.js';
 import { createBuehne } from './buehne.js';
+import { setzeWelt, welt as weltVon } from './welten.js';
+import { createLagerKamera } from './lagerKamera.js';
 import { klappe, klappKopf } from './freunde.js';
 import { createStatistik } from './statistik.js';
 import { zeigeNeues, neuestesKarte } from './neuigkeiten.js';
@@ -33,6 +35,7 @@ import { zeigeNeues, neuestesKarte } from './neuigkeiten.js';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ctx = (seed, extra = {}) => ({ THREE, toon, palette, mesh, rng: makeRng(seed), ...extra });
+const WERKBANK = ['messer', 'waffe']; // Kategorien, die auf der Werkbank liegen
 const JACKE = 0x3f6fa8; // Jackenfarbe der Grundfigur in der Lobby
 const LOCK_SVG = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 7V5a4 4 0 0 1 8 0v2h1v8H3V7h1Zm2 0h4V5a2 2 0 0 0-4 0v2Z" fill="currentColor"/></svg>';
 
@@ -54,7 +57,7 @@ function messerSchau(id, gross = 5.2) {
 /** renderer = WebGLRenderer des Spiels (sein Bild liegt hinter dem Lobby-Bildschirm), grafik = Zeichenweg des Spiels (nur Qualitätsstufe),
  *  karte = Funktion, die sagt, zu welcher Karte die Kulisse gehört,
  *  bereit = Promise, das nach dem Laden der Texturen erfüllt wird (Umgebungskarte und Vorschaubilder entstehen dann neu). */
-export function createLobby({ onLook, onEmote, poseOf, sound = null, renderer = null, grafik = null, bereit = null, karte = undefined } = {}) {
+export function createLobby({ onLook, onEmote, poseOf, sound = null, renderer = null, grafik = null, bereit = null, karte = undefined, welt = () => 'zufall', weltBild = null } = {}) {
   const intro = $('intro'), canvas = $('lobbyStage');
   const lobby = { active: true, visible: true, connected: false, skinId: F.getAuswahl('skin'), gliderId: F.getAuswahl('gleiter'), poseId: F.getAuswahl('pose'), messerId: F.getAuswahl('messer'), ausweis: F.getAusweis(), emoteId: null, kat: 'skin', kiste: null, preview: null, danceId: null, myName: '' };
   let buehne = null;
@@ -218,18 +221,29 @@ export function createLobby({ onLook, onEmote, poseOf, sound = null, renderer = 
     if (deute(e.code) === 'KeyN') { if (lobby.danceId) lobby.dance(null); else openEmotes(); }
   }, true);
 
+  // ---------- Portal: zeigt die gewählte Welt, beim Wechsel schließt es sich kurz ----------
+  let imPortal = null, auf = 0; const bilder = new Map(), lader = new THREE.TextureLoader();
+  function portalBild(id) { const url = weltBild?.(id); if (!url) return null; if (!bilder.has(url)) { const t = lader.load(url, () => { imPortal = null; }); t.colorSpace = THREE.SRGBColorSpace; bilder.set(url, t); } return bilder.get(url); }
+  function portalTakt(dt) {
+    const id = welt(), P = buehne.teile?.portal; if (id !== document.documentElement.dataset.welt) setzeWelt(id); if (!P) { imPortal = null; auf = 0; return; }
+    const da = imPortal === id; auf = Math.max(0, Math.min(1, auf + (da ? dt / 0.7 : -dt / 0.22)));
+    if (!da && auf <= 0) { imPortal = id; const b = portalBild(id); P.setze({ farbe: weltVon(id).licht, bild: b?.image ? b : null }); buehne.kante.color.set(weltVon(id).licht); }
+    P.setze({ offen: auf >= 1 ? 1 : 1 - Math.pow(1 - auf, 3) });
+  }
   const auswahl = () => intro.dataset.tab === 'spind' || intro.dataset.tab === 'shop';
-  let camZ = 6.3, camY = 1.12, lookY = 0.98, versatz = 0.1;
+  let versatz = 0.1; const fahrt = buehne && createLagerKamera(buehne);
+  /** Zu jedem Reiter gehört ein Ort im Basislager (basislager.js) */
+  const ortVon = () => { const t = intro.dataset.tab; return t === 'shop' ? 'stand' : t === 'spind' ? (WERKBANK.includes(lobby.kat) ? 'werkbank' : 'zelt') : ['fortschritt', 'statistik', 'clan'].includes(t) ? 'tisch' : 'portal'; };
   function resize() { if (buehne && lobby.visible) buehne.groesse(); }
   function placeCamera(dt) {
     const w = innerWidth, h = innerHeight, narrow = w < 900 && h > 480;
-    if (schau) { schau.position.y = 1.0 + Math.sin(last * 0.0012) * 0.02; schau.rotation.y = spin; }
-    const wide = lobby.kat === 'gleiter' && auswahl(), crowd = partyList.length > 0 && intro.dataset.tab === 'spielen';
-    const zt = wide ? 15 : crowd ? 8.4 : 6.3, yt = wide ? 3.0 : 1.12, lt = wide ? 3.0 : 0.98;
-    const k = Math.min(1, dt * 4); camZ += (zt - camZ) * k; camY += (yt - camY) * k; lookY += (lt - lookY) * k; versatz += ((intro.dataset.tab === 'spielen' ? (crowd ? 0.225 : 0.17) : wide ? -0.11 : -0.09) - versatz) * k;
-    const x = narrow ? 0 : 0.95 * camZ / 6.3;
+    const ort = ortVon(), wide = lobby.kat === 'gleiter' && auswahl(), crowd = partyList.length > 0 && ort === 'portal';
+    if (schau) { schau.position.y = ort === 'werkbank' ? 0 : 1.0 + Math.sin(last * 0.0012) * 0.02; schau.rotation.y = spin + (ort === 'werkbank' ? 0 : fahrt.winkel); }
+    const p = fahrt.fahre(ort, dt, last * 0.001, wide ? { weit: 15, hoch: 3, blick: 3 } : crowd ? { weit: 8.4 } : null);
+    versatz += ((ort === 'portal' ? (crowd ? 0.225 : 0.17) : wide ? -0.11 : ort === 'tisch' ? -0.2 : -0.09) - versatz) * Math.min(1, dt * 4);
+    const x = narrow || ort === 'tisch' ? 0 : ort === 'werkbank' ? 0.42 : 0.95 * p.weit / 6.3;
     const s = last * 0.001, hx = Math.sin(s * 0.31) * 0.022 + Math.sin(s * 0.83) * 0.007, hy = Math.sin(s * 0.43 + 1) * 0.013; // ruhige Handkamera
-    camera.position.set(x + hx, camY + hy, camZ); camera.lookAt(x + hx * 0.4, lookY + hy * 0.4, 0);
+    fahrt.stelle(camera, x, hx, hy);
     camera.setViewOffset(w, h, narrow ? 0 : -w * versatz, narrow ? h * 0.12 : 0, w, h); camera.updateProjectionMatrix();
   }
   addEventListener('resize', resize);
@@ -246,13 +260,13 @@ export function createLobby({ onLook, onEmote, poseOf, sound = null, renderer = 
   function frame(now) {
     laeuft = 0; if (!lobby.visible || !buehne) return; weiter();
     const t = (now - t0) / 1000, dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); last = now;
-    placeCamera(dt);
-    if (truhe) { truheAuf += ((spinner.offen ? 1 : 0) - truheAuf) * Math.min(1, dt * 5); truhe.userData.oeffnen(truheAuf); truhe.rotation.y = Math.PI + spin; }
+    placeCamera(dt); portalTakt(dt);
+    if (truhe) { truheAuf += ((spinner.offen ? 1 : 0) - truheAuf) * Math.min(1, dt * 5); truhe.userData.oeffnen(truheAuf); truhe.rotation.y = Math.PI + spin + fahrt.winkel; }
     if (figure) {
       if (!drag) spin += Math.sin(t * 0.5) * 0.0015;
       const pose = lobby.kat === 'pose' && auswahl() ? poseById(lobby.preview || lobby.poseId) : null; ruesten(figure, pose);
       const em = pose || (lobby.emoteId || (intro.dataset.tab === 'spielen' && lobby.danceId)) && emoteById(lobby.emoteId || lobby.danceId);
-      seite += ((em?.seite || 0) - seite) * Math.min(1, dt * 6); figure.rotation.y = Math.PI + spin + seite; // manche Emotes sieht man nur von der Seite
+      seite += ((em?.seite || 0) - seite) * Math.min(1, dt * 6); figure.rotation.y = Math.PI + spin + seite + fahrt.winkel; figure.visible = !schau && fahrt.figurSichtbar(); // manche Emotes sieht man nur von der Seite
       beleben(figure, 1, dt, em, t - emoteT0, glider ? 'glide' : 'idle');
       figure.position.y = 0;
       if (glider) { figure.position.y = 0.35 + Math.sin(t * 1.4) * 0.05; glider.userData.update?.(t); }

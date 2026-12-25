@@ -13,6 +13,7 @@ import { buildCottage, buildInn, buildWell } from '../buildings/village.js';
 import { buildWindmill, buildBarn } from '../buildings/farm.js';
 import { buildLighthouse, buildWaterTower, buildMineEntrance, buildChapel, buildStoneWall, buildLogPile, buildCrateStack, buildShed } from '../buildings/landmarks.js';
 import { buildWatchtower, buildCampfire } from '../buildings/outpost.js';
+import { LAGER } from './basislager.js';
 import { buildOakTree, buildPineTree, buildBirchTree, buildBush, buildRockLarge, buildRockSmall, buildGrassTuft, buildFlowers } from '../nature/nature.js';
 
 /** Vorgabe und Ausgangszustand der Bühne.
@@ -66,7 +67,7 @@ function werkzeug(sammler) {
           e.orte.forEach((p, i) => im.setMatrixAt(i, m4.multiplyMatrices(p, t.matrixWorld))); im.castShadow = t.castShadow && e.nah > -60 && !t.userData.nahbei; im.receiveShadow = t.receiveShadow; gruppe.add(im);
         });
       }
-      return { gruppe, frei() { gruppe.removeFromParent(); gruppe.traverse(t => { t.geometry?.dispose(); if (t.isInstancedMesh) t.dispose(); }); for (const e of eigene) if (e.material?.type === 'MeshBasicMaterial' || e.material?.userData?.kulisse) e.material.dispose(); } };
+      return { gruppe, ...K.mit, frei() { K.mit?.ende?.(); gruppe.removeFromParent(); gruppe.traverse(t => { t.geometry?.dispose(); if (t.isInstancedMesh) t.dispose(); }); for (const e of eigene) if (e.material?.type === 'MeshBasicMaterial' || e.material?.userData?.kulisse) e.material.dispose(); } };
     },
   };
   return K;
@@ -145,6 +146,7 @@ function pfahlhuette(K, x, z, ry, licht) {
 }
 
 export const KULISSEN = {
+  lager: LAGER, // Hauptmenü, keine Karte
   // Lindenau-Insel: Dorfrand am frühen Morgen, Windmühle, dahinter das Gebirge im Norden
   insel: {
     sonne: [-0.9, 0.42, 0.12], licht: [0xffcf9a, 6.5], kante: 0xffd6a0, umgebung: 0.6, fuehrung: 0.5, rueck: 0.2, weite: 36,
