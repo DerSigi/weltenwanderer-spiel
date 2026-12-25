@@ -22,10 +22,10 @@ try {
   const vor = (t, d, q = 0) => [t.x + Math.sin(t.ry) * d + Math.cos(t.ry) * q, 0, t.z + Math.cos(t.ry) * d - Math.sin(t.ry) * q], auf = async (a) => { a[1] = await w(([x, , z]) => __ww.heightAt(x, z), a); return a; };
   const zu = (i) => w((i) => __ww.col.tueren.zustand[i], i);
   await stell(await auf(vor(D.h, 1.7)), [D.h.x, D.h.y + 1.3, D.h.z]); await bis(() => /Tür öffnen/.test(document.querySelector('#prompt').textContent), 'Hinweis an der Tür');
-  await p.keyboard.press('e'); await bis(() => __ww.col.tueren.offene().length === 1, 'Tür offen'); const klang = await w(() => __ww.interaktiv.tuerklang.stimmen.length); await p.waitForTimeout(600);
+  await p.keyboard.press('e'); await bis(() => __ww.col.tueren.offene().length === 1, 'Tür offen'); await p.waitForFunction(() => __ww.interaktiv.tuerklang.stimmen.length, null, { timeout: 2000 }).catch(() => {}); /* der Zustand steht schon, bevor die Meldung den Klang auslöst */ const klang = await w(() => __ww.interaktiv.tuerklang.stimmen.length); await p.waitForTimeout(600);
   // Klang: jede Bauart hat geladene Dateien fürs Öffnen und Schließen, mit hörbarem Pegel; beim Schließen liegt der Aufprall am Ende der Bewegung
   const T = await w(() => Object.entries(__ww.interaktiv.tuerklang.puffer).flatMap(([art, k]) => ['auf', 'zu'].flatMap(was => (k[was] || []).map(b => { const d = b.getChannelData(0); let m = 0, i = 0; d.forEach((v, n) => { if (Math.abs(v) > m) { m = Math.abs(v); i = n; } }); return { art, was, m, t: i / b.sampleRate }; }))));
-  pruef(klang === 1, 'Tür klingt beim Öffnen'); pruef(new Set(T.map(k => k.art + k.was)).size === 10 && T.every(k => k.m > 0.3), 'Türklänge geladen', `${T.length} Dateien`);
+  pruef(klang === 1, 'Tür klingt beim Öffnen', klang + ' Stimmen'); pruef(new Set(T.map(k => k.art + k.was)).size === 10 && T.every(k => k.m > 0.3), 'Türklänge geladen', `${T.length} Dateien`);
   const ZU = { holz: 0.4, stahl: 0.4, gitter: 0.4, scheune: 0.9, tor: 2.4 }, spaet = T.filter(k => k.was === 'zu' && Math.abs(k.t - ZU[k.art]) > 0.15); pruef(!spaet.length, 'Aufprall passt zur Bewegung', spaet.map(k => `${k.art} ${k.t.toFixed(2)} s`).join(', '));
   await p.keyboard.down('w'); await p.waitForTimeout(900); await p.keyboard.up('w'); const drin = await w((h) => { const m = __ww.me.pos; return (m.x - h.x) * Math.sin(h.ry) + (m.z - h.z) * Math.cos(h.ry); }, D.h); pruef(drin < -0.3, 'durch die Tür gelaufen', drin.toFixed(2) + ' m');
   await stell([D.h.x - Math.sin(D.h.ry) * 1.4, D.h.y + 0.05, D.h.z - Math.cos(D.h.ry) * 1.4], [D.h.x, D.h.y + 1.2, D.h.z]); await p.waitForTimeout(400); await p.keyboard.press('e'); await bis(() => __ww.col.tueren.offene().length === 0, 'Tür wieder zu');
@@ -40,6 +40,11 @@ try {
   await w(() => { __ww.net.send = __send; __ww.me.inv[0] = null; __ww.onNet({ t: 'leave', id: 901 }); });
   // Winde hoch
   const W = D.wi, u = await auf([W.oben[0] + W.dx * 0.3 + W.dz * 1.4, 0, W.oben[2] + W.dz * 0.3 - W.dx * 1.4]);
+  // Truhe: klingt in der Nähe, beim Öffnen spielt eine Aufnahme und das Klingen endet; Schleifen von Helikopter und Jagdflugzeug sind geladen
+  const K = await w(() => { const T = __ww.truhenklang, m = __ww.me.pos; window.__auf = 0; const o = T.oeffne.bind(T); T.oeffne = (...a) => { window.__auf++; o(...a); }; const c = __ww.col.kisten.filter(k => k.kind === 'chest' && __ww.heightAt(k.x, k.z) > k.y - 0.1).sort((a, b) => Math.hypot(a.x - m.x, a.z - m.z) - Math.hypot(b.x - m.x, b.z - m.z))[0]; return { x: c.x, y: c.y, z: c.z, rot: c.rot, cid: c.cid }; });
+  await stell([K.x + Math.sin(K.rot) * 1.4, K.y, K.z + Math.cos(K.rot) * 1.4], [K.x, K.y + 0.4, K.z]); await bis(() => /Truhe/.test(document.querySelector('#prompt').textContent), 'Hinweis an der Truhe'); pruef(await w(c => __ww.truhenklang.stimmen.has(c), K.cid), 'Truhe klingt in der Nähe');
+  await p.keyboard.press('e'); await p.waitForTimeout(700); pruef(await w(c => window.__auf === 1 && !__ww.truhenklang.stimmen.has(c), K.cid), 'Öffnen klingt einmal, Klingen endet');
+  const B = await w(() => [__ww.truhenklang.puffer, __ww.fahrzeuge.klang.puffer].map(p => Object.keys(p).sort().join())); pruef(B[0] === 'kiste,nah,truhe' && B[1] === 'heli,jet', 'Aufnahmen für Truhen und Luftfahrzeuge geladen', B.join(' | '));
   await stell(u, [W.oben[0], W.fuss + 1, W.oben[2]]); await bis(() => /Seilwinde/.test(document.querySelector('#prompt').textContent), 'Hinweis an der Winde'); await p.keyboard.press('e'); await bis(() => __ww.me.seil?.i >= 1, 'hängt an der Winde'); await p.waitForTimeout(800);
   await bis(() => !__ww.me.seil, 'oben angekommen'); await p.waitForTimeout(500); const o = await w(() => __ww.me.pos.y); pruef(Math.abs(o - W.aus[1]) < 0.4, 'steht auf dem Turm', `${(o - W.fuss).toFixed(1)} m hoch`);
   // Seilrutsche hinunter

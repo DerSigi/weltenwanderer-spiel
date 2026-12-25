@@ -198,13 +198,8 @@ export class Sound {
     const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 700; const g = c.createGain(); this.env(g, t, 0.03, 0.55, 0.25);
     src.connect(f).connect(g).connect(this.out(null, 0.6)); src.start(t); src.stop(t + 0.6);
   }
-  open(at = null, src = null) {
-    // Eigene Truhe: Klang wie bisher. Fremde Truhe: Holzknarren + Scharnier aus ihrer Richtung.
-    if (this.stumm) return;
-    if (!at) { this.beep(330, 0.12, 'triangle', 0.15, 1.6); setTimeout(() => this.beep(520, 0.18, 'triangle', 0.15, 1.5), 110); return; }
-    const k = 1 / (1 + this.dist(at) / 10); if (k < 0.05) return; this.emit('chest', at, k, src);
-    this.click(420, 0.25, 0.35 * k, 'bandpass', 3, 0, at); this.beep(330, 0.12, 'triangle', 0.12 * k, 1.6, at); setTimeout(() => this.beep(520, 0.18, 'triangle', 0.12 * k, 1.5, at), 110);
-  }
+  /** Gerät aufgestellt. Truhen und Munitionskisten klingen in truhenklang.js. */
+  open() { if (this.stumm) return; this.beep(330, 0.12, 'triangle', 0.15, 1.6); setTimeout(() => this.beep(520, 0.18, 'triangle', 0.15, 1.5), 110); }
   /** Schritt eines anderen Spielers. kind: walk | run | crouch, weich = Gras/Sand. */
   step(at, kind = 'walk', src = null) {
     const range = kind === 'run' ? 1 : kind === 'crouch' ? 0.35 : 0.65, k = range / (1 + this.dist(at) / (8 * range));
