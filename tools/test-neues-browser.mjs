@@ -18,17 +18,24 @@ await p.goto(`http://127.0.0.1:${web.address().port}/?grafik=niedrig&test=1&solo
 // Startbildschirm: Karte sichtbar, zeigt das Neueste und liegt auf nichts anderem
 assert.equal(await text('#lbNeu b'), titel(LISTE[0])); const kasten = (s) => p.locator(s).boundingBox(), karte = await kasten('#lbNeu'), auf = await kasten('#lbHeute'), knopf = await kasten('#lbEmoteBtn');
 assert(auf.y + auf.height <= karte.y && karte.y + karte.height <= knopf.y, 'Karte zwischen Aufgaben und Knöpfen'); await bild('start'); console.log('ok Startbildschirm');
-await p.evaluate(() => document.querySelector('#lbNeu').click()); assert.equal(await p.locator('[data-tab=neues]').getAttribute('aria-selected'), 'true');
+await p.evaluate(() => document.querySelector('#lbNeu').click()); assert.equal(await p.locator('button[data-tab=neues]').getAttribute('aria-selected'), 'true');
 assert.equal(await p.locator('[data-ne]').count(), LISTE.length); assert.equal(await text('[data-ne]'), titel(LISTE[0]) + await text('[data-ne] small')); assert.equal(await text('.ne-inhalt h2'), titel(LISTE[0])); await bild('neueste'); console.log('ok Liste');
 // Jedes Update ist wählbar, alle Bilder laden
-let bilder = 0;
+const gesehen = await p.evaluate(async () => {
+  const aus = [];
+  for (const k of document.querySelectorAll('[data-ne]')) {
+    k.click(); const bilder = [...document.querySelectorAll('.ne-inhalt img')];
+    aus.push([document.querySelector('.ne-inhalt h2').textContent, document.querySelectorAll('[data-ne][aria-current=true]').length, await Promise.all(bilder.map(b => b.decode().then(() => b.naturalWidth, () => 0)))]);
+  }
+  return aus;
+});
 for (const [i, u] of LISTE.entries()) {
-  await p.evaluate(n => document.querySelector(`[data-ne="${n}"]`).click(), i); assert.equal(await text('.ne-inhalt h2'), titel(u)); assert.equal(await p.locator('[data-ne][aria-current=true]').count(), 1);
-  const breit = await p.evaluate(() => Promise.all([...document.querySelectorAll('.ne-inhalt img')].map(b => b.decode().then(() => b.naturalWidth, () => 0)))), soll = u.punkte.flatMap(x => x[2] || []).length;
-  assert.equal(breit.length, soll); assert(breit.every(w => w >= 400), 'Bild lädt nicht: ' + titel(u)); bilder += soll;
+  const [kopf, gewaehlt, breit] = gesehen[i]; assert.equal(kopf, titel(u)); assert.equal(gewaehlt, 1);
+  assert.equal(breit.length, u.punkte.flatMap(x => x[2] || []).length); assert(breit.every(w => w >= 400), 'Bild lädt nicht: ' + kopf);
 }
+const bilder = gesehen.reduce((n, g) => n + g[2].length, 0);
 console.log(`ok ${LISTE.length} Updates mit ${bilder} Bildern`);
 // Pfeiltasten wählen, zurück über die Karte steht wieder das Neueste da
 await p.evaluate(() => document.querySelector('[data-ne="1"]').focus()); await p.keyboard.press('ArrowDown'); assert.equal(await text('.ne-inhalt h2'), titel(LISTE[2])); await bild('auswahl');
-await p.keyboard.press('Escape'); assert.equal(await p.locator('[data-tab=spielen]').getAttribute('aria-selected'), 'true'); await p.evaluate(() => document.querySelector('#lbNeu').click()); assert.equal(await text('.ne-inhalt h2'), titel(LISTE[0])); console.log('ok Tastatur');
+await p.keyboard.press('Escape'); assert.equal(await p.locator('button[data-tab=spielen]').getAttribute('aria-selected'), 'true'); await p.evaluate(() => document.querySelector('#lbNeu').click()); assert.equal(await text('.ne-inhalt h2'), titel(LISTE[0])); console.log('ok Tastatur');
 await b.close(); web.close(); if (fehler.length) { console.error(fehler.join('\n')); process.exit(1); } console.log('test-neues-browser ok');
