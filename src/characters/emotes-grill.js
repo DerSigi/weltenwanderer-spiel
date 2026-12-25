@@ -148,6 +148,7 @@ function schaschlik(p, t) {
   });
 }
 
+export { stueck, einmal, bunt };
 export const EMOTES = [
   { id: 'schaschlik', name: 'Schaschlik', rarity: 'epic', desc: 'Grill aufstellen, Spieße drehen, Glut anfächern. Wer zuerst fragt, ob es fertig ist, kriegt nichts.', pose: schaschlik },
 ];

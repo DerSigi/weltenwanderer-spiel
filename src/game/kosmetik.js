@@ -11,6 +11,7 @@ import { EMOTES as EMOTES_PROMI } from '../characters/emotes-promi.js';
 import { EMOTES as EMOTES_MEME } from '../characters/emotes-meme.js';
 import { EMOTES as EMOTES_FROSCH } from '../characters/emotes-frosch.js';
 import { EMOTES as EMOTES_GRILL } from '../characters/emotes-grill.js';
+import { EMOTES as EMOTES_PISSOIR } from '../characters/emotes-pissoir.js';
 import { EMOTES as EMOTES_SERIEN } from '../characters/emotes-serien.js';
 import { POSEN } from '../characters/siegesposen.js';
 import { POSEN_SERIE } from '../characters/posen-serie.js';
@@ -32,7 +33,7 @@ const EMOTE_UNLOCKS = {
   blechschritt: { minuten: 20 }, pizzabaecker: { level: 5 }, windmuehle: { kills: 5 }, erntestampfer: { level: 10 },
   applaus: { preis: 1 }, liegestuetze: { preis: 1 }, bizepsschau: { preis: 1 }, hueftkreisel: { preis: 1 }, luftgitarre: { preis: 1 }, rueckwaertsgleiter: { preis: 2 }, rundtritt: { preis: 2 }, torjubel: { preis: 3 },
   frittenpause: { preis: 1 }, zufriedenheitsgarantie: { preis: 1 }, jachtruf: { preis: 1 }, 'most-muscular': { preis: 2 }, korkenknall: { preis: 2 }, spotter: { preis: 2 }, gig: { preis: 3 },
-  russenhocke: { preis: 1 }, raucherpause: { preis: 1 }, petryk: { preis: 2 }, 'seerosen-cabrio': { preis: 3 }, schaschlik: { preis: 2 },
+  russenhocke: { preis: 1 }, raucherpause: { preis: 1 }, petryk: { preis: 2 }, 'seerosen-cabrio': { preis: 3 }, schaschlik: { preis: 2 }, pinkeln: { preis: 2 },
   // characters/emotes-serien.js
   'daumen-hoch': null, 'keine-ahnung': { matches: 2 }, fremdscham: { level: 3 }, pssst: { minuten: 45 }, gaehnen: { matches: 8 }, 'du-da': { kills: 10 }, kniebeugen: { level: 8 },
   verbeugung: { siege: 2 }, lachkrampf: { preis: 1 }, winkekatze: { preis: 1 }, trockenschwimmen: { preis: 1 }, schutzmann: { preis: 1 }, gockel: { preis: 1 }, armwelle: { preis: 1 }, froschsprung: { preis: 1 }, kaffeeklatsch: { preis: 1 },
@@ -58,7 +59,7 @@ const MESSER_UNLOCKS = {
 const ordne = (unlocks, liste) => Object.keys(unlocks).map(id => liste.find(x => x.id === id)).filter(Boolean);
 
 export const GLEITER = ordne(GLEITER_UNLOCKS, [STANDARD_GLEITER, ...GLEITER_MODELLE, ...GLEITER_SHOP, ...GLEITER_SERIEN]);
-export const EMOTES = ordne(EMOTE_UNLOCKS, [...EMOTE_LISTE, ...EMOTES_PROMI, ...EMOTES_MEME, ...EMOTES_FROSCH, ...EMOTES_GRILL, ...EMOTES_SERIEN]);
+export const EMOTES = ordne(EMOTE_UNLOCKS, [...EMOTE_LISTE, ...EMOTES_PROMI, ...EMOTES_MEME, ...EMOTES_FROSCH, ...EMOTES_GRILL, ...EMOTES_PISSOIR, ...EMOTES_SERIEN]);
 export const SIEGESPOSEN = ordne(POSE_UNLOCKS, [...POSEN, ...POSEN_SERIE]);
 
 export const MESSER = ordne(MESSER_UNLOCKS, MESSER_LISTE);
