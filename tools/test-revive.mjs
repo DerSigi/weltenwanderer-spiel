@@ -134,6 +134,8 @@ try {
     assert.ok(a && b && a.alive && b.alive && a.state.po !== 'bus');
     // Alle zu Fuß: wer gerade fährt oder fliegt, bliebe sonst am Ort seines Fahrzeugs
     for (const o of g.players.values()) o.sitz = null; g.fz.clear();
+    // Angefangene Sprünge, Seilfahrten und Wege enden: Sie rechnen vom alten Ort weiter und trügen den Helfer dorthin zurück
+    for (const o of [a, b]) Object.assign(o.ai, { bogen: null, seil: null, turm: null, gang: null });
     // Beide auf freien Platz, Gegner weit weg
     const y = heightAt(40, 418);
     a.state.p = [40, y, 418]; b.state.p = [46, y, 418]; for (const o of [a, b]) if (o.state.po === 'sitz') o.state.po = 'idle';
