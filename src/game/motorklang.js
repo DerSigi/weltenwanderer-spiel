@@ -2,12 +2,12 @@
 // alle anderen eine Stimme aus zwei Schwingungen und Rauschen; so klingen auch die Luftfahrzeuge, falls eine Aufnahme fehlt.
 import { FAHRZEUGE } from './fahrzeugDaten.js';
 
-const WEIT = { auto: 170, motorrad: 200, boot: 170, heli: 420, panzer: 260, jet: 650 }, STIMMEN = 4;
+const WEIT = { auto: 170, motorrad: 200, boot: 170, heli: 300, panzer: 260, jet: 450 }, STIMMEN = 4;
 // leer/voll: Grundton im Leerlauf und bei Vollgas (Hz), farbe: Tiefpass, rausch: Anteil Rauschen
 const KLANG = { auto: { leer: 27, voll: 88, farbe: 520, rausch: 0.16, laut: 0.32 }, motorrad: { leer: 32, voll: 150, farbe: 1250, rausch: 0.1, laut: 0.3 }, boot: { leer: 30, voll: 118, farbe: 700, rausch: 0.3, laut: 0.3 }, heli: { leer: 20, voll: 24, farbe: 360, rausch: 0.75, laut: 0.5 }, panzer: { leer: 21, voll: 58, farbe: 420, rausch: 0.42, laut: 0.55 }, jet: { leer: 70, voll: 210, farbe: 900, rausch: 1.5, laut: 0.42 } };
 
-// Aufnahmen: laut = Ausgleich zur gerechneten Stimme, tempo = Abspieltempo im Stand und bei voller Drehzahl
-const AUFNAHME = { heli: { laut: 1.3, tempo: [0.5, 1] }, jet: { laut: 2.6, tempo: [0.8, 1.06] } }, RAND = 0.1; // RAND: s Überhang der Schleife vorn und hinten; dazwischen ganze Sekunden, denn MP3 hängt je nach Browser etwas Stille an
+// Aufnahmen: laut = Faktor zu KLANG, tempo = Abspieltempo im Stand und bei voller Drehzahl
+const AUFNAHME = { heli: { laut: 0.85, tempo: [0.5, 1] }, jet: { laut: 1.5, tempo: [0.8, 1.06] } }, RAND = 0.1; // RAND: s Überhang der Schleife vorn und hinten; dazwischen ganze Sekunden, denn MP3 hängt je nach Browser etwas Stille an
 const SCHALL = 343, KABINE = 1500; // m/s; Hz: Rumpf und Helm dämpfen im eigenen Fahrzeug die Höhen
 
 export class Motorklang {
@@ -64,9 +64,9 @@ export class Motorklang {
       if (st.lfo) { st.lfo.frequency.setTargetAtTime(3 + 10 * f.z.n, t, 0.1); st.o1.frequency.setTargetAtTime(55 + 60 * f.z.n, t, 0.1); st.o2.frequency.setTargetAtTime(27 + 30 * f.z.n, t, 0.1); }
       st.f.frequency.setTargetAtTime(k.farbe * (0.6 + st.dreh * 0.9) * (d > 60 ? 0.6 : 1), t, 0.08); st.rg.gain.setTargetAtTime(k.rausch * (0.4 + (q.art === 'luft' ? f.z.n : v / q.vmax) * 1.2), t, 0.1);
       }
-      const laut = k.laut * (st.quellen ? AUFNAHME[f.a].laut : 1) * (innen ? 0.62 : 1) * (0.55 + st.dreh * 0.45) * (q.art === 'luft' ? f.z.n : 1) * Math.max(0, 1 - d / WEIT[f.a]) / (1 + d / (f.a === 'jet' ? 75 : f.a === 'heli' ? 45 : f.a === 'panzer' ? 26 : 16)); st.g.gain.setTargetAtTime(laut, t, 0.06);
+      const laut = k.laut * (st.quellen ? AUFNAHME[f.a].laut : 1) * (innen ? 0.62 : 1) * (0.55 + st.dreh * 0.45) * (q.art === 'luft' ? f.z.n : 1) * Math.max(0, 1 - d / WEIT[f.a]) / (1 + d / (f.a === 'jet' ? 60 : f.a === 'heli' ? 30 : f.a === 'panzer' ? 26 : 16)); st.g.gain.setTargetAtTime(laut, t, 0.06);
       const P = st.p; if (P.positionX) { P.positionX.setTargetAtTime(f.z.x, t, 0.02); P.positionY.setTargetAtTime(f.z.y + 1, t, 0.02); P.positionZ.setTargetAtTime(f.z.z, t, 0.02); } else P.setPosition(f.z.x, f.z.y + 1, f.z.z);
-      if (melden && !innen && laut > 0.012) s.emit('motor', { x: f.z.x, y: f.z.y + 1, z: f.z.z }, Math.min(1, laut * 4), 'fz' + f.id);
+      const anzeige = laut / (st.quellen ? AUFNAHME[f.a].laut : 1); if (melden && !innen && anzeige > 0.012) s.emit('motor', { x: f.z.x, y: f.z.y + 1, z: f.z.z }, Math.min(1, anzeige * 4), 'fz' + f.id);
     }
   }
   hupe(z) { const at = { x: z.x, y: z.y + 1, z: z.z }, k = 0.5 / (1 + this.sound.dist(at) / 25); this.sound.beep(392, 0.45, 'sawtooth', 0.16 * k * 2, 1, at); this.sound.beep(494, 0.45, 'sawtooth', 0.12 * k * 2, 1, at); this.sound.emit('motor', at, k * 1.6, 'hupe'); }

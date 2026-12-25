@@ -1,5 +1,5 @@
 // Truhen: leises Klingen geschlossener Truhen in der Nähe, dazu das Öffnen von Truhen und Munitionskisten, alles aus Aufnahmen (klaenge/truhe_*).
-const LAUT = { truhe: 0.7, kiste: 0.6, nah: 0.2 }, REICHWEITE = 9;     // Lautstärke; m bis zur halben Lautstärke beim Öffnen
+const LAUT = { truhe: 0.16, kiste: 0.14, nah: 0.055 }, WEIT = { truhe: 30, kiste: 25 }, REICHWEITE = 9; // Lautstärke; Hörweite beim Öffnen (m), danach still; m bis zur halben Lautstärke
 const HOERWEITE = 13, ETAGE = 2.6, STIMMEN = 2, RAND = 0.1;             // m, so weit klingt eine geschlossene Truhe; m Höhe, darüber liegt sie in einem anderen Stockwerk; s Überhang der Schleife vorn und hinten
 
 export class Truhenklang {
@@ -12,7 +12,7 @@ export class Truhenklang {
   /** kind: chest | crate. at = null: selbst geöffnet, ohne Richtung. src = Kennung für die Geräusch-Anzeige. */
   oeffne(kind, at = null, src = null) {
     const S = this.sound, c = S.ctx, name = kind === 'chest' ? 'truhe' : 'kiste', liste = this.puffer[name]; if (!c || S.stumm || !liste) return;
-    const dist = S.dist(at), k = 1 / (1 + dist / REICHWEITE); if (k < 0.05) return; if (at) S.emit('chest', at, k, src);
+    const dist = S.dist(at), k = Math.max(0, 1 - dist / WEIT[name]) / (1 + dist / REICHWEITE); if (k <= 0) return; if (at) S.emit('chest', at, k, src);
     let i = Math.random() * liste.length | 0; if (i === this.zuletzt) i = (i + 1) % liste.length; this.zuletzt = i; // nie zweimal dieselbe Aufnahme
     const q = c.createBufferSource(), g = c.createGain(), lp = c.createBiquadFilter(); q.buffer = liste[i]; q.playbackRate.value = 0.96 + Math.random() * 0.08; g.gain.value = LAUT[name] * k;
     lp.type = 'lowpass'; lp.Q.value = 0.3; lp.frequency.value = Math.max(900, 18000 / (1 + dist / 14));

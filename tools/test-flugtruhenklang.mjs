@@ -2,6 +2,7 @@
 // Start: node tools/test-flugtruhenklang.mjs   (Pegel und Zusammenspiel im Spiel: test-tueren-browser, Teil Truhe)
 import assert from 'node:assert/strict';
 import { Truhenklang } from '../src/game/truhenklang.js';
+import { Tuerklang, HOERWEITE } from '../src/game/tuerklang.js';
 import { Motorklang } from '../src/game/motorklang.js';
 const laeuft = new Set(), gestartet = [], P = (v = 0) => ({ value: v, setTargetAtTime(x) { this.value = x; }, setValueAtTime(x) { this.value = x; } });
 const knoten = (o = {}) => Object.assign(o, { connect: z => z, disconnect() {} });
@@ -21,12 +22,17 @@ gestartet.length = 0; for (let i = 0; i < 6; i++) T.oeffne('chest'); T.oeffne('c
 assert.ok(n.slice(0, 6).every((x, i) => /^t/.test(x) && x !== n[i - 1]), 'nie zweimal dieselbe Aufnahme'); assert.equal(n[6], 'k1'); assert.deepEqual(meldungen.map(m => [m[0], m[3]]), [['chest', 'kiste1']], 'nur fremde Kisten in der Geräusch-Anzeige');
 T.oeffne('chest', { x: 400, y: 0, z: 0 }); sound.stumm = true; T.oeffne('chest'); T.schritt(liste); assert.equal(gestartet.length, 7, 'zu weit weg oder Lobby offen: still'); assert.equal(T.stimmen.size, 0); sound.stumm = false; laeuft.clear();
 
+// Hörweiten: am Rand still, Öffnen trägt weniger weit als Zuschlagen
+const D = new Tuerklang(sound, {}); for (const [typ, weit] of Object.entries(HOERWEITE)) { const t = ['stahl', 'gitter'].includes(typ) ? { typ: 'haus', blatt: typ } : { typ: typ === 'holz' ? 'haus' : typ };
+  assert.ok(D.staerke(t, false, weit - 1) > 0 && D.staerke(t, false, weit) === 0 && D.staerke(t, true, weit * 0.8) === 0, `Hörweite ${typ}`); }
+gestartet.length = 0; T.oeffne('chest', { x: 29, y: 0, z: 0 }); T.oeffne('chest', { x: 31, y: 0, z: 0 }); T.oeffne('crate', { x: 26, y: 0, z: 0 }); assert.equal(gestartet.length, 1, 'Truhe bis 30 m, Munitionskiste bis 25 m'); laeuft.clear();
+
 // Luftfahrzeuge
 const M = new Motorklang(sound, { heli: { voll: 'hv' }, jet: { leer: 'jl', voll: 'jv' } }); await new Promise(f => setTimeout(f));
 const f = (id, a, x, n, vx = 0) => ({ id, a, laeuft: true, gas: vx > 0, z: { x, y: 0, z: 0, vx, vz: 0, n } }), lauf = (l, k = 60, ich = null, tu = () => {}) => { for (let i = 0; i < k; i++) { tu(); M.update(1 / 30, l, ich); } };
 const jet = f(1, 'jet', 50, 1), auto = f(2, 'auto', 20, 0); lauf([jet, auto]); const s = M.stimmen.get(1); assert.ok(!M.stimmen.get(2).quellen, 'Auto bleibt gerechnet');
 const leer = s.schicht.leer.gain.value; assert.ok(leer > s.schicht.voll.gain.value, 'Stand: Leerlauf überwiegt'); jet.gas = true; jet.z.vx = 200; lauf([jet, auto]); assert.ok(s.schicht.voll.gain.value > 0.95 && s.schicht.leer.gain.value < 0.3, 'Vollgas: Schub überwiegt');
-const steht = s.quellen[0].playbackRate.value; jet.z.x = 500; lauf([jet], 40, null, () => { jet.z.x -= 3; }); const kommt = s.quellen[0].playbackRate.value; lauf([jet], 40, null, () => { jet.z.x += 3; }); const geht = s.quellen[0].playbackRate.value;
+const steht = s.quellen[0].playbackRate.value; jet.z.x = 400; lauf([jet], 40, null, () => { jet.z.x -= 3; }); const kommt = s.quellen[0].playbackRate.value; lauf([jet], 40, null, () => { jet.z.x += 3; }); const geht = s.quellen[0].playbackRate.value;
 assert.ok(kommt > steht * 1.2 && geht < steht * 0.9, `Doppler: ${geht.toFixed(2)} < ${steht.toFixed(2)} < ${kommt.toFixed(2)}`);
 const heli = f(3, 'heli', 10, 1); lauf([heli]); const h = M.stimmen.get(3), laut = h.quellen[0].playbackRate.value; heli.z.n = 0.3; lauf([heli]); assert.ok(h.quellen[0].playbackRate.value < laut * 0.75, 'Rotor läuft langsamer aus');
 lauf([heli], 5, heli); assert.ok(h.f.frequency.value < 2000, 'im eigenen Helikopter gedämpft'); M.aus(); assert.equal(laeuft.size, 0, 'alle Motoren aus');
