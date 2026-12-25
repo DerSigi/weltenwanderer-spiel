@@ -33,7 +33,8 @@ const ZONE_PHASES = [[75, 50, 430, 1], [50, 40, 240, 2], [45, 35, 130, 4], [40, 
 const BUS_SPEED = 34, BUS_HEIGHT = 240;
 function randomMed() { const r = Math.random(); return r < 0.55 ? 'bandage' : r < 0.8 ? 'tourniquet' : 'medkit'; }
 
-const KARTE_WARTEN = 20000; // ms, so lange wartet der Start höchstens auf Spieler, die die ausgeloste Karte noch bauen
+const KARTE_WARTEN = 20000; // ms, so lange wartet der Start höchstens auf den Kartenbau, wenn jemand allein spielt
+const FREUNDE_WARTEN = 90000, OHNE_AB = 10000; // ms: so lange wartet der Start höchstens auf Mitspieler, die noch laden; ab dann darf der Anführer ohne sie starten
 
 export class GameServer {
   /**
@@ -207,11 +208,13 @@ export class GameServer {
       case 'uebungsplatz': // Jeder darf die vom Host gewählte Karte betreten.
         if (this.phase === 'lobby' && !this.startWarten && this.vorschau) this.setMap(this.vorschau);
         break;
-      case 'start': if (p.id !== this.host || this.phase !== 'lobby' || this.startWarten) break;
+      case 'start': if (p.id !== this.host || this.phase !== 'lobby') break;
+        if (this.startWarten) { if (msg.ohne && this.now() >= this.ohneAb) this.startWarten = this.now(); break; } // nicht länger auf die Fehlenden warten
         if (this.startSperre) { this.sendTo(p, { t: 'toast', text: 'Gleich kommt ein Update, danach geht es weiter' }); break; } // update.js
         if (this.zufall) this.auslosen(); else this.startAufKarte(this.lobbyKarte);
         break;
-      case 'karteFertig': if (p.baut === msg.map) p.baut = null; break; // Client hat die Karte aus „map“ gebaut
+      case 'laedt': if (msg.map === this.map) p.baut = this.map; break; // Client baut nach dem Beitritt die Karte aus „welcome“
+      case 'karteFertig': if (p.baut === msg.map) p.baut = null; break; // Client hat die Karte aus „map“ oder „welcome“ fertig geladen
       case 'heal': {
         if (!p.alive || p.down || !MEDS[msg.kind]) break;
         if (msg.kind === 'bandage') p.bleed.light = false;
@@ -269,13 +272,25 @@ export class GameServer {
     this.startAufKarte(l[Math.floor(Math.random() * l.length)].id);
   }
   startAufKarte(id) {
-    if (id === this.map) { this.vorschau = null; this.startMatch(); return; }
-    this.setMap(id); this.startWarten = this.now() + KARTE_WARTEN;
+    const menschen = [...this.players.values()].filter(p => !p.bot), zusammen = menschen.length > 1;
+    if (id !== this.map) this.setMap(id); // jetzt laden alle
+    else { this.vorschau = null; if (!zusammen || !menschen.some(p => p.baut)) { this.startMatch(); return; } }
+    const now = this.now(); this.ohneAb = now + OHNE_AB; this.startWarten = now + (zusammen ? FREUNDE_WARTEN : KARTE_WARTEN); this.meldeWarten();
   }
-  /** Wer nach KARTE_WARTEN noch baut, steigt später ein. Im Browser muss auch die Kollision der Bots schon getauscht sein (fzWarten). */
+  /**
+   * Die Runde beginnt, sobald alle Menschen geladen haben. Wer bis startWarten nicht fertig ist, steigt später ein.
+   * Im Browser muss auch die Kollision der Bots schon getauscht sein (fzWarten).
+   */
   pruefeStart(now) {
-    if (now < this.startWarten && (this.fzWarten || [...this.players.values()].some(p => !p.bot && p.baut))) return;
-    this.startWarten = null; if (!this.startSperre) this.startMatch();
+    if (now < this.startWarten && (this.fzWarten || [...this.players.values()].some(p => !p.bot && p.baut))) { this.meldeWarten(); return; }
+    this.startWarten = null; this.meldeWarten();
+    if (!this.startSperre) this.startMatch(); else this.broadcast({ t: 'toast', text: 'Gleich kommt ein Update, danach geht es weiter' });
+  }
+  /** Allen sagen, auf wen der Start noch wartet (warten), aber nur wenn sich etwas geändert hat. Allein gibt es nichts zu melden. */
+  meldeWarten() {
+    const l = this.startWarten ? [...this.players.values()].filter(p => !p.bot) : [], laden = l.filter(p => p.baut).map(p => p.id);
+    const stand = l.length > 1 && laden.length ? l.map(p => p.id) + '|' + laden + '|' + this.host : ''; if (stand === (this.warteStand || '')) return;
+    this.warteStand = stand; this.broadcast(stand ? { t: 'warten', laden, von: l.length, ohneAb: this.ohneAb } : { t: 'warten' });
   }
 
   /** Kartenwechsel (nur in der Lobby): Gelände tauschen, alle auf den neuen Übungsplatz setzen. */
@@ -381,7 +396,7 @@ export class GameServer {
     }
   }
   backToLobby() {
-    this.timers.length = 0; this.modus = null; this.startWarten = null;
+    this.timers.length = 0; this.modus = null; this.startWarten = null; this.meldeWarten();
     clearBots(this);
     this.phase = 'lobby'; this.items.clear(); this.opened.clear(); tuerenZu(this); this.bus = null; this.zone = null;
     for (const p of this.players.values()) { p.alive = true; p.hp = 100; p.shield = 0; p.state = null; p.kills = 0; p.inMatch = false; p.ping = null; p.bleed = { light: false, heavy: false }; p.down = null; p.helping = 0; p.aus = false; p.getarnt = 0; p.team = p.teamWunsch || 0; }

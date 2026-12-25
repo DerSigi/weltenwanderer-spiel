@@ -1,8 +1,9 @@
 // Absprung-Luftschiff (Militärtransporter) und Standard-Gleitschirm.
 // Flugrichtung -Z, +Y oben, Kabinenboden bei y = 0. Hinten offene Rampe, auf beiden Seiten eine offene Schiebetür.
-// userData.platz = Augpunkt des Passagiers (Schiffskoordinaten): an der rechten Tür, Blick nach vorn, außen und unten frei.
+// userData.augen = Augenhöhe der Passagiere über dem Kabinenboden, ihre Stehplätze stehen in game/kabine.js.
 import { bausatz, lage, rundEck, FARBEN as F } from '../items/bausatz.js';
 import { fluegel, leinen, tragegurte } from './schirm.js';
+import { kabinenlicht } from '../game/kabine.js';
 
 export function buildAirship(ctx) {
   const { THREE: T, toon, mesh } = ctx, g = new T.Group(), k = bausatz(ctx), G = 0x1c1e1f, W = 0x5a5c50, WD = 0x3f4138;
@@ -69,10 +70,17 @@ export function buildAirship(ctx) {
   k.box('blech', WD, B * 2 - 0.1, 0.6, Z1 - Z0 - 0.4, 0, -0.36, 0.1, 0, 0, 0, 0.14);
   // Schott zum Cockpit mit offener Tür, Warnleuchten, Feuerlöscher, Sanitätstasche
   { const s = bogenForm(B, 0.49, 0); loch(s, -0.46, 0.46, 0.06, 1.98, 0.12); k.platte('blech', 0x545443, s, 0.06, 0, 0, -5.1, 0, 0, 0, 0.004); const r = rundEck(1.04, 2.04, 0.17); r.holes.push(new T.Path(rundEck(0.9, 1.9, 0.12).getPoints(4).reverse())); k.platte('stahl', 0x6a706e, r, 0.1, 0, 1.02, -5.08, 0, 0, 0, 0.01);
-    k.box('blech', 0x55553f, 0.9, 1.88, 0.05, 1.0, 1.03, -5.0, 0, 0, 0, 0.015); k.box('poly', 0x1c1f20, 0.5, 0.2, 0.08, -0.95, 1.72, -5.03, 0, 0, 0, 0.02); k.box('glut', 0xd8331f, 0.14, 0.1, 0.03, -1.07, 1.72, -4.985, 0, 0, 0, 0.01); k.box('poly', 0x173a20, 0.14, 0.1, 0.03, -0.85, 1.72, -4.985, 0, 0, 0, 0.01); k.druck('kreuz', 0.16, 1.0, 1.55, -4.973);
+    k.box('blech', 0x55553f, 0.9, 1.88, 0.05, 1.0, 1.03, -5.0, 0, 0, 0, 0.015); k.box('poly', 0x1c1f20, 0.5, 0.2, 0.08, -0.95, 1.72, -5.03, 0, 0, 0, 0.02); k.druck('kreuz', 0.16, 1.0, 1.55, -4.973);
     k.dreh('blech', 0x9c2018, [[0, 0], [0.07, 0.005], [0.075, 0.03], [0.075, 0.36], [0.03, 0.43], [0.025, 0.47], [0, 0.47]], -1.55, 0.75, -4.98, 18); k.box('poly', G, 0.06, 0.05, 0.12, -1.55, 1.24, -4.97, 0, 0, 0, 0.01); }
-  // Absprungampel an der rechten Tür
-  k.box('poly', G, 0.06, 0.3, 0.16, B - 0.07, 1.78, TA - 0.28, 0, 0, 0, 0.015); k.cyl('glut', 0xd8331f, 0.045, 0.045, 0.03, B - 0.105, 1.85, TA - 0.28, 18, 0, 0, Math.PI / 2); k.cyl('poly', 0x1b4426, 0.045, 0.045, 0.03, B - 0.105, 1.71, TA - 0.28, 18, 0, 0, Math.PI / 2);
+  // Absprungampeln an beiden Türen und am Schott: rot bis zum Abflug, danach grün
+  const ampel = [new T.Group(), new T.Group()];
+  ampel.forEach((g2, frei) => {
+    const q = bausatz(ctx), rot = frei ? ['poly', 0x4a1712] : ['glut', 0xd8331f], gruen = frei ? ['glut', 0x35d060] : ['poly', 0x1b4426];
+    q.box(...rot, 0.14, 0.1, 0.03, -1.07, 1.72, -4.985, 0, 0, 0, 0.01); q.box(...gruen, 0.14, 0.1, 0.03, -0.85, 1.72, -4.985, 0, 0, 0, 0.01);
+    for (const e of [-1, 1]) { q.cyl(...rot, 0.045, 0.045, 0.03, e * (B - 0.105), 1.85, TA - 0.28, 18, 0, 0, Math.PI / 2); q.cyl(...gruen, 0.045, 0.045, 0.03, e * (B - 0.105), 1.71, TA - 0.28, 18, 0, 0, Math.PI / 2); }
+    q.into(g2); g2.visible = !frei; g.add(g2);
+  });
+  for (const e of [-1, 1]) k.box('poly', G, 0.06, 0.3, 0.16, e * (B - 0.07), 1.78, TA - 0.28, 0, 0, 0, 0.015);
   // Ladung links vorn: Kisten auf Palette unter Netz
   k.box('holz', 0x7b6243, 1.1, 0.11, 2.4, -1.55, 0.07, -3.5, 0, 0, 0, 0.01); for (const [x, y, z, w, h, d, c, n] of [[-1.55, 0.13, -4.15, 1.0, 0.6, 0.95, 0x55513a, 'truhe'], [-1.55, 0.13, -3.0, 1.0, 0.52, 1.1, 0x4d4a33, 'kiste'], [-1.5, 0.74, -4.15, 0.86, 0.42, 0.8, 0x6a5f43, 'nr'], [-1.62, 0.66, -3.05, 0.72, 0.36, 0.7, 0x55513a, 'kiste']]) { k.box('blech', c, w, h, d, x, y + h / 2, z, 0, 0, 0, 0.02); for (const q of [-1, 1]) k.box('stahl', 0x6a6e69, 0.012, h + 0.01, 0.05, x + w / 2 + 0.002, y + h / 2, z + q * d * 0.3, 0, 0, 0, 0.003); k.druck(n, Math.min(0.55, d * 0.6), x + w / 2 + 0.0035, y + h * 0.5, z, 0, Math.PI / 2, 0, 0xc9bf8a); k.druck(n, 0.5, x, y + h * 0.5, z + d / 2 + 0.0035, 0, 0, 0, 0xc9bf8a); }
   for (let i = 0; i < 9; i++) { const z = -4.6 + i * 0.27; k.riemen('stoff', 0x8a7a3a, [[-1.02, 0.12, z], [-0.99, 0.65, z], [-1.06, z < -3.65 ? 1.17 : 1.04, z], [-1.6, z < -3.65 ? 1.2 : 1.05, z], [-2.05, z < -3.65 ? 1.17 : 1.04, z]], 0.028, 0.004, [0, 0, 1], false); } for (const y of [0.35, 0.62, 0.9]) k.riemen('stoff', 0x8a7a3a, [[-0.985, y, -4.66], [-0.98, y, -3.6], [-0.985, y, -2.44]], 0.028, 0.004, [0, 1, 0]);
@@ -113,11 +121,11 @@ export function buildAirship(ctx) {
     k.kugel('glut', e > 0 ? 0x2fd06a : 0xe03524, 0.05, 1, 1, 1, x + e * 1.66, EY, EZ, 8);
   }
   { const q = bausatz(ctx); for (const p of [haut(-2, 0, 0.12), haut(0, Math.PI, 0.1), [0, BC, 21.75]]) q.kugel('glut', 0xffffff, 0.1, 1, 1, 1, p[0], p[1], p[2], 8); q.into(blink); g.add(blink); }
-  k.into(g);
+  k.into(g); kabinenlicht(g, H);
   g.userData = {
-    name: 'Luftschiff', footprint: 0, platz: new T.Vector3(1.42, 1.66, 3.7),
+    name: 'Luftschiff', footprint: 0, augen: 1.66,
     jumpPoint: new T.Vector3(0, 0, 10.2), // Ende der Rampe
-    update: (t) => { for (const p of props) p.rotation.z = p.userData.dir * t * 14; blink.visible = t % 1.3 < 0.09; },
+    update: (t, frei = false) => { ampel[0].visible = !frei; ampel[1].visible = frei; for (const p of props) p.rotation.z = p.userData.dir * t * 14; blink.visible = t % 1.3 < 0.09; },
   };
   return g;
 }

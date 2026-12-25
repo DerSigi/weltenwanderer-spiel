@@ -32,6 +32,7 @@ import { createAufgabenEreignisse } from './game/aufgabenEreignisse.js';
 import { aufgabenListe, aufgabeGeschafft } from './ui/aufgaben.js';
 import { createClan } from './ui/clan.js';
 import { buildAirship, buildGlider } from './vehicles/airship.js';
+import { createKabine } from './game/kabine.js';
 import { zeigeGleiter } from './vehicles/schirm.js';
 import * as C from './items/containers.js';
 import { beuteAnmelden, beuteZeigen } from './game/beuteSicht.js';
@@ -64,6 +65,7 @@ import { createSoundViz } from './game/soundViz.js';
 import { createAudioSettings } from './ui/audioSettings.js';
 import { createMenue } from './ui/menue.js';
 import { createFps } from './ui/fps.js';
+import { createStartWarten } from './ui/startWarten.js';
 import { createLeistung } from './ui/leistung.js';
 import { messung } from './game/messung.js';
 import { createTrefferanzeige } from './ui/trefferanzeige.js';
@@ -149,6 +151,7 @@ world.colliders.length = 0;
 grafik.onStufe(q => { world.gras?.userData.dichte(q.gras, q.grasweite); detailweite.wert = q.detail; });
 // Andere Texturgröße oder Filterung gilt sofort. Nicht, wenn nur die Automatik heruntergeht: Das Umladen ruckelt.
 grafik.onStufe(q => { if (grafik.wahl === 'auto' && grafik.stufe !== 'hoch' || q.textur === texturWahl.textur && q.filter === texturWahl.filter) return; texturWahl = q; texturenBereit.then(() => ladeTexturen(TEXTUREN, q.textur, q.filter)).catch(e => console.warn('Texturen', e)); });
+let vorgewaermt = null; // Shader der neuen Karte, läuft im Hintergrund (geladenMelden)
 /** Kartenwechsel: Welt, Kollision, Kisten, Bodenbeute, Minikarte und Inselkarte neu aufbauen. */
 function switchWorld(id) {
   id = cleanMap(id); if (id === world.map) return false;
@@ -158,7 +161,7 @@ function switchWorld(id) {
   for (const iid of [...items.keys()]) removeItem(iid);
   for (const [rid, r] of remotes) if (r.dummy) removeRemote(rid);
   teamMap.refresh(); blood.clear(); interaktiv.neueWelt(); stadtleben.neueWelt(); nahverkehr.neueWelt(); rolltreppen.neueWelt(); geraete.neueWelt(); zerstoerung.neueWelt(); grafik.neueWelt(world.terrain); world.gras?.userData.dichte(grafik.qualitaet.gras, grafik.qualitaet.grasweite);
-  if (lobby.visible) grafik.vorwaermen().catch(e => console.warn('Vorwärmen', e)); // neue Shader übersetzen, solange noch die Lobby zu sehen ist
+  vorgewaermt = lobby.visible || zusammen() ? grafik.vorwaermen().catch(e => console.warn('Vorwärmen', e)) : null; // neue Shader übersetzen, solange noch die Lobby zu sehen ist oder andere auch noch laden
   return true;
 }
 const _bo = new THREE.Vector3(), _bd = new THREE.Vector3(0, -1, 0);
@@ -739,7 +742,11 @@ function addDummies() {
 // ---------- Luftschiff, Zone ----------
 const airship = buildAirship(ctx0(9)); airship.visible = false; airship.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(airship);
 const jumpPoint = airship.userData.jumpPoint ? airship.userData.jumpPoint.clone() : new THREE.Vector3(0, 0, 10);
-function busState(t = serverNow()) {
+// Im Luftschiff gilt für Kamera, Schiff und Mitspieler dieselbe Uhrzeit je Bild, sonst zittern sie gegeneinander (34 m/s)
+const kabine = createKabine(); let busZeit = 0;
+const kabinenTeam = () => { const l = [me.id]; for (const r of remotes.values()) if (r.inMatch && isMate(r)) l.push(r.id); return l; };
+const kabinenOrt = (id, team, b, dt, ziel) => ziel.copy(kabine.ort(id, team, dt, !b.started)).applyAxisAngle(HOCH, b.yaw).add(airship.position);
+function busState(t = busZeit || serverNow()) {
   const b = game.bus; if (!b) return null;
   const k = Math.max(0, Math.min(1, (t - b.t0) / b.dur));
   const x = b.from[0] + (b.to[0] - b.from[0]) * k, z = b.from[1] + (b.to[1] - b.from[1]) * k;
@@ -980,7 +987,17 @@ function karteWaehlen(id) { if (me.id !== game.host) return; const art = modusBy
 // Beim Durchblättern zählt nur die letzte Karte: gebaut (und an den Server geschickt) wird erst nach kurzer Pause oder beim Start
 let kartenWunsch = null, kartenTimer = 0;
 function karteSenden() { clearTimeout(kartenTimer); if (!kartenWunsch) return; const map = kartenWunsch; kartenWunsch = null; net.send({ t: 'settings', map }); }
-function rundeStarten() { karteSenden(); net.send({ t: 'start' }); }
+function rundeStarten() { karteSenden(); net.send(startWarten.laeuft ? { t: 'start', ohne: 1 } : { t: 'start' }); }
+/** Spielen noch andere Menschen in dieser Lobby? */
+function zusammen(l = game.lobby) { return l.some(p => p.id !== me.id && !p.bot); }
+/** Dem Server melden, dass die Karte steht: Er beginnt die Runde erst, wenn das alle getan haben. Zu mehreren zählen auch Texturen und Shader dazu, höchstens LADEN_MAX. */
+const LADEN_MAX = 20000;
+function geladenMelden(map, mehrere) {
+  const fertig = () => net.send({ t: 'karteFertig', map }); if (!mehrere) { fertig(); return; }
+  Promise.race([Promise.allSettled([texturenBereit, vorgewaermt]), new Promise(f => setTimeout(f, LADEN_MAX))]).then(fertig);
+}
+const startWarten = createStartWarten({ ich: () => me.id, name: id => game.lobby.find(p => p.id === id)?.name || 'Jemand', leitet: () => me.id === game.host, jetzt: () => Date.now() + (game.timeOffset || 0),
+  bereit: () => { if (lobby.visible) lobby.hide(); } }); // wer fertig ist, wartet auf dem Übungsplatz
 // Spielart wählen (nur Host, nur in der Lobby), ebenfalls gemerkt. Der Server wechselt dazu selbst auf die passende Karte.
 function rememberArt(id) { chosenArt = id; try { localStorage.setItem('ww-spielart', id); } catch (e) {} }
 function sendArt(id) {
@@ -1089,6 +1106,7 @@ function zustellen(m) {
   if (kartenbau) { kartenbau.push(m); return; }
   const ziel = m.t === 'map' || m.t === 'welcome' && (!istHostWahl(m) || wunschKarte() === cleanMap(m.map)) ? cleanMap(m.map) : null;
   if (!ziel || ziel === world.map || SHOT) { still(() => verarbeiten(m)); return; }
+  if (m.t === 'welcome') net.send({ t: 'laedt', map: ziel }); // ein Start wartet auch auf Leute, die gerade erst dazukommen
   kartenbau = []; $('laden').querySelector('b').textContent = mapName(ziel); $('laden').hidden = false;
   let los = () => {
     los = () => {}; const rest = kartenbau; kartenbau = null; messung.ereignis('Karte ' + ziel);
@@ -1134,6 +1152,7 @@ function verarbeiten(m) {
       if (hostPick && !SHOT) {
         net.send({t:'settings',teamSize:+$('mode').value,botCount:clampBots(+$('bots').value)});
       }
+      if (world.map === game.map) geladenMelden(m.map, zusammen(m.players));
       if (hostPick) net.send({ t: 'settings', map: wunschKarte(), ...(!SHOT && { spielart: chosenArt }) });
       if (hostPick && !SHOT && wunschTeam && modusById(chosenArt).teams) net.send({ t: 'team', team: wunschTeam });
       break;
@@ -1142,7 +1161,7 @@ function verarbeiten(m) {
       fahrzeuge.leeren(); // die neuen Fahrzeuge schickt der Server, sobald die Karte steht
       if (!kartenWunsch || game.zufall) game.map = cleanMap(m.map);
       if (switchWorld(m.map)) toast(`Karte: ${mapName(m.map)}`, '#7fe0ff');
-      net.send({ t: 'karteFertig', map: m.map }); // der Rundenstart wartet bei einem Kartenwechsel darauf
+      geladenMelden(m.map, zusammen());
       for (const iid of [...items.keys()]) removeItem(iid);
       if (game.phase === 'lobby') { for (const [rid, r] of remotes) if (r.dummy) removeRemote(rid); if (schiessstand.drin()) platz = m.spawn; else spawnAt(m.spawn); addDummies(); }
       hudLobby(); hudParty(); break;
@@ -1207,8 +1226,9 @@ function verarbeiten(m) {
       else { if (m.killer === me.id && me.inMatch) { fortschritt(v?.zombie ? Fortschritt.addZombie(game.spielart, me.kills) : Fortschritt.addKill(game.spielart, me.kills, !!v && !v.bot)); tagwerk.kill(v, m.w); } const r = remotes.get(m.victim); if (r) { r.meinTreffer = null; r.killerPos = kp; r.bleedOut = m.bleed; r.alive = false; r.bleed = null; r.down = null; } if (me.helping && me.helping.id === m.victim) me.helping = null; if (m.killer === me.id && !v?.zombie) toast(`Du hast ${v ? v.name : 'jemanden'} eliminiert`, '#f5a623'); }
       break;
     }
+    case 'warten': startWarten.setze(m); break; // Rundenstart wartet auf Leute, die noch laden
     case 'phase': {
-      ehrungAus();
+      ehrungAus(); startWarten.setze(null);
       teamMap.clearPings(); if (m.phase === 'bus' || m.phase === 'arena' || m.phase === 'lobby') { interaktiv.stand(); nahverkehr.stand(); geraete.stand(); zerstoerung.zuruecksetzen(); }
       if (m.phase === 'bus' || m.phase === 'lobby') { gear.clearDeployables(); $('spectating').textContent=''; blood.clear(); effekte.leeren(); me.collapse = null; me.deathT = -1; me.wantSpectate = false; me.down = null; me.helping = null; for (const r of remotes.values()) { r.collapse = null; r.bleed = null; r.down = null; } }
       if (m.phase === 'bus') {
@@ -1216,7 +1236,7 @@ function verarbeiten(m) {
         me.jumpBuf=-1; me.mantle=null; me.swimming=false; me.sprint=false; me.vel.set(0,0,0);
         me.yaw=Math.atan2(m.bus.from[0]-m.bus.to[0],m.bus.from[1]-m.bus.to[1]); me.pitch=-.26;
         game.phase = 'match'; game.bus = m.bus; game.zone = m.zone; game.endInfo = null;
-        clearInventory(); me.alive = true; me.inMatch = true; me.hp = 100; me.shield = 0; hudHealth(); me.air = 'bus'; me.fly = false; me.stance = 'stand'; me.sliding = false;
+        clearInventory(); me.alive = true; me.inMatch = true; me.hp = 100; me.shield = 0; hudHealth(); me.air = 'bus'; kabine.leeren(); me.fly = false; me.stance = 'stand'; me.sliding = false;
         for (const [id, r] of remotes) if (r.dummy) removeRemote(id);
         for (const id of [...items.keys()]) removeItem(id);
         containers.forEach(c => { c.opened = false; c.openT = null; if (c.lid) c.lid.rotation.x = 0; });
@@ -1606,7 +1626,7 @@ function bewegeMitBlick(dt) {
 const zielPerson = { alive: true, air: null, ads: false, sprint: false, vel: { x: 0, z: 0 } }; // Zoom ohne Tempo: das Sichtfeld rechnet sichtfeld.js
 const haltungsBild = new HaltungsBild();
 const zustand = { liegen: 0, stuetz: 0, rutsch: 0, hub: 0, zielen: 0, tempo: 0, sprint: 0, ducken: 0, boden: true, laden: null, yaw: 0, pitch: 0, phase: 0, sichtbar: false, t: 0 };
-const PLATZ = new THREE.Vector3(1.75, 1.65, 2.2), kV = new THREE.Vector3(), HOCH = new THREE.Vector3(0, 1, 0);
+const kV = new THREE.Vector3(), HOCH = new THREE.Vector3(0, 1, 0);
 const drehTo = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 const AUGE = { prone: STANCE.prone.eye, down: 0.42, downCrawl: 0.42, crouch: STANCE.crouch.eye, crouchWalk: STANCE.crouch.eye, slide: STANCE.slide.eye, sitz: 0.8 };
 /** Blick aus den Augen eines anderen Spielers, geglättet. */
@@ -1643,8 +1663,8 @@ function updateCamera(dt, t) {
   else if (!lebt && me.collapse && myModel) sterben();
   else if (me.sitz) fahrzeuge.kamera(camera);
   else if (me.air === 'bus' && game.bus) {
-    const b = busState(), platz = airship.userData.platz || PLATZ; airship.position.set(b.x, b.y, b.z); airship.rotation.y = b.yaw; me.pos.set(b.x, b.y, b.z);
-    camera.position.copy(platz).applyAxisAngle(HOCH, b.yaw).add(airship.position); camera.position.y += Math.sin(t * 0.9) * 0.03; camera.rotation.set(me.pitch, me.yaw, Math.sin(t * 0.7) * 0.006, 'YXZ');
+    const b = busState(); airship.position.set(b.x, b.y, b.z); airship.rotation.y = b.yaw; me.pos.set(b.x, b.y, b.z);
+    kabinenOrt(me.id, kabinenTeam(), b, dt, camera.position); camera.position.y += airship.userData.augen + Math.sin(t * 0.9) * 0.03; camera.rotation.set(me.pitch, me.yaw, Math.sin(t * 0.7) * 0.006, 'YXZ');
   } else {
     const w = me.wippen * grafik.bildwerte.wippen, sp = 1 + anlauf.anteil * 0.7, wind = me.air === 'fall' ? Math.min(1, me.vel.length() / 50) : 0;
     camera.position.set(me.pos.x + blickruhe.x + Math.cos(me.yaw) * Math.sin(ph) * 0.014 * w * sp, me.pos.y + (me.fly ? 1.7 : me.eye) + Math.cos(ph * 2) * 0.016 * w * sp, me.pos.z + blickruhe.z - Math.sin(me.yaw) * Math.sin(ph) * 0.014 * w * sp);
@@ -1723,6 +1743,7 @@ function hudRevive() {
 // ---------- Hauptschleife ----------
 const clock = new THREE.Timer(); clock.connect(document); let clockT = 0;
 function update(dt, t) {
+  busZeit = serverNow();
   messung.teil('bewegung'); clockT = t; killcam.schritt(); dt *= wiederholung.schritt(); /* Zeitlupe im Play of the Game und in der Killcam */ if (ehrung.aktiv) { for (const k in keys) keys[k] = false; firing = fireHeld = adsHeld = false; }
   // Zielen unterbricht einen Sprint, auch bei weiter gedrückter Umschalttaste.
   me.ads = canAim(me, adsHeld && !me.down && !me.seil && !fahrzeuge.belegt, currentWeapon()?.def);
@@ -1791,10 +1812,13 @@ function update(dt, t) {
   updateMed(dt); blood.update(dt); updateBodyFx(dt, t); hudRevive();
   lodFrame++; const lodZoom = Math.tan(camera.fov * Math.PI / 360) / Math.tan(BASE_FOV * Math.PI / 360) / sichtfeld.weite;
   gleiterBau = 2; let nahe = 0; const vorn = camera.getWorldDirection(blickrichtung), auge = camera.position, gross = remotes.size > 40 && !!modus.aktiv; // Spielarten mit vielen Bots: auch das eigene Team ist dann eine Menge
+  const schiff = game.bus && game.phase === 'match' ? busState() : null, imSchiff = schiff && !schiff.done ? kabinenTeam() : null; if (imSchiff) { airship.position.set(schiff.x, schiff.y, schiff.z); airship.rotation.y = schiff.yaw; }
   for (const r of remotes.values()) {
+    const kab = !!imSchiff && r.pose === 'bus' && r.alive && r.inMatch && isMate(r); // eigenes Team in der Kabine: fester Stehplatz statt gemeldeter Schiffsmitte
+    if (kab) { kabinenOrt(r.id, imSchiff, schiff, dt, r.cur); r.tgt.copy(r.cur); if (r.bot) r.yaw = kabine.botBlick(r.id, kabine.ort(r.id, imSchiff, 0), schiff.yaw, t); }
     const ox = r.cur.x, oy = r.cur.y, oz = r.cur.z;
     if (r.alive) r.cur.lerp(r.tgt, Math.min(1, 12 * dt)); r.root.position.copy(r.cur);
-    const pose = r.alive ? r.pose : 'dead';
+    const pose = !r.alive ? 'dead' : kab ? 'idle' : r.pose;
     // Weit außer Sicht: nur mitführen, nichts bewegen
     if (r.fernAb && r.alive && r.wasAlive && !r.collapse && (lodFrame + Math.abs(r.id)) % 10) { r.dreh = r.yaw; continue; }
     // Drehung kommt nur 10–15-mal je Sekunde an und wird geglättet, sonst ruckt die Figur
@@ -1805,7 +1829,7 @@ function update(dt, t) {
     if (r.alive && r.collapse) { r.collapse = null; r.leben.neu(r.parts); }
     r.wasAlive = r.alive;
     // r.shown = logisch im Spiel sichtbar (Radar/Drohne nutzen das), r.root.visible zusätzlich mit Detailstufe
-    const shown = r.shown = pose !== 'bus' && !r.versteckt && !(game.phase !== 'lobby' && !r.inMatch && !r.dummy);
+    r.shown = (r.pose !== 'bus' || !r.alive) && !r.versteckt && !(game.phase !== 'lobby' && !r.inMatch && !r.dummy); const shown = r.shown || kab;
     if (r.alive && r.bleed && (r.bleed.light || r.bleed.heavy) && shown) bleedTrail(r, r.cur, dt);
     const freund = isMate(r), near = game.phase === 'lobby' || r.dummy || (freund && !gross) || r.id === me.spectate;
     const ld = near ? 0 : r.cur.distanceTo(camera.position) * lodZoom;
@@ -1831,7 +1855,7 @@ function update(dt, t) {
   // Luftschiff
   const b = game.bus && busState();
   airship.visible = !!b && game.phase === 'match' && !b.done;
-  if (airship.visible) { airship.position.set(b.x, b.y, b.z); airship.rotation.y = b.yaw; airship.userData.update && airship.userData.update(t); }
+  if (airship.visible) { airship.position.set(b.x, b.y, b.z); airship.rotation.y = b.yaw; airship.userData.update && airship.userData.update(t, b.started); }
   // Kisten (nur in der Nähe zeichnen), Beute, Fokus
   messung.teil('beute');
   focus = null; let fd = 2.4;

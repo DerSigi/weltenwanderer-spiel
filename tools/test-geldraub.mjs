@@ -22,7 +22,7 @@ function runde(bot = false) {
   assert.equal(game.map, 'bank');
   game.handle(host, { t: 'team', team: bot ? 2 : 1 });
   const b = bot ? null : game.join({ send() {} }, 'Blau');
-  game.handle(host, { t: 'start' });
+  game.handle(host, { t: 'karteFertig', map: game.map }); game.handle(host, { t: 'start' });
   const m = game.modus, r = m.raub, tick = (ms = 100) => { now += ms; game.tick(); };
   assert.deepEqual(post.find(e => e.phase === 'arena').modus.raub, r);
   return { game, post, m, r, a, b, tick };

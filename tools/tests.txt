@@ -32,6 +32,7 @@ tools/test-zuschauen.mjs
 tools/test-ping.mjs
 tools/test-karten.mjs
 tools/test-moduswechsel.mjs
+tools/test-startwarten.mjs
 tools/test-kisten-raster.mjs
 tools/test-kapsel.mjs
 tools/test-treppen.mjs
@@ -63,3 +64,4 @@ tools/test-neues.mjs
 tools/test-werkstatt.mjs
 tools/test-beute-sicht.mjs
 tools/test-hallen.mjs
+tools/test-kabine.mjs
