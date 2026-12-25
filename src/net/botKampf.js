@@ -9,7 +9,7 @@ import { schaden } from './fahrbetrieb.js';
 import { durchschlag, geschuetzt } from './bordwaffen.js';
 import { richte, anlegen, imVisier } from './botZielen.js';
 import { gehen, treib, springen, flach, standplatz, TEMPO } from './botWege.js';
-import { waffe, waffenwahl, nachladen, bewaffnet, gadget, gadgetsWirken, BEREICH } from './botBeute.js';
+import { waffe, defVon, waffenwahl, nachladen, bewaffnet, gadget, gadgetsWirken, BEREICH } from './botBeute.js';
 
 const inDerLuft = new Set(['bus', 'fall', 'glide']);
 export const steht = o => o.alive && o.inMatch && o.state?.p && !inDerLuft.has(o.state.po);
@@ -65,11 +65,12 @@ export function sicht(game, bot, hoch = 1.48) {
 }
 
 // ---------- Gehör ----------
-/** Schuss merken, damit Bots in der Nähe ihn hören. */
-export function laerm(game, p, von) { if (!p || game.phase !== 'match' || game.modus) return; const now = game.now(), l = game.laerm ||= []; if (l.length && now - l[0].t > 6000) l.splice(0, l.findIndex(o => now - o.t <= 6000) < 0 ? l.length : l.findIndex(o => now - o.t <= 6000)); const alt = l.find(o => o.id === von.id); if (alt) { alt.t = now; alt.p = [p[0], p[1], p[2]]; } else l.push({ p: [p[0], p[1], p[2]], t: now, id: von.id, team: von.team }); }
+export const LEISE_WEIT = 35; // m, so weit hören Bots einen Schuss mit Schalldämpfer (sonst bis 150)
+/** Schuss merken, damit Bots in der Nähe ihn hören. leise = Schalldämpfer. */
+export function laerm(game, p, von, leise = false) { if (!p || game.phase !== 'match' || game.modus) return; const now = game.now(), l = game.laerm ||= []; if (l.length && now - l[0].t > 6000) l.splice(0, l.findIndex(o => now - o.t <= 6000) < 0 ? l.length : l.findIndex(o => now - o.t <= 6000)); const alt = l.find(o => o.id === von.id); if (alt) { alt.t = now; alt.leise = leise; alt.p = [p[0], p[1], p[2]]; } else l.push({ leise, p: [p[0], p[1], p[2]], t: now, id: von.id, team: von.team }); }
 /** Letztes fremdes Geräusch in Hörweite: { p (ungenau), t, weit } oder null. */
 export function hoere(game, bot, now, weit = 150) {
-  let best = null, bd = weit; for (const o of game.laerm || []) { if (o.team === bot.team || now - o.t > 4000) continue; const L = flach(o.p, bot.state.p); if (L < bd) { bd = L; best = o; } }
+  let best = null, bd = weit; for (const o of game.laerm || []) { if (o.team === bot.team || now - o.t > 4000) continue; const L = flach(o.p, bot.state.p); if (o.leise && L > LEISE_WEIT) continue; if (L < bd) { bd = L; best = o; } }
   if (!best) return null; const u = bd * 0.12; return { p: [best.p[0] + (Math.random() - .5) * u, best.p[1], best.p[2] + (Math.random() - .5) * u], t: best.t, weit: bd, id: best.id };
 }
 
@@ -78,14 +79,14 @@ const reichweite = (w) => w.pellets > 1 ? w.range * 0.6 : Math.min(w.scope ? 230
 /** Chance, dass eine Kugel trifft: Zielfehler (wird mit der Zeit kleiner) gegen die Breite des Gegners. */
 function chance(bot, w, z, now) {
   const { ai } = bot, seit = Math.max(0, now - (ai.anlegen?.ab ?? now)) / 1000, po = String(z.other.state.po), ich = bot.state.po;
-  let fehler = (w.scope ? 0.5 : 1.15) + 2.4 * Math.exp(-seit * 1.5); fehler += w.scope ? 0 : w.spread * 0.3; fehler *= ich === 'run' ? 1.7 : ich === 'walk' ? 1.15 : ich === 'crouch' || ich === 'prone' ? 0.85 : 1;
+  let fehler = (w.scope ? 0.5 : 1.15) + 2.4 * Math.exp(-seit * 1.5); fehler += w.scope ? 0 : w.spread * 0.3 * (w.zielStreu ?? 1); if (w.rueck) fehler *= 0.85 + 0.15 * w.rueck; if (w.tiefStreu && ich === 'crouch') fehler *= 0.92; fehler *= ich === 'run' ? 1.7 : ich === 'walk' ? 1.15 : ich === 'crouch' || ich === 'prone' ? 0.85 : 1;
   fehler *= (po === 'run' ? 1.35 : po === 'slide' || z.other.state.lu ? 1.6 : 1) / ai.typ.koennen; const breit = Math.atan((po === 'prone' ? 0.22 : po.startsWith('crouch') ? 0.28 : 0.34) / Math.max(1, z.real)) * 57.3;
   return Math.min(0.46, 1 - Math.exp(-((breit / fehler) ** 2)));
 }
 /** Anlegen und schießen, wenn die Waffe bereit ist. genau = Faktor auf die Trefferchance (aus dem Fahrzeug unruhiger). */
 export function schiesse(game, bot, z, now, genau = 1) {
-  const { ai, state: s } = bot, weit = z.real, fertig = anlegen(bot, z.other.id, weit, WEAPONS[ai.w], now);
-  if (!waffenwahl(bot, weit, now) || !fertig) return; const it = waffe(bot), w = WEAPONS[it.w];
+  const { ai, state: s } = bot, weit = z.real, hand = waffe(bot), fertig = anlegen(bot, z.other.id, weit, hand ? defVon(hand) : WEAPONS[ai.w], now);
+  if (!waffenwahl(bot, weit, now) || !fertig) return; const it = waffe(bot), w = defVon(it);
   if (weit > reichweite(w) || now < (ai.nextShot || 0)) return;
   // Fähigkeiten (src/game/field/tactics.mjs, gemeinsame Abklingzeit 12 s):
   // Barriere bei schwachem Schild im Gefecht, sonst Fokus (+35 % Schaden für 3,5 s).
@@ -100,9 +101,9 @@ export function schiesse(game, bot, z, now, genau = 1) {
     it.m--; let treffer = 0; if (w.pellets > 1) { const q = Math.min(.8, p * 1.7); for (let i = 0; i < w.pellets; i++) if (Math.random() < q) treffer++; if (Math.random() > .55 + p) treffer = Math.floor(treffer * .3); } else if (Math.random() < p) treffer = 1;
     const h = treffer === 1 && w.pellets === 1 && Math.random() < .07 * ai.typ.koennen; if (h) kopf = true; dmg += treffer * w.dmg * fall * fokus * (h ? w.head || 2 : 1);
     const end = z.aim.clone(), v = 0.35 + weit * .018; if (!treffer) end.add(_d.set((Math.random() < .5 ? -1 : 1) * v, Math.random() * .9, (Math.random() < .5 ? -1 : 1) * v));
-    game.broadcast({ t: 'shot', id: bot.id, a: eye.toArray().map(q => +q.toFixed(2)), b: end.toArray().map(q => +q.toFixed(2)), w: it.w });
+    game.broadcast({ t: 'shot', id: bot.id, a: eye.toArray().map(q => +q.toFixed(2)), b: end.toArray().map(q => +q.toFixed(2)), w: it.w, ...(w.leise && { l: 1 }) });
   }
-  bot.schussT = now; laerm(game, s.p, bot); ai.salve--; const takt = 1000 / w.rps * (w.auto ? 1 : w.scope ? 1.25 + Math.random() * .8 : 1.1 + Math.random() * .5);
+  bot.schussT = now; laerm(game, s.p, bot, !!w.leise); ai.salve--; const takt = 1000 / w.rps * (w.auto ? 1 : w.scope ? 1.25 + Math.random() * .8 : 1.1 + Math.random() * .5);
   ai.nextShot = Math.max(now - 90, ai.nextShot || 0) + takt + (w.auto && ai.salve <= 0 ? (180 + Math.random() * 330) * (.7 + weit / 45) : 0); if (it.m <= 0) nachladen(bot, now);
   if (!(dmg > 0)) return; dmg = Math.max(1, Math.round(dmg));
   if (wagen && (geschuetzt(game, z.other) || Math.random() < .6)) schaden(game, wagen, durchschlag(wagen, dmg, s.p, it.w), bot, it.w); // Blech fängt ab
