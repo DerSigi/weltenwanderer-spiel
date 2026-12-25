@@ -1,11 +1,11 @@
 // Übersicht aller Karten einer Spielart mit Bild, Name und Beschreibung. Öffnet sich in der Lobby über „Alle Karten“ oder einen Klick auf das Kartenbild.
 const CSS = `
-#lbKarten{position:absolute;inset:0;z-index:6;display:flex;flex-direction:column;padding:4em var(--rand) 2.4em;background:#050709fa;animation:sicht .15s}
+#lbKarten{position:absolute;inset:0;z-index:6;display:flex;flex-direction:column;padding:4em var(--rand) 2.4em;background:#050f14fa;animation:sicht .15s}
 #lbKarten header{display:flex;align-items:baseline;gap:1em;margin-bottom:1.3em}#lbKarten h2{margin:0;font-size:3em;line-height:.95;font-weight:700;text-transform:uppercase}#lbKarten header small{font-size:1.1em;color:var(--leise)}#lbKarten header .knopf{margin-left:auto}
-.kw-gitter{flex:1;min-height:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(19em,1fr));grid-auto-rows:max-content;gap:.8em;margin:-4px;padding:4px .8em 1em 4px;overflow:auto;scrollbar-width:thin;scrollbar-color:#ece7db40 #0000}
+.kw-gitter{flex:1;min-height:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(19em,1fr));grid-auto-rows:max-content;gap:.8em;margin:-4px;padding:4px .8em 1em 4px;overflow:auto;scrollbar-width:thin;scrollbar-color:#e6f1ec40 #0000}
 #intro .kw-gitter .karte{height:auto;aspect-ratio:16/8.4;transition:transform .12s}#intro .kw-gitter .karte:hover{transform:translateY(-3px)}#intro .kw-gitter .karte:hover img{filter:none}
 .kw-gitter .karte b{font-size:1.65em}.kw-gitter .karte[aria-checked=true]{outline:3px solid var(--bern)}.kw-gitter .karte em{position:absolute;z-index:1;top:0;left:0;padding:.2em .7em;font-style:normal;font-weight:600;background:var(--bern);color:var(--tinte)}
-#intro .karte .alle{position:absolute;z-index:1;left:.7em;top:.7em;height:1.9em;padding:0 .75em;font-weight:600;background:#07090bb3;transition:background .12s}#intro .karte .alle:hover{background:var(--weiss);color:var(--tinte)}
+#intro .karte .alle{position:absolute;z-index:1;left:.7em;top:.7em;height:1.9em;padding:0 .75em;font-weight:600;background:#06121ab3;transition:background .12s}#intro .karte .alle:hover{background:var(--weiss);color:var(--tinte)}
 .lb-pane .karte:has(.alle)>img{cursor:pointer}`;
 
 /** eltern = #intro, bild(id) → Adresse, esc(text) */
