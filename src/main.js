@@ -32,6 +32,7 @@ import { createAufgabenEreignisse } from './game/aufgabenEreignisse.js';
 import { aufgabenListe, aufgabeGeschafft } from './ui/aufgaben.js';
 import { createClan } from './ui/clan.js';
 import { buildAirship, buildGlider } from './vehicles/airship.js';
+import { createKabine } from './game/kabine.js';
 import { zeigeGleiter } from './vehicles/schirm.js';
 import * as C from './items/containers.js';
 import { beuteAnmelden, beuteZeigen } from './game/beuteSicht.js';
@@ -741,7 +742,11 @@ function addDummies() {
 // ---------- Luftschiff, Zone ----------
 const airship = buildAirship(ctx0(9)); airship.visible = false; airship.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(airship);
 const jumpPoint = airship.userData.jumpPoint ? airship.userData.jumpPoint.clone() : new THREE.Vector3(0, 0, 10);
-function busState(t = serverNow()) {
+// Im Luftschiff gilt für Kamera, Schiff und Mitspieler dieselbe Uhrzeit je Bild, sonst zittern sie gegeneinander (34 m/s)
+const kabine = createKabine(); let busZeit = 0;
+const kabinenTeam = () => { const l = [me.id]; for (const r of remotes.values()) if (r.inMatch && isMate(r)) l.push(r.id); return l; };
+const kabinenOrt = (id, team, b, dt, ziel) => ziel.copy(kabine.ort(id, team, dt, !b.started)).applyAxisAngle(HOCH, b.yaw).add(airship.position);
+function busState(t = busZeit || serverNow()) {
   const b = game.bus; if (!b) return null;
   const k = Math.max(0, Math.min(1, (t - b.t0) / b.dur));
   const x = b.from[0] + (b.to[0] - b.from[0]) * k, z = b.from[1] + (b.to[1] - b.from[1]) * k;
@@ -1231,7 +1236,7 @@ function verarbeiten(m) {
         me.jumpBuf=-1; me.mantle=null; me.swimming=false; me.sprint=false; me.vel.set(0,0,0);
         me.yaw=Math.atan2(m.bus.from[0]-m.bus.to[0],m.bus.from[1]-m.bus.to[1]); me.pitch=-.26;
         game.phase = 'match'; game.bus = m.bus; game.zone = m.zone; game.endInfo = null;
-        clearInventory(); me.alive = true; me.inMatch = true; me.hp = 100; me.shield = 0; hudHealth(); me.air = 'bus'; me.fly = false; me.stance = 'stand'; me.sliding = false;
+        clearInventory(); me.alive = true; me.inMatch = true; me.hp = 100; me.shield = 0; hudHealth(); me.air = 'bus'; kabine.leeren(); me.fly = false; me.stance = 'stand'; me.sliding = false;
         for (const [id, r] of remotes) if (r.dummy) removeRemote(id);
         for (const id of [...items.keys()]) removeItem(id);
         containers.forEach(c => { c.opened = false; c.openT = null; if (c.lid) c.lid.rotation.x = 0; });
@@ -1621,7 +1626,7 @@ function bewegeMitBlick(dt) {
 const zielPerson = { alive: true, air: null, ads: false, sprint: false, vel: { x: 0, z: 0 } }; // Zoom ohne Tempo: das Sichtfeld rechnet sichtfeld.js
 const haltungsBild = new HaltungsBild();
 const zustand = { liegen: 0, stuetz: 0, rutsch: 0, hub: 0, zielen: 0, tempo: 0, sprint: 0, ducken: 0, boden: true, laden: null, yaw: 0, pitch: 0, phase: 0, sichtbar: false, t: 0 };
-const PLATZ = new THREE.Vector3(1.75, 1.65, 2.2), kV = new THREE.Vector3(), HOCH = new THREE.Vector3(0, 1, 0);
+const kV = new THREE.Vector3(), HOCH = new THREE.Vector3(0, 1, 0);
 const drehTo = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 const AUGE = { prone: STANCE.prone.eye, down: 0.42, downCrawl: 0.42, crouch: STANCE.crouch.eye, crouchWalk: STANCE.crouch.eye, slide: STANCE.slide.eye, sitz: 0.8 };
 /** Blick aus den Augen eines anderen Spielers, geglättet. */
@@ -1658,8 +1663,8 @@ function updateCamera(dt, t) {
   else if (!lebt && me.collapse && myModel) sterben();
   else if (me.sitz) fahrzeuge.kamera(camera);
   else if (me.air === 'bus' && game.bus) {
-    const b = busState(), platz = airship.userData.platz || PLATZ; airship.position.set(b.x, b.y, b.z); airship.rotation.y = b.yaw; me.pos.set(b.x, b.y, b.z);
-    camera.position.copy(platz).applyAxisAngle(HOCH, b.yaw).add(airship.position); camera.position.y += Math.sin(t * 0.9) * 0.03; camera.rotation.set(me.pitch, me.yaw, Math.sin(t * 0.7) * 0.006, 'YXZ');
+    const b = busState(); airship.position.set(b.x, b.y, b.z); airship.rotation.y = b.yaw; me.pos.set(b.x, b.y, b.z);
+    kabinenOrt(me.id, kabinenTeam(), b, dt, camera.position); camera.position.y += airship.userData.augen + Math.sin(t * 0.9) * 0.03; camera.rotation.set(me.pitch, me.yaw, Math.sin(t * 0.7) * 0.006, 'YXZ');
   } else {
     const w = me.wippen * grafik.bildwerte.wippen, sp = 1 + anlauf.anteil * 0.7, wind = me.air === 'fall' ? Math.min(1, me.vel.length() / 50) : 0;
     camera.position.set(me.pos.x + blickruhe.x + Math.cos(me.yaw) * Math.sin(ph) * 0.014 * w * sp, me.pos.y + (me.fly ? 1.7 : me.eye) + Math.cos(ph * 2) * 0.016 * w * sp, me.pos.z + blickruhe.z - Math.sin(me.yaw) * Math.sin(ph) * 0.014 * w * sp);
@@ -1738,6 +1743,7 @@ function hudRevive() {
 // ---------- Hauptschleife ----------
 const clock = new THREE.Timer(); clock.connect(document); let clockT = 0;
 function update(dt, t) {
+  busZeit = serverNow();
   messung.teil('bewegung'); clockT = t; killcam.schritt(); dt *= wiederholung.schritt(); /* Zeitlupe im Play of the Game und in der Killcam */ if (ehrung.aktiv) { for (const k in keys) keys[k] = false; firing = fireHeld = adsHeld = false; }
   // Zielen unterbricht einen Sprint, auch bei weiter gedrückter Umschalttaste.
   me.ads = canAim(me, adsHeld && !me.down && !me.seil && !fahrzeuge.belegt, currentWeapon()?.def);
@@ -1806,10 +1812,13 @@ function update(dt, t) {
   updateMed(dt); blood.update(dt); updateBodyFx(dt, t); hudRevive();
   lodFrame++; const lodZoom = Math.tan(camera.fov * Math.PI / 360) / Math.tan(BASE_FOV * Math.PI / 360) / sichtfeld.weite;
   gleiterBau = 2; let nahe = 0; const vorn = camera.getWorldDirection(blickrichtung), auge = camera.position, gross = remotes.size > 40 && !!modus.aktiv; // Spielarten mit vielen Bots: auch das eigene Team ist dann eine Menge
+  const schiff = game.bus && game.phase === 'match' ? busState() : null, imSchiff = schiff && !schiff.done ? kabinenTeam() : null; if (imSchiff) { airship.position.set(schiff.x, schiff.y, schiff.z); airship.rotation.y = schiff.yaw; }
   for (const r of remotes.values()) {
+    const kab = !!imSchiff && r.pose === 'bus' && r.alive && r.inMatch && isMate(r); // eigenes Team in der Kabine: fester Stehplatz statt gemeldeter Schiffsmitte
+    if (kab) { kabinenOrt(r.id, imSchiff, schiff, dt, r.cur); r.tgt.copy(r.cur); if (r.bot) r.yaw = kabine.botBlick(r.id, kabine.ort(r.id, imSchiff, 0), schiff.yaw, t); }
     const ox = r.cur.x, oy = r.cur.y, oz = r.cur.z;
     if (r.alive) r.cur.lerp(r.tgt, Math.min(1, 12 * dt)); r.root.position.copy(r.cur);
-    const pose = r.alive ? r.pose : 'dead';
+    const pose = !r.alive ? 'dead' : kab ? 'idle' : r.pose;
     // Weit außer Sicht: nur mitführen, nichts bewegen
     if (r.fernAb && r.alive && r.wasAlive && !r.collapse && (lodFrame + Math.abs(r.id)) % 10) { r.dreh = r.yaw; continue; }
     // Drehung kommt nur 10–15-mal je Sekunde an und wird geglättet, sonst ruckt die Figur
@@ -1820,7 +1829,7 @@ function update(dt, t) {
     if (r.alive && r.collapse) { r.collapse = null; r.leben.neu(r.parts); }
     r.wasAlive = r.alive;
     // r.shown = logisch im Spiel sichtbar (Radar/Drohne nutzen das), r.root.visible zusätzlich mit Detailstufe
-    const shown = r.shown = pose !== 'bus' && !r.versteckt && !(game.phase !== 'lobby' && !r.inMatch && !r.dummy);
+    r.shown = (r.pose !== 'bus' || !r.alive) && !r.versteckt && !(game.phase !== 'lobby' && !r.inMatch && !r.dummy); const shown = r.shown || kab;
     if (r.alive && r.bleed && (r.bleed.light || r.bleed.heavy) && shown) bleedTrail(r, r.cur, dt);
     const freund = isMate(r), near = game.phase === 'lobby' || r.dummy || (freund && !gross) || r.id === me.spectate;
     const ld = near ? 0 : r.cur.distanceTo(camera.position) * lodZoom;
@@ -1846,7 +1855,7 @@ function update(dt, t) {
   // Luftschiff
   const b = game.bus && busState();
   airship.visible = !!b && game.phase === 'match' && !b.done;
-  if (airship.visible) { airship.position.set(b.x, b.y, b.z); airship.rotation.y = b.yaw; airship.userData.update && airship.userData.update(t); }
+  if (airship.visible) { airship.position.set(b.x, b.y, b.z); airship.rotation.y = b.yaw; airship.userData.update && airship.userData.update(t, b.started); }
   // Kisten (nur in der Nähe zeichnen), Beute, Fokus
   messung.teil('beute');
   focus = null; let fd = 2.4;
