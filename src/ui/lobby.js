@@ -64,7 +64,7 @@ export function createLobby({ onLook, onEmote, poseOf, sound = null, renderer = 
   const sockel = (gross, parent, x = 0, z = 0) => { if (buehne) return buehne.platz(parent, x, z, gross); const g = new THREE.Group(); parent.add(g); return g; };
   const stage = sockel(true, figuren);
 
-  let figure = null, glider = null, truhe = null, truheAuf = 0, spin = 0.35, drag = null, emoteT0 = 0;
+  let figure = null, glider = null, truhe = null, truheAuf = 0, spin = 0.35, seite = 0, drag = null, emoteT0 = 0;
   const shown = () => ({ skin: lobby.kat === 'skin' && lobby.preview ? lobby.preview : lobby.skinId, glider: lobby.kat === 'gleiter' && lobby.preview ? lobby.preview : lobby.gliderId });
   let schau = null; // großes Messer vor der Figur, solange der Reiter „Messer“ offen ist
   function rebuild() {
@@ -122,7 +122,7 @@ export function createLobby({ onLook, onEmote, poseOf, sound = null, renderer = 
       const [x, z] = SLOTS[i], g = sockel(false, party, x, z);
       const f = buildSkinnedPlayer(ctx(Math.abs(p.id) * 31 + 7), skinById(p.skin), p.color ?? JACKE);
       f.rotation.y = Math.PI - x * 0.12; g.add(f);
-      partyList.push({ id: p.id, f, tag: tag(x < 0 ? 'links' : '', karteHtml(p.name, p.ausweis, { clan: p.clan, zusatz: p.host ? 'Anführer' : 'Bereit' })), t: i * 1.7, emoteKey: null, emoteT0: 0 });
+      partyList.push({ id: p.id, f, ry: f.rotation.y, seite: 0, tag: tag(x < 0 ? 'links' : '', karteHtml(p.name, p.ausweis, { clan: p.clan, zusatz: p.host ? 'Anführer' : 'Bereit' })), t: i * 1.7, emoteKey: null, emoteT0: 0 });
       i++;
     }
     for (const p of holos.slice(0, Math.max(0, SLOTS.length - i))) {
@@ -250,9 +250,9 @@ export function createLobby({ onLook, onEmote, poseOf, sound = null, renderer = 
     if (truhe) { truheAuf += ((spinner.offen ? 1 : 0) - truheAuf) * Math.min(1, dt * 5); truhe.userData.oeffnen(truheAuf); truhe.rotation.y = Math.PI + spin; }
     if (figure) {
       if (!drag) spin += Math.sin(t * 0.5) * 0.0015;
-      figure.rotation.y = Math.PI + spin;
       const pose = lobby.kat === 'pose' && auswahl() ? poseById(lobby.preview || lobby.poseId) : null; ruesten(figure, pose);
       const em = pose || (lobby.emoteId || (intro.dataset.tab === 'spielen' && lobby.danceId)) && emoteById(lobby.emoteId || lobby.danceId);
+      seite += ((em?.seite || 0) - seite) * Math.min(1, dt * 6); figure.rotation.y = Math.PI + spin + seite; // manche Emotes sieht man nur von der Seite
       beleben(figure, 1, dt, em, t - emoteT0, glider ? 'glide' : 'idle');
       figure.position.y = 0;
       if (glider) { figure.position.y = 0.35 + Math.sin(t * 1.4) * 0.05; glider.userData.update?.(t); }
@@ -264,6 +264,7 @@ export function createLobby({ onLook, onEmote, poseOf, sound = null, renderer = 
         const po = !p.holo && poseOf ? poseOf(p.id) : null, em = po && po.startsWith('emote:') && emoteById(po.slice(6));
         if (em) { if (p.emoteKey !== po) { p.emoteKey = po; p.emoteT0 = t; } } else p.emoteKey = null;
         beleben(p.f, p.id || p.t * 100, dt, em, t - p.emoteT0, 'idle');
+        if (!p.holo) { p.seite += ((em?.seite || 0) - p.seite) * Math.min(1, dt * 6); p.f.rotation.y = p.ry + p.seite; }
         if (p.holo) p.f.position.y = 0.06 + Math.sin(t * 2 + p.t) * 0.04;
       }
       p.tag.hidden = !showTags;
@@ -307,7 +308,7 @@ export function createLobby({ onLook, onEmote, poseOf, sound = null, renderer = 
     else {
       o = buildSkinnedPlayer(ctx(7), skinById(kat === 'skin' ? id : lobby.skinId), JACKE); o.rotation.y = Math.PI + 0.35;
       const sp = kat === 'pose' && poseById(id); if (sp) { ruesten(o, sp); sp.pose(o.userData.parts, sp.foto ?? 2); }
-      else if (kat === 'emote') emoteById(id).pose(o.userData.parts, 0.55); else posePlayer(o.userData.parts, 'idle', 0);
+      else if (kat === 'emote') { const e = emoteById(id); if (e.seite) { o.rotation.y += e.seite; o.position.x = -0.35; } e.pose(o.userData.parts, e.foto ?? 0.55); } else posePlayer(o.userData.parts, 'idle', 0);
       blick = kat === 'emote' && emoteById(id).tief ? { fov: 24, von: [0, 1.6, 4.4], auf: [0, 0.35, 0] } : kat === 'emote' || sp ? { fov: 30, von: [0, 1.3, 4.4], auf: [0, 1.0, 0] } : { fov: 24, von: [0, 1.3, 4.6], auf: [0, 0.98, 0] };
     }
     const url = buehne.fotografiere(o, { W: 240, H: 300, ...blick }); if (kat !== 'messer') weg(o); return url; // Messer teilen sich ihre Geometrien
