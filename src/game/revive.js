@@ -10,12 +10,12 @@ function ensure() {
 #downbanner,#revivebar,#teampanel{font-family:var(--tech);color:var(--hud-text);pointer-events:none;position:fixed}
 #downbanner{display:none;left:50%;top:26%;transform:translateX(-50%);box-sizing:border-box;min-width:min(320px,90vw);padding:12px 22px 14px;text-align:center;background:#5a1210d9}
 #downbanner b{display:block;font-size:clamp(24px,3.4vmin,48px);line-height:1;font-weight:700}#downbanner small{display:block;font-size:var(--hud-fs-3);color:#e6cfca;margin-top:4px}
-#downbanner .bar,#revivebar{overflow:hidden;background:#0a0d10a6}#downbanner .bar{position:relative;height:3px;margin:10px 0 0}
+#downbanner .bar,#revivebar{overflow:hidden;background:#0a171ea6}#downbanner .bar{position:relative;height:3px;margin:10px 0 0}
 #downbanner .bar i,#revivebar i{position:absolute;left:0;top:0;bottom:0;background:#d9534a}
 #revivebar{display:none;left:50%;top:56%;transform:translateX(-50%);width:clamp(220px,30vmin,320px);height:calc(var(--hud-fs-3)*1.6)}
 #revivebar i{background:#5f8f6acc}#revivebar span{position:absolute;inset:0;text-align:center;font-size:var(--hud-fs-3);line-height:1.55;font-weight:600}
 #teampanel{display:none;left:var(--hud-edge);top:var(--hud-edge);width:clamp(150px,20vmin,220px);font-size:var(--hud-fs-3);font-weight:600;text-shadow:var(--hud-shadow)}
-#teampanel div{display:flex;align-items:center;gap:8px;padding:4px 8px;margin-bottom:2px;background:linear-gradient(90deg,#0a0d1099,#0a0d1000)}#teampanel i{width:3px;height:14px;flex:none}
+#teampanel div{display:flex;align-items:center;gap:8px;padding:4px 8px;margin-bottom:2px;background:linear-gradient(90deg,#0a171e99,#0a171e00)}#teampanel i{width:3px;height:14px;flex:none}
 #teampanel em{font-style:normal;margin-left:auto;font-weight:600}#teampanel .down em{color:#f0897f;animation:pulse 1s infinite}#teampanel .out{opacity:.45}
 #teampanel .hp{margin-left:auto;width:54px;height:3px;background:#ffffff33;overflow:hidden}#teampanel .hp b{display:block;height:100%;background:var(--weiss)}`;
   document.head.appendChild(css);

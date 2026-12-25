@@ -14,7 +14,7 @@ export const TIPPS = [
   { id: 'ansehen', code: 'KeyI', text: 'Waffe oder Messer ansehen', wenn: l => l.zeit > 90 },
 ];
 const DAUER = 6, PAUSE = 9, HOECHSTENS = 3;
-const CSS = `#hinweis{position:fixed;left:50%;bottom:13vh;transform:translateX(-50%);padding:.35em .9em;background:#070a0cb8;font-size:var(--hud-fs-2);font-weight:600;white-space:nowrap;opacity:0;transition:opacity .3s}#hinweis.an{opacity:1}#hinweis kbd{margin-right:.35em}
+const CSS = `#hinweis{position:fixed;left:50%;bottom:13vh;transform:translateX(-50%);padding:.35em .9em;background:#08141ab8;font-size:var(--hud-fs-2);font-weight:600;white-space:nowrap;opacity:0;transition:opacity .3s}#hinweis.an{opacity:1}#hinweis kbd{margin-right:.35em}
 #hud.tot #hinweis,body.wiederholung #hinweis{display:none}`;
 
 export function createHinweise({ hud, an }) {

@@ -8,7 +8,7 @@ import { createShop, sold } from '../ui/shop.js';
 
 const BERN = '#e6a765', GRIFF = 1.9, ZUENDER = 40000;
 const CSS = `
-#handlung{display:none;position:fixed;left:50%;top:calc(50% + 78px);transform:translateX(-50%);width:clamp(210px,28vmin,400px);text-align:center;font-size:var(--hud-fs-2);font-weight:600}#handlung i{display:block;height:5px;margin-top:6px;background:#ece7db40}#handlung i b{display:block;height:100%;width:0;background:var(--bern)}`;
+#handlung{display:none;position:fixed;left:50%;top:calc(50% + 78px);transform:translateX(-50%);width:clamp(210px,28vmin,400px);text-align:center;font-size:var(--hud-fs-2);font-weight:600}#handlung i{display:block;height:5px;margin-top:6px;background:#e6f1ec40}#handlung i b{display:block;height:100%;width:0;background:var(--bern)}`;
 
 /** Sprengsatz: Koffer mit zwei Druckflaschen, Bedienfeld und Warnlicht. */
 function sprengsatz() {
@@ -109,7 +109,7 @@ export function createBombeClient(o) {
         case 'runde': {
           const r = t.r, eigen = r.letzte?.team === me.team; if (r.phase !== 'kampf') klang.stopp(); m.runde = r; m.t0 = r.t0; m.bis = r.bis; m.stand.p = r.punkte;
           if (r.phase === 'kauf') { o.aufraeumen(); m.wartetShop = true; kaufphase(); if (r.nr === 7) toast('Seitenwechsel: ' + rolle(), BERN); else if (r.nr === 13) toast('Entscheidungsrunde', BERN); }
-          else if (r.phase === 'kampf') { oeffnen(false); kaufphase(); melde(angreift() ? 'Angriff' : 'Verteidigung', angreift() ? (traegt() ? `Du trägst den Sprengsatz. Leg ihn an Platz ${m.plaetze.map(z => z.name).join(' oder ')}` : 'Bringt den Sprengsatz zu einem der Plätze') : 'Lasst niemanden den Sprengsatz zünden', '#ece7db', 3200); sound.beep(620, 0.3, 'triangle', 0.18, 1.4); }
+          else if (r.phase === 'kampf') { oeffnen(false); kaufphase(); melde(angreift() ? 'Angriff' : 'Verteidigung', angreift() ? (traegt() ? `Du trägst den Sprengsatz. Leg ihn an Platz ${m.plaetze.map(z => z.name).join(' oder ')}` : 'Bringt den Sprengsatz zu einem der Plätze') : 'Lasst niemanden den Sprengsatz zünden', '#e6f1ec', 3200); sound.beep(620, 0.3, 'triangle', 0.18, 1.4); }
           else {
             hand = null; const g = r.letzte.grund, text = g === 'entschaerft' ? 'Sprengsatz entschärft' : g === 'explodiert' ? 'Der Sprengsatz ist explodiert' : g === 'zeit' ? 'Die Zeit ist abgelaufen' : eigen ? 'Alle Gegner ausgeschaltet' : 'Euer Team ist ausgeschaltet';
             melde(eigen ? 'Runde gewonnen' : 'Runde verloren', `${text}, ${sold(r.sold[me.team])} Sold`, eigen ? o.farbe(me.team) : o.farbe(3 - me.team), 5000); if (eigen) sound.melodie([523, 784], 150, 0.18); else sound.beep(300, 0.5, 'triangle', 0.16, 0.7);

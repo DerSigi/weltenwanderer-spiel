@@ -36,10 +36,10 @@ function sichern() {
 
 const CSS = `
 .an-kopf{display:grid;grid-template-columns:14em minmax(0,1fr);gap:1.4em;margin-bottom:1.1em}
-.an-schau{position:relative;min-height:9.5em;background:linear-gradient(#7d93a3 0 42%,#8d8a6c 42% 58%,#3c4333 58%);overflow:hidden}.an-schau::after{content:"";position:absolute;right:0;top:0;bottom:0;width:50%;background:#0b0f12a6}
+.an-schau{position:relative;min-height:9.5em;background:linear-gradient(#7d93a3 0 42%,#8d8a6c 42% 58%,#3c4333 58%);overflow:hidden}.an-schau::after{content:"";position:absolute;right:0;top:0;bottom:0;width:50%;background:#0b1920a6}
 .an-schau .fk{position:absolute;left:50%;top:50%;z-index:1}
 .an-wahl{display:flex;flex-direction:column;justify-content:space-between;gap:.8em}.an-wahl h3{margin:0 0 .4em}
-#menue .an-formen{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}#menue .an-formen button{padding:.6em .3em;text-align:center;font-weight:600;line-height:1.15;background:var(--flaeche2);color:#d3d2ca}#menue .an-formen button:hover{background:#ece7db38;color:var(--weiss)}#menue .an-formen button[aria-checked=true]{background:var(--weiss);color:var(--tinte)}
+#menue .an-formen{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}#menue .an-formen button{padding:.6em .3em;text-align:center;font-weight:600;line-height:1.15;background:var(--flaeche2);color:#cad6d3}#menue .an-formen button:hover{background:#e6f1ec38;color:var(--weiss)}#menue .an-formen button[aria-checked=true]{background:var(--weiss);color:var(--tinte)}
 .an-farben{display:flex;gap:.5em}#menue .an-farben button{width:2.4em;height:1.9em;background:var(--f);opacity:.75}#menue .an-farben button:hover{opacity:1}#menue .an-farben button[aria-checked=true]{opacity:1;outline:2px solid var(--weiss);outline-offset:3px}
 @media(max-width:900px){.an-kopf{grid-template-columns:1fr}}`;
 

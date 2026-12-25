@@ -1,6 +1,6 @@
 // Anzeige, solange der Rundenstart auf Mitspieler wartet, die noch laden (Nachricht „warten“, meldeWarten() in gamelogic.js).
 // Wer fertig ist, wartet auf dem Übungsplatz. Der Anführer darf ab ohneAb (Serverzeit) mit Enter ohne die Fehlenden starten.
-const CSS = `#startwarten{position:fixed;left:50%;top:12.5%;z-index:57;transform:translateX(-50%);max-width:90vw;box-sizing:border-box;padding:.6em 1.3em;background:#070a0ce6;border-bottom:3px solid var(--bern);color:var(--weiss);font:500 calc(clamp(15px,2vmin,28px)*var(--hud-k,1))/1.35 var(--tech);text-align:center;pointer-events:none}
+const CSS = `#startwarten{position:fixed;left:50%;top:12.5%;z-index:57;transform:translateX(-50%);max-width:90vw;box-sizing:border-box;padding:.6em 1.3em;background:#08141ae6;border-bottom:3px solid var(--bern);color:var(--weiss);font:500 calc(clamp(15px,2vmin,28px)*var(--hud-k,1))/1.35 var(--tech);text-align:center;pointer-events:none}
 #startwarten[hidden]{display:none}#startwarten b{display:block;font-size:1.25em;font-weight:600}#startwarten span{display:block;color:var(--leise);overflow-wrap:anywhere}`;
 
 /** „Ben“, „Ben und Mia“, „Ben, Mia und 2 weitere“ */
