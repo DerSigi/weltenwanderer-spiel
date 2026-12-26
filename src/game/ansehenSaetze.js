@@ -18,14 +18,14 @@ export const POSE = {
 export const GRIFFE = {
   stechling: { d: 1, p: 'l', teile: { offen: [[0.12, 0], [0.32, 0.95], [0.7, 0.95], [0.78, 0]] }, links: [[-0.35, 0.02, 'schlitten'], [0.82, 1.2, 'vorn']], ton: [[0.16, 'slide'], [0.77, 'close']] },
   flintbuechse: { d: 1, p: 'l', teile: { pumpe: [[0.05, 0], [0.3, 1], [0.6, 1], [0.8, 0]], offen: [[0.05, 0], [0.3, 1], [0.6, 1], [0.8, 0]] }, ton: [[0.12, 'slide'], [0.78, 'close']] },
-  wespe: { d: 1, p: 'r', teile: { mag: [[0.1, 0], [0.35, 0.4], [0.6, 0.4], [0.82, 0]] }, links: [[-0.35, 0.05, 'magazin'], [0.88, 1.25, 'vorn']], ton: [[0.14, 'out'], [0.82, 'in']] },
+  wespe: { d: 1, p: 'l', teile: { mag: [[0.1, 0], [0.35, 0.4], [0.6, 0.4], [0.82, 0]] }, links: [[-0.35, 0.05, 'magazin'], [0.88, 1.25, 'vorn']], ton: [[0.14, 'out'], [0.82, 'in']] },
   grenzer: { d: 0.9, p: 'l', teile: { offen: [[0.12, 0], [0.34, 1], [0.62, 1], [0.68, 0]] }, links: [[-0.3, 0.08, 'verschluss'], [0.72, 1.1, 'vorn']], ton: [[0.18, 'slide'], [0.67, 'close']] },
   dreischlag: { d: 1.1, p: 'l', teile: { offen: [[0.15, 0], [0.42, 1], [0.8, 1], [0.86, 0]] }, links: [[-0.3, 0.1, 'verschluss'], [0.9, 1.3, 'vorn']], ton: [[0.22, 'slide'], [0.85, 'close']] },
-  donnerhahn: { d: 1.4, p: 'r', teile: { trommel: [[0.05, 0], [0.22, 1], [1.12, 1], [1.26, 0]], dreh: [[0.28, 0], [1.26, 3 * U]] }, links: [[-0.35, 0.05, 'trommel'], [1.3, 1.7, 'vorn']], ton: [[0.08, 'open'], [0.32, 'ratsche'], [1.25, 'close']] },
-  hornisse: { d: 1.1, p: 'r', teile: { deckel: [[0.12, 0], [0.42, 1], [0.7, 1], [0.92, 0]] }, links: [[-0.35, 0.08, 'deckel'], [0.96, 1.4, 'vorn']], ton: [[0.16, 'open'], [0.9, 'close']] },
+  donnerhahn: { d: 1.4, p: 'l', teile: { trommel: [[0.05, 0], [0.22, 1], [1.12, 1], [1.26, 0]], dreh: [[0.28, 0], [1.26, 3 * U]] }, links: [[-0.35, 0.05, 'trommel'], [1.3, 1.7, 'vorn']], ton: [[0.08, 'open'], [0.32, 'ratsche'], [1.25, 'close']] },
+  hornisse: { d: 1.1, p: 'l', teile: { deckel: [[0.12, 0], [0.42, 1], [0.7, 1], [0.92, 0]] }, links: [[-0.35, 0.08, 'deckel'], [0.96, 1.4, 'vorn']], ton: [[0.16, 'open'], [0.9, 'close']] },
   falkenauge: { d: 1.3, p: 'l', teile: { offen: [[0.1, 0], [0.45, 1], [0.75, 1], [1.12, 0]] }, rechts: [[-0.3, 0.05, 'verschluss'], [1.18, 1.5, 'griff']], ton: [[0.14, 'open'], [0.4, 'slide'], [1.08, 'close']] },
   doppelzorn: { d: 1.2, p: 'l', teile: { knick: [[0.05, 0], [0.35, 1], [0.85, 1], [1.05, 0]] }, ton: [[0.08, 'open'], [1.04, 'close']] },
-  sternbrecher: { d: 1.2, p: 'r', teile: { mag: [[0.1, 0], [0.4, 0.4], [0.8, 0.38], [1.02, 0]] }, links: [[-0.35, 0.05, 'magazin'], [1.08, 1.45, 'vorn']], ton: [[0.14, 'out'], [0.5, 'surren'], [1.02, 'in']], teilchen: [[0.4, 1, 60, 'strom']] },
+  sternbrecher: { d: 1.2, p: 'l', teile: { mag: [[0.1, 0], [0.4, 0.4], [0.8, 0.38], [1.02, 0]] }, links: [[-0.35, 0.05, 'magazin'], [1.08, 1.45, 'vorn']], ton: [[0.14, 'out'], [0.5, 'surren'], [1.02, 'in']], teilchen: [[0.4, 1, 60, 'strom']] },
 };
 
 /** Baumeister: Zeiten laufen ab b.t0 (Beginn des Auftritts). */
@@ -33,7 +33,7 @@ class Bau {
   constructor(id) { this.p = POSE[id]; this.d = { lage: [[0, 0, 0, 0, 0, 0, 0]], ton: [], teilchen: [], haut: {}, zier: {} }; this.t0 = 0; }
   /** Haltung zur Zeit t: Grundhaltung g ('l', 'r', '0' oder Werte) plus Versatz dv. */
   lage(t, g, dv = []) { const b = typeof g === 'string' ? this.p[g] || [0, 0, 0, 0, 0, 0] : g; this.d.lage.push([this.t0 + t, ...b.map((v, i) => v + (dv[i] || 0))]); return this; }
-  spur(o, n, l) { (o[n] ||= []).push(...l.map(([t, ...v]) => [this.t0 + t, ...v])); return this; }
+  spur(o, n, l) { const paar = n === 'links' || n === 'rechts' || n === 'welt'; (o[n] ||= []).push(...l.map(([t, ...v]) => [this.t0 + t, ...(paar ? [this.t0 + v[0], v[1]] : v)])); return this; }
   haut(n, ...l) { return this.spur(this.d.haut, n, l); }
   zier(n, ...l) { return this.spur(this.d.zier, n, l); }
   feld(n, ...l) { return this.spur(this.d, n, l); }
@@ -134,7 +134,7 @@ const fertig = new Map();
 /** Bewegung zu „<waffe>@<satz>“, sonst null. */
 export function satzAblauf(id) {
   if (fertig.has(id)) return fertig.get(id); const [waffe, satz] = String(id).split('@'), G = GRIFFE[waffe], A = AUFTRITT[satz]; if (!G || !A) return null;
-  const b = new Bau(waffe), g0 = 0.6, nach = G.p === 'l' ? 0.25 : 0.5; b.t0 = g0; b.lage(-0.12, G.p, [0, 0.04, 0.03]).lage(G.d * 0.55, G.p, [0.03, 0, -0.02, 0, 0.004, 0.02]).lage(G.d, G.p, [0, 0, 0]);
+  const b = new Bau(waffe), g0 = 0.6, nach = 0.25; b.t0 = g0; b.lage(-0.12, G.p, [0, 0.04, 0.03]).lage(G.d * 0.55, G.p, [0.03, 0, -0.02, 0, 0.004, 0.02]).lage(G.d, G.p, [0, 0, 0]);
   const D = b.d; D.teile = Object.fromEntries(Object.entries(G.teile).map(([n, l]) => [n, l.map(([t, v]) => [t + g0, v])])); for (const n of ['links', 'rechts']) if (G[n]) D[n] = G[n].map(([a, e, z]) => [a + g0, e + g0, z]); if (G.ton) b.ton(...G.ton); if (G.teilchen) b.teilchen(...G.teilchen);
   b.t0 = g0 + G.d + nach; b.lage(0, 'l'); const dauer = A(b, waffe); D.szene = b.t0; D.d = b.t0 + dauer + 0.55; D.lage.push([D.d, 0, 0, 0, 0, 0, 0]); D.satz = satz; D.weit = 0;
   if (!D.teilchen.length) delete D.teilchen; fertig.set(id, D); return D;

@@ -10,7 +10,7 @@ import { satzMaterial, eigenesMaterial } from './haut.js';
 const { sin, cos, PI } = Math, U = 2 * PI;
 /** Wo die Stücke sitzen: [nach vorn, hoch, Halbmesser, bewegliche Gruppe] in mm. */
 export const ANKER = {
-  stechling: { A: [62, 22, 10, 'schlitten'], B: [118, 3, 5], C: [-14, -62, 11] }, flintbuechse: { A: [-110, -20, 20], B: [300, 36, 8] }, wespe: { A: [25, 25, 13], B: [240, 28, 9] },
+  stechling: { A: [62, 22, 10, 'schlitten'], B: [118, 3, 5], C: [-14, -62, 11] }, flintbuechse: { A: [195, 36, 12], B: [300, 36, 8] }, wespe: { A: [25, 25, 13], B: [240, 28, 9] },
   grenzer: { A: [30, 35, 15], B: [400, 45, 11], C: [-230, 38, 12] }, dreischlag: { A: [40, 38, 16], B: [430, 45, 11], C: [-150, 30, 12] }, donnerhahn: { A: [170, 34, 11], B: [215, 30, 6], C: [-12, -50, 11] },
   hornisse: { A: [10, 38, 16], B: [215, 45, 9], C: [-180, 45, 12] }, falkenauge: { A: [30, 30, 12], B: [440, 16, 10], C: [-150, 25, 11] }, doppelzorn: { A: [75, 0, 11], B: [330, 28, 8, 'laeufe'], C: [-150, -30, 20] }, sternbrecher: { A: [60, 45, 16], B: [400, 50, 10], C: [-240, 40, 12] },
 };
@@ -71,9 +71,9 @@ export const BAU = {
     A(K, { P, ring, scheibe, kugel, zapfen, teil }) { // runde Dose mit Deckel, innen dreht sich eine Tänzerin
       K.dreh('messing', [[0, 0], [0, 10], [1.8, 10.4], [3.4, 9.8], [3.4, 8.6], [1.2, 8.4], [1.2, 0]], { achse: '-v', seg: 36, ...GOLD }); scheibe('lack', 0, 0, 8.3, 1, 1.35, { farbe: 0x7a1428 }); for (let i = 0; i < 16; i++) { const w = i / 16 * U; kugel('messing', cos(w) * 9.6, sin(w) * 9.6, 3.2, 0.62, { stil: GOLD }); }
       teil('taenzerin', [0, 0, 1.4], () => { // steht in Blickrichtung aus der Dose heraus: Körper entlang z
-        K.lage({ rx: PI / 2 }, () => { kugel('lack', 0, 2.6, 0, 3.4, { sy: 0.2, seg: 18, form: (q) => { q.y += 0.35 * sin(Math.atan2(q.v, q.x) * 7) * Math.hypot(q.x, q.v) / 3.4; }, stil: { farbe: 0xf4b8c4 } }); zapfen('lack', 0, 0, 0, 2.7, 0.42, { stil: { farbe: 0xf0d8c4 }, hoch: 6 }); zapfen('lack', 0, 2.5, 0, 2.6, 0.85, { hoch: 5, stil: { farbe: 0xf6dfe2 } }); kugel('lack', 0, 5.75, 0, 0.82, { stil: { farbe: 0xf0d8c4 } }); kugel('holz', 0, 6.5, -0.2, 0.55);
+        K.lage({ v: -1.5, y: -3.4 }, () => { kugel('lack', 0, 2.6, 0, 3.4, { sy: 0.2, seg: 18, form: (q) => { q.y += 0.35 * sin(Math.atan2(q.v, q.x) * 7) * Math.hypot(q.x, q.v) / 3.4; }, stil: { farbe: 0xf4b8c4 } }); zapfen('lack', 0, 0, 0, 2.7, 0.42, { stil: { farbe: 0xf0d8c4 }, hoch: 6 }); zapfen('lack', 0, 2.5, 0, 2.6, 0.85, { hoch: 5, stil: { farbe: 0xf6dfe2 } }); kugel('lack', 0, 5.75, 0, 0.82, { stil: { farbe: 0xf0d8c4 } }); kugel('holz', 0, 6.5, -0.2, 0.55);
           for (const s of [1, -1]) K.draht('lack', [[s * 0.6, 4.7, 0], [s * 1.9, 5.9, 0], [s * 0.7, 7.5, 0]], 0.22, { farbe: 0xf0d8c4, seg: 5 }); K.draht('lack', [[0.2, 2.2, 0], [2, 1.5, 0], [0.2, 1, 0]], 0.26, { farbe: 0xf0d8c4, seg: 5 }); }); });
-      teil('deckel', [0, 9.8, 3.6], () => { K.dreh('messing', [[3.5, 0], [3.5, 9.9], [4.3, 10.1], [5.4, 8.6], [6.4, 5], [6.8, 0]], { achse: '-v', seg: 36, ...GOLD }); K.dreh('lack', [[5.3, 7.9], [6.55, 5], [6.95, 0]], { achse: '-v', seg: 30, offen: true, farbe: 0x1a8a94 }); P('lack', Array.from({ length: 40 }, (_, i) => { const w = i / 40 * U, r = 3.1 + 1.2 * cos(5 * w); return [cos(w) * r, sin(w) * r]; }), 6.4, 7.05, { farbe: 0xe9dcc0, fase: 0.1 }); kugel('messing', 0, 0, 7, 1.1, { stil: GOLD }); });
+      teil('deckel', [-9.8, 0, 3.6], () => { K.dreh('messing', [[3.5, 0], [3.5, 9.9], [4.3, 10.1], [5.4, 8.6], [6.4, 5], [6.8, 0]], { achse: '-v', seg: 36, ...GOLD }); K.dreh('lack', [[5.3, 7.9], [6.55, 5], [6.95, 0]], { achse: '-v', seg: 30, offen: true, farbe: 0x1a8a94 }); P('lack', Array.from({ length: 40 }, (_, i) => { const w = i / 40 * U, r = 3.1 + 1.2 * cos(5 * w); return [cos(w) * r, sin(w) * r]; }), 6.4, 7.05, { farbe: 0xe9dcc0, fase: 0.1 }); kugel('messing', 0, 0, 7, 1.1, { stil: GOLD }); });
       teil('kurbel', [11, -3, 1.6], () => { K.draht('messing', [[9.5, -3, -1.6], [13, -3, -1.6], [13, -6.4, -1.6]], 0.55, { ...GOLD, seg: 6 }); kugel('lack', 13, -7, 1.6, 1.1, { stil: { farbe: 0x7a1428 } }); });
     },
     B(K, { P, kugel }) { for (const s of [1, -1]) K.draht('messing', Array.from({ length: 22 }, (_, i) => { const w = i * 0.42, r = 0.6 + i * 0.16; return [s * (3.6 + cos(w) * r), sin(w) * r, -0.8]; }), 0.45, { ...GOLD, seg: 5 }); kugel('lack', 0, 0, 1, 2, { sz: 0.6, stil: { farbe: 0x7a1428 } }); K.draht('messing', [[-10, -3.6, -0.6], [0, -4.6, -0.8], [10, -3.6, -0.6]], 0.4, { ...GOLD, seg: 5 }); },
@@ -104,7 +104,7 @@ export const BAU = {
   },
   drachenei: {
     A(K, { kugel, zapfen, scheibe, teil }) { // Ei in goldenen Krallen, Schale in zwei Hälften
-      const ei = { farbe: 0x0f7a55, abrieb: 0.2 }, zack = (q, s) => { const w = Math.atan2(q.v, q.x), g = 1.2 + 1.1 * sin(w * 5) * Math.sign(cos(w * 3)); if (s > 0 ? q.y < g : q.y > g) q.y = g; };
+      const ei = { farbe: 0xa81428, abrieb: 0.2 }, zack = (q, s) => { const w = Math.atan2(q.v, q.x), g = 1.2 + 1.1 * sin(w * 5) * Math.sign(cos(w * 3)); if (s > 0 ? q.y < g : q.y > g) q.y = g; };
       scheibe('messing', 0, -1, 7.8, 0, 1.4, GOLD); teil('schaleU', [0, 0, 3], () => { kugel('lack', 0, 0, 3.6, 7, { sy: 1.22, sz: 0.78, n: 14, seg: 26, form: (q) => { q.x *= 1 - q.y * 0.018; zack(q, -1); }, stil: ei }); });
       teil('schaleO', [0, 2, -1], () => { kugel('lack', 0, 0, 3.6, 7, { sy: 1.22, sz: 0.78, n: 14, seg: 26, form: (q) => { q.x *= 1 - q.y * 0.018; zack(q, 1); }, stil: ei }); for (let i = 0; i < 7; i++) kugel('messing', sin(i * 2.1) * 3.6, 4 + cos(i * 2.7) * 2, 7.2 - Math.abs(sin(i * 2.1)) * 1.4, 0.55, { sz: 0.6, stil: GOLD }); });
       for (const w of [-2.5, -1.57, -0.64, 0.2, 2.94]) { zapfen('messing', cos(w) * 7.6, sin(w) * 8 - 1, 0.6, 8.2, 1.3, { rx: PI / 2.4, rz: 0, bx: -cos(w) * 4.4, bz: 0, stil: GOLD, ry: 0, seg: 7, n: 7 }); kugel('messing', cos(w) * 7.6, sin(w) * 8 - 1, 1, 1.7, { stil: GOLD }); } kugel('glut', 0, 0.6, 3.6, 4.6, { sz: 0.7, stil: { farbe: 0xff7a18 } });
@@ -179,14 +179,15 @@ export const BAU = {
 const dreh = (o, r, v) => { o.rotation.z = v * U; };
 export const BEWEGE = {
   kiefer: (o, r, v) => { o.rotation.x = v * 0.75; o.position.y = r.y - v * 0.0012; }, zettel0: (o, r, v) => { o.rotation.set(-0.5 * Math.abs(v), 0, v * 0.5); }, zettel1: (o, r, v) => { o.rotation.set(-0.6 * Math.abs(v), 0, -v * 0.35); }, zettel2: (o, r, v) => { o.rotation.set(-0.4 * Math.abs(v), 0, v * 0.45); },
-  rad1: dreh, rad2: (o, r, v) => { o.rotation.z = -v * 1.4 * U; }, taenzerin: (o, r, v) => { const k = Math.min(1, Math.max(0, v)); o.scale.set(0.6 + 1.5 * k, 0.6 + 1.5 * k, 0.15 + 1.95 * k); o.rotation.z = v * U * 3; }, deckel: (o, r, v) => { o.rotation.x = -v * 1.9; }, kurbel: (o, r, v) => { o.rotation.x = v * U; },
+  rad1: dreh, rad2: (o, r, v) => { o.rotation.z = -v * 1.4 * U; }, taenzerin: (o, r, v) => { const k = Math.min(1, Math.max(0, v)); o.scale.set(0.7 + 2 * k, 0.7 + 2 * k, 0.08 + 2.6 * k); o.position.z = r.z + 0.009 * k; o.position.y = r.y + 0.002 * k; o.rotation.y = v * U * 3 * k; }, deckel: (o, r, v) => { o.rotation.y = -v * 2.3; }, kurbel: (o, r, v) => { o.rotation.x = v * U; },
   stern: (o, r, v) => { o.rotation.y = v * U; }, ring1: (o, r, v) => { o.rotation.set(v * U, v * U * 0.5, 0); }, ring2: (o, r, v) => { o.rotation.set(0, -v * U, v * U * 0.5); }, nadel: dreh, ring: dreh, rotor: dreh,
   schaleO: (o, r, v) => { o.rotation.x = -v * 1.5; o.position.y = r.y + v * 0.004; o.position.z = r.z - v * 0.002; }, schaleU: (o, r, v) => { o.rotation.z = Math.sin(v * 40) * 0.05 * Math.min(1, v * 4) * (1 - v); },
   auge: (o, r, v) => { o.rotation.set(Math.sin(v * 9) * 0.25, Math.sin(v * U) * 0.6, 0); }, ball: (o, r, v) => { o.rotation.set(v * U, v * U * 0.7, 0); }, zeiger: (o, r, v) => { o.rotation.z = -v * 2.1 + 1.05; }, herz: (o, r, v) => { o.scale.setScalar(1 + 0.22 * v); },
   fluegelR: (o, r, v) => { o.rotation.y = -v * 0.7; o.rotation.z = v * 0.25; }, fluegelL: (o, r, v) => { o.rotation.y = v * 0.7; o.rotation.z = -v * 0.25; }, nudelring: (o, r, v) => { o.rotation.y = v * U; },
 };
+const rechts = (o) => { for (let p = o; p; p = p.parent) if (p.userData.rechts) return true; return false; }; // die Stücke auf der abgewandten Seite stehen still
 /** Ruhelage merken und alle Teile einmal hineinstellen. Rückgabe: { Name: [[Gruppe, Ruheort], …] } */
-export function zierTeile(modell) { const T = {}; modell.traverse(o => { if (o.name.startsWith('z-')) (T[o.name.slice(2)] ||= []).push([o, o.position.clone()]); }); return T; }
+export function zierTeile(modell) { const T = {}; modell.traverse(o => { if (o.name.startsWith('z-') && !rechts(o)) (T[o.name.slice(2)] ||= []).push([o, o.position.clone()]); }); return T; }
 export function stelle(T, name, v) { for (const [o, r] of T[name] || []) BEWEGE[name]?.(o, r, v); }
 
 /** Etwas Eigenes aus denselben Werkstoffen bauen (Requisiten der Szenen): fn(K, helfer), Maße in mm. */
@@ -203,7 +204,7 @@ export function zierrat(m, waffe, satz) {
   const netze = []; m.traverse(o => { if (o.isMesh && !o.material.transparent || o.isMesh && o.material.name.startsWith('haut')) netze.push(o); });
   for (const [n, [v, y, r, gruppe]] of Object.entries(plan)) for (const s of [-1, 1]) {
     strahl.set(p.set(s * 0.4, y / 1000, -v / 1000).applyMatrix4(m.matrixWorld), new THREE.Vector3(-s, 0, 0).transformDirection(m.matrixWorld)); const t = strahl.intersectObjects(netze, false)[0]; if (!t) continue; const x = t.point.clone().applyMatrix4(inv).x;
-    const g = stueck(satz, n === 'A' ? 'A' : 'B'); if (!g) continue; g.name = 'zier' + n; g.position.set(x - s * 0.0006, y / 1000, -v / 1000); g.rotation.y = s * PI / 2; g.scale.setScalar(r / 10 * (n === 'A' ? 1.4 : 1.2));
+    const g = stueck(satz, n === 'A' ? 'A' : 'B'); if (!g) continue; g.name = 'zier' + n; g.userData.rechts = s > 0; g.position.set(x - s * 0.0006, y / 1000, -v / 1000); g.rotation.y = s * PI / 2; g.scale.setScalar(r / 10 * (n === 'A' ? 1.4 : 1.2));
     const ziel = gruppe && m.getObjectByName(gruppe) || m; if (ziel !== m) g.position.sub(ziel.position); ziel.add(g); if (n === 'A' && s < 0) m.userData.anker = [x, y / 1000, -v / 1000, r / 1000];
   }
 }

@@ -65,7 +65,7 @@ const G = {
   roentgen: `
     // Durchleuchtung: Das Material ist durchsichtig, jede Lage der Waffe legt sich über die vorige, Kanten leuchten (alpha unten)
     float ra=pow(f,1.7); float ti=st==3||st==4?1.:st==10||st==11?2.:0.; c=vec3(.002,.008,.014); e=mix(vec3(.010,.060,.105),vec3(.42,.86,1.0),ra)*(.75+.25*sin(gl_FragCoord.y*1.7)); if(ti==1.) e=mix(vec3(.10,.24,.32),vec3(.8,1.05,1.1),ra); if(ti==2.) e=mix(vec3(.75,.30,.06),vec3(1.5,.85,.3),ra);
-    float sc=exp(-pow((l-L)*26.,2.))*step(.001,L)*step(L,.999); e+=vec3(.35,1.5,1.3)*sc+vec3(.1,.5,.7)*S*.5; r=.2; m=0.; diffuseColor.a=clamp((ti>0.?.62:.20)+.62*ra+sc*.5-.10*K,0.,1.);`,
+    float sc=exp(-pow((l-L)*26.,2.))*step(.001,L)*step(L,.999); e+=vec3(.35,1.5,1.3)*sc+vec3(.1,.5,.7)*S*.5; r=.2; m=0.; diffuseColor.a=clamp((ti>0.?.72:.27)+.70*ra+sc*.5-.10*K,0.,1.);`,
   spieluhr: `
     vec3 gold=vec3(.90,.62,.27); vec2 a=vec2(q.x/46.,q.y/40.); vec2 b=vec2(fract(a.x)-.5,a.y-.55); float ra=length(b*vec2(1.,.87)),wi=atan(b.y,b.x);
     float gui=.5+.5*sin(wi*36.+sin(ra*60.)*1.4);
@@ -115,7 +115,7 @@ const G = {
     else if(z<1.5){ vec2 b=vec2(44.,34.),u=abs(fract(q/b)-.5)*b; float fu=max(lin_(b.x*.5-u.x,.35),lin_(b.y*.5-u.y,.35)); c=vec3(.56,.55,.52)*(.93+.1*h22(floor(q/b)).x); r=.42; m=.05; c=mix(c,vec3(.10),fu*.8); float st=1.-smoothstep(2.,2.3,abs(fract(q.x/88.)*88.-20.)); c=mix(c,vec3(.75,.16,.02),st); }
     else { c=vec3(.86,.42,.10); m=1.; r=.22; }
     // Tomatensoße läuft beim Ansehen von oben über alles
-    float so=fb3(p*.035+vec3(0.,T*.10,0.))+.16*fb3(p*vec3(.09,.02,.09)); float ka=max(max(K,S*.45),.16*nu); float ho=clamp((p.y+60.)/150.,0.,1.); float k=smoothstep(.0,.05,ka*1.35+(ho-.75)*.55-so*.95+.10*step(.5,n.y)); vec3 su=mix(vec3(.42,.020,.006),vec3(.62,.07,.012),fb3(p*.12)); float ba=step(.80,h22(floor(q/6.)).x)*(1.-smoothstep(.16,.24,length((fract(q/6.)-.5)*vec2(1.,1.8)))); su=mix(su,vec3(.03,.16,.02),ba); c=mix(c,su,k); r=mix(r,.13,k); m*=1.-k; kn=mix(kn,vec3(0.,so-.5,fb3(p*.05)-.5)*.5,k);`,
+    float so=fb3(p*.035+vec3(0.,T*.10,0.))+.16*fb3(p*vec3(.09,.02,.09)); float ka=max(max(K,S*.45),.16*nu); float ho=clamp((p.y+60.)/150.,0.,1.); float k=smoothstep(.0,.05,ka*1.35+(ho-.75)*.55-so*.95+.10*step(.5,n.y)); vec3 su=mix(vec3(.17,.004,.002),vec3(.34,.018,.004),fb3(p*.12)); float ba=step(.80,h22(floor(q/6.)).x)*(1.-smoothstep(.16,.24,length((fract(q/6.)-.5)*vec2(1.,1.8)))); su=mix(su,vec3(.03,.16,.02),ba); c=mix(c,su,k); r=mix(r,.13,k); m*=1.-k; kn=mix(kn,vec3(0.,so-.5,fb3(p*.05)-.5)*.5,k);`,
   welten: `
     // Eine Front wandert über die Waffe: dahinter die alte, davor die neue Welt, dazwischen der Riss
     float W1=uH2.y,W2=uH2.z,fr=uH2.w; float gr=l+.07*(fb3(p*.03+T*.3)-.5)-(1.12-fr*1.24); int wi=int((gr>0.?W2:W1)+.5); vec3 gold=vec3(.86,.60,.24); float w=fb3(p*.02),w2=fb3(p*.07+3.);
@@ -149,16 +149,20 @@ export function satzMaterial(mat, satz, lang, zier = false) {
     // Schmelzen: Die Waffe sackt zu einem Tropfen in der Hand zusammen
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform vec4 uH2; uniform float uZier;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        if(uH2.x>.001&&uZier>.5) transformed=position*(1.-smoothstep(.05,.45,uH2.x)); else if(uH2.x>.001){ vec3 o=position+uOrt, mi=vec3(0.,.012,-.085); float s=smoothstep(0.,1.,clamp(uH2.x*1.7-length(o-mi)*(-.9)-.45,0.,1.)); s=max(s,smoothstep(.55,1.,uH2.x)); vec3 d=o-mi; float ln=max(length(d),1e-4); vec3 k=mi+d/ln*vec3(.040,.032,.052)*(1.+.13*sin(o.z*60.+uH2.x*9.)+.08*sin(o.y*90.)); k.y-=.02*sin(s*3.14159); transformed=mix(o,k,s)-uOrt; }`);
+        if(uH2.x>.001&&uZier>.5) transformed=position*(1.-smoothstep(.05,.45,uH2.x)); else if(uH2.x>.001){ vec3 o=position+uOrt, mi=vec3(0.,.055,-.12); float s=smoothstep(0.,1.,clamp(uH2.x*1.7-length(o-mi)*(-.9)-.45,0.,1.)); s=max(s,smoothstep(.55,1.,uH2.x)); vec3 d=o-mi; float ln=max(length(d),1e-4); vec3 k=mi+d/ln*vec3(.056,.046,.062)*(1.+.13*sin(o.z*60.+uH2.x*9.)+.08*sin(o.y*90.)); k.y-=.02*sin(s*3.14159); transformed=mix(o,k,s)-uOrt;
+        #ifndef FLAT_SHADED
+          vNormal=normalize(mix(vNormal,normalMatrix*normalize(k-mi),s));
+        #endif
+        }`);
     if (satz === 'roentgen' && !zier) sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>\n', `#include <begin_vertex>
         if(uH2.w>.001){ int si=int(stoff+.5); vec4 a=si==0||si==13?vec4(0.,.030,-.035,.3):si==1||si==12||si==14?vec4(0.,.085,0.,.0):si==2?vec4(0.,.055,-.02,.15):si==3||si==4?vec4(0.,.018,.03,.45):si==7?vec4(0.,0.,.06,.2):si==10||si==11?vec4(-.05,.02,0.,.5):si==5?vec4(0.,-.012,0.,.4):vec4(0.); float s=clamp(uH2.w*1.5-a.w,0.,1.); transformed+=a.xyz*s*s*(3.-2.*s); }\n`);
     sh.fragmentShader = sh.fragmentShader.replace('void main() {', HILFE + 'void main() {')
       .replace('#include <normal_fragment_maps>', `
         vec3 hE=vec3(0.),hK=vec3(0.); { vec3 p=lP*1000.,n=gN,c=diffuseColor.rgb,e=vec3(0.),kn=vec3(0.),V=normalize(transpose(vM)*normalize(vViewPosition)); float r=roughnessFactor,m=metalnessFactor,T=uSkinZeit,K=uH1.x,L=uH1.y,S=uH1.z; float z=st<3?0.:(st>4&&st<10)?1.:st<12?2.:3.;
           vec2 q=abs(n.x)>.6?vec2(-p.z,p.y):abs(n.y)>.6?vec2(-p.z,p.x+22.):vec2(p.x+80.,p.y); float l=(-p.z-uLang.x)/(uLang.y-uLang.x), f=1.-clamp(abs(dot(n,V)),0.,1.);
-          if(uZier<.5&&z<2.5${satz === 'roentgen' ? '||uZier<.5' : ''}){ ${G[satz]}
+          if(uH2.x>.3) oAO=1.; if(uZier<.5&&(z<2.5${satz === 'roentgen' ? '||true' : satz === 'kommtwieder' ? '||uH2.x>.3' : ''})){ ${G[satz]}
             c=mix(c,mix(c*1.9+.02,vec3(.55),m*.5),clamp(oAb,0.,1.)*${satz === 'roentgen' ? '0.' : '.55'}); }
-          else if(uZier>.5){ if(st==14) e+=vColor.rgb*(vColor.rgb*2.2-2.1+2.6*K+2.*S); else if(st==12){ c=c*c*(1.35-.35*c); ${satz === 'drachenei' ? 'if(c.g>c.r*2.){ vec4 u=schuppe(vec2(-p.y,p.x)/6.); c*=mix(.25,1.25,smoothstep(0.,.2,u.z)); r=.22; m=.3; }' : ''} } }
+          else if(uZier>.5){ if(st==14) e+=vColor.rgb*(vColor.rgb*2.2-2.1+2.6*K+2.*S); else if(st==12){ c=c*c*(1.35-.35*c); ${satz === 'drachenei' ? 'if(c.r>c.g*8.){ vec4 u=schuppe(vec2(-p.y,p.x)/6.); c*=mix(.25,1.25,smoothstep(0.,.2,u.z)); r=.22; m=.3; }' : ''} } }
           if(uH1.w>.001){ float a=fb3(p*.05)*.72+.28*h13(floor(p*.6)); float w=uH1.w*1.04; if(a<w) discard; e+=mix(vec3(1.8,.9,.25),vec3(.3,.8,1.9),${['welten', 'kommtwieder', 'sternenkarte'].includes(satz) ? '1.' : '0.'})*(1.-smoothstep(0.,.07,a-w)); }
           diffuseColor.rgb=c; roughnessFactor=clamp(r,.05,1.); metalnessFactor=clamp(m,0.,1.); hE=e; hK=kn; }
         #include <normal_fragment_maps>`)
