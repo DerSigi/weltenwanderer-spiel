@@ -1,6 +1,6 @@
 // Prüft den Discord-Bot an einem nachgebauten Discord-Server, ohne Netz und ohne Token: node tools/test-discord.mjs
 import assert from 'node:assert/strict'; import fs from 'node:fs'; import http from 'node:http'; import os from 'node:os'; import path from 'node:path'; import { execFileSync } from 'node:child_process';
-import { AUFBAU, BOT_RECHTE, einrichten, melden, nachricht, verbinde } from './discord.mjs';
+import { AUFBAU, BOT_RECHTE, ROLLEN, einrichten, melden, nachricht, verbinde } from './discord.mjs';
 import { neues } from './neues.mjs';
 
 // --- Nachgebautes Discord: merkt sich alles und prüft die Grenzen der echten Schnittstelle ---
@@ -79,11 +79,16 @@ try {
   for (const n of ['willkommen', 'regeln', 'neuigkeiten']) { assert(BigInt(regel(kanal(n), 'g1').deny) & 2048n, n + ': nur lesen'); assert(BigInt(regel(kanal(n), BOT).allow) & 2048n, n + ': Bot schreibt'); }
   for (const k of [kanal('team-intern'), kanal('Entwicklung', 4)]) { assert(BigInt(regel(k, 'g1').deny) & 1024n, 'intern ist verborgen'); assert(BigInt(regel(k, welt.rollen[0].id).allow) & 1024n, 'Entwickler sehen es'); }
   assert.equal(posts('willkommen').length, 1); assert.equal(posts('regeln').length, 1);
+  const reihe = () => welt.rollen.map(r => r.name);
+  assert.deepEqual(reihe(), ROLLEN.map(r => r.name), 'jede Rolle einmal, in der richtigen Reihenfolge'); assert(welt.rollen.every(r => r.permissions === '0' && r.hoist), 'Rollen bringen keine Rechte mit');
 
   // Noch einmal: ändert nichts. Geänderter Text: wird bearbeitet, nicht neu geschrieben
   let vorher = welt.schreibend; await einrichten(api, '', o, still); assert.equal(welt.schreibend, vorher, 'zweiter Lauf ändert nichts');
   posts('regeln')[0].embeds[0].description = 'alt'; await einrichten(api, '', o, still); assert.equal(posts('regeln').length, 1); assert.match(posts('regeln')[0].embeds[0].description, /freundlich/);
   kanal('neuigkeiten').type = 5; vorher = welt.kanaele.length; await einrichten(api, '', o, still); assert.equal(welt.kanaele.length, vorher, 'als Ankündigungskanal weiter erkannt'); kanal('neuigkeiten', 5).type = 0;
+
+  // Server von früher, der nur „Entwickler“ hat: Der Rest kommt dazu, die vorhandene Rolle bleibt
+  const entwickler = welt.rollen[0].id; welt.rollen.splice(1); await einrichten(api, '', o, still); assert.equal(welt.rollen[0].id, entwickler); assert.deepEqual(reihe(), ROLLEN.map(r => r.name));
 
   // Melden: erst die Version, dann nur Neues, der Reihe nach, nichts doppelt
   await melden(api, '', o, still); assert.deepEqual(gemeldet(), ['Version 1.1'], 'keine alten Updates beim ersten Mal');
