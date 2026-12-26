@@ -1,6 +1,6 @@
 /* Anzeige in der laufenden Runde (HUD). Farben und Schriften kommen aus stil.css, Regeln: STIL.md, Abschnitt „In der Runde“.
    Aufbau: Die Ecken und die obere Mitte sind Spalten (#hud-lo, #hud-lu, #hud-ro, #hud-ru, #hud-oben, #hud-hinweis). Was darin steht, rückt von selbst
-   untereinander. Neues also in eine Spalte hängen, nie mit festen Pixelwerten daneben setzen. Leere Plätze: #hud-auftrag, #hud-muenzen, #hud-ereignis.
+   untereinander. Neues also in eine Spalte hängen, nie mit festen Pixelwerten daneben setzen. Aufträge, Münzen und Ansagen (src/ui/geschehenHud.js) stehen in #hud-auftrag, #hud-muenzen, #hud-ereignis.
    Maße immer aus den --hud-*-Werten (Größe stellt der Spieler ein). Prüfen: node tools/hud-bilder.mjs [Ordner|-] */
 :root{--hud-bg:#07141a8c;--hud-bg-strong:var(--flaeche);--hud-blur:blur(5px);--hud-border:0;--hud-radius:var(--rund);--hud-text:var(--weiss);--hud-text-dim:#d9e4e1;
   --hud-shadow:0 0 2px #000d,0 1px 3px #000b;--hud-outline:0 0 2px #000,0 0 3px #000;--hud-edge:clamp(12px,2.2vmin,30px);
@@ -21,9 +21,7 @@ body.lobby-offen #hud,body.lobby-offen #downbanner,body.lobby-offen #revivebar{v
 /* Weicher Schatten unter den unteren Ecken: hält die Schrift auch vor Schnee und Himmel lesbar, ohne Kasten */
 #hud-lu::before,#hud-ru::before{content:"";position:absolute;z-index:-1;bottom:calc(var(--hud-edge)*-1);width:calc(100% + 9em);height:calc(100% + 5em)}
 #hud-lu::before{left:calc(var(--hud-edge)*-1);background:radial-gradient(100% 100% at 0 100%,#050f149e,#050f1459 45%,#050f1400 72%)}#hud-ru::before{right:calc(var(--hud-edge)*-1);background:radial-gradient(100% 100% at 100% 100%,#050f149e,#050f1459 45%,#050f1400 72%)}
-#hud-auftrag:empty,#hud-muenzen:empty,#hud-ereignis:empty{display:none}
-#hud-auftrag{max-width:calc(var(--hud-hp)*1.5);padding:.45em .75em .5em;background:var(--hud-bg);border-radius:var(--rund)}#hud-muenzen{font-size:var(--hud-fs-2);font-weight:600;color:var(--gold);font-variant-numeric:tabular-nums}
-#hud-ereignis{padding:.15em .9em;font-size:var(--hud-fs-2);font-weight:600;white-space:nowrap;background:var(--hud-bg);border-radius:var(--rund)}
+#hud :is(#hud-auftrag,#hud-muenzen,#hud-ereignis):empty{display:none}
 
 /* ---------- Mitte: bleibt frei, Hinweise in festen Abständen darunter ---------- */
 #crosshair{position:fixed;left:50%;top:50%;opacity:.92}

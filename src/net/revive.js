@@ -27,7 +27,7 @@ const downMsg = (v) => ({ t: 'down', id: v.id, by: v.down.by, w: v.down.w, until
 export function tryKnock(game, v, by, w) {
   if (game.phase !== 'match' || !v.inMatch || v.down || !hasAbleMate(game, v)) return false;
   stopHelping(game, v);
-  v.hp = 0; v.shield = 0; v.using = null;
+  v.hp = 0; v.shield = 0; v.using = null; game.geschehen?.zuBoden(v);
   v.down = { until: game.now() + DOWN_TIME, by: by && by !== v ? by.id : 0, w: w || null, helper: 0, start: 0 };
   if (v.bot && v.state) { v.state.po = 'down'; v.state.w = null; }
   game.broadcast(downMsg(v));

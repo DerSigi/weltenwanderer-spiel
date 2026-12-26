@@ -7,6 +7,7 @@ const HTML = path.resolve(DATEI || path.join(path.dirname(fileURLToPath(import.m
 const BEUTE = `m.inv = [{ w: 'grenzer', ammo: 24, auf: ['rotpunkt', 'daempfer'] }, { w: 'sternbrecher', ammo: 5 }]; m.ammo = { '556': 96, '762': 40, cell: 25, '9mm': 30 }; m.meds = { bandage: 3, tourniquet: 1, medkit: 1, supply: 2 }; m.ruest = { weste: { r: 'weste2', h: 56 }, helm: { r: 'helm1', h: 9 } }; m.slot = 0; ausr(['windsohlen', 'rare', 1], ['pulsorter', 'epic', 80]);`;
 export const SZENEN = {
   royale: ['royale', 'insel', 3, BEUTE + `leben(78, 60); zeilen(5);`],
+  auftrag: ['royale', 'insel', 3, BEUTE + `leben(78, 60); zeilen(3); net({ t: 'auftrag', a: { art: 'tresor', bis: jetzt() + 150000, orte: [] } }); net({ t: 'muenzen', n: 45, plus: 0 });`],
   treffer: ['royale', 'insel', 3, BEUTE + `leben(100, 100); vor(9); ziel.hp = 100; ziel.shield = 40; schuss();`],
   ruestung: ['royale', 'insel', 3, BEUTE + `leben(100, 100); vor(9); ziel.hp = 100; ziel.shield = 0; ziel.ruest = { weste: { r: 'weste2', h: 60 } }; schuss();`],
   kopf: ['royale', 'insel', 3, BEUTE + `leben(100, 100); vor(9); ziel.hp = 100; ziel.shield = 0; schuss(1);`],
@@ -18,7 +19,7 @@ export const SZENEN = {
   auto: ['royale', 'insel', 3, BEUTE + `leben(90, 40); einsteigen();`], platz: ['lobby', 'insel', 1, ``],
 };
 // Was im HUD steht, darf sich nicht überdecken: Behälter mit Inhalt, ohne Bild- und Randeffekte
-const TEILE = '#compass,#topbar,#modus,#surf .oben,#hud-ereignis,#minimap,#zoneinfo,#poiName,#killfeed,#teampanel,#hud-auftrag,#zustand,#medlist,#sold,#gearlist,#synlist,#hud-muenzen,#ammolist,#slots,#status,#lobbyHint,#fahrt,#bleedind,#untertitel,#lobbypanel,#prompt,#reload,#magazin,#medbar,#hinweis,#downbanner,#schiess'.split(',');
+const TEILE = '#compass,#topbar,#modus,#surf .oben,#ansage,#minimap,#zoneinfo,#poiName,#killfeed,#teampanel,#auftrag,#zustand,#medlist,#sold,#gearlist,#synlist,#muenzen,#ammolist,#slots,#status,#lobbyHint,#fahrt,#bleedind,#untertitel,#lobbypanel,#prompt,#reload,#magazin,#medbar,#tatbar,#hinweis,#downbanner,#schiess'.split(',');
 const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const namen = WAHL === 'alle' ? Object.keys(SZENEN) : WAHL.split(','), gruppen = Object.values(Object.groupBy(namen, n => SZENEN[n].slice(0, 3).join()));
 async function gruppe(liste) {
@@ -47,7 +48,7 @@ async function gruppe(liste) {
     const [, , , bau] = SZENEN[n];
     await w(([bau, art]) => {
       const { me: m, game, remotes, heightAt, onNet: net, fahrzeuge } = __ww, s = __s, jetzt = () => s.now(), alle = [...remotes.values()].filter(r => r.inMatch && !r.dummy && !r.zombie), kumpel = alle.find(r => r.team && r.team === m.team), ziel = alle.find(r => r !== kumpel && !(r.team && r.team === m.team)) || alle[0], ich = s.players.get(m.id);
-      s.damage = () => {}; m.down = null; m.air = null; m.sitz = null; m.bleed = {}; net({ t: 'bleed', id: m.id }); if (kumpel) kumpel.down = null; for (const k of document.querySelectorAll('#killfeed>*,#toast>*')) k.remove();
+      s.damage = () => {}; m.down = null; m.air = null; m.sitz = null; m.bleed = {}; net({ t: 'bleed', id: m.id }); net({ t: 'auftrag' }); if (kumpel) kumpel.down = null; for (const k of document.querySelectorAll('#killfeed>*,#toast>*')) k.remove();
       if (art === 'royale') { // flache Wiese mit freiem Blick: kleinster Höhenunterschied auf den ersten 24 m vor der Figur
         const [x, z] = window.__platz ||= (() => { let best = [6, 40], w = 9; for (let x = -180; x <= 180; x += 12) for (let z = -180; z <= 180; z += 12) { const h = heightAt(x, z); if (h < 3) continue; let u = 0; for (let d = -4; d <= 24; d += 4) for (const q of [-5, 0, 5]) u = Math.max(u, Math.abs(heightAt(x - Math.sin(0.35) * d + q, z - Math.cos(0.35) * d) - h)); if (u < w) { w = u; best = [x, z]; } } return best; })();
         m.pos.set(x, heightAt(x, z) + 0.05, z); m.vel.set(0, 0, 0); m.yaw = 0.35; m.pitch = -0.03; }
