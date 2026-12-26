@@ -39,4 +39,5 @@ try {
   n = B.n; C.steh([r[0].p[0] + 4, r[0].p[1], r[0].p[2]], 'grenzer'); C.send({ t: 'hit', target: A.id, dmg: 30, head: false, w: 'grenzer' }); await warte(300); pruef(!B.seit(n, 'hp').some(m => m.id === A.id && m.dmg > 0), 'kurz nach der Rückkehr geschützt');
   B.ws.close(); await warte(300); pruef(A.ws.readyState === 1 && C.ws.readyState === 1, 'Runde läuft weiter, wenn einer geht');
 } catch (e) { pruef(false, 'Ablauf', e.stack); }
-server.removeAllListeners('exit'); server.kill(); fs.rmSync(ordner, { recursive: true, force: true }); console.log(offen ? `${offen} Fehler` : 'alles ok'); process.exit(offen ? 1 : 0);
+server.removeAllListeners('exit'); const aus = new Promise(f => server.once('exit', f)); server.kill(); await aus; fs.rmSync(ordner, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }); // schreibt beim Beenden noch
+console.log(offen ? `${offen} Fehler` : 'alles ok'); process.exit(offen ? 1 : 0);

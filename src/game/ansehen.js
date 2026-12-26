@@ -12,6 +12,7 @@
 //   ton    [Sekunde, Klang], teilchen [von, bis, Stück je Sekunde, Art], licht { farbe, lauf (Lichtstreifen 0 Griff … 1 Spitze), glut } für die Klinge, faden = sichtbar [von, bis], drache = der Drache aus drache.js erscheint
 // Neue Waffe oder neues Messer: Eintrag unten, tools/test-ansehen.mjs prüft ihn. Ansehen: node tools/ansehen-bilder.mjs <ordner> [id …]
 import { ART } from './effekte.js';
+import { satzAblauf } from './ansehenSaetze.js';
 
 const PI = Math.PI, U = 2 * PI;
 const MITTE = [0, -0.03, 0.012], GRIFF = [0, -0.055, 0.02]; // Drehpunkte am Messer: Schwerpunkt, Griffmitte
@@ -170,7 +171,7 @@ for (const [id, ...wie] of [
   ['kukri-magma', 'dolch-tiefsee', 1.03, 1.04, { farbe: [1.8, 0.45, 0.1], teilchen: 'glut' }],
 ]) WAFFEN['messer:' + id] = abwandlung(...wie);
 /** Bewegung zu einer Kennung ('grenzer', 'messer:<id>'). Unbekanntes bekommt die schlichte Bewegung seiner Art. */
-export const ansehenVon = (id) => WAFFEN[id] || (String(id).startsWith('messer') ? WAFFEN['messer:feldmesser'] : WAFFEN.grenzer);
+export const ansehenVon = (id) => WAFFEN[id] || satzAblauf(id) || WAFFEN[String(id).split('@')[0]] || (String(id).startsWith('messer') ? WAFFEN['messer:feldmesser'] : WAFFEN.grenzer);
 
 // ---------- Spuren ----------
 /** Stützpunkte vorbereiten: Steigungen so, dass nichts überschwingt (monoton kubisch). */
@@ -189,6 +190,7 @@ export function lies(sp, t, z) {
   for (let j = 0; j < m; j++) z[j] = a * v[i - 1][j] + b * h * s[i - 1][j] + c * v[i][j] + d * h * s[i][j]; return z;
 }
 const TEILE = ['offen', 'pumpe', 'mag', 'trommel', 'dreh', 'knick', 'deckel', 'klinge', 'schenkel'];
+const DREHT = new Set(['rad1', 'rad2', 'kurbel', 'stern', 'ring1', 'ring2', 'nadel', 'ring', 'rotor', 'auge', 'ball', 'nudelring']); // Zierteile, die ganze Umdrehungen machen
 const wickle = (w, p = U) => w - Math.round(w / p) * p;
 
 /** Ablauf einer Bewegung. Nach update() stehen alle Werte bereit, bei Abbruch laufen sie in Sekundenbruchteilen gegen Ruhe. */
@@ -196,17 +198,17 @@ export class Ansehen {
   constructor() {
     this.an = false; this.g = 0; this.t = 0; this.def = null; this.fertig = new Map(); // g = Gewicht 0…1
     this.lage = [0, 0, 0, 0, 0, 0]; this.frei = [0, 0, 0, 0, 0, 0]; this.auf = 0; this.aufL = 0; this.finger = [0, 0]; this.fang = [0, 0, 0, 0, 0, 0]; this.lauf = [0, 0]; this.glut = 0; this.faden = false;
-    this.teile = Object.fromEntries(TEILE.map(n => [n, 0])); this.eins = [0]; this.rest = []; this.neu = []; this.stopp = false;
+    this.teile = Object.fromEntries(TEILE.map(n => [n, 0])); this.mit = 0; this.haut = { kraft: 0, lauf: 0, weg: 0, schmelz: 0, spreiz: 0 }; this.zier = {}; /* Waffen-Skins, ansehenSaetze.js */ this.eins = [0]; this.rest = []; this.neu = []; this.stopp = false;
   }
   bereite(id) {
     let f = this.fertig.get(id); if (f) return f; const d = ansehenVon(id), s = (r) => r ? spur(r) : null;
-    f = { d, messer: String(id).startsWith('messer'), lage: s(d.lage), frei: s(d.frei), auf: s(d.auf), aufL: s(d.aufL), finger: s(d.finger), lauf: s(d.licht?.lauf), glut: s(d.licht?.glut), teile: Object.entries(d.teile || {}).map(([n, r]) => [n, spur(r)]) };
+    f = { d, messer: String(id).startsWith('messer'), lage: s(d.lage), frei: s(d.frei), auf: s(d.auf), aufL: s(d.aufL), finger: s(d.finger), lauf: s(d.licht?.lauf), glut: s(d.licht?.glut), teile: Object.entries(d.teile || {}).map(([n, r]) => [n, spur(r)]), mit: s(d.mit), haut: Object.entries(d.haut || {}).map(([n, r]) => [n, spur(r)]), zier: Object.entries(d.zier || {}).map(([n, r]) => [n, spur(r)]) };
     this.fertig.set(id, f); return f;
   }
   start(id) { this.f = this.bereite(id); this.def = this.f.d; this.an = true; this.stopp = false; this.g = 1; this.t = 0; this.rest.length = 0; for (let i = 0; i < (this.def.teilchen?.length || 0); i++) this.rest.push(0); }
   /** Abbrechen: weich in die Ruhe, sofort = ohne Übergang (Waffe wird gewechselt). */
   ende(sofort = false) { if (!this.an) return; if (sofort) { this.an = false; this.g = 0; this.nullen(); } else this.stopp = true; }
-  nullen() { this.lage.fill(0); this.frei.fill(0); this.auf = this.aufL = this.glut = 0; this.lauf.fill(0); this.faden = false; for (const n of TEILE) this.teile[n] = 0; this.neu.length = 0; }
+  nullen() { this.lage.fill(0); this.frei.fill(0); this.auf = this.aufL = this.glut = 0; this.lauf.fill(0); this.faden = false; for (const n of TEILE) this.teile[n] = 0; this.mit = 0; for (const n in this.haut) this.haut[n] = 0; for (const n in this.zier) this.zier[n] = 0; this.neu.length = 0; }
   /** ton(art) und teilchen(art) werden zu ihren Zeiten gerufen. */
   update(dt, ton, teilchen) {
     if (!this.an) return; const { f, def, eins } = this, vor = this.t;
@@ -215,11 +217,12 @@ export class Ansehen {
     const t = this.t, g = this.g; this.nullen(); lies(f.lage, t, this.lage); if (!def.weit) { const n = Math.min(1, t / 0.55, (def.d - t) / 0.6), k = n * n * (3 - 2 * n), m = f.messer; this.lage[3] -= (m ? 0.045 : 0.02) * k; this.lage[4] += (m ? 0.05 : 0.025) * k; this.lage[5] += (m ? 0.12 : 0.05) * k; } if (f.frei) lies(f.frei, t, this.frei);
     if (f.auf) this.auf = lies(f.auf, t, eins)[0]; if (f.aufL) this.aufL = lies(f.aufL, t, eins)[0]; if (f.finger) lies(f.finger, t, this.finger);
     if (f.lauf) lies(f.lauf, t, this.lauf); if (f.glut) this.glut = lies(f.glut, t, eins)[0]; for (const [n, s] of f.teile) this.teile[n] = lies(s, t, eins)[0];
+    if (f.mit) this.mit = lies(f.mit, t, eins)[0]; for (const [n, s] of f.haut) this.haut[n] = lies(s, t, eins)[0]; for (const [n, s] of f.zier) this.zier[n] = lies(s, t, eins)[0];
     if (def.haltL) { const [a, b] = def.haltL; lies(f.frei, t < a ? a : t > b ? b : t, this.fang); }
     this.faden = !!def.faden && !this.stopp && t > def.faden[0] && t < def.faden[1];
     if (this.stopp) { // Drehungen auf dem kürzesten Weg zurück
       for (let i = 0; i < 6; i++) { this.lage[i] *= g; this.frei[i] = (i < 3 ? wickle(this.frei[i]) : this.frei[i]) * g; }
-      const T = this.teile; T.dreh = wickle(T.dreh); T.schenkel = wickle(T.schenkel, 2); for (const n of TEILE) T[n] *= g; this.auf *= g; this.glut *= g; this.lauf[1] *= g; return;
+      const T = this.teile; T.dreh = wickle(T.dreh); T.schenkel = wickle(T.schenkel, 2); for (const n of TEILE) T[n] *= g; this.auf *= g; this.glut *= g; this.lauf[1] *= g; for (const n in this.haut) this.haut[n] *= g; for (const n in this.zier) this.zier[n] = (DREHT.has(n) ? wickle(this.zier[n], 1) : this.zier[n]) * g; return;
     }
     if (ton && def.ton) for (const [z, a] of def.ton) if (z > vor && z <= t) ton(a);
     if (teilchen && def.teilchen) def.teilchen.forEach(([a, b, n, art], i) => { if (t < a || t > b) return; for (this.rest[i] += n * dt; this.rest[i] >= 1; this.rest[i]--) teilchen(art); });
@@ -228,7 +231,7 @@ export class Ansehen {
 
 // ---------- Klänge: aus den Grundtönen von sound.js ----------
 export function ansehenTon(s, art) {
-  if (!s) return; const r = 0.94 + Math.random() * 0.12, k = (f, d, v, ty = 'bandpass', q = 1.2, de = 0) => s.click?.(f * r, d, v, ty, q, de), b = (f, d, ty, v, sl) => s.beep?.(f * r, d, ty, v, sl);
+  if (!s) return; const r = 0.94 + Math.random() * 0.12, k = (f, d, v, ty = 'bandpass', q = 1.2, de = 0) => s.click?.(f * r, d, v, ty, q, de), b = (f, d, ty, v, sl) => s.beep?.(f * r, d, ty, v, sl), bz = (f, d, ty, v, sl, de = 0) => s.beep?.(f, d, ty, v, sl, null, de);
   switch (art) {
     case 'wirbel': k(900, 0.12, 0.16, 'bandpass', 1.4); k(1500, 0.1, 0.12, 'bandpass', 1.6, 0.05); break;
     case 'fang': k(700, 0.07, 0.32, 'lowpass'); k(2200, 0.035, 0.12, 'bandpass', 1.4, 0.012); break;
@@ -248,6 +251,23 @@ export function ansehenTon(s, art) {
     case 'drache': b(70, 1.6, 'sine', 0.1, 2.2); b(141, 1.4, 'triangle', 0.03, 2); for (let i = 0; i < 6; i++) k(500 + i * 260, 0.3, 0.07, 'bandpass', 0.9, i * 0.12); break;
     case 'pinsel': for (let i = 0; i < 7; i++) k(1500 + Math.random() * 1500, 0.09, 0.05, 'bandpass', 1.6, i * 0.065 + Math.random() * 0.03); b(2350, 0.3, 'sine', 0.008, 1.04); break;
     case 'bruellen': b(118, 1.1, 'sawtooth', 0.05, 0.55); b(83, 1.3, 'sawtooth', 0.045, 0.6); for (let i = 0; i < 9; i++) k(260 + Math.random() * 380, 0.16, 0.16, 'bandpass', 1.1, i * 0.07); break;
+    // Waffen-Skins
+    case 'spieluhr': [659, 784, 988, 1175, 988, 784, 880, 988].forEach((f, i) => { bz(f * 2, 0.42, 'sine', 0.03, 0.999, i * 0.17); k(f * 4, 0.02, 0.05, 'bandpass', 8, i * 0.17); }); break;
+    case 'refrain': [523, 659, 784, 659, 880, 784, 659, 523].forEach((f, i) => { bz(f, 0.26, 'triangle', 0.03, 1, i * 0.25); bz(f / 2, 0.26, 'sine', 0.03, 1, i * 0.25); k(90, 0.1, 0.25, 'lowpass', 1, i * 0.25); }); break;
+    case 'donner': k(110, 1.1, 0.5, 'lowpass', 0.7); k(420, 0.35, 0.3, 'lowpass', 0.8, 0.02); k(4200, 0.05, 0.3, 'highpass', 0.8); break;
+    case 'jet': for (let i = 0; i < 12; i++) k(300 + i * 90 - Math.max(0, i - 6) * 150, 0.34, 0.05 + 0.03 * (6 - Math.abs(i - 6)), 'lowpass', 0.8, i * 0.11); b(1500, 1.4, 'sawtooth', 0.008, 0.5); break;
+    case 'ausloeser': k(5200, 0.02, 0.3, 'bandpass', 3); k(2300, 0.03, 0.24, 'bandpass', 2, 0.06); b(5200, 0.5, 'sine', 0.006, 1.3); break;
+    case 'jubel': for (let i = 0; i < 16; i++) k(700 + Math.random() * 900, 0.4, 0.05 + 0.05 * Math.sin(i / 15 * PI), 'bandpass', 0.9, i * 0.08); break;
+    case 'trommelwirbel': for (let i = 0; i < 22; i++) k(320, 0.04, 0.08 + i * 0.006, 'bandpass', 1.2, i * 0.04); break;
+    case 'tusch': for (const f of [523, 659, 784, 1047]) { bz(f, 0.5, 'sawtooth', 0.014, 1, 0); bz(f * 1.001, 0.4, 'triangle', 0.02, 1, 0.02); } k(6000, 0.6, 0.12, 'highpass', 0.7); break;
+    case 'chor': for (const f of [220, 330, 440, 554]) bz(f, 1.8, 'sine', 0.022, 1, 0); break;
+    case 'orgel': for (const f of [147, 294, 370, 440, 587]) bz(f, 1.3, 'triangle', 0.022, 1, 0); break;
+    case 'knurren': b(95, 0.8, 'sawtooth', 0.04, 0.8); for (let i = 0; i < 7; i++) k(210 + Math.random() * 160, 0.12, 0.16, 'bandpass', 1.4, i * 0.09); break;
+    case 'fiepen': b(1500, 0.16, 'triangle', 0.03, 1.5); bz(2100 * r, 0.14, 'triangle', 0.025, 0.7, 0.15); break;
+    case 'platsch': k(520, 0.18, 0.4, 'lowpass', 1); for (let i = 0; i < 5; i++) k(600 + Math.random() * 900, 0.05, 0.16, 'bandpass', 5, 0.05 + i * 0.04); break;
+    case 'kick': k(180, 0.08, 0.5, 'lowpass', 1); k(1100, 0.03, 0.2, 'bandpass', 1.2); break;
+    case 'schwung': [196, 247, 294, 330].forEach((f, i) => { bz(f, 0.13, 'triangle', 0.035, 1, i * 0.15 + (i % 2) * 0.04); k(5200, 0.03, 0.08, 'highpass', 1, i * 0.15); }); break;
+    case 'riss': b(160, 0.9, 'sawtooth', 0.02, 4); b(1200, 0.8, 'sine', 0.018, 0.4); for (let i = 0; i < 6; i++) k(900 + i * 500, 0.2, 0.09, 'bandpass', 1.2, i * 0.08); break;
     case 'hieb': s.messer?.('hieb'); break;
     default: s.reloadStep?.(art);
   }
@@ -276,6 +296,7 @@ export function ansehenTeilchen(p, art, { x, y, z }) {
     case 'drache': s(q(0.09), w(-0.06, 0.08), q(0.06), w(0.3, 0.8), w(0.0025, 0.007), 0.001, 1.6, 0.05, 1.3, 2.3, 3.2, 1, ART.SCHEIN); break;
     case 'drachenatem': s(q(0.02), q(0.02), q(0.02), w(0.12, 0.26), 0.005, w(0.01, 0.018), 1, 0, 0.4, 0.62, 0.85, 0.3, ART.RAUCH, 0, 1); break;
     case 'drachenasche': s(q(0.06), w(0.03, 0.16), q(0.05), w(0.5, 1.1), w(0.002, 0.006), 0.0008, 1.2, -0.06, 1.1, 2, 2.8, 1, ART.SCHEIN); break;
+    case 'yokai': s(q(0.08), w(0.03, 0.22), q(0.08), w(0.35, 0.8), w(0.005, 0.012), 0.001, 1.2, -0.2, ...(R() < 0.5 ? [2.6, 0.3, 0.2] : [0.7, 0.3, 2.8]), 1, ART.SCHEIN); break;
     case 'strom': case 'stromLauf': s(q(0.25), q(0.25), q(0.25), w(0.07, 0.16), w(0.014, 0.034), 0.012, 0, 0, 1.2, 3, 6, 1, R() < 0.5 ? ART.BLITZ : ART.SCHEIN); break;
   }
 }
