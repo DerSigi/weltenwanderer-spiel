@@ -2,6 +2,7 @@
 // Dazu der Shop: 1 Sieg = 1 Siegpunkt, weitere bringen die täglichen Aufgaben (net/aufgaben.js) und Clan-Challenges (net/clanAufgaben.js), Käufe stehen im Profil, der Punktestand wird daraus gerechnet.
 // Gespeichert je Benutzername (localStorage 'ww-profil:<name>' mit Stand, Auswahl und Käufen). In einer LAN-/Tailscale-Runde
 // speichert zusätzlich der Host das Profil, wenn man mit einem Konto angemeldet ist (konto.js); beim Beitritt kommt es mit 'welcome' zurück.
+import { cleanSets, allePlaetze } from '../net/ausruestungen.js';
 import { KATEGORIEN, AUSWEIS, SATZ_PREIS } from './kosmetik.js';
 import { SAETZE, satzById } from '../weapons/saetze.js';
 import { profilKey, cleanProfil, mergeProfil } from '../net/profile.js';
@@ -150,6 +151,9 @@ export function setAuswahl(kat, id) {
   if (!(kat in wahl) || !freieIds(kat).includes(id)) return;
   festhalten(); wahl[kat] = id; save();
 }
+/** Gespeicherte Ausrüstungen, sechs Plätze (net/ausruestungen.js). setSet(i, null) leert einen Platz. */
+export const sets = () => allePlaetze(data.sets);
+export function setSet(i, s) { const l = sets(); if (!l[i]) return; l[i] = { ...s, ts: Math.max(Date.now(), l[i].ts + 1) }; data.sets = cleanSets(l); save(); }
 export const getSkin = () => getAuswahl('skin');
 export const setSkin = (id) => setAuswahl('skin', id);
 

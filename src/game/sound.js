@@ -115,7 +115,8 @@ export class Sound {
    *  Die Lautstärke nach Entfernung rechnen die Klänge selbst, der Panner macht nur die Richtung. */
   out(at, dur = 1, group = null) {
     if (this.stumm) return this.nirgends ||= this.ctx.createGain(); // nicht angeschlossen
-    const bus = this.groups[group || (at ? 'world' : 'ui')] || this.master;
+    let bus = this.groups[group || (at ? 'world' : 'ui')] || this.master;
+    if (this.anteil !== 1) { const g = this.ctx.createGain(), b = bus; g.gain.value = this.anteil; g.connect(b); setTimeout(() => g.disconnect(), (dur + 0.8) * 1000); bus = g; } // Lautstärke dieses Mitspielers
     if (!at || !this.ear) return bus;
     const c = this.ctx, p = c.createPanner(), dx = at.x - this.ear.x, dy = at.y - this.ear.y, dz = at.z - this.ear.z, d = Math.hypot(dx, dy, dz);
     p.panningModel = this.settings.hrtf && d < 120 ? 'HRTF' : 'equalpower'; p.distanceModel = 'linear'; p.rolloffFactor = 0; p.refDistance = 1; p.maxDistance = 1e4;
@@ -245,4 +246,11 @@ export class Sound {
     const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.setValueAtTime(300, t); f.frequency.exponentialRampToValueAtTime(1200, t + 0.5);
     const g = c.createGain(); this.env(g, t, 0.1, 0.6, vol); src.connect(f).connect(g).connect(this.out(at, 0.7)); src.start(t); src.stop(t + 0.65);
   }
+}
+
+// Lautstärke je Mitspieler: Klänge mit Absender fragen lauter(id) → 0 bis 1,5 (gesetzt von main.js, Regler in src/ui/mitspieler.js). Zahl = Stelle des Absenders in der Aufrufliste.
+Sound.prototype.anteil = 1; Sound.prototype.lauter = null;
+for (const [name, stelle] of Object.entries({ shot: 3, messer: 2, reloadStep: 2, step: 2, boom: 1, whoosh: 2 })) {
+  const f = Sound.prototype[name];
+  Sound.prototype[name] = function (...a) { const v = a[stelle] != null && this.lauter ? this.lauter(a[stelle]) : 1; if (v === 1) return f.apply(this, a); if (v === 0) return; this.anteil = v; try { return f.apply(this, a); } finally { this.anteil = 1; } };
 }
