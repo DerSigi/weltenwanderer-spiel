@@ -137,6 +137,7 @@ import { findDownedMate, updateReviveHud } from './game/revive.js';
 import { zeigeWaffen, zeigeHeilmittel, zeigeZustand, ruestungZuckt, killZeile, fuellung } from './ui/hud.js';
 import { createTreffermarke } from './ui/treffermarke.js';
 import { createTrefferklang } from './game/trefferklang.js';
+import { TREFFERKLAENGE } from './game/trefferklangDateien.js';
 import { DOWN_TIME, REVIVE_TIME as REVIVE_MS } from './net/revive.js';
 
 const params = new URLSearchParams(location.search);
@@ -2121,7 +2122,7 @@ sound.onEvent = (kind, at, loud, src) => {
   soundViz.add(kind, at, loud, src);
 };
 let bildNr = 0; // gezeichnete Bilder, für die Anzeige der Bildrate
-const treffer = createTrefferanzeige({ hud: $('hud'), camera }), schadenklang = createSchadenklang(sound), treffermarke = createTreffermarke({ hud: $('hud'), camera, esc, zahlen: () => anzeige.schaden }), trefferklang = createTrefferklang(sound);
+const treffer = createTrefferanzeige({ hud: $('hud'), camera }), schadenklang = createSchadenklang(sound), treffermarke = createTreffermarke({ hud: $('hud'), camera, esc, zahlen: () => anzeige.schaden }), trefferklang = createTrefferklang(sound, TREFFERKLAENGE);
 const grafikSettings = createGrafikSettings({ grafik, menue, inLobby: () => lobby.visible, bilder: () => bildNr, fps: createFps(() => bildNr), killcam: { isOn: () => killcam.an, setze: v => killcam.setze(v) } }); // Bereiche im Menü, Reihenfolge = Reihenfolge der Einträge
 const hinweise = createHinweise({ hud: $('hud'), an: () => anzeige.tipps }), anzeigeSettings = createAnzeige({ menue, tippsNeu: () => hinweise.neu() }); createTastatur({ einstellungen: () => grafikSettings.open() });
 const audioSettings = createAudioSettings({ sound, viz: soundViz, menue });
