@@ -2,9 +2,9 @@
 // Was dazugehört, melden die Teile selbst an: { id, name, lies() → Wert, setze(Wert) → false, wenn nicht (mehr) freigeschaltet, text(Wert) → Name für die Liste, leer = nicht zeigen }.
 import { NAME_LAENGE } from '../net/ausruestungen.js';
 
-const CSS = `#setListe{display:grid;gap:.6em;margin-top:1em}#setListe .platz{display:flex;align-items:center;gap:.8em;padding:.7em .8em;background:var(--flaeche);border-radius:4px}#setListe .platz.an{box-shadow:inset 3px 0 var(--welt)}
+const CSS = `#setListe{display:grid;grid-template-columns:minmax(0,1fr);gap:.6em;margin-top:1em}#setListe .platz{display:flex;align-items:center;gap:.8em;padding:.7em .8em;background:var(--flaeche2);border-radius:var(--rund)}#setListe .platz.an{box-shadow:inset 3px 0 var(--welt)}
 #setListe .text{flex:1;min-width:0}#setListe input{width:100%;box-sizing:border-box;font:700 1.15em/1.3 var(--tech);color:var(--weiss);background:none;border:0;border-bottom:1px solid transparent;padding:0}#setListe input:is(:hover,:focus){border-color:var(--linie);outline:0}#setListe input:focus{border-color:var(--welt)}
-#setListe small{display:block;color:var(--leise);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#setListe button{flex:none}.lb-sets{margin-left:auto}`;
+#setListe small{display:block;color:var(--leise);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#setListe button{flex:none;width:auto;margin:0}.lb-sets{margin-left:auto}`;
 const sicher = (s) => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`), fest = (v) => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([p], [q]) => (p < q ? -1 : 1))) : x)), gleich = (a, b) => fest(a) === fest(b);
 
 /** F = fortschritt.js, teile = Liste wie oben, fertig() nach dem Anziehen, toast, nur() → true, wo man umziehen darf */
@@ -16,9 +16,9 @@ export function createAusruestungen({ menue, F, teile, fertig, toast, nur }) {
   const traegt = (w) => { const j = jetzt(); return Object.entries(w).every(([k, v]) => !(k in j) || gleich(j[k], v)); };
   function fuelle() {
     liste.innerHTML = F.sets().map((s, i) => {
-      if (!s.w) return `<div class="platz"><div class="text"><b>Platz ${i + 1}</b><small>Leer</small></div><button type="button" class="ww-knopf" data-was="neu" data-i="${i}">Aktuelle speichern</button></div>`;
-      const an = traegt(s.w), k = (was, text, sicherText, ex = '') => `<button type="button" class="ww-knopf${ex}" data-was="${was}" data-i="${i}">${frage === was + i ? sicherText : text}</button>`;
-      return `<div class="platz${an ? ' an' : ''}"><div class="text"><input value="${sicher(s.n)}" maxlength="${NAME_LAENGE}" data-i="${i}" aria-label="Name der Ausrüstung" spellcheck="false"><small>${sicher(teile.filter(t => !t.leer && s.w[t.id] != null).map(t => t.text(s.w[t.id])).filter(Boolean).join(', '))}</small></div>${an ? '<span class="ww-leise">Angezogen</span>' : k('an', 'Anziehen', '', ' haupt') + k('neu', 'Überschreiben', 'Wirklich?')}${k('weg', 'Löschen', 'Wirklich?')}</div>`;
+      if (!s.w) return `<div class="platz"><div class="text"><b>Platz ${i + 1}</b><small>Leer</small></div><button type="button" class="knopf" data-was="neu" data-i="${i}">Aktuelle speichern</button></div>`;
+      const an = traegt(s.w), k = (was, text, sicherText) => `<button type="button" class="knopf" data-was="${was}" data-i="${i}">${frage === was + i ? sicherText : text}</button>`;
+      return `<div class="platz${an ? ' an' : ''}"><div class="text"><input value="${sicher(s.n)}" maxlength="${NAME_LAENGE}" data-i="${i}" aria-label="Name der Ausrüstung" spellcheck="false"><small>${sicher(teile.filter(t => !t.leer && s.w[t.id] != null).map(t => t.text(s.w[t.id])).filter(Boolean).join(', '))}</small></div>${an ? '<span class="ww-leise">Angezogen</span>' : k('an', 'Anziehen', '') + k('neu', 'Überschreiben', 'Wirklich?')}${k('weg', 'Löschen', 'Wirklich?')}</div>`;
     }).join('');
   }
   function anziehen(i) {

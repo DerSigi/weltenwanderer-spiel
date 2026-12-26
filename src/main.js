@@ -2101,7 +2101,7 @@ const menue = createMenue({
 }
 { const el = document.createElement('section'); el.id = 'auswertungSet'; menue.bereich({ id: 'auswertung', name: 'Deine Runde', el, nur: () => started && (letzteRunde || lohntSich(runde.werte.bilanz())), auf() {
   const laeuft = !runde.werte.fertig && me.inMatch && lohntSich(runde.werte.bilanz()), a = laeuft ? { b: runde.werte.bilanz() } : letzteRunde || { b: runde.werte.bilanz() };
-  el.innerHTML = `<p class="ww-leise">${laeuft ? 'Zwischenstand' : 'Letzte Runde'}: ${esc(modusById(a.b.art).name)}, ${esc(mapName(a.b.karte))}</p>` + auswertungHtml(a.b, a.r, waffenDef);
+  el.innerHTML = `<h2>Deine Runde</h2><p class="ww-leise">${laeuft ? 'Zwischenstand' : 'Letzte Runde'}: ${esc(modusById(a.b.art).name)}, ${esc(mapName(a.b.karte))}</p>` + auswertungHtml(a.b, a.r, waffenDef);
 } }); }
 { const el = document.createElement('section'); menue.bereich({ id: 'aufgaben', name: 'Aufgaben', el, nur: () => started && !lobby.visible, auf() { el.innerHTML = aufgabenListe() + clan.pause(); } }); }
 createBotsMenue({ menue, game, me, remotes, send: m => net.send(m), aktiv: () => modus.aktiv, imSpiel: () => started && !lobby.visible, maxBots, warnung: n => vieleBots(n, true) });
