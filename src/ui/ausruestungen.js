@@ -5,7 +5,7 @@ import { NAME_LAENGE } from '../net/ausruestungen.js';
 const CSS = `#setListe{display:grid;gap:.6em;margin-top:1em}#setListe .platz{display:flex;align-items:center;gap:.8em;padding:.7em .8em;background:var(--flaeche);border-radius:4px}#setListe .platz.an{box-shadow:inset 3px 0 var(--welt)}
 #setListe .text{flex:1;min-width:0}#setListe input{width:100%;box-sizing:border-box;font:700 1.15em/1.3 var(--tech);color:var(--weiss);background:none;border:0;border-bottom:1px solid transparent;padding:0}#setListe input:is(:hover,:focus){border-color:var(--linie);outline:0}#setListe input:focus{border-color:var(--welt)}
 #setListe small{display:block;color:var(--leise);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#setListe button{flex:none}.lb-sets{margin-left:auto}`;
-const sicher = (s) => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`), gleich = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const sicher = (s) => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`), fest = (v) => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([p], [q]) => (p < q ? -1 : 1))) : x)), gleich = (a, b) => fest(a) === fest(b);
 
 /** F = fortschritt.js, teile = Liste wie oben, fertig() nach dem Anziehen, toast, nur() → true, wo man umziehen darf */
 export function createAusruestungen({ menue, F, teile, fertig, toast, nur }) {
