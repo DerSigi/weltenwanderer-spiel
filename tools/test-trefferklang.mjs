@@ -1,9 +1,9 @@
 // Töne für eigene Treffer: rechnet jeden Ton im Browser aus, misst Pegel, Länge und Klangfarbe. Mit Ordner entsteht eine Hörprobe (WAV).
-// Start: node tools/test-trefferklang.mjs [Ordner]   (braucht Playwright)
-import assert from 'node:assert/strict'; import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url'; import { build } from 'esbuild';
-const { chromium } = createRequire(import.meta.url)('playwright'), dir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), S = 48000, LANG = 0.8;
+// Start: node tools/test-trefferklang.mjs [Ordner]   (Browser: tools/browser.mjs)
+import assert from 'node:assert/strict'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { build } from 'esbuild'; import { starteBrowser } from './browser.mjs';
+const dir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), S = 48000, LANG = 0.8;
 const js = (await build({ stdin: { contents: "export { Sound } from './src/game/sound.js'; export { createTrefferklang } from './src/game/trefferklang.js';", resolveDir: dir }, bundle: true, write: false, format: 'iife', globalName: 'K' })).outputFiles[0].text;
-const b = await chromium.launch(), p = await b.newPage(); await p.goto('about:blank'); await p.addScriptTag({ content: js });
+const b = await starteBrowser(), p = await b.newPage(); await p.goto('about:blank'); await p.addScriptTag({ content: js });
 const r = await p.evaluate(async ([S, LANG]) => {
   const rechne = async (was) => {
     const s = new K.Sound(); Object.defineProperty(s, 'settings', { value: { master: 0.8, weapons: 1, world: 1, ui: 0.8, hrtf: true } }); const c = new OfflineAudioContext(1, S * LANG, S); window.AudioContext = function () { return c; }; c.resume = async () => {}; s.applySettings = () => {}; s.init();
