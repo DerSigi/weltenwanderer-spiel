@@ -6,3 +6,4 @@ previews/
 _update/
 /Spielrunde-Mac
 /Spielrunde.exe
+__pycache__/
