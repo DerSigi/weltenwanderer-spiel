@@ -62,7 +62,7 @@ export function heiltGerade(game, bot, now) {
 // ---------- Aufheben ----------
 /** Wie gern hätte der Bot diesen Gegenstand? 0 = gar nicht. */
 export function reiz(bot, it) {
-  const { ai, state: s } = bot, voll = ai.platz || 1;
+  const { ai, state: s } = bot, voll = ai.platz || 1; if (it.k === 'c') return 1.4; if (it.k === 'p') return 0; // Reisepässe: botGeschehen.js
   if (it.k === 'w') {
     if (!WEAPONS[it.w]) return 0; if (s.inv.some(o => o?.w === it.w)) return s.inv.some(o => o?.w === it.w && schuesse(bot, o) < WEAPONS[it.w].mag * 2) && it.mag > 4 && s.inv.includes(null) ? 0.5 : 0;
     if (s.inv.includes(null)) return 4 + wert(bot, it.w); const neu = wert(bot, it.w) - Math.min(...s.inv.map((o, i) => wertMit(bot, i, it.w))); return neu > 0.9 ? 1 + neu : 0;
@@ -84,7 +84,7 @@ function wertMit(bot, i, neu) { const o = bot.state.inv[1 - i], w = bot.state.in
 
 /** Gegenstand vom Boden nehmen. */
 export function nimm(game, bot, item, now) {
-  const { ai, state: s } = bot; if (!game.items.delete(item.id)) return; game.broadcast({ t: 'itemDel', id: item.id }); const voll = ai.platz || 1, rest = (n, extra) => { if (n > 0) legAb(game, bot, { ...extra, n }); };
+  const { ai, state: s } = bot; if (game.geschehen?.nimm(bot, item) || !game.items.delete(item.id)) return; game.broadcast({ t: 'itemDel', id: item.id }); const voll = ai.platz || 1, rest = (n, extra) => { if (n > 0) legAb(game, bot, { ...extra, n }); };
   if (item.k === 'w') {
     let i = s.inv.indexOf(null); if (i < 0) { i = wertMit(bot, 0, item.w) <= wertMit(bot, 1, item.w) ? 0 : 1; const o = s.inv[i]; legAb(game, bot, { k: 'w', w: o.w, mag: o.m, auf: o.x }); }
     s.inv[i] = { w: item.w, m: item.mag ?? WEAPONS[item.w].mag, ...(item.auf?.length && { x: item.auf.slice() }) }; ai.slot = -1; if (!waffenwahl(bot, 20, now)) ziehen(bot, i, now); // ohne Munition trotzdem in die Hand
@@ -133,4 +133,4 @@ export function hole(game, bot, now, dt, tempo = TEMPO.sprinten) {
 }
 export const seltenheit = (it) => it.k === 'w' ? WEAPONS[it.w].rarity : it.k === 'g' ? gearRarity(it) : it.k === 'u' ? AUFSAETZE[it.u].rarity : it.k === 'r' ? RUESTUNG[it.r].rarity : 'common';
 export const besonders = (it) => RANKS.indexOf(seltenheit(it)) >= 3;
-export const benannt = (it) => it.k === 'w' ? WEAPONS[it.w].name : it.k === 'g' ? GEAR[it.g].name : it.k === 'm' ? MEDS[it.m].name : it.k === 'u' ? AUFSAETZE[it.u].name : it.k === 'r' ? RUESTUNG[it.r].name : AMMO[it.a].name;
+export const benannt = (it) => it.k === 'w' ? WEAPONS[it.w].name : it.k === 'g' ? GEAR[it.g].name : it.k === 'm' ? MEDS[it.m].name : it.k === 'u' ? AUFSAETZE[it.u].name : it.k === 'r' ? RUESTUNG[it.r].name : it.k === 'c' ? 'Wegmünzen' : AMMO[it.a].name;
