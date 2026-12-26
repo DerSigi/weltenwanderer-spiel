@@ -51,7 +51,10 @@ export function aufraeumen(game, bot, now) { if (bot.ai.pingWeg && now > bot.ai.
 /** Mensch setzt (p) oder löscht (null) eine Markierung: sein Team geht hin. */
 export function hoertPing(game, von, p) {
   if (von.bot || game.phase !== 'match') return; const T = game.trupps?.get(von.team), now = game.now(); if (!T) return;
-  if (!p) { if (T.befehl?.art === 'ping' && T.befehl.by === von.id) T.befehl = null; return; }
+  if (!p) { if (['ping', 'los'].includes(T.befehl?.art) && T.befehl.by === von.id) T.befehl = null; return; }
+  if (['hilfe', 'munition', 'heilung'].includes(p.art)) return hoertChat(game, von, p.art); // dieselbe Bitte wie im Teamchat
+  if (p.art === 'achtung') return;
+  if (p.art === 'gegner') { T.befehl = { art: 'los', p: [p.x, p.y, p.z], by: von.id, t: now, bis: now + 25000 }; const b = freund(game, T, von); if (b && now > (T.jaAb || 0)) { T.jaAb = now + 8000; sag(game, b, 'los', { name: von.name }, true); } return; }
   T.befehl = { art: 'ping', p: [p.x, p.y, p.z], by: von.id, t: now, bis: now + 90000 }; const b = freund(game, T, von); if (b && now > (T.jaAb || 0)) { T.jaAb = now + 8000; sag(game, b, 'ping', {}, true); }
 }
 /** Der nächste handlungsfähige Bot im Team, der antwortet. */

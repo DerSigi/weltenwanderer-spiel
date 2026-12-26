@@ -4,13 +4,13 @@
 import { kbd } from '../game/tasten.js';
 
 export const TIPPS = [
-  { id: 'heilen', code: 'KeyH', text: 'Wunden behandeln', wenn: l => !l.arena && l.hp < 70 && l.heilt },
+  { id: 'heilen', code: 'KeyH', text: 'behandelt Wunden, gehalten wählst du das Mittel', wenn: l => !l.arena && l.hp < 70 && l.heilt },
   { id: 'sprint', code: 'ShiftLeft', text: 'gedrückt halten zum Sprinten', wenn: l => l.laeuft && !l.sprint && !l.geduckt && l.zeit > 5 },
   { id: 'wechsel', code: 'Digit1', auch: ['Digit2', 'WheelDown', 'WheelUp'], text: () => `oder ${kbd('Digit2')} Waffe wechseln, geht auch mit dem Mausrad`, wenn: l => l.waffen > 1 && l.zeit > 12 },
   { id: 'liste', code: 'Tab', text: 'halten für den Punktestand', wenn: l => l.arena && l.zeit > 25 },
   { id: 'inventar', code: 'Tab', text: 'Inventar öffnen: ablegen, tauschen, Aufsätze anbauen', wenn: l => !l.arena && l.waffen > 0 && l.zeit > 15 },
   { id: 'karte', code: 'KeyM', text: 'Karte öffnen', wenn: l => !l.arena && l.zeit > 20 },
-  { id: 'ping', code: 'KeyQ', text: 'Stelle für dein Team markieren', wenn: l => l.team && l.zeit > 40 },
+  { id: 'ping', code: 'KeyQ', text: 'markiert für dein Team, gehalten wählst du die Nachricht', wenn: l => l.team && l.zeit > 40 },
   { id: 'ducken', code: 'KeyC', text: 'Ducken, im Sprint rutschen', wenn: l => !l.surf && l.zeit > 55 },
   { id: 'ansehen', code: 'KeyI', text: 'Waffe oder Messer ansehen', wenn: l => l.zeit > 90 },
 ];
