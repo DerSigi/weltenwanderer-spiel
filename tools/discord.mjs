@@ -129,9 +129,8 @@ export async function einrichten(api, serverId, ordner = ORDNER, log = console.l
     unsere.push(r);
   }
   const rolle = unsere[0];
-  // Nur nach dem Anlegen sortieren, damit eine von Hand geänderte Reihenfolge bleibt. Rollen über seiner eigenen darf der Bot nicht verschieben.
-  if (neueRolle) try { await api('PATCH', g + '/roles', unsere.map((r, i) => ({ id: r.id, position: unsere.length - i }))); }
-  catch (e) { if (!(e instanceof DiscordFehler)) throw e; log('::warning::Rollen angelegt, aber nicht sortiert: ' + e.message); }
+  // Neue Rollen stehen bei Discord gleichauf mit der des Bots, sortieren darf er sie deshalb nicht. Bei Gleichstand gilt die ältere als höher, also die Reihenfolge von ROLLEN.
+  if (neueRolle) log('Rollen:', (await api('GET', g + '/roles')).map(r => `${r.name} (${r.position})`).join(', '));
 
   const alle = await api('GET', g + '/channels'), ids = {};
   for (const [platz, gruppe] of AUFBAU.entries()) {

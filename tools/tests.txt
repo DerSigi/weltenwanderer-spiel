@@ -79,3 +79,4 @@ tools/test-rad.mjs
 tools/test-rundenende.mjs
 tools/test-ausruestungen.mjs
 tools/test-discord.mjs
+tools/test-discord-online.mjs

@@ -23,7 +23,6 @@ const dienst = http.createServer(async (q, a) => {
   if (w === 'PATCH /guilds/g1') { assert.match(d.icon, /^data:image\/png;base64,/); welt.guilds[0].icon = 'x'; return sende(200, {}); }
   if (w === 'GET /guilds/g1/roles') return sende(200, welt.rollen);
   if (w === 'POST /guilds/g1/roles') { assert(darf(d.permissions), 'Rolle mit mehr Rechten als der Bot'); const r = { id: String(++nr), ...d }; welt.rollen.push(r); return sende(200, r); }
-  if (w === 'PATCH /guilds/g1/roles') { for (const x of d) { const r = welt.rollen.find(r => r.id === x.id); assert(r && x.position > 0); r.position = x.position; } return sende(200, welt.rollen); }
   if (w === 'GET /guilds/g1/channels') return sende(200, welt.kanaele);
   if (w === 'POST /guilds/g1/channels') {
     assert(d.name.length <= 100 && (d.topic || '').length <= 1024); if (d.type === 0) assert.match(d.name, /^[a-z0-9äöüß-]+$/, 'Discord schreibt Textkanäle klein und mit Strichen');
@@ -80,7 +79,7 @@ try {
   for (const n of ['willkommen', 'regeln', 'neuigkeiten']) { assert(BigInt(regel(kanal(n), 'g1').deny) & 2048n, n + ': nur lesen'); assert(BigInt(regel(kanal(n), BOT).allow) & 2048n, n + ': Bot schreibt'); }
   for (const k of [kanal('team-intern'), kanal('Entwicklung', 4)]) { assert(BigInt(regel(k, 'g1').deny) & 1024n, 'intern ist verborgen'); assert(BigInt(regel(k, welt.rollen[0].id).allow) & 1024n, 'Entwickler sehen es'); }
   assert.equal(posts('willkommen').length, 1); assert.equal(posts('regeln').length, 1);
-  const reihe = () => [...welt.rollen].sort((a, b) => b.position - a.position).map(r => r.name);
+  const reihe = () => welt.rollen.map(r => r.name);
   assert.deepEqual(reihe(), ROLLEN.map(r => r.name), 'jede Rolle einmal, in der richtigen Reihenfolge'); assert(welt.rollen.every(r => r.permissions === '0' && r.hoist), 'Rollen bringen keine Rechte mit');
 
   // Noch einmal: ändert nichts. Geänderter Text: wird bearbeitet, nicht neu geschrieben
