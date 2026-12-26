@@ -3,14 +3,11 @@
 import { WORLD_SIZE } from '../world/terrain.js';
 
 const CSS = `
-#zoneinfo{position:fixed;top:calc(var(--hud-edge) + var(--hud-mm) + 5px);right:var(--hud-edge);width:var(--hud-mm);box-sizing:border-box;padding:5px 9px 7px;background:var(--hud-bg-strong);font-size:var(--hud-fs-3);line-height:1.3;display:none}
-#zoneinfo div{display:flex;justify-content:space-between;gap:8px;white-space:nowrap}
-#zoneinfo b{font-weight:700;font-size:1.18em;font-variant-numeric:tabular-nums}#zoneinfo small{display:block;white-space:nowrap;font-size:1em;color:var(--hud-text-dim);overflow:hidden;text-overflow:ellipsis}
-#zoneinfo i{display:block;height:3px;margin:3px 0 4px;background:#ffffff26}#zoneinfo i u{display:block;height:100%;width:100%;background:var(--gas);transform-origin:left}
-#zoneinfo.rueckt b,#zoneinfo.gas b,#zoneinfo.gas small,#zoneinfo.gas span{color:var(--gas)}
-#hud.zone #poiName{top:calc(var(--hud-edge) + var(--hud-mm) + var(--hud-fs-3) * 2.8 + 33px)}
-#hud.zone #killfeed{top:calc(var(--hud-edge) + var(--hud-mm) + var(--hud-fs-3) * 3.8 + 49px)}
-#hud.zone #pulsar{top:calc(var(--hud-edge) + var(--hud-mm) + var(--hud-fs-3) * 2.8 + 147px)}`;
+#zoneinfo{width:var(--hud-mm);box-sizing:border-box;margin-top:-.2em;font-size:var(--hud-fs-3);line-height:1.25;font-weight:500;display:none}
+#zoneinfo div{display:flex;justify-content:space-between;align-items:baseline;gap:.5em;white-space:nowrap}
+#zoneinfo b{font-weight:700;font-size:1.2em;font-variant-numeric:tabular-nums}#zoneinfo small{display:block;white-space:nowrap;font-size:1em;color:var(--hud-text-dim);overflow:hidden;text-overflow:ellipsis}
+#zoneinfo i{display:block;height:3px;margin:.15em 0 .25em;border-radius:2px;background:#050f1499;overflow:hidden}#zoneinfo i u{display:block;height:100%;width:100%;background:var(--gas);transform-origin:left}
+#zoneinfo.rueckt b,#zoneinfo.gas b,#zoneinfo.gas small,#zoneinfo.gas span{color:var(--gas)}`;
 export const GAS_FARBE = '#b9e233';
 const TAU = Math.PI * 2;
 
@@ -85,7 +82,7 @@ export function createMinimap(o) {
     c.fillStyle = kegel; c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, H * 0.62, -Math.PI / 2 - 0.62, -Math.PI / 2 + 0.62); c.fill();
     c.beginPath(); c.moveTo(0, -10); c.lineTo(7, 7.5); c.lineTo(0, 4); c.lineTo(-7, 7.5); c.closePath(); c.strokeStyle = '#000'; c.lineWidth = 3.5; c.lineJoin = 'round'; c.stroke(); c.fillStyle = '#fff'; c.fill();
     // Norden
-    { const nx = sin * 1e4, ny = -cos * 1e4, f = Math.max(Math.abs(nx), Math.abs(ny)) / (H - 10); c.font = `700 14px ${getComputedStyle(cv).fontFamily}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.strokeStyle = '#000c'; c.lineWidth = 3.5; c.strokeText('N', nx / f, ny / f + 1); c.fillStyle = '#f3c064'; c.fillText('N', nx / f, ny / f + 1); }
+    { const nx = sin * 1e4, ny = -cos * 1e4, f = Math.max(Math.abs(nx), Math.abs(ny)) / (H - 10); c.font = `700 14px ${getComputedStyle(cv).fontFamily}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.strokeStyle = '#000c'; c.lineWidth = 3.5; c.strokeText('N', nx / f, ny / f + 1); c.fillStyle = '#fff'; c.fillText('N', nx / f, ny / f + 1); }
     anzeige(v, imGas, zu);
   }
 

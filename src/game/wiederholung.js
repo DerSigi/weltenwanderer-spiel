@@ -10,7 +10,7 @@ import { VORSPANN_MS, LUPE_TEMPO, spielDauer, aufnahmeZeit, grund } from '../net
 export const VERSATZ = 1e6; const VORLAUF = 80; // ms: gleicht die Glättung der Fernspieler aus, damit Blick und Schüsse zusammenpassen
 // Ausgeblendet wird mit opacity: Kompass und Geräusch-Anzeige messen beim Zeichnen ihre Größe und brauchen sie weiter.
 const CSS = `
-body.wiederholung #hud>:not(#killfeed){opacity:0!important}body.wiederholung #killfeed{top:calc(7vh + var(--hud-edge,12px))}
+body.wiederholung #hud>:not(#hud-ro){opacity:0!important}body.wiederholung #hud-ro{top:calc(7vh + var(--hud-edge,12px))}body.wiederholung #hud-ro>:not(#killfeed){position:absolute;opacity:0!important}
 #potg{position:fixed;inset:0;z-index:4;display:none;pointer-events:none;font-family:var(--tech);color:var(--weiss);--rand:clamp(20px,4.4vw,84px)}#potg.an{display:block}
 #potg::before,#potg::after{content:"";position:absolute;left:0;right:0;height:7vh;background:#050708;transition:height .5s ease}#potg::before{top:0}#potg::after{bottom:0}
 #potg .titel{position:absolute;left:0;top:0;bottom:0;width:64%;display:flex;flex-direction:column;justify-content:center;padding-left:var(--rand);background:linear-gradient(90deg,#050708e6,#05070899 55%,#05070800);transition:opacity .3s}
@@ -25,7 +25,7 @@ body.wiederholung #hud>:not(#killfeed){opacity:0!important}body.wiederholung #ki
 #potg .schwarz{position:absolute;inset:0;background:#050708;opacity:0;transition:opacity .16s}
 #potg .du{position:absolute;left:0;top:0;display:none;font-size:clamp(15px,2vmin,24px);line-height:1;font-weight:600;color:var(--bern);text-shadow:0 1px 5px #000d}#potg .du::after{content:"";display:block;width:0;margin:4px auto 0;border:5px solid transparent;border-top-color:var(--bern);border-bottom:0}
 #potg .marke{position:absolute;left:var(--rand);top:0;height:7vh;display:none;align-items:center;z-index:1;font-size:clamp(18px,3vmin,36px);font-weight:700;text-transform:uppercase}#potg.killcam .marke{display:flex}#potg.killcam .titel{display:none}
-body.wiederholung.killcam #hud>#killfeed{opacity:0!important}body.wiederholung.killcam #hud>#einstieg{opacity:1!important;bottom:calc(7vh + 18px)}
+body.wiederholung.killcam #hud>#hud-ro{opacity:0!important}body.wiederholung.killcam #hud>#einstieg{opacity:1!important;bottom:calc(7vh + 18px)}
 #potg.szene .titel{opacity:0}#potg.szene :is(.leiste,.punkt){opacity:1}#potg.dunkel .schwarz{opacity:1}`;
 const TAT = ['', 'Abschuss', 'Doppelabschuss', 'Dreifachabschuss', 'Vierfachabschuss', 'Fünffachabschuss'];
 const winkel = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
@@ -77,7 +77,7 @@ export function createWiederholung(o) {
     const k = { ...m, wiederholung: true }; for (const f of ['killer', 'victim', 'by']) if (k[f]) k[f] = id(k[f]);
     if (k.t === 'shot' || k.t === 'hp') k.id = id(k.id); if (k.until) k.until = uhr(k.until); if (k.t === 'kill') delete k.wieder;
     o.empfangen(k);
-    if (m.t === 'hp' && m.by === h.id && m.dmg > 0) sound.hit();
+    if (m.t === 'hp' && m.by === h.id && m.dmg > 0) (o.trefferton || (() => sound.hit()))(m);
     if (m.t === 'kill' && m.killer === h.id) { kills++; meldung(TAT[Math.min(5, kills)], name(m.victim)); }
   }
   /** Figuren zwischen zwei Zuständen führen. Wer stillsteht, meldet nichts: Dann beginnt die Bewegung erst kurz vor dem nächsten Zustand. */

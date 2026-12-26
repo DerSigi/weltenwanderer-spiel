@@ -5,102 +5,8 @@
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#08141a;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;user-select:none}
 canvas{display:block}
-/* Farben, Schriften und Bausteine stehen in src/ui/stil.css (Beschreibung: STIL.md), hier steht nur das HUD, die Menüs in src/ui/menue.css.
-   build.mjs setzt beide unten ein.
-   Neue HUD-Elemente bitte mit .hud-panel / var(--hud-*) gestalten. */
-:root{--hud-bg:#08141a80;--hud-bg-strong:var(--flaeche);--hud-blur:blur(5px);--hud-border:0;--hud-radius:0;--hud-text:var(--weiss);--hud-text-dim:#c0cecb;
-  --hud-shadow:0 0 2px #000c,0 1px 3px #000a;--hud-outline:0 0 2px #000,0 0 3px #000;--hud-edge:clamp(12px,2.2vmin,30px);
-  --hud-fs-1:calc(clamp(28px,4.1vmin,58px)*var(--hud-k,1));--hud-fs-2:calc(clamp(16px,2vmin,28px)*var(--hud-k,1));--hud-fs-3:calc(clamp(14px,1.6vmin,22px)*var(--hud-k,1));
-  --hud-mm:calc(clamp(144px,25vmin,300px)*var(--hud-k,1));--hud-hp:calc(clamp(170px,24vmin,270px)*var(--hud-k,1))}
-kbd{display:inline-block;font:600 .86em/1.35 var(--tech);color:var(--tinte);background:var(--weiss);padding:0 .42em;text-shadow:none;text-transform:none}
-/* ---------- HUD ---------- */
-#hud{display:none;position:fixed;inset:0;pointer-events:none;color:var(--hud-text);text-shadow:var(--hud-shadow);font-family:var(--tech)}
-body.lobby-offen #hud,body.lobby-offen #teampanel,body.lobby-offen #downbanner,body.lobby-offen #revivebar{visibility:hidden!important}
-.hud-panel,#scoreboard,#lobbypanel,#medbar{background:var(--hud-bg-strong);-webkit-backdrop-filter:var(--hud-blur);backdrop-filter:var(--hud-blur);border:var(--hud-border);border-radius:var(--hud-radius);box-sizing:border-box}
-/* Mitte: Fadenkreuz frei halten, Hinweise darüber/darunter in festen Abständen */
-#crosshair{position:fixed;left:50%;top:50%;opacity:.88}
-/* Form, Farbe und Maße stellt der Spieler unter „Anzeige“ ein (src/ui/anzeige.js), --s ist die Streuung der Waffe */
-.fk{--s:6px;--l:var(--fk-laenge,6px);--d:var(--fk-dicke,1px);--g:max(1px,calc(var(--s)*var(--fk-dyn,1) + var(--fk-fest,0px) + var(--fk-abstand,0px)));width:0;height:0}
-.fk i{position:absolute;display:var(--fk-striche,block);background:var(--fk-farbe,#fff);box-shadow:var(--fk-kontur,0 0 2px #000c)}
-.fk i:nth-child(-n+2){width:var(--d);height:var(--l);left:calc(var(--d)/-2)}.fk i:nth-child(1){bottom:var(--g)}.fk i:nth-child(2){top:var(--g)}
-.fk i:nth-child(3),.fk i:nth-child(4){height:var(--d);width:var(--l);top:calc(var(--d)/-2)}.fk i:nth-child(3){right:var(--g)}.fk i:nth-child(4){left:var(--g)}
-.fk i:nth-child(5){--p:calc(var(--d) + 1px);display:var(--fk-punkt,block);width:var(--p);height:var(--p);left:calc(var(--p)/-2);top:calc(var(--p)/-2);border-radius:50%}
-.fk i:nth-child(6){--r:calc(var(--g) + var(--l));display:var(--fk-kreis,none);width:calc(var(--r)*2);height:calc(var(--r)*2);left:calc(var(--r)*-1);top:calc(var(--r)*-1);box-sizing:border-box;background:none;border:var(--d) solid var(--fk-farbe,#fff);border-radius:50%}
-#hitmarker{position:fixed;left:50%;top:50%;width:22px;height:22px;margin:-11px;opacity:0}
-#hitmarker::before,#hitmarker::after{content:"";position:absolute;left:10.25px;top:0;width:1.5px;height:22px;background:linear-gradient(var(--hm,#fff) 0 32%,#fff0 32% 68%,var(--hm,#fff) 68%);transform:rotate(45deg)}#hitmarker::after{transform:rotate(-45deg)}
-#hitmarker.show{animation:fade .3s}#hitmarker.kill{--hm:#ff5a45;filter:drop-shadow(0 0 1px #000);width:30px;height:30px;margin:-15px}#hitmarker.kill::before,#hitmarker.kill::after{left:13.75px;width:2.5px;height:30px}#hitmarker.kill.show{animation-duration:.55s}
-@keyframes fade{from{opacity:1}to{opacity:0}}
-@keyframes pulse{50%{opacity:.55}}
-.dmg{position:fixed;transform:translate(-50%,-50%);font:600 16px var(--tech);color:#fff;text-shadow:var(--hud-outline)}.dmg.head{color:var(--bern2);font-size:19px}
-#laden{position:fixed;right:4.2%;bottom:14%;z-index:90;padding:.7em 1.3em;background:#08141ae6;color:var(--weiss);font:600 clamp(16px,2.4vmin,30px) var(--tech);pointer-events:none}#laden[hidden]{display:none}#laden span{display:block;font-size:.7em;font-weight:500;color:var(--leise)}
-#outzone{display:none;position:fixed;left:50%;top:28%;transform:translateX(-50%);font-size:var(--hud-fs-2);font-weight:600;color:var(--gas);background:#10150299;border-left:2px solid var(--gas);padding:.35em 1em}
-#reload{display:none;position:fixed;left:50%;top:calc(50% + 46px);transform:translateX(-50%);font-size:var(--hud-fs-3);font-weight:600;min-width:9em;text-align:center}
-#reload i{display:block;height:3px;margin:5px 0 0;background:#e6f1ec4d;overflow:hidden}#reload i b{display:block;height:100%;width:0;background:var(--weiss)}
-#magazin{display:none;position:fixed;left:50%;top:calc(50% + 46px);transform:translateX(-50%);font-size:var(--hud-fs-3);font-weight:600}#magazin.leer{color:var(--rot)}
-#medbar{display:none;position:fixed;left:50%;top:calc(50% + 78px);transform:translateX(-50%);width:clamp(210px,28vmin,400px);height:calc(var(--hud-fs-3)*1.6);overflow:hidden}#medbar i{position:absolute;left:0;top:0;bottom:0;background:#5f8f6acc}#medbar span{position:absolute;inset:0;text-align:center;font-size:var(--hud-fs-3);line-height:1.55;font-weight:600}
-#prompt{display:none;position:fixed;left:50%;top:calc(50% + clamp(96px,14vmin,150px));transform:translateX(-50%);padding:.3em .8em;font-size:var(--hud-fs-2);font-weight:600;background:radial-gradient(closest-side,#08141ab3,#08141a00);white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis}
-#prompt b{font-weight:600}#prompt small{font-size:var(--hud-fs-3);color:var(--hud-text-dim);margin-left:8px}
-#paused{display:none;position:fixed;left:50%;top:67%;transform:translateX(-50%);font-size:var(--hud-fs-2);font-weight:600;pointer-events:none}
-#scope{display:none;position:fixed;inset:0;background:radial-gradient(circle at center,transparent 0 34vmin,#0006 39vmin,#0b0c0d 39.2vmin,#030406 40vmin)}
-#scope svg{position:absolute;left:50%;top:50%;width:78vmin;height:78vmin;transform:translate(-50%,-50%);filter:drop-shadow(0 0 1px #fff5)}
-#magnification{position:fixed;left:50%;top:calc(50% + 24vmin);transform:translateX(-50%);font-size:var(--hud-fs-3);font-weight:600}
-#magnification:empty{display:none}
-/* Unten rechts: Waffen. Aktive Waffe groß mit Magazinstand, die andere klein darüber */
-#bottom{position:static}
-#waffen{position:fixed;right:var(--hud-edge);bottom:calc(var(--hud-edge) + 20px);display:flex;flex-direction:column;align-items:flex-end;gap:7px}#slots{display:flex;flex-direction:column;align-items:flex-end;gap:5px}
-.slot{--rc:#8b9296;position:relative;display:grid;grid-template-columns:auto auto;align-items:baseline;column-gap:12px;justify-content:end;padding:1px 10px 1px 0;border-right:3px solid var(--rc);opacity:.7;order:0;text-align:right}
-.slot .key{display:none}.slot .wn{font-size:var(--hud-fs-3);font-weight:600;grid-area:1/1;white-space:nowrap}.slot .wr{display:none}
-.slot .am{font-size:var(--hud-fs-2);font-weight:600;grid-area:1/2;font-variant-numeric:tabular-nums;min-width:3.2em}.slot .am small{font-size:.8em;font-weight:400;opacity:.75}.slot.active.knapp .am{color:var(--bern2)}.slot.active.leer .am{color:var(--rot)}.slot.active .am small{color:var(--weiss)}
-.slot.active{opacity:1;order:1;padding:3px 12px 3px 34px;background:linear-gradient(90deg,#0a171e00,#0a171e85 60%)}
-.slot.active .wn{font-size:calc(var(--hud-fs-2)*1.1);font-weight:600;grid-area:1/1;align-self:end}.slot.active .wr{display:block;grid-area:2/1;font-size:var(--hud-fs-3);line-height:1.2;color:var(--hud-text-dim);white-space:nowrap}
-.slot.active .am{grid-area:1/2/3/3;align-self:center;font-size:calc(var(--hud-fs-1)*1.25);font-weight:700;line-height:.9;min-width:0}.slot.active .am small{font-size:.5em;font-weight:600;margin-left:.18em}
-#ammolist{display:flex;flex-direction:column;align-items:flex-end;gap:1px;font-size:var(--hud-fs-3);color:var(--hud-text-dim);padding-right:12px}#ammolist b{color:var(--hud-text);font-weight:600;font-variant-numeric:tabular-nums;display:inline-block;min-width:2em;text-align:right}
-#lobbyHint{position:fixed;right:var(--hud-edge);bottom:calc(var(--hud-edge) - 6px);font-size:var(--hud-fs-3);color:var(--hud-text-dim)}
-/* Unten links: Zustand. Zahl, darunter Schild- und Lebensleiste */
-#hpwrap,#shwrap{position:fixed;left:var(--hud-edge);width:var(--hud-hp);background:#0a171e8c;box-shadow:0 0 0 1px #0006}
-#hpwrap{height:6px;bottom:calc(var(--hud-edge) + 20px)}#shwrap{height:4px;bottom:calc(var(--hud-edge) + 29px);transition:opacity .2s}
-#hpbar,#shbar{height:100%;transition:width .2s}#hpbar{width:100%;background:var(--weiss)}#shbar{width:0;background:#8fb7d1}
-#hptext.knapp{color:#f2c14e}#hptext.leer{color:#ff6b5b;animation:pulse 1.1s infinite}
-#hptext{position:absolute;left:0;bottom:15px;font-size:calc(var(--hud-fs-1)*1.1);font-weight:700;line-height:.9;font-variant-numeric:tabular-nums}
-#shtext{position:absolute;right:0;bottom:7px;font-size:var(--hud-fs-2);font-weight:600;line-height:1;color:#b5d3e6;font-variant-numeric:tabular-nums}#shtext::before{content:"Schild";font-size:.85em;font-weight:500;margin-right:.4em}
-#status{position:fixed;left:var(--hud-edge);bottom:calc(var(--hud-edge) - 6px);font-size:var(--hud-fs-3);color:var(--hud-text-dim);font-variant-numeric:tabular-nums}
-#medlist{position:fixed;left:var(--hud-edge);bottom:calc(var(--hud-edge) + 48px + var(--hud-fs-1)*1.1);display:flex;flex-direction:column;gap:3px;font-size:var(--hud-fs-3)}#medlist span.none{display:none}#medlist b{font-weight:600;margin-left:3px;color:var(--bern2)}
-#medlist span.hint{color:var(--hud-text-dim)}#medlist:not(:has(span:not(.none):not(.hint))) .hint{display:none}
-#hud #gearlist{left:calc(var(--hud-edge) + var(--hud-hp) + 26px);bottom:calc(var(--hud-edge) - 6px);font-size:var(--hud-fs-3);gap:4px}#hud #gearlist span{background:none;border-radius:0;border-left:2px solid var(--rc,#888);padding:0 8px}#hud #gearlist span.none{display:none}
-#hud #synlist{left:calc(var(--hud-edge) + var(--hud-hp) + 26px);bottom:calc(var(--hud-edge) + 58px);font-size:var(--hud-fs-3)}#hud #synlist span{background:none;border-radius:0;border-left:3px solid var(--bern);color:var(--bern2);font-weight:600}#hud #synlist small{color:var(--hud-text-dim)}
-#hud #gearbanner{top:calc(var(--hud-edge) + 92px);background:var(--hud-bg-strong);border-radius:2px;font-size:var(--hud-fs-3);font-weight:600}
-#hud #pulsar{right:var(--hud-edge);top:calc(var(--hud-edge) + var(--hud-mm) + 120px);border:1px solid #9cc9b088;box-shadow:none;background:#07100cb3}
-#bleedind,#spectating{position:fixed;left:50%;bottom:calc(var(--hud-edge) + 14px);transform:translateX(-50%);font-size:var(--hud-fs-2);font-weight:600;white-space:nowrap}
-#bleedind{display:flex;gap:8px}#bleedind span{background:#8c1712a6;padding:.15em .7em;animation:pulse 1.2s infinite}#bleedind span.heavy{background:#c22a20e0;animation-duration:.6s}
-#spectating:empty{display:none}
-/* Oben: Kompass und Lage in der Mitte, Minikarte, Ort und Meldungen rechts */
-#topbar{position:fixed;left:50%;top:var(--hud-edge);transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;width:min(48vw,720px);font-size:var(--hud-fs-3);font-weight:600;pointer-events:none}
-#topbar span{padding:0 1em;border-left:1px solid #ffffff40;line-height:1.3}#topbar span:first-child{border-left:0}#topbar span:empty{display:none}
-#topbar .big{flex-basis:100%;text-align:center;margin-top:10px;font-size:var(--hud-fs-2);line-height:1.7}
-#minimap{position:fixed;top:var(--hud-edge);right:var(--hud-edge);width:var(--hud-mm);height:var(--hud-mm);box-sizing:border-box;border:1px solid #ffffff59;border-radius:2px;box-shadow:0 0 0 1px #0006;font-family:var(--tech)}
-#poiName{position:fixed;top:calc(var(--hud-edge) + var(--hud-mm) + 6px);right:var(--hud-edge);max-width:var(--hud-mm);text-align:right;font-size:var(--hud-fs-3);font-weight:600;letter-spacing:.12em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#poiName:empty{display:none}
-#killfeed{position:fixed;right:var(--hud-edge);top:calc(var(--hud-edge) + var(--hud-mm) + var(--hud-fs-3) + 22px);display:flex;flex-direction:column;gap:3px;align-items:flex-end;font-size:var(--hud-fs-3);max-width:min(40vw,420px)}#killfeed div{padding:.1em .5em;background:#08141a8c}#killfeed b{font-weight:600}#killfeed .ich{background:#08141ad9;box-shadow:inset -3px 0 var(--bern)}#killfeed .ich.tod{box-shadow:inset -3px 0 var(--rot)}#killfeed b.du{color:var(--bern2)}#killfeed span{opacity:.9;margin:0 .2em}
-#vignette{position:fixed;inset:0;box-shadow:inset 0 0 170px 30px #7d140ecc;opacity:0}#vignette.show{animation:fade .6s}#vignette.zone{box-shadow:inset 0 0 170px 30px #5f7a0ccc}
-#lowhp{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(circle at center,transparent 35%,#2a0202 100%)}
-/* Spielerliste, Übungsplatz, Tod und Rundenende */
-#scoreboard{display:none;position:fixed;left:50%;top:15%;transform:translateX(-50%);width:min(46em,94vw);max-height:68vh;overflow:hidden;padding:1.2em 1.5em;font-size:var(--hud-fs-3);text-shadow:none}
-#scoreboard h3{display:flex;justify-content:space-between;align-items:baseline;margin:0 0 .6em;font-size:2em;line-height:1;font-weight:700}#scoreboard h3 small{font-size:.5em;font-weight:500;color:var(--leise)}
-#lobbypanel{display:none;position:fixed;top:var(--hud-edge);left:var(--hud-edge);width:clamp(230px,31vmin,440px);max-height:calc(100vh - var(--hud-edge)*2 - 190px);overflow:auto;padding:1em 1.1em 1.1em;font-size:var(--hud-fs-3);pointer-events:auto;text-shadow:none;scrollbar-width:thin;scrollbar-color:#e6f1ec40 #0000}
-#lobbypanel h3{margin:0 0 .15em;font-size:1.75em;line-height:1;font-weight:700}#lobbypanel p{margin:.4em 0 0;line-height:1.4;color:var(--leise)}
-#lobbypanel .team{border-top:1px solid var(--linie);margin-top:.6em;padding-top:.45em;line-height:1.45;font-weight:600}#lobbypanel .team b{font-weight:600}
-#lobbypanel button{display:flex;align-items:center;justify-content:space-between;width:100%;margin-top:4px;padding:.5em .75em;font:600 1.05em var(--tech);color:var(--tinte);background:var(--weiss);border:0;cursor:pointer}
-#lobbypanel button.secondary{background:var(--flaeche2);color:var(--weiss)}#lobbypanel button:hover{background:var(--bern);color:var(--tinte)}#lobbypanel button:not(.secondary){padding:.5em .6em;font-size:1.6em;font-weight:700;text-transform:uppercase}#lobbypanel button:not(.secondary) kbd{font-size:.55em;background:#06161b26}
-#lobbypanel .botrow{display:flex;gap:4px}#lobbypanel .botrow button.step{width:auto;flex:0 0 2.3em;justify-content:center}
-/* Ausgeschieden: eigene Anzeigen weg, beim Zuschauen auch die große Meldung */
-#hud.tot :is(#bottom,#ammolist,#medlist,#status,#gearlist,#synlist){visibility:hidden}#hud.schaut #death{display:none!important}
-#death{display:none;position:fixed;left:clamp(16px,4.2vw,120px);bottom:12vh;flex-direction:column;align-items:flex-start;font-size:clamp(14px,min(.95vw,1.69vh),30px);text-shadow:0 0 .8em #000c;animation:sicht .6s .5s backwards}
-#death b{font-size:5.6em;line-height:.88;font-weight:700;text-transform:uppercase;letter-spacing:-.012em}#death small{margin-top:.5em;font-size:1.5em;font-weight:600}#death .deathkey{margin-top:1.4em;font-size:1.1em;color:var(--hud-text-dim)}
-@media(max-width:820px),(max-height:570px){#lobbypanel{width:clamp(150px,27vw,205px);padding:10px 12px}#topbar{width:46vw}#hud #gearlist,#hud #synlist{left:var(--hud-edge);bottom:calc(var(--hud-edge) + 150px)}#hud #synlist{bottom:calc(var(--hud-edge) + 210px)}}
-/* Emote-Auswahl im Spiel */
-#emotewheel{display:none;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(40em,92vw);box-sizing:border-box;grid-template-columns:repeat(4,1fr);gap:5px;padding:1.2em;font-size:var(--hud-fs-3);background:var(--flaeche);z-index:6;pointer-events:auto;text-shadow:none}
-#emotewheel.open{display:grid}#emotewheel h4{grid-column:1/-1;display:flex;justify-content:space-between;align-items:baseline;margin:0 0 .4em;font-size:1.75em;line-height:1;font-weight:700}#emotewheel h4 small{font-size:.55em;font-weight:500;color:var(--leise)}
-#emotewheel button{display:flex;align-items:baseline;gap:.5em;font:600 1.1em var(--tech);color:var(--weiss);background:var(--flaeche2);border:0;border-bottom:3px solid var(--rar);padding:.7em;text-align:left;cursor:pointer}#emotewheel button:hover:not(:disabled){background:var(--weiss);color:var(--tinte)}
-#emotewheel button:disabled{opacity:.35;cursor:default}
+/* Farben, Schriften und Bausteine stehen in src/ui/stil.css (Beschreibung: STIL.md), die Anzeige in der Runde in src/ui/hud.css, die Menüs in src/ui/menue.css.
+   build.mjs setzt alle unten ein. */
 /*STIL*/
 </style></head><body>
 <div id="einladung" role="alertdialog" aria-label="Einladung" hidden></div>
@@ -108,21 +14,23 @@ body.lobby-offen #hud,body.lobby-offen #teampanel,body.lobby-offen #downbanner,b
 <div id="laden" role="status" hidden><span>Karte wird geladen</span><b></b></div>
 <div id="toast" role="status"></div>
 <div id="hud">
-  <canvas id="minimap" width="200" height="200"></canvas>
-  <div id="poiName"></div><div id="lobbyHint"><kbd>F1</kbd> Steuerung</div>
-  <div id="crosshair" class="fk"><i></i><i></i><i></i><i></i><i></i><i></i></div><div id="hitmarker"></div>
+  <div id="crosshair" class="fk"><i></i><i></i><i></i><i></i><i></i><i></i></div>
   <div id="scope"><svg viewBox="-200 -200 400 400" fill="none" stroke="#111" aria-hidden="true">
     <path d="M-200 0H-3M3 0H200M0-200V-3M0 3V200" stroke-width=".8"/>
     <path d="M-200 0H-90M90 0H200M0 90V200" stroke-width="3"/>
     <path d="M-60-4v8M-40-3v6M-20-3v6M20-3v6M40-3v6M60-4v8M-3 20h6M-3 40h6M-4 60h8M-3 80h6"/>
     <circle r="1.25" fill="#ff6441" stroke-width=".4"/>
-  </svg></div><div id="magnification"></div><div id="vignette"></div>
-  <div id="prompt"></div><div id="reload">Lädt nach …</div><div id="magazin"></div>
-  <div id="killfeed"></div><div id="scoreboard"></div>
-  <div id="bottom"><div id="waffen"><div id="ammolist"></div><div id="slots"></div></div><div id="shwrap"><div id="shbar"></div><div id="shtext">0</div></div><div id="hpwrap"><div id="hpbar"></div><div id="hptext">100</div></div></div>
-  <div id="status"></div>
-  <div id="topbar"></div><div id="lobbypanel"></div><div id="medlist"></div><div id="medbar"><i></i><span></span></div><div id="bleedind"></div><div id="lowhp"></div><div id="emotewheel"></div>
-  <div id="outzone">Du bist außerhalb der Zone!</div><div id="spectating"></div>
+  </svg></div><div id="magnification"></div><div id="vignette"></div><div id="lowhp"></div>
+  <!-- Ecken als Spalten, siehe src/ui/hud.css. Neues hier einhängen, nicht mit festen Werten daneben setzen -->
+  <div class="hud-spalte" id="hud-lo"><div id="hud-auftrag"></div></div>
+  <div class="hud-spalte" id="hud-oben"><div id="topbar"></div><div id="hud-ereignis"></div></div>
+  <div class="hud-spalte" id="hud-ro"><canvas id="minimap" width="200" height="200"></canvas><div id="poiName"></div><div id="killfeed"></div></div>
+  <div class="hud-spalte" id="hud-lu"><div id="medlist"></div><div id="zustand"><div id="hptext">100</div><div class="leisten"><div class="neben"><span id="shtext"></span><span id="ruestung"></span></div><div id="shwrap"><div id="shbar"></div></div><div id="hpwrap"><div id="hpbar"></div></div></div></div><div id="status"></div></div>
+  <div class="hud-spalte" id="hud-ru"><div id="hud-muenzen"></div><div id="ammolist"></div><div id="slots"></div><div id="lobbyHint"><kbd>F1</kbd> Steuerung</div></div>
+  <div class="hud-spalte" id="hud-hinweis"><div id="untertitel"></div><div id="bleedind"></div><div id="spectating"></div></div>
+  <div id="prompt"></div><div id="reload"></div><div id="magazin"></div><div id="medbar"><span></span><i><b></b></i></div>
+  <div id="scoreboard"></div><div id="lobbypanel"></div><div id="emotewheel"></div>
+  <div id="outzone">Du bist außerhalb der Zone!</div>
   <div id="einsatz"><div><b></b><span></span></div></div>
   <div id="endscreen"><small id="endort"></small><b id="endtitle"></b><span id="endtext"></span><div id="endtabelle"></div><div class="zahlen" id="endzahlen"></div><div class="endep" id="endep"></div><div id="endrechts"><div class="ww-flaeche ww-dicht" id="endwahl"></div><div class="ww-flaeche ww-dicht" id="endwerte"></div></div><small class="hinweis" id="endhinweis"><kbd>Enter</kbd> Zurück in die Lobby, sonst automatisch in wenigen Sekunden</small></div>
   <div id="death"><b id="deathtitle">Eliminiert</b><small id="deathtext"></small><div id="deathkarte"></div><small class="deathkey"><kbd>Enter</kbd> Zurück in die Lobby &nbsp; <kbd data-t="Space">Leertaste</kbd> Anderen zuschauen</small></div>

@@ -1,5 +1,5 @@
 // Töne für Schaden am eigenen Körper, passend zur Trefferanzeige (src/ui/trefferanzeige.js): heller Klang = Schild, Klirren = Schild bricht,
-// dumpfer Einschlag = Leben, Husten = Giftgas. Treffer kommen aus der Richtung der Quelle. Lautstärke: Gruppe „Eigene Aktionen und Menü“.
+// dumpfer Einschlag = Leben, Metall = Rüstung, Husten = Giftgas. Treffer kommen aus der Richtung der Quelle. Lautstärke: Gruppe „Eigene Aktionen und Menü“.
 const zufall = (a, b) => a + (b - a) * Math.random();
 const HUSTEN_PAUSE = [3.2, 5]; // s zwischen zwei Hustern im Gas
 
@@ -22,7 +22,7 @@ export function createSchadenklang(sound) {
   }
   return {
     /** Wie treffer() der Anzeige: von = Ort der Quelle oder null, leben/schild = verlorene Punkte, bruch = Schild zerbrochen. */
-    treffer({ von = null, leben = 0, schild = 0, bruch = false }) {
+    treffer({ von = null, leben = 0, schild = 0, bruch = false, ruest = 0 }) {
       if (!sound.ctx) return; const jetzt = sound.ctx.currentTime; if (jetzt < naechster && !bruch) return; naechster = jetzt + 0.05; // viele Treffer im selben Augenblick klingen als einer
       const z = sound.out(richtung(von), 0.8, 'ui'), k = 0.6 + 0.4 * Math.min(1, (leben + schild) / 40);
       if (bruch) { // Klirren: heller Schlag, dann fallende Splitter
@@ -31,6 +31,7 @@ export function createSchadenklang(sound) {
       } else if (schild > 0) { // Glockiger Schlag mit unreinen Obertönen
         const f = zufall(1120, 1240); ton(z, 0, 'sine', f, f * 0.94, 0.24, 0.36 * k); ton(z, 0, 'sine', f * 1.51, f * 1.45, 0.17, 0.23 * k); ton(z, 0, 'sine', f * 2.76, f * 2.7, 0.1, 0.13 * k); rauschen(z, 0, 'bandpass', 4200, 3000, 1.2, 0.05, 0.34 * k);
       }
+      if (ruest > 0) { const f = zufall(560, 640); ton(z, 0, 'triangle', f, f * 0.9, 0.16, 0.3); ton(z, 0, 'sine', f * 2.31, f * 2.25, 0.2, 0.14); rauschen(z, 0, 'bandpass', 2700, 1900, 2, 0.07, 0.4); } // Platte: dumpfes Metall
       if (leben > 0) { // Schlag in den Körper
         ton(z, 0, 'sine', zufall(150, 175), 46, 0.2, 0.75 * k); rauschen(z, 0, 'lowpass', 900, 160, 0.6, 0.13, 0.85 * k); rauschen(z, 0, 'bandpass', 2100, 1200, 0.8, 0.06, 0.5 * k);
       }
