@@ -23,7 +23,7 @@ async function geraet(name, zusatz = '') {
 const beitreten = async (p) => { await p.click('#startbtn'); await p.waitForFunction(() => window.__ww?.me.id && !document.getElementById('lbHausBtn').hidden, null, { polling: 100 }); };
 const bild = async (p, n) => { if (!BILDER) return; await p.evaluate(() => { window.__malen = 1; return new Promise(f => setTimeout(f, 3500)); }); await p.screenshot({ path: `${BILDER}/${n}.jpg`, type: 'jpeg', quality: 88 }); await p.evaluate(() => { window.__malen = 0; }); };
 const bis = (p, f, was, a) => p.waitForFunction(f, a, { polling: 100, timeout: 60000 }).catch(() => assert.fail(was));
-const an = (p, sel) => p.locator(sel).getAttribute('aria-checked');
+const an = (p, sel) => p.locator(sel).first().getAttribute('aria-checked');
 /** Lautester Ausschlag am Ausgang, während fn läuft */
 const pegel = async (p, fn) => {
   await p.evaluate(() => { const { ctx, master } = __ww.sound, a = ctx.createAnalyser(); a.fftSize = 32768; master.connect(a); const d = new Float32Array(a.fftSize); window.__max = 0; window.__hoeren = setInterval(() => { a.getFloatTimeDomainData(d); for (const v of d) window.__max = Math.max(window.__max, Math.abs(v)); }, 100); });
