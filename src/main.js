@@ -49,7 +49,7 @@ import { kistenUmfeld } from './world/kistenRaster.js';
 import { createLocalConnection, createWsConnection, LOBBY, TEAM_COLORS, MEDS } from './net/gamelogic.js';
 import { hasStarter, setupSpielnetz } from './net/spielnetz.js';
 import { Blood } from './game/blood.js';
-import { BASE_FOV, AimView, canAim } from './game/aim.js';
+import { BASE_FOV, AimView, canAim, fadenkreuzWeg } from './game/aim.js';
 import { steige, setzeAuf } from './game/stufen.js';
 import { HALTUNG as STANCE, Haltung, Anlauf, tempoBei, rutschTempo, KRIECHEN, MESSER_TEMPO } from './game/bewegung.js';
 import { Sichtfeld } from './game/sichtfeld.js';
@@ -1989,7 +1989,7 @@ function update(dt, t) {
   const stanceName = !me.alive ? 'Zuschauer' : me.sitz ? (fahrzeuge.faehrt ? 'Am Steuer' : 'Mitfahrt') : me.down ? 'Am Boden' : me.air === 'bus' ? 'Im Luftschiff' : me.air ? '' : me.mantle ? 'Klettern' : me.swimming ? 'Schwimmen' : me.sliding ? 'Rutschen' : !me.grounded ? 'In der Luft' : { stand: me.moving ? (me.sprint && anlauf.anteil > 0.95 ? 'Sprinten' : '') : Math.hypot(me.vel.x,me.vel.z)>1 ? 'Rutschen' : '', crouch: 'Geduckt', prone: 'Liegend' }[haltung.jetzt];
   $('status').textContent = stanceName;
   const cw = currentWeapon();
-  $('crosshair').style.display = me.alive && !me.down && !me.air && !fahrzeuge.belegt && !aimView.scoped ? 'block' : 'none';
+  $('crosshair').style.display = me.alive && !me.down && !me.air && !fahrzeuge.belegt && !fadenkreuzWeg(aimView, egoWaffe.optik) ? 'block' : 'none';
   $('crosshair').style.setProperty('--s', (cw ? 6 + Math.min(40, streuung(cw.def) * (me.moving ? 1.6 : 1) * 5) : 6) + 'px');
   hudReload(cw); hudMagazin(cw);
   hinweise.update(dt, game.phase === 'match' && me.alive && !me.down && !me.air && !me.sitz && !lobby.visible && !menue.isOpen() && !teamMap.isOpen() && !keys.Tab && !inventarFenster.offen ? { arena: !!modus.aktiv, surf: !!modus.surf, laeuft: me.moving, sprint: me.sprint, geduckt: haltung.jetzt !== 'stand', hp: me.hp, heilt: Object.values(me.meds).some(n => n > 0), waffen: me.inv.filter(Boolean).length, team: mitTeams() } : null);

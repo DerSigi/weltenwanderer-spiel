@@ -237,6 +237,8 @@ export function createEgoWaffe({ camera, scene = null, modell = weaponModel, sou
     gruppe, laden, haende: { rechts, links },
     get waffe() { return neu !== undefined ? neu?.w ?? null : akt?.w ?? null; },
     get def() { return wdef; },
+    /** Optik der Waffe in der Hand: 'rotpunkt', 'fernrohr' oder undefined (Kimme und Korn). */
+    get optik() { return api.waffe?.userData.optik; },
     /** Waffe wechseln (null = keine). ammo = Patronen im Magazin (offener Verschluss, wenn leer). */
     setWaffe(id, def, ammo = Infinity) {
       munition = ammo ?? Infinity; const jetzt = neu !== undefined ? neu : akt; if ((jetzt?.k ?? null) === (id ? schluessel(id, def.auf) : null)) return;
