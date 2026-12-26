@@ -4,6 +4,7 @@ import { toon, palette, mesh } from '../world/materials.js';
 import { makeRng } from '../world/noise.js';
 import * as W from '../weapons/waffen.js';
 import { messerModell } from '../weapons/messer.js';
+import { beziehe } from '../weapons/saetze.js';
 
 export const RARITIES = {
   common:    { name: 'Gewöhnlich',    color: 0xb0b0b0, css: '#b0b0b0', weight: 40 },
@@ -11,6 +12,7 @@ export const RARITIES = {
   rare:      { name: 'Selten',        color: 0x4aa8ff, css: '#4aa8ff', weight: 17 },
   epic:      { name: 'Episch',        color: 0xb15ef0, css: '#b15ef0', weight: 10 },
   legendary: { name: 'Legendär',      color: 0xf5a623, css: '#f5a623', weight: 5 },
+  mythic:    { name: 'Mythisch',      color: 0xff4d6d, css: '#ff4d6d', weight: 0 }, // nur Kosmetik, keine Beute
 };
 
 // dmg = Schaden pro Kugel/Schrotkorn, rps = Schuss pro Sekunde, spread in Grad (Hüfte), auto = Dauerfeuer
@@ -63,11 +65,11 @@ export function randomWeaponId(rng = Math.random) {
 function countOf(rarity) { return WEAPON_IDS.filter(id => WEAPONS[id].rarity === rarity).length; }
 
 const modelCache = new Map();
-/** Neues 3D-Modell einer Waffe (geteilte Geometrien, eigene Gruppe). */
-export function weaponModel(id) {
+/** Neues 3D-Modell einer Waffe (geteilte Geometrien, eigene Gruppe). auf = Aufsätze, satz = Waffen-Skin (weapons/saetze.js). */
+export function weaponModel(id, auf = [], satz = null) {
   if (istMesser(id)) return messerModell(id.slice(7));
-  const def = WEAPONS[id];
-  if (!modelCache.has(id)) modelCache.set(id, def.build({ THREE, toon, palette, mesh, rng: makeRng(7), rarityColor: RARITIES[def.rarity].color }));
-  const src = modelCache.get(id); const g = src.clone(true); g.userData = { ...src.userData };
+  const def = WEAPONS[id], key = satz ? id + '@' + satz : id;
+  if (!modelCache.has(key)) modelCache.set(key, satz ? beziehe(weaponModel(id, auf), id, satz) : def.build({ THREE, toon, palette, mesh, rng: makeRng(7), rarityColor: RARITIES[def.rarity].color }));
+  const src = modelCache.get(key); const g = src.clone(true); g.userData = { ...src.userData };
   return g;
 }
