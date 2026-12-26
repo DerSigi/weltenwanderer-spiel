@@ -1,6 +1,7 @@
-// Alle freischaltbaren Dinge im Spind: Outfits (Skins), Gleiter, Emotes, Siegesposen, Messer und Spielerkarte (Banner, Profilbild, Titel), mit Freischaltbedingungen.
+// Alle freischaltbaren Dinge im Spind: Outfits (Skins), Gleiter, Emotes, Siegesposen, Messer, Waffen-Skins und Spielerkarte (Banner, Profilbild, Titel), mit Freischaltbedingungen.
 // Bedingungen: level = Stufe, minuten = Spielzeit, matches = Runden, kills = Eliminierungen, siege = Siege; null = von Anfang an frei.
 // preis = Ware im Shop, bezahlt mit Siegpunkten (1 Sieg = 1 Punkt). kiste = steckt nur in dieser Kiste (kisten.js).
+// skin = kommt mit diesem Outfit. partner = Outfit mit eigenem Waffen-Satz tragen und so viele Waffen dieses Satzes ausgerüstet haben.
 // nur = Einzelstück für ein einziges Konto (NUR_FUER in skinIds.js), für alle anderen unsichtbar.
 import { SKINS, UNLOCKS as SKIN_UNLOCKS } from '../characters/skins/index.js';
 import { GLIDERS as GLEITER_MODELLE } from '../vehicles/gliders.js';
@@ -17,7 +18,9 @@ import { POSEN } from '../characters/siegesposen.js';
 import { POSEN_SERIE } from '../characters/posen-serie.js';
 import { MESSER as MESSER_LISTE } from '../weapons/messer.js';
 import { BANNER, MOTIVE, TITEL, STANDARD } from './ausweis.js';
-import { NUR_FUER } from '../net/skinIds.js';
+import { NUR_FUER, HAUT_WAFFEN } from '../net/skinIds.js';
+import { SAETZE } from '../weapons/saetze.js';
+import { WEAPONS } from './weapons.js';
 
 const STANDARD_GLEITER = { id: 'standard', name: 'Gleitschirm', rarity: 'common', desc: 'Der bewährte Schirm in deiner Teamfarbe.', build: null };
 const GLEITER_UNLOCKS = {
@@ -45,7 +48,7 @@ const POSE_UNLOCKS = {
   schulterwaffe: { level: 6 }, verbeugung: { preis: 2 }, schattenboxen: { kills: 25 }, muskelspiel: { preis: 3 }, waffenhoch: { preis: 3 },
   feierabend: { preis: 3 }, kniefall: { siege: 5 }, salto: { preis: 5 },
   heldenblick: { matches: 12 }, 'nummer-eins': { siege: 3 }, 'alle-meine': { preis: 1 }, schleicher: { preis: 2 }, denkerpose: { preis: 2 }, kusshand: { preis: 2 },
-  rockstar: { preis: 3 }, rauchfahne: { kills: 75 }, gewehrgitarre: { preis: 3 }, schwebesitz: { preis: 5 },
+  rockstar: { preis: 3 }, rauchfahne: { kills: 75 }, gewehrgitarre: { preis: 3 }, schwebesitz: { preis: 5 }, eingespielt: { partner: 3 },
 };
 const MESSER_UNLOCKS = {
   feldmesser: null, 'feld-nachtwache': { matches: 3 }, 'feld-unterholz': { level: 4 }, 'jagd-dachbodenfund': { minuten: 60 }, 'klapp-hosentasche': { kills: 15 },
@@ -68,12 +71,27 @@ export const MESSER = ordne(MESSER_UNLOCKS, MESSER_LISTE);
 const BILDER = [...MOTIVE, ...SKINS.map(s => ({ id: s.id, name: s.name, rarity: s.rarity, desc: `Porträt zum Outfit „${s.name}“.`, unlock: SKIN_UNLOCKS[s.id] ? { skin: s.id } : null }))];
 const ausListe = (l) => Object.fromEntries(l.map(x => [x.id, x.unlock]));
 
+// Waffen-Skins: je Satz ein Skin für jede Waffe, Kennung '<satz>-<waffe>'. Einzelpreis und Preis des ganzen Satzes nach Seltenheit, Mythisches gibt es nicht im Laden.
+const WAFFEN_PREIS = { rare: 2, epic: 3, legendary: 4 };
+export const SATZ_PREIS = { rare: 12, epic: 18, legendary: 25 };
+// Erspielbar oder mit dem Outfit des Satzes, alles Übrige ist Ware
+const WAFFEN_LOHN = {
+  'roentgen-stechling': { matches: 5 }, 'roentgen-wespe': { kills: 20 }, 'roentgen-grenzer': { level: 6 }, 'spieluhr-flintbuechse': { siege: 2 }, 'spieluhr-donnerhahn': { minuten: 120 },
+  'gewitterglas-sternbrecher': { level: 12 }, 'gewitterglas-doppelzorn': { kills: 100 }, 'zirkus-dreischlag': { matches: 40 }, 'sternenkarte-falkenauge': { siege: 10 }, 'drachenei-flintbuechse': { kills: 250 },
+  'yokai-stechling': { level: 25 }, 'welten-grenzer': { level: 30 }, 'welten-sternbrecher': { siege: 30 },
+  'startbahn-falkenauge': { skin: 'der-kock' }, 'kommtwieder-doppelzorn': { skin: 'stahl-toni' }, 'himmel-stechling': { skin: 'kristallo-sieben' }, 'nachtschicht-donnerhahn': { skin: 'elwis' },
+  'ausverkauft-wespe': { skin: 'tayla-flink' }, 'schwur-flintbuechse': { skin: 'lichtritter' }, 'aldente-sternbrecher': { skin: 'spaghettone-spaziale' },
+};
+const WAFFEN_SKINS = SAETZE.flatMap(s => HAUT_WAFFEN.map(w => ({ id: s.id + '-' + w, satz: s.id, waffe: w, name: `${s.name}: ${WEAPONS[w].name}`, rarity: s.rarity, desc: s.desc })));
+const WAFFEN_UNLOCKS = Object.fromEntries(WAFFEN_SKINS.map(s => [s.id, WAFFEN_LOHN[s.id] || (WAFFEN_PREIS[s.rarity] ? { preis: WAFFEN_PREIS[s.rarity] } : { kiste: 'waffen' })]));
+
 export const KATEGORIEN = {
   skin: { name: 'Outfits', liste: SKINS, unlocks: SKIN_UNLOCKS, key: 'ww-skin', standard: 'wanderer' },
   gleiter: { name: 'Gleiter', liste: GLEITER, unlocks: GLEITER_UNLOCKS, key: 'ww-gleiter', standard: 'standard' },
   emote: { name: 'Emotes', liste: EMOTES, unlocks: EMOTE_UNLOCKS, key: null, standard: 'winken' },
   pose: { name: 'Siegesposen', liste: SIEGESPOSEN, unlocks: POSE_UNLOCKS, key: null, standard: 'stolz' },
   messer: { name: 'Messer', liste: MESSER, unlocks: MESSER_UNLOCKS, key: null, standard: 'feldmesser' },
+  waffe: { name: 'Waffen', liste: WAFFEN_SKINS, unlocks: WAFFEN_UNLOCKS, key: null, standard: null }, // je Waffe eine Auswahl: getHaut/setHaut in fortschritt.js
   banner: { name: 'Banner', liste: BANNER, unlocks: ausListe(BANNER), key: null, standard: STANDARD.banner },
   bild: { name: 'Profilbilder', liste: BILDER, unlocks: ausListe(BILDER), key: null, standard: STANDARD.bild },
   titel: { name: 'Titel', liste: TITEL, unlocks: ausListe(TITEL), key: null, standard: STANDARD.titel },
@@ -81,7 +99,7 @@ export const KATEGORIEN = {
 /** Teile der Spielerkarte */
 export const AUSWEIS = ['banner', 'bild', 'titel'];
 /** Ein Wort je Kategorie, für Listen und Meldungen */
-export const ART_NAME = { skin: 'Outfit', gleiter: 'Gleiter', emote: 'Emote', pose: 'Siegespose', messer: 'Messer', banner: 'Banner', bild: 'Profilbild', titel: 'Titel' };
+export const ART_NAME = { skin: 'Outfit', gleiter: 'Gleiter', emote: 'Emote', pose: 'Siegespose', messer: 'Messer', waffe: 'Waffen-Skin', banner: 'Banner', bild: 'Profilbild', titel: 'Titel' };
 
 /** Gleiter-Modell bauen; unbekannt/standard → null (dann baut main.js den Standardschirm). */
 export function gleiterById(id) { const g = GLEITER.find(x => x.id === id); return g && g.build ? g : null; }

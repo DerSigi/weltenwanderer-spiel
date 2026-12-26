@@ -28,6 +28,7 @@ tools/test-ruestung.mjs
 tools/test-inventar.mjs
 tools/test-messer.mjs
 tools/test-ansehen.mjs
+tools/test-waffenskins.mjs
 tools/test-hueftschuss.mjs
 tools/test-einzelstueck.mjs
 tools/test-revive.mjs
@@ -73,3 +74,5 @@ tools/test-geschehen.mjs
 tools/test-geschehen-lan.mjs
 tools/test-musik.mjs
 tools/test-rad.mjs
+tools/test-rundenende.mjs
+tools/test-ausruestungen.mjs

@@ -46,7 +46,7 @@ export function createSiegerehrung({ buehne, esc, kopf = () => '', titel = () =>
   }
   function baue(s, i, [x, y, z, r]) {
     const f = buildSkinnedPlayer({ THREE, toon, palette, mesh, rng: makeRng(Math.abs(s.id) * 31 + 7) }, skinById(s.skin), s.color), pose = poseById(s.siegpose) || poseById(KATEGORIEN.pose.standard);
-    f.traverse(o => { if (o.isMesh) o.castShadow = true; }); ruesten(f, pose);
+    f.traverse(o => { if (o.isMesh) o.castShadow = true; }); ruesten(f, pose, s.skin);
     const p = r ? new THREE.Group() : B.platz(gruppe, x, z, false); if (r) { p.position.set(x, y, z); gruppe.add(p); }
     f.rotation.y = Math.PI - x * 0.07; p.add(f);
     figuren.push({ f, pose, leben: new Leben(f.userData.parts, s.id, { buehne: true }), ab: BLENDE + 0.25 + (i % REIHE) * 0.22 + r * 0.35, tag: null, s, r });

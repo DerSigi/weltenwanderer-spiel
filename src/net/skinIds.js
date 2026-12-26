@@ -31,7 +31,10 @@ export const GLIDER_IDS = ['standard', 'pizza-schirm', 'melonensegel', 'papierfl
   'regenbogen', 'zielflagge', 'fliegenpilz', 'feuerstuhl', 'sternennacht', 'waldtarnschirm', 'wuestenschirm', 'leopardenschirm', 'milchkuh', 'sonnenaufgang', 'herzflieger', 'ozeanwelle', 'grinsekeks', 'gewitterfront', 'salamipizza', 'spinnweb', 'glueckskleeblatt', 'zuckerstange', 'neonraver', 'bienenschwarm', 'fledermausschwingen', 'drachenschwingen', 'smaragddrache', 'monarchfalter', 'blaufalter', 'adlerschwingen', 'engelsschwingen', 'sternschnuppe', 'libellenfluegel'];
 export const SIEGPOSE_IDS = ['stolz', 'siegesruf', 'wache', 'jubel', 'salut', 'staubfrei', 'herzensgruss', 'schulterwaffe',
   'verbeugung', 'schattenboxen', 'muskelspiel', 'waffenhoch', 'feierabend', 'kniefall', 'salto',
-  'heldenblick', 'nummer-eins', 'schleicher', 'denkerpose', 'kusshand', 'alle-meine', 'rockstar', 'rauchfahne', 'gewehrgitarre', 'schwebesitz'];
+  'heldenblick', 'nummer-eins', 'schleicher', 'denkerpose', 'kusshand', 'alle-meine', 'rockstar', 'rauchfahne', 'gewehrgitarre', 'schwebesitz', 'eingespielt'];
+// Waffen-Skins: Sätze (weapons/saetze.js) und Waffen, für die es sie gibt (game/weapons.js)
+export const SATZ_IDS = ['roentgen', 'spieluhr', 'gewitterglas', 'zirkus', 'sternenkarte', 'drachenei', 'yokai', 'welten', 'startbahn', 'kommtwieder', 'himmel', 'nachtschicht', 'ausverkauft', 'schwur', 'aldente'];
+export const HAUT_WAFFEN = ['stechling', 'flintbuechse', 'wespe', 'grenzer', 'dreischlag', 'donnerhahn', 'hornisse', 'falkenauge', 'doppelzorn', 'sternbrecher'];
 export const MESSER_IDS = ['feldmesser', 'feld-nachtwache', 'feld-unterholz', 'jagd-dachbodenfund', 'klapp-hosentasche', 'jagd-wellenstahl', 'klapp-haerteofen',
   'dolch-raureif', 'falter-quecksilber', 'jagd-dschungelkatze', 'klapp-abendglut', 'dolch-spinnenkeller', 'falter-giftkueche',
   'kralle-wellenstahl', 'dolch-tiefsee', 'falter-zuckerwatte', 'kralle-purpurnebel', 'kralle-vulkan', 'feld-goldrausch', 'karambit-creator',
@@ -54,9 +57,11 @@ export const cleanSkin = (s) => (SKIN_IDS.includes(s) || werkstatt(s) ? s : 'wan
 export const cleanGlider = (g) => (GLIDER_IDS.includes(g) || werkstatt(g) ? g : 'standard');
 export const cleanSiegpose = (p) => (SIEGPOSE_IDS.includes(p) ? p : 'stolz');
 export const cleanMesser = (m) => (MESSER_IDS.includes(m) ? m : 'feldmesser');
+/** Waffen-Skins { <Waffe>: <Satz> }: nur Bekanntes, in fester Reihenfolge. Ohne Skin fehlt die Waffe. */
+export const cleanHaut = (h) => Object.fromEntries(HAUT_WAFFEN.filter(w => h && typeof h === 'object' && Object.hasOwn(h, w) && SATZ_IDS.includes(h[w])).map(w => [w, h[w]]));
 /** Spielerkarte { banner, bild, titel }, Unbekanntes wird zum Standard */
 export const cleanAusweis = (a) => ({ banner: BANNER_IDS.includes(a?.banner) ? a.banner : 'feldweg', bild: BILD_IDS.includes(a?.bild) ? a.bild : 'wanderer', titel: TITEL_IDS.includes(a?.titel) ? a.titel : 'neuling' });
 /** Spielerkarte für einen Bot: aus der Nummer, damit er überall gleich aussieht. Das Bild passt zum Outfit. */
 export const botAusweis = (n, skin) => cleanAusweis({ banner: BANNER_IDS[n * 5 % BANNER_IDS.length], bild: skin, titel: TITEL_IDS[n * 7 % TITEL_IDS.length] });
-/** Käufe aus dem Shop: Liste 'kategorie:id', aus einer Kiste 'kategorie:id@kiste'. Unbekannte IDs bleiben erhalten, damit ein älterer Host keine Käufe löscht. */
-export const cleanKauf = (l) => (Array.isArray(l) ? [...new Set(l.filter(k => typeof k === 'string' && /^(skin|gleiter|emote|pose|messer|banner|bild|titel):[a-z0-9-]{1,40}(@[a-z0-9-]{1,20})?$/.test(k)))].sort().slice(0, 300) : []);
+/** Käufe aus dem Shop: Liste 'kategorie:id', aus einer Kiste 'kategorie:id@kiste', ein ganzer Satz Waffen-Skins 'satz:id@gezahlt'. Unbekannte IDs bleiben erhalten, damit ein älterer Host keine Käufe löscht. */
+export const cleanKauf = (l) => (Array.isArray(l) ? [...new Set(l.filter(k => typeof k === 'string' && /^(skin|gleiter|emote|pose|messer|banner|bild|titel|waffe|satz):[a-z0-9-]{1,40}(@[a-z0-9-]{1,20})?$/.test(k)))].sort().slice(0, 800) : []);

@@ -2,7 +2,9 @@
 // Dazu der Shop: 1 Sieg = 1 Siegpunkt, weitere bringen die täglichen Aufgaben (net/aufgaben.js) und Clan-Challenges (net/clanAufgaben.js), Käufe stehen im Profil, der Punktestand wird daraus gerechnet.
 // Gespeichert je Benutzername (localStorage 'ww-profil:<name>' mit Stand, Auswahl und Käufen). In einer LAN-/Tailscale-Runde
 // speichert zusätzlich der Host das Profil, wenn man mit einem Konto angemeldet ist (konto.js); beim Beitritt kommt es mit 'welcome' zurück.
-import { KATEGORIEN, AUSWEIS } from './kosmetik.js';
+import { cleanSets, allePlaetze } from '../net/ausruestungen.js';
+import { KATEGORIEN, AUSWEIS, SATZ_PREIS } from './kosmetik.js';
+import { SAETZE, satzById } from '../weapons/saetze.js';
 import { profilKey, cleanProfil, mergeProfil } from '../net/profile.js';
 import { KISTEN, kisteById, inhalt, ziehe } from './kisten.js';
 import { gesperrt, kontoName } from './konto.js';
@@ -19,7 +21,7 @@ const leer = () => ({ sekunden: 0, matches: 0, kills: 0, siege: 0, ep: 0, stat: 
 const ls = { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
 // Der Stand eines Kontos bleibt zu, solange es nicht angemeldet ist (man spielt dann als namenloser Gast)
 const lsKey = (name) => 'ww-profil:' + (gesperrt(name) ? '' : profilKey(name) || '');
-let data = leer(), wahl = { skin: null, gleiter: null, pose: null, messer: null, banner: null, bild: null, titel: null, ts: 0 }, kauf = [], aufbau = {}, aktiv = null;
+let data = leer(), wahl = { skin: null, gleiter: null, pose: null, messer: null, banner: null, bild: null, titel: null, haut: {}, ts: 0 }, kauf = [], aufbau = {}, aktiv = null;
 const listeners = new Set();
 /** fn(profil) wird nach jeder Änderung aufgerufen (main.js schickt das Profil dann an den Host). */
 export const onChange = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
@@ -27,7 +29,7 @@ let spaeter = 0;
 const sichern = () => { clearTimeout(spaeter); spaeter = 0; save(); };
 const save = () => { ls.set(aktiv, JSON.stringify(profil())); for (const fn of listeners) fn(profil()); };
 /** Aktuelles Profil im Format von profile.js */
-export const profil = () => ({ d: { ...data }, skin: wahl.skin, glider: wahl.gleiter, siegpose: wahl.pose, messer: wahl.messer, ausweis: Object.fromEntries(AUSWEIS.map(k => [k, wahl[k]])), aufbau: { ...aufbau }, kauf: [...kauf], ts: wahl.ts });
+export const profil = () => ({ d: { ...data }, skin: wahl.skin, glider: wahl.gleiter, siegpose: wahl.pose, messer: wahl.messer, ausweis: Object.fromEntries(AUSWEIS.map(k => [k, wahl[k]])), haut: { ...wahl.haut }, aufbau: { ...aufbau }, kauf: [...kauf], ts: wahl.ts });
 
 /** Profil zum Benutzernamen laden (beim Tippen des Namens und beim Beitritt). Alter Stand ohne Namen wird einmalig übernommen. */
 export function setName(name) {
@@ -39,14 +41,14 @@ export function setName(name) {
     let alt = null; try { alt = JSON.parse(ls.get('ww-fortschritt') || 'null'); } catch (e) {}
     if (alt) { p = { d: alt, skin: ls.get('ww-skin'), glider: ls.get('ww-gleiter'), ts: 1 }; ls.set('ww-profil-migriert', '1'); }
   }
-  data = leer(); wahl = { skin: null, gleiter: null, pose: null, messer: null, banner: null, bild: null, titel: null, ts: 0 }; kauf = []; aufbau = {};
-  if (p) { const c = cleanProfil(p); data = { ...leer(), ...c.d }; wahl = { skin: p.skin ? c.skin : null, gleiter: p.glider ? c.glider : null, pose: p.siegpose ? c.siegpose : null, messer: p.messer ? c.messer : null, ...Object.fromEntries(AUSWEIS.map(k => [k, p.ausweis?.[k] ? c.ausweis[k] : null])), ts: c.ts }; kauf = c.kauf; aufbau = c.aufbau; ls.set(k, JSON.stringify(profil())); }
+  data = leer(); wahl = { skin: null, gleiter: null, pose: null, messer: null, banner: null, bild: null, titel: null, haut: {}, ts: 0 }; kauf = []; aufbau = {};
+  if (p) { const c = cleanProfil(p); data = { ...leer(), ...c.d }; wahl = { skin: p.skin ? c.skin : null, gleiter: p.glider ? c.glider : null, pose: p.siegpose ? c.siegpose : null, messer: p.messer ? c.messer : null, ...Object.fromEntries(AUSWEIS.map(k => [k, p.ausweis?.[k] ? c.ausweis[k] : null])), haut: c.haut, ts: c.ts }; kauf = c.kauf; aufbau = c.aufbau; ls.set(k, JSON.stringify(profil())); }
   return true;
 }
 /** Profil vom Host übernehmen (Werte: jeweils das Größere, Käufe: alle, Auswahl: die neuere). */
 export function uebernehmen(p) {
   const m = mergeProfil(profil(), p);
-  data = { ...leer(), ...m.d }; wahl = { skin: m.skin, gleiter: m.glider, pose: m.siegpose, messer: m.messer, ...m.ausweis, ts: m.ts }; kauf = m.kauf; aufbau = m.aufbau;
+  data = { ...leer(), ...m.d }; wahl = { skin: m.skin, gleiter: m.glider, pose: m.siegpose, messer: m.messer, ...m.ausweis, haut: m.haut, ts: m.ts }; kauf = m.kauf; aufbau = m.aufbau;
   ls.set(aktiv, JSON.stringify(profil()));
 }
 setName(kontoName() || ls.get('ww-name') || '');
@@ -71,15 +73,29 @@ const BED = {
   matches: (n) => `${n} Runden spielen`, kills: (n) => `${n} Eliminierungen`, siege: (n) => n === 1 ? '1 Sieg' : `${n} Siege`,
 };
 const preisVon = (kat, id) => KATEGORIEN[kat]?.unlocks[id]?.preis || 0;
-/** Was ein Eintrag aus kauf gekostet hat: 'skin:x' den Preis der Ware, 'skin:x@star' den der Kiste. */
-const kosten = (k) => { const [ware, kiste] = k.split('@'); return kiste ? kisteById(kiste)?.preis || 0 : preisVon(...ware.split(':')); };
+/** Was ein Eintrag aus kauf gekostet hat: 'skin:x' den Preis der Ware, 'skin:x@star' den der Kiste, 'satz:x@18' den dabei stehenden (er hängt davon ab, was man schon hatte). */
+const kosten = (k) => { const [ware, kiste] = k.split('@'); if (ware.startsWith('satz:')) return Math.max(0, Math.floor(+kiste) || 0); return kiste ? kisteById(kiste)?.preis || 0 : preisVon(...ware.split(':')); };
 /** Siegpunkte, die noch auszugeben sind. Auf zwei Geräten getrennt Gekauftes kann mehr kosten als verdient, dann bleibt es bei 0. */
 export const punkte = () => Math.max(0, data.siege + punkteAus(data.auf) + punkteAusClan(data.clan) - kauf.reduce((s, k) => s + kosten(k), 0));
-export const gekauft = (kat, id) => { const k = kat + ':' + id; return kauf.some(x => x === k || x.startsWith(k + '@')); };
+let besitz = null, besitzVon = null; // Käufe als Menge, damit 150 Waffen-Skins nicht jedes Mal die ganze Liste durchsuchen
+export const gekauft = (kat, id) => {
+  if (besitzVon !== kauf) { besitzVon = kauf; besitz = new Set(kauf.map(k => k.split('@')[0])); }
+  return besitz.has(kat + ':' + id) || kat === 'waffe' && besitz.has('satz:' + id.slice(0, id.indexOf('-')));
+};
 /** Im Shop kaufen. true, wenn es geklappt hat. */
 export function kaufen(kat, id) {
   const p = preisVon(kat, id); if (!p || gekauft(kat, id) || p > punkte()) return false;
   kauf = [...kauf, kat + ':' + id].sort(); save(); return true;
+}
+/** Ganzer Satz Waffen-Skins: { habe, von, preis }. Der Preis sinkt um den Anteil, den man schon hat. preis 0 = nicht zu kaufen oder schon vollständig. */
+export function satzInfo(satz, st = stats()) {
+  const l = KATEGORIEN.waffe.liste.filter(s => s.satz === satz), habe = l.filter(s => unlockInfo(s.id, st, 'waffe').frei).length;
+  return { habe, von: l.length, preis: Math.ceil((SATZ_PREIS[satzById(satz)?.rarity] || 0) * (l.length - habe) / (l.length || 1)) };
+}
+/** Alles, was am Satz noch fehlt, auf einmal kaufen. true, wenn es geklappt hat. */
+export function satzKaufen(satz) {
+  const { preis } = satzInfo(satz); if (!preis || preis > punkte()) return false;
+  kauf = [...kauf, `satz:${satz}@${preis}`].sort(); save(); return true;
 }
 /** Kisten, in denen überhaupt etwas steckt. */
 export const kisten = () => KISTEN.filter(k => inhalt(k, KATEGORIEN).length);
@@ -95,11 +111,13 @@ export function kisteOeffnen(id, z) {
 export function unlockInfo(id, st = stats(), kat = 'skin') {
   const u = KATEGORIEN[kat].unlocks[id];
   if (!u) return { frei: true, text: 'Startskin', anteil: 1 };
+  if (kat === 'waffe' && !u.preis && !u.kiste && gekauft(kat, id)) return { frei: true, text: 'Mit dem Set gekauft', anteil: 1, wert: 1, ziel: 1, art: 'satz' }; // sonst eine Belohnung
   if (u.nur) { const da = profilKey(kontoName()) === u.nur; return { frei: da, text: 'Einzelstück', anteil: +da, wert: +da, ziel: 1, art: 'nur', geheim: !da }; }
   if (u.kiste) { const da = gekauft(kat, id); return { frei: da, text: `Nur aus der ${kisteById(u.kiste)?.name || 'Kiste'}`, anteil: +da, wert: +da, ziel: 1, art: 'kiste', kiste: u.kiste, ware: true }; }
-  if (u.preis) { const wert = Math.min(u.preis, punkte()); return { frei: gekauft(kat, id), text: punkteText(u.preis), anteil: wert / u.preis, wert, ziel: u.preis, art: 'preis', preis: u.preis, ware: true }; }
+  if (u.preis) { const wert = Math.min(u.preis, st.punkte ??= punkte()); return { frei: gekauft(kat, id), text: punkteText(u.preis), anteil: wert / u.preis, wert, ziel: u.preis, art: 'preis', preis: u.preis, ware: true }; }
   if (u.skin) { const s = unlockInfo(u.skin, st, 'skin'), da = s.frei; return { frei: da, text: `Outfit „${KATEGORIEN.skin.liste.find(x => x.id === u.skin).name}“`, anteil: +da, wert: +da, ziel: 1, art: 'skin', mit: u.skin }; }
   if (u.stat) { const [spielart, was, soll, text] = u.stat, hat = Math.min(soll, st.stat.m[spielart]?.[was] || 0); return { frei: hat >= soll, text, anteil: hat / soll, wert: hat, ziel: soll, art: 'stat' }; }
+  if (u.partner) { const n = Math.min(u.partner, partnerZahl()); return { frei: n >= u.partner, text: `Outfit und ${u.partner} Waffen aus seinem Set tragen`, anteil: n / u.partner, wert: n, ziel: u.partner, art: 'partner', mit: true }; }
   const [art, ziel] = Object.entries(u)[0];
   const wert = Math.min(ziel, st[art] || 0);
   return { frei: wert >= ziel, text: BED[art](ziel), anteil: wert / ziel, wert, ziel, art };
@@ -116,14 +134,27 @@ export function getAuswahl(kat) {
   const id = wahl[kat];
   return id && freieIds(kat).includes(id) ? id : KATEGORIEN[kat].standard;
 }
+/** Gewählte Waffen-Skins { <Waffe>: <Satz> }, nur freigeschaltete */
+export function getHaut() { const st = stats(); return Object.fromEntries(Object.entries(wahl.haut).filter(([w, s]) => unlockInfo(s + '-' + w, st, 'waffe').frei)); }
+/** Skin für eine Waffe wählen, satz null = ohne */
+export function setHaut(waffe, satz) {
+  if (satz && !(KATEGORIEN.waffe.liste.some(s => s.id === satz + '-' + waffe) && unlockInfo(satz + '-' + waffe, stats(), 'waffe').frei)) return false;
+  const haut = { ...wahl.haut }; if (satz) haut[waffe] = satz; else delete haut[waffe];
+  wahl = { ...wahl, haut, ts: Math.max(Date.now(), wahl.ts + 1) }; save(); return true;
+}
+/** So viele Waffen aus dem Satz des getragenen Outfits sind ausgerüstet. */
+function partnerZahl() { const satz = SAETZE.find(s => s.figur === getAuswahl('skin'))?.id; return satz ? Object.values(getHaut()).filter(s => s === satz).length : 0; }
 /** Spielerkarte { banner, bild, titel } */
 export const getAusweis = () => Object.fromEntries(AUSWEIS.map(k => [k, getAuswahl(k)]));
 /** Heutige Auswahl ganz festschreiben: Beim Zusammenführen gewinnt die neuere als Ganzes. */
-function festhalten() { wahl = { skin: getAuswahl('skin'), gleiter: getAuswahl('gleiter'), pose: getAuswahl('pose'), messer: getAuswahl('messer'), ...getAusweis(), ts: Math.max(Date.now(), wahl.ts + 1) }; }
+function festhalten() { wahl = { skin: getAuswahl('skin'), gleiter: getAuswahl('gleiter'), pose: getAuswahl('pose'), messer: getAuswahl('messer'), ...getAusweis(), haut: wahl.haut, ts: Math.max(Date.now(), wahl.ts + 1) }; }
 export function setAuswahl(kat, id) {
   if (!(kat in wahl) || !freieIds(kat).includes(id)) return;
   festhalten(); wahl[kat] = id; save();
 }
+/** Gespeicherte Ausrüstungen, sechs Plätze (net/ausruestungen.js). setSet(i, null) leert einen Platz. */
+export const sets = () => allePlaetze(data.sets);
+export function setSet(i, s) { const l = sets(); if (!l[i]) return; l[i] = { ...s, ts: Math.max(Date.now(), l[i].ts + 1) }; data.sets = cleanSets(l); save(); }
 export const getSkin = () => getAuswahl('skin');
 export const setSkin = (id) => setAuswahl('skin', id);
 
