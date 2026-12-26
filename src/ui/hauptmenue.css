@@ -64,3 +64,9 @@ body.lobby-offen .lb-pane[data-pane=spielen] .karte .schritt{position:absolute;r
 #endscreen .zahlen b{font:800 2.5em/1 var(--titel);letter-spacing:-.04em}#endscreen .endep{width:min(34em,90vw)}
 #endscreen kbd,#ehrung kbd,#intro kbd,#menue kbd{border-radius:var(--rund)}
 #laden{right:auto;left:50%;bottom:auto;top:12%;transform:translateX(-50%);padding:.55em 1.3em;border-radius:var(--rund-gross);font-size:clamp(14px,2vmin,24px);text-align:center;background:var(--flaeche-dicht);box-shadow:inset 0 -3px var(--welt)}
+/* Neuigkeiten: dunkle Zeilen, die gewählte trägt das Licht der Welt */
+body.lobby-offen #intro[data-tab=neues]{background:linear-gradient(90deg,#07141af0,#07141ad9 60%,#07141a99)}
+#intro .ne-liste button{border-left:0;border-radius:var(--rund);background:var(--flaeche);transition:background var(--schnell)}#intro .ne-liste button:hover{background:var(--flaeche2)}
+#intro .ne-liste button[aria-current=true]{color:var(--weiss);background:var(--welt-tief);box-shadow:inset 0 0 0 2px var(--welt)}.ne-liste [aria-current=true] small{color:var(--weiss);opacity:.8}
+#intro .ne-inhalt h2{font:800 2.3em/1.08 var(--titel);letter-spacing:-.02em}#intro .ne-inhalt section h3{font:800 1.3em/1.15 var(--titel);letter-spacing:-.01em}.ne-inhalt img,#lbNeu img{border-radius:var(--rund-gross)}#lbNeu img{border-radius:0}
+.ne-art{border-radius:var(--rund);background:var(--leise)}.ne-art[data-art=Neu]{background:var(--welt)}.ne-art[data-art=Balance]{background:var(--rot)}.ne-art[data-art=Leistung]{background:var(--schild)}.ne-art[data-art=Fehlerbehebung]{background:var(--gruen)}
