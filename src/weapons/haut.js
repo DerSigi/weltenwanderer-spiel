@@ -121,7 +121,7 @@ const G = {
     float so=fb3(p*.035+vec3(0.,T*.10,0.))+.16*fb3(p*vec3(.09,.02,.09)); float ka=max(max(K,S*.45),.16*nu); float ho=clamp((p.y+60.)/150.,0.,1.); float k=smoothstep(.0,.05,ka*1.35+(ho-.75)*.55-so*.95+.10*step(.5,n.y)); vec3 su=mix(vec3(.17,.004,.002),vec3(.34,.018,.004),fb3(p*.12)); float ba=step(.80,h22(floor(q/6.)).x)*(1.-smoothstep(.16,.24,length((fract(q/6.)-.5)*vec2(1.,1.8)))); su=mix(su,vec3(.03,.16,.02),ba); c=mix(c,su,k); r=mix(r,.13,k); m*=1.-k; kn=mix(kn,vec3(0.,so-.5,fb3(p*.05)-.5)*.5,k);`,
   welten: `
     // Eine Front wandert über die Waffe: dahinter die alte, davor die neue Welt, dazwischen der Riss
-    float W1=uH2.y,W2=uH2.z,fr=uH2.w; float gr=l+.07*(fb3(p*.03+T*.3)-.5)-(1.12-fr*1.24); int wi=int((gr>0.?W2:W1)+.5); vec3 gold=vec3(.86,.60,.24); float w=fb3(p*.02),w2=fb3(p*.07+3.);
+    float W1=uH2.y,W2=uH2.z,fr=uH2.w; float gr=fr<.001?-1.:l+.07*(fb3(p*.03+T*.3)-.5)-(1.12-fr*1.24); int wi=int((gr>0.?W2:W1)+.5); vec3 gold=vec3(.86,.60,.24); float w=fb3(p*.02),w2=fb3(p*.07+3.);
     float zb=z<.5?1.:0.;
     if(wi==0){ c=mix(vec3(.17,.085,.04),vec3(.30,.17,.08),.5+.5*sin(q.y*1.3+fb3(p*vec3(.05,.05,.012))*18.)); float mo=smoothstep(.44,.58,w+.12*n.y); c=mix(c,mix(vec3(.03,.10,.012),vec3(.13,.24,.03),w2),mo); r=mix(.5,.95,mo); m=0.; }
     else if(wi==1){ vec4 k=zelle(q/15.); c=mix(vec3(.10,.33,.50),vec3(.62,.82,.92),k.y*.6+.3*w2); c=mix(vec3(.92,.97,1.),c,smoothstep(.0,.05,k.x)); r=.08+.2*k.z; m=.1; e+=vec3(.05,.22,.38)*(1.-smoothstep(.0,.10,k.x))*(.6+.4*sin(T+k.z*9.)); kn=vec3(0.,k.y-.5,k.z-.5)*.3; }
