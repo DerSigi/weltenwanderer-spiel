@@ -175,12 +175,13 @@ export function createTeamMap(o) {
   }
   // Ping per Fadenkreuz: Strahl aus der Kamera; erneut auf die eigene Markierung = löschen
   const _o = new THREE.Vector3(), _d = new THREE.Vector3(), _p = new THREE.Vector3();
-  const imBlick = (p) => { _p.set(p.x, p.y + 1, p.z).sub(_o); return _d.angleTo(_p) < Math.max(0.035, 2.5 / Math.max(1, _p.length())); };
+  /** Winkel zur Markierung, wenn man auf sie schaut, sonst 0. Die Obergrenze braucht es für Marken am eigenen Standort. */
+  const imBlick = (p) => { _p.set(p.x, p.y + 1, p.z).sub(_o); const w = _d.angleTo(_p); return w < Math.min(0.2, Math.max(0.035, 2.5 / Math.max(1, _p.length()))) ? w || 1e-6 : 0; };
   /** Markierung, auf die man gerade schaut: { id, eigen } oder null */
   function angeschaut() {
     if (!pings.size) return null; camera.getWorldPosition(_o); camera.getWorldDirection(_d);
-    for (const [id, p] of pings) if (imBlick(p)) return { id, eigen: id === o.myId() };
-    return null;
+    let best = null, eng = Infinity; for (const [id, p] of pings) { const w = imBlick(p); if (w && w < eng) { eng = w; best = { id, eigen: id === o.myId() }; } }
+    return best;
   }
   /** Punkt unter dem Fadenkreuz: Vector3 oder null */
   function zielpunkt(raycast) {
@@ -208,7 +209,7 @@ export function createTeamMap(o) {
     const W = innerWidth, H = innerHeight, jetzt = performance.now(); camera.getWorldPosition(_o); camera.getWorldDirection(_d);
     for (const [id, p] of pings) {
       if (jetzt > p.bis) { delPing(id); continue; }
-      const blick = imBlick(p); if (blick !== p.blick) { p.blick = blick; p.el.classList.toggle('blick', blick); }
+      const blick = !!imBlick(p); if (blick !== p.blick) { p.blick = blick; p.el.classList.toggle('blick', blick); }
       _v.set(p.x, p.y + 1.2, p.z);
       const dist = Math.hypot(p.x - _o.x, p.y - _o.y, p.z - _o.z);
       _v.project(camera);

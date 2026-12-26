@@ -7,11 +7,11 @@ export const HALTEN_MS = 200;
 const INNEN = 0.36, WEG = 90; // Anteil der toten Mitte, Mausweg in Pixeln bis zum Rand
 const CSS = `#rad{position:fixed;left:50%;top:50%;width:calc(var(--hud-fs-2)*21);height:calc(var(--hud-fs-2)*21);transform:translate(-50%,-50%);z-index:6;font:600 var(--hud-fs-2)/1.15 var(--tech);color:var(--weiss);text-shadow:none;pointer-events:none}
 #rad[hidden]{display:none}#rad>svg{position:absolute;inset:0;width:100%;height:100%;animation:rad-auf var(--schnell) var(--schwung)}@keyframes rad-auf{from{opacity:0;transform:scale(.92)}}
-#rad path{fill:var(--flaeche-dicht);fill-opacity:.84;transition:fill var(--schnell)}#rad path.an{fill:var(--welt);fill-opacity:1}
+#rad :is(path,circle){fill:var(--flaeche-dicht);fill-opacity:.84;transition:fill var(--schnell)}#rad path.an{fill:var(--welt);fill-opacity:1}
 #rad .e{position:absolute;width:6.2em;transform:translate(-50%,-50%);text-align:center}#rad .e .ww-symbol{display:block;margin:0 auto .15em;width:1.75em;height:1.75em}
 #rad .e small{display:block;font-size:.82em;font-weight:500;color:var(--leise)}#rad .e.aus{opacity:.38}#rad .e.an{color:var(--tinte);--symbol-licht:currentColor}#rad .e.an small{color:inherit}
-#rad .e.rat:not(.an) b{color:var(--welt-hell)}
-#rad .mitte{position:absolute;left:50%;top:50%;width:6.4em;transform:translate(-50%,-50%);text-align:center;text-shadow:var(--hud-outline)}#rad .mitte small{display:block;font-size:.85em;font-weight:500}
+#rad .e.rat:not(.an) b{color:var(--welt-hell)}#hud.rad-offen :is(#pings,#crosshair,#prompt,.zielmarke){visibility:hidden}
+#rad .mitte{position:absolute;left:50%;top:50%;width:6.4em;transform:translate(-50%,-50%);text-align:center}#rad .mitte small{display:block;font-size:.85em;font-weight:500}
 @media(prefers-reduced-motion:reduce){#rad>svg{animation:none}}`;
 
 /** Welcher von n Einträgen liegt in Richtung (x, y)? Eintrag 0 oben, weiter im Uhrzeigersinn. -1 in der Mitte. x, y je -1 bis 1. */
@@ -40,11 +40,11 @@ export function createRad({ hud, klang = () => {} }) {
     /** o: { titel, hinweis?, eintraege: [{ id, name, symbol, klein?, info?, aus?, rat? }], waehle(id) } – aus = nicht wählbar, rat = empfohlen */
     auf(o) {
       jetzt = o; wahl = -1; x = y = 0; const n = o.eintraege.length; el.setAttribute('aria-label', o.titel);
-      el.innerHTML = `<svg viewBox="0 0 200 200" aria-hidden="true">${o.eintraege.map((e, i) => `<path d="${stueck(i, n)}"/>`).join('')}</svg>` + o.eintraege.map((e, i) => {
+      el.innerHTML = `<svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="37"/>${o.eintraege.map((e, i) => `<path d="${stueck(i, n)}"/>`).join('')}</svg>` + o.eintraege.map((e, i) => {
         const w = i / n * Math.PI * 2; return `<div class="e${e.aus ? ' aus' : ''}${e.rat ? ' rat' : ''}" role="menuitem" style="left:${(50 + Math.sin(w) * 34.5).toFixed(2)}%;top:${(50 - Math.cos(w) * 34.5).toFixed(2)}%">${symbol(e.symbol)}<b></b><small></small></div>`;
       }).join('') + '<div class="mitte"></div>';
       el.querySelectorAll('.e').forEach((d, i) => { d.querySelector('b').textContent = o.eintraege[i].name; const k = d.querySelector('small'); k.textContent = o.eintraege[i].klein ?? ''; if (!k.textContent) k.remove(); });
-      el.hidden = false; mitte();
+      el.hidden = false; hud.classList.add('rad-offen'); mitte();
     },
     /** Mausbewegung in Pixeln */
     maus(dx, dy) { if (!jetzt) return; x += dx / WEG; y += dy / WEG; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } zeige(radWahl(jetzt.eintraege.length, x, y)); },
@@ -52,7 +52,7 @@ export function createRad({ hud, klang = () => {} }) {
     dreh(richtung) { if (!jetzt) return; const n = jetzt.eintraege.length; let i = wahl; for (let k = 0; k < n; k++) { i = i < 0 ? (richtung > 0 ? 0 : n - 1) : (i + richtung + n) % n; if (!jetzt.eintraege[i].aus) { const w = i / n * Math.PI * 2; x = Math.sin(w); y = -Math.cos(w); zeige(i); return; } } },
     /** Bestätigen (Taste losgelassen oder Klick). i = Eintrag über seine Zahl */
     fertig(i = wahl) { if (!jetzt) return; const o = jetzt, e = o.eintraege[i]; rad.zu(); if (e && !e.aus) o.waehle(e.id); },
-    zu() { jetzt = null; wahl = -1; el.hidden = true; },
+    zu() { jetzt = null; wahl = -1; el.hidden = true; hud.classList.remove('rad-offen'); },
   };
   return rad;
 }

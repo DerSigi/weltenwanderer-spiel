@@ -20,11 +20,11 @@ async function spiel(art, bots, team = 1) {
     stand: () => w(() => ({ aktiv: __ww.wiederholung.killcam, lebt: __ww.me.alive, schaut: __ww.me.spectate, geister: [...__ww.remotes.values()].filter(r => r.geist).length, versteckt: [...__ww.remotes.values()].filter(r => r.versteckt).length, zeit: performance.now() })),
   };
   await p.goto(`file://${HTML}?grafik=niedrig&test=1`); await p.fill('#pname', 'Torben'); await p.fill('#bots', String(bots)).catch(() => {}); await p.waitForTimeout(1200); await p.click('#startbtn'); await S.bis(() => __ww.me.id && document.querySelector('#intro.connected'), art + ': beigetreten');
-  await w(() => { const g = __ww.grafik, r = g.render; let n = 0; g.render = (dt, s) => { if (n++ === 0 || window.__bild) { r(dt, s); const f = window.__bild; window.__bild = 0; if (f) requestAnimationFrame(() => f()); } }; });
+  await w(() => { const g = __ww.grafik, r = g.render; let n = 0; g.render = (dt, s) => { if (n++ === 0 || window.__bild) { for (let i = window.__bild ? 5 : 0; i >= 0; i--) r(window.__bild ? 0.4 : dt, s); /* Belichtung einpendeln */ const f = window.__bild; window.__bild = 0; if (f) requestAnimationFrame(() => f()); } }; });
   await S.server(`S.handle(ich.conn, { t: 'settings', botCount: ${bots}, teamSize: ${team} })`); await w(() => document.activeElement?.blur()); await p.keyboard.press('Enter'); return S;
 }
 /** Vom Luftschiff auf eine Wiese setzen. */
-const hin = (S) => S.server(`const m = __ww.me; m.air = null; m.pos.set(40, __ww.heightAt(40, 402) + 0.1, 402); m.vel.set(0, 0, 0); m.yaw = 0; S.phase = 'match'; for (const q of S.players.values()) q.inMatch = true; S.updateBots = () => {};
+const hin = (S) => S.server(`const m = __ww.me; m.air = null; m.pos.set(40, __ww.heightAt(40, 402) + 0.1, 402); m.vel.set(0, 0, 0); m.yaw = 0; S.phase = 'match'; for (const q of S.players.values()) q.inMatch = true; S.botCount = 0;
   const br = S.broadcast.bind(S); S.broadcast = (m, e) => { if (m.t !== 'states') br(m, e); };`);
 
 try {
@@ -33,13 +33,13 @@ try {
     await S.bis(() => __ww.game.phase === 'match', 'Battle Royale zu zweit'); await hin(S); await p.waitForTimeout(800);
     // Mitspieler (Bot) rechts, Gegner vorn, Beute zwischen uns
     await S.server(`const freund = [...S.players.values()].find(q => q !== ich && q.team === ich.team), feind = bots[0]; window.__freund = freund.id; window.__feind = feind.id;
-      const setz = (q, x, z) => { q.sitz = null; q.state = { ...q.state, p: [x, __ww.heightAt(x, z), z], y: 0, pi: 0, po: 'idle', w: 'grenzer' }; br({ t: 'state', id: q.id, s: q.state }); }, br = (m) => __ww.onNet(m); setz(freund, 44, 396); setz(feind, 40, 372); __ww.me.pitch = 0;`);
+      const setz = (q, x, z) => { q.sitz = null; q.state = { ...q.state, p: [x, __ww.heightAt(x, z), z], y: 0, pi: 0, po: 'idle', w: 'grenzer' }; br({ t: 'state', id: q.id, s: q.state }); }, br = (m) => __ww.onNet(m); setz(freund, 45, 394); setz(feind, 40, 389); __ww.me.pitch = 0;`);
     await w(() => new Promise(f => setTimeout(f, 700)));
 
     // Tippen: Gegner im Fadenkreuz
-    await w(() => { const r = __ww.remotes.get(window.__feind), m = __ww.me; m.yaw = Math.atan2(m.pos.x - r.cur.x, m.pos.z - r.cur.z); m.pitch = Math.atan2(r.cur.y + 1 - (m.pos.y + m.eye), Math.hypot(r.cur.x - m.pos.x, r.cur.z - m.pos.z)); __ww.schritt(3); }); log(await w(() => { const r = __ww.remotes.get(window.__feind), c = __ww.camera; return JSON.stringify([r.cur.toArray(), r.tgt.toArray(), r.pose, r.alive, r.team, __ww.me.team, __ww.me.pos.toArray(), c.position.toArray(), c.rotation.toArray(), __ww.me.yaw, __ww.me.pitch, !!__ww.col.raycast(c.position.clone(), r.cur.clone().sub(c.position).normalize(), 28)?.distance]); }));
+    await w(() => { const r = __ww.remotes.get(window.__feind), m = __ww.me; m.yaw = Math.atan2(m.pos.x - r.cur.x, m.pos.z - r.cur.z); m.pitch = Math.atan2(r.cur.y + 1 - (m.pos.y + m.eye), Math.hypot(r.cur.x - m.pos.x, r.cur.z - m.pos.z)); __ww.schritt(3); });
     await p.keyboard.press('KeyQ'); await S.bis(() => /Gegner/.test(document.querySelector('#pings .pg b')?.textContent), 'Tippen auf einen Gegner markiert „Gegner“', 3000); pruef(/Torben Gegner gesichtet/.test(await chat()), 'Zeile im Teamchat', await chat());
-    await S.bild('markierung'); await p.keyboard.press('KeyQ'); await S.bis(() => !document.querySelector('#pings .pg'), 'zweites Tippen löscht die eigene', 3000);
+    await S.bild('markierung'); await p.keyboard.press('KeyQ'); await S.bis(() => !document.querySelector('#pings .pg'), 'zweites Tippen löscht die eigene', 3000); await p.waitForTimeout(400);
 
     // Halten: Rad, Kamera steht, Auswahl mit der Maus
     const yaw = await w(() => __ww.me.yaw); await p.keyboard.down('KeyQ'); await S.bis(() => !document.querySelector('#rad').hidden, 'Halten öffnet das Rad', 2000); await maus(60, 60); pruef(await p.textContent('#rad .e.an b') === 'Hilfe', 'Maus wählt', await p.textContent('#rad .e.an b')); await S.bild('rad-markieren');
@@ -62,7 +62,7 @@ try {
 
     // Zuschauen
     await S.server(`const f = S.players.get(window.__freund); f.hp = 62; f.shield = 35; __ww.onNet({ t: 'hp', id: f.id, hp: 62, sh: 35, by: 0, dmg: 0 }); __ww.killcam.setze(false); ich.raus = true; S.eliminate(ich, bots[0], 'grenzer');`); await S.bis(() => !__ww.me.alive && __ww.me.spectate === window.__freund && document.querySelector('#spectating .wer'), 'schaut dem Mitspieler zu', 12000);
-    const leiste = await p.textContent('#spectating'); pruef(/62/.test(leiste) && /35/.test(leiste) && /AR-556/.test(leiste), 'Leben, Schild und Waffe in der Leiste', leiste.replace(/\s+/g, ' ')); await p.waitForTimeout(400); await S.bild('zuschauen'); await p.close();
+    const leiste = await p.textContent('#spectating'); pruef(/62/.test(leiste) && /35/.test(leiste) && /AR-556/.test(leiste), 'Leben, Schild und Waffe in der Leiste', leiste.replace(/\s+/g, ' ')); await w(() => { __ww.me.deathT = 7; }); await S.bis(() => document.querySelector('#spectating').offsetHeight > 0, 'Leiste sichtbar', 4000); await S.bild('zuschauen'); await p.close();
   }
 } catch (e) { offen++; console.error(e); }
 await b.close(); if (fehler.length) { offen++; console.log([...new Set(fehler)].slice(0, 8).join('\n')); }
