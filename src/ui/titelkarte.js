@@ -57,7 +57,7 @@ export function titelkarte({ bild, bereit = null, fertig = () => {} }) {
     c.globalAlpha = a; c.strokeStyle = '#fff'; c.lineWidth = H * 0.005; c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, 7); c.stroke(); c.restore();
   }
   function male(jetzt) {
-    if (zu) return; requestAnimationFrame(male); if (!start) return; const t = (jetzt - start) / 1000;
+    if (zu) return; requestAnimationFrame(male); if (!start) return; const t = Math.max(0, jetzt - start) / 1000; // der Zeitstempel des Bildes kann kurz vor start liegen
     if (t >= ENDE) { schluss(); return; } if (t >= LOGO + 0.6) return;
     const i = Math.min(FOLGE.length - 1, Math.floor(t / JE)), rest = t - i * JE, k = i + 1 < FOLGE.length ? Math.max(0, (rest - (JE - SPRUNG)) / SPRUNG) : 0, y0 = H * 0.845;
     szene(i, t);

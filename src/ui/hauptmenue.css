@@ -58,6 +58,7 @@ body.lobby-offen .lb-pane[data-pane=spielen] .karte .schritt{position:absolute;r
 #intro #lbEquip{border-radius:var(--rund);font-size:1.2em}#intro #lbEquip:disabled{background:var(--flaeche2)}
 @media(max-width:1280px){.lb-top{gap:2em}.lb-tabs{gap:1.5em}}
 @media(max-width:1150px){.lb-logo .ww-name,#lbLevel .ww-balken{display:none}#intro .lb-logo{display:flex}}
+@media(max-width:1200px){#lbSpindKopf{flex-wrap:wrap;gap:.3em .8em!important}#intro #lbSuche{width:auto;flex:1 1 5em;min-width:0}.pass h3{flex-wrap:wrap;gap:.2em .6em}}
 @media(max-width:900px){.lb-profil{order:3}.lb-unter{left:var(--rand);width:auto;top:40vh}.lb-pane:is([data-pane=pass],[data-pane=fortschritt],[data-pane=clan],[data-pane=statistik]){left:var(--rand);width:auto;top:48vh;bottom:1em}.lb-pane[data-pane~=spind]{width:auto}.lb-kats button{font-size:1em}}
 @media(max-height:640px){.lb-pane[data-pane=spielen] .karte span.info{display:none}#intro .art-gruppen button{height:4em;gap:.4em}}
 #lbNeu img{aspect-ratio:16/5.4!important}#lbNeu .ne-text>span{display:none!important}#lbNeu .ne-text b{font-size:1.25em}
@@ -72,6 +73,14 @@ body.lobby-offen #intro[data-tab=neues]{background:linear-gradient(90deg,#07141a
 #intro .ne-liste button[aria-current=true]{color:var(--weiss);background:var(--welt-tief);box-shadow:inset 0 0 0 2px var(--welt)}.ne-liste [aria-current=true] small{color:var(--weiss);opacity:.8}
 #intro .ne-inhalt h2{font:800 2.3em/1.08 var(--titel);letter-spacing:-.02em}#intro .ne-inhalt section h3{font:800 1.3em/1.15 var(--titel);letter-spacing:-.01em}.ne-inhalt img,#lbNeu img{border-radius:var(--rund-gross)}#lbNeu img{border-radius:0}
 .ne-art{border-radius:var(--rund);background:var(--leise)}.ne-art[data-art=Neu]{background:var(--welt)}.ne-art[data-art=Balance]{background:var(--rot)}.ne-art[data-art=Leistung]{background:var(--schild)}.ne-art[data-art=Fehlerbehebung]{background:var(--gruen)}
+/* Ausführliche Patch Notes einer großen Version (neuigkeiten/<version>.md) */
+.ne-artikel :is(p,li){max-width:44em;font-size:1.2em;line-height:1.45;color:#cad6d3}.ne-artikel p{margin:0 0 .8em}.ne-artikel b{color:var(--weiss)}
+.ne-artikel ul{margin:.2em 0 1em;padding-left:1.4em}.ne-artikel li{margin:.3em 0}.ne-artikel li::marker{color:var(--welt)}
+#intro .ne-inhalt .ne-artikel h3{font-size:1.9em;margin:0 0 .7em;color:var(--welt-hell)}.ne-artikel h4{margin:2em 0 .5em;font-size:1.55em;line-height:1.15;font-weight:700;color:var(--weiss)}.ne-artikel h3+h4{margin-top:0}
+.ne-artikel h4 .ne-art{margin-left:.5em;font-size:.62em;vertical-align:.2em}.ne-artikel img{margin:.6em 0 1em}
+.ne-wort{margin:1.1em 0 1.4em;padding:.9em 1.2em 1em;border-radius:var(--rund-gross);background:var(--flaeche2)}.ne-wort>b{color:var(--welt-hell)}.ne-wort p{margin:.3em 0 0}
+.ne-artikel table{width:100%;margin:.4em 0 1.2em;border-collapse:collapse;font-size:1.15em;line-height:1.3}.ne-artikel :is(th,td){padding:.5em .9em .5em 0;text-align:left;vertical-align:top;border-bottom:1px solid var(--linie);font-variant-numeric:tabular-nums;color:#cad6d3}.ne-artikel th{font-weight:600;color:var(--leise)}.ne-artikel td:first-child{font-weight:600;color:var(--weiss)}
+.ne-kapitel{display:flex;flex-wrap:wrap;gap:.4em;margin:1.2em 0 2em}#intro .ne-kapitel button{padding:.45em .8em;border-radius:var(--rund);background:var(--flaeche2);color:var(--weiss);font-size:1.05em}#intro .ne-kapitel button:hover{background:var(--flaeche3)}
 /* Pause und Einstellungen */
 #menue{background:linear-gradient(90deg,#07141af7 0,#07141aeb 40%,#07141ad6 100%)}
 .me-links h1{font:800 2.5em/1 var(--titel);text-transform:none;letter-spacing:-.025em}.me-rechts h2{font:800 1.7em/1.05 var(--titel);letter-spacing:-.02em}.me-rechts h3{font-weight:700}

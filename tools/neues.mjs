@@ -3,6 +3,8 @@
 // - Seine Punkte sind die Zeilen, die er im Protokoll von HANDOFF.md ergänzt: fetter Titel und der Text hinter **Patch Notes:**, ohne den die ersten Sätze.
 //   Fehlt die Zeile, steht der Titel des Pull Requests da. Es gilt der heutige Wortlaut, Patch Notes lassen sich also nachträglich verbessern.
 // - Bringt er eine neue Version in neuigkeiten.json mit, fasst die alles davor zusammen, und die Zählung der Updates beginnt neu.
+//   Mit "davor": "<Commit>" (letzter Stand auf main vor der Version) bleiben die einzelnen Updates bis dorthin zusätzlich in der Liste.
+// - Zu einer großen Version gehört ein ausführlicher Text in neuigkeiten/<version>.md (einfaches Markdown, siehe artikel()). „punkte“ ist dann die Kurzfassung für Launcher und Release-Seite.
 // Ohne Git (ZIP) oder ohne die ältere Historie bleiben die Versionen aus neuigkeiten.json.
 // Neben dem Datum stehen Art der Änderung (ARTEN, in der Protokollzeile als **Art:**) und Ersteller: Krewan bei „auf Torbens Wunsch“, sonst DerSigi.
 // Bilder: texturen/neues/<kennung(Titel)>.webp gehört von selbst zum Punkt mit diesem Titel, weitere heißen …-2.webp, …-3.webp. Ausnahmen und schon vorhandene
@@ -49,34 +51,58 @@ function ergaenzen(liste, ordner, angabe) {
   for (const u of liste) u.punkte = u.punkte.map(([titel, text]) => {
     const k = kennung(titel), bilder = [...(da(k) ? [k] : []), ...(fest[titel] || [])];
     for (let i = 2; da(`${k}-${i}`); i++) bilder.push(`${k}-${i}`);
-    return [titel, text, { ...angabe(titel), ...(bilder.length && { bilder }) }];
+    return [titel, text, { ...angabe(titel), ...(u.von && { von: u.von }), ...(bilder.length && { bilder }) }];
   });
   return liste;
 }
 /** Die gebrauchten Bilder aus texturen/neues/ als data-Adressen, Kartenbilder hat das Spiel schon */
 export function neuesBilder(liste, ordner = ORDNER) {
-  const namen = new Set(liste.flatMap(u => u.punkte.flatMap(p => p[2].bilder || [])).filter(n => !n.startsWith('karten/')));
+  const namen = new Set(liste.flatMap(u => [...u.punkte.flatMap(p => p[2].bilder || []), ...(u.bild ? [u.bild] : []), ...(u.artikel?.bilder || [])]).filter(n => !n.startsWith('karten/')));
   return Object.fromEntries([...namen].map(n => [n, 'data:image/webp;base64,' + fs.readFileSync(path.join(ordner, BILDORDNER, n + '.webp'), 'base64')]));
+}
+const sicher = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+/**
+ * Ausführliche Patch Notes: Markdown -> { titel, html, kapitel: [Namen], bilder: [Namen] }. Erlaubt sind # Titel, ## Kapitel, ### Punkt [Art], Absätze, **fett**,
+ * Listen mit „- “, Tabellen, ![Beschreibung](Name in texturen/neues oder karten/<id>) und „> “ für Kommentare des Entwicklers. Alles andere erscheint als Text.
+ */
+export function artikel(md) {
+  const fett = (t) => sicher(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'), kapitel = [], bilder = []; let titel = '', html = '', offen = false;
+  for (const block of md.replace(/\r/g, '').trim().split(/\n\s*\n/)) {
+    const zeilen = block.split('\n').map(z => z.trim()), z = zeilen[0]; let m;
+    if ((m = /^# (.+)/.exec(z))) titel = m[1];
+    else if ((m = /^## (.+)/.exec(z))) { html += `${offen ? '</section>' : ''}<section data-kapitel="${kapitel.length}"><h3>${fett(m[1])}</h3>`; offen = true; kapitel.push(m[1]); }
+    else if ((m = /^### (.+?)(?: \[(.+)\])?$/.exec(z))) { if (m[2] && !ARTEN.includes(m[2])) throw new Error(`Patch Notes: unbekannte Art „${m[2]}“`); html += `<h4>${fett(m[1])}${m[2] ? ` <i class="ne-art" data-art="${m[2]}">${m[2]}</i>` : ''}</h4>`; }
+    else if ((m = /^!\[(.*)\]\((.+)\)$/.exec(z))) { bilder.push(m[2]); html += `<img data-bild="${sicher(m[2])}" alt="${sicher(m[1])}" decoding="async">`; }
+    else if (zeilen.every(l => l.startsWith('- '))) html += `<ul>${zeilen.map(l => `<li>${fett(l.slice(2))}</li>`).join('')}</ul>`;
+    else if (zeilen.every(l => l.startsWith('>'))) html += `<aside class="ne-wort"><b>Kommentar vom Entwickler</b><p>${fett(zeilen.map(l => l.slice(1).trim()).join(' '))}</p></aside>`;
+    else if (zeilen.every(l => l.startsWith('|'))) {
+      const reihen = zeilen.filter(l => !/^[|\s:-]+$/.test(l)).map(l => l.split('|').slice(1, -1).map(c => fett(c.trim())));
+      html += `<table>${reihen.map((r, i) => `<tr>${r.map(c => i ? `<td>${c}</td>` : `<th>${c}</th>`).join('')}</tr>`).join('')}</table>`;
+    } else html += `<p>${fett(zeilen.join(' '))}</p>`;
+  }
+  return { titel, html: html + (offen ? '</section>' : ''), kapitel, bilder };
 }
 const punkt = ([titel, text]) => [titel, text && text[0].toUpperCase() + text.slice(1)];
 /** Neueste zuerst: [{ zeit? (Sekunden), datum?, version?, punkte: [[Titel, Text, { art, von, bilder? }]] }]. Erst jedes Update seit der letzten Version, dann die Versionen. */
 export function neues(ordner = ORDNER) {
   const git = (...a) => execFileSync('git', a, { cwd: ordner, encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'] });
   const datei = (stand, name) => { try { return git('show', `${stand}:${name}`); } catch { return ''; } }, version = (stand) => JSON.parse(datei(stand, 'neuigkeiten.json') || '[]')[0]?.version;
-  const versionen = JSON.parse(fs.readFileSync(path.join(ordner, 'neuigkeiten.json'), 'utf8')).map(v => ({ ...v })), updates = [], md = fs.existsSync(path.join(ordner, 'HANDOFF.md')) ? fs.readFileSync(path.join(ordner, 'HANDOFF.md'), 'utf8') : '', heute = protokoll(md);
-  try {
-    for (const z of git('log', '--merges', '--grep=^Merge pull request #', '--format=%H%x1f%P%x1f%ct%x1f%b%x1e').split('\x1e')) {
-      const [h, eltern, zeit, text] = z.trim().split('\x1f'); if (!h || version(h) !== versionen[0].version) break;
+  const versionen = JSON.parse(fs.readFileSync(path.join(ordner, 'neuigkeiten.json'), 'utf8')).map(v => ({ ...v })), updates = [], md = fs.existsSync(path.join(ordner, 'HANDOFF.md')) ? fs.readFileSync(path.join(ordner, 'HANDOFF.md'), 'utf8') : '', heute = protokoll(md), davor = []; // davor = einzelne Updates vor der neuesten Version
+  for (const v of versionen) { const text = path.join(ordner, 'neuigkeiten', v.version + '.md'); if (fs.existsSync(text)) v.artikel = artikel(fs.readFileSync(text, 'utf8')); }
+  const sammle = (updates, V, ab) => {
+    for (const z of git('log', ab, '--merges', '--grep=^Merge pull request #', '--format=%H%x1f%P%x1f%ct%x1f%b%x1e').split('\x1e')) {
+      const [h, eltern, zeit, text] = z.trim().split('\x1f'); if (!h || version(h) !== V.version) break;
       const vor = eltern.split(' ')[0], namen = git('diff', '--name-only', vor, h).split('\n'); // wirft, wenn die ältere Historie fehlt
-      if (version(vor) !== versionen[0].version) { versionen[0].zeit = +zeit; break; }
+      if (version(vor) !== V.version) { V.zeit = +zeit; break; }
       if (!namen.some(n => SPIEL.test(n))) continue;
       const bekannt = protokoll(datei(vor, 'HANDOFF.md')), titel = text.split('\n')[0].trim();
       const zeilen = [...protokoll(datei(h, 'HANDOFF.md'))].filter(([t]) => !bekannt.has(t)).map(([t, s]) => [t, heute.has(t) ? heute.get(t) : s]), punkte = zeilen.filter(([, s]) => s !== null);
       if (zeilen.length && !punkte.length) continue; // alles „Kein Spielcode“: Spieler merken davon nichts
       updates.push({ zeit: +zeit, punkte: (punkte.length ? punkte : [[titel, heute.get(titel) || '']]).map(punkt) });
     }
-  } catch { /* kein Git oder nur ein Teil der Historie */ }
-  return ergaenzen([...updates, ...versionen], ordner, angaben(md));
+  };
+  try { sammle(updates, versionen[0], 'HEAD'); if (versionen[0].davor) sammle(davor, versionen[1], versionen[0].davor); } catch { /* kein Git oder nur ein Teil der Historie */ }
+  return ergaenzen([...updates, versionen[0], ...davor, ...versionen.slice(1)], ordner, angaben(md));
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [was, titel, datei, nr] = process.argv.slice(2);
