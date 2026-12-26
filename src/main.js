@@ -1092,7 +1092,7 @@ const teamMap = createTeamMap({
   THREE, scene, camera, hud: $('hud'), minimap: mini, pois: () => world.POIS, toast,
   myId: () => me.id, send: msg => net && net.send(msg),
   who: id => { const p = id === me.id ? me : remotes.get(id); return p ? { name: p.name, color: p.color } : null; },
-  view: kartenZustand, bild: luftbild, extras: [(c, toM, u) => geschehen.male(c, toM, toM, 21 * u, 0, true)],
+  view: kartenZustand, bild: luftbild, extras: [(c, toM, u) => geschehen.male(c, toM, toM, 21 * u, 0, true)], legende: () => geschehen.legende(),
   onToggle: open => {
     firing = fireHeld = adsHeld = dragging = false;
     if (open) { mapRelock = isLocked() && !dragMode; if (isLocked()) document.exitPointerLock(); }
@@ -1892,7 +1892,7 @@ function update(dt, t) {
   const amStand = schiessstand.fokus(); if (amStand) focus = amStand;
   const pr = $('prompt');
   if (me.seil) { pr.innerHTML = kbd('Space') + ' loslassen'; pr.style.display = 'block'; }
-  else if (focus && focus.type === 'welt') { pr.innerHTML = focus.nur ? focus.text : `${kbd('KeyE')} ${focus.text}`; pr.style.display = 'block'; }
+  else if (focus && focus.type === 'welt') { pr.innerHTML = focus.nur ? focus.text : `${kbd('KeyE')} ${focus.text}`; pr.style.display = focus.still ? 'none' : 'block'; }
   else if (focus && focus.type === 'item') {
     const it = focus.obj.userData.item;
     if (it.k === 'w') { const d = WEAPONS[it.w], r = RARITIES[d.rarity]; pr.innerHTML = `${kbd('KeyE')} <b style="color:${r.css}">${esc(d.name)}</b> aufheben <small>${r.name}, ${AMMO[d.ammo].name}</small>`; }

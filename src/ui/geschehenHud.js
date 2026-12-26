@@ -30,7 +30,7 @@ export function createGeschehenHud({ THREE, hud, camera, esc }) {
     auftrag(a, jetzt) {
       if (!a) { if (!auf.hidden) { auf.hidden = true; aufKey = ''; } return; }
       const key = a.symbol + a.html + a.lohn; if (key !== aufKey) { aufKey = key; const [h, p] = auf.children; h.children[0].innerHTML = symbol(a.symbol); h.children[1].textContent = a.name; p.innerHTML = `${a.html} <span class="lohn">${a.lohn} Münzen</span>`; }
-      const z = zeit(a.bis - jetzt), t = auf.querySelector('time'); if (z !== aufZeit) { aufZeit = z; t.textContent = z; t.classList.toggle('knapp', a.bis - jetzt < 20000); } auf.hidden = false;
+      const z = zeit(a.bis - jetzt), t = auf.querySelector('time'); if (z !== aufZeit) { aufZeit = z; t.textContent = z; t.classList.toggle('knapp', a.bis - jetzt < 20000); if (auf.parentNode === hud) { const u = document.getElementById('teampanel')?.getBoundingClientRect().bottom; auf.style.top = u > 0 ? u + 8 + 'px' : ''; } } auf.hidden = false;
     },
     /** Wegmünzen, null = keine Anzeige */
     muenzen(n, plus = 0) { mz.hidden = n == null; if (n == null) return; mz.lastChild.textContent = n; if (plus > 0) { mz.classList.add('neu'); setTimeout(() => mz.classList.remove('neu'), 260); } },

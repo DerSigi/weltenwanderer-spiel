@@ -66,3 +66,5 @@ tools/test-werkstatt.mjs
 tools/test-beute-sicht.mjs
 tools/test-hallen.mjs
 tools/test-kabine.mjs
+tools/test-geschehen.mjs
+tools/test-geschehen-lan.mjs

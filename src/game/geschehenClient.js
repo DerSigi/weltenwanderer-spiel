@@ -4,6 +4,7 @@ import { baueOrt, PORTALFARBE } from './geschehenWelt.js';
 import { createGeschehenHud } from '../ui/geschehenHud.js';
 import { createHaendlerFenster } from '../ui/haendler.js';
 import { maleSymbol } from '../ui/symbolBild.js';
+import { symbol } from '../ui/symbole.js';
 import { AUFTRAG, AUFTRAG_NAME, REICHWEITE, RUECKKEHR } from '../net/geschehenWerte.js';
 
 const hex = n => '#' + n.toString(16).padStart(6, '0'), GOLD = '#f3cb6b', ROT = '#ff8f7d', PORTAL = '#6fe0cf', LILA = hex(PORTALFARBE.beuteportal);
@@ -79,7 +80,7 @@ export function createGeschehen(o) {
     gejagt: m => { if (m.id === me.id) { hud.ansage('kopfgeld', 'Auf dich ist ein Kopfgeld ausgesetzt', `Ein Team weiß ungefähr, wo du bist. Überlebst du, bekommst du ${AUFTRAG.ueberlebt} Münzen`, ROT, 6500); sound.melodie([220, 208, 196], 170, 0.16); } else toast(`Auf ${o.name(m.id)} ist ein Kopfgeld ausgesetzt`, ROT); },
     entkommen: m => { if (m.id === me.id) hud.ansage('kopfgeld', 'Dem Kopfgeld entkommen', '', '#8fdca6'); },
     pass: m => { if (m.by === me.id) hud.ansage('pass', `Reisepass von ${o.name(m.id)}`, 'Bring ihn zu einem Rückkehrportal', PORTAL, 5500); else toast(`${o.name(m.by)} hat den Reisepass von ${o.name(m.id)}`, PORTAL); },
-    gefallen: m => { if (m.id !== me.id) hud.ansage('pass', `${o.name(m.id)} ist gefallen`, `Heb innerhalb von ${RUECKKEHR.passZeit / 1000} Sekunden den Reisepass auf`, PORTAL, 5500); },
+    gefallen: m => { if (m.id !== me.id) hud.ansage('pass', `${o.name(m.id)} ist gefallen`, `Der Reisepass liegt ${RUECKKEHR.passZeit / 1000} Sekunden`, PORTAL, 5500); },
     erloschen: () => hud.ansage('rueckkehr', 'Die Rückkehrportale sind erloschen', 'Ab jetzt kommt niemand mehr zurück', PORTAL),
   };
   const ENDE = { vorbei: ['Auftrag abgelaufen', ''], verloren: ['Auftrag verloren', ''], andere: ['Jemand war schneller', 'Einen Teil des Lohns bekommt ihr trotzdem'] };
@@ -113,7 +114,7 @@ export function createGeschehen(o) {
     const l = [], jetzt = serverNow(); if (game.phase !== 'match') return l;
     if (auftrag?.art === 'kopfgeld' && auftrag.p) l.push({ id: 'kopf', p: auftrag.p, symbol: 'kopfgeld', farbe: ROT, text: 'ungefähr', h: 6 });
     for (const id of auftrag?.orte || []) { const q = orte.get(id)?.o; if (!q || q.offen || q.art === 'paket' && q.getragen === me.id || q.art === 'ziel' && auftrag.st !== 'tragen') continue; l.push({ id, p: q.p, symbol: KARTE[q.art][0], farbe: GOLD, h: q.art === 'ziel' ? 3 : 1.7 }); }
-    for (const g of o.items.values()) { const it = g.userData.item; if (it.k === 'p' && freund(it.team)) l.push({ id: 'p' + it.id, p: [g.position.x, g.position.y, g.position.z], symbol: 'pass', farbe: PORTAL, h: 0.7, text: `${it.name}, noch ${Math.max(0, Math.ceil((it.bis - jetzt) / 1000))} s,` }); }
+    for (const g of o.items.values()) { const it = g.userData.item; if (it.k === 'p' && freund(it.team)) l.push({ id: 'p' + it.id, p: [g.position.x, g.position.y, g.position.z], symbol: 'pass', farbe: PORTAL, h: 0.7, text: `noch ${Math.max(0, Math.ceil((it.bis - jetzt) / 1000))} s,` }); }
     if ([...paesse.values()].includes(me.id)) { let best = null; for (const { o: q } of orte.values()) if (q.art === 'station' && (!best || weit(q.p) < weit(best.p))) best = q; if (best) l.push({ id: 'st', p: best.p, symbol: 'rueckkehr', farbe: PORTAL, h: 3.2 }); }
     for (const { o: q } of orte.values()) if (q.art === 'abwurf' && !q.offen && weit(q.p) < 260 || q.art === 'beuteportal' && weit(q.p) < 260) l.push({ id: q.id, p: q.p, symbol: KARTE[q.art][0], farbe: KARTE[q.art][1], h: 3.4 });
     return l;
@@ -136,7 +137,7 @@ export function createGeschehen(o) {
     loslassen: lass, handelt: () => !!tat && tat.art !== 'brett',
     /** Ort in Reichweite als Ziel für E, wenn nichts Näheres da ist (d = Abstand des bisherigen Ziels) */
     fokus(schon, d) {
-      if (!aktiv() || laden) return null; const jetzt = serverNow(); let best = null, bd = schon ? d : 99;
+      if (!aktiv() || laden) return null; if (tat) return { type: 'welt', nur: 1, still: 1, text: '', tu() {} }; const jetzt = serverNow(); let best = null, bd = schon ? d : 99;
       for (const z of orte.values()) { const r = z.o.art === 'haendler' ? REICHWEITE.haendler : REICHWEITE[z.o.art]; if (!r) continue; const w = weit(z.o.p); if (w > r || w * 0.6 > bd) continue; const a = angebot(z, jetzt); if (!a || a.nur && schon) continue; bd = w * 0.6; best = { type: 'welt', d: w, x: z.o.p[0], z: z.o.p[2], ...a, tu: a.nur ? () => {} : () => tu(z) }; }
       return best;
     },
@@ -153,6 +154,8 @@ export function createGeschehen(o) {
     },
     /** Marken für Kompass */
     marken: () => zuletzt.map(m => ({ x: m.p[0], z: m.p[2], color: m.farbe })),
+    /** Erklärung der Zeichen unter der großen Karte, nur was gerade auf der Karte ist */
+    legende() { const da = new Set([...orte.values()].map(z => z.o.art)); return [['brett', 'kopfgeld', 'Auftrag'], ['haendler', 'haendler', 'Händler'], ['station', 'rueckkehr', 'Rückkehrportal'], ['abwurf', 'lootdrop', 'Loot Drop'], ['beuteportal', 'beuteportal', 'Beuteportal']].filter(([a]) => da.has(a)).map(([, s, t]) => `<span>${symbol(s)}${t}</span>`).join(''); },
     /** Zeichen auf Minikarte und großer Karte: c, toM(x), Größe in Bildpunkten, gross = Karte M, dreh = Minikarte dreht sich mit */
     male(c, toX, toY, gr, dreh = 0, gross = false) {
       const jetzt = serverNow(), im = (x, z) => gross || Math.hypot(x - me.pos.x, z - me.pos.z) < 260;

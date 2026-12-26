@@ -12,6 +12,7 @@ const CSS = `
 #bigmap canvas{cursor:crosshair;border:1px solid #ffffff4d}
 #bigmap header{font-size:18px;font-weight:600;letter-spacing:.14em;text-transform:uppercase}
 #bigmap footer{font-size:14px;color:var(--hud-text-dim);display:flex;gap:16px;flex-wrap:wrap;justify-content:center;max-width:90vw}
+#bigmap .orte{display:contents}#bigmap .orte .ww-symbol{width:1.3em;height:1.3em;margin-right:.35em;color:var(--weiss)}
 #bigmap .lg i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
 #pings{position:fixed;inset:0;pointer-events:none}
 #pings .pg{position:absolute;left:0;top:0;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;
@@ -34,6 +35,7 @@ const css = (c) => '#' + ((c >>> 0) & 0xffffff).toString(16).padStart(6, '0');
  * @param o.myId       () => eigene Spieler-ID
  * @param o.send       (msg) => void
  * @param o.extras     [(ctx, toMap, einheit) => void] weitere Zeichen über den Ortsnamen
+ * @param o.legende    () => HTML mit der Erklärung dieser Zeichen, beim Öffnen gefragt
  * @param o.onToggle   (open) => void – main.js gibt Maus/Pointer-Lock frei bzw. stellt ihn wieder her
  */
 export function createTeamMap(o) {
@@ -46,6 +48,7 @@ export function createTeamMap(o) {
     <span class="lg"><i style="background:#e8483b"></i>Du</span><span class="lg"><i style="background:#4aa8ff"></i>Team</span>
     <span class="lg"><i style="background:${GAS_FARBE}"></i>Giftgas</span><span class="lg"><i style="border:2px solid #fff;width:7px;height:7px"></i>Nächster sicherer Bereich</span>
     <span class="lg"><i style="background:#e2a33b"></i>Luftschiff</span>
+    <span class="orte"></span>
     <span><kbd>Linksklick</kbd> markieren · <kbd>Rechtsklick</kbd> Markierung löschen · ${kbd('KeyM')}/<kbd>Esc</kbd> schließen</span></footer>`;
   document.body.appendChild(wrap);
   const cv = wrap.querySelector('canvas'), cx = cv.getContext('2d');
@@ -130,7 +133,7 @@ export function createTeamMap(o) {
   function setOpen(want) {
     if (want === open) return;
     open = want; wrap.classList.toggle('open', open);
-    if (open) { size = 0; draw(); }
+    if (open) { wrap.querySelector('.orte').innerHTML = o.legende?.() || ''; size = 0; draw(); }
     o.onToggle && o.onToggle(open);
   }
 
