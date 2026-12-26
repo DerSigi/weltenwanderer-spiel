@@ -100,7 +100,7 @@ function muendungsbremse(K, y, v0, v1, b, h, ri, { kammern = 3, stoff = 'stahl' 
     v += w; const d = i === kammern - 1 ? w * 1.1 : w * 0.9; K.strang(stoff, quer, v, v + d, { loecher: [kreis], fase: 0.7 }); v += d; }
 }
 /** Zweibein, nach vorn an den Vorderschaft geklappt. */
-function zweibein(K, v, y, { l = 190, b = 22, spreiz = 5 } = {}) {
+export function zweibein(K, v, y, { l = 190, b = 22, spreiz = 5 } = {}) {
   K.strang('alu', spiegel([[b / 2 - 3, y - 13, 2], [b / 2, y - 8, 1], [b / 2, y, 0.8]]), v - 16, v + 16, { fase: 0.9 }); K.bolzen('stahl', 0, y - 9, v + 9, 4.4, b + 9); K.schraube(b / 2, y - 4, v - 7, 3.6, 'x', 'inbus'); K.schraube(-b / 2, y - 4, v - 7, 5, '-x', 'schlitz', { h: 5 });
   K.beid(s => K.lage({ x: s * (b / 2 + 1), y: y - 10, v: v + 9, ry: -s * spreiz * Math.PI / 180, rx: -0.03 }, () => {
     K.kasten('alu', 0, 0, 5, 9, 13, 24, { fase: 1, r: 2 });
@@ -194,9 +194,9 @@ export function buildGrenzer({ toon, rarityColor = 0xb0b0b0 }) {
   K.mantel(A, hs, 152, 436, 2.6, (i) => i === 0 || i === 2 || i === 6 ? schlitze(160, 430, 6, 33) : i === 1 || i === 7 ? schlitze(160, 430, 6, 33, 0.28, 0.72) : i === 3 || i === 5 ? schlitze(182, 408, 5, 26, 0.24, 0.62, 2) : []);
   K.strang(A, spiegel([[13, 13, 1], [24, 26, 1], [24, 53, 1], [13, 65, 1]]), 150, 158, { fase: 1 }); K.schiene(151, 436, 71, { fuss: 7.4 }); K.beid(s => { K.schraube(s * 21.4, 24, 175, 2.6, s > 0 ? 'x' : '-x', 'inbus'); K.schraube(s * 21.4, 24, 166, 2.6, s > 0 ? 'x' : '-x', 'inbus'); });
   K.dreh('stahl', [[150, 14], [180, 14], [181, 10.4], [330, 9.6], [331, 8.8], [509, 8.8], [510, 7]], { y, abrieb: 0.6, offen: true }); K.kasten('stahl', 0, 44, 345, 21, 27, 24, { fase: 1.5 }); K.bolzen('stahl', 0, 56, 250, 2.6, 190, 'v');
-  feuerdaempfer(K, y, 512, 562, 11, 4.4); ring(K, 503, y, 8.8, rarityColor, 3);
+  K.gruppe('muendung', [0, 0, 0], () => feuerdaempfer(K, y, 512, 562, 11, 4.4)); ring(K, 503, y, 8.8, rarityColor, 3);
   magazin(K, { v0: 66, v1: 125, y0: 12, y1: -152, b: 23.5, kruemm: 17, neig: 4, rippen: 6, schacht: -32 });
-  klappvisier(K, -54, 71); klappvisier(K, 418, 71, { vorn: true }); const a = rotpunkt(K, { v: 62, y: 71, h: 36 });
+  klappvisier(K, -54, 71); klappvisier(K, 418, 71, { vorn: true }); let a; K.gruppe('optik', [0, 0, 0], () => { a = rotpunkt(K, { v: 62, y: 71, h: 36 }); });
   return K.fertig('AR-556', { muzzle: m(0, y, 562), sight: m(0, a, 42), hand: m(0, 40, 300), breite: 0.043, auswurf: m(17, 43, 84), optik: 'rotpunkt', verschluss: 'verschluss' });
 }
 
@@ -223,17 +223,19 @@ export function buildDreischlag({ toon, rarityColor = 0xb0b0b0 }) {
   K.mantel(A, achteck(23.5, 12, 67, 9, 7), 172, 478, 3, (i) => i === 2 || i === 6 ? [...schlitze(182, 470, 4, 58, 0.12, 0.42), ...schlitze(218, 434, 3, 58, 0.58, 0.88)] : i === 0 ? schlitze(182, 470, 6, 33) : [], F);
   K.strang(A, spiegel([[15, 9, 1], [26, 20, 1], [26, 60, 1], [16, 69, 1]]), 170, 178, { fase: 1 }); K.schiene(171, 478, 75, { fuss: 8 });
   K.dreh('stahl', [[170, 16], [200, 16], [202, 12], [360, 11], [361, 10], [570, 9.6], [571, 8]], { y, abrieb: 0.6, offen: true }); K.kasten('stahl', 0, 47, 400, 24, 30, 28, { fase: 1.5 }); K.bolzen('stahl', 0, 60, 300, 3.4, 200, 'v');
-  muendungsbremse(K, y, 570, 640, 25, 25, 5); ring(K, 562, y, 9.7, rarityColor, 3);
+  K.gruppe('muendung', [0, 0, 0], () => muendungsbremse(K, y, 570, 640, 25, 25, 5)); ring(K, 562, y, 9.7, rarityColor, 3);
   magazin(K, { v0: 69, v1: 143, y0: 14, y1: -128, b: 26, kruemm: 7, neig: 3, rippen: 4, schacht: -22, stoff: 'poly', fenster: false });
   klappvisier(K, -76, 75); klappvisier(K, 458, 75, { vorn: true });
   // Röhrenvisier mit klarer Durchsicht
   const a = 75 + 38, vz = 60, R = 18.6, ri = 15.6;
+  K.gruppe('optik', [0, 0, 0], () => {
   K.dreh(A, [[vz - 36, ri + 0.5], [vz - 36, R], [vz - 35, R + 1], [vz - 25, R + 1], [vz - 24, R - 0.6], [vz + 22, R - 0.6], [vz + 23, R + 1.4], [vz + 41, R + 1.4], [vz + 42, R + 0.4], [vz + 42, ri], [vz + 3, ri - 0.6]], { y: a, seg: 40, zu: true });
   for (let i = 0; i < 6; i++) K.rohr(A, vz - 34 + i * 1.5, vz - 33.2 + i * 1.5, R + 1.6, R, { y: a, seg: 40, fase: 0.2 });
   K.strang(A, spiegel([[13, 70, 0.8], [13.6, 77, 0.8], [9, 84, 2], [9, a - R + 3, 0]]), vz - 20, vz + 20, { fase: 0.8 }); for (const q of [-14, 14]) { K.rohr(A, vz + q - 5, vz + q + 5, R + 2.2, R - 1, { y: a, seg: 36 }); K.beid(s => { K.kasten(A, s * (R + 2), a, vz + q, 5, 9, 9, { fase: 0.8 }); K.schraube(s * (R + 1), a + 4.4, vz + q, 2.2, 'y', 'inbus'); }); K.schraube(13.6, 74, vz + q, 4.2, 'x', 'schlitz', { h: 3 }); }
   K.dreh(A, [[R - 2, 0], [R - 2, 8], [R + 3, 8], [R + 4, 9], [R + 10, 9], [R + 11, 8], [R + 11, 0]], { y: a, v: vz, achse: 'y', rf: (q, w, r) => r > 8.5 ? r - (Math.floor(w / Math.PI * 12) % 2) * 0.5 : r, seg: 48 }); K.dreh(A, [[R - 2, 0], [R - 2, 8], [R + 3, 8], [R + 4, 9], [R + 12, 9], [R + 13, 8], [R + 13, 0]], { y: a, v: vz, achse: 'x', rf: (q, w, r) => r > 8.5 ? r - (Math.floor(w / Math.PI * 12) % 2) * 0.5 : r, seg: 48 });
   K.bolzen('gummi', -R - 1.5, a, vz, 6, 6, 'x', { fase: 1 }); K.lage({ y: a + R + 1.6, v: vz + 41, rx: -0.25 }, () => { K.bolzen('gummi', 0, R + 1, 2, R + 0.6, 3.4, 'v', { seg: 36 }); K.bolzen('stahl', 0, 0.4, 0, 1.4, 12); });
   K.glas(0, a, vz + 34, 0, 0, { r: ri, farbe: 0xc09060, dicht: 0.12 }); K.glas(0, a, vz - 30, 0, 0, { r: ri, farbe: 0x90b0c8, dicht: 0.05 }); K.leuchtpunkt(a, vz + 30, 30, 30, 0xff1c0a, 1);
+  });
   return K.fertig('BR-7 Battle Rifle', { muzzle: m(0, y, 640), sight: m(0, a, vz - 36), hand: m(0, 40, 325), breite: 0.047, auswurf: m(18, 45, 95), optik: 'rotpunkt', verschluss: 'verschluss' });
 }
 
@@ -258,13 +260,13 @@ export function buildWespe({ toon, rarityColor = 0xb0b0b0 }) {
   K.platte(P, [[244, 12, 2], [262, 12, 2], [266, -12, 4], [257, -14, 4], [248, -2, 8]], 20, { fase: 3 }); K.beid(s => { for (let i = 0; i < 4; i++) K.platte('loch', eck(170 + i * 20, 183 + i * 20, 38.4, 42.4, 1.9), 0.8, { x: s * 20.6, fase: 0 }); });
   K.schiene(160, 262, 61, { fuss: 13 });
   K.dreh(S, [[258, 13], [264, 13], [265, 9.6], [288, 9.2], [289, 7]], { y, offen: true }); for (let i = 0; i < 3; i++) K.lage({ y, rz: i * 2.094 }, () => K.kasten(S, 0, 10.4, 276, 5, 4, 7, { fase: 0.6 }));
-  feuerdaempfer(K, y, 289, 322, 10.6, 4.8, { schlitze: 3 }); ring(K, 283, y, 9.4, rarityColor, 2.4);
+  K.gruppe('muendung', [0, 0, 0], () => feuerdaempfer(K, y, 289, 322, 10.6, 4.8, { schlitze: 3 })); ring(K, 283, y, 9.4, rarityColor, 2.4);
   // Seitlich klappbare Schulterstütze
   K.bolzen(S, -13, 34, -70, 5, 34, 'y'); K.kasten(S, 0, 34, -73, 26, 26, 8, { fase: 1.2 });
   K.beid(s => K.draht(S, [[s * 9, 44, -74], [s * 9.5, 44, -120], [s * 9.5, 42, -200], [s * 9.5, 38, -238]], 4, { k: 14 })); K.draht(S, [[0, 24, -74], [0, 14, -130], [0, -18, -200], [0, -34, -238]], 4, { k: 14 });
   K.kasten(P, 0, 43, -160, 27, 13, 96, { fase: 3, r: 4 }); K.platte(P, [[-236, 54, 3], [-236, -46, 4], [-246, -48, 4], [-250, 0, 30], [-246, 56, 4]], 32, { fase: 2.4 }); K.platte('gummi', [[-246, 54, 3], [-250, 0, 30], [-246, -47, 4], [-252, -46, 3], [-256, 0, 30], [-252, 54, 3]], 30, { fase: 1.6 });
   magazin(K, { v0: 74, v1: 109, y0: 14, y1: -172, b: 21.5, kruemm: 11, neig: 3, stoff: S, rippen: 0, schacht: -28 });
-  const a = rotpunkt(K, { v: 40, y: 61, h: 31, b: 27, hoch: 23, l: 38, haube: 13 }); klappvisier(K, 246, 61, { vorn: true });
+  let a; K.gruppe('optik', [0, 0, 0], () => { a = rotpunkt(K, { v: 40, y: 61, h: 31, b: 27, hoch: 23, l: 38, haube: 13 }); }); klappvisier(K, 246, 61, { vorn: true });
   return K.fertig('MPK-9', { muzzle: m(0, y, 322), sight: m(0, a, 22), hand: m(0, 26, 208), breite: 0.045, auswurf: m(16, 39, 85), optik: 'rotpunkt', verschluss: 'verschluss' });
 }
 
@@ -285,11 +287,13 @@ export function buildHornisse({ toon, rarityColor = 0xb0b0b0 }) {
   K.strang(S, spiegel([[10, 68, 0], [8.6, 70.4, 0.8]]), -112, 20, { fase: 1 }); for (let i = 0; i < 7; i++) K.kasten(S, 0, 70.6, -100 + i * 9, 14, 0.9, 3, { fase: 0.3 }); K.deckel(S, [[-9, -122, 2], [9, -122, 2], [7, -113, 2], [-7, -113, 2]], 66, 72.5, { fase: 0.8 }); K.beid(s => { for (const v of [-20, 8]) K.schraube(s * 12.4, 69, v, 2.4, 'y', 'inbus', { h: 0.6 }); });
   for (let i = 0; i < 3; i++) K.platte(S, eck(50 + i * 48, 82 + i * 48, 70, 75, 2.4), 1.4, { x: 21.3, fase: 0.6 }); K.bolzen(S, 0, 63, 197, 5, 44); K.beid(s => taste(K, s, 20.5, 70, 40, 7, 10, {})); K.schiene(66, 186, 91, { fuss: 9, stoff: S });
   // Kimme: Lochvisier auf Stellschiene
+  K.gruppe('optik', [0, 0, 0], () => {
   K.kasten(S, 0, 85, 48, 26, 5, 24, { fase: 0.8 }); K.beid(s => K.platte(S, [[40, 86, 1], [58, 86, 1], [55, 104, 2], [44, 106, 2]], 2.6, { x: s * 10.6, fase: 0.7 })); K.strang(S, spiegel([[4, 87, 0.5], [4, 92, 1.5], [7.4, 97, 2.5], [7.4, 107, 3.5], [3.4, 109.6, 2]]), 47, 50, { fase: 0.6, loecher: [kreis(0, 102, 5, 26)] }); K.dreh(S, [[0, 5.4], [5, 5.4], [6, 4.6], [6, 0]], { x: 10.6, y: 93, v: 48, achse: 'x', seg: 24, rf: (a, w, r) => r > 5 ? r - (Math.floor(w / Math.PI * 12) % 2) * 0.5 : r });
+  });
   // Lauf, Gasrohr, Korn
   K.dreh(S, [[196, 17], [216, 17], [217, 13], [300, 12.4], [301, 11], [560, 9.6], [561, 8]], { y, offen: true, abrieb: 0.7 }); K.dreh(S, [[196, 11], [432, 11], [433, 12.6], [446, 12.6], [447, 11], [452, 0]], { y: 24, seg: 22 });
   K.platte(S, [[404, 14, 3], [438, 14, 3], [438, 62, 3], [430, 66, 2], [412, 66, 2], [404, 60, 3]], 24, { fase: 2 }); K.platte(S, [[410, 64, 0], [432, 64, 0], [428, 92, 2], [416, 92, 2]], 9, { fase: 1 }); K.bolzen(S, 0, 97, 422, 1.05, 11, 'y', { fase: 0.2 }); K.beid(s => K.platte(S, [[414, 88, 0.5], [430, 88, 0.5], [428, 110, 2.5], [418, 110, 2.5]], 1.8, { x: s * 6.4, fase: 0.5 })); K.kasten(S, 0, 90, 422, 14.4, 4, 15, { fase: 0.6 });
-  feuerdaempfer(K, y, 563, 612, 11.6, 4.6, { schlitze: 6 }); ring(K, 552, y, 9.7, rarityColor, 3);
+  K.gruppe('muendung', [0, 0, 0], () => feuerdaempfer(K, y, 563, 612, 11.6, 4.6, { schlitze: 6 })); ring(K, 552, y, 9.7, rarityColor, 3);
   // Tragegriff, seitlich weggeklappt
   K.lage({ y, v: 226, rz: 1.05 }, () => { K.rohr(S, -8, 8, 17, 12, { seg: 28 }); K.draht(S, [[0, 15, 0], [0, 30, 0], [0, 42, 6], [0, 44, 22]], 3.6, { k: 16 }); K.huelle('gummi', [[16, 13], [22, 17], [60, 18], [98, 17], [104, 13]].map(([v, t]) => ({ v, y: 44, b: t, t: t + 3, w: 90, e: 2.6 })), { n: 18, fase: 1.6 }); for (let i = 0; i < 6; i++) K.kasten('gummi', 0, 34.6, 34 + i * 10, 13, 2, 4, { fase: 0.6 }); });
   // Handschutz unten, Hitzeblech oben
@@ -329,7 +333,7 @@ export function buildFalkenauge({ toon, rarityColor = 0xb0b0b0 }) {
   K.mantel(A, [[-13, -6], [13, -6], [22.5, 4], [22.5, 27], [18, 32], [-18, 32], [-22.5, 27], [-22.5, 4]], 228, 470, 3.2, (i) => i === 2 || i === 6 ? schlitze(240, 460, 5, 33, 0.3, 0.65) : i === 1 || i === 7 ? schlitze(240, 460, 5, 33, 0.3, 0.7) : i === 0 ? schlitze(240, 390, 3, 33, 0.35, 0.65) : [], { ohne: [4], ...O }); K.strang(A, [[-14, -7, 1], [14, -7, 1], [23, 3, 1], [23, 28, 1], [18, 32, 1], [14, 30, 0.5], [14, 12, 6], [-14, 12, 6], [-14, 30, 0.5], [-18, 32, 1], [-23, 28, 1], [-23, 3, 1]], 466, 474, { fase: 1, ...O });
   // Kannelierter Lauf mit Mündungsbremse
   const l = [[214, 15], [262, 15], [280, 12.6], [300, 12.3], [301, 12.3], [330, 12.2], [740, 10.9], [760, 10.8], [762, 10.8], [784, 10.6], [785, 9]];
-  K.dreh(S, l, { y, seg: 48, offen: true, glatt: 34, abrieb: 0.6, rf: (a, w, r) => a > 310 && a < 750 && Math.cos(w * 6) > 0.35 ? r - 1.9 * Math.min(1, (Math.cos(w * 6) - 0.35) * 2.4) : r }); muendungsbremse(K, y, 785, 862, 27, 25, 5.6, { kammern: 3 }); ring(K, 772, y, 10.7, rarityColor, 3);
+  K.dreh(S, l, { y, seg: 48, offen: true, glatt: 34, abrieb: 0.6, rf: (a, w, r) => a > 310 && a < 750 && Math.cos(w * 6) > 0.35 ? r - 1.9 * Math.min(1, (Math.cos(w * 6) - 0.35) * 2.4) : r }); K.gruppe('muendung', [0, 0, 0], () => muendungsbremse(K, y, 785, 862, 27, 25, 5.6, { kammern: 3 })); ring(K, 772, y, 10.7, rarityColor, 3);
   // Schaft hinten: Rückgrat, Wangenauflage, verstellbare Kappe
   K.strang(A, spiegel([[12, 6, 2], [18, 12, 2], [18, 32, 3], [12, 38, 3]]), -300, -68, { fase: 1.6, ...O }); K.platte(A, [[-190, 12, 2], [-316, 12, 1], [-316, -72, 6], [-296, -76, 6], [-268, -58, 8], [-226, -20, 14], [-186, 2, 8]], 27, { fase: 2.4, ...O, loecher: [[[-304, 0, 5], [-304, -50, 5], [-286, -52, 5], [-240, -10, 6], [-240, 0, 4]]] });
   K.platte('poly', [[-262, 44, 4], [-262, 62, 7], [-132, 62, 8], [-118, 50, 4], [-118, 44, 3]], 36, { fase: 6, ...O }); K.beid(s => { for (const v of [-232, -154]) K.bolzen('blank', s * 7, 40, v, 3.6, 20, 'y', { hell: 0.7 }); }); K.dreh(S, [[0, 8], [7, 8], [8, 7], [8, 0]], { x: 18, y: 24, v: -190, achse: 'x', seg: 36, rf: (a, w, r) => r > 7.5 ? r - (Math.floor(w / Math.PI * 12) % 2) * 0.7 : r });
@@ -339,6 +343,7 @@ export function buildFalkenauge({ toon, rarityColor = 0xb0b0b0 }) {
   zweibein(K, 428, -6, { l: 215, b: 26, spreiz: 4 });
   // Zielfernrohr: Mittelrohr 34 mm, Okular hinten, Objektiv vorn
   const a = 87, T = { y: a, seg: 44 };
+  K.gruppe('optik', [0, 0, 0], () => {
   K.dreh(A, [[-92, 19.5], [-92, 21.6], [-90.5, 22.8], [-58, 22.8], [-57, 21.8], [-55, 21.8], [-54, 22.6], [-34, 22.6], [-20, 17], [26, 17], [200, 17], [226, 27], [228, 28.6], [296, 28.6], [297.5, 27.6], [297.5, 25.6], [240, 25]], { ...T, offen: true, rf: (q, w, r) => q > -54.5 && q < -33 && r > 22.5 ? r - (Math.floor(w / Math.PI * 11) % 2) * 0.9 : r });
   K.dreh(A, [[-70, 18.4], [-92, 19.5]], { ...T, offen: true, hell: 0.4 }); K.dreh('gummi', [[-99, 20.4], [-99, 23], [-97, 24.2], [-84, 23.6], [-83, 22]], { ...T, offen: true }); K.dreh('gummi', [[-83, 22], [-99, 20.4]], { ...T, offen: true });
   K.kasten('lack', 0, a + 22.8, -44, 1.6, 0.5, 8, { fase: 0.1 }); K.rohr(A, 64, 118, 19.6, 16, { ...T });
@@ -346,6 +351,7 @@ export function buildFalkenauge({ toon, rarityColor = 0xb0b0b0 }) {
   for (let i = 0; i < 9; i++) K.lage({ y: a + 22.3, v: 91, ry: (i - 4) * 0.3 }, () => K.kasten('lack', 0, 0, -13.05, 0.6, i % 4 ? 1.2 : 2, 0.4, { fase: 0 }));
   for (const v of [38, 160]) { K.strang(A, spiegel([[13, 55.6, 0.8], [13.6, 62, 0.8], [9.6, 67, 1.5], [9.6, a - 14, 0]]), v - 10, v + 10, { fase: 0.8 }); K.rohr(A, v - 10, v + 10, 21.6, 16.5, { ...T, fase: 0.8 }); K.beid(s => { K.kasten(A, s * 21.6, a, v, 7, 11, 20, { fase: 0.9 }); for (const q of [-5.5, 5.5]) K.schraube(s * 21.8, a + 5.4, v + q, 2.3, 'y', 'inbus', { h: 1.4 }); }); K.schraube(13.4, 59, v, 5, 'x', 'inbus', { h: 4 }); }
   K.glas(0, a, -72, 0, 0, { r: 18.6, farbe: 0x141a24, dicht: 0.93 }); K.glas(0, a, 286, 0, 0, { r: 25.4, farbe: 0x2a1c3a, dicht: 0.9 });
+  });
   return K.fertig('AWR .300', { muzzle: m(0, y, 862), sight: m(0, a, -92), hand: m(0, 13, 300), breite: 0.045, auswurf: m(18, 38, 112), optik: 'fernrohr', verschluss: 'verschluss' });
 }
 
@@ -380,7 +386,7 @@ export function buildFlintbuechse({ toon, rarityColor = 0xb0b0b0 }) {
     K.rohr(S, 330, 338, 17, 13.3, { y: 8, seg: 32 }); K.rohr(S, 510, 516, 17, 13.3, { y: 8, seg: 32 }); K.beid(s => K.kasten(S, s * 14.6, 12, 285, 2.2, 8, 110, { fase: 0.5, hell: 1.4 }));
   });
   // Lochkimme und Kornsattel mit Tritiumpunkt
-  K.schiene(50, 108, 61, { fuss: 7, stoff: S }); K.kasten(S, 0, 63, 66, 22, 5, 20, { fase: 0.8 }); K.beid(s => K.platte(S, [[57, 64, 1], [76, 64, 1], [72, 80, 2], [61, 82, 2]], 2.6, { x: s * 10.4, fase: 0.7 })); K.strang(S, spiegel([[4, 65, 0.5], [4, 67, 1], [7.4, 71, 2.5], [7.4, 81, 3.5], [3.4, 83.6, 2]]), 64.5, 67.5, { fase: 0.6, loecher: [kreis(0, 76, 5.2, 26)] });
+  K.schiene(50, 108, 61, { fuss: 7, stoff: S }); K.gruppe('optik', [0, 0, 0], () => { K.kasten(S, 0, 63, 66, 22, 5, 20, { fase: 0.8 }); K.beid(s => K.platte(S, [[57, 64, 1], [76, 64, 1], [72, 80, 2], [61, 82, 2]], 2.6, { x: s * 10.4, fase: 0.7 })); K.strang(S, spiegel([[4, 65, 0.5], [4, 67, 1], [7.4, 71, 2.5], [7.4, 81, 3.5], [3.4, 83.6, 2]]), 64.5, 67.5, { fase: 0.6, loecher: [kreis(0, 76, 5.2, 26)] }); });
   K.strang(S, spiegel([[12.8, 34, 4], [12.8, 42, 4], [7, 49, 3]]), 672, 694, { fase: 1 }); K.platte(S, [[673, 46, 1], [693, 46, 1], [690, 66, 1], [684, 76, 0.4], [681.5, 76, 0.4]], 2.4, { fase: 0.4 }); K.beid(s => K.platte(S, [[674, 47, 1], [692, 47, 1], [690, 80, 3], [680, 80, 3]], 1.8, { x: s * 6.6, fase: 0.5 })); K.bolzen('glut', 0, 73.6, 681.4, 0.8, 0.5, 'v', { fase: 0, farbe: TRITIUM, hell: 0.6 });
   // Patronenhalter links
   K.platte('poly', eck(76, 226, 4, 34, 3), 4, { x: -19.6, fase: 1.2 }); for (let i = 0; i < 6; i++) { const v = 88 + i * 25; K.dreh('lack', [[-14, 0], [-14, 9.4], [-13, 10.1], [38, 10.1], [40, 9], [40, 0]], { x: -32, y: 8, v, achse: 'y', seg: 20, farbe: 0x7d1f18, hell: 0.55, kante: 0 }); K.dreh('messing', [[-27, 0], [-27, 10.4], [-26.4, 11.2], [-25, 11.2], [-24.6, 10.3], [-12, 10.3], [-11.6, 9.8]], { x: -32, y: 8, v, achse: 'y', seg: 20, offen: true }); K.bolzen('kupfer', -32, -19.2, v, 3, 0.8, 'y', { fase: 0.2 }); for (const h of [10, 28]) K.dreh('gummi', [[h - 4, 10], [h - 4, 11.6], [h + 4, 11.6], [h + 4, 10]], { x: -32, y: 0, v, achse: 'y', seg: 20, zu: true }); }
@@ -469,6 +475,6 @@ export function buildSternbrecher({ toon, rarityColor = 0xb0b0b0 }) {
   K.beid(s => { for (let i = 0; i < 3; i++) K.bolzen('loch', s * 20.1, 42, -206 - i * 26, 4, 0.8, 'x', { fase: 0 }); });
   // Energiezelle
   K.gruppe('magazin', [0, -22, 106], () => { K.platte(P, [[76, 16, 2], [78, -96, 4], [140, -92, 4], [138, 16, 2]], 27, { fase: 2 }); K.beid(s => { K.platte(A, [[84, -84, 3], [133, -81, 3], [131, -30, 3], [84, -30, 3]], 2, { x: s * 14, fase: 0.8, ...C }); K.platte('glut', [[90, -76, 1.4], [93, -76, 1.4], [93, -36, 1.4], [90, -36, 1.4]], 0.6, { x: s * 15, fase: 0.1, farbe: LICHT, hell: 0.28 }); for (let i = 0; i < 5; i++) K.kasten('loch', s * 15, -40 - i * 8, 113, 0.5, 3, 28, { fase: 0 }); }); K.platte('gummi', [[73, -94, 3], [145, -89.6, 3], [145, -100, 4], [73, -105, 4]], 31, { fase: 2 }); K.beid(s => K.kasten('kupfer', s * 6, 16.4, 106, 4, 1.4, 34, { fase: 0.4 })); K.schrift('ZELLE 40', 1, 14.1, -25, 88, 4.4, { hell: 0.5 }); });
-  klappvisier(K, 424, 78, { vorn: true }); const a = rotpunkt(K, { v: 56, y: 78, h: 38, b: 35, hoch: 28, l: 60, haube: 26, art: 1 });
+  klappvisier(K, 424, 78, { vorn: true }); let a; K.gruppe('optik', [0, 0, 0], () => { a = rotpunkt(K, { v: 56, y: 78, h: 38, b: 35, hoch: 28, l: 60, haube: 26, art: 1 }); });
   return K.fertig('XM-E1 Energiegewehr', { muzzle: m(0, y, 604), sight: m(0, a, 28), hand: m(0, 20, 300), breite: 0.05, auswurf: m(23, 44, 100), optik: 'rotpunkt' });
 }

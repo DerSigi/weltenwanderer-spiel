@@ -3,7 +3,8 @@
 // Ob er es wagt, hängt an der Persönlichkeit (botTypen.js: druck, mut). Test: node tools/test-bots-messer.mjs
 import { Vector3 } from 'three';
 import { HIEBE, vonHinten } from '../game/nahkampf.js';
-import { WEAPONS, fullReloadTime } from '../game/weapons.js';
+import { fullReloadTime } from '../game/weapons.js';
+import { waffeMit } from '../game/aufsaetze.js';
 import { MESSER_IDS, NUR_FUER } from './skinIds.js';
 import { richte } from './botZielen.js';
 import { gehen, treib, flach, TEMPO } from './botWege.js';
@@ -72,5 +73,5 @@ export function messerWeg(bot, netz, o, now) {
 /** Beim Ziehen bricht das Nachladen ab wie beim Menschen, nach dem Wegstecken beginnt es von vorn. */
 export function messerPause(bot, now, sofort) {
   const { ai } = bot; if (ai.messer) { if (ai.laden > now) { ai.laden = 0; ai.messer.nachher = true; } } const m = ai.messer;
-  if (wegstecken(bot, now, sofort)) { ai.schussT = Math.max(ai.schussT, now + 450); if (m.nachher) ai.laden = now + fullReloadTime(WEAPONS[ai.w]) * 1000; }
+  if (wegstecken(bot, now, sofort)) { ai.schussT = Math.max(ai.schussT, now + 450); if (m.nachher) ai.laden = now + fullReloadTime(waffeMit(ai.w, ai.auf || bot.state.inv?.[ai.slot]?.x)) * 1000; }
 }

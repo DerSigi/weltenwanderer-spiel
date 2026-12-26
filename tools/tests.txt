@@ -23,6 +23,9 @@ tools/test-bombenklang.mjs
 tools/test-flugtruhenklang.mjs
 tools/test-siegerehrung.mjs
 tools/test-schild.mjs
+tools/test-aufsaetze.mjs
+tools/test-ruestung.mjs
+tools/test-inventar.mjs
 tools/test-messer.mjs
 tools/test-ansehen.mjs
 tools/test-waffenskins.mjs

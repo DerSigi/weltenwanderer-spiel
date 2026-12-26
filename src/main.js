@@ -14,6 +14,12 @@ import { Collision } from './game/collision.js';
 import { grundrisse, kartenBild as luftbildBauen } from './game/kartenbild.js';
 import { createMinimap, GAS_FARBE } from './game/minimap.js';
 import { WEAPONS, RARITIES, AMMO, weaponModel, waffenDef } from './game/weapons.js';
+import { AUFSAETZE, PLATZ_NAMEN, waffeMit } from './game/aufsaetze.js';
+import { RUESTUNG, TEILE, abgefangen, beschaedigt } from './game/ruestung.js';
+import { createInventar } from './game/inventar.js';
+import { createInventarFenster } from './ui/inventar.js';
+import { aufsatzModell } from './weapons/aufsatzModelle.js';
+import { ruestungsModell } from './weapons/ruestungsModelle.js';
 import { messerById } from './weapons/messer.js';
 import { setzeWelt } from './weapons/haut.js';
 import { waffeStufe } from './game/waffeFern.js';
@@ -206,6 +212,7 @@ const me = {
   hp: 100, shield: 0, alive: true, inMatch: false, kills: 0, inv: [null, null], slot: 0, ammo: {}, reloadT: 0, fireCd: 0, burst: 0, ads: false, fly: false,
   surface: SURFACES.grass, moving: false, sprint: false, air: null, mantle: null, lastGround: 0, jumpBuf: -1, jumped: false, spectate: null,
   meds: {}, bleed: { light: false, heavy: false }, using: null, deathT: -1, trailT: 0, down: null, helping: null,
+  ruest: {}, tasche: [],
 };
 me.pos.y = heightAt(me.pos.x, me.pos.z);
 const haltung = new Haltung(), anlauf = new Anlauf(), sichtfeld = new Sichtfeld(), blickruhe = new Blickruhe(), abstand = new Abstand(); // Ducken, Sprint-Anlauf, Bildwinkel nach Tempo, ruhiger Blick an Kanten
@@ -275,6 +282,7 @@ function tasteRunter(e) {
     const n = /^Digit([1-9])$/.exec(e.roh); if (n) { halten.abbrechen(); rad.fertig(+n[1] - 1); return; }
     if (e.code === 'Escape') { radZu(); return; } if (e.code === 'WheelDown') { rad.dreh(e.roh === 'WheelUp' ? -1 : 1); return; }
   }
+  if (e.code === 'Escape' && inventarFenster.offen) { inventarFenster.schliesse(); return; }
   if (e.code === 'Escape') { menue.open('runde'); return; }
   if (e.code === 'KeyM' && !(game.phase === 'lobby' && me.id === game.host)) { teamMap.open(); return; }
   if (e.code === 'Space') {
@@ -312,6 +320,8 @@ function tasteRunter(e) {
     case 'Digit5': startMed('tourniquet'); break;
     case 'Digit6': startMed('medkit'); break;
     case 'Digit7': startMed('supply'); break;
+    case 'Digit8': startMed('flick'); break;
+    case 'Tab': if (inventarErlaubt()) inventarFenster.schalte(); break;
     case 'KeyL': if (game.phase === 'lobby' || (net.local && !game.botCount)) spawnPracticeLoot(); break;
     case 'Digit1': switchSlot(0); break;
     case 'Digit2': switchSlot(1); break;
@@ -327,7 +337,7 @@ function tasteHoch(code) {
 }
 addEventListener('keyup', e => tasteHoch(Tasten.hoch(e.code)));
 addEventListener('blur', () => { radZu(); Tasten.alleLos(); for (const k in keys) keys[k] = false; fireHeld = adsHeld = false; stopHelp(); modus.kauf?.loslassen(); });
-addEventListener('wheel', e => { if (!started || !e.deltaY || menue.isOpen() || lobby.visible) return; const t = e.deltaY < 0 ? 'WheelUp' : 'WheelDown'; tasteRunter(Tasten.runter(e, t)); tasteHoch(Tasten.hoch(t)); }, { passive: false });
+addEventListener('wheel', e => { if (!started || !e.deltaY || menue.isOpen() || lobby.visible || inventarFenster.offen) return; const t = e.deltaY < 0 ? 'WheelUp' : 'WheelDown'; tasteRunter(Tasten.runter(e, t)); tasteHoch(Tasten.hoch(t)); }, { passive: false });
 addEventListener('contextmenu', e => e.preventDefault());
 /** Schießen (Mouse0) und Zielen (Mouse2), egal auf welcher Taste sie liegen */
 function mausRunter(code) {
@@ -343,6 +353,7 @@ addEventListener('mousedown', e => {
   const t = Tasten.runter(e, 'Mouse' + e.button);
   if (imBild) {
     if (teamMap.isOpen()) return;
+    if (inventarFenster.offen) { inventarFenster.schliesse(); return; } // Klick in die freie Mitte
     if (e.button === 1) e.preventDefault();
     sound.init();
     dragging = true;
@@ -383,7 +394,17 @@ function startSlide() {
 }
 
 // ---------- Inventar ----------
-function currentWeapon() { const it = me.inv[me.slot]; return it ? { ...it, def: WEAPONS[it.w] } : null; }
+// Eigenes Inventar mit Aufsätzen und Rüstung (src/game/inventar.js)
+const inventar = createInventar({ me, send: m => net.send(m), capMult: () => gear.capMult(), toast: (...a) => toast(...a), klang: () => sound.pickup(), neu: () => { refreshHeldModels(); hudInventory(); }, wurf: vorDieFuesse, fest: () => !!modus.aktiv,
+  aufbau: w => meinAufbau(w), gearRaus: slot => gear.raus(slot) });
+/** Aufsätze aus der Werkbank. Im Waffenspiel und Surfen haben alle dieselbe Waffe ohne Aufsätze. */
+const meinAufbau = (w) => (['gungame', 'surf'].includes(modus.aktiv?.id) ? [] : Fortschritt.getAufbau(w));
+/** Ablageort 1,6 m vor den Füßen, vor einer Wand entsprechend näher */
+function vorDieFuesse() {
+  const f = new THREE.Vector3(-Math.sin(me.yaw), 0, -Math.cos(me.yaw)), h = col.raycast(tmpV.copy(me.pos).setY(me.pos.y + 0.6), f, 1.9), d = h ? Math.max(0, h.distance - 0.3) : 1.6;
+  return { x: me.pos.x + f.x * d, z: me.pos.z + f.z * d, y: me.pos.y };
+}
+const currentWeapon = () => inventar.jetzt();
 /** Messer in der Hand: Platz 3 gewählt oder der gewählte Waffenplatz ist leer. Im Fahrzeug bleibt es stecken. */
 function haltMesser() { return !me.inv[me.slot] && !me.sitz; }
 /** Kennung dessen, was man in der Hand hält: Waffe, 'messer:<skin>' oder null. */
@@ -398,37 +419,20 @@ function startReload() {
   me.reloadT = me.reloadDur = reloadDuration(w.def, w.ammo); egoWaffe.nachladen(w.def, w.ammo);
 }
 function finishReload() {
-  const it = me.inv[me.slot]; if (!it) return; const d = WEAPONS[it.w];
+  const it = me.inv[me.slot]; if (!it) return; const d = inventar.def(it);
   // Schrotflinte mit Röhrenmagazin: Patrone für Patrone, Schießen bricht ab
   const take = Math.min(d.rl === 'shell' ? 1 : d.mag - it.ammo, me.ammo[d.ammo] || 0); it.ammo += take; me.ammo[d.ammo] -= take; hudInventory();
   if (d.rl === 'shell' && it.ammo < d.mag && me.ammo[d.ammo] > 0) { me.reloadT = me.reloadDur = d.reload; egoWaffe.nachladen(d, it.ammo); }
 }
-function give(item) {
-  if (item.k === 'g') { gear.give(item); return; }
-  if (item.k === 'm') {
-    const max = Math.round(MEDS[item.m].max * gear.capMult()), have = me.meds[item.m] || 0, take = Math.min(item.n, max - have);
-    me.meds[item.m] = have + take; if (item.n - take > 0) net.send({ t: 'drop', k: 'm', m: item.m, n: item.n - take, x: me.pos.x, z: me.pos.z, y: me.pos.y });
-    toast(`+${take} ${MEDS[item.m].name}`, '#9fe3a0'); sound.pickup(); hudInventory(); return;
-  }
-  if (item.k === 'a') {
-    const max = Math.round(AMMO[item.a].max * gear.capMult()), have = me.ammo[item.a] || 0, take = Math.min(item.n, max - have);
-    me.ammo[item.a] = have + take; if (item.n - take > 0) net.send({ t: 'drop', k: 'a', a: item.a, n: item.n - take, x: me.pos.x, z: me.pos.z, y: me.pos.y });
-    toast(`+${take} ${AMMO[item.a].name}`, '#e9dcb0'); sound.pickup(); hudInventory(); return;
-  }
-  let slot = me.inv[me.slot] || me.slot === MESSERPLATZ ? me.inv.findIndex(x => !x) : me.slot;
-  if (slot < 0) { if (me.slot === MESSERPLATZ) me.slot = me.waffenplatz || 0; dropCurrent(); slot = me.slot; }
-  me.inv[slot] = { w: item.w, ammo: item.mag ?? WEAPONS[item.w].mag }; me.slot = slot; me.reloadT = 0;
-  refreshHeldModels(); hudInventory();
-  const d = WEAPONS[item.w]; toast(`${d.name} aufgehoben`, RARITIES[d.rarity].css); sound.pickup();
-}
-function dropCurrent() {
-  if (modus.aktiv) return; // feste Ausrüstung
-  const it = me.inv[me.slot]; if (!it) return;
-  me.inv[me.slot] = null; me.reloadT = 0;
-  const f = new THREE.Vector3(-Math.sin(me.yaw), 0, -Math.cos(me.yaw));
-  net.send({ t: 'drop', k: 'w', w: it.w, mag: it.ammo, x: me.pos.x + f.x * 1.2, z: me.pos.z + f.z * 1.2, y: me.pos.y });
-  refreshHeldModels(); hudInventory();
-}
+// Fenster dazu (src/ui/inventar.js): im Battle Royale und auf dem Übungsplatz. In den anderen Spielarten zeigt Tab wie bisher den Punktestand.
+const inventarErlaubt = () => me.alive && !me.down && !me.air && !me.emote && !modus.aktiv && !lobby.visible && !menue.isOpen() && !teamMap.isOpen() && !wiederholung.aktiv && ['match', 'lobby'].includes(game.phase);
+const BITTE = { heil: 'Hat jemand Heilmittel für mich?', waffe: 'Ich brauche eine Waffe' };
+const inventarFenster = createInventarFenster({ me, inventar, esc, items: () => items.values(), aufheben: id => net.send({ t: 'pickup', id }), liste: () => spielerTabelle(40), heile: kind => startMed(kind), waehle: i => switchSlot(i),
+  mitspieler: () => [...remotes.values()].filter(r => r.alive && r.hasPos && !r.down && isMate(r)).map(r => ({ id: r.id, name: r.name, farbe: teamCss(r.team), weit: r.cur.distanceTo(me.pos) })).sort((a, b) => a.weit - b.weit),
+  get gear() { return gear; }, bitte: was => { const d = inventar.jetzt()?.def; net.send({ t: 'chat', kanal: 'team', text: was === 'muni' && d ? `Ich brauche Munition: ${AMMO[d.ammo].name}` : BITTE[was] }); toast('Dein Team weiß Bescheid'); },
+  maus: frei => { firing = fireHeld = adsHeld = dragging = false; if (frei) { if (isLocked()) document.exitPointerLock(); } else if (!dragMode && !lobby.visible && !menue.isOpen() && !chat.offen) lock(true); } });
+function give(item) { if (item.k === 'g') gear.give(item); else inventar.nimm(item); }
+function dropCurrent() { if (me.slot < 2) inventar.lege({ k: 'w', platz: me.slot }); } // feste Ausrüstung bleibt, siehe inventar.js
 function spawnPracticeLoot() {
   const f = new THREE.Vector3(-Math.sin(me.yaw), 0, -Math.cos(me.yaw));
   net.send({ t: 'spawnLoot', x: me.pos.x + f.x * 3, z: me.pos.z + f.z * 3, y: me.pos.y });
@@ -436,6 +440,7 @@ function spawnPracticeLoot() {
 function startMed(kind) {
   if (!me.alive || me.down || me.air || me.using || !(me.meds[kind] > 0)) { if (!(me.meds[kind] > 0)) toast(`Kein ${MEDS[kind].name} dabei`, '#e8a03b'); return; }
   if (kind === 'medkit' && me.hp >= 100 && !me.bleed.light) { toast('Du bist nicht verletzt'); return; }
+  if (kind === 'flick' && !beschaedigt(me.ruest)) { toast(TEILE.some(n => me.ruest?.[n]) ? 'Deine Rüstung ist heil' : 'Du trägst keine Rüstung'); return; }
   if (kind === 'supply' && me.hp >= 100 && me.shield >= 100) { toast('Leben und Schild sind voll'); return; }
   me.using = { kind, t: 0, dur: MEDS[kind].time * gear.healMult() }; me.reloadT = 0; sound.reload();
 }
@@ -454,7 +459,7 @@ function updateMed(dt) {
   u.t += dt;
   if (u.t >= u.dur) { me.meds[u.kind]--; net.send({ t: 'heal', kind: u.kind }); me.using = null; hudInventory(); sound.pickup(); }
 }
-function clearInventory() { setTimeout(hudBleed, 0); me.meds = {}; me.bleed = { light: false, heavy: false }; me.using = null; me.inv = [null, null]; me.ammo = {}; me.slot = 0; me.reloadT = 0; gear.reset(); refreshHeldModels(); hudInventory(); }
+function clearInventory() { setTimeout(hudBleed, 0); me.meds = {}; me.bleed = { light: false, heavy: false }; me.using = null; me.inv = [null, null]; me.ammo = {}; me.slot = 0; me.reloadT = 0; inventar.leeren(); gear.reset(); refreshHeldModels(); hudInventory(); }
 
 // Waffe in der Ich-Ansicht: die eigene oder beim Zuschauen die des beobachteten Spielers
 let bodyWeapon = null, egoKey = null;
@@ -463,16 +468,16 @@ function refreshHeldModels() {
   egoKey = null; bodyWeapon?.parent?.remove(bodyWeapon); bodyWeapon = null;
   if (me.slot !== MESSERPLATZ) me.waffenplatz = me.slot; const w = inHand(); if (!w || !myModel) return;
   if (haltMesser()) nahkampf.gezogen();
-  bodyWeapon = weaponModel(w); /* nur Schatten, darum ohne Waffen-Skin */ bodyWeapon.traverse(o => { if (o.isMesh) { o.material = GEIST; o.castShadow = true; o.userData.fremd = true; } });
+  bodyWeapon = weaponModel(w, me.inv[me.slot]?.auf); /* nur Schatten, darum ohne Waffen-Skin */ bodyWeapon.traverse(o => { if (o.isMesh) { o.material = GEIST; o.castShadow = true; o.userData.fremd = true; } });
   myModel.userData.parts.handR.add(bodyWeapon);
 }
 /** Waffe mit dem Skin ihres Besitzers, wie egoWaffe.js sie kennt: '<Waffe>@<Satz>'. */
 const mitHaut = (id, haut) => (id && haut?.[id] ? id + '@' + haut[id] : id);
 function egoWaffeWaehlen(r) {
-  const it = me.inv[me.slot], id = r ? r.wid : me.alive ? inHand() : null, haut = r ? r.haut : me.haut, key = r ? r.id + ':' + mitHaut(id, haut) + ':' + r.skin : 'ich:' + me.slot + ':' + mitHaut(id, haut);
+  const it = me.inv[me.slot], id = r ? r.wid : me.alive ? inHand() : null, auf = r ? r.wx : it?.auf, mit = mitHaut(id, r ? r.haut : me.haut), key = (r ? r.id + ':' + mit + ':' + r.skin : 'ich:' + me.slot + ':' + mit) + ':' + (auf || '');
   if (key === egoKey) return; egoKey = key;
   egoWaffe.setAermel(r ? jackenFarbe(skinById(r.skin), r.color) : jackenFarbe(skinById(me.skin), me.color));
-  egoWaffe.setWaffe(mitHaut(id, haut), id ? waffenDef(id) : null, r ? WEAPONS[id]?.mag : it?.ammo);
+  egoWaffe.setWaffe(mit, id ? waffeMit(id, auf) || waffenDef(id) : null, r ? WEAPONS[id]?.mag : it?.ammo);
 }
 // Eigener Körper: 'ego' = ohne Kopf und Arme, 'emote' = Arme sichtbar, 'schatten' = nur Schatten, 'aus' = gar nicht
 let koerperArt = null, meinLeben = null;
@@ -548,10 +553,16 @@ function addItem(item) {
   let model, stufe;
   if (item.k === 'w') {
     const def = WEAPONS[item.w]; if (!def) return; stufe = def.rarity;
-    model = weaponModel(item.w); model.scale.setScalar(1.15); model.position.y = 0.05; model.rotation.set(0, item.id * 2.4, Math.PI / 2 - 0.06, 'YXZ'); fundmarke(g, def.rarity); // liegt auf der Seite
+    model = weaponModel(item.w, item.auf); model.scale.setScalar(1.15); model.position.y = 0.05; model.rotation.set(0, item.id * 2.4, Math.PI / 2 - 0.06, 'YXZ'); fundmarke(g, def.rarity); // liegt auf der Seite
   } else if (item.k === 'g') {
     const def = GEAR[item.g]; if (!def) return; const rk = stufe = gearRarity(item);
     model = gearModel(item.g, rk); model.scale.setScalar(1.2); model.position.y = 0.02; model.rotation.y = item.id * 2.4; fundmarke(g, rk);
+  } else if (item.k === 'u') {
+    const def = AUFSAETZE[item.u]; if (!def) return; stufe = def.rarity;
+    model = aufsatzModell(item.u, ctx0(3)); model.scale.setScalar(1.35); model.position.y = 0.05; model.rotation.y = item.id * 2.4; fundmarke(g, stufe);
+  } else if (item.k === 'r') {
+    const def = RUESTUNG[item.r]; if (!def) return; stufe = def.rarity;
+    model = ruestungsModell(item.r, ctx0(3)); model.position.y = 0.02; model.rotation.y = item.id * 2.4; fundmarke(g, stufe);
   } else if (item.k === 'm') {
     if (!MEDS[item.m]) return; model = medModel(item.m); model.position.y = 0.015; model.rotation.y = item.id * 2.4;
   } else {
@@ -683,7 +694,7 @@ function hautVorwaermen() {
 /** Waffen-Skins eines Mitspielers wechseln: Die Waffe in seiner Hand wird gleich getauscht. */
 function neueHaut(r, haut) {
   const vorher = r.haut?.[r.wid]; r.haut = haut; hautVorwaermen(); if (!r.weapon || vorher === haut[r.wid]) return;
-  const p = r.weapon.parent; r.weapon.removeFromParent(); r.weapon = weaponModel(r.wid, [], haut[r.wid]); p?.add(r.weapon); if (r.lodShadow === false) setRemoteShadow(r, false);
+  const p = r.weapon.parent; r.weapon.removeFromParent(); r.weapon = weaponModel(r.wid, r.wx, haut[r.wid]); p?.add(r.weapon); if (r.lodShadow === false) setRemoteShadow(r, false);
 }
 // Skin/Gleiter eines Mitspielers wechseln (Nachricht 'look')
 function restyleRemote(r, skin, glider) {
@@ -744,9 +755,9 @@ function applyRemoteState(r, s) {
   r.tgt.set(s.p[0], s.p[1], s.p[2]); nahverkehr.fern(r, s.mi); if (!r.hasPos || (r.alive && r.tgt.distanceTo(r.cur) > 30)) { r.cur.copy(r.tgt); r.hasPos = true; }
   r.yaw = s.y; r.pitch = s.pi; r.pose = s.po; r.luft = !!s.lu;
   const rl = !!s.rl; if (rl !== !!r.rl && r.hasPos && r.alive && !r.dummy) sound.reloadStep(rl ? 'out' : 'in', r.cur, r.id); r.rl = rl;
-  if (s.w !== r.wid) {
-    if (r.weapon) r.weapon.parent.remove(r.weapon); r.weapon = null; r.wid = s.w;
-    if (s.w && waffenDef(s.w)) { r.weapon = weaponModel(s.w, [], r.haut?.[s.w]); r.parts.handR.add(r.weapon); if (r.lodShadow === false) setRemoteShadow(r, false); }
+  if (s.w !== r.wid || String(s.wx || '') !== String(r.wx || '')) {
+    if (r.weapon) r.weapon.parent.remove(r.weapon); r.weapon = null; r.wid = s.w; r.wx = s.wx || null;
+    if (s.w && waffenDef(s.w)) { r.weapon = weaponModel(s.w, r.wx, r.haut?.[s.w]); r.parts.handR.add(r.weapon); if (r.lodShadow === false) setRemoteShadow(r, false); }
   }
 }
 // Detailstufe für Fernspieler (viele Bots): Abstand zur Kamera, bei Zoom (Zielfernrohr) entsprechend verkürzt
@@ -817,12 +828,12 @@ const nahkampf = createNahkampf({ me, camera, get col() { return col; }, get fah
 const tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3(), rayDir = new THREE.Vector3();
 const mP = new THREE.Vector3(), mR = new THREE.Vector3(); // Mündung/Auswurf und Richtung
 /** Mündungsfeuer eines anderen Spielers; beim Zuschauen aus dessen Augen an der Ego-Waffe. */
-function fernFeuer(r, def, dir) {
+function fernFeuer(r, def, dir, leise) {
   r.leben.schuss();
   if (r.id === me.zuschau) { egoWaffe.schuss(); egoWaffe.muendung(mP); }
   else if (r.weapon) { r.weapon.updateWorldMatrix(true, false); mP.fromArray(r.weapon.userData.muzzle || [0, 0, -0.5]).applyMatrix4(r.weapon.matrixWorld); }
   else return;
-  effekte.feuer(mP, dir, { energie: def?.energy, art: def?.sound, ego: r.id === me.zuschau });
+  if (!leise) effekte.feuer(mP, dir, { energie: def?.energy, art: def?.sound, ego: r.id === me.zuschau });
 }
 function hitRemote(origin, dir, maxDist) {
   let best = null;
@@ -847,13 +858,16 @@ function hitRemote(origin, dir, maxDist) {
 }
 const RECOIL = { pistol: 0.012, revolver: 0.04, shotgun: 0.05, smg: 0.006, rifle: 0.009, lmg: 0.008, sniper: 0.07, energy: 0.004 };
 function canShoot() { return !modus.gesperrt() && me.alive && !fahrzeuge.belegt && !me.down && !me.helping && !me.swimming && !me.air && !me.mantle && !me.seil && me.reloadT <= 0 && !me.using; }
+/** Streuung in Grad vor Bewegung und Haltung, mit Aufsätzen (Visier beim Zielen, Zweibein geduckt und liegend) */
+const streuung = (d) => d.spread * (me.ads ? 0.35 * (d.zielStreu || 1) : 1) * (haltung.jetzt !== 'stand' && d.tiefStreu || 1);
 function fire() {
   const w = currentWeapon();
   if (w && me.reloadT > 0 && w.def.rl === 'shell' && w.ammo > 0) me.reloadT = 0; // Patronen-Nachladen abbrechen
   if (!w || !canShoot()) return false;
   if (w.ammo <= 0) { startReload(); return false; }
   const d = w.def; me.inv[me.slot].ammo--;
-  let spread = d.spread * (me.ads ? (d.scope ? 0.01 : 0.35) : 1) * (me.moving ? 1.6 : 1) * (haltung.jetzt === 'crouch' ? 0.75 : haltung.jetzt === 'prone' ? 0.55 : 1) * (me.grounded ? 1 : 2.5);
+  const tief = haltung.jetzt !== 'stand';
+  let spread = streuung(d) * (me.ads && d.scope ? 0.01 / 0.35 : 1) * (me.moving ? 1.6 : 1) * (haltung.jetzt === 'crouch' ? 0.75 : haltung.jetzt === 'prone' ? 0.55 : 1) * (me.grounded ? 1 : 2.5);
   spread = THREE.MathUtils.degToRad(spread);
   const camDir = new THREE.Vector3(); camera.getWorldDirection(camDir);
   egoWaffe.anlegen(); const muzzle = egoWaffe.muendung(new THREE.Vector3());
@@ -879,17 +893,18 @@ function fire() {
     else end = origin.clone().addScaledVector(rayDir, d.range);
     if (loecher.length) { const bis = end.distanceTo(origin); for (const l of loecher) if (l.distance < bis) durchschlag(l, rayDir); }
     zerstoerung.schuss(origin, end);
-    if (i < 3) { effekte.leuchtspur(muzzle, end, d.energy); if (i === 0) net.send({ t: 'shot', a: muzzle.toArray().map(v => +v.toFixed(2)), b: end.toArray().map(v => +v.toFixed(2)), w: w.w }); }
+    if (i < 3) { effekte.leuchtspur(muzzle, end, d.energy); if (i === 0) net.send({ t: 'shot', a: muzzle.toArray().map(v => +v.toFixed(2)), b: end.toArray().map(v => +v.toFixed(2)), w: w.w, ...(d.leise && { l: 1 }) }); }
   }
-  schiessstand.abgefeuert(); egoWaffe.schuss(); effekte.feuer(muzzle, camDir, { energie: d.energy, art: d.sound, ego: true });
+  schiessstand.abgefeuert(); egoWaffe.schuss(); if (!d.leise) effekte.feuer(muzzle, camDir, { energie: d.energy, art: d.sound, ego: true });
   if (!d.energy && !['revolver', 'break'].includes(d.rl)) { egoWaffe.auswurf(mP, mR); effekte.huelse(mP, mR, d.ammo); }
-  sound.shot(d.klang || d.sound, 0); interaktiv.aufscheuchen(me.pos); stadtleben.knall(me.pos);
-  me.pitch = Math.min(1.45, me.pitch + (RECOIL[d.sound] || 0.01) * (haltung.jetzt === 'prone' ? 0.5 : haltung.jetzt === 'crouch' ? 0.75 : 1));
+  sound.shot(d.klang || d.sound, 0, null, null, d.leise); if (!d.leise) { interaktiv.aufscheuchen(me.pos); stadtleben.knall(me.pos); }
+  me.pitch = Math.min(1.45, me.pitch + (RECOIL[d.sound] || 0.01) * (d.rueck || 1) * (tief && d.tiefRueck || 1) * (haltung.jetzt === 'prone' ? 0.5 : haltung.jetzt === 'crouch' ? 0.75 : 1));
   if (anyHit) showHitmarker(); hudInventory();
   return true;
 }
 function onHitRemote(r, dmg, head, w = currentWeapon()?.w) {
-  damageNumber(r.cur.clone().setY(r.cur.y + 2), dmg, head);
+  const ab = r.dummy ? 0 : abgefangen(r.ruest, dmg - (r.shield || 0), head); // was die Rüstung schluckt, zählt der Server genauso ab
+  damageNumber(r.cur.clone().setY(r.cur.y + 2), dmg - ab, head);
   if (r.dummy) { r.leben.treffer(); r.hp -= dmg; if (r.hp <= 0 && r.alive) { r.killerPos = me.pos.clone(); r.alive = false; addKill(me.name, 'Übungspuppe', w, false, 'k'); showHitmarker(true); setTimeout(() => { r.hp = 100; r.alive = true; }, 8000); } return; }
   if (!r.down) r.meinTreffer = { w, kopf: head, weit: me.pos.distanceTo(r.cur) }; // für die täglichen Aufgaben: wie die Eliminierung zustande kam
   net.send({ t: 'hit', target: r.id, dmg, head, w });
@@ -945,12 +960,12 @@ const fuellung = (it, d) => (it.ammo <= 0 ? ' leer' : it.ammo <= d.mag / 4 ? ' k
 function hudInventory() {
   $('slots').innerHTML = me.inv.map((it, i) => {
     if (!it) return ''; // leerer Platz: nichts anzeigen
-    const d = WEAPONS[it.w], r = RARITIES[d.rarity];
+    const d = inventar.def(it), r = RARITIES[d.rarity];
     return `<div class="slot${i === me.slot ? ' active' : ''}${fuellung(it, d)}" style="--rc:${r.css}"><span class="key">${i + 1}</span><span class="wn">${esc(d.name)}</span><span class="wr">${AMMO[d.ammo].name}</span><span class="am">${it.ammo}<small>/${me.ammo[d.ammo] || 0}</small></span></div>`;
   }).join('');
   $('slots').innerHTML += `<div class="slot messer${haltMesser() ? ' active' : ''}"><span class="key">3</span><span class="wn">${esc(messerById(messerSkin()).name)}</span></div>`;
   $('ammolist').innerHTML = Object.entries(me.ammo).filter(([a, n]) => n > 0 && !me.inv.some(it => it && WEAPONS[it.w].ammo === a)).map(([a, n]) => `<span>${AMMO[a].name} <b>${n}</b></span>`).join('');
-  $('medlist').innerHTML = [['bandage', 'Digit4'], ['tourniquet', 'Digit5'], ['medkit', 'Digit6'], ['supply', 'Digit7']].map(([m, k]) => `<span class="${me.meds[m] > 0 ? '' : 'none'}">${kbd(k)} ${MEDS[m].name} <b>${me.meds[m] || 0}</b></span>`).join('') + `<span class="hint">${kbd('KeyH')} automatisch behandeln</span>`;
+  $('medlist').innerHTML = [['bandage', 'Digit4'], ['tourniquet', 'Digit5'], ['medkit', 'Digit6'], ['supply', 'Digit7'], ['flick', 'Digit8']].map(([m, k]) => `<span class="${me.meds[m] > 0 ? '' : 'none'}">${kbd(k)} ${MEDS[m].name} <b>${me.meds[m] || 0}</b></span>`).join('') + `<span class="hint">${kbd('KeyH')} automatisch behandeln</span>`;
 }
 function hudHealth() { $('shbar').style.width = (me.shield || 0) + '%'; $('shwrap').style.opacity = me.shield > 0 ? 1 : .45; $('shtext').textContent = Math.ceil(me.shield || 0); $('hpbar').style.width = me.hp + '%'; $('hpbar').style.background = me.hp > 50 ? 'var(--weiss)' : me.hp > 25 ? '#f2c14e' : '#e8483b'; $('hptext').textContent = Math.ceil(me.hp); $('hptext').className = me.hp > 50 ? '' : me.hp > 25 ? 'knapp' : 'leer'; }
 /** Eintrag in der Abschussliste. Eigene Abschüsse und der eigene Tod sind hervorgehoben (ich: 'k' oder 'v') */
@@ -1256,23 +1271,27 @@ function verarbeiten(m) {
       const bord = Object.hasOwn(BORDWAFFEN, m.w) && BORDWAFFEN[m.w], r = remotes.get(m.id); const a = new THREE.Vector3().fromArray(m.a), b = new THREE.Vector3().fromArray(m.b);
       if (m.w === 'messer') { if (r) { r.leben.hieb(m.h); if (r.id === me.zuschau) egoWaffe.hieb(m.h ? 'stich' : 'hieb'); sound.messer(m.h ? 'stich' : 'hieb', a, m.id); } break; }
       const def = bord || WEAPONS[m.w], dir = tmpV.subVectors(b, a), weit = dir.length(); dir.divideScalar(weit || 1);
-      if (Math.min(a.distanceTo(camera.position), b.distanceTo(camera.position)) < 400) { effekte.leuchtspur(a, b, def?.energy); if (bord) fahrzeuge.bord.feuer(a, dir); else if (r) fernFeuer(r, def, dir); }
+      if (Math.min(a.distanceTo(camera.position), b.distanceTo(camera.position)) < 400) { effekte.leuchtspur(a, b, def?.energy); if (bord) fahrzeuge.bord.feuer(a, dir); else if (r) fernFeuer(r, def, dir, m.l); }
       if (b.distanceTo(camera.position) < 140) { const h = col.raycast(tmpV2.copy(b).addScaledVector(dir, -0.4), dir, 0.8); if (h) einschlag(h); }
       if (Math.min(a.distanceTo(camera.position), b.distanceTo(camera.position)) < 140) for (const l of schussweg(col, a, dir, Math.max(0, weit - 0.2), m.w).loecher) if (l.point.distanceTo(camera.position) < 140) durchschlag(l, dir); // Löcher in Holztüren
       zerstoerung.schuss(a, b);
-      sound.shot(def?.klang || def?.sound || 'rifle', a.distanceTo(me.pos), a, m.id); interaktiv.aufscheuchen(a); stadtleben.knall(a); break;
+      sound.shot(def?.klang || def?.sound || 'rifle', a.distanceTo(me.pos), a, m.id, m.l); if (!m.l) { interaktiv.aufscheuchen(a); stadtleben.knall(a); } break;
     }
+    case 'ruest': { const r = m.id === me.id ? me : remotes.get(m.id); if (r) { r.ruest = m.r || {}; if (r === me) hudHealth(); } break; }
+    case 'gegeben': { const it = m.item, n = it.k === 'w' ? WEAPONS[it.w].name : it.k === 'g' ? GEAR[it.g].name : it.k === 'r' ? RUESTUNG[it.r].name : it.k === 'u' ? AUFSAETZE[it.u].name : `${it.n}× ${(it.k === 'm' ? MEDS[it.m] : AMMO[it.a]).name}`; toast(`${remotes.get(m.von)?.name || 'Ein Mitspieler'} gibt dir ${n}`, '#9fe3a0'); break; }
     case 'hp': {
+      if (m.rh) { const r = m.id === me.id ? me : remotes.get(m.id); if (r?.ruest) TEILE.forEach((n, i) => { if (r.ruest[n]) r.ruest[n].h = m.rh[i]; }); }
       if (m.id === me.id) {
         const hp0 = me.hp, sh0 = me.shield || 0; me.hp = m.hp; if (m.sh != null) me.shield = m.sh; hudHealth();
         if (m.br) { toast('Schild gebrochen!', '#69deff'); }
+        if (m.rb) toast(`${m.rb === 'helm' ? 'Dein Helm' : 'Deine Weste'} ist zerstört!`, '#86c5f0');
         if (!m.heal && m.dmg > 0) {
           treffer.verlust(hp0, m.hp, sh0, me.shield || 0);
           if (m.gas) { hurtFlash(true); schadenklang.gas(); }
           else if (!m.bl) { const t = { von: m.o ? tmpV.fromArray(m.o) : remotes.get(m.by)?.cur, id: m.o ? null : m.by || null, leben: hp0 - m.hp, schild: sh0 - (me.shield || 0), bruch: !!m.br }; treffer.treffer(t); schadenklang.treffer(t); }
         }
       }
-      else { const r = remotes.get(m.id); if (r) { r.hp = m.hp; if (m.sh != null) r.shield = m.sh; if (m.dmg > 0 && !m.heal && !m.bl) r.leben.treffer(); } if (m.br && m.by === me.id) toast('Gegnerschild gebrochen', '#69deff'); if (m.by === me.id && m.dmg > 0 && !m.heal && !m.bl && !remotes.get(m.id)?.zombie) aufgabe({ was: 'schaden', n: m.dmg }); }
+      else { const r = remotes.get(m.id); if (r) { r.hp = m.hp; if (m.sh != null) r.shield = m.sh; if (m.dmg > 0 && !m.heal && !m.bl) r.leben.treffer(); } if (m.br && m.by === me.id) toast('Gegnerschild gebrochen', '#69deff'); if (m.rb && m.by === me.id) toast(m.rb === 'helm' ? 'Gegnerhelm zerstört' : 'Gegnerweste zerstört', '#86c5f0'); if (m.by === me.id && m.dmg > 0 && !m.heal && !m.bl && !remotes.get(m.id)?.zombie) aufgabe({ was: 'schaden', n: m.dmg }); }
       if (m.by && m.dmg > 0 && m.by !== me.id && !m.bl) {
         const tgt = m.id === me.id ? me.pos : remotes.get(m.id)?.cur, src = m.by === me.id ? me.pos : remotes.get(m.by)?.cur;
         if (tgt && m.id !== me.id && m.id !== me.zuschau) { const dir = src ? tgt.clone().sub(src).setY(0).normalize() : null; blood.spray(tgt.clone().setY(tgt.y + (m.head ? 1.65 : 1.2)), dir, m.head ? 18 : 10, 0.9); }
@@ -1280,7 +1299,7 @@ function verarbeiten(m) {
       break;
     }
     case 'respawn': { // Einstieg in den Spielarten der kleinen Karte
-      if (m.id !== me.id) { const r = remotes.get(m.id); if (r) { Object.assign(r, { alive: true, inMatch: true, hp: 100, shield: m.sh || 0, collapse: null, killerPos: null, hasPos: false, dreh: undefined }); r.leben.neu(r.parts); applyRemoteState(r, { p: m.p, y: m.y, pi: 0, po: 'idle', w: m.waffen.find(Boolean) }); } break; }
+      if (m.id !== me.id) { const r = remotes.get(m.id); if (r) { Object.assign(r, { alive: true, inMatch: true, hp: 100, shield: m.sh || 0, ruest: {}, collapse: null, killerPos: null, hasPos: false, dreh: undefined }); r.leben.neu(r.parts); applyRemoteState(r, { p: m.p, y: m.y, pi: 0, po: 'idle', w: m.waffen.find(Boolean) }); } break; }
       if (!me.inMatch) { runde = neueRunde(); Fortschritt.addSpaet(game.spielart); partnerMerken(); } // Spätbeitritt
       Object.assign(me, { alive: true, inMatch: true, hp: 100, shield: m.sh || 0, collapse: null, deathT: -1, wantSpectate: false, spectate: null, yaw: m.y, pitch: 0, slot: 0 }); modus.wieder = 0;
       spawnAt({ x: m.p[0], y: m.p[1], z: m.p[2] }); clearInventory(); ausruesten(m.waffen, m.gadget); modus.kauf?.eingestiegen(m); modus.surf?.eingestiegen(m); hudHealth();
@@ -1294,7 +1313,7 @@ function verarbeiten(m) {
       if (m.victim === me.id && m.wieder) modus.wieder = m.wieder;
       if (m.victim === me.id && me.inMatch) Fortschritt.addTod(game.spielart);
       if (m.victim === me.id) die(m.zone ? 'dem Giftgas' : k ? k.name : 'jemand', m.w, m.place, kp, m.bleed, k && k !== me && !k.zombie ? k : null);
-      else { if (m.killer === me.id && me.inMatch) { musik.tat(); fortschritt(v?.zombie ? Fortschritt.addZombie(game.spielart, me.kills) : Fortschritt.addKill(game.spielart, me.kills, !!v && !v.bot)); tagwerk.kill(v, m.w); } const r = remotes.get(m.victim); if (r) { r.meinTreffer = null; r.killerPos = kp; r.bleedOut = m.bleed; r.alive = false; r.bleed = null; r.down = null; } if (me.helping && me.helping.id === m.victim) me.helping = null; if (m.killer === me.id && !v?.zombie) toast(`Du hast ${v ? v.name : 'jemanden'} eliminiert`, '#f5a623'); }
+      else { if (m.killer === me.id && me.inMatch) { musik.tat(); fortschritt(v?.zombie ? Fortschritt.addZombie(game.spielart, me.kills) : Fortschritt.addKill(game.spielart, me.kills, !!v && !v.bot)); tagwerk.kill(v, m.w); if (!v?.zombie && WEAPONS[m.w]) for (const x of Fortschritt.addWaffenKill(m.w)) toast(`${AUFSAETZE[x].name} für ${WEAPONS[m.w].name} freigeschaltet`, RARITIES[AUFSAETZE[x].rarity].css); } const r = remotes.get(m.victim); if (r) { r.meinTreffer = null; r.killerPos = kp; r.bleedOut = m.bleed; r.alive = false; r.bleed = null; r.down = null; r.ruest = {}; } if (me.helping && me.helping.id === m.victim) me.helping = null; if (m.killer === me.id && !v?.zombie) toast(`Du hast ${v ? v.name : 'jemanden'} eliminiert`, '#f5a623'); }
       break;
     }
     case 'warten': startWarten.setze(m); break; // Rundenstart wartet auf Leute, die noch laden
@@ -1307,7 +1326,7 @@ function verarbeiten(m) {
         me.jumpBuf=-1; me.mantle=null; me.swimming=false; me.sprint=false; me.vel.set(0,0,0);
         me.yaw=Math.atan2(m.bus.from[0]-m.bus.to[0],m.bus.from[1]-m.bus.to[1]); me.pitch=-.26;
         game.phase = 'match'; game.bus = m.bus; game.zone = m.zone; game.endInfo = null;
-        clearInventory(); me.alive = true; me.inMatch = true; me.hp = 100; me.shield = 0; hudHealth(); me.air = 'bus'; kabine.leeren(); me.fly = false; me.stance = 'stand'; me.sliding = false;
+        clearInventory(); me.alive = true; me.inMatch = true; me.hp = 100; me.shield = 0; for (const r of remotes.values()) r.ruest = {}; hudHealth(); me.air = 'bus'; kabine.leeren(); me.fly = false; me.stance = 'stand'; me.sliding = false;
         for (const [id, r] of remotes) if (r.dummy) removeRemote(id);
         for (const id of [...items.keys()]) removeItem(id);
         containers.forEach(c => { c.opened = false; c.openT = null; if (c.lid) c.lid.rotation.x = 0; });
@@ -1391,9 +1410,9 @@ function partnerMerken() { for (const r of remotes.values()) if (!r.bot && !r.du
 /** Gemeinsame Runde zählen. Sind alle Menschen ausgeschieden, geht es ohne „end“ zurück in die Lobby, deshalb auch dort. */
 function partnerBuchen(sieg) { Fortschritt.addPartner([...runde.partner], sieg); runde.partner.clear(); }
 /** Feste Ausrüstung der Spielarten: volle Magazine und Vorrat. */
-function ausruesten(waffen, gadget) { const a = ausruestung(waffen); me.inv = a.inv; me.ammo = a.am; me.slot = me.inv[0] ? 0 : 1; if (gadget) gear.setze(gadget); refreshHeldModels(); hudInventory(); }
+function ausruesten(waffen, gadget) { const a = ausruestung(waffen); me.inv = a.inv; me.ammo = a.am; me.slot = me.inv[0] ? 0 : 1; inventar.ruesteAus(); if (gadget) gear.setze(gadget); refreshHeldModels(); hudInventory(); }
 /** Magazine und Vorrat der getragenen Waffen wieder voll (Zombies, nach jeder Welle). */
-function auffuellen() { const a = ausruestung(me.inv.slice(0, 2).map(s => s && WEAPONS[s.w] ? s.w : null)); a.inv.forEach((s, i) => { if (s) me.inv[i].ammo = Math.max(me.inv[i].ammo, s.ammo); }); for (const k in a.am) me.ammo[k] = Math.max(me.ammo[k] || 0, a.am[k]); hudInventory(); }
+function auffuellen() { const a = ausruestung(me.inv.slice(0, 2).map(s => s && WEAPONS[s.w] ? s.w : null)); me.inv.forEach(it => { if (it) it.ammo = Math.max(it.ammo, inventar.def(it).mag); }); for (const k in a.am) me.ammo[k] = Math.max(me.ammo[k] || 0, a.am[k]); hudInventory(); }
 function die(by, w, place, killerPos, bleedOut, gegner = null) {
   treffer.leeren();
   if (myModel && !me.air) { me.bleedOut = bleedOut; startCollapse(me, myModel.userData.parts, me.yaw, killerPos, me.pos); me.collapse.blick = me.pitch; me.collapse.auge = me.eye; }
@@ -1453,9 +1472,9 @@ function hurtFlash(zone) { const v = $('vignette'); v.classList.toggle('zone', !
 let sendT = 0;
 function sendState(dt) {
   if (wiederholung.aktiv) return; sendT += dt; if (sendT < 1 / 15) return; sendT = 0;
-  const w = me.down || fahrzeuge.belegt ? null : inHand();
+  const w = me.down || fahrzeuge.belegt ? null : inHand(), { inv, xs, wx } = inventar.netz();
   net.send({ t: 'state', s: { p: [+me.pos.x.toFixed(2), +me.pos.y.toFixed(2), +me.pos.z.toFixed(2)], y: +me.yaw.toFixed(3), pi: +me.pitch.toFixed(3), po: currentPose(), w,
-    inv: me.inv.map(i => i && { w: i.w, m: i.ammo }), am: me.ammo, md: me.meds, gr: gear.stateList(), u: me.using ? 1 : 0, rl: me.reloadT > 0 ? 1 : 0, lu: inLuft() ? 1 : 0, mi: nahverkehr.lage() } });
+    ...(w && wx), inv, xs, am: me.ammo, md: me.meds, gr: gear.stateList(), u: me.using ? 1 : 0, rl: me.reloadT > 0 ? 1 : 0, lu: inLuft() ? 1 : 0, mi: nahverkehr.lage() } });
 }
 /** Sprung oder Sturz (kurze Aussetzer an Stufen zählen nicht). */
 const inLuft = () => me.alive && !me.grounded && !me.air && !me.swimming && !me.mantle && !me.down && clockT - me.lastGround > 0.1;
@@ -1965,7 +1984,9 @@ function update(dt, t) {
   else if (focus && focus.type === 'welt') { pr.innerHTML = `${kbd('KeyE')} ${focus.text}`; pr.style.display = 'block'; }
   else if (focus && focus.type === 'item') {
     const it = focus.obj.userData.item;
-    if (it.k === 'w') { const d = WEAPONS[it.w], r = RARITIES[d.rarity]; pr.innerHTML = `${kbd('KeyE')} <b style="color:${r.css}">${esc(d.name)}</b> aufheben <small>${r.name}, ${AMMO[d.ammo].name}</small>`; }
+    if (it.k === 'w') { const d = WEAPONS[it.w], r = RARITIES[d.rarity]; pr.innerHTML = `${kbd('KeyE')} <b style="color:${r.css}">${esc(d.name)}</b> aufheben <small>${r.name}, ${AMMO[d.ammo].name}${it.auf?.length ? ', ' + it.auf.map(x => AUFSAETZE[x].name).join(', ') : ''}</small>`; }
+    else if (it.k === 'u') { const d = AUFSAETZE[it.u], r = RARITIES[d.rarity]; pr.innerHTML = `${kbd('KeyE')} <b style="color:${r.css}">${d.name}</b> aufheben <small>${PLATZ_NAMEN[d.platz]}, ${me.inv.some(w => w && d.fuer.includes(w.w)) ? 'passt an deine Waffe' : 'passt an keine deiner Waffen'}</small>`; }
+    else if (it.k === 'r') { const d = RUESTUNG[it.r], r = RARITIES[d.rarity], b = inventar.besser(it); pr.innerHTML = `${kbd('KeyE')} <b style="color:${r.css}">${d.name}</b> anlegen <small>${Math.round(it.h / d.halt * 100)} %${b < 0 ? ', schlechter als deine' : b > 0 ? '' : ', gleich gut'}</small>`; }
     else if (it.k === 'g') pr.innerHTML = gear.prompt(it);
     else if (it.k === 'm') pr.innerHTML = `${kbd('KeyE')} <b style="color:#9fe3a0">${it.n}× ${MEDS[it.m].name}</b> aufheben`;
     else pr.innerHTML = `${kbd('KeyE')} <b>${it.n}× ${AMMO[it.a].name}</b> aufheben`;
@@ -1995,10 +2016,11 @@ function update(dt, t) {
   $('status').textContent = stanceName;
   const cw = currentWeapon();
   $('crosshair').style.display = me.alive && !me.down && !me.air && !fahrzeuge.belegt && !aimView.scoped ? 'block' : 'none';
-  $('crosshair').style.setProperty('--s', (cw ? 6 + Math.min(40, cw.def.spread * (me.ads ? 0.35 : 1) * (me.moving ? 1.6 : 1) * 5) : 6) + 'px');
+  $('crosshair').style.setProperty('--s', (cw ? 6 + Math.min(40, streuung(cw.def) * (me.moving ? 1.6 : 1) * 5) : 6) + 'px');
   hudReload(cw); hudMagazin(cw);
-  hinweise.update(dt, game.phase === 'match' && me.alive && !me.down && !me.air && !me.sitz && !lobby.visible && !menue.isOpen() && !teamMap.isOpen() && !keys.Tab ? { arena: !!modus.aktiv, surf: !!modus.surf, laeuft: me.moving, sprint: me.sprint, geduckt: haltung.jetzt !== 'stand', hp: me.hp, heilt: Object.values(me.meds).some(n => n > 0), waffen: me.inv.filter(Boolean).length, team: mitTeams() } : null);
-  $('scoreboard').style.display = keys.Tab ? 'block' : 'none'; if (keys.Tab && !modus.aktiv) hudScoreboard();
+  hinweise.update(dt, game.phase === 'match' && me.alive && !me.down && !me.air && !me.sitz && !lobby.visible && !menue.isOpen() && !teamMap.isOpen() && !keys.Tab && !inventarFenster.offen ? { arena: !!modus.aktiv, surf: !!modus.surf, laeuft: me.moving, sprint: me.sprint, geduckt: haltung.jetzt !== 'stand', hp: me.hp, heilt: Object.values(me.meds).some(n => n > 0), waffen: me.inv.filter(Boolean).length, team: mitTeams() } : null);
+  if (inventarFenster.offen && !inventarErlaubt()) inventarFenster.schliesse(!me.alive || lobby.visible || menue.isOpen() || teamMap.isOpen() || wiederholung.aktiv); inventarFenster.update(dt);
+  const liste = keys.Tab && !inventarErlaubt(); $('scoreboard').style.display = liste ? 'block' : 'none'; if (liste && !modus.aktiv) hudScoreboard();
   let top = '';
   if (modus.aktiv) modus.update(t, !!keys.Tab, dt);
   else if (game.phase === 'match') {
@@ -2154,7 +2176,7 @@ const fahrzeuge = new FahrzeugClient({ scene, camera, me, remotes, keys, col, so
   beben: k => { gear.shake = Math.max(gear.shake || 0, k); }, beimAussteigen: () => { haltung.setze('stand'); anlauf.tempo = 0; } });
 
 // ---------- Schießstand (src/game/schiessstand.js) ----------
-const schiessstand = createSchiessstand({ bau: standBau, ctx: ctx0(6), me, camera, hud: $('hud'), sound, toast, esc, lobbyPhase: () => game.phase === 'lobby', waffeNeu: () => { refreshHeldModels(); hudInventory(); },
+const schiessstand = createSchiessstand({ bau: standBau, ctx: ctx0(6), me, camera, hud: $('hud'), sound, toast, esc, aufbau: w => Fortschritt.getAufbau(w), lobbyPhase: () => game.phase === 'lobby', waffeNeu: () => { refreshHeldModels(); hudInventory(); },
   hudWaffe: hudInventory, zahl: damageNumber, spawn: spawnAt, gelaende: standWechsel });
 
 // ---------- Start ----------
@@ -2311,7 +2333,7 @@ if (onServer && wiederBeitreten()) setTimeout(start); // Seite hat sich nach ein
 document.addEventListener('pointerlockchange', () => {
   if (isLocked()) { dragMode=false; $('paused').style.display='none'; modus.kauf?.mausGefangen(); } else lockFrei=performance.now();
   // Maus frei mitten in der Runde (Esc oder Fensterwechsel): Pausemenü
-  if (!isLocked() && started && game.phase==='match' && !teamMap.isOpen() && !lobby.visible && !menue.isOpen() && !modus.kauf?.offen && !chat.offen && !$('vpn').open) menue.open('runde');
+  if (!isLocked() && started && game.phase==='match' && !teamMap.isOpen() && !lobby.visible && !menue.isOpen() && !modus.kauf?.offen && !inventarFenster.offen && !chat.offen && !$('vpn').open) menue.open('runde');
   fireHeld=firing=false;
   if (!isLocked()) adsHeld=false;
 });
@@ -2331,7 +2353,7 @@ function finishShot() {
     document.body.prepend(img); renderer.domElement.style.visibility = 'hidden';
   }
 }
-if (params.has('test')) window.__ww = { musik, truhenklang, rolltreppen, nahverkehr, geraete, zerstoerung, aufgabe, messung, schiessstand, sound, bombenklang, schadenklang, onNet, egoWaffe, nahkampf, switchSlot, currentWeapon, schritt: (n) => { for (let i = 0; i < n; i++) update(1 / 30, 5 + i / 30); minimap.sofort(); }, karte: () => teamMap.open(), me, get modus() { return modus; }, game, remotes, grafik, renderer, scene, camera, fahrzeuge, lobby, ehrung, wiederholung, killcam, items, containers, heightAt, keys, update, interaktiv, get world() { return world; }, get net() { return net; }, get col() { return col; } }; // für tools/test-durchlauf.mjs
+if (params.has('test')) window.__ww = { musik, inventar, inventarFenster, truhenklang, rolltreppen, nahverkehr, geraete, zerstoerung, aufgabe, messung, schiessstand, sound, bombenklang, schadenklang, onNet, egoWaffe, nahkampf, switchSlot, currentWeapon, schritt: (n) => { for (let i = 0; i < n; i++) update(1 / 30, 5 + i / 30); minimap.sofort(); }, karte: () => teamMap.open(), me, get modus() { return modus; }, game, remotes, grafik, renderer, scene, camera, fahrzeuge, lobby, ehrung, wiederholung, killcam, items, containers, heightAt, keys, update, interaktiv, get world() { return world; }, get net() { return net; }, get col() { return col; } }; // für tools/test-durchlauf.mjs
 if (SHOT) {
   // Testmodus: ?shot=x,z,yaw,pitch,höhe[&demo=fp|bus|fall|glide][&sim=Tasten:Frames:yaw]
   const [x, z, yw, pt, hh] = SHOT.split(',').map(Number);

@@ -29,11 +29,10 @@ function vereinfache(modell) {
 
 /** Waffe eines Fernspielers umschalten: fern = einfaches Netz statt des vollen Modells. id = Waffe, waffe = Gruppe aus weaponModel(). */
 export function waffeStufe(waffe, id, fern) {
-  if (waffe.userData.satz) id += '@' + waffe.userData.satz;
   if (waffe.userData.fern === fern || waffe.userData.nah) return; // Messer sind klein genug
   let netz = waffe.userData.fernNetz;
   if (fern && !netz) {
-    let g = fertig.get(id); if (!g) fertig.set(id, g = vereinfache(waffe));
+    const k = waffe.userData.schluessel || id; let g = fertig.get(k); if (!g) fertig.set(k, g = vereinfache(waffe)); // eigene Kennung je Aufsatz-Auswahl
     netz = waffe.userData.fernNetz = new THREE.Mesh(g, material); netz.castShadow = !!waffe.children[0]?.castShadow; netz.receiveShadow = true; netz.raycast = () => {}; waffe.add(netz);
   }
   waffe.userData.fern = fern; for (const o of waffe.children) o.visible = o === netz ? fern : !fern;

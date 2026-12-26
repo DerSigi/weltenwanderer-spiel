@@ -2,7 +2,7 @@
 // Klappscheiben mit 100 Leben und eine Übung auf Zeit. Läuft ganz im Client: jeder sieht und zählt seine eigenen Scheiben.
 // Fester Bau und Maße: src/buildings/schiessstand.js. Eingehängt in main.js über strahl()/treffer(), fokus() und update().
 import * as THREE from 'three';
-import { WEAPONS, WEAPON_IDS, AMMO, RARITIES, weaponModel } from './weapons.js';
+import { WEAPONS, WEAPON_IDS, AMMO, RARITIES, weaponModel } from './weapons.js'; import { waffeMit } from './aufsaetze.js';
 import { buildSchiessstand, buildScheibenwagen, figurForm, tafel, schrift, BAHNEN, STUFEN, STAHL, KLAPP, FIGUR, TIEFE, BREITE, BODEN } from '../buildings/schiessstand.js';
 
 /** Lage in der Welt: hoch über der Kartenmitte, damit der Stand auf jeder Karte gleich ist und nichts im Weg steht. */
@@ -54,7 +54,7 @@ export function createSchiessstand(c) {
   function nimm(id) {
     const da = me.inv.findIndex(w => w?.w === id);
     if (da >= 0) me.inv[da] = null;
-    else { const frei = me.inv[me.slot] ? me.inv.findIndex(w => !w) : me.slot; if (frei >= 0) me.slot = frei; me.inv[me.slot] = { w: id, ammo: WEAPONS[id].mag }; vorrat(); }
+    else { const frei = me.inv[me.slot] ? me.inv.findIndex(w => !w) : me.slot; if (frei >= 0) me.slot = frei; const auf = c.aufbau?.(id) || []; me.inv[me.slot] = { w: id, ammo: waffeMit(id, auf).mag, auf }; vorrat(); }
     me.reloadT = 0; me.burst = 0; sound.pickup(); c.waffeNeu();
   }
   /** Am Stand geht die Munition nicht aus, nachladen muss man trotzdem. */

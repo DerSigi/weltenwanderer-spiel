@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'; import * as THREE from 'three';
 const lager = {}; globalThis.localStorage = { getItem: (k) => lager[k] ?? null, setItem: (k, v) => { lager[k] = String(v); } };
 const ids = await import('../src/net/skinIds.js'), { SAETZE, LANG } = await import('../src/weapons/saetze.js'), { SATZ_GLSL, setzeWelt, hautWelt, hautWerte, WELTEN } = await import('../src/weapons/haut.js'), { WEAPONS, WEAPON_IDS, RARITIES, weaponModel, waffenDef } = await import('../src/game/weapons.js');
-const { SKINS } = await import('../src/characters/skins/index.js'), { createEgoWaffe } = await import('../src/game/egoWaffe.js'), { ansehenVon } = await import('../src/game/ansehen.js'), { waffeStufe } = await import('../src/game/waffeFern.js'), { MAPS } = await import('../src/world/terrain.js');
+const { SKINS } = await import('../src/characters/skins/index.js'), { createEgoWaffe } = await import('../src/game/egoWaffe.js'), { ansehenVon } = await import('../src/game/ansehen.js'), { waffeStufe } = await import('../src/game/waffeFern.js'), { MAPS } = await import('../src/world/terrain.js'), { AUFSAETZE, waffeMit } = await import('../src/game/aufsaetze.js');
 const satzIds = SAETZE.map(s => s.id);
 assert.deepEqual(satzIds, ids.SATZ_IDS, 'SATZ_IDS'); assert.deepEqual(WEAPON_IDS, ids.HAUT_WAFFEN, 'HAUT_WAFFEN'); assert.deepEqual([...SATZ_GLSL].sort(), [...satzIds].sort(), 'Oberfläche je Satz'); assert.deepEqual(Object.keys(LANG).sort(), [...WEAPON_IDS].sort());
 for (const s of SAETZE) { assert.ok(s.name && s.desc && RARITIES[s.rarity] && s.fern.length === 2, s.id); if (s.figur) assert.ok(SKINS.some(k => k.id === s.figur), s.id + ': Outfit'); }
@@ -18,6 +18,8 @@ for (const w of WEAPON_IDS) {
   }
 }
 { const m = weaponModel('grenzer', [], 'roentgen'); waffeStufe(m, 'grenzer', true); assert.ok(m.userData.fernNetz.geometry.index.count > 300, 'Röntgen ist auf Entfernung unsichtbar'); const n = weaponModel('grenzer'); waffeStufe(n, 'grenzer', true); assert.notEqual(m.userData.fernNetz.geometry, n.userData.fernNetz.geometry); }
+// Mit Aufsätzen: Der Skin geht über Waffe und Aufsatz, jede Zusammenstellung hat ihr eigenes Modell
+for (const s of ['yokai', 'roentgen', 'welten']) { const auf = ['daempfer', 'rotpunkt'].filter(a => AUFSAETZE[a]), m = weaponModel('grenzer', auf, s); assert.ok(auf.length); assert.notEqual(m.userData.schluessel, weaponModel('grenzer', [], s).userData.schluessel); let n = 0; m.traverse(o => { if (o.name === 'aufsatz') o.traverse(k => { if (k.isMesh && k.material.name === 'haut-' + s) n++; }); }); assert.ok(n > 0, s + ': Aufsatz ohne Skin'); assert.ok(m.userData.sight.length === 3); }
 { setzeWelt('luxor'); assert.equal(hautWelt.value, WELTEN.luxor); let n = 0; weaponModel('grenzer', [], 'welten').traverse(o => { if (o.material?.name === 'haut-welten') { n++; assert.equal(hautWerte(o.material).h2.value.y, WELTEN.luxor); } }); assert.ok(n); setzeWelt('gibtsnicht'); assert.equal(hautWelt.value, 0); }
 
 // Ansehen: jede Waffe in jedem Satz
@@ -33,6 +35,7 @@ for (const s of satzIds) for (const w of WEAPON_IDS) {
 }
 assert.equal(arten.size, satzIds.length * WEAPON_IDS.length, 'jeder Skin hat seine eigene Bewegung');
 { const mittel = (r) => { const l = SAETZE.filter(s => s.rarity === r).flatMap(s => dauer[s.id]); return l.reduce((a, b) => a + b, 0) / l.length; }; const R = ['rare', 'epic', 'legendary', 'mythic'].map(mittel); for (let i = 1; i < R.length; i++) assert.ok(R[i] > R[i - 1], 'je seltener, desto länger: ' + R); }
+{ const auf = ['daempfer', 'rotpunkt'].filter(a => AUFSAETZE[a]); ego.setWaffe('grenzer@yokai', waffeMit('grenzer', auf), 30); lauf(90); assert.equal(ego.waffe.userData.schluessel, weaponModel('grenzer', waffeMit('grenzer', auf).auf, 'yokai').userData.schluessel); assert.equal(ego.ansehen(), true); lauf(500); assert.equal(ego.siehtAn, false); }
 // Abbruch durch einen Schuss setzt die Oberfläche zurück
 for (const id of ['wespe@kommtwieder', 'stechling@zirkus', 'grenzer@welten']) { ego.setWaffe(id, waffenDef(id.split('@')[0]), 30); lauf(90); ego.ansehen(); lauf(200); ego.schuss(); lauf(60); assert.equal(ego.siehtAn, false, id); ego.waffe.traverse(o => { if (o.isMesh && o.material.name.startsWith('haut')) assert.equal(hautWerte(o.material).h1.value.w + hautWerte(o.material).h2.value.x, 0, id); }); }
 

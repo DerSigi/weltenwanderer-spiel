@@ -120,8 +120,9 @@ function mitspringen(game,bot,now) {
 const rund=(v,k)=>Math.round(v*k)/k;
 export function melde(list,bot,s) {
   const m={p:[rund(s.p[0],100),rund(s.p[1],100),rund(s.p[2],100)],y:rund(s.y,100),pi:rund(s.pi||0,100),po:s.po,w:s.w}; if (s.rl) m.rl=1; if (s.lu) m.lu=1;
+  const x=!s.w || String(s.w).startsWith('messer') ? null : bot.ai.auf || s.inv?.[bot.ai.slot]?.x; if (x?.length) m.wx=x;
   const g=bot.ai.gemeldet;
-  if (g && g.p[0]===m.p[0] && g.p[1]===m.p[1] && g.p[2]===m.p[2] && g.y===m.y && g.pi===m.pi && g.po===m.po && g.w===m.w && g.rl===m.rl && g.lu===m.lu) return;
+  if (g && g.p[0]===m.p[0] && g.p[1]===m.p[1] && g.p[2]===m.p[2] && g.y===m.y && g.pi===m.pi && g.po===m.po && g.w===m.w && String(g.wx)===String(m.wx) && g.rl===m.rl && g.lu===m.lu) return;
   bot.ai.gemeldet=m; list.push([bot.id,m]);
 }
 

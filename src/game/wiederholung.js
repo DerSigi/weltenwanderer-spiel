@@ -39,7 +39,7 @@ export function createWiederholung(o) {
   let h = null, vorher = null, t0 = 0, nr = -1, ab = 0, jetzt = 0, zeiger = 0, spuren = null, wartend = [], kills = 0, gestimmt = false, fertigSeit = 0, sicht = null, hand = null, tempo = 1;
   const held = () => remotes.get(h.id + VERSATZ), name = (id) => h.spieler.find(p => p.id === id)?.name || '?', id = (n) => n ? n + VERSATZ : 0;
   const uhr = (rel) => rel ? o.serverNow() + rel - jetzt : 0; // Zeit aus der Aufnahme → Serverzeit
-  const zustand = (z) => ({ p: [z[1], z[2], z[3]], y: z[4], pi: z[5], po: z[6], w: z[7], rl: z[8] & 1, lu: z[8] & 2 ? 1 : 0 });
+  const zustand = (z) => ({ p: [z[1], z[2], z[3]], y: z[4], pi: z[5], po: z[6], w: z[7], rl: z[8] & 1, lu: z[8] & 2 ? 1 : 0, wx: z[9] });
 
   /** Spielerkarte statt des bloßen Namens; ältere Gastgeber schicken keine */
   function wer(p) { const an = !!(o.karte && p.ausweis); q('.leiste').classList.toggle('mitkarte', an); q('.wer').innerHTML = an ? o.karte(p) : ''; }
