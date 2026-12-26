@@ -21,7 +21,7 @@ async function geraet(name, zusatz = '') {
 }
 const bild = async (p, n) => { if (!BILDER) return; await p.evaluate(() => { window.__malen = 1; return new Promise(f => setTimeout(f, 3500)); }); await p.screenshot({ path: `${BILDER}/${n}.jpg`, type: 'jpeg', quality: 88 }); await p.evaluate(() => { window.__malen = 0; }); };
 const text = (p, sel, re) => p.waitForFunction(([q, r]) => new RegExp(r).test(document.querySelector(q)?.textContent || ''), [sel, re.source], { polling: 100 });
-const knopf = (p, was) => p.click(`#lbHaus [data-h=${was}]`), stand = (p) => p.evaluate(() => ({ leitet: __ww.me.id === __ww.game.host, leute: __ww.game.lobby.filter(x => !x.bot).map(x => x.name).sort().join(), figuren: [...__ww.remotes.values()].filter(r => !r.dummy).map(r => r.name).sort().join(), karte: __ww.world.map, spiel: __ww.game.map, phase: __ww.game.phase, modelle: __ww.scene.children.length }));
+const knopf = (p, was) => p.click(`#lbHaus [data-h=${was}]`), stand = (p) => p.evaluate(() => ({ leitet: __ww.me.id === __ww.game.host, leute: __ww.game.lobby.filter(x => !x.bot).map(x => x.name).sort().join(), figuren: [...__ww.remotes.values()].filter(r => !r.dummy).map(r => r.name).sort().join(), karte: __ww.game.map, spiel: __ww.game.map, phase: __ww.game.phase, modelle: __ww.scene.children.length }));
 const bis = async (p, f, was) => { let x; for (let i = 0; i < 400; i++) { x = await stand(p); if (f(x)) return x; await new Promise(r => setTimeout(r, 150)); } assert.fail(`${was}: ${JSON.stringify(x)}`); };
 const stat = (p, name) => p.evaluate((n) => JSON.parse(localStorage.getItem('ww-profil:' + n)).d, name);
 try {

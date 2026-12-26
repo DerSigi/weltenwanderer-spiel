@@ -20,7 +20,7 @@ export function stimme(game, p, k) {
 export function beendeWahl(game, zufall = Math.random) {
   if (!game.wahl) return null; const s = Object.entries(stand(game)), n = s.reduce((a, [, l]) => a + l.length, 0); game.wahl = null; if (!n) return null;
   const hoch = Math.max(...s.map(([, l]) => l.length)), vorn = s.filter(([, l]) => l.length === hoch), id = vorn[Math.floor(zufall() * vorn.length)][0];
-  game.zufall = false; if (id !== game.map) game.waehleKarte(id);
+  game.zufall = false; if (id !== game.map) game.waehleKarte(id, true); // alle stehen in der Lobby: nur auswählen, geladen wird beim Start
   if (n > 1) game.broadcast({ t: 'toast', text: `Abstimmung: ${mapName(id)}, ${vorn.length > 1 ? 'ausgelost bei Gleichstand' : `${hoch} von ${n} Stimmen`}` });
   return id;
 }

@@ -990,19 +990,23 @@ function rememberMap(id, art) { const klein = kleineKarte(art); if (klein) chose
 // Lobby an, deshalb merkt sich der Client die Wahl und schickt sie, sobald alle zurück sind (Phase „lobby“).
 let vorgemerkt = null;
 function vormerken(neu) { if (game.phase === 'lobby') return false; if (me.id === game.host) { vorgemerkt = { ...vorgemerkt, ...neu }; hudParty(); } return true; }
-function vorgemerktesSenden() { const v = vorgemerkt; vorgemerkt = null; if (v && me.id === game.host) net.send({ t: 'settings', ...v, vorschau: !!v.spielart && lobby.visible }); }
+function vorgemerktesSenden() { const v = vorgemerkt; vorgemerkt = null; if (v && me.id === game.host) net.send({ t: 'settings', ...v, vorschau: !SHOT }); } // gleich steht man in der Lobby, dort lädt keine Karte
 /** Was in der Lobby gewählt ist: die Einstellungen des Servers, während einer Runde die für die nächste */
 const lobbyWahl = () => ({ spielart: game.spielart, map: game.zufall ? ZUFALL.id : game.map, teamSize: game.teamSize, surfSeed: game.surfSeed || 0, ...(game.phase !== 'lobby' && vorgemerkt) });
 const sendMap = (dir) => { const w = lobbyWahl(); karteWaehlen(stepMap(w.map, dir, modusById(w.spielart))); };
 function karteWaehlen(id) { if (me.id !== game.host) return; const art = modusById(lobbyWahl().spielart);
   if (game.phase !== 'lobby') { rememberMap(id, art); vormerken({ map: id }); return; }
   kartenWunsch = id; game.zufall = id === ZUFALL.id; if (!game.zufall) game.map = id; rememberMap(id, art); hudLobby(); hudParty();
-  clearTimeout(kartenTimer); kartenTimer = setTimeout(karteSenden, 700);
+  clearTimeout(kartenTimer); kartenTimer = setTimeout(karteSenden, lobby.visible ? 150 : 700);
 }
-// Beim Durchblättern zählt nur die letzte Karte: gebaut (und an den Server geschickt) wird erst nach kurzer Pause oder beim Start
+// Im Lobby-Bildschirm wird nur ausgewählt (vorschau), geladen wird erst auf dem Weg zum Übungsplatz oder beim Rundenstart.
+// Am Übungsplatz (Taste K) lädt die Karte sofort; dort zählt beim Durchblättern nur die letzte, gebaut wird nach kurzer Pause.
 let kartenWunsch = null, kartenTimer = 0;
-function karteSenden() { clearTimeout(kartenTimer); if (!kartenWunsch) return; const map = kartenWunsch; kartenWunsch = null; net.send({ t: 'settings', map }); }
-function rundeStarten() { karteSenden(); net.send(startWarten.laeuft ? { t: 'start', ohne: 1 } : { t: 'start' }); }
+function karteSenden(vorschau = lobby.visible) { clearTimeout(kartenTimer); if (!kartenWunsch) return; const map = kartenWunsch; kartenWunsch = null; net.send({ t: 'settings', map, vorschau: vorschau && !SHOT }); }
+function rundeStarten() {
+  karteSenden(true); const los = () => net.send(startWarten.laeuft ? { t: 'start', ohne: 1 } : { t: 'start' }); // die neue Karte schickt der Server dann mit dem Start
+  if (spaeter && !game.zufall && spaeter.map === game.map && !zusammen()) weltNachholen(los); else los(); // allein wartet der Server nicht auf das Laden
+}
 /** Spielen noch andere Menschen in dieser Lobby? */
 function zusammen(l = game.lobby) { return l.some(p => p.id !== me.id && !p.bot); }
 /** Dem Server melden, dass die Karte steht: Er beginnt die Runde erst, wenn das alle getan haben. Zu mehreren zählen auch Texturen und Shader dazu, höchstens LADEN_MAX. */
@@ -1153,16 +1157,43 @@ let kartenbau = null;
 function onNet(m) { messung.nachricht(m.t, () => { syncTime(m); killcam.hoeren(m); zustellen(m); }); }
 /** Im Lobby-Bildschirm läuft die Runde weiter, man hört sie aber nicht (sound.js). */
 const still = fn => sound.ohneTon(lobby.visible, fn);
+// Im Lobby-Bildschirm lädt nichts: Karten vom Server merkt sich der Client nur. Was dort mit Türen, Beute und Fahrzeugen passiert, sammelt
+// „rest“ und kommt nach dem Laden dran. Geladen wird für den Übungsplatz und sobald eine Runde startet (warten, phase).
+let spaeter = null; // { map, spawn, rest }
+const WELT_POST = new Set(['weltstand', 'items', 'itemDel', 'opened', 'tuer', 'glocke', 'aufzug', 'ding', 'fahrzeuge', 'sitz', 'fzhp', 'fzmun', 'fzknall']);
+function weltNachholen(danach) { const s = spaeter; spaeter = null; weltBauen({ t: 'map', map: s.map, spawn: s.spawn }, s.map, s.rest, danach); }
+/** true = Nachricht ist für die noch nicht geladene Karte und damit erledigt */
+function aufschieben(m) {
+  if (m.t === 'map' || m.t === 'welcome') {
+    spaeter = null; const map = cleanMap(m.map);
+    // Läuft der Server in diesem Browser, braucht er die echte Welt für Bots und Fahrzeuge
+    // Ein zweites „welcome“ ist der Wechsel in eine andere Lobby: danach steht man immer im Lobby-Bildschirm (lobbyRaeumen)
+    if (SHOT || net.server || net.host || map === world.map || !(lobby.visible || m.t === 'welcome' && me.id) || (m.t === 'welcome' ? m.phase : game.phase) !== 'lobby') return false;
+    spaeter = { map, spawn: m.spawn, rest: [] };
+    if (m.t === 'welcome') { net.send({ t: 'laedt', map }); spaeter.rest.push({ ...m, t: 'weltstand' }); return false; }
+    if (!kartenWunsch || game.zufall) game.map = map; hudLobby(); hudParty(); return true;
+  }
+  if (!spaeter) return false;
+  if (m.t === 'phase' && m.phase !== 'lobby' || m.t === 'warten' && m.laden?.includes(me.id)) { weltNachholen(); kartenbau.push(m); return true; }
+  if (m.t === 'fz') return true; // nur Bewegung, die nächste kommt gleich
+  if (WELT_POST.has(m.t)) { spaeter.rest.push(m); return true; }
+  return false;
+}
 function zustellen(m) {
   if (kartenbau) { kartenbau.push(m); return; }
+  if (aufschieben(m)) return;
+  if (spaeter) { still(() => verarbeiten(m)); return; }
   const ziel = m.t === 'map' || m.t === 'welcome' && (!istHostWahl(m) || wunschKarte() === cleanMap(m.map)) ? cleanMap(m.map) : null;
   if (!ziel || ziel === world.map || SHOT) { still(() => verarbeiten(m)); return; }
   if (m.t === 'welcome') net.send({ t: 'laedt', map: ziel }); // ein Start wartet auch auf Leute, die gerade erst dazukommen
-  kartenbau = []; $('laden').querySelector('b').textContent = mapName(ziel); $('laden').hidden = false;
+  weltBauen(m, ziel);
+}
+function weltBauen(m, ziel, warteschlange = [], danach = null) {
+  kartenbau = warteschlange; $('laden').querySelector('b').textContent = mapName(ziel); $('laden').hidden = false;
   let los = () => {
     los = () => {}; const rest = kartenbau; kartenbau = null; messung.ereignis('Karte ' + ziel);
     try { if (m.t !== 'map' || !rest.some(r => r.t === 'map')) still(() => verarbeiten(m)); } // eine neuere Kartenwahl wartet schon: die alte gar nicht erst bauen
-    finally { $('laden').hidden = true; for (const r of rest) zustellen(r); }
+    finally { $('laden').hidden = true; for (const r of rest) zustellen(r); danach?.(); }
   };
   requestAnimationFrame(() => setTimeout(() => los(), 0)); setTimeout(() => los(), 250); // im Hintergrund kommt kein Bild
 }
@@ -1177,6 +1208,11 @@ function lobbyRaeumen(m) {
   fahrzeuge.leeren(); if (myModel) { figurWeg(myModel, bodyWeapon); myModel = null; }
   me.team = 0; me.kills = 0; game.timeOffset = 0; syncTime(m); chat.neu(true);
 }
+/** Beute, Türen und Fahrzeuge aus „welcome“ in die gebaute Karte setzen */
+function weltStand(m) {
+  m.items.forEach(addItem); m.opened.forEach(setOpened); interaktiv.stand(m.tueren); nahverkehr.stand(m.aufzuege); geraete.stand(m.dinge); zerstoerung.zuruecksetzen();
+  if (m.fahrzeuge) fahrzeuge.onNet({ t: 'fahrzeuge', l: m.fahrzeuge });
+}
 function verarbeiten(m) {
   if (wiederholung.filtern(m)) return;
   tagwerk.nachricht(m); online.onNet(m); if (clan.onNet(m)) { buehneLeute(); return; } if (freunde.onNet(m)) { chat.neu(); buehneLeute(); clan.neu(); return; } if (lobby.statistik?.onNet(m)) return;
@@ -1186,7 +1222,7 @@ function verarbeiten(m) {
     case 'welcome': {
       if (me.id) lobbyRaeumen(m);
       const hostPick = istHostWahl(m);
-      game.map = cleanMap(m.map); if (!hostPick || wunschKarte() === game.map) switchWorld(game.map);
+      game.map = cleanMap(m.map); if (!spaeter && (!hostPick || wunschKarte() === game.map)) switchWorld(game.map);
       me.id = m.id; me.color = m.color; me.name = m.name;
       abgelehnt = false; if (m.konto) { Konto.bestaetigt(); if (m.konto === 'neu') toast('Dein Konto ist bei diesem Gastgeber gespeichert'); }
       if (m.profil) { Fortschritt.uebernehmen(m.profil); lobby.refreshProfil?.(); } // Skins/Fortschritt, die der Host in diesem Konto kennt
@@ -1194,8 +1230,7 @@ function verarbeiten(m) {
       myModel.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(myModel);
       me.skin = m.skin; me.glider = m.glider; me.siegpose = m.siegpose; me.ausweis = m.ausweis; me.haut = m.haut || {}; hautVorwaermen(); setMyGlider(m.color, m.glider);
       lobby.setConnected(m.name); hudParty();
-      m.players.forEach(p => { const r = addRemote(p); if (p.down) r.down = { until: p.down }; }); m.items.forEach(addItem); m.opened.forEach(setOpened); interaktiv.stand(m.tueren); nahverkehr.stand(m.aufzuege); geraete.stand(m.dinge); zerstoerung.zuruecksetzen(); geschehen.stand(m.geschehen);
-      if (m.fahrzeuge) fahrzeuge.onNet({ t: 'fahrzeuge', l: m.fahrzeuge });
+      m.players.forEach(p => { const r = addRemote(p); if (p.down) r.down = { until: p.down }; }); geschehen.stand(m.geschehen); if (!spaeter) weltStand(m);
       game.phase = m.phase === 'match' ? 'match' : m.phase; game.teamSize = m.teamSize; game.host = m.host; game.bus = m.bus; game.zone = m.zone; game.spielart = m.spielart || 'royale'; if (m.modus && m.phase === 'match') modusStart(m.modus);
       if (m.phase === 'lobby') { me.alive = true; aufPlatz(m.spawn); }
       else { me.alive = false; me.inMatch = false; if (!m.modus) toast('Match läuft – du schaust zu bis zur nächsten Runde'); }
@@ -1204,10 +1239,11 @@ function verarbeiten(m) {
         net.send({ t: 'settings', teamSize: +$('mode').value, ...(params.has('test') && params.has('bots') && { botCount: +params.get('bots') }) }); // bots: nur für Tests
       }
       if (world.map === game.map) geladenMelden(m.map, zusammen(m.players));
-      if (hostPick) net.send({ t: 'settings', map: wunschKarte(), ...(!SHOT && { spielart: chosenArt }) });
+      if (hostPick) net.send({ t: 'settings', map: wunschKarte(), ...(!SHOT && { spielart: chosenArt, vorschau: lobby.visible && wunschKarte() !== world.map }) }); // steht die Karte schon, gilt sie gleich
       if (hostPick && !SHOT && wunschTeam && modusById(chosenArt).teams) net.send({ t: 'team', team: wunschTeam });
       break;
     }
+    case 'weltstand': weltStand(m); break;
     case 'map': { // Host hat in der Lobby eine andere Karte gewählt
       fahrzeuge.leeren(); // die neuen Fahrzeuge schickt der Server, sobald die Karte steht
       if (!kartenWunsch || game.zufall) game.map = cleanMap(m.map);
@@ -2242,7 +2278,7 @@ function partyAction(act) {
   if (act === 'start' && me.id === game.host && game.phase === 'lobby') { lobby.hide(); lock(); rundeStarten(); }
   if (act === 'welt') {
     lobby.hide(); lock();
-    if (game.phase === 'lobby') { karteSenden(); net.send({ t: 'uebungsplatz' }); }
+    if (game.phase === 'lobby') { karteSenden(); net.send({ t: 'uebungsplatz' }); if (spaeter?.map === game.map) weltNachholen(); } // eine andere Karte schickt der Server
     else if (modus.aktiv && !me.alive) net.send({ t: 'wieder' });
   }
   if (act === 'auswertung') { menue.open('auswertung'); return; }
@@ -2316,7 +2352,7 @@ function start(e,networkFactory) {
   document.activeElement?.blur();
   started = true; if (!lobby.active) intro.style.display = 'none'; $('hud').style.display = 'block'; sound.init();
   me.yaw=0; me.pitch=-.12;
-  net = networkFactory ? networkFactory(onNet,col) : onServer ? createWsConnection(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`, onNet, () => { online.getrennt(); if (!updateGetrennt()) verbindungWeg(merkeWieder); }) : createLocalConnection(onNet,col);
+  net = networkFactory ? networkFactory(onNet,col,world.map) : onServer ? createWsConnection(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`, onNet, () => { online.getrennt(); if (!updateGetrennt()) verbindungWeg(merkeWieder); }) : createLocalConnection(onNet,col,world.map);
   if (net.server) { const tick = net.server.tick; net.server.tick = function (...a) { return messung.misst('bots', () => tick.apply(this, a)); }; }
   killcam.mitSenden(net); melden();
 }

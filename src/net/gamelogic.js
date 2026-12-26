@@ -46,12 +46,12 @@ export class GameServer {
   /**
    * collision: Hinderniswelt für Bots. collisionFor(mapId) (nur Node-Server) baut sie bei einem
    * Kartenwechsel neu; im Browser tauscht main.js die Welt selbst aus (Collision.reset).
-   * profiles: Profilspeicher nach Benutzername (createProfilStore aus profile.js), nur beim Host einer LAN-/Tailscale-Runde.
+   * map: Karte, die im Browser schon steht. profiles: Profilspeicher nach Benutzername (createProfilStore aus profile.js), nur beim Host einer LAN-/Tailscale-Runde.
    */
-  constructor(collision = null, { collisionFor = null, profiles = null } = {}) {
+  constructor(collision = null, { collisionFor = null, profiles = null, map = DEFAULT_MAP } = {}) {
     this.collision = collision; this.collisionFor = collisionFor; this.profiles = profiles; this.anmelden = profiles && createAnmeldung(profiles); this.testBots = null;
     this.vorschau = null; // Auswahl im Menü, bis Übungsplatz oder Runde die Welt wirklich brauchen
-    this.map = DEFAULT_MAP; this.spielart = 'royale'; this.royaleMap = DEFAULT_MAP; this.zufall = false; this.gespielt = null; this.surfSeed = 0; this.startWarten = null; this.modus = null; // Spielart (modi.js); modus = laufende Runde darin, null im Battle Royale
+    this.map = cleanMap(map); this.spielart = 'royale'; this.royaleMap = DEFAULT_MAP; this.zufall = false; this.gespielt = null; this.surfSeed = 0; this.startWarten = null; this.modus = null; // Spielart (modi.js); modus = laufende Runde darin, null im Battle Royale
     this.players = new Map(); this.items = new Map(); this.opened = new Set();
     this.nextId = 1; this.nextItem = 1; this.timers = [];
     this.phase = 'lobby'; this.teamSize = 2; this.host = null; this.bus = null; this.zone = null; this.startTeams = 0; this.lastZoneTick = 0;
@@ -561,8 +561,8 @@ export function taktgeber(server) {
 }
 
 /** Solo-Modus: gleicher Server, aber im Browser. */
-export function createLocalConnection(onMessage, collision) {
-  const server = new GameServer(collision); server.teamSize = 1;
+export function createLocalConnection(onMessage, collision, map) {
+  const server = new GameServer(collision, { map }); server.teamSize = 1;
   const conn = { local: true, send: (s) => setTimeout(() => onMessage(JSON.parse(s)), 0) };
   taktgeber(server);
   return { local: true, server, hello(name, skin, glider, profil) { server.join(conn, name, skin, glider, profil); }, send(msg) { server.handle(conn, msg); } };
