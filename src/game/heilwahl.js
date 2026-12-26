@@ -2,7 +2,7 @@
 import { beschaedigt } from './ruestung.js';
 import { MEDS } from '../net/heilmittel.js';
 
-const WIRKUNG = { flick: 'Halbe Haltbarkeit für Weste und Helm', bandage: 'Stoppt leichte Blutung, +5 Leben', tourniquet: 'Stoppt starke Blutung, +5 Leben', medkit: '+50 Leben, stoppt leichte Blutung', supply: 'Bis zu 50 Punkte, erst Leben, dann Schild' };
+export const WIRKUNG = { flick: 'Halbe Haltbarkeit für Weste und Helm', bandage: 'Stoppt leichte Blutung, +5 Leben', tourniquet: 'Stoppt starke Blutung, +5 Leben', medkit: '+50 Leben, stoppt leichte Blutung', supply: 'Bis zu 50 Punkte, erst Leben, dann Schild' };
 const SYMBOL = { flick: 'ruestung', bandage: 'verband', tourniquet: 'aderpresse', medkit: 'medkit', supply: 'versorgung' };
 
 /** Heilmittel, das „automatisch behandeln“ nimmt, oder null */

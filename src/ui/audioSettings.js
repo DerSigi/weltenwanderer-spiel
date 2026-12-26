@@ -6,6 +6,8 @@ const ROWS = [
   ['weapons', 'Schüsse und Explosionen'],
   ['world', 'Umgebung', 'Schritte, Truhen und Nachladen anderer'],
   ['ui', 'Eigene Aktionen und Menü'],
+  ['musik', 'Musik', 'Im Menü, bei der Ankunft in einer Welt und am Rundenende. 0 % schaltet sie aus'],
+  ['stimme', 'Erzählerstimme', 'Rundenstart, letzte Gegner und Sieg. 0 % schaltet sie aus'],
 ];
 
 /** sound = Sound-Instanz, viz = Geräusch-Anzeige ({isOn, toggle}), menue = Rückgabe von createMenue. */

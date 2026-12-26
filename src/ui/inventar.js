@@ -5,6 +5,7 @@ import { WEAPONS, AMMO, RARITIES } from '../game/weapons.js';
 import { AUFSAETZE, PLAETZE, PLATZ_NAMEN, TASCHE_MAX, aufsaetzeFuer, aufPlatz, passt } from '../game/aufsaetze.js';
 import { RUESTUNG, TEILE, TEIL_NAMEN } from '../game/ruestung.js';
 import { MEDS } from '../net/heilmittel.js';
+import { WIRKUNG } from '../game/heilwahl.js';
 import { GEAR, SLOT_NAMES, gearTier, gearRarity } from '../game/gear.js';
 import { GEBEN_WEIT } from '../net/ruesten.js';
 import { symbol, waffenSymbol } from './symbole.js';
@@ -12,7 +13,7 @@ import { waffenwerte, WERTE_CSS } from './waffenwerte.js';
 
 export const NAH_WEIT = 3; // m, so weit reicht die Liste „In der Nähe“
 export const PLATZ_SYMBOL = { visier: 'visier', muendung: 'lauf', griff: 'griff', magazin: 'magazin' };
-const MED_FARBE = '#9fe3a0', css = (r) => RARITIES[r].css, HEIL_TEXT = { bandage: 'Stoppt leichte Blutungen', tourniquet: 'Stoppt starke Blutungen', medkit: 'Volles Leben, stoppt leichte Blutungen', supply: 'Bis zu 50 Punkte, erst Leben, dann Schild', flick: 'Halbe Haltbarkeit für Weste und Helm' };
+const MED_FARBE = '#9fe3a0', css = (r) => RARITIES[r].css;
 
 const CSS = `${WERTE_CSS}
 /* Was das Fenster selbst zeigt oder verdecken würde, tritt so lange zurück. Leben und Waffe in der Hand bleiben zu sehen. */
@@ -53,7 +54,7 @@ export function createInventarFenster(c) {
   function beschreibe(it) {
     if (it.k === 'w') return { name: WEAPONS[it.w]?.name, rar: WEAPONS[it.w]?.rarity, bild: waffenSymbol(it.w), zusatz: it.auf?.length ? it.auf.map(x => AUFSAETZE[x].name).join(', ') : WEAPONS[it.w]?.type };
     if (it.k === 'a') return { name: AMMO[it.a]?.name, bild: symbol('munition'), zusatz: me.inv.some(w => w && WEAPONS[w.w].ammo === it.a) ? 'Passt zu deiner Waffe' : 'Munition', n: it.n };
-    if (it.k === 'm') return { name: MEDS[it.m]?.name, farbe: MED_FARBE, bild: symbol(it.m === 'flick' ? 'ruestung' : 'verband'), zusatz: HEIL_TEXT[it.m], n: it.n };
+    if (it.k === 'm') return { name: MEDS[it.m]?.name, farbe: MED_FARBE, bild: symbol(it.m === 'flick' ? 'ruestung' : 'verband'), zusatz: WIRKUNG[it.m], n: it.n };
     if (it.k === 'u') { const A = AUFSAETZE[it.u]; return { name: A?.name, rar: A?.rarity, bild: symbol(PLATZ_SYMBOL[A?.platz]), zusatz: me.inv.some(w => w && passt(it.u, w.w)) ? A.text : 'Passt an keine deiner Waffen' }; }
     if (it.k === 'r') { const R = RUESTUNG[it.r], b = inventar.besser(it); return { name: R?.name, rar: R?.rarity, bild: symbol(R?.teil === 'helm' ? 'helm' : 'ruestung'), zusatz: `Hält ${it.h} von ${R?.halt} Schaden aus`, art: b > 0 ? 'plus' : b < 0 ? 'minus' : '', wort: b > 0 ? 'besser' : b < 0 ? 'schlechter' : '' }; }
     if (it.k === 'g') { const r = gearRarity(it), G = GEAR[it.g]; return { name: G?.name, rar: r, bild: symbol('inventar'), zusatz: G?.desc(gearTier({ g: it.g, r })) }; }
@@ -98,7 +99,7 @@ ${gear.length || me.muenzen ? `<div class="gitter">${me.muenzen ? `<div class="f
     if (wahl.k === 'w') { const it = me.inv[wahl.platz]; titel = esc(WEAPONS[it.w].name); text = waffenwerte(it.w, it.auf); if (wahl.platz !== me.slot) dazu += knopf('hand', 'In die Hand'); dazu += knopf('tausch', 'Plätze tauschen'); }
     else if (wahl.k === 'u') { const x = auf(wahl), A = AUFSAETZE[x]; titel = A.name; text = `<p>${A.text}</p>`; [0, 1].forEach(i => { if (me.inv[i] && passt(x, me.inv[i].w) && wahl.platz !== i) dazu += knopf('bau:' + i, `An ${esc(WEAPONS[me.inv[i].w].name)}`); }); if (wahl.platz != null) dazu += knopf('ab', 'Abbauen'); }
     else if (wahl.k === 'r') { const R = RUESTUNG[me.ruest[wahl.teil].r]; titel = R.name; text = `<p>${TEIL_NAMEN[wahl.teil]}, nimmt ${Math.round(R.schutz * 100)} % ${wahl.teil === 'helm' ? 'der Kopftreffer' : 'der Körpertreffer'}, sobald der Schild weg ist</p>`; if (me.meds.flick > 0 && me.ruest[wahl.teil].h < R.halt) dazu += knopf('heile:flick', 'Reparieren'); }
-    else if (wahl.k === 'm') { titel = MEDS[wahl.m].name; text = `<p>${HEIL_TEXT[wahl.m]}</p>`; dazu += knopf('heile:' + wahl.m, 'Benutzen'); }
+    else if (wahl.k === 'm') { titel = MEDS[wahl.m].name; text = `<p>${WIRKUNG[wahl.m]}</p>`; dazu += knopf('heile:' + wahl.m, 'Benutzen'); }
     else if (wahl.k === 'a') { titel = AMMO[wahl.a].name; const l = Object.values(WEAPONS).filter(d => d.ammo === wahl.a).map(d => d.name); text = `<p>Für ${esc(l.join(' und '))}</p>`; }
     else if (wahl.k === 'g') { const s = c.gear.slots[wahl.slot], G = GEAR[s.g]; titel = G.name; text = `<p>${esc(G.desc(gearTier({ g: s.g, r: s.r })))}</p>`; }
     if (viele) { menge = Math.max(1, Math.min(n, menge || n)); text += `<label><input type="range" min="1" max="${n}" value="${menge}" aria-label="Menge"><output>${menge}</output></label>`; }

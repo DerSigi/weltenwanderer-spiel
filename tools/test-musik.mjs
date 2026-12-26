@@ -1,0 +1,33 @@
+// Soundtrack und Erzählerstimme: Dateien vollständig, Menü, Ankunft, Zombie-Schichten, letzte 30 Sekunden, letzte Gegner, Schluss, Regler, Title Card.
+// Start: node tools/test-musik.mjs   (im Browser mit den echten Dateien: tools/test-musik-browser.mjs)
+import assert from 'node:assert/strict'; import fs from 'node:fs';
+import { Musik, SAETZE, schichten } from '../src/game/musik.js'; import { MAPS } from '../src/world/terrain.js'; import { SIEG_WELLE } from '../src/net/zombieArten.js';
+const dateien = (o, vor = '') => new Set(fs.readdirSync(new URL(`../klaenge/${o}/`, import.meta.url)).filter(f => f.endsWith('.opus')).map(f => f.slice(vor.length, -5)));
+const S = dateien('musik'), V = dateien('stimme', 'stimme_'), quelle = fs.readFileSync(new URL('../src/game/musikDateien.js', import.meta.url), 'utf8');
+for (const m of MAPS) { assert.ok(S.has('welt_' + m.id), 'Musik für ' + m.id); assert.ok(V.has('welt_' + m.id), 'Satz für ' + m.id); }
+for (const n of ['titel', 'menue', 'portal', 'sieg', 'niederlage', 'stufe', 'finale', 'zombies_1', 'zombies_2', 'zombies_3', 'zombies_4']) assert.ok(S.has(n), n);
+assert.deepEqual([...V].sort(), Object.keys(SAETZE).sort(), 'jeder Satz hat Datei und Untertitel'); for (const n of S) assert.ok(quelle.includes(`musik/${n}.opus`), n); for (const n of V) assert.ok(quelle.includes(`stimme_${n}.opus`), n);
+
+let zeit = 1e5; performance.now = () => zeit; const spur = [];
+const regler = (v = 1) => ({ value: v, setValueAtTime(x) { this.value = x; }, linearRampToValueAtTime(x) { this.value = x; }, setTargetAtTime(x) { this.value = x; }, cancelScheduledValues() {} }), knoten = o => Object.assign(o, { connect: z => z });
+const ctx = { state: 'running', get currentTime() { return zeit / 1000; }, createGain: () => knoten({ gain: regler() }), createBufferSource: () => { const q = knoten({ start(t, ab) { q.ab = ab; spur.push(q); }, stop() { q.aus = true; } }); return q; } };
+const sound = { ctx, settings: { musik: 0.7, stimme: 0.9 }, groups: { musik: knoten({}), stimme: knoten({}) }, init() {}, entpacke: async n => ({ name: n, duration: 5 }) };
+const L = { lobby: true, phase: 'lobby', karte: 'himeji', dabei: false, me: { team: 1, alive: true }, remotes: new Map(), modus: null, jetzt: 0 }, alle = s => new Proxy({}, { get: (_, n) => typeof n === 'string' ? n : undefined });
+const M = new Musik(sound, alle(), alle(), () => L), ruhe = () => new Promise(f => setTimeout(f, 2)), lauf = async (ms) => { for (let i = 0; i < ms; i += 100) { zeit += 100; M.schritt(); await ruhe(); } };
+const neu = () => spur.splice(0).map(q => q.buffer.name), fertig = () => { for (const q of [M.stimme?.q, M.stich?.q]) q?.onended?.(); };
+
+await lauf(600); assert.deepEqual(neu(), ['menue'], 'Menümusik'); assert.ok(M.bett[0].q.loop); await lauf(3000); assert.deepEqual(neu(), [], 'nur einmal gestartet');
+Object.assign(L, { lobby: false, phase: 'match', dabei: true }); M.ankunft('himeji', 'royale'); await lauf(4000); assert.deepEqual(neu(), ['welt_himeji', 'welt_himeji'], 'Ankunft: Musik, dann Stimme'); assert.equal(M.bettName, '', 'Menümusik aus'); assert.ok(M.bus.gain.value < 0.5, 'Musik unter der Stimme leiser'); fertig(); assert.equal(M.bus.gain.value, 1);
+for (let i = 2; i < 8; i++) L.remotes.set(i, { alive: true, inMatch: true, team: 1 + (i >> 1) }); await lauf(1500); assert.deepEqual(neu(), [], 'in der Runde still');
+for (let i = 4; i < 8; i++) L.remotes.get(i).alive = false; L.remotes.get(3).team = L.remotes.get(2).team = 2; M.tat(); const t0 = zeit; await lauf(500); assert.deepEqual(neu(), [], 'nicht gleichzeitig mit der eigenen Ausschaltung'); await lauf(1500); assert.deepEqual(neu(), ['zwei_teams']); fertig();
+L.remotes.get(3).alive = false; await lauf(3000); assert.deepEqual(neu(), ['ein_gegner']); fertig(); L.remotes.get(3).alive = true; await lauf(3000); L.remotes.get(3).alive = false; await lauf(3000); assert.deepEqual(neu(), [], 'jeder Satz einmal je Runde');
+L.phase = 'end'; assert.equal(M.schluss(true), true); M.ereignis({ was: 'sieg' }); await lauf(4000); { const n = neu(); assert.equal(n[0], 'sieg'); assert.match(n[1], /^sieg_/); assert.equal(n.length, 2, 'Ereignis der Oberfläche zählt nicht doppelt'); } fertig();
+Object.assign(L, { phase: 'match' }); L.remotes.clear(); zeit += 20000; // Portal kommt vor der Welt
+M.ereignis({ was: 'portal' }); await lauf(300); assert.deepEqual(neu(), ['portal']); M.ankunft('luxor', 'tdm'); await lauf(2000); assert.deepEqual(neu(), [], 'wartet auf die Ankunft'); M.ereignis({ was: 'ankunft' }); await lauf(300); assert.deepEqual(neu(), ['welt_luxor']); await lauf(3000); assert.deepEqual(neu(), ['welt_luxor']); fertig();
+L.modus = { id: 'tdm', bis: 1e6 }; L.jetzt = 1e6 - 29000; await lauf(400); { const q = spur.find(q => q.buffer.name === 'finale'); assert.ok(Math.abs(q.ab - 1) < 0.01, 'Schlussakkord trifft das Ende'); assert.deepEqual(neu().sort(), ['finale', 'letzte_sekunden']); } fertig(); L.phase = 'end'; assert.equal(M.schluss(false), true); await lauf(300); assert.deepEqual(neu(), ['niederlage']); assert.equal(M.bett, null); M.schweig();
+zeit += 20000; Object.assign(L, { phase: 'match', modus: { id: 'zombies', bis: 0, welle: { nr: 1, phase: 'kampf' } } }); M.ankunft('bank', 'zombies'); await lauf(3000); assert.deepEqual(neu(), ['zombies_1', 'zombies_2', 'zombies_3', 'zombies_4', 'zombies']); fertig(); const stark = () => M.bett.map(b => b.g.gain.value);
+assert.ok(stark()[1] > 0 && !stark()[3]); L.modus.welle = { nr: 9, phase: 'kampf' }; await lauf(400); assert.ok(stark()[3] > 0, 'spätere Wellen dichter'); L.modus.welle.phase = 'pause'; await lauf(400); assert.deepEqual(stark().slice(1), [0, 0, 0]); L.modus.welle = { nr: SIEG_WELLE, phase: 'kampf' }; await lauf(1800); assert.deepEqual(neu(), ['zombies_letzte']); fertig();
+for (let i = 1; i < 12; i++) schichten(i, true).forEach((v, k) => assert.ok(v >= schichten(i - 1, true)[k] && v <= 1));
+sound.settings.musik = 0; await lauf(400); assert.equal(M.bettName, '', 'Musik auf 0 schaltet ab'); L.phase = 'end'; assert.equal(M.schluss(true), false, 'dann spielt main.js die kurze Tonfolge'); await lauf(3200); assert.equal(neu().length, 1, 'Stimme bleibt'); fertig();
+sound.settings.musik = 0.7; Object.assign(L, { lobby: true, phase: 'lobby', modus: null }); zeit += 20000; M.ereignis({ was: 'titel' }); await ruhe(); await lauf(3200); M.ereignis({ was: 'logo' }); await lauf(1000); assert.deepEqual(neu(), ['titel', 'titel'], 'Title Card: Melodie, dann der Name'); await lauf(2000); assert.deepEqual(neu(), ['menue'], 'danach das Menü'); assert.ok(!M.stich.q.aus);
+console.log('OK · Musik und Erzählerstimme,', S.size, 'Stücke,', V.size, 'Sätze'); process.exit(0);

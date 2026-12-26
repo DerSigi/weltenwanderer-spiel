@@ -24,8 +24,8 @@ try {
   const a = await ich(); pruef(a.inv[0]?.w && a.inv[1]?.w, 'zwei Waffen', JSON.stringify(a));
   const P = { k: 'a', a: '9mm' };
   // Anklicken zeigt die Aktionen, der Regler die Menge
-  await p.click(was(P)); pruef(await p.locator('#inv .tun input[type=range]').count() === 1, 'Regler für die Menge'); const vor = (await ich()).ammo[P.a]; await p.locator('#inv .tun input[type=range]').evaluate((e) => { e.value = 30; e.dispatchEvent(new Event('input', { bubbles: true })); }); await bild('2-menge'); await p.click('#inv [data-tun=leg]');
-  pruef((await ich()).ammo[P.a] === vor - 30, '30 Schuss abgelegt'); pruef(await warte(() => document.querySelectorAll('#inv [data-nah]').length > 0), 'Abgelegtes liegt in der Nähe');
+  await p.click(was(P)); pruef(await p.locator('#inv .tun input[type=range]').count() === 1, 'Regler für die Menge'); await p.locator('#inv .tun input[type=range]').evaluate((e) => { e.value = 30; e.dispatchEvent(new Event('input', { bubbles: true })); }); await bild('2-menge'); await p.click('#inv [data-tun=leg]');
+  pruef(await warte(() => [...__ww.items.values()].some(g => g.userData.item.a === '9mm' && g.userData.item.n === 30)), '30 Schuss abgelegt'); pruef(await warte(() => document.querySelectorAll('#inv [data-nah]').length > 0), 'Abgelegtes liegt in der Nähe');
   // Umschalt + Klick = Hälfte, Rechtsklick = alles
   await p.click(was({ k: 'm', m: 'bandage' }), { modifiers: ['Shift'] }); pruef((await ich()).meds.bandage === 2, 'Hälfte der Verbände abgelegt'); await p.click(was({ k: 'm', m: 'medkit' }), { button: 'right' }); pruef(!(await ich()).meds.medkit, 'Rechtsklick legt ab');
   // Ziehen: Waffe wechselt den Platz, loser Aufsatz auf die Waffe

@@ -28,8 +28,8 @@ export class Sound {
     this.master = this.ctx.createGain(); const limit=this.ctx.createDynamicsCompressor();
     limit.threshold.value=-12; limit.ratio.value=8;
     this.master.connect(limit).connect(this.ctx.destination);
-    // Lautstärke-Gruppen (Einstellungen): Waffen/Explosionen, Umgebung (andere Spieler, Truhen), Eigenes/Oberfläche
-    this.groups = {}; for (const g of ['weapons', 'world', 'ui']) { this.groups[g] = this.ctx.createGain(); this.groups[g].connect(this.master); }
+    // Lautstärke-Gruppen (Einstellungen): Waffen/Explosionen, Umgebung (andere Spieler, Truhen), Eigenes/Oberfläche, Musik und Erzählerstimme (musik.js)
+    this.groups = {}; for (const g of ['weapons', 'world', 'ui', 'musik', 'stimme']) { this.groups[g] = this.ctx.createGain(); this.groups[g].connect(this.master); }
     this.applySettings();
     this.resume(); this.ladeKlaenge(); for (const fn of this.starter) fn();
   }
@@ -82,9 +82,9 @@ export class Sound {
     for (const ev of ['pointerdown', 'keydown', 'touchstart']) window.addEventListener(ev, wake, { capture: true, passive: true });
     document.addEventListener('visibilitychange', () => { if (!document.hidden) this.resume(); });
   }
-  /** Einstellungen: { master, weapons, world, ui } je 0..1, hrtf = echter 3D-Klang (Kopfhörer). */
+  /** Einstellungen: { master, weapons, world, ui, musik, stimme } je 0..1, hrtf = echter 3D-Klang (Kopfhörer). */
   get settings() {
-    if (!this._settings) { let v = {}; try { v = JSON.parse(localStorage.getItem('ww-audio') || '{}'); } catch (e) { } this._settings = { master: 0.8, weapons: 1, world: 1, ui: 0.8, hrtf: true, ...v }; }
+    if (!this._settings) { let v = {}; try { v = JSON.parse(localStorage.getItem('ww-audio') || '{}'); } catch (e) { } this._settings = { master: 0.8, weapons: 1, world: 1, ui: 0.8, musik: 0.7, stimme: 0.9, hrtf: true, ...v }; }
     return this._settings;
   }
   setSettings(v) {
