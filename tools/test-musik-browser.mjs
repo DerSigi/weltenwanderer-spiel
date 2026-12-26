@@ -2,6 +2,7 @@
 // Braucht Playwright und einen fertigen Build: node build.mjs && node tools/test-musik-browser.mjs [Bildordner|-]
 import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 import { spawn } from 'node:child_process'; import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url'; import { SAETZE } from '../src/game/musik.js';
+import { waehleArt } from './spielart-waehlen.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright'), BILDER = process.argv[2] === '-' ? '' : process.argv[2], t0 = Date.now(), fehler = [];
 const ordner = fs.mkdtempSync(path.join(os.tmpdir(), 'ww-musik-')), port = 20000 + Math.floor(Math.random() * 20000);
 const s = spawn(process.execPath, [fileURLToPath(new URL('../dist/weltenwanderer-server.cjs', import.meta.url)), String(port)], { env: { ...process.env, WW_PROFILE: path.join(ordner, 'profile.json') }, stdio: ['ignore', 'pipe', 'inherit'] });
@@ -28,7 +29,7 @@ try {
   if (BILDER) { await w(() => { window.__malen = 1; }); await p.waitForTimeout(4000); await p.screenshot({ path: `${BILDER}/ton.png` }); await w(() => { window.__malen = 0; }); }
   await w(() => __ww.sound.setSettings({ musik: 0 })); await bis(() => !__ww.musik.bettName, 'Musik auf 0 schaltet ab'); await w(() => __ww.sound.setSettings({ musik: 0.7 })); await bis(() => __ww.musik.bett, 'und wieder an'); await p.keyboard.press('Escape'); ok('Regler');
 
-  await p.click('#startbtn'); await bis(() => __ww.me.id && document.querySelector('#lbParty [data-act=start]'), 'beigetreten'); await p.click('#lbParty [data-art=tdm]'); await bis(() => __ww.game.spielart === 'tdm', 'Team-Deathmatch');
+  await p.click('#startbtn'); await bis(() => __ww.me.id && document.querySelector('#lbParty [data-act=start]'), 'beigetreten'); await waehleArt(p, '#lbParty', 'tdm'); await bis(() => __ww.game.spielart === 'tdm', 'Team-Deathmatch');
   await p.click('#lbParty [data-act=start]'); await bis(() => __ww.game.phase === 'match' && !__ww.lobby.visible, 'Runde läuft'); await bis(() => window.__saetze.length, 'Stimme zur Ankunft'); const karte = await w(() => __ww.game.map); assert.equal((await w(() => window.__saetze))[0].text, SAETZE['welt_' + karte]); assert.equal(await w(() => __ww.musik.bettName), ''); ok(`Ankunft (${karte}): „${(await w(() => window.__saetze))[0].text}“`);
   await p.waitForTimeout(16000); assert.equal(await pegel(), 0, 'danach ist es still'); ok('in der Runde still');
   await w(() => __ww.onNet({ t: 'end', team: __ww.me.team, name: 'Torben', stats: [] })); await bis(() => window.__saetze.some(x => /^Sieg/.test(x.text)), 'Stimme zum Sieg'); assert.ok(await pegel() > 0.005, 'Siegesmusik'); ok('Sieg');

@@ -36,7 +36,7 @@ while (!((a = await stand())?.a.hinten?.[1])) {
   await p.waitForTimeout(150);
 }
 assert.deepEqual(a.a.hinten, [3, 2]); assert.match(await text('#aufgabe'), /geschafft/); if (ORDNER) await p.addStyleTag({ content: '#aufgabe{animation:none!important;opacity:1!important;visibility:visible!important}' }); await bild('meldung'); console.log('ok drei Kills von hinten', JSON.stringify(a.a));
-await p.keyboard.press('Escape'); await p.waitForSelector('#menue:not([hidden])'); await klick('[data-b=aufgaben]'); assert.match(await text('#menue .aufgaben .fertig'), /von hinten/); await bild('pause'); console.log('ok Pausemenü');
+await p.keyboard.press('Escape'); await p.waitForSelector('#menue:not([hidden])'); await klick('[data-b=aufgaben]'); assert.match((await p.locator('#menue .aufgaben .fertig').allTextContents()).join('|'), /von hinten/); await bild('pause'); console.log('ok Pausemenü');
 await p.waitForTimeout(1800); const vorher = await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('ww-profil:tester')).d; return s.siege + s.auf.alt + Object.values(s.auf.a).reduce((n, z) => n + z[1], 0); });
 await p.goto(p.url() + '&lobby=shop'); await p.waitForFunction(() => window.__ww); assert.equal(+await text('#lbShopTab'), vorher); assert.ok(vorher >= 2); console.log('ok Shop: ' + vorher + ' Siegpunkte');
 // Am nächsten Tag: neue Aufgaben, Punkte bleiben
