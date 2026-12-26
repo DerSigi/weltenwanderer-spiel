@@ -67,3 +67,4 @@ tools/test-beute-sicht.mjs
 tools/test-hallen.mjs
 tools/test-kabine.mjs
 tools/test-rad.mjs
+tools/test-rundenende.mjs

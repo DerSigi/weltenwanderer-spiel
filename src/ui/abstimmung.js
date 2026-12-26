@@ -3,7 +3,7 @@ import { welt } from './welten.js';
 
 const CSS = `.abstimmung h3{display:flex;justify-content:space-between;align-items:baseline;margin:0 0 .6em;font:700 1.3em/1.2 var(--tech)}.abstimmung h3 small{font-size:.75em;font-weight:500;color:var(--leise);font-variant-numeric:tabular-nums}
 .abstimmung .wahl{display:grid;grid-template-columns:1fr 1fr;gap:.6em}.abstimmung .ww-karte{height:5.6em;font-size:1em}.abstimmung img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.abstimmung .ww-karte::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(#050f1400 30%,#050f14e6)}
-.abstimmung .ww-karte>span{position:absolute;z-index:2;left:.6em;right:.6em;bottom:.5em;font-size:1.1em}.abstimmung .ww-karte kbd{position:absolute;z-index:2;left:.5em;top:.5em}.abstimmung em{position:absolute;z-index:2;right:.4em;top:.4em}.abstimmung em:empty{display:none}
+.abstimmung .ww-karte>span{position:absolute;z-index:2;left:.6em;right:.6em;bottom:.5em;font-size:1.1em}.abstimmung .ww-karte kbd{background:#050f14cc!important;position:absolute;z-index:2;left:.5em;top:.5em}.abstimmung em{position:absolute;z-index:2;right:.4em;top:.4em}.abstimmung em:empty{display:none}
 .abstimmung .ww-karte[aria-checked=true]{outline-color:var(--rar)}.abstimmung em{font-style:normal;background:var(--weiss)}`;
 const sicher = (s) => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 

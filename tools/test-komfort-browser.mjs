@@ -1,5 +1,5 @@
-// Komfort in der Runde im Browser: Markierungen (tippen, Rad, „Verstanden“), Heilrad, Munition, Leiste beim Zuschauen.
-// Braucht Playwright und einen fertigen Build: node build.mjs && node tools/test-komfort-browser.mjs [Bildordner|-] [Breite] [runde]
+// Komfort in der Runde im Browser: Markierungen (tippen, Rad, „Verstanden“), Heilrad, Munition, Leiste beim Zuschauen. Danach (ende): Auswertung und Kartenabstimmung.
+// Braucht Playwright und einen fertigen Build: node build.mjs && node tools/test-komfort-browser.mjs [Bildordner|-] [Breite] [runde|ende]
 import { createRequire } from 'node:module'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const HTML = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../dist/index.html'), ORDNER = process.argv[2] === '-' ? '' : process.argv[2], B = +process.argv[3] || 640, TEIL = process.argv[4] || '', t0 = Date.now(), fehler = []; let offen = 0;
@@ -63,6 +63,22 @@ try {
     // Zuschauen
     await S.server(`const f = S.players.get(window.__freund); f.hp = 62; f.shield = 35; __ww.onNet({ t: 'hp', id: f.id, hp: 62, sh: 35, by: 0, dmg: 0 }); __ww.killcam.setze(false); ich.raus = true; S.eliminate(ich, bots[0], 'grenzer');`); await S.bis(() => !__ww.me.alive && __ww.me.spectate === window.__freund && document.querySelector('#spectating .wer'), 'schaut dem Mitspieler zu', 12000);
     const leiste = await p.textContent('#spectating'); pruef(/62/.test(leiste) && /35/.test(leiste) && /AR-556/.test(leiste), 'Leben, Schild und Waffe in der Leiste', leiste.replace(/\s+/g, ' ')); await w(() => { __ww.me.deathT = 7; }); await S.bis(() => document.querySelector('#spectating').offsetHeight > 0, 'Leiste sichtbar', 4000); await S.bild('zuschauen'); await p.close();
+  }
+  if (!TEIL || TEIL === 'ende') {
+    const S = await spiel('royale', 9), { p, w } = S; await S.bis(() => __ww.game.phase === 'match', 'Battle Royale'); await hin(S); await p.waitForTimeout(500);
+    // ein Gegner auf 5 m vor uns: schießen, treffen, ausschalten
+    await S.server(`const m = __ww.me, q = bots[0], x = 40, z = 392; window.__feind = q.id; m.inv[0] = { w: 'grenzer', ammo: 30 }; m.slot = 0; q.sitz = null; q.shield = 0; q.state = { ...q.state, p: [x, __ww.heightAt(x, z), z], y: 0, pi: 0, po: 'idle', w: 'grenzer' }; __ww.onNet({ t: 'state', id: q.id, s: q.state });`); await w(() => new Promise(f => setTimeout(f, 900)));
+    await w(() => { const r = __ww.remotes.get(window.__feind), m = __ww.me; m.yaw = Math.atan2(m.pos.x - r.cur.x, m.pos.z - r.cur.z); m.pitch = Math.atan2(r.cur.y + 1 - (m.pos.y + m.eye), Math.hypot(r.cur.x - m.pos.x, r.cur.z - m.pos.z)); __ww.schritt(3); });
+    await p.mouse.move(B / 2, B * 9 / 32); for (let i = 0; i < 12 && await S.server(`return S.players.get(window.__feind).alive;`); i++) { await p.mouse.down(); await p.waitForTimeout(250); await p.mouse.up(); await p.waitForTimeout(80); } await p.waitForTimeout(200);
+    const z = await w(() => __ww.runde.werte.bilanz()); pruef(z.schuesse > 0 && z.treffer > 0 && z.schaden > 0 && z.treffer <= z.schuesse, 'Schüsse, Treffer und Schaden gezählt', JSON.stringify(z)); pruef(z.kills === 1 && z.waffe?.id === 'grenzer' && z.weit >= 5, 'Eliminierung mit Waffe und Entfernung');
+    await S.server(`S.hits(ich, 25, bots[1], 'grenzer');`.replace('S.hits(ich, 25,', 'S.damage(ich, 25,')); await p.waitForTimeout(200); pruef(await w(() => __ww.runde.werte.bilanz().erlitten) === 25, 'erlittener Schaden');
+    await w(() => localStorage.setItem(Object.keys(localStorage).find(k => k.startsWith('ww-rekorde')) || 'ww-rekorde:', JSON.stringify({ royale: { kills: 0, schaden: 1, weit: 900 } })));
+    await S.server(`for (const q of [...S.players.values()]) if (q.bot && q.alive && q.team !== ich.team) S.eliminate(q, null, 'zone');`); await S.bis(() => __ww.game.phase === 'end', 'Runde zu Ende', 15000); await S.bis(() => getComputedStyle(document.querySelector('#endscreen')).display === 'flex' && document.querySelectorAll('#endwahl [data-karte]').length === 4 && !document.body.classList.contains('ehrung-an'), 'Endbildschirm mit vier Karten', 25000);
+    const werte = await p.textContent('#endwerte'); pruef(/Deine Runde/.test(werte) && /Neuer Rekord/.test(werte) && /AR-556/.test(werte), 'Auswertung mit Rekord und Waffe', werte.replace(/\s+/g, ' '));
+    await p.keyboard.press('Digit2'); await S.bis(() => document.querySelectorAll('#endwahl [data-karte]')[1].getAttribute('aria-checked') === 'true', 'Taste 2 stimmt ab', 3000); await p.waitForTimeout(300); await S.bild('rundenende');
+    pruef(await w(() => { const e = document.querySelector('#endrechts').getBoundingClientRect(), t = document.querySelector('#endtabelle').getBoundingClientRect(); return e.top >= 0 && e.bottom <= innerHeight && e.right <= innerWidth && (!t.width || t.right <= e.left); }), 'passt neben die Tabelle');
+    const gewaehlt = await w(() => document.querySelectorAll('#endwahl [data-karte]')[1].dataset.karte); await S.bis(() => __ww.game.phase === 'lobby', 'zurück in der Lobby', 25000); await p.waitForTimeout(500); pruef(await S.server('return S.map;') === gewaehlt, 'gewählte Karte ist eingestellt', gewaehlt); pruef(!await p.isVisible('#endrechts'), 'Abstimmung ist weg');
+    await S.bis(() => document.querySelector('[data-act="auswertung"]'), 'Knopf „Letzte Runde ansehen“', 5000); await w(() => document.querySelector('[data-act="auswertung"]').click()); await p.waitForTimeout(400); pruef(/Letzte Runde: Battle Royale/.test(await p.textContent('#auswertungSet')) && await p.isVisible('#auswertungSet dl'), 'Auswertung im Menü'); await S.bild('auswertung-menue'); await p.close();
   }
 } catch (e) { offen++; console.error(e); }
 await b.close(); if (fehler.length) { offen++; console.log([...new Set(fehler)].slice(0, 8).join('\n')); }

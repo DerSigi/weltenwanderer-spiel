@@ -52,7 +52,8 @@ node tools/test-ansehen.mjs # Ansehen: jede Waffe und jedes Messer hat eine eige
 node tools/test-hueftschuss.mjs # Hüftschuss und Haltungswechsel in der Ich-Ansicht: jede Waffe eigene Bewegung, Zielen bleibt unberührt, keine Sprünge; Bildfolgen: tools/bewegung-bilder.mjs <Ordner> [Szene,…] [id …]
 node tools/test-einzelstueck.mjs # Creator-Karambit nur für sein Konto, Drache beim Ansehen; im Browser: tools/test-einzelstueck-browser.mjs [Bildordner] [Sekunden,…]
 node tools/test-highlight-browser.mjs [Bildordner|-] [Breite] [bots|eigen] # Play of the Game im Browser: Szene, Überspringen, danach alles wie vorher (Regeln dazu in test-bombe)
-node tools/test-rad.mjs      # Auswahlrad, Tippen oder Halten, Heilwahl, Munition; im Browser: tools/test-komfort-browser.mjs [Bildordner|-] [Breite] [runde]
+node tools/test-rad.mjs      # Auswahlrad, Tippen oder Halten, Heilwahl, Munition; im Browser: tools/test-komfort-browser.mjs [Bildordner|-] [Breite] [runde|ende]
+node tools/test-rundenende.mjs # Zahlen der Runde, Rekorde, Kartenabstimmung
 node tools/test-zuschauen.mjs  # Zuschauen: nur dem eigenen Team, solange es lebt (im Browser: test-killcam-browser, Teil nieder)
 node tools/test-killcam-browser.mjs [Bildordner|-] [Breite] [runde|royale|nieder|auto] # Killcam im Browser (nach node build.mjs), die vier Teile gleichzeitig starten
 node tools/test-fahrzeuge.mjs  # Fahrzeuge: Sitze, Schaden, Überfahren, fahrende und fliegende Bots (Browser: test-fahrzeuge-browser.mjs <art>, LAN: test-fahrzeuge-lan.mjs)

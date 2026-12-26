@@ -96,7 +96,7 @@ import { createKillcam } from './game/killcam.js';
 import { createModusClient } from './game/modusClient.js';
 import { groesseVon } from './game/zombieClient.js';
 import { ladeLauf } from './game/surfGeist.js';
-import { ausruestung, MODI, modusById, kleineKarte, mitBots } from './net/modi.js';
+import { ausruestung, MODI, modusById, kleineKarte, mitBots, KLASSEN } from './net/modi.js';
 import { InteraktivClient, poseSeil } from './game/interaktivClient.js';
 import { Stadtleben } from './game/stadtleben.js';
 import { GeraeteClient } from './game/geraeteClient.js';
@@ -117,6 +117,8 @@ import { createZuschauer } from './ui/zuschauer.js';
 import { Rundenwerte, rekorde } from './game/rundenwerte.js';
 import { auswertungHtml, lohntSich } from './ui/auswertung.js';
 import { createAbstimmung } from './ui/abstimmung.js';
+import { createAusruestungen } from './ui/ausruestungen.js';
+import { createMitspieler } from './ui/mitspieler.js';
 import { findDownedMate, updateReviveHud } from './game/revive.js';
 import { DOWN_TIME, REVIVE_TIME as REVIVE_MS } from './net/revive.js';
 
@@ -908,7 +910,7 @@ function chatLeute() {
 }
 function chatZeigen(m) {
   if (m.kanal === 'info') { chat.zeige(m); return; } const h = freunde.stand, platz = m.id ?? (h ? h.leute.find(p => p.c === (m.von ?? m.an))?.id : m.von ?? m.an);
-  const ich = m.kanal !== 'privat' && (m.ich || m.id === me.id), fig = ich ? me : remotes.get(platz), name = m.name ?? nameOf(m.id).replace(/ · Bot$/, '');
+  const ich = m.kanal !== 'privat' && (m.ich || m.id === me.id), fig = ich ? me : remotes.get(platz), name = m.name ?? nameOf(m.id).replace(/ · Bot$/, ''); if (!ich && mitspieler.stumm(name)) return;
   const nr = m.von ?? m.an ?? (h ? h.leute.find(p => p.id === m.id)?.c : fig?.bot ? null : m.id); chat.zeige(m, name, fig?.color, !ich && nr ? { an: nr, name } : null, m.clan || clan.kuerzel(ich ? me.id : platz));
 }
 /** kill: größer und rot, ohne den Trefferton */
@@ -1143,6 +1145,7 @@ function markieren() {
 }
 /** Markierung vom Server: Marke setzen, dazu Ton und Zeile im Teamchat */
 function pingKam(m) {
+  if (m.id !== me.id && mitspieler.stumm(nameOf(m.id))) return;
   teamMap.setPing(m.id, m); const P = PINGS[m.art] || PINGS.hin, von = m.id === me.id ? me : remotes.get(m.id); if (!von || lobby.visible || von.bot && !P.text) return; // Bots markieren oft, das bleibt still
   sound.melodie(P.farbe ? [880, 660, 880] : P.text ? [660, 990] : [780], 90, 0.07); if (!P.text) return;
   const was = m.was && beuteName(m.was), text = m.art === 'beute' ? `Hier liegt ${was || 'Beute'}` : m.art === 'munition' && was ? `Ich brauche ${was}` : P.text;
@@ -2106,6 +2109,8 @@ const treffer = createTrefferanzeige({ hud: $('hud'), camera }), schadenklang = 
 const grafikSettings = createGrafikSettings({ grafik, menue, inLobby: () => lobby.visible, bilder: () => bildNr, fps: createFps(() => bildNr), killcam: { isOn: () => killcam.an, setze: v => killcam.setze(v) } }); // Bereiche im Menü, Reihenfolge = Reihenfolge der Einträge
 const hinweise = createHinweise({ hud: $('hud'), an: () => anzeige.tipps }), anzeigeSettings = createAnzeige({ menue, tippsNeu: () => hinweise.neu() }); createTastatur({ einstellungen: () => grafikSettings.open() });
 const audioSettings = createAudioSettings({ sound, viz: soundViz, menue });
+const mitspieler = createMitspieler({ menue, nur: () => started && remotes.size > 0, leute: () => [...remotes.values()].filter(r => !r.zombie).map(r => ({ id: r.id, name: r.name, bot: !!r.bot, team: me.team != null && r.team === me.team })) });
+sound.lauter = (id) => { const r = remotes.get(id); return r && r.team === me.team ? mitspieler.laut(r.name) : 1; };
 const steuerungSettings = createSteuerung({ menue });
 // Leistungsmessung (src/game/messung.js), Menü mit F6. Protokolle nimmt nur der Node-Server an.
 messung.einrichten(renderer, () => ({ map: world.map, art: game.spielart || 'royale', phase: game.phase, lobby: lobby.visible, stufe: grafik.stufe, b: renderer.domElement.width, h: renderer.domElement.height, x: Math.round(camera.position.x), z: Math.round(camera.position.z),
@@ -2155,11 +2160,18 @@ const schiessstand = createSchiessstand({ bau: standBau, ctx: ctx0(6), me, camer
 // ---------- Start ----------
 placeContainers();
 const intro = $('intro');
+const neuerLook = (skin, glider, siegpose, ausweis) => { refreshHeldModels(); if (net && me.id) { net.send({ t: 'look', skin, glider, siegpose, ausweis }); restyleMe(skin, glider, siegpose, ausweis); } };
 const lobby = SHOT && !params.get('lobby') ? { active: false, visible: false, skin: () => params.get('skin') || 'wanderer', glider: () => params.get('glider') || 'standard', siegpose: () => 'stolz', close() {}, show() {}, hide() {}, setConnected() {}, setParty() {} }
-  : createLobby({ renderer, grafik, sound, bereit: texturenBereit, karte: kulissenKarte, onLook: (skin, glider, siegpose, ausweis) => { refreshHeldModels(); if (net && me.id) { net.send({ t: 'look', skin, glider, siegpose, ausweis }); restyleMe(skin, glider, siegpose, ausweis); } },
+  : createLobby({ renderer, grafik, sound, bereit: texturenBereit, karte: kulissenKarte, onLook: neuerLook,
     // Emote in der Lobby: läuft als Pose 'emote:<id>' im normalen Zustand, Mitspieler sehen es auf ihrer Lobby-Bühne
     onEmote: (id) => { if (!net || !me.id) return; if (id) startEmote(id); else stopEmote(); },
     poseOf: (id) => remotes.get(id)?.pose });
+// Gespeicherte Ausrüstungen: neue Teile hier anmelden (ausruestungen.js)
+const KOSMETIK_TEILE = { skin: 'Outfit', gleiter: 'Gleiter', messer: 'Messer', pose: 'Siegespose', banner: 'Banner', bild: 'Profilbild', titel: 'Titel' };
+createAusruestungen({ menue, F: Fortschritt, toast, nur: () => lobby.visible, teile: [
+  ...Object.entries(KOSMETIK_TEILE).map(([id, name]) => ({ id, name, leer: ['banner', 'bild', 'titel'].includes(id), lies: () => Fortschritt.getAuswahl(id), setze(v) { Fortschritt.setAuswahl(id, v); return Fortschritt.getAuswahl(id) === v; }, text: (v) => KATEGORIEN[id].liste.find(x => x.id === v)?.name })),
+  { id: 'klasse', name: 'Klasse', lies: () => modus.klasse, setze: (v) => modus.waehle(KLASSEN.findIndex(k => k.id === v)), text: (v) => { const k = KLASSEN.find(x => x.id === v); return k && `Klasse ${k.name}`; } },
+], fertig() { lobby.refreshProfil(); neuerLook(lobby.skin(), lobby.glider(), lobby.siegpose(), Fortschritt.getAusweis()); } });
 // Werkstatt (WERKSTATT.md): hochgeladene Kosmetik kommt ohne Neuladen dazu, Figuren damit werden neu gebaut
 async function werkstattAbgleich(erzwingen) {
   if (!(await ladeWerkstatt(erzwingen))) return;
@@ -2328,7 +2340,7 @@ function finishShot() {
     document.body.prepend(img); renderer.domElement.style.visibility = 'hidden';
   }
 }
-if (params.has('test')) window.__ww = { truhenklang, rolltreppen, nahverkehr, geraete, zerstoerung, aufgabe, messung, schiessstand, sound, bombenklang, schadenklang, onNet, egoWaffe, nahkampf, switchSlot, currentWeapon, schritt: (n) => { for (let i = 0; i < n; i++) update(1 / 30, 5 + i / 30); minimap.sofort(); }, karte: () => teamMap.open(), me, get modus() { return modus; }, game, remotes, grafik, renderer, scene, camera, fahrzeuge, lobby, ehrung, wiederholung, killcam, items, containers, heightAt, keys, update, interaktiv, get world() { return world; }, get net() { return net; }, get col() { return col; } }; // für tools/test-durchlauf.mjs
+if (params.has('test')) window.__ww = { get runde() { return runde; }, truhenklang, rolltreppen, nahverkehr, geraete, zerstoerung, aufgabe, messung, schiessstand, sound, bombenklang, schadenklang, onNet, egoWaffe, nahkampf, switchSlot, currentWeapon, schritt: (n) => { for (let i = 0; i < n; i++) update(1 / 30, 5 + i / 30); minimap.sofort(); }, karte: () => teamMap.open(), me, get modus() { return modus; }, game, remotes, grafik, renderer, scene, camera, fahrzeuge, lobby, ehrung, wiederholung, killcam, items, containers, heightAt, keys, update, interaktiv, get world() { return world; }, get net() { return net; }, get col() { return col; } }; // für tools/test-durchlauf.mjs
 if (SHOT) {
   // Testmodus: ?shot=x,z,yaw,pitch,höhe[&demo=fp|bus|fall|glide][&sim=Tasten:Frames:yaw]
   const [x, z, yw, pt, hh] = SHOT.split(',').map(Number);
