@@ -10,7 +10,7 @@ import { VORSPANN_MS, LUPE_TEMPO, spielDauer, aufnahmeZeit, grund } from '../net
 export const VERSATZ = 1e6; const VORLAUF = 80; // ms: gleicht die Glättung der Fernspieler aus, damit Blick und Schüsse zusammenpassen
 // Ausgeblendet wird mit opacity: Kompass und Geräusch-Anzeige messen beim Zeichnen ihre Größe und brauchen sie weiter.
 const CSS = `
-body.wiederholung #hud>:not(#hud-ro){opacity:0!important}body.wiederholung #hud-ro{top:calc(7vh + var(--hud-edge,12px))}body.wiederholung #hud-ro>:not(#killfeed){display:none!important}
+body.wiederholung #hud>:not(#hud-ro){opacity:0!important}body.wiederholung #hud-ro{top:calc(7vh + var(--hud-edge,12px))}body.wiederholung #hud-ro>:not(#killfeed){position:absolute;opacity:0!important}
 #potg{position:fixed;inset:0;z-index:4;display:none;pointer-events:none;font-family:var(--tech);color:var(--weiss);--rand:clamp(20px,4.4vw,84px)}#potg.an{display:block}
 #potg::before,#potg::after{content:"";position:absolute;left:0;right:0;height:7vh;background:#050708;transition:height .5s ease}#potg::before{top:0}#potg::after{bottom:0}
 #potg .titel{position:absolute;left:0;top:0;bottom:0;width:64%;display:flex;flex-direction:column;justify-content:center;padding-left:var(--rand);background:linear-gradient(90deg,#050708e6,#05070899 55%,#05070800);transition:opacity .3s}
