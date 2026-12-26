@@ -19,6 +19,7 @@ export function freierPlatz(col, x, z, bis = 25, von = 0) {
     let p;
     if (N) { const k = N.zufall(x, z, bis, 'frei'); if (k < 0) return null; p = N.punkt(k); if (Math.hypot(p[0] - x, p[2] - z) > bis * 2) return null; }
     else { const a = Math.random() * 6.283, r = von + Math.sqrt(i / 40) * (bis - von), px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r, h = heightAt(px, pz); if (h < 1 || h > 130) continue; p = [px, h, pz]; }
+    p[1] = Math.max(heightAt(p[0], p[2]), col.floorBelow(p[0], p[1] + 0.6, p[2], 1.2) ?? -99); // auf flache Platten und Wege stellen, nicht hinein
     if (!passt(col, p[0], p[2], p[1]) || !N && !standplatz({ collision: col }, p)) continue;
     return p.slice();
   }

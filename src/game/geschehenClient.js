@@ -18,7 +18,7 @@ const MUENZTEXT = { auftrag: 'Lohn', ueberlebt: 'Kopfgeld überlebt', abgefangen
 /** o: { THREE, scene, camera, renderer, hud, esc, taste, me, game, remotes, items, col, serverNow, send, toast, sound, isMate, name(id), ctx(n), waffe(id), figur(), figurWeg(f), maus(frei) } */
 export function createGeschehen(o) {
   const { me, game, sound, serverNow, toast } = o, hud = createGeschehenHud(o), orte = new Map(), taten = new Map(), einmal = new Set();
-  let auftrag = null, tat = null, laden = null, seit = 0, ton = 0, takt = 0, haelt = 0, vorrat = null; const paesse = new Map();
+  let auftrag = null, tat = null, laden = null, seit = 0, ton = 0, takt = 0, haelt = 0, versuche = 0, frageAb = 0, vorrat = null; const paesse = new Map();
   const fenster = createHaendlerFenster({ esc: o.esc, kaufen: (ware, wen) => { if (laden) o.send({ t: 'handel', id: laden.o.id, ware, wen }); }, zu: () => schliessen() });
   const freund = team => team === me.team, weit = (p, q = me.pos) => Math.hypot(p[0] - q.x, (p[1] - q.y) * 0.7, p[2] - q.z), aktiv = () => game.phase === 'match' && me.alive && !me.down && !me.air && !me.sitz && !me.swimming;
   const gefallene = () => [...o.remotes.values()].filter(r => o.isMate(r) && !r.alive && r.inMatch !== false && !einmal.has(r.id)).map(r => ({ id: r.id, name: r.name }));
@@ -56,7 +56,9 @@ export function createGeschehen(o) {
 
   // ---------- Taste halten ----------
   function lass() { haelt = 0; if (!tat) return; tat = null; o.send({ t: 'tat' }); }
-  function tu(z) { if (z.o.art === 'haendler') { oeffne(z); return; } haelt = z.o.id; o.send({ t: 'tat', id: z.o.id }); }
+  function tu(z) { if (z.o.art === 'haendler') { oeffne(z); return; } haelt = z.o.id; versuche = 5; frageAb = performance.now() + 500; o.send({ t: 'tat', id: z.o.id }); }
+  /** Der Server kennt beim Drücken manchmal noch die alte Stelle und lehnt ab: noch ein paar Mal fragen, solange E gehalten wird. */
+  function frageNach() { const z = orte.get(haelt); if (tat || !z || versuche <= 0 || performance.now() < frageAb) return; versuche--; frageAb = performance.now() + 500; const a = angebot(z, serverNow()); if (a && !a.nur && aktiv() && weit(z.o.p) <= REICHWEITE[z.o.art]) o.send({ t: 'tat', id: haelt }); }
   /** Text am Ort, { nur: 1 } ohne Taste, null = nichts zu tun */
   function angebot(z, jetzt) {
     const q = z.o; if (q.art === 'haendler') return { text: '<b style="color:var(--gold)">Händler</b> ansehen' };
@@ -149,7 +151,7 @@ export function createGeschehen(o) {
     update(dt, t, zoom = 1) {
       const jetzt = serverNow(); modelle(zoom); for (const z of orte.values()) { const m = z.modell; if (!m) continue; if (z.o.art === 'station') z.o.bereit = [...paesse.values()].includes(me.id) || [...taten.values()].some(q => q.id === z.o.id); m.userData.schritt?.(t, dt, z.o, jetzt); }
       if ((takt += dt) > 0.34) { takt = 0; if (game.phase === 'match') klang(t); if (laden) fenster.stand(laden.o.waren, me.muenzen || 0, gefallene()); }
-      if (laden && (!aktiv() || weit(laden.o.p) > REICHWEITE.haendler + 1)) schliessen(); if (tat && (!aktiv() || jetzt > tat.bis + 1500)) lass();
+      if (laden && (!aktiv() || weit(laden.o.p) > REICHWEITE.haendler + 1)) schliessen(); if (haelt) frageNach(); if (tat && (!aktiv() || jetzt > tat.bis + 1500)) lass();
       hud.auftrag(me.inMatch && game.phase === 'match' ? auftragText() : null, jetzt); hud.tat(tat ? tat.art === 'brett' ? 'Auftrag annehmen' : TUT[tat.art] : '', tat ? (jetzt - tat.ab) / (tat.bis - tat.ab) : 0, tat ? tat.bis - jetzt : 0); hud.zeige(zuletzt = me.alive ? wegweiser() : []); hud.update();
     },
     /** Marken für Kompass */
