@@ -33,6 +33,7 @@ import { ladeWerkstatt } from './game/werkstatt.js';
 import { createWerkstattFenster } from './ui/werkstatt.js';
 import { createFreunde, helloZusatz, eingeladen } from './ui/freunde.js';
 import { createOnline } from './ui/online.js';
+import { createDirektstart } from './ui/direktstart.js';
 import { KATEGORIEN, EMOTES, gleiterById, emoteById } from './game/kosmetik.js';
 import * as Fortschritt from './game/fortschritt.js';
 import { createAufgabenEreignisse } from './game/aufgabenEreignisse.js';
@@ -48,7 +49,7 @@ import { kistenUmfeld } from './world/kistenRaster.js';
 import { createLocalConnection, createWsConnection, LOBBY, TEAM_COLORS, MEDS } from './net/gamelogic.js';
 import { hasStarter, setupSpielnetz } from './net/spielnetz.js';
 import { Blood } from './game/blood.js';
-import { BASE_FOV, AimView, canAim } from './game/aim.js';
+import { BASE_FOV, AimView, canAim, fadenkreuzWeg } from './game/aim.js';
 import { steige, setzeAuf } from './game/stufen.js';
 import { HALTUNG as STANCE, Haltung, Anlauf, tempoBei, rutschTempo, KRIECHEN, MESSER_TEMPO } from './game/bewegung.js';
 import { Sichtfeld } from './game/sichtfeld.js';
@@ -1216,7 +1217,7 @@ function verarbeiten(m) {
   tagwerk.nachricht(m); online.onNet(m); if (clan.onNet(m)) { buehneLeute(); return; } if (freunde.onNet(m)) { chat.neu(); buehneLeute(); clan.neu(); return; } if (lobby.statistik?.onNet(m)) return;
   if (modus.onNet(m) && m.t !== 'stufe') return;
   switch (m.t) {
-    case 'anmeldung': abgelehnt = true; kontoUI.abgelehnt(m, helloName); break; // Host lehnt ab: neu anmelden, dann zweites hello
+    case 'anmeldung': abgelehnt = true; direkt.abgelehnt(); kontoUI.abgelehnt(m, helloName); break; // Host lehnt ab: neu anmelden, dann zweites hello
     case 'welcome': {
       if (me.id) lobbyRaeumen(m);
       const hostPick = istHostWahl(m);
@@ -2023,7 +2024,7 @@ function update(dt, t) {
   const stanceName = !me.alive ? 'Zuschauer' : me.sitz ? (fahrzeuge.faehrt ? 'Am Steuer' : 'Mitfahrt') : me.down ? 'Am Boden' : me.air === 'bus' ? 'Im Luftschiff' : me.air ? '' : me.mantle ? 'Klettern' : me.swimming ? 'Schwimmen' : me.sliding ? 'Rutschen' : !me.grounded ? 'In der Luft' : { stand: me.moving ? (me.sprint && anlauf.anteil > 0.95 ? 'Sprinten' : '') : Math.hypot(me.vel.x,me.vel.z)>1 ? 'Rutschen' : '', crouch: 'Geduckt', prone: 'Liegend' }[haltung.jetzt];
   $('status').textContent = stanceName;
   const cw = currentWeapon();
-  $('crosshair').style.display = me.alive && !me.down && !me.air && !fahrzeuge.belegt && !aimView.scoped ? 'block' : 'none';
+  $('crosshair').style.display = me.alive && !me.down && !me.air && !fahrzeuge.belegt && !fadenkreuzWeg(aimView, egoWaffe.optik) ? 'block' : 'none';
   $('crosshair').style.setProperty('--s', (cw ? 6 + Math.min(40, streuung(cw.def) * (me.moving ? 1.6 : 1) * 5) : 6) + 'px');
   hudReload(cw); hudMagazin(cw);
   hinweise.update(dt, game.phase === 'match' && me.alive && !me.down && !me.air && !me.sitz && !lobby.visible && !menue.isOpen() && !teamMap.isOpen() && !keys.Tab && !inventarFenster.offen ? { arena: !!modus.aktiv, surf: !!modus.surf, laeuft: me.moving, sprint: me.sprint, geduckt: haltung.jetzt !== 'stand', hp: me.hp, heilt: Object.values(me.meds).some(n => n > 0), waffen: me.inv.filter(Boolean).length, team: mitTeams() } : null);
@@ -2219,7 +2220,8 @@ const lobby = SHOT && !params.get('lobby') ? { active: false, visible: false, sk
     // Emote in der Lobby: läuft als Pose 'emote:<id>' im normalen Zustand, Mitspieler sehen es auf ihrer Lobby-Bühne
     onEmote: (id) => { if (!net || !me.id) return; if (id) startEmote(id); else stopEmote(); },
     poseOf: (id) => remotes.get(id)?.pose });
-if (!SHOT && lobby.active && (params.has('titel') || !params.has('test') && !params.get('lobby') && titelFaellig())) { lobby.ruht = true; titelkarte({ bild: kartenBild, bereit: lobby.ersteBilder, fertig: () => { lobby.ruht = false; } }); }
+let vorspann = null;
+if (!SHOT && lobby.active && (params.has('titel') || !params.has('test') && !params.get('lobby') && titelFaellig())) { lobby.ruht = true; vorspann = titelkarte({ bild: kartenBild, bereit: lobby.ersteBilder, fertig: () => { lobby.ruht = false; } }); }
 // Gespeicherte Ausrüstungen: neue Teile hier anmelden (ausruestungen.js)
 const KOSMETIK_TEILE = { skin: 'Outfit', gleiter: 'Gleiter', messer: 'Messer', pose: 'Siegespose', banner: 'Banner', bild: 'Profilbild', titel: 'Titel' };
 createAusruestungen({ menue, F: Fortschritt, toast, nur: () => lobby.visible, teile: [
@@ -2255,7 +2257,7 @@ function buehneLeute() { if (lobby.active && me.id) lobby.setParty(game.lobby.fi
 // Mitspieler-Karte in der Lobby (rechts) und Mitspieler auf der Bühne
 function hudParty() {
   if (!lobby.active || !me.id) return;
-  freunde.neu();
+  freunde.neu(); direkt.stand();
   buehneLeute(); const others = game.lobby.filter(p => p.id !== me.id && !p.bot);
   const own = me.id === game.host, live = game.phase !== 'lobby', w = lobbyWahl(), art = modusById(own ? w.spielart : game.spielart), karteId = own ? w.map : lobbyKarte();
   const skinName = (id) => (KATEGORIEN.skin.liste.find(s => s.id === id) || KATEGORIEN.skin.liste[0]).name;
@@ -2309,7 +2311,7 @@ try { $('pname').value = localStorage.getItem('ww-name') || ''; } catch (e) {}
 // Konto (Benutzername + Passwort): gilt für den eigenen Stand auf diesem Gerät und wird beim Beitreten vom Host geprüft
 const kontoUI = createKontoUI({
   amHost: () => onServer || abgelehnt, onGast: name => melden(name),
-  onWechsel: () => { Tasten.lade(); $('pname').dispatchEvent(new Event('input')); if (abgelehnt && Konto.kontoName()) melden(); },
+  onWechsel: () => { Tasten.lade(); $('pname').dispatchEvent(new Event('input')); if (abgelehnt && Konto.kontoName()) melden(); else direkt.kontoWechsel(); },
 });
 $('pname').dispatchEvent(new Event('input')); // Namensschild in der Lobby
 $('vpnButton').hidden=onServer;
@@ -2364,7 +2366,9 @@ function melden(gast) {
 let profilTimer = 0;
 Fortschritt.onChange(() => { if (!profilTimer) profilTimer = setTimeout(() => { profilTimer = 0; if (net && me.id && !net.local) net.send({ t: 'profil', profil: Fortschritt.profil() }); }, 1000); });
 $('join').addEventListener('submit',start);
+const direkt = createDirektstart({ an: onServer, start: () => start(), verbunden: () => !!me.id, meinName: () => me.name, inRunde: () => game.phase !== 'lobby', allein: () => !game.lobby.some(p => p.id !== me.id && !p.bot) });
 if (onServer && wiederBeitreten()) setTimeout(start); // Seite hat sich nach einem Update selbst neu geladen
+else if (!SHOT && location.pathname !== '/werkstatt' && (!params.has('test') || params.has('direkt'))) direkt.los(vorspann); // Tests klicken selbst auf „Spielen“, außer mit &direkt=1
 document.addEventListener('pointerlockchange', () => {
   if (isLocked()) { dragMode=false; $('paused').style.display='none'; modus.kauf?.mausGefangen(); geschehen.mausGefangen(); } else lockFrei=performance.now();
   // Maus frei mitten in der Runde (Esc oder Fensterwechsel): Pausemenü
@@ -2389,7 +2393,7 @@ function finishShot() {
   }
 }
 if (params.has('test')) window.wwProbe = true;
-if (params.has('test')) window.__ww = { get runde() { return runde; }, hudInventory, hudHealth, addKill, triff(r, dmg, kopf) { onHitRemote(r, dmg, kopf); trefferZeigen(); }, treffermarke, trefferklang, Fortschritt, geschehen, musik, inventar, inventarFenster, truhenklang, rolltreppen, nahverkehr, geraete, zerstoerung, aufgabe, messung, schiessstand, sound, bombenklang, schadenklang, onNet, egoWaffe, nahkampf, switchSlot, currentWeapon, schritt: (n) => { for (let i = 0; i < n; i++) update(1 / 30, 5 + i / 30); minimap.sofort(); }, karte: () => teamMap.open(), me, get modus() { return modus; }, game, remotes, grafik, renderer, scene, camera, fahrzeuge, lobby, ehrung, wiederholung, killcam, items, containers, heightAt, keys, update, interaktiv, get world() { return world; }, get net() { return net; }, get col() { return col; } }; // für tools/test-durchlauf.mjs
+if (params.has('test')) window.__ww = { Raycaster: THREE.Raycaster, get runde() { return runde; }, hudInventory, hudHealth, addKill, triff(r, dmg, kopf) { onHitRemote(r, dmg, kopf); trefferZeigen(); }, treffermarke, trefferklang, Fortschritt, geschehen, musik, inventar, inventarFenster, truhenklang, rolltreppen, nahverkehr, geraete, zerstoerung, aufgabe, messung, schiessstand, sound, bombenklang, schadenklang, onNet, egoWaffe, nahkampf, switchSlot, currentWeapon, schritt: (n) => { for (let i = 0; i < n; i++) update(1 / 30, 5 + i / 30); minimap.sofort(); }, karte: () => teamMap.open(), me, get modus() { return modus; }, game, remotes, grafik, renderer, scene, camera, fahrzeuge, lobby, ehrung, wiederholung, killcam, items, containers, heightAt, keys, update, interaktiv, get world() { return world; }, get net() { return net; }, get col() { return col; } }; // für tools/test-durchlauf.mjs
 if (SHOT) {
   // Testmodus: ?shot=x,z,yaw,pitch,höhe[&demo=fp|bus|fall|glide][&sim=Tasten:Frames:yaw]
   const [x, z, yw, pt, hh] = SHOT.split(',').map(Number);

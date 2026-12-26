@@ -4,6 +4,7 @@ import { WEAPONS, WEAPON_IDS } from '../src/game/weapons.js';
 import { AUFSAETZE, AUFSATZ_IDS, PLAETZE, FREI_AB, passt, sauber, anbauen, waffeMit, aufsaetzeFuer, freiAb, freieAufsaetze, cleanAufbau, cleanWaffen, mergeWaffen, zufallsAufsatz, zufallsAufbau } from '../src/game/aufsaetze.js';
 import { cleanProfil, mergeProfil } from '../src/net/profile.js';
 import { GameServer } from '../src/net/gamelogic.js';
+import { AimView, fadenkreuzWeg } from '../src/game/aim.js'; import { createEgoWaffe } from '../src/game/egoWaffe.js'; import { PerspectiveCamera } from 'three';
 
 // Jeder Aufsatz passt an echte Waffen und verspricht im Text, was er tut
 for (const x of AUFSATZ_IDS) { const A = AUFSAETZE[x]; assert.ok(PLAETZE.includes(A.platz) && A.name && A.text && A.fuer.length, x); for (const w of A.fuer) assert.ok(WEAPONS[w], `${x}: ${w}`); if (A.mag) for (const w of A.fuer) assert.ok(A.mag[w] > WEAPONS[w].mag, `${x} an ${w}: größeres Magazin`); }
@@ -29,4 +30,10 @@ const game = new GameServer(), conn = { inbox: [], send(s) { this.inbox.push(JSO
 const ort = { x: 1, y: 2, z: 3 }, letztes = () => conn.inbox.filter(m => m.t === 'items').at(-1).items[0];
 game.handle(conn, { t: 'drop', k: 'w', w: 'grenzer', mag: 12, auf: ['laser', 'fern8', 'langlauf'], ...ort }); { const { k, w, mag, auf } = letztes(); assert.deepEqual({ k, w, mag, auf }, { k: 'w', w: 'grenzer', mag: 12, auf: ['langlauf', 'laser'] }); }
 game.handle(conn, { t: 'drop', k: 'u', u: 'daempfer', ...ort }); assert.equal(letztes().u, 'daempfer'); const n = conn.inbox.length; for (const u of ['quatsch', 'constructor', null, 5]) game.handle(conn, { t: 'drop', k: 'u', u, ...ort }); assert.equal(conn.inbox.length, n, 'unbekannte Aufsätze gibt es nicht');
+// Fadenkreuz der Anzeige: weg beim Zielen durch jede Optik (die hat ihr eigenes Absehen), da aus der Hüfte und über Kimme und Korn
+{ const ego = createEgoWaffe({ camera: new PerspectiveCamera() }), OPTIK = ['wespe', 'grenzer', 'dreischlag', 'falkenauge', 'sternbrecher'], p = { alive: true, vel: { x: 0, z: 0 } };
+  for (const w of WEAPON_IDS) for (const auf of [[], ...aufsaetzeFuer(w).filter(a => AUFSAETZE[a].platz === 'visier').map(a => [a])]) {
+    const def = waffeMit(w, auf), v = new AimView(), n = w + ' ' + auf; ego.setWaffe(w, def); for (let i = 0; i < 60; i++) v.update(1 / 60, { ...p, ads: false }, def); assert.equal(fadenkreuzWeg(v, ego.optik), false, n + ': Hüfte');
+    for (let i = 0; i < 30; i++) v.update(1 / 60, { ...p, ads: true }, def); assert.equal(fadenkreuzWeg(v, ego.optik), auf.length > 0 || OPTIK.includes(w), n + ': Zielen');
+    for (let i = 0; i < 30; i++) v.update(1 / 60, { ...p, ads: false }, def); assert.equal(fadenkreuzWeg(v, ego.optik), false, n + ': wieder Hüfte'); } }
 console.log('Waffenaufsätze: alles in Ordnung'); process.exit(0);

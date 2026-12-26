@@ -41,6 +41,9 @@ export class AimView {
   }
 }
 
+/** Beim Zielen durch eine Optik gilt nur deren eigenes Absehen, das Fadenkreuz der Anzeige verschwindet. Über Kimme und Korn bleibt es. optik = userData.optik der Waffe. */
+export const fadenkreuzWeg = (view, optik) => view.scoped || !!optik && view.blend > .5;
+
 // ---------- Haltung der Ego-Waffe ----------
 // Beim Zielen liegt das Auge genau auf der Visierlinie: userData.sight (Punkt am hinteren Visier bzw. an der Optik)
 // sitzt mittig vor der Kamera, im Augenabstand der Waffe.

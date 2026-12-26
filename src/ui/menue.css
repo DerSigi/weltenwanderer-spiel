@@ -69,7 +69,7 @@ body.lobby-offen #intro:not([data-tab=spielen]){background:linear-gradient(270de
 #intro #startbtn[hidden]+#vpnButton:hover{background:var(--bern);color:var(--tinte)}
 #mpinfo{margin:.55em 0 0;font-size:.9em;color:var(--leise)}
 /* nach dem Beitreten */
-#intro.connected :is(#join,.rufname){display:none}#intro:not(.connected) #lbParty{display:none}
+#intro.connected #join{display:none}#intro:not(.connected) #lbParty{display:none}
 /* viele Mitspieler: nur ihre Liste rollt, der Rest bleibt unter der Kopfzeile */
 #lbParty{display:flex;flex-direction:column;max-height:calc(100vh - 8.4em)}#lbParty>*{flex:none}#lbParty>p.sub+.karte{margin-top:.6em}
 #lbParty ul{flex:0 1 auto!important;min-height:4.6em;list-style:none;padding:0;margin:.2em 0 1em;max-height:30vh;overflow:auto;scrollbar-width:thin;scrollbar-color:#e6f1ec40 #0000}

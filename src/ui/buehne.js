@@ -265,13 +265,14 @@ export function createBuehne(renderer, qualitaet = () => ({ msaa: 4, ssr: 24 }),
     satz(staub.material.uniforms.uTf, k.teilchen); staub.material.uniforms.uFl.value = k.fall; scene.environmentIntensity = k.umgebung; vorn = k.fuehrung; rueck = k.rueck; kanteFest = k.kanteFest || null; feuer.intensity = 0; lampe.intensity = 0; for (const m of mMat) m.visible = !k.ohneMarken; drehe(); lichtstaerke();
   }
   /** Führungs- und Kantenlicht mit der Kamera um die Mitte drehen. Ein festes Kantenlicht (Portal) gilt nur, solange die Kamera zum Portal schaut, danach wandert es hinter die Figur. */
-  let winkel = 0, kanteFest = null; const KP = new THREE.Vector3(-3.4, 3.9, -3.6), KF = new THREE.Vector3(), HOCH = new THREE.Vector3(0, 1, 0);
+  let winkel = 0, kanteFest = null, schirm = false; const SP = new THREE.Vector3(-3.4, 2.1, 7.2), SZ = new THREE.Vector3(0, 3.5, 0); // Gleiter: Führungslicht von vorn links unten (rechts stünde im Shop das Zelt im Licht), hoch genug für den Schirm
+  const KP = new THREE.Vector3(-3.4, 3.9, -3.6), KF = new THREE.Vector3(), HOCH = new THREE.Vector3(0, 1, 0);
   function drehe(w = winkel) {
-    winkel = w; fuehrung.position.copy(FP).applyAxisAngle(HOCH, w); fuehrung.target.position.copy(FZ).applyAxisAngle(HOCH, w);
+    winkel = w; fuehrung.position.copy(schirm ? SP : FP).applyAxisAngle(HOCH, w); fuehrung.target.position.copy(schirm ? SZ : FZ).applyAxisAngle(HOCH, w); fuehrung.angle = schirm ? 0.72 : FW;
     kante.position.copy(KP).applyAxisAngle(HOCH, w);
     if (kanteFest) { const a = Math.acos(Math.cos(w)); kante.position.lerp(KF.set(...kanteFest), 1 - THREE.MathUtils.smoothstep(a, 0.15, 1.1)); }
   }
-  const lichtstaerke = () => { fuehrung.intensity = 185 * vorn * (gruppe ? 2.5 : 1); kante.intensity = rueck * (gruppe ? 330 : 210); };
+  const lichtstaerke = () => { fuehrung.intensity = 185 * vorn * (schirm ? 2.6 : gruppe ? 2.5 : 1); kante.intensity = rueck * (gruppe ? 330 : 210); };
   function wechsle(id) {
     kulisse?.frei(); kulisse = null; jetzt = id; const k = KULISSEN[id];
     if (k) try { kulisse = baueKulisse(id, sammler); scene.add(kulisse.gruppe); } catch (e) { console.error(e); kulisse?.frei(); kulisse = null; }
@@ -340,7 +341,7 @@ export function createBuehne(renderer, qualitaet = () => ({ msaa: 4, ssr: 24 }),
       const a = ziel(W, H, { depthBuffer: true, samples: 4 }), b = new THREE.WebGLRenderTarget(W, H, { depthBuffer: false });
       renderer.setRenderTarget(a); renderer.render(scene, fotoKam); G.tW.value = a.texture; zeichne(foto, b);
       const px = new Uint8Array(W * H * 4); renderer.readRenderTargetPixels(b, 0, 0, W, H, px); a.dispose(); b.dispose();
-      scene.remove(obj); obj.position.x = x0; boden.visible = staub.visible = himmel.visible = halle.visible = true; drehe(); fuehrung.angle = FW;
+      scene.remove(obj); obj.position.x = x0; boden.visible = staub.visible = himmel.visible = halle.visible = true; drehe();
       const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), img = g.createImageData(W, H);
       for (let y = 0; y < H; y++) img.data.set(px.subarray((H - 1 - y) * W * 4, (H - y) * W * 4), y * W * 4);
       g.putImageData(img, 0, 0); return c.toDataURL();
@@ -350,9 +351,11 @@ export function createBuehne(renderer, qualitaet = () => ({ msaa: 4, ssr: 24 }),
     scene, camera, figuren, platz, render, groesse, fotografiere, material: M,
     /** Führungs- und Kantenlicht für eine Gruppe aufziehen (breit = halbe Breite in m, tief = Mitte der Gruppe auf z); ohne Angabe wieder auf eine Figur */
     licht(breit = 0, tief = 0) {
-      const w = Math.max(0.42, Math.atan((breit + 0.9) / 7.6)); fuehrung.angle = FW = w; FZ.z = -0.6 + tief; gruppe = !!breit; lichtstaerke();
+      const w = Math.max(0.42, Math.atan((breit + 0.9) / 7.6)); FW = w; FZ.z = -0.6 + tief; gruppe = !!breit; lichtstaerke();
       kante.angle = breit ? 0.95 : 0.5; KP.set(breit ? -4.6 : -3.4, breit ? 4.6 : 3.9, breit ? -5.2 : -3.6); drehe(); kante.distance = breit ? 18 : 14; kante.target.position.set(0, 1.35, tief);
     },
+    /** Führungslicht auf einen offenen Gleiter über der Figur richten */
+    set schirm(an) { if (schirm !== an) { schirm = an; drehe(); lichtstaerke(); } },
     /** Texturen sind da: Umgebungskarte neu aufnehmen */
     neu() { umgebungAlt = fotoAlt = true; },
     get kulisse() { return jetzt; },

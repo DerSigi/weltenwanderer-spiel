@@ -264,14 +264,15 @@ export function createLobby({ onLook, onEmote, poseOf, sound = null, renderer = 
   /** Zu jedem Reiter gehört ein Ort im Basislager (basislager.js) */
   const ortVon = () => { const t = intro.dataset.tab; return t === 'shop' ? 'stand' : t === 'spind' ? (lobby.werk || WERKBANK.includes(lobby.kat) ? 'werkbank' : 'zelt') : KARRIERE.includes(t) ? 'tisch' : 'portal'; };
   function resize() { if (buehne && lobby.visible) buehne.groesse(); }
+  const GLEITER_BLICK = { weit: 9, hoch: 1.9, blick: 2.75, fov: 48 }; // Figur mit Schirm: die Kamera bleibt auf der Lichtung, dahinter stehen Felsen und Bäume im Weg
   function placeCamera(dt) {
     const w = innerWidth, h = innerHeight, narrow = w < 900 && h > 480;
     const ort = ortVon(), wide = lobby.kat === 'gleiter' && auswahl(), crowd = partyList.length > 0 && ort === 'portal';
     const bank = ort === 'werkbank' && buehne.teile?.waffenplatz; // Messer und Waffen schweben über der Werkbank
     if (schau) { if (bank && schau.parent !== bank) { bank.add(schau); schau.scale.multiplyScalar(0.5); } schau.position.y = (bank ? 0.12 : 1.0) + Math.sin(last * 0.0012) * 0.012; schau.rotation.y = spin + (bank ? 0 : fahrt.winkel); }
-    const p = fahrt.fahre(ort, dt, last * 0.001, wide ? { weit: 15, hoch: 3, blick: 3 } : crowd ? { weit: 8.4 } : null);
+    buehne.schirm = !!glider; const p = fahrt.fahre(ort, dt, last * 0.001, wide ? GLEITER_BLICK : crowd ? { weit: 8.4 } : null);
     versatz += ((ort === 'portal' ? (crowd ? 0.225 : 0.17) : wide ? -0.11 : ort === 'tisch' ? -0.2 : -0.09) - versatz) * Math.min(1, dt * 4);
-    const x = narrow || ort === 'tisch' ? 0 : ort === 'werkbank' ? 0.42 : 0.95 * p.weit / 6.3;
+    const x = narrow || ort === 'tisch' ? 0 : ort === 'werkbank' ? 0.42 : 0.95 * p.weit / 6.3 * Math.tan(p.fov * Math.PI / 360) / Math.tan(Math.PI / 12);
     const s = last * 0.001, hx = Math.sin(s * 0.31) * 0.022 + Math.sin(s * 0.83) * 0.007, hy = Math.sin(s * 0.43 + 1) * 0.013; // ruhige Handkamera
     fahrt.stelle(camera, x, hx, hy);
     camera.setViewOffset(w, h, narrow ? 0 : -w * versatz, narrow ? h * 0.12 : 0, w, h); camera.updateProjectionMatrix();
