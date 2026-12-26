@@ -56,8 +56,10 @@ try {
   await p.keyboard.press('F4'); await p.waitForTimeout(300); pruef(await p.isVisible('#grafikSet'), 'Grafikfenster mit F4'); await p.keyboard.press('Escape'); pruef(!await p.isVisible('#grafikSet'), 'Grafikfenster zu');
   // zurück in die Lobby, Speicher vergleichen
   await w(() => document.activeElement?.blur()); await p.keyboard.press('o'); await p.waitForTimeout(2500); pruef(await w(() => __ww.lobby.visible), 'Lobby über O'); const s = [];
-  for (let i = 0; i < 3; i++) { await p.keyboard.press('o'); await p.waitForTimeout(1200); await p.keyboard.press('o'); await p.waitForTimeout(1500); s.push(await speicher()); }
-  pruef(s[2].textures <= s[0].textures + 1 && s[2].geometries <= s[0].geometries + 6, 'kein Speicherleck beim Wechsel', JSON.stringify([lobby1, s[0], s[2]]));
+  // Die ersten Wechsel laden noch Texturen nach (gezeichnet wird hier nur jedes 90. Bild). Ein Leck wächst dagegen bei jedem Wechsel weiter, die Zahl bliebe nie gleich
+  const ruhig = () => { const l = s.slice(-4); return l.length === 4 && l.every(x => x.textures === l[0].textures && x.geometries <= l[0].geometries + 2); };
+  for (let i = 0; i < 14 && !ruhig(); i++) { await p.keyboard.press('o'); await p.waitForTimeout(1200); await p.keyboard.press('o'); await p.waitForTimeout(1500); s.push(await speicher()); }
+  pruef(ruhig(), 'kein Speicherleck beim Wechsel', JSON.stringify([lobby1.textures, ...s.map(x => `${x.textures}/${x.geometries}`)]));
   }
   if (TEIL !== 'platz') {
   // Runde mit Bots
