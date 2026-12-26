@@ -4,6 +4,7 @@ import { toon, palette, mesh } from '../world/materials.js';
 import { makeRng } from '../world/noise.js';
 import * as W from '../weapons/waffen.js';
 import { messerModell } from '../weapons/messer.js';
+import { baueAn, ganz } from '../weapons/aufsatzModelle.js';
 
 export const RARITIES = {
   common:    { name: 'Gewöhnlich',    color: 0xb0b0b0, css: '#b0b0b0', weight: 40 },
@@ -62,12 +63,15 @@ export function randomWeaponId(rng = Math.random) {
 }
 function countOf(rarity) { return WEAPON_IDS.filter(id => WEAPONS[id].rarity === rarity).length; }
 
-const modelCache = new Map();
-/** Neues 3D-Modell einer Waffe (geteilte Geometrien, eigene Gruppe). */
-export function weaponModel(id) {
+const roh = new Map(), modelCache = new Map();
+/** Neues 3D-Modell einer Waffe (geteilte Geometrien, eigene Gruppe). auf = Aufsätze (aufsaetze.js), userData.schluessel = Kennung samt Aufsätzen. */
+export function weaponModel(id, auf = []) {
   if (istMesser(id)) return messerModell(id.slice(7));
-  const def = WEAPONS[id];
-  if (!modelCache.has(id)) modelCache.set(id, def.build({ THREE, toon, palette, mesh, rng: makeRng(7), rarityColor: RARITIES[def.rarity].color }));
-  const src = modelCache.get(id); const g = src.clone(true); g.userData = { ...src.userData };
-  return g;
+  const def = WEAPONS[id], k = auf?.length ? id + '+' + auf.join('+') : id;
+  if (!modelCache.has(k)) {
+    const ctx = { THREE, toon, palette, mesh, rng: makeRng(7), rarityColor: RARITIES[def.rarity].color }; if (!roh.has(id)) roh.set(id, def.build(ctx));
+    const m = kopie(roh.get(id)); m.userData.schluessel = k; modelCache.set(k, auf?.length ? baueAn(m, id, auf, ctx) : ganz(m));
+  }
+  return kopie(modelCache.get(k));
 }
+const kopie = (src) => { const g = src.clone(true); g.userData = { ...src.userData }; return g; };

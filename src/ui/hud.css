@@ -76,7 +76,7 @@ body.lobby-offen #hud,body.lobby-offen #downbanner,body.lobby-offen #revivebar{v
 #ammolist{display:flex;gap:.9em;color:var(--hud-text-dim)}#ammolist:empty{display:none}#ammolist b{color:var(--hud-text);font-weight:600;font-variant-numeric:tabular-nums}
 #gearlist{display:flex;flex-direction:column;align-items:flex-end;gap:.15em;font-weight:600}#gearlist:not(:has(span:not(.none))){display:none}#gearlist span{position:relative;display:flex;align-items:center;gap:.4em;padding-right:.7em}#gearlist span::after{content:"";position:absolute;right:0;top:.15em;bottom:.15em;width:3px;border-radius:2px;background:var(--rc,#888)}#gearlist span.none{display:none}
 #gearlist small{font-size:1em;font-weight:500;color:var(--hud-text-dim)}#gearlist .ww-symbol,#synlist .ww-symbol{width:1.05em;height:1.05em;vertical-align:-.15em}
-#synlist{display:flex;flex-direction:column;align-items:flex-end;gap:.1em;text-align:right;font-weight:600;color:var(--welt-hell)}#synlist:empty{display:none}#synlist small{display:block;font-size:1em;font-weight:500;color:var(--hud-text-dim);overflow:hidden;max-height:1.4em;animation:hud-weg .4s 9s forwards}@keyframes hud-weg{to{max-height:0;opacity:0}}
+#synlist{display:flex;flex-direction:column;align-items:flex-end;gap:.1em;text-align:right;font-weight:600;color:var(--welt-hell)}#synlist:empty{display:none}#synlist small{display:block;font-size:1em;font-weight:500;color:var(--hud-text-dim);overflow:hidden;max-width:11.5em;max-height:4em;text-wrap:balance;animation:hud-weg .4s 9s forwards}@keyframes hud-weg{to{max-height:0;opacity:0}}
 #lobbyHint{color:var(--hud-text-dim)}#hud.runde #lobbyHint{display:none}
 
 /* ---------- Oben ---------- */

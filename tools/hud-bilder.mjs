@@ -4,10 +4,11 @@ import { createRequire } from 'node:module'; import path from 'node:path'; impor
 const { chromium } = createRequire(import.meta.url)('playwright'), [ORDNER = '-', B = '1600', WAHL = 'alle', GROESSE = '100', DATEI] = process.argv.slice(2);
 const HTML = path.resolve(DATEI || path.join(path.dirname(fileURLToPath(import.meta.url)), '../dist/index.html')), W = +B, H = Math.round(W * 9 / 16), fehler = [], t0 = Date.now(); let offen = 0;
 /** Szene = [Spielart, Karte, Teamgröße, Vorbereitung im Browser]. s = Server im Browser, m = eigene Figur, g = ein Gegner, f = ein Mitspieler */
-const BEUTE = `m.inv = [{ w: 'grenzer', ammo: 24, auf: ['rotpunkt', 'daempfer'] }, { w: 'sternbrecher', ammo: 5 }]; m.ammo = { '556': 96, '762': 40, cell: 25, '9mm': 30 }; m.meds = { bandage: 3, tourniquet: 1, medkit: 1, supply: 2 }; m.slot = 0; ausr(['windsohlen', 'rare', 1], ['pulsorter', 'epic', 80]);`;
+const BEUTE = `m.inv = [{ w: 'grenzer', ammo: 24, auf: ['rotpunkt', 'daempfer'] }, { w: 'sternbrecher', ammo: 5 }]; m.ammo = { '556': 96, '762': 40, cell: 25, '9mm': 30 }; m.meds = { bandage: 3, tourniquet: 1, medkit: 1, supply: 2 }; m.ruest = { weste: { r: 'weste2', h: 56 }, helm: { r: 'helm1', h: 9 } }; m.slot = 0; ausr(['windsohlen', 'rare', 1], ['pulsorter', 'epic', 80]);`;
 export const SZENEN = {
   royale: ['royale', 'insel', 3, BEUTE + `leben(78, 60); zeilen(5);`],
   treffer: ['royale', 'insel', 3, BEUTE + `leben(100, 100); vor(9); ziel.hp = 100; ziel.shield = 40; schuss();`],
+  ruestung: ['royale', 'insel', 3, BEUTE + `leben(100, 100); vor(9); ziel.hp = 100; ziel.shield = 0; ziel.ruest = { weste: { r: 'weste2', h: 60 } }; schuss();`],
   kopf: ['royale', 'insel', 3, BEUTE + `leben(100, 100); vor(9); ziel.hp = 100; ziel.shield = 0; schuss(1);`],
   kill: ['royale', 'insel', 3, BEUTE + `leben(64, 0); vor(9); ziel.hp = 5; ziel.shield = 0; schuss(1, 1);`],
   not: ['royale', 'insel', 3, BEUTE + `leben(19, 0); m.inv[0].ammo = 3; net({ t: 'bleed', id: m.id, light: 1, heavy: 1 }); zeilen(3); kumpel.down = boden(21);`],

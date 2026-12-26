@@ -45,6 +45,10 @@ Basislager bei Nacht: wenige warme Lampen, dazu das Portal als stärkstes Licht.
 
 ## In der Runde
 Lesbarkeit zuerst. Fadenkreuz und Mitte bleiben frei, keine großen Flächen, `--welt` nur für Markierungen und das, was man gerade benutzt.
+- **Spalten:** Die vier Ecken und die obere Mitte sind Spalten (`#hud-lo`, `#hud-lu`, `#hud-ro`, `#hud-ru`, `#hud-oben`, `#hud-hinweis`). Neues in eine Spalte hängen, nie mit festen Pixeln daneben setzen. Frei sind `#hud-auftrag`, `#hud-muenzen` und `#hud-ereignis`. Leere Behälter verschwinden von selbst.
+- **Keine Kästen** um Werte, die immer da sind: Schrift mit dunkler Kontur (`--hud-shadow`), in den unteren Ecken ein weicher Schatten. Flächen nur für kurze Hinweise. Zahlen, die man im Kampf liest (Leben, Munition), in `--titel`.
+- **Treffer** haben je Art eine eigene Form und einen eigenen Ton, nicht nur eine Farbe: Leben Striche, Schild Bögen (`--schild`), Rüstung Winkel, Kopf Raute (`--kopf`), Bruch Splitter, Ausschaltung dicke rote Striche.
+- Prüfen: `node tools/hud-bilder.mjs [Ordner|-] [Breite] [Szenen] [Größe in %]` stellt jede Lage nach und meldet Überlappungen.
 
 ## Neue Karte
 Eintrag in `WELTEN` (`src/ui/welten.js`): Farbe mit mindestens 7:1 auf `--nacht` und klar anders als die Nachbarn auf der Reisekarte, Motiv nur aus Linien, Ort in Prozent.

@@ -30,12 +30,12 @@ export function zeigeHeilmittel(meds) {
 }
 
 const TEILE = [['helm', 'helm'], ['weste', 'ruestung']];
-/** Leben, Schild, Rüstung. ruest = { weste: { r, h }, helm: { r, h } } oder nichts; stueck(r) = { haltbar, rarity } */
+/** Leben, Schild, Rüstung. ruest = { weste: { r, h }, helm: { r, h } } oder nichts; stueck(r) = { halt, rarity } */
 export function zeigeZustand({ hp, shield = 0, ruest = null, blutet = false, stueck = () => null }) {
   const stufe = hp > 50 ? '' : hp > 25 ? 'knapp' : 'leer';
   $('hptext').textContent = Math.ceil(hp); $('hptext').className = $('hpbar').className = stufe; $('hpbar').style.width = hp + '%';
   $('shbar').style.width = shield + '%'; $('shwrap').style.opacity = shield > 0 ? 1 : 0.5; setze($('shtext'), symbol('schild') + Math.ceil(shield)); $('shtext').className = shield > 0 ? '' : 'ohne';
-  setze($('ruestung'), TEILE.map(([k, s]) => { const t = ruest?.[k], d = t && stueck(t.r); if (!d) return ''; const a = Math.max(0, Math.min(1, t.h / d.haltbar)); return `<span class="teil${a <= 0 ? ' kaputt' : a <= 0.25 ? ' knapp' : ''}" data-teil="${k}" style="--h:${a.toFixed(2)};--rc:${RARITIES[d.rarity]?.css || 'var(--schild)'}">${symbol(s)}</span>`; }).join(''));
+  setze($('ruestung'), TEILE.map(([k, s]) => { const t = ruest?.[k], d = t && stueck(t.r); if (!d) return ''; const a = Math.max(0, Math.min(1, t.h / d.halt)); return `<span class="teil${a <= 0 ? ' kaputt' : a <= 0.25 ? ' knapp' : ''}" data-teil="${k}" style="--h:${a.toFixed(2)};--rc:${RARITIES[d.rarity]?.css || 'var(--schild)'}">${symbol(s)}</span>`; }).join(''));
   $('medlist').classList.toggle('noetig', hp < 75 || blutet);
 }
 /** Rüstungsteil hat gerade einen Treffer abgefangen */

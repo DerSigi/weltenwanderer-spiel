@@ -100,14 +100,15 @@ export class GearClient {
   }
   /** Gadget ohne Meldung anlegen (Shop und Rundenbeginn im Bombenmodus). */
   setze(it) { const slot = GEAR[it.g].slot; this.slots[slot] = { g: it.g, r: it.r, n: it.n, max: it.n }; this.updateSyns(true); this.hud(); }
+  /** Teil aus dem Platz nehmen. → Gegenstand oder null (leere Spezialitems verschwinden) */
+  raus(slot) {
+    const s = this.slots[slot]; if (!s) return null; if (slot === 'special') this.pulseOn = false;
+    this.slots[slot] = null; this.updateSyns(true); this.hud(); return Math.ceil(s.n) > 0 ? { k: 'g', g: s.g, r: s.r, n: Math.ceil(s.n) } : null;
+  }
   dropSlot(slot) {
-    const s = this.slots[slot]; if (!s) return;
-    if (slot === 'special') this.pulseOn = false;
-    if (Math.ceil(s.n) <= 0) { this.slots[slot] = null; this.updateSyns(true); this.hud(); return; } // leeres Spezialitem verschwindet
-    this.slots[slot] = null; this.updateSyns(true); const me = this.me;
+    const it = this.raus(slot), me = this.me; if (!it) return;
     const a = Math.random() * Math.PI * 2;
-    this.net.send({ t: 'drop', k: 'g', g: s.g, r: s.r, n: Math.ceil(s.n), x: me.pos.x + Math.cos(a) * 1.1, z: me.pos.z + Math.sin(a) * 1.1, y: me.pos.y });
-    this.hud();
+    this.net.send({ t: 'drop', ...it, x: me.pos.x + Math.cos(a) * 1.1, z: me.pos.z + Math.sin(a) * 1.1, y: me.pos.y });
   }
   reset() { this.slots = { feet: null, back: null, special: null }; this.pulseOn = false; this.airJumps = 0; this.syns = new Set(); this.cloakSyns = null; this.nebelArmed = false; this.hud(); }
 
