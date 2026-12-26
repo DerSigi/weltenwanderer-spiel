@@ -33,6 +33,7 @@ const css = (c) => '#' + ((c >>> 0) & 0xffffff).toString(16).padStart(6, '0');
  * @param o.who        (id) => { name, color } | null
  * @param o.myId       () => eigene Spieler-ID
  * @param o.send       (msg) => void
+ * @param o.extras     [(ctx, toMap, einheit) => void] weitere Zeichen über den Ortsnamen
  * @param o.onToggle   (open) => void – main.js gibt Maus/Pointer-Lock frei bzw. stellt ihn wieder her
  */
 export function createTeamMap(o) {
@@ -103,6 +104,7 @@ export function createTeamMap(o) {
       cx.fillStyle = '#fff'; cx.strokeStyle = '#222'; cx.lineWidth = 1.5 * u; cx.beginPath(); cx.arc(x, z, 4 * u, 0, 7); cx.fill(); cx.stroke();
       cx.lineWidth = 4 * u; cx.strokeStyle = '#000b'; cx.strokeText(p.name, x, z - 6 * u); cx.fillText(p.name, x, z - 6 * u);
     }
+    for (const f of o.extras || []) f(cx, toMap, u);
     // Team-Markierungen
     for (const [id, p] of pings) {
       const x = toMap(p.x), z = toMap(p.z), w = o.who(id), c = w ? css(w.color) : '#fff';
