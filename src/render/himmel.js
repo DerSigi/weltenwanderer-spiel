@@ -32,6 +32,7 @@ function wolkenRauschen() {
   const t = wolkenTex = new THREE.Data3DTexture(d, N, N, N); t.format = THREE.RGBAFormat; t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; return t;
 }
 
+// Raumrauschen immer mit textureLod: Abfragen mit Ableitung in Schleifen übersetzt Windows (D3D) minutenlang.
 // Rundbild: x = Himmelsrichtung, y = Wurzel der Höhe über dem Horizont (dort liegt die Landschaft, dort braucht es die Bildpunkte)
 const RUNDBILD = `
 precision highp sampler3D; varying vec2 vUv; uniform sampler3D uRausch; uniform vec3 uSonne,uZenit,uMitte,uLicht,uWolkeL,uWolkeS; uniform vec4 uWolken; uniform float uSamen,uBreite; ${DUNST_GLSL}
@@ -42,11 +43,11 @@ float n2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2
 float fb(vec2 p){ float s=0.,a=.5; for(int i=0;i<5;i++){ s+=a*n2(p); p=p*2.03+11.7; a*=.5; } return s; }
 // ---------- Wolken ----------
 const float UNTEN=1.25, OBEN=3.1, ERDE=900.0; // Kilometer; die Erde ist stärker gekrümmt als in echt, damit die Wolken in der Ferne zum Horizont sinken
-float decke(vec2 p){ return texture(uRausch,vec3(p*.024+uSamen*.137,.31)).r*.5+texture(uRausch,vec3(p*.083-uSamen*.071,.77)).r*.5; }
+float decke(vec2 p){ return textureLod(uRausch,vec3(p*.024+uSamen*.137,.31),0.).r*.5+textureLod(uRausch,vec3(p*.083-uSamen*.071,.77),0.).r*.5; }
 float dichte(vec3 p, float h, bool fein){
   float m=decke(p.xz), c=smoothstep(1.0-uWolken.x-.10,1.0-uWolken.x+.22,m*1.55-.27); if(c<=.01) return 0.;
-  float turm=mix(.35,1.0,c), prof=smoothstep(0.,.10,h)*smoothstep(turm,turm*.45,h); vec4 t=texture(uRausch,p*vec3(.31,.34,.31)+uSamen*.31);
-  float d=c*prof*(.45+t.r*.75)-(1.-t.g)*.62; if(fein&&d>-.1){ vec4 u=texture(uRausch,p*1.21+.4); d-=(1.-u.g)*.20+(1.-u.b)*.11; }
+  float turm=mix(.35,1.0,c), prof=smoothstep(0.,.10,h)*smoothstep(turm,turm*.45,h); vec4 t=textureLod(uRausch,p*vec3(.31,.34,.31)+uSamen*.31,0.);
+  float d=c*prof*(.45+t.r*.75)-(1.-t.g)*.62; if(fein&&d>-.1){ vec4 u=textureLod(uRausch,p*1.21+.4,0.); d-=(1.-u.g)*.20+(1.-u.b)*.11; }
   return max(d,0.)*uWolken.y*15.; }
 float hoehe(vec3 p){ return (length(p+vec3(0.,ERDE,0.))-ERDE-UNTEN)/(OBEN-UNTEN); }
 float kugel(vec3 r, float R){ float b=r.y*ERDE; return -b+sqrt(max(b*b+R*R-ERDE*ERDE,0.)); }
@@ -111,7 +112,7 @@ export function createHimmel() {
     st = neu; SONNE.set(...sonnenRichtung(st.sonne)); const [z, m, h, g] = st.himmel, k = st.hell;
     R.uZenit.value.set(z).multiplyScalar(k * 0.95); R.uMitte.value.set(m).multiplyScalar(k); LICHT.uDunstF.value.set(h).multiplyScalar(k * 0.86); LICHT.uDunstS.value.set(g).multiplyScalar(k * 1.02);
     LICHT.uSonneF.value.set(st.licht[0]).multiplyScalar(st.licht[1] * 0.29); LICHT.uHimmelF.value.set(m).lerp(new THREE.Color(h), 0.5).multiplyScalar(k * 0.95);
-    R.uLicht.value.set(st.licht[0]).multiplyScalar(1.5); R.uWolkeL.value.set(st.wolken.ton[0]).multiplyScalar(1.45 * k); R.uWolkeS.value.set(st.wolken.ton[1]).multiplyScalar(1.3 * k);
+    R.uLicht.value.set(st.licht[0]).multiplyScalar(1.5); R.uWolkeL.value.set(st.wolken.ton[0]).multiplyScalar(1.45 * k); R.uWolkeS.value.set(st.wolken.ton[1]).multiplyScalar(1.2 * k);
     R.uWolken.value.set(st.wolken.menge, st.wolken.dicht, st.wolken.schleier, 0); R.uSamen.value = st.wolken.samen; U.uGrund.value.set(st.umland || '#2c3230').multiplyScalar(0.45);
     const L = st.ferne.slice(0, LAGEN); R.uLagen.value = L.length;
     L.forEach((l, i) => { const von = (l.von ?? 0) * Math.PI / 180, bis = (l.bis ?? 360) * Math.PI / 180; R.uLageA.value[i].set(ARTEN.indexOf(l.art), l.hoch, l.samen ?? 1, l.pyramiden ? 1 : 0); R.uLageB.value[i].set(l.dunst, l.schnee || 0, (von + bis) / 2, l.bis == null ? 9 : (bis - von) / 2); R.uLageF.value[i].set(l.farbe); });
@@ -119,7 +120,7 @@ export function createHimmel() {
   };
   /** Rundbild zeichnen, falls sich Karte oder Größe geändert haben. In Streifen: Ein einzelner langer Auftrag könnte schwache Grafikkarten abbrechen lassen. */
   s.malen = (renderer, breite) => {
-    if (!alt && ziel?.width === breite) return false;
+    if (!alt && ziel?.width >= breite) return false; // kleiner wird es erst mit der nächsten Karte, sonst ruckelt es, wenn die Automatik herunterschaltet
     if (ziel?.width !== breite) { ziel?.dispose(); ziel = new THREE.WebGLRenderTarget(breite, breite / 4, { type: THREE.HalfFloatType, depthBuffer: false, wrapS: THREE.RepeatWrapping, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); }
     quad ||= new FullScreenQuad(new THREE.ShaderMaterial({ vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.0,1.0); }', fragmentShader: RUNDBILD, uniforms: R, depthTest: false, depthWrite: false, toneMapped: false }));
     R.uRausch.value = wolkenRauschen(); R.uBreite.value = breite; const vorher = renderer.getRenderTarget(), auto = renderer.autoClear; renderer.autoClear = false; ziel.scissorTest = true;

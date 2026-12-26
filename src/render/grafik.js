@@ -242,7 +242,7 @@ export function createGrafik(renderer, scene, camera, himmel) {
     setStufe(w, merken = true) {
       if (w !== 'auto' && w !== 'eigene' && !STUFEN[w]) return; if (w === 'eigene' && !eigen) { eigen = eigeneStufe(Q); if (merken) merke(SPEICHER_EIGEN, eigen); } // beim ersten Mal: Kopie dessen, was gerade läuft
       if (merken) { wahl = w; merke(SPEICHER, w); gemessen = bilder = langsam = 0; }
-      stufe = w === 'auto' ? 'hoch' : w; Q = holeStufe(); anwenden(); for (const f of horcher) f(Q);
+      stufe = w === 'auto' ? 'hoch' : w; Q = holeStufe(); anwenden(); luft.setze(st.luft, !Q.ao); for (const f of horcher) f(Q);
     },
     /** Einen Qualitätswert ändern: Daraus wird die Stufe „Eigene“ auf der Grundlage der gerade aktiven. */
     setWert(k, v) {
@@ -253,7 +253,7 @@ export function createGrafik(renderer, scene, camera, himmel) {
     onBild(fn) { bildHorcher.push(fn); fn(bildwerte); },
     /** Lichtstimmung einer Karte (stimmung.js): Sonne, Himmel, Dunst, Bildton. Vor `neueWelt` aufrufen. */
     setStimmung(id) {
-      st = stimmung(id); himmel.setze(st); luft.setze(st.luft); sonne.position.copy(SONNE); sonne.color.set(st.licht[0]); sonne.intensity = st.licht[1]; fuell.color.set(st.fuell[0]); fuell.groundColor.set(st.fuell[1]); fuell.intensity = st.fuell[2];
+      st = stimmung(id); himmel.setze(st); luft.setze(st.luft, !Q.ao); sonne.position.copy(SONNE); sonne.color.set(st.licht[0]); sonne.intensity = st.licht[1]; fuell.color.set(st.fuell[0]); fuell.groundColor.set(st.fuell[1]); fuell.intensity = st.fuell[2];
       G.uDunst.value = 0.00105 * st.dunst; G.uTonS.value.fromArray(st.ton.schatten); G.uTonL.value.fromArray(st.ton.lichter); G.uTon.value.set(st.ton.satt, st.ton.kontrast); fernKarte = null;
     },
     /** Nach Kartenwechsel: Umgebungskarte sofort neu aufnehmen. */

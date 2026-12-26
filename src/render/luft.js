@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { LICHT } from './himmel.js';
 
-const MAX = 160, WEITE = 22, ARTEN = { staub: 0, schnee: 1, blatt: 2 };
+const MAX = 480, WEITE = 17, ARTEN = { staub: 0, schnee: 1, blatt: 2 };
 export function createLuft(scene) {
   const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
   const s = new Float32Array(MAX * 4); let z = 9; for (let i = 0; i < s.length; i++) { z = (z * 48271) % 2147483647; s[i] = z / 2147483647; } g.setAttribute('aS', new THREE.InstancedBufferAttribute(s, 4)); g.instanceCount = 0;
@@ -22,7 +22,7 @@ export function createLuft(scene) {
   let zahl = 0, dach = 0, unter = false;
   return {
     netz,
-    setze(l) { zahl = l ? Math.min(MAX, l.zahl) : 0; g.instanceCount = zahl; if (!l) return; U.uArt.value = ARTEN[l.art]; U.uGross.value = l.gross; U.uA.value.set(l.farben[0]); U.uB.value.set(l.farben[1]); },
+    setze(l, sparsam = false) { zahl = l ? Math.min(MAX, Math.round(l.zahl * (sparsam ? 0.4 : 1))) : 0; g.instanceCount = zahl; if (!l) return; U.uArt.value = ARTEN[l.art]; U.uGross.value = l.gross; U.uA.value.set(l.farben[0]); U.uB.value.set(l.farben[1]); },
     /** dachUeber(kamera) → Höhe des Dachs oder null, wird nur viermal je Sekunde gefragt. */
     update(dt, kamera, dachUeber, hoehe) {
       if (!zahl) { netz.visible = false; return; } dach -= dt; if (dach <= 0) { dach = 0.25; unter = !!dachUeber && dachUeber(kamera.position) !== null; }
