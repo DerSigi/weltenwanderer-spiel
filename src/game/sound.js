@@ -132,7 +132,9 @@ export class Sound {
   /** Meldet ein hörbares Geräusch an den Visualizer (onEvent wird von main.js gesetzt). */
   emit(kind, at, loud, src) { if (at && this.onEvent) this.onEvent(kind, at, loud, src); }
   env(gain, t, a, dur, v) { gain.gain.setValueAtTime(0.0001, t); gain.gain.exponentialRampToValueAtTime(v, t + a); gain.gain.exponentialRampToValueAtTime(0.0001, t + dur); }
-  shot(kind, dist = 0, at = null, who = null) {
+  /** leise = mit Schalldämpfer: dumpf, kurz und nur in der Nähe zu hören */
+  shot(kind, dist = 0, at = null, who = null, leise = false) {
+    if (leise) { this.gedaempft(kind, dist, at, who); return; }
     if (at) { dist = this.dist(at) || dist; this.emit(kind === 'energy' ? 'energy' : 'shot', at, Math.min(1, (PROFILES[kind] || PROFILES.rifle).vol / (1 + dist / 60)), who); }
     if (!this.ctx || this.stumm) return; const c = this.ctx, t = c.currentTime, p = PROFILES[kind] || PROFILES.rifle;
     const vol = p.vol / (1 + dist / 25); if (vol < 0.01) return;
@@ -146,6 +148,14 @@ export class Sound {
     if (p.zap) { o.type = 'sawtooth'; o.frequency.setValueAtTime(1400, t); o.frequency.exponentialRampToValueAtTime(180, t + p.dur); }
     else { o.type = 'sine'; o.frequency.setValueAtTime(p.thump * 2, t); o.frequency.exponentialRampToValueAtTime(p.thump * 0.5, t + p.dur); }
     this.env(og, t, 0.002, p.dur, vol * 0.7); o.connect(og).connect(bus); o.start(t); o.stop(t + p.dur + 0.05);
+  }
+  gedaempft(kind, dist, at, who) {
+    const p = PROFILES[kind] || PROFILES.rifle; if (at) { dist = this.dist(at) || dist; this.emit('shot', at, Math.min(1, p.vol * 0.25 / (1 + dist / 15)), who); }
+    if (!this.ctx || this.stumm) return; const vol = p.vol * 0.34 / (1 + dist / 7); if (vol < 0.012) return;
+    const c = this.ctx, t = c.currentTime, bus = this.out(at, 0.3, 'weapons'), r = 0.94 + Math.random() * 0.12;
+    const teil = (typ, freq, q, laut, dauer, wann = 0) => { const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; f.type = typ; f.frequency.value = freq * r; f.Q.value = q; this.env(g, t + wann, 0.002, dauer, laut); s.connect(f).connect(g).connect(bus); s.start(t + wann, Math.random()); s.stop(t + wann + dauer + 0.05); };
+    teil('lowpass', 900, 0.8, vol * 1.5, 0.09); teil('bandpass', 2600, 0.9, vol * 0.5, 0.05); teil('bandpass', 4200, 3, vol * 0.35, 0.03, 0.045); // Druck, Zischen, Verschluss
+    const o = c.createOscillator(), og = c.createGain(); o.frequency.setValueAtTime(170 * r, t); o.frequency.exponentialRampToValueAtTime(60, t + 0.08); this.env(og, t, 0.002, 0.08, vol * 0.9); o.connect(og).connect(bus); o.start(t); o.stop(t + 0.15);
   }
   beep(freq, dur, type = 'sine', vol = 0.2, slide = 1, at = null) {
     if (!this.ctx || this.stumm || !(vol > 0.0002)) return; const c = this.ctx, t = c.currentTime, o = c.createOscillator(), g = c.createGain();
