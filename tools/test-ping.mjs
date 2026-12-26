@@ -48,6 +48,15 @@ assert.deepEqual([a, b, c].map(chats), [['team:eins', 'team:zwei', 'lobby:drei x
 sage(a, { kanal: 'privat', an: a.player.id, text: 'ich' }); sage(a, { kanal: 'privat', text: 'wem' }); sage(a, { text: { a: 1 } }); assert.equal(chats(a).length, 3); assert.equal(chats(b).length, 5);
 console.log('OK · Chat-Kanäle in der Runde');
 
+// Bedeutung und Beute reisen mit, Unbekanntes fällt weg, „Verstanden“ geht einmal ans Team
+reset(); const pinge = (cn, m) => { cn.player.pingT = -Infinity; game.handle(cn, { t: 'ping', x: 5, y: 1, z: 5, ...m }); return pings(b).at(-1); };
+assert.deepEqual((({ art, was }) => [art, was])(pinge(a, { art: 'beute', was: ['w', 'grenzer'] })), ['beute', ['w', 'grenzer']]);
+assert.deepEqual((({ art, was }) => [art, was])(pinge(a, { art: 'constructor', was: ['w', '<b>'] })), [undefined, undefined]); assert.equal(pinge(a, { art: 'gegner', was: ['w', '<b>'] }).was, undefined);
+const vorher = pings(b).length; game.handle(a, { t: 'ping', x: 6, y: 1, z: 6, art: 'hilfe' }); assert.equal(pings(b).length, vorher, 'nicht schneller als PING_PAUSE');
+const jas = (cn) => cn.inbox.filter(m => m.t === 'pingja').map(m => [m.id, m.von]);
+game.handle(b, { t: 'pingja', id: a.player.id }); game.handle(b, { t: 'pingja', id: a.player.id }); game.handle(c, { t: 'pingja', id: a.player.id }); game.handle(a, { t: 'pingja', id: a.player.id }); game.handle(b, { t: 'pingja', id: 'x' });
+assert.deepEqual([a, b, c].map(jas), [[[a.player.id, b.player.id]], [[a.player.id, b.player.id]], []]); console.log('OK · Markierungen mit Bedeutung, Verstanden');
+
 // Rundenwechsel: Server vergisst die Pings, Clients räumen bei „phase“ auf
 game.handle(b, { t: 'ping', x: 2, y: 2, z: 2 });
 game.backToLobby();

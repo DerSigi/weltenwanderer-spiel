@@ -67,3 +67,5 @@ tools/test-werkstatt.mjs
 tools/test-beute-sicht.mjs
 tools/test-hallen.mjs
 tools/test-kabine.mjs
+tools/test-musik.mjs
+tools/test-rad.mjs

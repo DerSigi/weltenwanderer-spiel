@@ -4,6 +4,7 @@ import { siegerehrung, beenden, willZurueck } from './siegerehrung.js';
 import { cleanProfil, profilKey } from './profile.js';
 import { arenaNetz } from './botsArena.js';
 import { modusById, kleineKarte, KLASSEN } from './modi.js';
+import { pruefePing, PING_PAUSE } from './markierungen.js';
 import { neuerModus } from './bombe.js';
 import { botNachricht, botListe } from './botsVerwalten.js';
 import { createAnmeldung } from './konto.js';
@@ -143,7 +144,7 @@ export class GameServer {
         if (p.down || this.modus) break;
         const it = msg.k === 'w' ? { k: 'w', w: msg.w, mag: msg.mag | 0 } : msg.k === 'g' && GEAR[msg.g] ? gearItem(msg.g, msg.r, Math.max(1, msg.n | 0)) : msg.k === 'm' ? { k: 'm', m: msg.m, n: msg.n | 0 } : { k: 'a', a: msg.a, n: msg.n | 0 };
         if ((it.k === 'w' && !WEAPONS[it.w]) || (it.k === 'g' && !GEAR[it.g]) || (it.k === 'a' && (!AMMO[it.a] || it.n <= 0)) || (it.k === 'm' && (!MEDS[it.m] || it.n <= 0))) break;
-        const item = this.addItem({ ...it, x: +msg.x, z: +msg.z, y: msg.y }); this.broadcast({ t: 'items', items: [item] }); break;
+        const item = this.addItem({ ...it, x: +msg.x, z: +msg.z, y: msg.y, ...(it.k === 'a' && !p.bot && { von: p.id }) }); this.broadcast({ t: 'items', items: [item] }); break;
       }
       case 'open': {
         const cid = String(msg.cid); if (this.opened.has(cid) || !p.alive || p.down || this.modus) break;
@@ -229,10 +230,13 @@ export class GameServer {
       case 'nutze': nutze(this, p, msg); break; // Türen, Tore, Glocken
       case 'ping': { // Team-Markierung: ein Ping pro Spieler, ersetzt den vorherigen
         if (this.phase !== 'match' || !p.inMatch) break;
-        const x = +msg.x, y = +msg.y, z = +msg.z;
-        if (![x, y, z].every(Number.isFinite) || Math.abs(x) > 1200 || Math.abs(z) > 1200 || Math.abs(y) > 2000) break;
-        p.ping = { x: +x.toFixed(1), y: +y.toFixed(1), z: +z.toFixed(1) };
+        const q = pruefePing(msg), jetzt = this.now(); if (!q || (msg.art && !p.bot && jetzt - (p.pingT ?? -Infinity) < PING_PAUSE)) break;
+        p.pingT = jetzt; p.ping = q; p.pingJa = new Set();
         this.sendTeam(p, { t: 'ping', id: p.id, ...p.ping }); hoertPing(this, p, p.ping); break;
+      }
+      case 'pingja': { // „Verstanden“ zur Markierung eines Mitspielers
+        const von = this.players.get(msg.id); if (!von?.ping || von === p || von.team !== p.team || !p.inMatch || von.pingJa?.has(p.id)) break;
+        (von.pingJa ||= new Set()).add(p.id); this.sendTeam(p, { t: 'pingja', id: von.id, von: p.id }); break;
       }
       case 'unping': if (p.ping) { p.ping = null; this.sendTeam(p, { t: 'unping', id: p.id }); hoertPing(this, p, null); } break;
       case 'revive': startRevive(this, p, msg.target | 0); break;

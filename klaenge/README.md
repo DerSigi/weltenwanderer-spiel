@@ -55,3 +55,6 @@ Neu erzeugen: Aufnahmen in einen Ordner laden (Leerzeichen im Namen als Unterstr
 | [Metal cabinet door jarring](https://commons.wikimedia.org/wiki/File:Metal_cabinet_door_jarring.ogg) | Deckel |
 
 Neu erzeugen: `python3 -I tools/bombenklaenge.py <Ordner>`.
+
+# Musik und Erzählerstimme
+Herkunft und Lizenzen: [`musik/README.md`](musik/README.md).
