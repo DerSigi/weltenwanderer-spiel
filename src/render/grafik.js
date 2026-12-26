@@ -1,6 +1,7 @@
 // Zeichenweg des Spiels: HDR-Bild mit Kantenglättung → Nebel, Umgebungsverdeckung, Bloom,
 // automatische Belichtung, Filmkurve, Farbstimmung und leichtes Kamerarauschen. Dazu Umgebungskarte für Spiegelungen
 // und Sonne mit zwei Schattenkaskaden. Einzige Stelle, an der das Spiel gezeichnet wird: grafik.render(dt).
+import { sichtbarFuer, vertreter } from './vorzeichnen.js';
 import { messung } from '../game/messung.js';
 import * as THREE from 'three';
 import { SunLight } from 'three/examples/jsm/lights/SunLight.js';
@@ -265,6 +266,15 @@ export function createGrafik(renderer, scene, camera, himmel) {
       if (!bild) groesse();
       if (!scene.environment) { umgebungAnlegen(); renderer.setRenderTarget(wuerfel, 0); renderer.clear(); umgebungFertig(); umBereit = false; } // leere Umgebungskarte: gehört zum Shaderschlüssel
       renderer.setRenderTarget(bild); const fertig = renderer.compileAsync(scene, camera); renderer.setRenderTarget(null); await fertig;
+    },
+    /** Alles einmal wirklich zeichnen (src/render/vorzeichnen.js), nur hinter einem Ladebild: übersetzt erst nebenher, dann steht das Bild kurz. muster = Dinge, die noch nicht in der Szene sind. */
+    async vorzeichnen(muster) {
+      if (!bild) groesse(); const extra = muster.filter(o => !o.parent); for (const o of extra) scene.add(o);
+      try {
+        await Promise.race([grafik.vorwaermen(), new Promise(f => setTimeout(f, 8000))]); // Spieler kommen und gehen inzwischen, darum die Liste erst danach
+        sichtbarFuer(vertreter([scene]), () => { for (let i = 0; i < 2; i++) grafik.render(0, true); }); // zweimal: beim ersten Mal kennt der Schatten die Lampen noch nicht, und die gehören zum Shaderschlüssel
+        for (const q of [gas, gasWeich, wuerfelQuad]) zeichne(q, gasB);
+      } finally { for (const o of extra) if (o.parent === scene) scene.remove(o); grafik.neueWelt(); } // Umgebungslicht am richtigen Ort neu aufnehmen
     },
     render(dt = 0.016, sofort = false) {
       zeit += dt; renderer.info.reset(); camera.updateMatrixWorld(); if (!bild) groesse(); himmel.malen(renderer, Q.himmel);

@@ -70,6 +70,8 @@ float fb(vec2 p){ return .54*vn(p)+.28*vn(p*2.1+5.)+.18*vn(p*4.3+9.); }`;
 const stoffe = new Map(), lichter = new WeakMap();
 /** Licht auf der Klinge beim Ansehen, je Material: farbe (linear), wert = (Ort des Streifens 0…1, dessen Stärke, Glut im Muster). */
 export function klingenLicht(mat) { let l = lichter.get(mat); if (!l) lichter.set(mat, l = { farbe: { value: new THREE.Color(0) }, wert: { value: new THREE.Vector3() } }); return l; }
+/** Muster mit eigenem Shader, je eines (fürs Vorzeichnen beim Laden) */
+export const messerProben = () => { const da = new Map(); for (const m of MESSER) { const g = MUSTER[m.muster]?.g; if (g && !da.has(g)) da.set(g, m.id); } return [...da.values()]; };
 function klingenStoff(id) {
   if (stoffe.has(id)) return stoffe.get(id);
   const d = MUSTER[id], farben = [0, 1, 2, 3].map(i => new THREE.Color(d.f[i] ?? d.f[d.f.length - 1]));

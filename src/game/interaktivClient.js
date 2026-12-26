@@ -216,12 +216,15 @@ export class InteraktivClient {
     this.schwaerme.push({ x, y, z, a, t: 0, saat: Math.random() * 100, nr: [0, 1, 2].find(n => !this.schwaerme.some(s => s.nr === n)) });
     for (let i = 0; i < 7; i++) this.sound.click(700 + Math.random() * 500, 0.07, 0.1 / (1 + this.sound.dist({ x, y, z }) / 30), 'bandpass', 1, i * 0.08, { x, y, z });
   }
+  /** Netz aller Vögel (auch zum Vorzeichnen beim Laden) */
+  vogelBau() {
+    if (this.vogelNetz) return;
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -0.16, 0, 0, 0.17, 0.2, 0.02, 0.05, 0, 0, -0.16, 0.2, 0.02, 0.05, 0.42, 0, 0.1, 0, 0, -0.16, 0.42, 0, 0.1, 0.24, 0.02, -0.05], 3));
+    this.vogelNetz = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ color: 0x15140f, side: THREE.DoubleSide }), VOEGEL * SCHWAERME * 2); this.vogelNetz.frustumCulled = false; this.vogelNetz.name = 'Vögel'; this.scene.add(this.vogelNetz);
+  }
   voegel(dt) {
     if (!this.schwaerme.length) { if (this.vogelNetz) this.vogelNetz.count = 0; return; }
-    if (!this.vogelNetz) {
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -0.16, 0, 0, 0.17, 0.2, 0.02, 0.05, 0, 0, -0.16, 0.2, 0.02, 0.05, 0.42, 0, 0.1, 0, 0, -0.16, 0.42, 0, 0.1, 0.24, 0.02, -0.05], 3));
-      this.vogelNetz = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ color: 0x15140f, side: THREE.DoubleSide }), VOEGEL * SCHWAERME * 2); this.vogelNetz.frustumCulled = false; this.vogelNetz.name = 'Vögel'; this.scene.add(this.vogelNetz);
-    }
+    this.vogelBau();
     let n = 0;
     for (const s of this.schwaerme) {
       s.t += dt;
