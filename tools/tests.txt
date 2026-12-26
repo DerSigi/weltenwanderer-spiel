@@ -7,7 +7,7 @@ tools/test-match.mjs
 tools/test-bots-ki.mjs
 tools/test-bots-zielen.mjs
 tools/test-bots-messer.mjs
-tools/test-bots-verwalten.mjs
+tools/test-spielerzahlen.mjs
 tools/test-bot-namen.mjs
 tools/test-daecher.mjs
 tools/test-rohbau.mjs
@@ -21,10 +21,15 @@ tools/test-bombe.mjs
 tools/test-zombies.mjs
 tools/test-bombenklang.mjs
 tools/test-flugtruhenklang.mjs
+tools/test-trefferklang.mjs
 tools/test-siegerehrung.mjs
 tools/test-schild.mjs
+tools/test-aufsaetze.mjs
+tools/test-ruestung.mjs
+tools/test-inventar.mjs
 tools/test-messer.mjs
 tools/test-ansehen.mjs
+tools/test-waffenskins.mjs
 tools/test-hueftschuss.mjs
 tools/test-einzelstueck.mjs
 tools/test-revive.mjs
@@ -59,6 +64,7 @@ tools/test-emotes.mjs
 tools/test-update.mjs
 tools/test-leistung.mjs
 tools/test-grafik.mjs
+tools/test-stimmung.mjs
 src/world/extra-maps/test.mjs
 desktop/test-updater.mjs
 tools/test-neues.mjs
@@ -66,3 +72,9 @@ tools/test-werkstatt.mjs
 tools/test-beute-sicht.mjs
 tools/test-hallen.mjs
 tools/test-kabine.mjs
+tools/test-geschehen.mjs
+tools/test-geschehen-lan.mjs
+tools/test-musik.mjs
+tools/test-rad.mjs
+tools/test-rundenende.mjs
+tools/test-ausruestungen.mjs

@@ -3,6 +3,7 @@
 // Start: node tools/test-surf-browser.mjs [Bildordner] [Stufe]
 import assert from 'node:assert/strict'; import fs from 'node:fs'; import path from 'node:path'; import * as esbuild from 'esbuild';
 import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url';
+import { waehleArt } from './spielart-waehlen.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright'), wurzel = fileURLToPath(new URL('..', import.meta.url)), ordner = process.argv[2], stufe = process.argv[3] || (ordner ? 'mittel' : 'niedrig'); if (ordner) fs.mkdirSync(ordner, { recursive: true });
 const helfer = (await esbuild.build({ stdin: { contents: "export { pilot } from './tools/surf-pilot.mjs'; export * from './src/game/surfStrecke.js';", resolveDir: wurzel }, bundle: true, write: false, format: 'iife', globalName: 'SURF' })).outputFiles[0].text;
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), seite = await browser.newPage({ viewport: { width: 1280, height: 720 } }); seite.setDefaultTimeout(120000);
@@ -10,7 +11,7 @@ const fehler = []; seite.on('pageerror', e => fehler.push(e.stack || e.message))
 await seite.addInitScript(() => { HTMLCanvasElement.prototype.requestPointerLock = () => Promise.reject(new Error('kein Mausfang im Test')); });
 const url = `file://${path.join(wurzel, 'dist/index.html')}?grafik=${stufe}&test=1&messer=`; await seite.addInitScript(() => { try { localStorage.setItem('ww-map', 'insel'); localStorage.setItem('ww-spielart', 'royale'); } catch (e) {} }); await seite.goto(url);
 await seite.evaluate(() => { const g = __ww.grafik, r = __ww.renderer; window.echt = [g.render, r.render]; g.render = () => {}; r.render = () => {}; }); // gezeichnet wird nur für die Bilder, sonst dauert es in Software Minuten
-await seite.click('#lbArten [data-art="surf"]'); assert.ok(await seite.$eval('#bots', e => e.closest('[hidden]') !== null), 'Bots sind im Surf nicht einstellbar');
+await waehleArt(seite, '#lbArten', 'surf');
 await seite.fill('#pname', 'Tester'); await seite.click('#startbtn'); await seite.waitForFunction(() => __ww.me.id && document.querySelector('#intro.connected') && document.querySelector('#laden').hidden && __ww.game.spielart === 'surf');
 await seite.evaluate(helfer + ';window.SURF=SURF');
 await seite.evaluate((n) => (__ww.net.send({ t: 'settings', surfSeed: +n || 77 }), __ww.net.send({ t: 'start' })), process.env.SEED); await seite.waitForFunction(() => __ww.modus.surf?.lauf && __ww.me.inMatch); assert.equal(await seite.evaluate(() => __ww.game.map), 'insel', 'große Karte');
@@ -49,6 +50,6 @@ await seite.keyboard.press('KeyG'); await seite.evaluate(() => { lauf(0.4, { spr
 await seite.evaluate(() => __ww.net.send({ t: 'returnLobby', aufgeben: 1 })); await seite.waitForFunction(() => __ww.game.phase === 'lobby'); assert.ok(await seite.evaluate(() => !__ww.modus.surf && !__ww.scene.getObjectByName('Surf') && !document.querySelector('#surf.an')), 'aufgeräumt'); assert.ok(await seite.evaluate(() => !__ww.scene.getObjectByName('Surf-Geist')));
 // Lobby: Rekordstrecke wählen, Bestenliste in den Statistiken
 await seite.click('#lbParty [data-act=surfRekord]'); await seite.waitForFunction(() => document.querySelector('#lbParty [data-act=surfRekord]')?.ariaChecked === 'true' && __ww.game.surfSeed > 0); if (ordner) { await seite.evaluate(() => bild()); await seite.screenshot({ path: path.join(ordner, 'lobby.jpg'), quality: 85 }); }
-await seite.click('[data-tab=statistik]'); assert.match(await seite.$eval('#lbStatistik', e => [...e.querySelectorAll('tr')].find(z => /^Surf/.test(z.textContent)).textContent), /\d m$/); await bild('statistik');
+await seite.click('[data-tab=pass]'); await seite.click('[data-tab=statistik]'); assert.match(await seite.$eval('#lbStatistik', e => [...e.querySelectorAll('tr')].find(z => /^Surf/.test(z.textContent)).textContent), /\d m$/); await bild('statistik');
 await seite.evaluate(() => { window.sSeed = __ww.game.surfSeed; __ww.net.send({ t: 'start' }); }); await seite.waitForFunction(() => __ww.modus.surf?.strecke?.seed === sSeed);
 await browser.close(); assert.deepEqual(fehler, []); console.log('Surf im Browser: Lobby, Start, Sprint, Rampen, Hüpfen, Tor, Sturz, Tabelle, Verlassen in Ordnung');

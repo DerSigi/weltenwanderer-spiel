@@ -1,5 +1,6 @@
 // Freundesliste, Einladung und Lobbywechsel im Browser gegen den echten Server. Braucht Playwright und einen fertigen Build:
 // node build.mjs && node tools/test-lobbys-browser.mjs [Bildordner]
+import './probe.mjs';
 import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { spawn } from 'node:child_process'; import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url';
 import { anmeldeSchluessel, hashSchluessel } from '../src/net/konto.js';
 const { chromium } = createRequire(import.meta.url)('playwright'), BILDER = process.argv[2], ordner = fs.mkdtempSync(path.join(os.tmpdir(), 'ww-lobbys-')), port = 20000 + Math.floor(Math.random() * 20000), PW = 'Drachenkaese-7', t0 = Date.now();

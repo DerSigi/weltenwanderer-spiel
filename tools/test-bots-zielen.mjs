@@ -1,5 +1,6 @@
 // Bots treffen nicht sofort: Zeit vom ersten Blickkontakt bis zum ersten Schuss und Treffer, ruhige Drehung statt Herumreißen, Waffe vorher im Anschlag.
 // Battle Royale und kleine Karten, auf einer leeren Plattform. Start: node tools/test-bots-zielen.mjs [Läufe=60] (NUR=1 misst nur)
+import './probe.mjs';
 import '../src/net/modi.js'; // zuerst, wie im Browser
 import assert from 'node:assert/strict';
 import { BoxGeometry, PlaneGeometry, Mesh } from 'three';
@@ -36,6 +37,7 @@ function lauf(art, weit, dreh, w = 'grenzer') {
 }
 const mitte = (l) => l.sort((a, b) => a - b)[l.length >> 1];
 for (const art of ['royale', 'arena']) for (const [weit, dreh, name] of [[8, 0, 'nah'], [20, 0, 'mittel'], [32, 0, 'weit'], [20, 1.4, 'seitlich']]) {
+  Math.random = makeRng(+(process.env.SEED || 7)); // je Fall dieselbe Folge, damit Änderungen am Battle Royale nicht die Läufe der Arena verschieben
   const l = Array.from({ length: LAEUFE }, () => lauf(art, weit, dreh)), s = l.map(r => r.schuss).filter(Boolean), t = l.map(r => r.treffer).filter(Boolean), ruck = Math.max(...l.map(r => r.ruck)), an = l.filter(r => r.anschlag).length;
   console.log(`${art} ${name} (${weit} m): erster Schuss im Mittel ${mitte(s)} ms (frühestens ${s[0]}), erster Treffer ${mitte(t)} ms, größte Drehung je Takt ${ruck.toFixed(2)} rad, vorher im Anschlag ${an}/${l.length}`);
   if (process.env.NUR) continue;

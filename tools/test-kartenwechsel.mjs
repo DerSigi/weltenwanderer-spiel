@@ -30,9 +30,9 @@ for (const k of KARTEN) {
   pruef(r.ms < 15000 && r.anzeige && r.boden, `Wechsel auf ${k}`, `${r.ms} ms, Anzeige „${r.anzeige}“`);
 }
 await p.evaluate(() => __ww.net.send({ t: 'settings', spielart: 'royale', map: 'mesa' })); await p.waitForFunction(() => __ww.world.map === 'mesa' && document.querySelector('#laden').hidden); await gebaut();
-// Durchblättern: drei schnelle Klicks, gebaut wird nur die letzte Karte (mesa → delta → stadt → insel)
+// Durchblättern: fünf schnelle Klicks, gebaut wird nur die letzte Karte (mesa → delta → stadt → ahrweiler → zufällig → insel)
 const klick = () => p.evaluate(() => document.querySelector('#lbParty [data-act=mapNext]').click()), name = () => p.evaluate(() => document.querySelector('#lbParty .karte b').textContent);
-await klick(); const n1 = await name(); await klick(); await klick(); const n3 = await name(); pruef(n1 !== n3 && /Insel/.test(n3), 'Name und Bild folgen sofort', `${n1} → ${n3}`);
+await klick(); const n1 = await name(); for (let i = 0; i < 4; i++) await klick(); const n3 = await name(); pruef(n1 !== n3 && /Insel/.test(n3), 'Name und Bild folgen sofort', `${n1} → ${n3}`);
 if (ORDNER) { await p.waitForFunction(() => !document.querySelector('#laden').hidden); await p.screenshot({ path: `${ORDNER}/ladeanzeige.png` }); }
 await p.waitForFunction(() => __ww.world.map === 'insel' && document.querySelector('#laden').hidden); let g = await gebaut(); pruef(g.join() === 'insel', 'nur die letzte Karte gebaut', g.join());
 // Start direkt nach der Wahl: die Runde läuft auf der neuen Karte

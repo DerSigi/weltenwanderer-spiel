@@ -1,4 +1,5 @@
 // Vom Go-Integrationstest gestartet. Gleiche Spielleitung und Verbindung wie im Browser.
+import './probe.mjs';
 import {hostConnection} from '../src/net/spielnetz.js';
 import {createWsConnection} from '../src/net/gamelogic.js';
 import {WebSocket} from 'ws';

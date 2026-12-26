@@ -38,7 +38,7 @@ class Lage {
     }
   }
 }
-const zustand = (id, s) => [id, s.p[0], s.p[1], s.p[2], +(s.y || 0).toFixed(3), +(s.pi || 0).toFixed(3), s.po, s.w || null, (s.rl ? 1 : 0) + (s.lu ? 2 : 0)];
+const zustand = (id, s) => [id, s.p[0], s.p[1], s.p[2], +(s.y || 0).toFixed(3), +(s.pi || 0).toFixed(3), s.po, s.w || null, (s.rl ? 1 : 0) + (s.lu ? 2 : 0), ...(s.wx?.length ? [s.wx] : [])];
 /** Zeitangaben einer Nachricht auf den Abschnittsbeginn beziehen, damit der Client sie auf seine Uhr umrechnen kann. */
 function relativ(m, ab) {
   const { now, ...k } = m; if (k.b) k.b = { ...k.b, bis: k.b.bis ? k.b.bis - ab : 0 };
@@ -59,7 +59,7 @@ export class Highlight {
     if (m.t === 'runde') { if (m.r.phase === 'nach') this.sieger = m.r.letzte.team; return; }
     if (!MITSCHNITT.has(m.t) || m.t === 'hp' && m.heal) return;
     this.log.push([now, m]);
-    if (m.t === 'respawn') { const p = this.modus.game.players.get(m.id); if (p) this.dabei.set(p.id, { id: p.id, name: p.name, color: p.color, skin: p.skin, glider: p.glider, ausweis: p.ausweis, team: p.team }); }
+    if (m.t === 'respawn') { const p = this.modus.game.players.get(m.id); if (p) this.dabei.set(p.id, { id: p.id, name: p.name, color: p.color, skin: p.skin, glider: p.glider, ausweis: p.ausweis, haut: p.haut, team: p.team }); }
     if (m.t === 'tuer') this.tueren.set(m.id, m.z);
     if (m.t === 'hp') { if (m.head) this.kopf.add(m.id); else this.kopf.delete(m.id); }
     if (m.t === 'kill' && m.killer) this.tat(now, m.killer, 'abschuss', { kopf: this.kopf.has(m.victim), opfer: m.victim });

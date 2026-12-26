@@ -12,7 +12,7 @@ Erster Start: Windows zeigt eventuell „Der Computer wurde durch Windows gesch�
 Ohne App geht es weiter wie bisher: `Weltenwanderer.html` doppelklicken (Solo) oder `Spielen.cmd` / `Spielen.command`.
 
 ## Ablauf einer Runde
-1. **Lobby betreten** und am Flugfeld mit `WASD` üben. Mit `L` bekommst du Übungsbeute. Der Host tippt die Bot-Anzahl als Zahl ein (0–1000, in jeder Spielart) oder wählt sie mit `B` in Stufen. Ab etwa 300 Bots auf den großen Karten und 100 auf der kleinen kann es je nach Rechner ruckeln. Die Bots steigen beim Matchstart ins Luftschiff und landen wie du ohne Waffe. In Teamrunden füllen sie auch dein Team auf: Sie folgen dir, gehen zu deinen Markierungen, helfen dir auf und verstehen im Team-Chat (Taste **T**) zum Beispiel „folgt mir“, „wartet“, „Angriff“, „Rückzug“ oder „brauche Munition“.
+1. **Lobby betreten** und am Flugfeld mit `WASD` üben. Mit `L` bekommst du Übungsbeute. Im Battle Royale sind immer 100 Spieler dabei, in den anderen Spielarten 5 gegen 5 oder 10 Einzelne, Bots füllen die freien Plätze auf. Die Bots steigen beim Matchstart ins Luftschiff und landen wie du ohne Waffe. In Teamrunden füllen sie auch dein Team auf: Sie folgen dir, gehen zu deinen Markierungen, helfen dir auf und verstehen im Team-Chat (Taste **T**) zum Beispiel „folgt mir“, „wartet“, „Angriff“, „Rückzug“ oder „brauche Munition“.
 2. Der Host drückt **Enter**: Alle steigen ins **Luftschiff**, das quer über die Insel fliegt.
 3. Drücke die **Leertaste** zum Abspringen. Im freien Fall lenkst du mit **WASD** und der Maus. Schau nach unten, um schneller zu fallen. Drücke die **Leertaste erneut**, um den Schirm zu öffnen. Bei 48 Metern über dem Boden öffnet er sich automatisch.
 4. **Truhen** (Waffe + passende Munition, oft Medizin) und **Munitionskisten** öffnen. Waffen liegen nicht mehr einfach herum.
@@ -24,7 +24,7 @@ Oben in der Mitte zeigt ein **Kompass** die Blickrichtung, Team-Markierungen, Mi
 **Nachladen:** Jede Waffenart lädt sichtbar anders nach (Magazin, Trommel, Kipplauf, Kammerverschluss, Energiezelle). Ist noch Munition im Magazin, geht es etwa 18 % schneller („Schnelles Nachladen“). Die Pumpgun lädt Patrone für Patrone, ein Schuss bricht das Nachladen ab.
 
 ## Solo spielen
-`Weltenwanderer.html` doppelklicken. Wähle die Bot-Anzahl (Standard 8) und klicke auf **Lobby betreten**. Starte mit **Match starten** oder **Enter**. Wenn du ausgeschieden bist, kannst du mit **Enter** direkt zur Lobby zurückkehren. Mit 0 Bots spielst du allein zum Üben.
+`Weltenwanderer.html` doppelklicken. Klicke auf **Lobby betreten**. Starte mit **Match starten** oder **Enter**. Wenn du ausgeschieden bist, kannst du mit **Enter** direkt zur Lobby zurückkehren. Allein üben kannst du auf dem Übungsplatz.
 
 ## Konto
 **Anmelden** neben dem Namensfeld in der Lobby: Mit Benutzername und Passwort gehören Stufe, Freischaltungen und Skins dir. Fortschritt, den es unter dem Namen schon gibt, wird beim Erstellen übernommen. Ohne Konto spielst du als Gast, dein Fortschritt bleibt dann nur auf diesem Gerät.

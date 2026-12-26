@@ -5,19 +5,10 @@ import { kbd } from './tasten.js';
 import * as THREE from 'three';
 import { GEAR, GEAR_FX, SLOT_NAMES, SYN, SYNERGIES, gearTier, gearRarity, gearModel, activeSynergies, synergiesWith } from './gear.js';
 import { RARITIES } from './weapons.js';
+import { symbol } from '../ui/symbole.js';
 
 const CSS = `
-#gearlist{position:fixed;left:16px;bottom:150px;display:flex;flex-direction:column;gap:3px;font-size:12px}
-#gearlist span{background:#0005;padding:2px 8px;border-radius:6px;border-left:3px solid var(--rc,#888)}#gearlist span.none{opacity:.4;border-left-color:#666}
-#gearlist small{opacity:.75;margin-left:4px}
-#pulsar{display:none;position:fixed;right:24px;top:200px;width:150px;height:150px;border-radius:50%;background:#062018d8;border:2px solid #6fe3b0;box-shadow:0 0 12px #6fe3b088}
-#help .synhelp{margin-top:6px;padding-top:6px;border-top:1px solid #fff2;font-size:11px;line-height:1.45}
-#synlist{position:fixed;left:16px;bottom:216px;display:flex;flex-direction:column;gap:3px;font-size:12px;max-width:300px}
-#synlist span{background:linear-gradient(90deg,#3a2a0ad8,#0006);padding:3px 8px;border-radius:6px;border-left:3px solid #ffd45a;color:#ffe9a8;font-weight:700;animation:synIn .5s ease-out}
-#synlist small{display:block;font-weight:400;color:#f3e6c4;opacity:.85}
-#gearlist .syn{color:#ffd45a;margin-left:4px}
-@keyframes synIn{0%{transform:translateX(-30px);opacity:0;box-shadow:0 0 0 #ffd45a}60%{box-shadow:0 0 16px #ffd45a}100%{transform:none;opacity:1}}
-#gearbanner{display:none;position:fixed;left:50%;top:96px;transform:translateX(-50%);background:#0008;padding:4px 12px;border-radius:8px;font-size:13px;font-weight:700}`;
+#help .synhelp{margin-top:6px;padding-top:6px;border-top:1px solid #fff2;font-size:11px;line-height:1.45}`;
 
 const _v = new THREE.Vector3();
 // Weiche Rauchballen als Bildtafeln: vier Varianten auf Leinwand gemalt, oben heller (Himmel), unten dunkler
@@ -51,13 +42,13 @@ export class GearClient {
     this.pulseOn = false; this.airJumps = 0; this.uav = null; this.strikes = []; this.fx = [];
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
     const hud = this.$('hud');
-    this.list = document.createElement('div'); this.list.id = 'gearlist'; hud.appendChild(this.list);
-    this.synList = document.createElement('div'); this.synList.id = 'synlist'; hud.appendChild(this.synList); this.syns = new Set();
+    this.list = document.createElement('div'); this.list.id = 'gearlist'; const spalte = (id, e, vor) => { const c = this.$(id); if (c) c.insertBefore(e, vor && this.$(vor)); else hud.appendChild(e); }; spalte('hud-ru', this.list, 'slots');
+    this.synList = document.createElement('div'); this.synList.id = 'synlist'; spalte('hud-ru', this.synList, 'gearlist'); this.syns = new Set();
     // Übersicht aller Synergien in der Steuerungshilfe (F1)
     const help = this.$('help');
-    if (help) { const d = document.createElement('div'); d.className = 'synhelp'; d.innerHTML = '<b style="color:#ffd45a">⚡ Synergien</b><br>' + SYNERGIES.map(sy => `<b>${this.esc(sy.same ? 'Gleiche Seltenheit ×3' : sy.needs.map(n => Array.isArray(n) ? n.map(x => GEAR[x].name).join('/') : GEAR[n].name).join(' + '))}</b> → ${this.esc(sy.name)}: ${this.esc(sy.desc.replace(/^Alle drei Plätze in derselben Seltenheit: /, ''))}`).join('<br>'); help.appendChild(d); }
-    this.radar = document.createElement('canvas'); this.radar.id = 'pulsar'; this.radar.width = this.radar.height = 150; hud.appendChild(this.radar);
-    this.banner = document.createElement('div'); this.banner.id = 'gearbanner'; hud.appendChild(this.banner);
+    if (help) { const d = document.createElement('div'); d.className = 'synhelp'; d.innerHTML = '<b style="color:var(--welt-hell)">Synergien</b><br>' + SYNERGIES.map(sy => `<b>${this.esc(sy.same ? 'Gleiche Seltenheit ×3' : sy.needs.map(n => Array.isArray(n) ? n.map(x => GEAR[x].name).join('/') : GEAR[n].name).join(' + '))}</b> → ${this.esc(sy.name)}: ${this.esc(sy.desc.replace(/^Alle drei Plätze in derselben Seltenheit: /, ''))}`).join('<br>'); help.appendChild(d); }
+    this.radar = document.createElement('canvas'); this.radar.id = 'pulsar'; this.radar.width = this.radar.height = 150; spalte('hud-ro', this.radar);
+    this.banner = document.createElement('div'); this.banner.id = 'gearbanner'; spalte('hud-oben', this.banner);
     this.markGeo = new THREE.OctahedronGeometry(0.35, 0);
     this.markMat = new THREE.MeshBasicMaterial({ color: 0xff4a3a, depthTest: false, transparent: true, opacity: 0.85, fog: false });
     this.marks = new Map();
@@ -89,7 +80,7 @@ export class GearClient {
     const now = new Set(activeSynergies(this.slots).map(s => s.id));
     const fresh = [...now].filter(id => !this.syns.has(id));
     this.syns = now;
-    if (!quiet && fresh.length) { this.toast(`⚡ Synergie: ${fresh.map(id => SYN[id].name).join(' + ')} – ${SYN[fresh[0]].desc}`, '#ffd45a'); this.sound.beep(660, 0.12, 'triangle', 0.12, 1.5); setTimeout(() => this.sound.beep(990, 0.18, 'triangle', 0.1, 1.2), 110); }
+    if (!quiet && fresh.length) { this.toast(`Synergie: ${fresh.map(id => SYN[id].name).join(' + ')} – ${SYN[fresh[0]].desc}`, '#ffd45a'); this.sound.beep(660, 0.12, 'triangle', 0.12, 1.5); setTimeout(() => this.sound.beep(990, 0.18, 'triangle', 0.1, 1.2), 110); }
     const s = this.slots.special;
     if (s) { s.max = Math.max(s.max || 0, s.n); s.packT = 0; if (s.n <= 0 && !now.has('packesel')) { this.slots.special = null; this.updateSyns(true); } }
   }
@@ -109,14 +100,15 @@ export class GearClient {
   }
   /** Gadget ohne Meldung anlegen (Shop und Rundenbeginn im Bombenmodus). */
   setze(it) { const slot = GEAR[it.g].slot; this.slots[slot] = { g: it.g, r: it.r, n: it.n, max: it.n }; this.updateSyns(true); this.hud(); }
+  /** Teil aus dem Platz nehmen. → Gegenstand oder null (leere Spezialitems verschwinden) */
+  raus(slot) {
+    const s = this.slots[slot]; if (!s) return null; if (slot === 'special') this.pulseOn = false;
+    this.slots[slot] = null; this.updateSyns(true); this.hud(); return Math.ceil(s.n) > 0 ? { k: 'g', g: s.g, r: s.r, n: Math.ceil(s.n) } : null;
+  }
   dropSlot(slot) {
-    const s = this.slots[slot]; if (!s) return;
-    if (slot === 'special') this.pulseOn = false;
-    if (Math.ceil(s.n) <= 0) { this.slots[slot] = null; this.updateSyns(true); this.hud(); return; } // leeres Spezialitem verschwindet
-    this.slots[slot] = null; this.updateSyns(true); const me = this.me;
+    const it = this.raus(slot), me = this.me; if (!it) return;
     const a = Math.random() * Math.PI * 2;
-    this.net.send({ t: 'drop', k: 'g', g: s.g, r: s.r, n: Math.ceil(s.n), x: me.pos.x + Math.cos(a) * 1.1, z: me.pos.z + Math.sin(a) * 1.1, y: me.pos.y });
-    this.hud();
+    this.net.send({ t: 'drop', ...it, x: me.pos.x + Math.cos(a) * 1.1, z: me.pos.z + Math.sin(a) * 1.1, y: me.pos.y });
   }
   reset() { this.slots = { feet: null, back: null, special: null }; this.pulseOn = false; this.airJumps = 0; this.syns = new Set(); this.cloakSyns = null; this.nebelArmed = false; this.hud(); }
 
@@ -220,7 +212,7 @@ export class GearClient {
       marker.userData.mats = [rot, ring.material]; this.scene.add(marker);
       this.strikes.push({ by: m.by, tgt, marker, shells: m.pts.map(p => ({ x: p[0], y: p[1], z: p[2], at: p[3], done: false, trail: null })), end: Math.max(...m.pts.map(p => p[3])) + 800 });
       const d = tgt.distanceTo(this.me.pos);
-      if (m.by !== this.me.id && d < 60) this.toast('⚠ Luftschlag in deiner Nähe!', '#ff6b3b');
+      if (m.by !== this.me.id && d < 60) this.toast('Luftschlag in deiner Nähe!', '#ff6b3b');
       this.sound.beep(700, 0.25, 'sawtooth', 0.1 / (1 + d / 60), 0.6, tgt); if (m.by !== this.me.id) this.sound.emit('gadget', tgt, Math.min(1, 1.5 / (1 + d / 60)), m.by);
       return true;
     }
@@ -262,7 +254,7 @@ export class GearClient {
     const ps = this.slots.special;
     if (ps && this.syn('packesel') && ps.n < ps.max) {
       ps.packT = (ps.packT || 0) + dt;
-      if (ps.packT >= GEAR_FX.packeselTime) { ps.packT = 0; ps.n++; this.toast(`⚡ Packesel: ${GEAR[ps.g].name} +1 Ladung`, '#ffd45a'); this.hud(); }
+      if (ps.packT >= GEAR_FX.packeselTime) { ps.packT = 0; ps.n++; this.toast(`Packesel: ${GEAR[ps.g].name} +1 Ladung`, '#ffd45a'); this.hud(); }
       else if ((this._packHud = (this._packHud || 0) + dt) > 1) { this._packHud = 0; this.hud(); }
     }
     // Pulsorter-Akku
@@ -283,8 +275,8 @@ export class GearClient {
     for (const [id, mk] of this.marks) if (!this.remotes.has(id)) { this.scene.remove(mk); this.marks.delete(id); }
     const cloakOn = this.cloakedUntil && now < this.cloakedUntil && me.alive;
     this.banner.style.display = uavOn || cloakOn ? 'block' : 'none';
-    this.banner.textContent = [uavOn ? `🛰 Späherdrohne aktiv · ${Math.ceil((this.uav.until - now) / 1000)} s` : '', cloakOn ? `Getarnt · ${Math.ceil((this.cloakedUntil - now) / 1000)} s${this.cloakSyns && this.cloakSyns.size ? ' · ⚡ ' + [...this.cloakSyns].map(id => SYN[id].name).join(', ') : ''}` : '',
-      this.inSmoke ? '⚡ Nebelwind: +15 % Tempo' : ''].filter(Boolean).join(' · ');
+    this.banner.textContent = [uavOn ? `Späherdrohne aktiv · ${Math.ceil((this.uav.until - now) / 1000)} s` : '', cloakOn ? `Getarnt · ${Math.ceil((this.cloakedUntil - now) / 1000)} s${this.cloakSyns && this.cloakSyns.size ? ' · ' + [...this.cloakSyns].map(id => SYN[id].name).join(', ') : ''}` : '',
+      this.inSmoke ? 'Nebelwind: +15 % Tempo' : ''].filter(Boolean).join(' · ');
     // Luftschläge
     for (let i = this.strikes.length - 1; i >= 0; i--) {
       const st = this.strikes[i];
@@ -412,9 +404,9 @@ export class GearClient {
   synHint(id, r) {
     const slot = GEAR[id].slot, after = { ...this.slots, [slot]: { g: id, r } };
     const gain = activeSynergies(after).filter(sy => !this.syns.has(sy.id));
-    if (gain.length) return `<br><small style="color:#ffd45a">⚡ Synergie: ${gain.map(sy => `<b>${this.esc(sy.name)}</b> – ${this.esc(sy.desc)}`).join(' · ')}</small>`;
+    if (gain.length) return `<br><small style="color:#ffd45a">Synergie: ${gain.map(sy => `<b>${this.esc(sy.name)}</b> – ${this.esc(sy.desc)}`).join(' · ')}</small>`;
     const partners = synergiesWith(id).map(sy => sy.needs.flat().filter(n => n !== id).map(n => GEAR[n].name).join(' oder ')).filter(Boolean);
-    return partners.length ? `<br><small style="color:#d9c48a">⚡ Synergie mit ${this.esc([...new Set(partners)].join(', '))}</small>` : '';
+    return partners.length ? `<br><small style="color:#d9c48a">Synergie mit ${this.esc([...new Set(partners)].join(', '))}</small>` : '';
   }
   hud() {
     const row = (slot) => {
@@ -424,10 +416,10 @@ export class GearClient {
       const extra = slot === 'special' ? (s.g === 'pulsorter' ? ` <small>${Math.ceil(s.n)} s${this.pulseOn ? ' · an' : ''}</small>` : s.n > 1 ? ` <small>×${s.n}</small>` : '') : '';
       const inSyn = [...this.syns].some(id => SYN[id].same || SYN[id].needs.flat().includes(s.g));
       const pack = slot === 'special' && this.syn('packesel') && s.n < s.max ? ` <small>↻ ${Math.ceil(GEAR_FX.packeselTime - (s.packT || 0))} s</small>` : '';
-      return `<span style="--rc:${r.css}">${slot === 'special' ? kbd('KeyX') + ' ' : ''}${this.esc(def.name)}${extra}${pack}${inSyn ? '<b class="syn">⚡</b>' : ''}</span>`;
+      return `<span style="--rc:${r.css}">${slot === 'special' ? kbd('KeyX') + ' ' : ''}${this.esc(def.name)}${extra}${pack}${inSyn ? symbol('synergie') : ''}</span>`;
     };
     this.list.innerHTML = row('feet') + row('back') + row('special');
     const key = [...this.syns].join();
-    if (key !== this._synKey) { this._synKey = key; this.synList.innerHTML = [...this.syns].map(id => `<span>⚡ ${this.esc(SYN[id].name)}<small>${this.esc(SYN[id].desc)}</small></span>`).join(''); }
+    if (key !== this._synKey) { this._synKey = key; this.synList.innerHTML = [...this.syns].map(id => `<span>${symbol('synergie')} ${this.esc(SYN[id].name)}<small>${this.esc(SYN[id].desc)}</small></span>`).join(''); }
   }
 }

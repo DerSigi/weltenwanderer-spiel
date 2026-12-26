@@ -155,6 +155,8 @@ export function createBuehne(renderer, qualitaet = () => ({ msaa: 4, ssr: 24 }),
   fuehrung.position.copy(FP); fuehrung.target.position.copy(FZ); fuehrung.castShadow = true; fuehrung.shadow.mapSize.set(1024, 1024); fuehrung.shadow.bias = -0.0008; fuehrung.shadow.normalBias = 0.02; fuehrung.shadow.radius = 2; Object.assign(fuehrung.shadow.camera, { near: 1, far: 22 }); scene.add(fuehrung, fuehrung.target);
   // Kantenlicht von schräg hinten (ohne Schatten), löst Schultern und Kopf vom Hintergrund
   const kante = new THREE.SpotLight(0xffb070, 210, 14, 0.5, 0.8, 1.8); kante.position.set(-3.4, 3.9, -3.6); kante.target.position.set(0, 1.35, 0); scene.add(kante, kante.target);
+  // Lampen des Basislagers: Feuer und die Lampe des Ortes, an dem die Kamera gerade steht. Immer in der Szene, sonst müssten alle Shader neu übersetzt werden
+  const feuer = new THREE.PointLight(0xff9a48, 0, 13, 1.8), lampe = new THREE.PointLight(0xffb870, 0, 11, 1.8); scene.add(feuer, lampe);
   // Leuchtflächen nur für die Umgebungskarte (weiche Glanzlichter auf Figur und Ausrüstung)
   const flaechen = new THREE.Group(); flaechen.visible = false; scene.add(flaechen);
   const flaeche = (x, y, z, b, h, r, g, bl) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(b, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, bl), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 1.2, 0); flaechen.add(m); };
@@ -260,9 +262,16 @@ export function createBuehne(renderer, qualitaet = () => ({ msaa: 4, ssr: 24 }),
     ['uH1', 'uH2', 'uH3', 'uWd', 'uWl', 'uGl', 'uSo'].forEach((n, i) => satz(HU[n], k.himmel[i])); HU.uWo.value = k.wolken; HU.uSt.value = k.sterne;
     satz(G.uD0, k.dunst[0]); satz(G.uD1, k.dunst[1]); G.uDs.value.set(...k.dunst[2]); satz(G.uVf, k.strahlen); G.uAussen.value = w ? 1 : 0; G.uUn.value = k.unscharf; G.uHell.value = k.hell;
     const b = k.boden; boden.material = bodenMaterial(b.surf, b.kachel, b.staerke); boden.material.color.set(b.farbe); U.uMark.value = b.marken ? 1 : 0; U.uNass.value = b.nass; U.uRau.value.set(...b.rau); U.uUfer.value = b.ufer ?? -1e4; satz(U.uWasser, b.wasser || [0, 0, 0]); satz(U.uWeg, b.weg?.[1] || [0, 0, 0]); U.uWegB.value = b.weg?.[0] || 0;
-    satz(staub.material.uniforms.uTf, k.teilchen); staub.material.uniforms.uFl.value = k.fall; scene.environmentIntensity = k.umgebung; vorn = k.fuehrung; rueck = k.rueck; lichtstaerke();
+    satz(staub.material.uniforms.uTf, k.teilchen); staub.material.uniforms.uFl.value = k.fall; scene.environmentIntensity = k.umgebung; vorn = k.fuehrung; rueck = k.rueck; kanteFest = k.kanteFest || null; feuer.intensity = 0; lampe.intensity = 0; for (const m of mMat) m.visible = !k.ohneMarken; drehe(); lichtstaerke();
   }
-  const lichtstaerke = () => { fuehrung.intensity = 185 * vorn * (gruppe ? 1.9 : 1); kante.intensity = rueck * (gruppe ? 330 : 210); };
+  /** Führungs- und Kantenlicht mit der Kamera um die Mitte drehen. Ein festes Kantenlicht (Portal) gilt nur, solange die Kamera zum Portal schaut, danach wandert es hinter die Figur. */
+  let winkel = 0, kanteFest = null; const KP = new THREE.Vector3(-3.4, 3.9, -3.6), KF = new THREE.Vector3(), HOCH = new THREE.Vector3(0, 1, 0);
+  function drehe(w = winkel) {
+    winkel = w; fuehrung.position.copy(FP).applyAxisAngle(HOCH, w); fuehrung.target.position.copy(FZ).applyAxisAngle(HOCH, w);
+    kante.position.copy(KP).applyAxisAngle(HOCH, w);
+    if (kanteFest) { const a = Math.acos(Math.cos(w)); kante.position.lerp(KF.set(...kanteFest), 1 - THREE.MathUtils.smoothstep(a, 0.15, 1.1)); }
+  }
+  const lichtstaerke = () => { fuehrung.intensity = 185 * vorn * (gruppe ? 2.5 : 1); kante.intensity = rueck * (gruppe ? 330 : 210); };
   function wechsle(id) {
     kulisse?.frei(); kulisse = null; jetzt = id; const k = KULISSEN[id];
     if (k) try { kulisse = baueKulisse(id, sammler); scene.add(kulisse.gruppe); } catch (e) { console.error(e); kulisse?.frei(); kulisse = null; }
@@ -301,7 +310,7 @@ export function createBuehne(renderer, qualitaet = () => ({ msaa: 4, ssr: 24 }),
   function render(t) {
     geschuetzt(() => {
       if (!bild) groesse(); U.uZeit.value = t % 600; renderer.setClearColor(0, 1); renderer.shadowMap.autoUpdate = true;
-      verfolge(t); if (umgebungAlt) umgebung();
+      verfolge(t); if (umgebungAlt) umgebung(); kulisse?.update?.(t);
       camera.updateMatrixWorld();
       // Spiegelbild: Kamera an der Bodenebene gespiegelt, Blick entsprechend nach oben
       camera.getWorldDirection(_r); spKam.position.set(camera.position.x, -camera.position.y, camera.position.z); spKam.lookAt(camera.position.x + _r.x, -camera.position.y - _r.y, camera.position.z + _r.z);
@@ -331,7 +340,7 @@ export function createBuehne(renderer, qualitaet = () => ({ msaa: 4, ssr: 24 }),
       const a = ziel(W, H, { depthBuffer: true, samples: 4 }), b = new THREE.WebGLRenderTarget(W, H, { depthBuffer: false });
       renderer.setRenderTarget(a); renderer.render(scene, fotoKam); G.tW.value = a.texture; zeichne(foto, b);
       const px = new Uint8Array(W * H * 4); renderer.readRenderTargetPixels(b, 0, 0, W, H, px); a.dispose(); b.dispose();
-      scene.remove(obj); obj.position.x = x0; boden.visible = staub.visible = himmel.visible = halle.visible = true; fuehrung.position.copy(FP); fuehrung.target.position.copy(FZ); fuehrung.angle = FW;
+      scene.remove(obj); obj.position.x = x0; boden.visible = staub.visible = himmel.visible = halle.visible = true; drehe(); fuehrung.angle = FW;
       const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), img = g.createImageData(W, H);
       for (let y = 0; y < H; y++) img.data.set(px.subarray((H - 1 - y) * W * 4, (H - y) * W * 4), y * W * 4);
       g.putImageData(img, 0, 0); return c.toDataURL();
@@ -341,12 +350,14 @@ export function createBuehne(renderer, qualitaet = () => ({ msaa: 4, ssr: 24 }),
     scene, camera, figuren, platz, render, groesse, fotografiere, material: M,
     /** Führungs- und Kantenlicht für eine Gruppe aufziehen (breit = halbe Breite in m, tief = Mitte der Gruppe auf z); ohne Angabe wieder auf eine Figur */
     licht(breit = 0, tief = 0) {
-      const w = Math.max(0.42, Math.atan((breit + 0.9) / 7.6)); fuehrung.angle = FW = w; FZ.z = -0.6 + tief; fuehrung.target.position.copy(FZ); gruppe = !!breit; lichtstaerke();
-      kante.angle = breit ? 0.95 : 0.5; kante.position.set(breit ? -4.6 : -3.4, breit ? 4.6 : 3.9, breit ? -5.2 : -3.6); kante.distance = breit ? 18 : 14; kante.target.position.set(0, 1.35, tief);
+      const w = Math.max(0.42, Math.atan((breit + 0.9) / 7.6)); fuehrung.angle = FW = w; FZ.z = -0.6 + tief; gruppe = !!breit; lichtstaerke();
+      kante.angle = breit ? 0.95 : 0.5; KP.set(breit ? -4.6 : -3.4, breit ? 4.6 : 3.9, breit ? -5.2 : -3.6); drehe(); kante.distance = breit ? 18 : 14; kante.target.position.set(0, 1.35, tief);
     },
     /** Texturen sind da: Umgebungskarte neu aufnehmen */
     neu() { umgebungAlt = fotoAlt = true; },
     get kulisse() { return jetzt; },
+    /** Teile der Kulisse, z. B. portal und waffenplatz im Basislager (null, solange eine andere steht) */
+    get teile() { return kulisse; }, feuer, lampe, kante, drehe,
     /** Grafikspeicher und Kulisse freigeben (beim Schließen der Lobby), render() legt beides wieder an */
     frei() { frei(); if (kulisse) { kulisse.frei(); kulisse = null; jetzt = undefined; } for (const l of [sonne, fuehrung]) { l.shadow.map?.depthTexture?.dispose(); l.shadow.map?.dispose(); l.shadow.map = null; } },
   };

@@ -14,7 +14,7 @@ const MITSCHNITT = new Set(['state', 'states', 'shot', 'hp', 'kill', 'respawn', 
 const WARTET = new Set(['state', 'states', 'hp', 'kill', 'respawn', 'down', 'reviving', 'revived', 'bleed', 'tuer', 'join', 'leave', 'look', 'lobby', 'fz', 'sitz', 'fzhp', 'fzknall', 'fahrzeuge']);
 const KEY = 'ww-killcam';
 
-const zeile = (id, s) => [id, s.p[0], s.p[1], s.p[2], s.y || 0, s.pi || 0, s.po, s.w || null, (s.rl ? 1 : 0) + (s.lu ? 2 : 0)];
+const zeile = (id, s) => [id, s.p[0], s.p[1], s.p[2], s.y || 0, s.pi || 0, s.po, s.w || null, (s.rl ? 1 : 0) + (s.lu ? 2 : 0), ...(s.wx?.length ? [s.wx] : [])];
 const fern = (a, b) => Math.hypot(a[1] - b[1], a[2] - b[2], a[3] - b[3]);
 
 /** o: { me, remotes, col, sound, phase(), modus(), wiederholung(), fahrzeuge(), addRemote, removeRemote, verarbeiten(m), waffe(w), verdeckt() } */
@@ -30,9 +30,9 @@ export function createKillcam(o) {
   /** Zustand eines Spielers zu Beginn der Szene. Wer stillsteht, meldet nichts, dann gilt sein heutiger Stand. */
   function anfang(id, staende) {
     const z = staende.get(id);
-    const r = remotes.get(id); return z || (r?.hasPos ? zeile(id, { p: r.tgt.toArray(), y: r.yaw, pi: r.pitch, po: r.pose, w: r.wid, rl: r.rl, lu: r.luft }) : null);
+    const r = remotes.get(id); return z || (r?.hasPos ? zeile(id, { p: r.tgt.toArray(), y: r.yaw, pi: r.pitch, po: r.pose, w: r.wid, rl: r.rl, lu: r.luft, wx: r.wx }) : null);
   }
-  const person = (p) => ({ id: p.id, name: p.name, color: p.color, skin: p.skin, glider: p.gliderId ?? p.glider, ausweis: p.ausweis, team: p.team, bot: p.bot });
+  const person = (p) => ({ id: p.id, name: p.name, color: p.color, skin: p.skin, glider: p.gliderId ?? p.glider, ausweis: p.ausweis, haut: p.haut, team: p.team, bot: p.bot });
 
   /** Szene um den Zeitpunkt t aus dem Mitschnitt schneiden. platz = Zeit auf dem Bildschirm bis zum Wiedereinstieg. */
   function schneiden(t, gegner, w, platz) {

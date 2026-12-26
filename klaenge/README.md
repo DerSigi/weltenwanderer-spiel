@@ -55,3 +55,18 @@ Neu erzeugen: Aufnahmen in einen Ordner laden (Leerzeichen im Namen als Unterstr
 | [Metal cabinet door jarring](https://commons.wikimedia.org/wiki/File:Metal_cabinet_door_jarring.ogg) | Deckel |
 
 Neu erzeugen: `python3 -I tools/bombenklaenge.py <Ordner>`.
+
+# Eigene Treffer
+`treffer_*` sind aus Aufnahmen der CC0-Sammlungen von [rubberduck](https://opengameart.org/users/rubberduck) auf OpenGameArt gemischt, tiefer gestimmt und auf einen scharfen Anschlag geschnitten.
+
+| Sammlung (alle CC0) | Verwendet für |
+|---|---|
+| [100 CC0 metal and wood SFX](https://opengameart.org/content/100-cc0-metal-and-wood-sfx) | Körper aller Schläge (Holz), Hammer und Glocke beim Kopftreffer, Blech bei der Rüstung |
+| [75 CC0 breaking / falling / hit SFX](https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx) | heller Anschlag, Glas beim Schild, Metall bei der Rüstung, Splitter beim Bruch |
+| [100 CC0 SFX](https://opengameart.org/content/100-cc0-sfx) | Anschlag beim Lebenstreffer |
+| [100 CC0 SFX #2](https://opengameart.org/content/100-cc0-sfx-2) | Anschlag, Glas, Metall der Ausschaltung |
+
+Neu erzeugen: alle vier Archive in einen Ordner entpacken, dann `python3 -I tools/trefferklaenge.py <Ordner>`.
+
+# Musik und Erzählerstimme
+Herkunft und Lizenzen: [`musik/README.md`](musik/README.md).

@@ -4,6 +4,8 @@ import { toon, palette, mesh } from '../world/materials.js';
 import { makeRng } from '../world/noise.js';
 import * as W from '../weapons/waffen.js';
 import { messerModell } from '../weapons/messer.js';
+import { beziehe } from '../weapons/saetze.js';
+import { baueAn, ganz } from '../weapons/aufsatzModelle.js';
 
 export const RARITIES = {
   common:    { name: 'Gewöhnlich',    color: 0xb0b0b0, css: '#b0b0b0', weight: 40 },
@@ -11,6 +13,7 @@ export const RARITIES = {
   rare:      { name: 'Selten',        color: 0x4aa8ff, css: '#4aa8ff', weight: 17 },
   epic:      { name: 'Episch',        color: 0xb15ef0, css: '#b15ef0', weight: 10 },
   legendary: { name: 'Legendär',      color: 0xf5a623, css: '#f5a623', weight: 5 },
+  mythic:    { name: 'Mythisch',      color: 0xff4d6d, css: '#ff4d6d', weight: 0 }, // nur Kosmetik, keine Beute
 };
 
 // dmg = Schaden pro Kugel/Schrotkorn, rps = Schuss pro Sekunde, spread in Grad (Hüfte), auto = Dauerfeuer
@@ -62,12 +65,16 @@ export function randomWeaponId(rng = Math.random) {
 }
 function countOf(rarity) { return WEAPON_IDS.filter(id => WEAPONS[id].rarity === rarity).length; }
 
-const modelCache = new Map();
-/** Neues 3D-Modell einer Waffe (geteilte Geometrien, eigene Gruppe). */
-export function weaponModel(id) {
+const roh = new Map(), modelCache = new Map();
+/** Neues 3D-Modell einer Waffe (geteilte Geometrien, eigene Gruppe). auf = Aufsätze (aufsaetze.js), satz = Waffen-Skin (weapons/saetze.js), userData.schluessel = Kennung samt Aufsätzen und Skin. */
+export function weaponModel(id, auf = [], satz = null) {
   if (istMesser(id)) return messerModell(id.slice(7));
-  const def = WEAPONS[id];
-  if (!modelCache.has(id)) modelCache.set(id, def.build({ THREE, toon, palette, mesh, rng: makeRng(7), rarityColor: RARITIES[def.rarity].color }));
-  const src = modelCache.get(id); const g = src.clone(true); g.userData = { ...src.userData };
-  return g;
+  const def = WEAPONS[id], k = (auf?.length ? id + '+' + auf.join('+') : id) + (satz ? '@' + satz : '');
+  if (satz && !modelCache.has(k)) { const m = beziehe(weaponModel(id, auf), id, satz); m.userData.schluessel = k; modelCache.set(k, m); }
+  if (!modelCache.has(k)) {
+    const ctx = { THREE, toon, palette, mesh, rng: makeRng(7), rarityColor: RARITIES[def.rarity].color }; if (!roh.has(id)) roh.set(id, def.build(ctx));
+    const m = kopie(roh.get(id)); m.userData.schluessel = k; modelCache.set(k, auf?.length ? baueAn(m, id, auf, ctx) : ganz(m));
+  }
+  return kopie(modelCache.get(k));
 }
+const kopie = (src) => { const g = src.clone(true); g.userData = { ...src.userData }; return g; };

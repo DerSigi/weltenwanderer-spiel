@@ -1,7 +1,8 @@
 // Reproduzierbare Runde ohne Browser und Netzwerk. Start mit node tools/test-match.mjs
+import './probe.mjs';
 import assert from 'node:assert/strict';
 import { Scene } from 'three';
-import { GameServer, MAX_BOTS } from '../src/net/gamelogic.js';
+import { GameServer } from '../src/net/gamelogic.js';
 import { Collision } from '../src/game/collision.js';
 import { buildWorld } from '../src/world/world.js';
 import { heightAt } from '../src/world/terrain.js';
@@ -20,9 +21,8 @@ try {
   const human = game.join(host, 'Host');
   game.join(guest, 'Gast');
   game.handle(guest, { t:'settings', botCount:0 });
-  assert.equal(game.botCount, 8);
+  assert.equal(game.botCount, 98, 'Battle Royale: 100 Teilnehmer, Gäste ändern nichts');
   game.handle(host, { t:'settings', teamSize:1, botCount:4 });
-  game.handle(host, { t:'settings', botCount:MAX_BOTS + 1 }); // zu viele: wird abgelehnt
   game.handle(host, { t:'start' });
   assert.equal(game.startTeams, 6);
   game.leave(guest);
@@ -40,9 +40,9 @@ try {
   const floor = heightAt(40,418);
   shooter.state.p = [40,floor,418]; shooter.state.po = 'idle'; shooter.hp = 100; shooter.ai.w = shooter.state.w = 'grenzer'; shooter.ai.slot = 0; shooter.state.inv = [{ w:'grenzer', m:30 }, null]; shooter.state.am = { '556':90 };
   // Angefangenes von vorher vergessen (Sprung, Seil, Weg, Beute …), zum Spieler schauen und das geparkte Auto daneben stehen lassen.
-  Object.assign(shooter.ai, { bogen:null, seil:null, gang:null, turm:null, beute:null, stelle:null, feind:null, kampf:null, heilt:null, wagen:0, meide:Infinity }); shooter.state.y = 0;
+  Object.assign(shooter.ai, { bogen:null, seil:null, gang:null, turm:null, beute:null, stelle:null, feind:null, kampf:null, heilt:null, wagen:0, meide:Infinity, messer:null }); shooter.state.y = 0;
   for (const b of bots) if (b !== shooter && b.alive) b.state.p = [-600,20,-600]; // die anderen stören nicht
-  game.handle(host, {t:'state',s:{p:[40,floor,412],po:'idle'}});
+  game.handle(host, {t:'state',s:{p:[40,floor,412],y:Math.PI,po:'idle'}}); // Blick zum Bot, sonst nimmt er von hinten das Messer
   for (let i=0; i<180 && human.hp===100; i++) tick();
   assert(human.hp<100);
   game.handle(host, {t:'returnLobby'});

@@ -28,8 +28,8 @@ export class Sound {
     this.master = this.ctx.createGain(); const limit=this.ctx.createDynamicsCompressor();
     limit.threshold.value=-12; limit.ratio.value=8;
     this.master.connect(limit).connect(this.ctx.destination);
-    // Lautstärke-Gruppen (Einstellungen): Waffen/Explosionen, Umgebung (andere Spieler, Truhen), Eigenes/Oberfläche
-    this.groups = {}; for (const g of ['weapons', 'world', 'ui']) { this.groups[g] = this.ctx.createGain(); this.groups[g].connect(this.master); }
+    // Lautstärke-Gruppen (Einstellungen): Waffen/Explosionen, Umgebung (andere Spieler, Truhen), Eigenes/Oberfläche, Musik und Erzählerstimme (musik.js)
+    this.groups = {}; for (const g of ['weapons', 'world', 'ui', 'musik', 'stimme']) { this.groups[g] = this.ctx.createGain(); this.groups[g].connect(this.master); }
     this.applySettings();
     this.resume(); this.ladeKlaenge(); for (const fn of this.starter) fn();
   }
@@ -82,9 +82,9 @@ export class Sound {
     for (const ev of ['pointerdown', 'keydown', 'touchstart']) window.addEventListener(ev, wake, { capture: true, passive: true });
     document.addEventListener('visibilitychange', () => { if (!document.hidden) this.resume(); });
   }
-  /** Einstellungen: { master, weapons, world, ui } je 0..1, hrtf = echter 3D-Klang (Kopfhörer). */
+  /** Einstellungen: { master, weapons, world, ui, musik, stimme } je 0..1, hrtf = echter 3D-Klang (Kopfhörer). */
   get settings() {
-    if (!this._settings) { let v = {}; try { v = JSON.parse(localStorage.getItem('ww-audio') || '{}'); } catch (e) { } this._settings = { master: 0.8, weapons: 1, world: 1, ui: 0.8, hrtf: true, ...v }; }
+    if (!this._settings) { let v = {}; try { v = JSON.parse(localStorage.getItem('ww-audio') || '{}'); } catch (e) { } this._settings = { master: 0.8, weapons: 1, world: 1, ui: 0.8, musik: 0.7, stimme: 0.9, hrtf: true, ...v }; }
     return this._settings;
   }
   setSettings(v) {
@@ -115,7 +115,8 @@ export class Sound {
    *  Die Lautstärke nach Entfernung rechnen die Klänge selbst, der Panner macht nur die Richtung. */
   out(at, dur = 1, group = null) {
     if (this.stumm) return this.nirgends ||= this.ctx.createGain(); // nicht angeschlossen
-    const bus = this.groups[group || (at ? 'world' : 'ui')] || this.master;
+    let bus = this.groups[group || (at ? 'world' : 'ui')] || this.master;
+    if (this.anteil !== 1) { const g = this.ctx.createGain(), b = bus; g.gain.value = this.anteil; g.connect(b); setTimeout(() => g.disconnect(), (dur + 0.8) * 1000); bus = g; } // Lautstärke dieses Mitspielers
     if (!at || !this.ear) return bus;
     const c = this.ctx, p = c.createPanner(), dx = at.x - this.ear.x, dy = at.y - this.ear.y, dz = at.z - this.ear.z, d = Math.hypot(dx, dy, dz);
     p.panningModel = this.settings.hrtf && d < 120 ? 'HRTF' : 'equalpower'; p.distanceModel = 'linear'; p.rolloffFactor = 0; p.refDistance = 1; p.maxDistance = 1e4;
@@ -132,7 +133,9 @@ export class Sound {
   /** Meldet ein hörbares Geräusch an den Visualizer (onEvent wird von main.js gesetzt). */
   emit(kind, at, loud, src) { if (at && this.onEvent) this.onEvent(kind, at, loud, src); }
   env(gain, t, a, dur, v) { gain.gain.setValueAtTime(0.0001, t); gain.gain.exponentialRampToValueAtTime(v, t + a); gain.gain.exponentialRampToValueAtTime(0.0001, t + dur); }
-  shot(kind, dist = 0, at = null, who = null) {
+  /** leise = mit Schalldämpfer: dumpf, kurz und nur in der Nähe zu hören */
+  shot(kind, dist = 0, at = null, who = null, leise = false) {
+    if (leise) { this.gedaempft(kind, dist, at, who); return; }
     if (at) { dist = this.dist(at) || dist; this.emit(kind === 'energy' ? 'energy' : 'shot', at, Math.min(1, (PROFILES[kind] || PROFILES.rifle).vol / (1 + dist / 60)), who); }
     if (!this.ctx || this.stumm) return; const c = this.ctx, t = c.currentTime, p = PROFILES[kind] || PROFILES.rifle;
     const vol = p.vol / (1 + dist / 25); if (vol < 0.01) return;
@@ -147,8 +150,16 @@ export class Sound {
     else { o.type = 'sine'; o.frequency.setValueAtTime(p.thump * 2, t); o.frequency.exponentialRampToValueAtTime(p.thump * 0.5, t + p.dur); }
     this.env(og, t, 0.002, p.dur, vol * 0.7); o.connect(og).connect(bus); o.start(t); o.stop(t + p.dur + 0.05);
   }
-  beep(freq, dur, type = 'sine', vol = 0.2, slide = 1, at = null) {
-    if (!this.ctx || this.stumm || !(vol > 0.0002)) return; const c = this.ctx, t = c.currentTime, o = c.createOscillator(), g = c.createGain();
+  gedaempft(kind, dist, at, who) {
+    const p = PROFILES[kind] || PROFILES.rifle; if (at) { dist = this.dist(at) || dist; this.emit('shot', at, Math.min(1, p.vol * 0.25 / (1 + dist / 15)), who); }
+    if (!this.ctx || this.stumm) return; const vol = p.vol * 0.34 / (1 + dist / 7); if (vol < 0.012) return;
+    const c = this.ctx, t = c.currentTime, bus = this.out(at, 0.3, 'weapons'), r = 0.94 + Math.random() * 0.12;
+    const teil = (typ, freq, q, laut, dauer, wann = 0) => { const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; f.type = typ; f.frequency.value = freq * r; f.Q.value = q; this.env(g, t + wann, 0.002, dauer, laut); s.connect(f).connect(g).connect(bus); s.start(t + wann, Math.random()); s.stop(t + wann + dauer + 0.05); };
+    teil('lowpass', 900, 0.8, vol * 1.5, 0.09); teil('bandpass', 2600, 0.9, vol * 0.5, 0.05); teil('bandpass', 4200, 3, vol * 0.35, 0.03, 0.045); // Druck, Zischen, Verschluss
+    const o = c.createOscillator(), og = c.createGain(); o.frequency.setValueAtTime(170 * r, t); o.frequency.exponentialRampToValueAtTime(60, t + 0.08); this.env(og, t, 0.002, 0.08, vol * 0.9); o.connect(og).connect(bus); o.start(t); o.stop(t + 0.15);
+  }
+  beep(freq, dur, type = 'sine', vol = 0.2, slide = 1, at = null, delay = 0) {
+    if (!this.ctx || this.stumm || !(vol > 0.0002)) return; const c = this.ctx, t = c.currentTime + delay, o = c.createOscillator(), g = c.createGain();
     o.type = type; o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(freq * slide, t + dur);
     this.env(g, t, 0.005, dur, vol); o.connect(g).connect(this.out(at, dur)); o.start(t); o.stop(t + dur + 0.05);
   }
@@ -235,4 +246,11 @@ export class Sound {
     const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.setValueAtTime(300, t); f.frequency.exponentialRampToValueAtTime(1200, t + 0.5);
     const g = c.createGain(); this.env(g, t, 0.1, 0.6, vol); src.connect(f).connect(g).connect(this.out(at, 0.7)); src.start(t); src.stop(t + 0.65);
   }
+}
+
+// Lautstärke je Mitspieler: Klänge mit Absender fragen lauter(id) → 0 bis 1,5 (gesetzt von main.js, Regler in src/ui/mitspieler.js). Zahl = Stelle des Absenders in der Aufrufliste.
+Sound.prototype.anteil = 1; Sound.prototype.lauter = null;
+for (const [name, stelle] of Object.entries({ shot: 3, messer: 2, reloadStep: 2, step: 2, boom: 1, whoosh: 2 })) {
+  const f = Sound.prototype[name];
+  Sound.prototype[name] = function (...a) { const v = a[stelle] != null && this.lauter ? this.lauter(a[stelle]) : 1; if (v === 1) return f.apply(this, a); if (v === 0) return; this.anteil = v; try { return f.apply(this, a); } finally { this.anteil = 1; } };
 }

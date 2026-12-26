@@ -1,5 +1,6 @@
 // Bots mit dem Messer: ohne Waffe, mit leerem Magazin, von hinten; nie aus der Ferne, nicht durch Wände, danach wieder mit der Waffe.
 // Battle Royale und kleine Karten, auf einer leeren Plattform. Start: node tools/test-bots-messer.mjs [Läufe=60]
+import './probe.mjs';
 import '../src/net/modi.js'; // zuerst, wie im Browser
 import assert from 'node:assert/strict';
 import { BoxGeometry, PlaneGeometry, Mesh } from 'three';
@@ -54,6 +55,7 @@ for (const art of ['royale', 'arena']) {
   }
   assert.equal(mit(viele(art, 'voll', 5)), 0, 'mit vollem Magazin von vorn wird geschossen'); assert.equal(mit(viele(art, 'ruecken', 24)), 0, 'nicht über die halbe Karte anschleichen');
   assert.equal(mit(viele(art, 'laden', 2.2, { welt: wand, zeit: 2500 })), 0, 'nicht durch Wände');
+  Math.random = makeRng(+(process.env.SEED || 5)); // eigene Zufallsfolge, sonst kippt der Vergleich, sobald irgendwo vorher ein Zufallswert mehr gezogen wird
   const mutig = mit(viele(art, 'laden', 4)), scheu = mit(viele(art, 'laden', 4, { typ: 'angsthase' })); console.log(`${art}: Stürmer ${mutig}, Angsthasen ${scheu} von ${LAEUFE}`); assert(mutig > scheu * 1.5, 'die Persönlichkeit entscheidet');
   // Gegner weg: Messer wegstecken, nachladen, wieder schießen
   let gut = 0; for (let i = 0; i < LAEUFE; i++) { const r = lauf(art, 'laden', 3, { zeit: 900 }); if (!r.messer || !r.h.alive || r.h.down) continue; r.h.state.p = [0, Y, -30]; r.h.hp = 100; const post = []; r.g.broadcast = (m) => post.push(m); for (let t = 0; t < 12000 && r.h.alive; t += 100) { now += 100; r.g.tick(); } assert(post.some(m => m.t === 'shot' && m.id === r.b.id && m.w === 'grenzer'), 'schießt danach wieder'); gut++; }

@@ -13,13 +13,14 @@ await p.addInitScript(() => {
   localStorage.setItem('ww-name', 'Tester'); localStorage.setItem('ww-fps', '0');
 });
 const text = (s) => p.locator(s).first().textContent(), bild = async (n) => { if (!ORDNER) return; await p.evaluate(() => new Promise(f => { window.__malen = 1; requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(f))); })); await p.screenshot({ path: `${ORDNER}/${n}.jpg`, type: 'jpeg', quality: 90 }); await p.evaluate(() => { window.__malen = 0; }); };
-const titel = (u) => u.version ? 'Version ' + u.version : u.punkte[0][0];
+const titel = (u) => u.version ? 'Version ' + u.version + (u.artikel ? ': ' + u.artikel.titel : '') : u.punkte[0][0];
+const inListe = (u) => u.version ? 'Version ' + u.version : titel(u), bilderZahl = (u) => u.artikel ? u.artikel.bilder.length : u.punkte.flatMap(x => x[2].bilder || []).length;
 await p.goto(`http://127.0.0.1:${web.address().port}/?grafik=niedrig&test=1&solo=1`); await p.waitForFunction(() => window.__ww);
 // Startbildschirm: Karte sichtbar, zeigt das Neueste und liegt auf nichts anderem
 assert.equal(await text('#lbNeu b'), titel(LISTE[0])); const kasten = (s) => p.locator(s).boundingBox(), karte = await kasten('#lbNeu'), auf = await kasten('#lbHeute'), knopf = await kasten('#lbEmoteBtn');
 assert(auf.y + auf.height <= karte.y && karte.y + karte.height <= knopf.y, 'Karte zwischen Aufgaben und Knöpfen'); await bild('start'); console.log('ok Startbildschirm');
 await p.evaluate(() => document.querySelector('#lbNeu').click()); assert.equal(await p.locator('button[data-tab=neues]').getAttribute('aria-selected'), 'true');
-assert.equal(await p.locator('[data-ne]').count(), LISTE.length); assert.equal(await text('[data-ne]'), titel(LISTE[0]) + await text('[data-ne] small')); assert.equal(await text('.ne-inhalt h2'), titel(LISTE[0])); assert.match(await text('.ne-wann'), /von (Krewan|DerSigi)/); assert.doesNotMatch(await text('.ne-inhalt'), /– Krewan/); await bild('neueste'); console.log('ok Liste');
+assert.equal(await p.locator('[data-ne]').count(), LISTE.length); assert.equal(await text('[data-ne]'), inListe(LISTE[0]) + await text('[data-ne] small')); assert.equal(await text('.ne-inhalt h2'), titel(LISTE[0])); assert.match(await text('.ne-wann'), /von (Krewan|DerSigi)/); assert.doesNotMatch(await text('.ne-inhalt'), /– Krewan/); await bild('neueste'); console.log('ok Liste');
 // Jedes Update ist wählbar, alle Bilder laden
 const gesehen = await p.evaluate(async () => {
   const aus = [];
@@ -31,10 +32,19 @@ const gesehen = await p.evaluate(async () => {
 });
 for (const [i, u] of LISTE.entries()) {
   const [kopf, gewaehlt, breit] = gesehen[i]; assert.equal(kopf, titel(u)); assert.equal(gewaehlt, 1);
-  assert.equal(breit.length, u.punkte.flatMap(x => x[2].bilder || []).length); assert(breit.every(w => w >= 400), 'Bild lädt nicht: ' + kopf);
+  assert.equal(breit.length, bilderZahl(u)); assert(breit.every(w => w >= 400), 'Bild lädt nicht: ' + kopf);
 }
 const bilder = gesehen.reduce((n, g) => n + g[2].length, 0);
 console.log(`ok ${LISTE.length} Updates mit ${bilder} Bildern`);
+// Große Version: jedes Kapitel ist über seinen Knopf erreichbar
+for (const [i, u] of LISTE.entries()) if (u.artikel) {
+  await p.evaluate(n => document.querySelector(`[data-ne="${n}"]`).click(), i); await p.emulateMedia({ reducedMotion: 'reduce' }); assert.equal(await p.locator('[data-kap]').count(), u.artikel.kapitel.length);
+  for (let k = 0; k < u.artikel.kapitel.length; k++) {
+    const da = await p.evaluate(n => { document.querySelector(`[data-kap="${n}"]`).click(); const e = document.querySelector('.ne-inhalt'), r = e.getBoundingClientRect(), o = e.querySelector(`[data-kapitel="${n}"]`).getBoundingClientRect(); return o.top < r.bottom - 40 && o.bottom > r.top; }, k); assert(da, 'Kapitel ' + u.artikel.kapitel[k]);
+    await bild(`version-${u.version}-${k}`);
+  }
+  assert(await p.evaluate(() => { const e = document.querySelector('.ne-inhalt'); return e.scrollWidth <= e.clientWidth + 1; }), 'Text ragt nicht zur Seite hinaus'); console.log(`ok Version ${u.version} mit ${u.artikel.kapitel.length} Kapiteln`);
+}
 // Pfeiltasten wählen, zurück über die Karte steht wieder das Neueste da
 await p.evaluate(() => document.querySelector('[data-ne="1"]').focus()); await p.keyboard.press('ArrowDown'); assert.equal(await text('.ne-inhalt h2'), titel(LISTE[2])); await bild('auswahl');
 await p.keyboard.press('Escape'); assert.equal(await p.locator('button[data-tab=spielen]').getAttribute('aria-selected'), 'true'); await p.evaluate(() => document.querySelector('#lbNeu').click()); assert.equal(await text('.ne-inhalt h2'), titel(LISTE[0])); console.log('ok Tastatur');

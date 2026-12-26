@@ -1,5 +1,6 @@
 // Reiter „Clan“ im Browser gegen den echten Server: gründen, einladen, beitreten, Challenge in einer Runde, Kürzel, Pausemenü.
 // Braucht Playwright und einen fertigen Build: node build.mjs && node tools/test-clans-browser.mjs [Bildordner]
+import './probe.mjs';
 import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { spawn } from 'node:child_process'; import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url';
 import { anmeldeSchluessel, hashSchluessel } from '../src/net/konto.js'; import { wochenNr, challengesFuer } from '../src/net/clanAufgaben.js';
 const { chromium } = createRequire(import.meta.url)('playwright'), BILDER = process.argv[2], ordner = fs.mkdtempSync(path.join(os.tmpdir(), 'ww-clans-')), port = 20000 + Math.floor(Math.random() * 20000), PW = 'Drachenkaese-7', t0 = Date.now(); if (BILDER) fs.mkdirSync(BILDER, { recursive: true });
@@ -21,7 +22,7 @@ async function geraet(name) {
   await p.click('.kontoBtn'); await p.fill('#kontoSet [name=username]', name); await p.fill('#kontoSet [name=password]', PW); await p.click('#kontoSet [type=submit]'); await p.waitForSelector('#kontoSet', { state: 'hidden' });
   await p.click('#startbtn'); await p.waitForFunction(() => window.__ww?.me.id && !document.getElementById('lbHausBtn').hidden, null, { polling: 100 }); return p;
 }
-const reiter = (p, n) => p.click(`.lb-tabs [data-tab=${n}]`), text = (p, sel, re) => p.waitForFunction(([q, r]) => new RegExp(r, 's').test(document.querySelector(q)?.textContent || ''), [sel, re.source], { polling: 100 });
+const reiter = async (p, n) => { if (n === 'clan') await p.click('.lb-tabs [data-tab=pass]'); await p.click(`#intro [data-tab=${n}]`); }, text = (p, sel, re) => p.waitForFunction(([q, r]) => new RegExp(r, 's').test(document.querySelector(q)?.textContent || ''), [sel, re.source], { polling: 100 });
 const bild = async (p, n) => { if (!BILDER) return; await p.evaluate(() => { window.__malen = 1; return new Promise(f => setTimeout(f, 3000)); }); await p.screenshot({ path: `${BILDER}/${n}.jpg`, type: 'jpeg', quality: 88 }); await p.evaluate(() => { window.__malen = 0; }); };
 const punkte = (p) => p.evaluate(() => +document.getElementById('lbShopTab').textContent);
 try {

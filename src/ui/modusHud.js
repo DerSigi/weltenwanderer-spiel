@@ -6,25 +6,25 @@ import { KLASSEN, LEITER, modusById } from '../net/modi.js';
 
 export const WIR = '#6db3ee', GEGNER = '#e8604c', NIEMAND = '#d8d2c4';
 const CSS = `
-#modus{position:fixed;left:50%;top:calc(var(--hud-edge,12px) + 48px);transform:translateX(-50%);display:none;flex-direction:column;align-items:center;gap:6px;padding:5px 46px 7px;background:linear-gradient(90deg,#070a0c00,#070a0cb8 16% 84%,#070a0c00);font-variant-numeric:tabular-nums}
+#modus{display:none;flex-direction:column;align-items:center;gap:.3em;padding:.3em 3em .4em;background:linear-gradient(90deg,#07141a00,#07141aa6 18% 82%,#07141a00);font-variant-numeric:tabular-nums}
 #modus.an{display:flex}#modus .reihe{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:14px}
 #modus .seite{display:flex;align-items:center;gap:10px;min-width:clamp(96px,13vmin,150px)}#modus .seite.r{flex-direction:row-reverse}
-#modus .zahl{font-size:var(--hud-fs-1);font-weight:600;line-height:1;color:var(--f)}
-#modus .balken{flex:1;height:4px;background:#0a0d1099;box-shadow:0 0 0 1px #0005}#modus .balken i{display:block;height:100%;background:var(--f);transition:width .3s}#modus .r .balken i{margin-left:auto}
-#modus .mitte{text-align:center;font-size:var(--hud-fs-3);color:var(--hud-text-dim);line-height:1.15}#modus .mitte b{display:block;font-size:var(--hud-fs-2);font-weight:600;color:var(--hud-text)}#modus .mitte b.knapp{color:${GEGNER}}
+#modus .zahl{font:800 calc(var(--hud-fs-1)*.86)/1 var(--titel);letter-spacing:-.02em;color:var(--f)}
+#modus .balken{flex:1;height:4px;border-radius:2px;background:#050f1499;overflow:hidden}#modus .balken i{display:block;height:100%;background:var(--f);transition:width .3s}#modus .r .balken i{margin-left:auto}
+#modus .mitte{text-align:center;font-size:var(--hud-fs-3);color:var(--hud-text-dim);line-height:1.15}#modus .mitte b{display:block;font-size:calc(var(--hud-fs-2)*1.15);font-weight:700;color:var(--hud-text)}#modus .mitte b.knapp{color:${GEGNER}}
 #modus .lage{display:flex;gap:16px;font-size:var(--hud-fs-3);font-weight:600}#modus .lage span{color:var(--f,var(--hud-text))}#modus .lage:empty{display:none}
 .zielmarke{position:fixed;left:0;top:0;display:none;flex-direction:column;align-items:center;font:600 var(--hud-fs-3)/1.15 var(--tech);color:var(--f);text-shadow:var(--hud-outline,0 0 3px #000);white-space:nowrap}
-.zielmarke i{width:20px;height:20px;box-sizing:border-box;margin-bottom:3px;display:grid;place-items:center;transform:rotate(45deg);background:#0a0d10b3;border:2px solid var(--f)}.zielmarke i b{transform:rotate(-45deg);font-weight:700;font-size:12px;color:var(--f)}.zielmarke small{font-size:.86em;color:#fff;font-weight:500}
+.zielmarke i{width:20px;height:20px;box-sizing:border-box;margin-bottom:3px;display:grid;place-items:center;transform:rotate(45deg);background:#07141acc;border:2px solid var(--f);border-radius:3px}.zielmarke i b{transform:rotate(-45deg);font-weight:700;font-size:12px;color:var(--f)}.zielmarke small{font-size:.86em;color:#fff;font-weight:500}
 #einstieg{display:none;position:fixed;left:50%;bottom:calc(var(--hud-edge,12px) + 40px);transform:translateX(-50%);text-align:center;font-size:var(--hud-fs-2)}#einstieg.an{display:block}
-#einstieg p{margin:0 0 10px;font-size:var(--hud-fs-1);font-weight:500}#einstieg ul{display:flex;gap:6px;margin:0;padding:0;list-style:none}#einstieg li{min-width:112px;padding:8px 10px;background:var(--hud-bg-strong,#0a0d10bf);text-align:left;font-size:var(--hud-fs-3);color:var(--hud-text-dim);line-height:1.3}
-#einstieg li b{display:block;color:var(--hud-text);font-size:var(--hud-fs-2);font-weight:600}#einstieg li.an{box-shadow:inset 0 2px 0 var(--bern)}#einstieg li kbd{float:right}
-#vorlauf{display:none;position:fixed;left:50%;top:36%;transform:translate(-50%,-50%);text-align:center;font-size:var(--hud-fs-2);max-width:min(560px,90vw)}#vorlauf.an{display:block}#vorlauf b{display:block;font-size:clamp(26px,4.6vmin,52px);font-weight:600;line-height:1.1}#vorlauf em{display:block;font-style:normal;font-size:clamp(40px,8vmin,90px);font-weight:600;color:var(--bern);line-height:1.2}
+#einstieg p{margin:0 0 .5em;font:800 calc(var(--hud-fs-1)*.8)/1.1 var(--titel);letter-spacing:-.02em}#einstieg ul{display:flex;gap:6px;margin:0;padding:0;list-style:none}#einstieg li{min-width:112px;padding:8px 10px;background:var(--hud-bg-strong,#0a171ebf);border-radius:var(--rund);text-align:left;font-size:var(--hud-fs-3);color:var(--hud-text-dim);line-height:1.3}
+#einstieg li b{display:block;color:var(--hud-text);font-size:var(--hud-fs-2);font-weight:600}#einstieg li.an{box-shadow:inset 0 3px 0 var(--welt)}#einstieg li kbd{float:right}
+#vorlauf{display:none;position:fixed;left:50%;top:36%;transform:translate(-50%,-50%);text-align:center;font-size:var(--hud-fs-2);max-width:min(560px,90vw)}#vorlauf.an{display:block}#vorlauf b{display:block;font:800 clamp(24px,4vmin,48px)/1.15 var(--titel);letter-spacing:-.02em}#vorlauf em{display:block;font-style:normal;font:800 clamp(40px,8vmin,90px)/1.2 var(--titel);color:var(--welt-hell)}
 .modustabelle{display:grid;gap:4px 26px;text-align:left;text-transform:none;letter-spacing:.02em;color:var(--hud-text);font-size:var(--hud-fs-3);font-weight:500;min-width:min(420px,86vw)}.modustabelle.zwei{grid-template-columns:1fr 1fr;min-width:min(720px,92vw)}
 .modustabelle table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;align-self:start}.modustabelle caption{text-align:left;color:var(--f);font-size:var(--hud-fs-2);font-weight:600;padding-bottom:4px}.modustabelle th{font-weight:400;color:var(--hud-text-dim);text-align:right;padding:2px 0 4px 14px}.modustabelle th:first-child,.modustabelle td:first-child{text-align:left;padding-left:8px}
 .modustabelle td{padding:4px 0 4px 14px;text-align:right;border-top:1px solid #ffffff17}.modustabelle tr.ich td{background:#ffffff14;color:#fff;font-weight:600}.modustabelle tr.raus td{opacity:.55}
 #endtabelle .modustabelle:has(tr:nth-child(9)) td{padding-block:1px}@media(max-height:640px){#endtabelle{max-height:34vh;overflow:auto}}
-#hud.modus :is(#topbar,#outzone,#medlist,#synlist),#hud.modus:not(.kauf) :is(#shwrap,#gearlist){display:none!important}
-#modus .leben{display:flex;gap:4px;flex:1}#modus .r .leben{flex-direction:row-reverse}#modus .leben i{width:clamp(9px,1.25vmin,18px);height:clamp(9px,1.25vmin,18px);background:var(--f)}#modus .leben i.tot{background:#ece7db2e}
+#hud.modus :is(#topbar,#outzone,#medlist,#synlist),#hud.modus:not(.kauf) :is(#shwrap,#zustand .neben,#gearlist){display:none!important}
+#modus .leben{display:flex;gap:4px;flex:1}#modus .r .leben{flex-direction:row-reverse}#modus .leben i{width:clamp(9px,1.25vmin,18px);height:clamp(9px,1.25vmin,18px);background:var(--f)}#modus .leben i.tot{background:#e6f1ec2e}
 #hud.modus #death{top:max(24%,calc(var(--hud-edge) + 128px))}#hud.modus #scoreboard{min-width:0;width:max-content;max-width:94vw;top:max(20%,calc(var(--hud-edge) + 124px))}#hud.modus #scoreboard .modustabelle{border:0;padding:0}#hud.modus #scoreboard div{border:0}#hud.kauf .modustabelle td:first-child{white-space:nowrap}#hud.kauf:has(#scoreboard[style*=block]) #death{visibility:hidden}
 @media(max-width:700px){#einstieg li{min-width:0;padding:6px}#einstieg li span{display:none}.modustabelle.zwei{grid-template-columns:1fr}}`;
 
@@ -34,8 +34,8 @@ const v = new THREE.Vector3();
 /** kopf(id) = kleines Profilbild vor dem Namen in der Tabelle */
 export function createModusHud({ hud, camera, esc, kopf: gesicht = () => '' }) {
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
-  const bau = (id, tag = 'div') => { const e = document.createElement(tag); e.id = id; hud.appendChild(e); return e; };
-  const oben = bau('modus'), einstieg = bau('einstieg'), vorlauf = bau('vorlauf'), marken = []; const alt = new Map();
+  const bau = (id, tag = 'div', wo) => { const e = document.createElement(tag); e.id = id; const o = wo && document.getElementById(wo); if (o) o.insertBefore(e, document.getElementById('hud-ereignis')); else hud.appendChild(e); return e; };
+  const oben = bau('modus', 'div', 'hud-oben'), einstieg = bau('einstieg'), vorlauf = bau('vorlauf'), marken = []; const alt = new Map();
   const setze = (el, html) => { if (alt.get(el) !== html) { alt.set(el, html); el.innerHTML = html; } };
   const farbe = (m, team, ich) => !team ? NIEMAND : team === ich.team ? WIR : GEGNER;
 

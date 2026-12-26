@@ -3,6 +3,7 @@
 // Braucht Playwright und einen fertigen Build: node build.mjs && node tools/test-anzeige-browser.mjs [Bildordner|-] [Breite=1280]
 import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 import { spawn } from 'node:child_process'; import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url';
+import { waehleArt } from './spielart-waehlen.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright'), BILDER = process.argv[2] === '-' ? '' : process.argv[2], W = +(process.argv[3] || 1280), H = Math.round(W * 9 / 16), t0 = Date.now(), fehler = [];
 const ordner = fs.mkdtempSync(path.join(os.tmpdir(), 'ww-anzeige-')), port = 20000 + Math.floor(Math.random() * 20000);
 const server = () => { const s = spawn(process.execPath, [fileURLToPath(new URL('../dist/weltenwanderer-server.cjs', import.meta.url)), String(port)], { env: { ...process.env, WW_PROFILE: path.join(ordner, 'profile.json') }, stdio: ['ignore', 'pipe', 'inherit'] }); return new Promise(f => s.stdout.on('data', d => String(d).includes('läuft') && f(s))); };
@@ -23,7 +24,7 @@ try {
   await p.goto(`http://localhost:${port}/?grafik=niedrig&test=1`); await p.fill('#pname', 'Torben'); await p.keyboard.press('Escape'); await p.waitForTimeout(300); await bild('start', 5000);
 
   // Reiter mit Q und E, Esc zurück, Esc auf „Spielen“ öffnet die Einstellungen
-  await p.keyboard.press('KeyE'); assert.equal(await tab(), 'spind'); await p.keyboard.press('KeyQ'); await p.keyboard.press('KeyQ'); assert.equal(await tab(), 'neues'); await p.keyboard.press('Escape'); assert.equal(await tab(), 'spielen');
+  await p.keyboard.press('KeyE'); assert.equal(await tab(), 'spind'); await p.keyboard.press('KeyQ'); await p.keyboard.press('KeyQ'); assert.equal(await tab(), 'shop'); await p.keyboard.press('Escape'); assert.equal(await tab(), 'spielen');
   await p.keyboard.press('Escape'); assert(await p.locator('#menue').isVisible(), 'Esc öffnet die Einstellungen'); await p.keyboard.press('Escape'); assert(await p.locator('#menue').isHidden(), 'Esc schließt sie wieder'); ok('Reiter und Einstellungen mit der Tastatur');
 
   // Kartenübersicht: Pfeile, Esc, Klick
@@ -47,7 +48,7 @@ try {
   await p.click('#lbParty [data-act=karten]'); await p.click('#lbKarten [data-karte=insel]'); await bis(() => document.querySelector('#lbParty .karte b').textContent === 'Lindenau-Insel', 'Karte aus der Übersicht übernommen'); ok('Lobby nach dem Beitreten');
 
   // Runde: Tabelle ganz im Bild, Munition ohne Überlappung, Magazin- und Tastenhinweis, Meldungen
-  await p.click('#lbParty [data-art=tdm]'); await bis(() => __ww.game.spielart === 'tdm', 'Team-Deathmatch'); await p.click('#lbParty [data-act=start]'); await bis(() => __ww.game.phase === 'match' && !__ww.lobby.visible && __ww.me.alive && __ww.me.inv[0], 'Runde läuft'); await p.waitForTimeout(800);
+  await waehleArt(p, '#lbParty', 'tdm'); await bis(() => __ww.game.spielart === 'tdm', 'Team-Deathmatch'); await p.click('#lbParty [data-act=start]'); await bis(() => __ww.game.phase === 'match' && !__ww.lobby.visible && __ww.me.alive && __ww.me.inv[0], 'Runde läuft'); await p.waitForTimeout(800);
   const slots = await w(() => [...document.querySelectorAll('#ammolist span,#slots .slot')].map(e => { const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; })); for (let i = 0; i < slots.length; i++) for (let j = 0; j < i; j++) assert(frei(slots[i], slots[j]), 'Munition und Waffen überlappen');
   await p.keyboard.down('Tab'); await bis(() => document.getElementById('scoreboard').style.display === 'block' && document.querySelector('#scoreboard table'), 'Tabelle'); const tafel = await kasten('#scoreboard'), inhalt = await kasten('#scoreboard .modustabelle'); assert(inhalt.r <= tafel.r && tafel.r <= W && tafel.l >= 0, 'Tabelle passt ins Bild'); await bild('tabelle', 1500); await p.keyboard.up('Tab');
   await bis(() => __ww.me.alive && __ww.me.inv[__ww.me.slot], 'am Leben'); await w(() => { __ww.me.inv[__ww.me.slot].ammo = 2; }); await bis(() => /Nachladen/.test(document.getElementById('magazin').textContent) && document.getElementById('magazin').style.display === 'block', 'Magazinhinweis'); ok('Tabelle, Munition und Magazinhinweis');

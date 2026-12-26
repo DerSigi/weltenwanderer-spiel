@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { GameServer } from '../src/net/gamelogic.js';
 import { hostConnection } from '../src/net/spielnetz.js';
 import { createProfilStore, profilKey, mergeProfil } from '../src/net/profile.js';
+import { zaehleOrt } from '../src/net/orte.js';
 import { anmeldeSchluessel, createAnmeldung } from '../src/net/konto.js';
 
 let gespeichert = null;
@@ -35,7 +36,7 @@ game.handle(a, { t: 'profil', profil: { d: { ep: 900, matches: 4, kills: 7 }, sk
 // Werte können nicht sinken, Unsinn wird verworfen
 game.handle(a, { t: 'profil', profil: { d: { ep: 10, matches: -5, kills: 'x' }, skin: 'gibtsnicht', ts: 5 } });
 await warte();
-assert.deepEqual(gespeichert.kai.d, { sekunden: 0, matches: 4, kills: 7, siege: 2, ep: 900, stat: { m: {}, p: [] }, auf: { t: 0, alt: 0, a: {} }, clan: {} });
+assert.deepEqual(gespeichert.kai.d, { sekunden: 0, matches: 4, kills: 7, siege: 2, ep: 900, stat: { m: {}, p: [] }, auf: { t: 0, alt: 0, a: {} }, clan: {}, waffen: {}, sets: [], orte: {} });
 assert.equal(gespeichert.kai.skin, 'nebelfuchs');
 // Gespeichert sind nur Salz und Hash, weder Passwort noch Anmeldeschlüssel; nichts davon geht an die Spieler
 const datei = JSON.stringify(gespeichert);
@@ -101,5 +102,8 @@ sock.onclose(); await new Promise(r => setTimeout(r, 1600)); // Speicher schreib
 assert.ok(JSON.parse(lager['ww-host-profile']).kai.konto.hash);
 
 assert.deepEqual(mergeProfil({ d: { ep: 5 }, skin: 'pilzpilot', kauf: ['skin:a', 'emote:b'], ts: 3 }, { d: { ep: 2, kills: 1 }, skin: 'nebelfuchs', kauf: ['skin:a', 'gleiter:c', 'Unsinn', 5], ts: 2 }),
-  { d: { sekunden: 0, matches: 0, kills: 1, siege: 0, ep: 5, stat: { m: {}, p: [] }, auf: { t: 0, alt: 0, a: {} }, clan: {} }, skin: 'pilzpilot', glider: 'standard', siegpose: 'stolz', messer: 'feldmesser', ausweis: { banner: 'feldweg', bild: 'wanderer', titel: 'neuling' }, kauf: ['emote:b', 'gleiter:c', 'skin:a'], ts: 3 });
+  { d: { sekunden: 0, matches: 0, kills: 1, siege: 0, ep: 5, stat: { m: {}, p: [] }, auf: { t: 0, alt: 0, a: {} }, clan: {}, waffen: {}, sets: [], orte: {} }, skin: 'pilzpilot', glider: 'standard', siegpose: 'stolz', messer: 'feldmesser', ausweis: { banner: 'feldweg', bild: 'wanderer', titel: 'neuling' }, haut: {}, aufbau: {}, kauf: ['emote:b', 'gleiter:c', 'skin:a'], ts: 3 });
+// Besuchte Welten: je Wert zählt der größere, Unsinn fällt weg, der erste Besuch und der erste Sieg geben einen Stempel
+assert.deepEqual(mergeProfil({ d: { orte: { himeji: [4, 1], luxor: [2, 0] } } }, { d: { orte: { himeji: [3, 2], 'Böse!': [1, 1], stadt: 'x' } } }).d.orte, { himeji: [4, 2], luxor: [2, 0] });
+{ const o = {}; assert.deepEqual([zaehleOrt(o, 'insel', { n: 1 }), zaehleOrt(o, 'insel', { n: 1 }), zaehleOrt(o, 'insel', { s: 1 }), zaehleOrt(o, 'insel', { s: 1 })], [true, false, true, false]); assert.deepEqual(o, { insel: [2, 2] }); }
 console.log('test-profile ok');
