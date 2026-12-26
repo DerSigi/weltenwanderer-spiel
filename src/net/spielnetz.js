@@ -3,9 +3,9 @@ import { browserProfilStore } from './profile.js';
 
 // Die Spielleitung bleibt im Browser des Hosts. Die Verbindungsnummer
 // stammt ausschließlich vom lokalen Starter, niemals vom Gast.
-export function hostConnection(socket, onMessage, onClose, collision) {
+export function hostConnection(socket, onMessage, onClose, collision, map) {
   // Konten (Passwort-Hash mit Salz) und Fortschritt der Mitspieler speichert der Gastgeber in seinem Browser.
-  const server = new GameServer(collision, { profiles: browserProfilStore() }), guests = new Map();
+  const server = new GameServer(collision, { map, profiles: browserProfilStore() }), guests = new Map();
   const host = { send: data => queueMicrotask(() => onMessage(JSON.parse(data))) };
   let timer, hostDa; const nachHost = new Promise(r => { hostDa = r; }); // Gäste warten, bis der Gastgeber drin ist, sonst leitet einer von ihnen die Lobby
   const send = (id, data) => {
@@ -38,7 +38,7 @@ export function hostConnection(socket, onMessage, onClose, collision) {
   };
   socket.onclose = () => { clearInterval(timer); onClose(); };
   return {
-    local:false,
+    local:false, host:true, // die Spielleitung läuft in diesem Browser
     hello(name, skin, glider, profil, konto) { // nach abgelehnter Anmeldung ein zweites Mal
       const los = () => { server.hello(host, { name, skin, glider, profil, konto }).then(p => p && hostDa()); timer ??= taktgeber(server); };
       if (socket.readyState === 1) los(); else socket.onopen = los;
@@ -163,9 +163,9 @@ export function setupSpielnetz(enter, playing, onFriends) {
         inGame = true; dialog.close(); show('Quick',true);
         const url = 'ws://' + location.host + '/play';
         timer = setTimeout(connectionLost, 15000);
-        enter((receive, collision) => {
+        enter((receive, collision, map) => {
           const got = msg => { if (msg.t === 'welcome' || msg.t === 'anmeldung') clearTimeout(timer); if (!lost) receive(msg); };
-          return mode === 'host' ? hostConnection(new WebSocket(url),got,connectionLost,collision) : createWsConnection(url,got,connectionLost);
+          return mode === 'host' ? hostConnection(new WebSocket(url),got,connectionLost,collision,map) : createWsConnection(url,got,connectionLost);
         });
       }
       if (inGame && !s.Room && !finish) connectionLost();

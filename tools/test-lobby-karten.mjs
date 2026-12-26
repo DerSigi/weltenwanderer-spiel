@@ -13,7 +13,7 @@ const text = (s) => p.locator(s).first().textContent(), bild = async (n) => { if
 const laden = async () => { await p.goto(`file://${HTML}?grafik=niedrig&test=1&bots=4`); await p.waitForSelector('#lbMapName'); await p.waitForTimeout(800); };
 // Ohne Grafikkarte nur jedes 60. Bild zeichnen
 const start = async () => { await p.click('#startbtn'); await w(() => { const g = __ww.grafik, r = g.render; let n = 0; g.render = (dt, s) => { if (n++ % 60 === 0) r(dt, s); }; }); };
-const karte = (id) => p.waitForFunction(k => __ww.net.server.map === k && document.querySelector('#lbParty .karte'), id, { polling: 100 }).then(() => true, () => false);
+const karte = (id) => p.waitForFunction(k => __ww.net.server.lobbyKarte === k && document.querySelector('#lbParty .karte'), id, { polling: 100 }).then(() => true, () => false);
 try {
   if (TEIL.includes('1')) {
   await laden(); await bild('start');
@@ -31,7 +31,7 @@ try {
   pruef(await karte('louvre') && !await w(() => __ww.net.server.zufall), 'weiter zurück: Louvre');
   const art = (id) => waehleArt(p, '#lbParty', id);
   await art('royale'); await p.waitForFunction(() => __ww.game.spielart === 'royale');
-  pruef(await text('#lbParty .karte b') === 'Lindenau-Insel' && await w(() => __ww.world.map === 'louvre'), 'Insel in der Vorschau, Louvre bleibt geladen');
+  pruef(await text('#lbParty .karte b') === 'Lindenau-Insel' && await w(() => __ww.world.map === 'viertel'), 'Insel in der Vorschau, seit dem Öffnen wurde nichts geladen');
   await art('ctf'); await p.waitForFunction(() => __ww.game.spielart === 'ctf');
   pruef(await text('#lbParty .karte b') === 'Louvre', 'Capture the Flag: Louvre gemerkt');
   pruef(await w(() => localStorage.getItem('ww-map') !== 'louvre' && localStorage.getItem('ww-arena-map') === 'louvre'), 'getrennt gemerkt');
