@@ -20,7 +20,7 @@ try {
   // ---------- Allein mit drei Bots, Server im Browser ----------
   const p = await seite(`file://${dist('index.html')}?grafik=niedrig&test=1&karte=viertel`, 'Kai'), w = (f, a) => p.evaluate(f, a);
   const server = (code) => w(`(() => { const S = __ww.net.server, M = S.modus, ich = S.players.get(__ww.me.id); ${code} })()`);
-  await p.click('#lbArten [data-art=zombies]'); assert.match(await p.textContent('#lbKlein'), /Bots füllen auf 4 auf/); assert.equal(await p.locator('#lbTeam button').count(), 0, 'keine Teamwahl'); assert.match(await p.textContent('#startInfo'), /Zombies mit [0-3] Bots/);
+  await p.click('#lbArten [data-art=zombies]'); assert.match(await p.textContent('#lbKlein'), /Bis 4 gemeinsam.*Bots füllen auf/); assert.equal(await p.locator('#lbTeam button').count(), 0, 'keine Teamwahl');
   assert.match(await p.textContent('#startInfo'), /gemeinsam gegen die Wellen/); await p.click('#startbtn'); await bis(p, () => __ww.me.id && document.querySelector('#intro.connected') && document.querySelector('#laden').hidden);
   assert.match(await p.textContent('#lbParty'), /Alle in einem Team/); await bild(p, 'lobby'); await w(() => document.activeElement?.blur()); await p.keyboard.press('Enter'); await bis(p, () => __ww.modus.aktiv?.welle && __ww.me.alive && __ww.game.phase === 'match');
   assert.equal(await server('return M.spieler().length'), 4); assert.match(await p.textContent('#modus'), /bis Welle 1/); ok('Runde mit drei Bots');
