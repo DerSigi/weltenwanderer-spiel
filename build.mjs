@@ -1,7 +1,7 @@
 // Baut das Spiel (eine HTML-Datei) und den LAN-Server: node build.mjs
 import * as esbuild from 'esbuild'; import fs from 'node:fs'; import { neues, neuesBilder } from './tools/neues.mjs';
 const liste = neues();
-const r = await esbuild.build({ entryPoints: ['src/main.js'], bundle: true, minify: true, write: false, format: 'iife', define: { __NEUES__: JSON.stringify(liste), __NEUES_BILDER__: JSON.stringify(neuesBilder(liste)) }, loader: { '.webp': 'dataurl', '.mp3': 'dataurl' } });
+const r = await esbuild.build({ entryPoints: ['src/main.js'], bundle: true, minify: true, write: false, format: 'iife', define: { __NEUES__: JSON.stringify(liste), __NEUES_BILDER__: JSON.stringify(neuesBilder(liste)) }, loader: { '.webp': 'dataurl', '.mp3': 'dataurl', '.opus': 'dataurl' } });
 const js = r.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
 // Schriften (Barlow Condensed und Archivo breit, SIL OFL, liegen beim Launcher in desktop/start/), Stil und Menü-Gestaltung stehen mit in der HTML-Datei
 const schrift = [500, 600, 700].map(w => `@font-face{font-family:"Barlow Condensed";font-weight:${w};src:url(data:font/woff2;base64,${fs.readFileSync(`desktop/start/BarlowCondensed-${w}.woff2`, 'base64')}) format("woff2")}`).join('');

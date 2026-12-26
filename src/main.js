@@ -60,6 +60,8 @@ import { FLUGKLAENGE, TRUHENKLAENGE } from './game/flugTruhenDateien.js';
 import { Truhenklang } from './game/truhenklang.js';
 import { schussweg } from './game/durchschuss.js';
 import { BOMBENKLAENGE } from './game/bombenklangDateien.js';
+import { Musik } from './game/musik.js';
+import { STUECKE, STIMMEN } from './game/musikDateien.js';
 import { Bombenklang } from './game/bombenklang.js';
 import { reloadDuration } from './game/reloadAnim.js';
 import { createCompass } from './game/compass.js';
@@ -1274,7 +1276,7 @@ function verarbeiten(m) {
       if (m.victim === me.id && m.wieder) modus.wieder = m.wieder;
       if (m.victim === me.id && me.inMatch) Fortschritt.addTod(game.spielart);
       if (m.victim === me.id) die(m.zone ? 'dem Giftgas' : k ? k.name : 'jemand', m.w, m.place, kp, m.bleed, k && k !== me && !k.zombie ? k : null);
-      else { if (m.killer === me.id && me.inMatch) { fortschritt(v?.zombie ? Fortschritt.addZombie(game.spielart, me.kills) : Fortschritt.addKill(game.spielart, me.kills, !!v && !v.bot)); tagwerk.kill(v, m.w); } const r = remotes.get(m.victim); if (r) { r.meinTreffer = null; r.killerPos = kp; r.bleedOut = m.bleed; r.alive = false; r.bleed = null; r.down = null; } if (me.helping && me.helping.id === m.victim) me.helping = null; if (m.killer === me.id && !v?.zombie) toast(`Du hast ${v ? v.name : 'jemanden'} eliminiert`, '#f5a623'); }
+      else { if (m.killer === me.id && me.inMatch) { musik.tat(); fortschritt(v?.zombie ? Fortschritt.addZombie(game.spielart, me.kills) : Fortschritt.addKill(game.spielart, me.kills, !!v && !v.bot)); tagwerk.kill(v, m.w); } const r = remotes.get(m.victim); if (r) { r.meinTreffer = null; r.killerPos = kp; r.bleedOut = m.bleed; r.alive = false; r.bleed = null; r.down = null; } if (me.helping && me.helping.id === m.victim) me.helping = null; if (m.killer === me.id && !v?.zombie) toast(`Du hast ${v ? v.name : 'jemanden'} eliminiert`, '#f5a623'); }
       break;
     }
     case 'warten': startWarten.setze(m); break; // Rundenstart wartet auf Leute, die noch laden
@@ -1311,6 +1313,7 @@ function verarbeiten(m) {
         vorgemerktesSenden();
         if (!SHOT) { stopEmote(); lobby.show(); hudParty(); } // zurück in die Lobby mit allen Mitspielern
       }
+      if (m.phase === 'bus' || m.phase === 'arena') musik.ankunft(game.map, game.spielart);
       if (['bus', 'arena', 'lobby'].includes(m.phase)) chat.phase();
       break;
     }
@@ -1318,7 +1321,8 @@ function verarbeiten(m) {
     case 'highlight': menue.close('aktion'); chat.schliessen(); wiederholung.start(m.h); break;
     case 'end': {
       game.phase = 'end'; game.endInfo = m; const won = m.team != null && m.team === me.team && me.inMatch;
-      if (won) { sound.win(); fortschritt(Fortschritt.addSieg(game.spielart)); aufgabe({ was: 'sieg', art: game.spielart }); toast(`+1 Siegpunkt, du hast jetzt ${Fortschritt.punkte()} für den Shop`, '#f5a623'); }
+      if (me.inMatch && !musik.schluss(won, ![...remotes.values()].some(r => r.inMatch && r.team === me.team)) && won) sound.win();
+      if (won) { fortschritt(Fortschritt.addSieg(game.spielart)); aufgabe({ was: 'sieg', art: game.spielart }); toast(`+1 Siegpunkt, du hast jetzt ${Fortschritt.punkte()} für den Shop`, '#f5a623'); }
       if (me.inMatch) { partnerMerken(); partnerBuchen(won); }
       menue.close('aktion'); chat.schliessen(); rundenEnde(won, m);
       // Team-Modi: erst das Siegerteam mit seinen Posen, dann die Tabelle
@@ -2110,6 +2114,7 @@ grafik.onBild(b => { sichtfeld.basis = b.sichtfeld - BASE_FOV; sichtfeld.staerke
 // ---------- Spielarten der kleinen Karte ----------
 const modusAufraeumen = () => { gear.clearDeployables(); blood.clear(); effekte.leeren(); };
 const modusKnall = p => { for (let i = 0; i < 6; i++) gear.explode(i ? p.clone().add(new THREE.Vector3(Math.cos(i * 1.26) * 4, 0.3, Math.sin(i * 1.26) * 4)) : p, false, i > 0); };
+const musik = new Musik(sound, STUECKE, STIMMEN, () => ({ lobby: lobby.visible, phase: game.phase, karte: game.map, dabei: me.inMatch, me, remotes, modus: modus.aktiv, jetzt: serverNow() }));
 const bombenklang = new Bombenklang(sound, BOMBENKLAENGE), truhenklang = new Truhenklang(sound, TRUHENKLAENGE);
 const modus = createModusClient({ kopf: id => kopfHtml((id === me.id ? me : remotes.get(id))?.ausweis), bombenklang, scene, camera, hud: $('hud'), esc, toast, sound, me, remotes, game, serverNow, send: m => net.send(m),
   ausruesten: b => { clearInventory(); ausruesten([b.haupt, b.neben], b.gadget); }, auffuellen, verdeckt: () => lobby.visible || menue.isOpen() || teamMap.isOpen(),
@@ -2308,7 +2313,7 @@ function finishShot() {
     document.body.prepend(img); renderer.domElement.style.visibility = 'hidden';
   }
 }
-if (params.has('test')) window.__ww = { truhenklang, rolltreppen, nahverkehr, geraete, zerstoerung, aufgabe, messung, schiessstand, sound, bombenklang, schadenklang, onNet, egoWaffe, nahkampf, switchSlot, currentWeapon, schritt: (n) => { for (let i = 0; i < n; i++) update(1 / 30, 5 + i / 30); minimap.sofort(); }, karte: () => teamMap.open(), me, get modus() { return modus; }, game, remotes, grafik, renderer, scene, camera, fahrzeuge, lobby, ehrung, wiederholung, killcam, items, containers, heightAt, keys, update, interaktiv, get world() { return world; }, get net() { return net; }, get col() { return col; } }; // für tools/test-durchlauf.mjs
+if (params.has('test')) window.__ww = { musik, truhenklang, rolltreppen, nahverkehr, geraete, zerstoerung, aufgabe, messung, schiessstand, sound, bombenklang, schadenklang, onNet, egoWaffe, nahkampf, switchSlot, currentWeapon, schritt: (n) => { for (let i = 0; i < n; i++) update(1 / 30, 5 + i / 30); minimap.sofort(); }, karte: () => teamMap.open(), me, get modus() { return modus; }, game, remotes, grafik, renderer, scene, camera, fahrzeuge, lobby, ehrung, wiederholung, killcam, items, containers, heightAt, keys, update, interaktiv, get world() { return world; }, get net() { return net; }, get col() { return col; } }; // für tools/test-durchlauf.mjs
 if (SHOT) {
   // Testmodus: ?shot=x,z,yaw,pitch,höhe[&demo=fp|bus|fall|glide][&sim=Tasten:Frames:yaw]
   const [x, z, yw, pt, hh] = SHOT.split(',').map(Number);
@@ -2426,5 +2431,5 @@ if (SHOT) {
     messung.teil('anzeige'); minimap.draw(); grafik.render(dt);
   };
   const bildFrei = createTakt(); // Bildratengrenze aus den Einstellungen
-  renderer.setAnimationLoop(t => { const { grenze, lobbySparen } = grafik.bildwerte; if (!bildFrei(t, lobbySparen && lobby.visible ? Math.min(grenze || 60, 60) : grenze)) return; bildNr++; messung.bild(t); zeichneBild(); messung.ende(); });
+  renderer.setAnimationLoop(t => { const { grenze, lobbySparen } = grafik.bildwerte; if (!bildFrei(t, lobbySparen && lobby.visible ? Math.min(grenze || 60, 60) : grenze)) return; bildNr++; messung.bild(t); zeichneBild(); musik.schritt(); messung.ende(); });
 }
