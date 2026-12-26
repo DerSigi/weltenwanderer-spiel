@@ -74,6 +74,27 @@ jobs:
           gh release upload "$RELEASE_TAG" spiel-out/spiel-manifest.json --clobber
           gh release edit "$RELEASE_TAG" --title "Weltenwanderer $(node -p "require('./neuigkeiten.json')[0].version")" --notes-file "$RUNNER_TEMP/neuigkeiten.md"
 
+  # Schreibt die Patch Notes in den Discord-Server (tools/discord.mjs). Klappt das nicht, bleibt die Auslieferung trotzdem grün, das nächste Update holt es nach.
+  discord:
+    needs: spiel
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    permissions:
+      contents: read
+    concurrency:
+      group: discord
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node tools/discord.mjs melden
+        env:
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          DISCORD_SERVER_ID: ${{ vars.DISCORD_SERVER_ID }}
+
   app:
     needs: spiel
     if: needs.spiel.outputs.app == 'true'

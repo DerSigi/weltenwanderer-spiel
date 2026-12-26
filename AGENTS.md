@@ -45,6 +45,7 @@ node tools/test-siegerehrung.mjs # Siegerteam in `end`, Rückkehr in die Lobby, 
 node tools/test-shop.mjs     # Shop: jede Ware hat Modell und ID, Käufe, Kisten, Chancen; im Browser: tools/test-shop-browser.mjs [Bildordner] [Siege=30]
 node tools/test-ausweis.mjs  # Spielerkarte: Listen, Bilder, Freischaltung, Speichern, Weitergabe; im Browser: tools/test-ausweis-browser.mjs [Bildordner]
 node tools/test-neues.mjs    # Neuigkeiten: Liste, Patch Notes, Bilder; im Browser: tools/test-neues-browser.mjs [Bildordner|-] [Breite]
+node tools/test-discord.mjs  # Discord-Bot an einem nachgebauten Server: Kanäle, Rechte, Texte, Meldungen ohne Lücken und Doppelte
 node tools/test-aufgaben.mjs # Tägliche Aufgaben: Auswahl, Zählen, Tageswechsel, Punkte; im Browser: tools/test-aufgaben-browser.mjs [Bildordner]
 node tools/test-clans.mjs    # Clans und Clan-Challenges: Regeln, Zählen, Belohnung; am fertigen Server: tools/test-clans-server.mjs, im Browser: tools/test-clans-browser.mjs [Bildordner]
 node tools/test-emotes.mjs   # Emotes mit Requisiten: keine Sprünge, Füße über dem Boden, Requisiten verschwinden
@@ -256,6 +257,12 @@ Neue Nachrichten in **beiden** Dateien (`gamelogic.js` und `main.js` → `onNet`
    **Art und Ersteller** stehen neben dem Datum (Torbens Wunsch vom 25.12.2026). Art ist genau eine von `Neu`, `Verbesserung`, `Balance`, `Leistung`, `Fehlerbehebung`. Der Ersteller kommt aus der Klammer: „auf Torbens Wunsch“ zeigt „Krewan“, sonst „DerSigi“. Keine Unterschrift in den Text schreiben. Einträge bis zum 25.12.2026 stehen in `tools/neues-alt.json`.
    Ändert sich für Spieler nichts, statt der Patch Notes `Kein Spielcode.` schreiben, dann fehlt die Zeile dort. Vorschau der ganzen Liste nach dem Merge: `node tools/neues.mjs`. Den Wortlaut kann man später verbessern, es gilt immer der heutige Stand der Zeile.
 7. Bestehende Spielwerte (Waffenschaden, Zonenzeiten …) nur ändern, wenn Kai es verlangt; dann im Protokoll nennen.
+
+### Discord
+`tools/discord.mjs` ist der Bot (Kais Wunsch vom 26.12.2026, #253). Er läuft nicht dauerhaft, GitHub startet ihn:
+- **Melden:** Nach jedem Spiel-Update schreibt der Schritt `discord` in `desktop.yml` die Patch Notes in `#neuigkeiten`. Quelle ist `tools/neues.mjs`, also dieselbe Zeile in `HANDOFF.md` wie für die Lobby. Extra pflegen muss man nichts. Er pingt niemanden.
+- **Einrichten:** Workflow „Discord-Server einrichten“ von Hand starten, beliebig oft. Er legt nur an, was fehlt, und löscht nie etwas. Kanäle stehen in `AUFBAU`, die Texte für `#willkommen` und `#regeln` in `texte()`: dort ändern, mergen, Workflow starten.
+- Der Token steht nur im GitHub-Secret `DISCORD_BOT_TOKEN`, nie im Code, in Issues oder im Chat. Fehlt er, wird Discord übersprungen.
 
 ### Mergen
 **Gemergt wird nur über den Merge Train, nie von Hand** (Kais Entscheidung vom 22.12.2026). Ist der eigene Pull Request fertig, das Label `merge-train` setzen. Der Zug (`.github/workflows/merge-train.yml`, `tools/merge-train.sh`) nimmt alle Pull Requests mit dem Label nacheinander, das älteste Label zuerst, führt jeden mit dem aktuellen `main` zusammen, baut, lässt alle Tests aus `tools/tests.txt` laufen, mergt bei Grün und stößt das Spiel-Update an.
