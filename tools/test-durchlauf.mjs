@@ -18,8 +18,8 @@ const bild = async (n) => { if (!ORDNER) return; await w(() => new Promise(f => 
 const halten = async (tasten, ms) => { for (const k of tasten) await p.keyboard.down(k); await p.waitForTimeout(ms); const r = await w(() => { const m = __ww.me; return { x: m.pos.x, z: m.pos.z, v: Math.hypot(m.vel.x, m.vel.z), sprint: m.sprint, stance: m.stance }; }); for (const k of tasten) await p.keyboard.up(k); return r; };
 const speicher = () => w(() => ({ ...__ww.renderer.info.memory, programme: __ww.renderer.info.programs.length }));
 try {
-  await p.goto(`file://${HTML}?grafik=niedrig&test=1`);
-  await p.fill('#pname', 'Tester'); await p.fill('#bots', '12'); await p.waitForTimeout(1500); await bild('lobby');
+  await p.goto(`file://${HTML}?grafik=niedrig&test=1&bots=12`);
+  await p.fill('#pname', 'Tester'); await p.waitForTimeout(1500); await bild('lobby');
   await p.click('#startbtn'); await bis(() => __ww.me.id && document.querySelector('#intro.connected'), 'beigetreten');
   // Ohne Grafikkarte dauert ein Bild der Welt lange: nur jedes 90. zeichnen und vor jeder Aufnahme eins, die Spiellogik läuft in jedem Takt
   await w(() => { const g = __ww.grafik, r = g.render; let n = 0; g.render = (dt, s) => { const t = performance.now(); if (n++ % 90 === 0 || window.__bild) { r(dt, s); window.__bild = 0; window.__dauer = performance.now() - t; } }; });
@@ -56,8 +56,10 @@ try {
   await p.keyboard.press('F4'); await p.waitForTimeout(300); pruef(await p.isVisible('#grafikSet'), 'Grafikfenster mit F4'); await p.keyboard.press('Escape'); pruef(!await p.isVisible('#grafikSet'), 'Grafikfenster zu');
   // zurück in die Lobby, Speicher vergleichen
   await w(() => document.activeElement?.blur()); await p.keyboard.press('o'); await p.waitForTimeout(2500); pruef(await w(() => __ww.lobby.visible), 'Lobby über O'); const s = [];
-  for (let i = 0; i < 3; i++) { await p.keyboard.press('o'); await p.waitForTimeout(1200); await p.keyboard.press('o'); await p.waitForTimeout(1500); s.push(await speicher()); }
-  pruef(s[2].textures <= s[0].textures + 1 && s[2].geometries <= s[0].geometries + 6, 'kein Speicherleck beim Wechsel', JSON.stringify([lobby1, s[0], s[2]]));
+  // Die ersten Wechsel laden noch Texturen nach (gezeichnet wird hier nur jedes 90. Bild). Ein Leck wächst dagegen bei jedem Wechsel weiter, die Zahl bliebe nie gleich
+  const ruhig = () => { const l = s.slice(-4); return l.length === 4 && l.every(x => x.textures === l[0].textures && x.geometries <= l[0].geometries + 2); };
+  for (let i = 0; i < 14 && !ruhig(); i++) { await p.keyboard.press('o'); await p.waitForTimeout(1200); await p.keyboard.press('o'); await p.waitForTimeout(1500); s.push(await speicher()); }
+  pruef(ruhig(), 'kein Speicherleck beim Wechsel', JSON.stringify([lobby1.textures, ...s.map(x => `${x.textures}/${x.geometries}`)]));
   }
   if (TEIL !== 'platz') {
   // Runde mit Bots

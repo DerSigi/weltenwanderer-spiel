@@ -15,7 +15,7 @@ if (!tests.length) { console.error('tools/tests.txt enthält keine Tests'); proc
 const lauf = datei => new Promise(fertig => {
   let text = '';
   const start = Date.now();
-  const kind = spawn(process.execPath, [datei], { stdio: ['ignore', 'pipe', 'pipe'] });
+  const kind = spawn(process.execPath, [datei], { env: { ...process.env, WW_PROBE: '1' }, stdio: ['ignore', 'pipe', 'pipe'] });
   kind.stdout.on('data', d => { text += d; });
   kind.stderr.on('data', d => { text += d; });
   kind.on('close', code => fertig({ datei, ok: code === 0, text, s: ((Date.now() - start) / 1000).toFixed(0) }));

@@ -46,13 +46,13 @@ export function raumStarten() {
   const senden = (c, s) => { if (!post) { post = []; setImmediate(() => { const l = post; post = null; anServer({ post: l }); }); } post.push([c, s]); };
   let game = null, takt = 0, gemeldet = '';
   melder = () => {
-    if (!game) return; const st = { phase: game.phase, map: game.lobbyKarte, spielart: game.spielart, botCount: game.botCount, teamSize: game.teamSize, host: game.host }, k = JSON.stringify(st);
+    if (!game) return; const st = { phase: game.phase, map: game.lobbyKarte, spielart: game.spielart, teamSize: game.teamSize, host: game.host }, k = JSON.stringify(st);
     if (k !== gemeldet) { gemeldet = k; anServer({ stand: st }); }
   };
   function neu(einst) {
     clearInterval(takt); conns.clear(); staende.clear(); gemeldet = '';
     game = new Raum(botCollision('insel'), { collisionFor: botCollision, profiles }); takt = taktgeber(game);
-    if (einst) { game.fest = true; game.teamSize = einst.teamSize; game.botCount = einst.botCount; game.merkeKarte(einst.map); game.setSpielart(einst.spielart); game.waehleKarte(einst.map); }
+    if (einst) { game.fest = true; game.teamSize = einst.teamSize; game.merkeKarte(einst.map); game.setSpielart(einst.spielart); game.waehleKarte(einst.map); }
     standMelden();
   }
   process.on('message', (n) => {

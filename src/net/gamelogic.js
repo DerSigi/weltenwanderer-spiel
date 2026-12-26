@@ -1,12 +1,12 @@
 import { spawnBots, updateBots, clearBots } from './bots.js';
-import { cleanSkin, cleanGlider, cleanSiegpose, cleanAusweis, darfMesser } from './skinIds.js';
+import { cleanSkin, cleanGlider, cleanSiegpose, cleanAusweis, cleanHaut, darfMesser } from './skinIds.js';
 import { siegerehrung, beenden, willZurueck } from './siegerehrung.js';
 import { cleanProfil, profilKey } from './profile.js';
 import { arenaNetz } from './botsArena.js';
-import { modusById, kleineKarte, KLASSEN } from './modi.js';
+import { modusById, kleineKarte, botsFuer, jeTeam, KLASSEN } from './modi.js';
+import { stimme, beendeWahl } from './abstimmung.js';
 import { pruefePing, PING_PAUSE } from './markierungen.js';
 import { neuerModus } from './bombe.js';
-import { botNachricht, botListe } from './botsVerwalten.js';
 import { createAnmeldung } from './konto.js';
 import { able, tryKnock, hurtDowned, teamWipe, clearDown, startRevive, stopHelping, tickDowned } from './revive.js';
 import { geschuetzt } from './bordwaffen.js';
@@ -30,8 +30,8 @@ export { MEDS };
 
 // Treffpunkt/Übungsplatz der aktiven Karte (aus terrain.js, ändert sich beim Kartenwechsel).
 export { LOBBY };
-// Bots frei wählbar, auf jeder Karte und in jeder Spielart. Die Grenze fängt nur Tippfehler ab, die den Browser einfrieren würden.
-export const MAX_BOTS = 1000;
+/** Nur Tests dürfen eine andere Bot-Zahl verlangen (tools/probe.mjs, im Browser ?test=1). Im Spiel steht sie fest: teilnehmer() in modi.js. */
+const probe = () => !!globalThis.wwProbe || globalThis.process?.env?.WW_PROBE === '1';
 const COLORS = [0x3f6fa8, 0xb5533c, 0x5f8f3e, 0xc9a55a, 0x8a4fb0, 0x2f9c9c, 0xd07a2a, 0x555a66, 0xc94a7a, 0x4a8fd6, 0x7a9a2a, 0xa83f3f];
 export const TEAM_COLORS = ['#4aa8ff', '#f2c14e', '#5fd35f', '#e8483b', '#b15ef0', '#2fd0c0', '#ff8c3a', '#e05aa8', '#9ad13a', '#c0c0c0', '#6f7cff', '#d8a060'];
 // Zonenphasen: Warten (s), Schrumpfen (s), Zielradius, Schaden pro Sekunde
@@ -49,7 +49,7 @@ export class GameServer {
    * profiles: Profilspeicher nach Benutzername (createProfilStore aus profile.js), nur beim Host einer LAN-/Tailscale-Runde.
    */
   constructor(collision = null, { collisionFor = null, profiles = null } = {}) {
-    this.collision = collision; this.collisionFor = collisionFor; this.profiles = profiles; this.anmelden = profiles && createAnmeldung(profiles); this.botCount = collision ? 8 : 0;
+    this.collision = collision; this.collisionFor = collisionFor; this.profiles = profiles; this.anmelden = profiles && createAnmeldung(profiles); this.testBots = null;
     this.vorschau = null; // Auswahl im Menü, bis Übungsplatz oder Runde die Welt wirklich brauchen
     this.map = DEFAULT_MAP; this.spielart = 'royale'; this.royaleMap = DEFAULT_MAP; this.zufall = false; this.gespielt = null; this.surfSeed = 0; this.startWarten = null; this.modus = null; // Spielart (modi.js); modus = laufende Runde darin, null im Battle Royale
     this.players = new Map(); this.items = new Map(); this.opened = new Set();
@@ -64,11 +64,16 @@ export class GameServer {
   // Nur an menschliche Mitspieler im selben Team (inkl. Absender) – Gegner erfahren nichts.
   sendTeam(p, msg) { msg.now = this.now(); const s = JSON.stringify(msg); for (const o of this.players.values()) if (!o.bot && o.inMatch && o.team === p.team) o.conn.send(s); }
   lobbySpot() { const a = Math.random() * Math.PI * 2, r = 3 + Math.random() * LOBBY.r; return { x: LOBBY.x + Math.cos(a) * r, z: LOBBY.z + Math.sin(a) * r }; }
-  /** So viele Bots spielen mit: die gewählte Zahl, bei festen Plätzen (Sprengsatz) füllen sie nur auf. */
-  arenaBots() { const { plaetze: n, koop, ohneBots } = modusById(this.spielart); if (ohneBots) return 0; if (koop) return Math.min(this.botCount, Math.max(0, koop - [...this.players.values()].filter(p => !p.bot).length)); return n ? Math.max(0, n - [...this.players.values()].filter(p => !p.bot).length) : this.botCount; }
+  menschen() { return [...this.players.values()].filter(p => !p.bot); }
+  /** So viele Bots spielen mit: Sie füllen auf die feste Zahl der Spielart auf. Zuweisen kann man nur in Tests. */
+  get botCount() {
+    const art = modusById(this.spielart), auf = this.collision ? botsFuer(art, this.menschen().length) : 0;
+    return this.testBots == null || art.id === 'bombe' ? auf : art.arena && !art.plaetze ? Math.min(this.testBots, auf) : this.testBots;
+  }
+  set botCount(n) { this.testBots = n; }
   get lobbyKarte() { return this.vorschau || this.map; }
   lobbyInfo() {
-    return { t: 'lobby', map: this.lobbyKarte, zufall: this.zufall, spielart: this.spielart, surfSeed: this.surfSeed, botCount: this.botCount, maxBots: MAX_BOTS, teamSize: this.teamSize, host: this.host, phase: this.phase,
+    return { t: 'lobby', map: this.lobbyKarte, zufall: this.zufall, spielart: this.spielart, surfSeed: this.surfSeed, botCount: this.botCount, teamSize: this.teamSize, host: this.host, phase: this.phase,
       players: [...this.players.values()].filter(p => !p.zombie).map(p => ({ id: p.id, bot: !!p.bot, name: p.name, color: p.color, skin: p.skin, glider: p.glider, siegpose: p.siegpose, ausweis: p.ausweis, team: p.team, alive: p.alive, inMatch: p.inMatch, kills: p.kills })) };
   }
 
@@ -88,17 +93,17 @@ export class GameServer {
   /** konto: { neu } bei geprüfter Anmeldung (nur aus hello), sonst Gast ohne gespeicherten Fortschritt */
   join(conn, name, skin, glider, profil, konto = null) {
     const id = this.nextId++;
-    const p = { id, conn, name: String(name || 'Spieler ' + id).slice(0, 16), color: COLORS[(id - 1) % COLORS.length], skin: cleanSkin(skin), glider: cleanGlider(glider), siegpose: cleanSiegpose(profil?.siegpose), ausweis: cleanAusweis(profil?.ausweis), team: 0, hp: 100, shield: 0, alive: this.phase === 'lobby', inMatch: false, kills: 0, state: null, bleed: { light: false, heavy: false } };
+    const p = { id, conn, name: String(name || 'Spieler ' + id).slice(0, 16), color: COLORS[(id - 1) % COLORS.length], skin: cleanSkin(skin), glider: cleanGlider(glider), siegpose: cleanSiegpose(profil?.siegpose), ausweis: cleanAusweis(profil?.ausweis), haut: cleanHaut(profil?.haut), team: 0, hp: 100, shield: 0, alive: this.phase === 'lobby', inMatch: false, kills: 0, state: null, bleed: { light: false, heavy: false } };
     p.konto = !!(konto && this.profiles);
     // Gespeichertes Profil des Kontos: mit dem Stand des Clients zusammenführen, Skin/Gleiter daraus übernehmen
-    const saved = p.konto && this.profiles.update(p.name, { ...cleanProfil(profil), skin: p.skin, glider: p.glider, siegpose: p.siegpose, ausweis: p.ausweis, ts: profil?.ts });
-    if (saved) { p.skin = saved.skin; p.glider = saved.glider; p.siegpose = saved.siegpose; p.ausweis = saved.ausweis; }
+    const saved = p.konto && this.profiles.update(p.name, { ...cleanProfil(profil), skin: p.skin, glider: p.glider, siegpose: p.siegpose, ausweis: p.ausweis, haut: p.haut, ts: profil?.ts });
+    if (saved) { p.skin = saved.skin; p.glider = saved.glider; p.siegpose = saved.siegpose; p.ausweis = saved.ausweis; p.haut = saved.haut; }
     this.players.set(id, p); conn.player = p;
     if (!this.host || !this.players.has(this.host)) this.host = id;
-    this.sendTo(p, { t: 'welcome', map: this.map, id, color: p.color, skin: p.skin, glider: p.glider, siegpose: p.siegpose, ausweis: p.ausweis, name: p.name, profil: saved || undefined, konto: p.konto ? (konto.neu ? 'neu' : 'ok') : undefined, spawn: this.lobbySpot(), phase: this.phase, teamSize: this.teamSize, host: this.host,
+    this.sendTo(p, { t: 'welcome', map: this.map, id, color: p.color, skin: p.skin, glider: p.glider, siegpose: p.siegpose, ausweis: p.ausweis, haut: p.haut, name: p.name, profil: saved || undefined, konto: p.konto ? (konto.neu ? 'neu' : 'ok') : undefined, spawn: this.lobbySpot(), phase: this.phase, teamSize: this.teamSize, host: this.host,
       items: [...this.items.values()], opened: [...this.opened], tueren: this.collision?.tueren?.offene() || [], aufzuege: this.collision?.verkehr?.stand(), dinge: this.collision?.geraete?.stand(), bus: this.bus, zone: this.zone, geschehen: this.geschehen?.liste(p), fahrzeuge: fahrzeugListe(this), spielart: this.spielart, modus: this.modus ? this.modus.info() : undefined,
-      players: [...this.players.values()].filter(o => o !== p).map(o => ({ id: o.id, bot: !!o.bot, zombie: o.zombie, name: o.name, color: o.color, skin: o.skin, glider: o.glider, siegpose: o.siegpose, ausweis: o.ausweis, team: o.team, hp: o.hp, sh: o.shield || 0, alive: o.alive, inMatch: o.inMatch, kills: o.kills, ruest: o.ruest || undefined, state: o.state, down: o.down ? o.down.until : 0 })) });
-    this.broadcast({ t: 'join', id, name: p.name, color: p.color, skin: p.skin, glider: p.glider, siegpose: p.siegpose, ausweis: p.ausweis, team: p.team, alive: p.alive }, p);
+      players: [...this.players.values()].filter(o => o !== p).map(o => ({ id: o.id, bot: !!o.bot, zombie: o.zombie, name: o.name, color: o.color, skin: o.skin, glider: o.glider, siegpose: o.siegpose, ausweis: o.ausweis, haut: o.haut, team: o.team, hp: o.hp, sh: o.shield || 0, alive: o.alive, inMatch: o.inMatch, kills: o.kills, ruest: o.ruest || undefined, state: o.state, down: o.down ? o.down.until : 0 })) });
+    this.broadcast({ t: 'join', id, name: p.name, color: p.color, skin: p.skin, glider: p.glider, siegpose: p.siegpose, ausweis: p.ausweis, haut: p.haut, team: p.team, alive: p.alive }, p);
     if (this.modus && this.phase === 'match') this.modus.beitreten(p); // in den Spielarten steigt man mitten in der Runde ein
     this.broadcast(this.lobbyInfo());
     return p;
@@ -184,7 +189,7 @@ export class GameServer {
         this.broadcast({ t: 'items', items }); break;
       }
       case 'spawnLoot': {
-        if (this.modus || (this.phase !== 'lobby' && (!conn.local || this.botCount))) break;
+        if (this.phase !== 'lobby') break; // nur auf dem Übungsplatz
         const w = randomWeaponId(); const a = WEAPONS[w].ammo;
         const items = [{ k: 'w', w, mag: WEAPONS[w].mag }, { k: 'a', a, n: AMMO[a].stack * 2 }, { k: 'm', m: randomMed(), n: 1 }, { k: 'm', m: 'supply', n: 2 }, randomGear(), { k: 'u', u: zufallsAufsatz(Math.random, w) }, { k: 'u', u: zufallsAufsatz() }, zufallsRuestung(), { k: 'm', m: 'flick', n: 1 }].map((it, i, l) => this.addItem({ ...it, ...this.ring(+msg.x, +msg.z, i, l.length, 1.1), y: msg.y }));
         this.broadcast({ t: 'items', items }); break;
@@ -192,7 +197,7 @@ export class GameServer {
       case 'team': {
         if (this.phase !== 'lobby') break;
         const klein = modusById(this.spielart).arena, t = Math.max(0, Math.min(klein ? 2 : 12, msg.team | 0));
-        if (t && [...this.players.values()].filter(o => o.team === t && o !== p).length >= (klein ? 12 : this.teamSize)) { this.sendTo(p, { t: 'toast', text: `Team ${t} ist voll` }); break; }
+        if (t && [...this.players.values()].filter(o => o.team === t && o !== p).length >= (klein ? jeTeam(modusById(this.spielart), this.menschen().length) : this.teamSize)) { this.sendTo(p, { t: 'toast', text: `Team ${t} ist voll` }); break; }
         p.team = p.teamWunsch = t; this.broadcast(this.lobbyInfo()); break;
       }
       case 'settings': {
@@ -200,7 +205,7 @@ export class GameServer {
         if (this.startWarten) { this.sendTo(p, this.lobbyInfo()); break; } // die ausgeloste Karte wird gerade gebaut
         const zufall = msg.map === ZUFALL.id; if (msg.map != null) this.zufall = zufall;
         if (msg.teamSize != null) this.teamSize = Math.max(1, Math.min(4, msg.teamSize | 0));
-        if (this.collision && Number.isInteger(msg.botCount) && msg.botCount >= 0 && msg.botCount <= MAX_BOTS) this.botCount = msg.botCount;
+        if (probe() && this.collision && Number.isInteger(msg.botCount) && msg.botCount >= 0) this.testBots = msg.botCount;
         if (msg.map != null && !zufall) this.merkeKarte(msg.map); // vor der Spielart, damit nicht erst eine falsche Karte gebaut wird
         if (msg.spielart != null) this.setSpielart(msg.spielart, msg.vorschau === true);
         if (Number.isInteger(msg.surfSeed) && msg.surfSeed >= 0 && msg.surfSeed < 0x7fffffff) this.surfSeed = msg.surfSeed; // 0 = jede Runde eine neue Strecke
@@ -210,8 +215,8 @@ export class GameServer {
       case 'klasse': if (KLASSEN.some(k => k.id === msg.k)) p.klasse = msg.k; break; // Ausrüstung ab dem nächsten Einstieg
       case 'kauf': case 'aktion': case 'ablegen': case 'weiter': case 'surf': this.modus?.nachricht?.(p, msg); break; // Bombenmodus (bombe.js), Surf (surf.js)
       case 'tat': case 'handel': this.geschehen?.nachricht(p, msg); break; // Taste an einem Ort halten, beim Händler kaufen
-      case 'bot': botNachricht(this, p, msg, MAX_BOTS); break; // Bots während der Runde (botsVerwalten.js)
-      case 'wieder': if (this.modus && p.aus) { p.aus = false; p.wieder = Math.max(this.now() + 1000, Number.isFinite(p.wieder) ? p.wieder : 0); } break; // aus dem Lobby-Bildschirm zurück ins Spiel
+      case 'wieder': if (this.modus && p.aus) { p.aus = false; p.wieder = Math.max(this.now() + 1000, Number.isFinite(p.wieder) ? p.wieder : 0); this.modus.nachruecken(); } break; // aus dem Lobby-Bildschirm zurück ins Spiel
+      case 'stimme': stimme(this, p, msg.k); break; // nächste Karte (abstimmung.js)
       case 'returnLobby':
         if (this.modus && this.phase === 'match') { if (msg.aufgeben && !p.bot) this.modus.tod(p, p, 'aufgabe'); if (!p.alive) { p.aus = true; this.menschenWeg(); } break; }
         // aufgeben: Runde lebend verlassen (Pausemenü), man scheidet aus
@@ -258,8 +263,8 @@ export class GameServer {
       case 'revive': startRevive(this, p, msg.target | 0); break;
       case 'reviveStop': stopHelping(this, p); break;
       case 'look': // Skin/Gleiter wechseln (Spind in der Lobby)
-        p.skin = cleanSkin(msg.skin); p.glider = cleanGlider(msg.glider); p.siegpose = cleanSiegpose(msg.siegpose); if (msg.ausweis) p.ausweis = cleanAusweis(msg.ausweis);
-        this.broadcast({ t: 'look', id: p.id, skin: p.skin, glider: p.glider, siegpose: p.siegpose, ausweis: p.ausweis }, p); this.broadcast(this.lobbyInfo()); break;
+        p.skin = cleanSkin(msg.skin); p.glider = cleanGlider(msg.glider); p.siegpose = cleanSiegpose(msg.siegpose); if (msg.ausweis) p.ausweis = cleanAusweis(msg.ausweis); if (msg.haut) p.haut = cleanHaut(msg.haut);
+        this.broadcast({ t: 'look', id: p.id, skin: p.skin, glider: p.glider, siegpose: p.siegpose, ausweis: p.ausweis, haut: p.haut }, p); this.broadcast(this.lobbyInfo()); break;
       case 'profil': // Fortschritt/Auswahl des Spielers in seinem Konto speichern (Werte können nur wachsen)
         if (p.konto && msg.profil) this.profiles.update(p.name, msg.profil); break;
       case 'chat': lobbyChat(this, p, msg); break; // Kanäle: chat.js
@@ -283,7 +288,7 @@ export class GameServer {
   /** Spielt kein Mensch mehr mit (alle im Lobby-Bildschirm), endet die Runde. */
   menschenWeg() {
     if (![...this.players.values()].some(o => !o.bot && o.inMatch && !o.aus)) this.backToLobby();
-    else this.broadcast(this.lobbyInfo());
+    else { if (this.phase === 'match') this.modus?.nachruecken(); this.broadcast(this.lobbyInfo()); }
   }
 
   /** Zufällige Karte: auslosen (nie zweimal hintereinander dieselbe) und starten, sobald alle Menschen sie gebaut haben. */
@@ -372,6 +377,7 @@ export class GameServer {
   }
   /** ort = Quelle des Schadens, wenn sie nicht beim Verursacher liegt (Explosionen), für die Richtungsanzeige. */
   damage(v, dmg, by, w, head, ort = null) {
+    v.kopf = !!head && !!by; // letzter Treffer, für die Abschussliste
     if (this.modus) { if (!v.alive || this.modus.geschuetzt(v, by)) return; v.treffT = this.now(); if (this.modus.rechne) dmg = this.modus.rechne(v, dmg, by); }
     if (!this.modus && by && (v.schonT || 0) > this.now()) return; // gerade erst zurückgekehrt
     if (by && by !== v && !v.bleedTick) { v.treffT = this.now(); v.vonId = by.id; } // Bots merken, wer sie trifft
@@ -405,7 +411,7 @@ export class GameServer {
     this.geschehen?.tod(v, by, w);
     const teamsAlive = this.aliveTeams();
     const teamOut = !teamsAlive.has(v.team);
-    this.broadcast({ t: 'kill', bleed: !!v.bledOut, killer: by && by !== v ? by.id : 0, victim: v.id, w: w || null, kills: by ? by.kills : 0, place: teamOut ? teamsAlive.size + 1 : 0, zone: !by && !w });
+    this.broadcast({ t: 'kill', bleed: !!v.bledOut, killer: by && by !== v ? by.id : 0, victim: v.id, w: w || null, ...(v.kopf && by && { kopf: 1 }), kills: by ? by.kills : 0, place: teamOut ? teamsAlive.size + 1 : 0, zone: !by && !w });
     teamWipe(this, v.team);
     this.checkWin();
   }
@@ -426,7 +432,7 @@ export class GameServer {
     this.phase = 'lobby'; this.items.clear(); this.opened.clear(); tuerenZu(this); this.bus = null; this.zone = null;
     for (const p of this.players.values()) { p.alive = true; p.hp = 100; p.shield = 0; p.state = null; p.kills = 0; p.inMatch = false; p.ping = null; p.bleed = { light: false, heavy: false }; p.down = null; p.helping = 0; p.aus = false; p.getarnt = 0; p.ruest = null; p.team = p.teamWunsch || 0; }
     for (const p of this.players.values()) this.sendTo(p, { t: 'phase', phase: 'lobby', spawn: this.lobbySpot() });
-    aufstellen(this); this.broadcast(this.lobbyInfo());
+    beendeWahl(this); aufstellen(this); this.broadcast(this.lobbyInfo());
   }
 
   /**
@@ -508,7 +514,7 @@ export class GameServer {
     const now = this.now();
     if (teil) { if (this.phase === 'match') { if (this.modus) this.modus.tick(now, teil, teile); else updateBots(this, now, teil, teile); } return; }
     for (let i; (i = this.timers.findIndex(t => t.at <= now)) >= 0;) this.timers.splice(i, 1)[0].fn(); // fn darf selbst Timer anlegen oder alle löschen
-    if ((this.phase === 'lobby' || this.modus && !botListe(this).length) && this.istArena(this.map) && this.collision) arenaNetz(this, extraMap().arena).bauen(12); // Wege der Bots vorbereiten, auch ohne Bots: sie können mitten in der Runde dazukommen
+    if ((this.phase === 'lobby' || this.modus && !this.botCount) && this.istArena(this.map) && this.collision) arenaNetz(this, extraMap().arena).bauen(12); // Wege der Bots vorbereiten, auch ohne Bots: sie rücken nach, wenn ein Mensch geht
     if (this.modus) { if (this.phase === 'match') this.modus.tick(now, teil, teile); return; }
     if (this.phase === 'match' && this.botCount) updateBots(this,now,teil,teile);
     tickFahrzeuge(this, now);
@@ -550,7 +556,7 @@ export function taktgeber(server) {
   return setInterval(() => {
     const t = performance.now(), pause = t - zuletzt > 300; zuletzt = t;
     if (pause) { n = 0; server.tick(); return; } // Tab im Hintergrund: der Browser weckt nur noch selten, dann alle auf einmal
-    const k = n++ % 4; if (!k) teile = (server.modus ? botListe(server).length > 40 : server.arenaBots() > 8) ? 4 : 1; if (k < teile) server.tick(k, teile);
+    const k = n++ % 4; if (!k) teile = server.botCount > (server.modus ? 40 : 8) ? 4 : 1; if (k < teile) server.tick(k, teile);
   }, 25);
 }
 

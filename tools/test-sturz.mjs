@@ -1,5 +1,6 @@
 // Sturz: Wer in der Luft stirbt oder niedergeschlagen wird, landet am Boden. Dazu die Angaben für die Trefferanzeige (Gas, Ort der Explosion).
 // Start: node tools/test-sturz.mjs [Karte]
+import './probe.mjs';
 import assert from 'node:assert/strict';
 import { Scene } from 'three';
 import { GameServer } from '../src/net/gamelogic.js';

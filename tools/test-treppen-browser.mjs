@@ -16,9 +16,9 @@ for (const karte of karten) {
     HTMLCanvasElement.prototype.requestPointerLock = () => Promise.reject(new Error('kein Mausfang im Test'));
     localStorage.setItem('ww-map', k); localStorage.setItem('ww-arena-map', k); localStorage.setItem('ww-spielart', 'tdm');
   }, karte);
-  await seite.goto(`file://${datei}?grafik=niedrig&test=1`);
+  await seite.goto(`file://${datei}?grafik=niedrig&test=1&bots=0`);
   await seite.evaluate(() => { __ww.grafik.render = () => {}; __ww.renderer.render = () => {}; });
-  await seite.fill('#pname', 'Tester'); await seite.fill('#bots', '0'); await seite.press('#bots', 'Tab'); await seite.click('#startbtn');
+  await seite.fill('#pname', 'Tester'); await seite.click('#startbtn');
   await seite.waitForFunction(() => __ww.me.id && document.querySelector('#intro.connected') && document.querySelector('#laden').hidden);
   await seite.evaluate(() => __ww.net.send({ t: 'start' })); await seite.waitForFunction(() => __ww.game.phase !== 'lobby' && !__ww.modus?.still?.());
   const r = await seite.evaluate(() => {

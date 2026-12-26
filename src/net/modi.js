@@ -6,22 +6,22 @@
 import { Vector3 } from 'three';
 import { WEAPONS } from '../game/weapons.js';
 import { heightAt } from '../world/terrain.js';
-import { spawnArenaBots, updateArenaBots } from './botsArena.js';
+import { spawnArenaBots, updateArenaBots, neuerBot, botWeg } from './botsArena.js';
 import { siegerehrung, beenden } from './siegerehrung.js';
 
-/** teams: 0 = jeder gegen jeden, 2 = Blau gegen Rot. ziel = Punkte zum Sieg. plaetze = feste Spielerzahl, Bots füllen auf.
- *  koop = alle Menschen in einem Team gegen den Server, Bots füllen es höchstens bis zu dieser Zahl auf.
+/** teams: 0 = jeder gegen jeden, 2 = Blau gegen Rot. ziel = Punkte zum Sieg. plaetze = feste Zahl der Teilnehmer, Bots füllen auf (Battle Royale 100, sonst 5 gegen 5).
+ *  koop = alle Menschen in einem Team gegen den Server, Bots füllen es bis zu dieser Zahl auf.
  *  gross = läuft auf den großen Karten, ohneBots = nur Menschen. */
 export const MODI = [
-  { id: 'royale', name: 'Battle Royale', kurz: 'Absprung, Beute, schrumpfende Zone. Wer übrig bleibt, gewinnt.' },
-  { id: 'dm', name: 'Deathmatch', arena: true, teams: 0, ziel: 25, minuten: 10, kurz: 'Jeder gegen jeden. Wer zuerst 25 Gegner erledigt, gewinnt.' },
-  { id: 'tdm', name: 'Team-Deathmatch', arena: true, teams: 2, ziel: 60, minuten: 10, kurz: 'Zwei Teams. Das erste mit 60 Abschüssen gewinnt.' },
-  { id: 'gungame', name: 'Gungame', arena: true, teams: 0, ziel: 10, minuten: 12, kurz: 'Alle zwei Abschüsse die nächste Waffe. Wer alle zehn schafft, gewinnt.' },
-  { id: 'ctf', name: 'Capture the Flag', arena: true, teams: 2, ziel: 3, minuten: 12, respawn: 7000, kurz: 'Hol die gegnerische Flagge zu deiner eigenen. Drei Eroberungen gewinnen.' },
-  { id: 'koth', name: 'King of the Hill', arena: true, teams: 2, ziel: 150, minuten: 10, kurz: 'Haltet den Hügel allein. Er wandert jede Minute, 150 Sekunden gewinnen.' },
-  { id: 'herrschaft', name: 'Herrschaft', arena: true, teams: 2, ziel: 200, minuten: 12, kurz: 'Erobert die Punkte A, B und C. Jeder gehaltene Punkt zählt für euch.' },
-  { id: 'marken', name: 'Marken sammeln', arena: true, teams: 2, ziel: 40, minuten: 10, kurz: 'Ein Abschuss zählt erst, wenn dein Team die Marke des Gegners aufhebt.' },
-  { id: 'geldraub', name: 'Geldraub', arena: true, karte: 'bank', teams: 2, ziel: 2, minuten: 6, kurz: 'Team 1 hält den Tresor fünf Sekunden und bringt zwei Geldsäcke zum Fluchtwagen. Team 2 verteidigt bis zum Zeitablauf.' },
+  { id: 'royale', name: 'Battle Royale', plaetze: 100, kurz: 'Absprung, Beute, schrumpfende Zone. Wer übrig bleibt, gewinnt.' },
+  { id: 'dm', name: 'Deathmatch', arena: true, teams: 0, plaetze: 10, ziel: 25, minuten: 10, kurz: 'Jeder gegen jeden. Wer zuerst 25 Gegner erledigt, gewinnt.' },
+  { id: 'tdm', name: 'Team-Deathmatch', arena: true, teams: 2, plaetze: 10, ziel: 60, minuten: 10, kurz: 'Zwei Teams. Das erste mit 60 Abschüssen gewinnt.' },
+  { id: 'gungame', name: 'Gungame', arena: true, teams: 0, plaetze: 10, ziel: 10, minuten: 12, kurz: 'Alle zwei Abschüsse die nächste Waffe. Wer alle zehn schafft, gewinnt.' },
+  { id: 'ctf', name: 'Capture the Flag', arena: true, teams: 2, plaetze: 10, ziel: 3, minuten: 12, respawn: 7000, kurz: 'Hol die gegnerische Flagge zu deiner eigenen. Drei Eroberungen gewinnen.' },
+  { id: 'koth', name: 'King of the Hill', arena: true, teams: 2, plaetze: 10, ziel: 150, minuten: 10, kurz: 'Haltet den Hügel allein. Er wandert jede Minute, 150 Sekunden gewinnen.' },
+  { id: 'herrschaft', name: 'Herrschaft', arena: true, teams: 2, plaetze: 10, ziel: 200, minuten: 12, kurz: 'Erobert die Punkte A, B und C. Jeder gehaltene Punkt zählt für euch.' },
+  { id: 'marken', name: 'Marken sammeln', arena: true, teams: 2, plaetze: 10, ziel: 40, minuten: 10, kurz: 'Ein Abschuss zählt erst, wenn dein Team die Marke des Gegners aufhebt.' },
+  { id: 'geldraub', name: 'Geldraub', arena: true, karte: 'bank', teams: 2, plaetze: 10, ziel: 2, minuten: 6, kurz: 'Team 1 hält den Tresor fünf Sekunden und bringt zwei Geldsäcke zum Fluchtwagen. Team 2 verteidigt bis zum Zeitablauf.' },
   { id: 'bombe', name: 'Sprengsatz', arena: true, teams: 2, ziel: 7, minuten: 60, plaetze: 10, kurz: 'Fünf gegen fünf, ein Leben je Runde. Legt den Sprengsatz oder entschärft ihn, dazwischen kauft ihr ein. Sieben Runden gewinnen.' },
   { id: 'zombies', name: 'Zombies', arena: true, teams: 2, ziel: 10, minuten: 0, koop: 4, kurz: 'Haltet gemeinsam immer stärkere Wellen auf. Zwischen den Wellen kauft ihr ein, ab zehn überstandenen zählt es als Sieg.' },
   { id: 'surf', name: 'Surf', arena: true, gross: true, ohneBots: true, teams: 0, ziel: Infinity, minuten: 1440, kurz: 'Endloser Surf-Parcours hoch über der Karte, jede Runde neu. Nur mit Messer, ohne Zeitlimit.' }, // surf.js
@@ -29,8 +29,14 @@ export const MODI = [
 export const modusById = (id) => MODI.find(m => m.id === id) || MODI[0];
 /** Spielt man auf den kleinen Karten? */
 export const kleineKarte = (art) => !!art.arena && !art.gross;
-/** Stellt man in der Lobby die Zahl der Bots ein? */
-export const mitBots = (art) => !art.plaetze && !art.ohneBots;
+/** Feste Zahl der Teilnehmer, Menschen und Bots zusammen. 0 = nur Menschen (Surf). Einstellen kann man sie nirgends. */
+export const teilnehmer = (art) => art.ohneBots ? 0 : art.plaetze || art.koop || 0;
+/** So viele Bots füllen auf, wenn so viele Menschen mitspielen. */
+export const botsFuer = (art, menschen) => Math.max(0, teilnehmer(art) - menschen);
+/** Plätze je Team im Modus mit zwei Teams: fünf, bei mehr als zehn Menschen die Hälfte von ihnen, damit niemand draußen bleibt. */
+export const jeTeam = (art, menschen) => Math.max(teilnehmer(art) / 2, Math.ceil(menschen / 2));
+/** Kurztext fürs Menü */
+export const teilnehmerText = (art) => art.ohneBots ? 'Allein oder mit Freunden' : art.koop ? `Bis ${art.koop} gemeinsam gegen die Wellen, Bots füllen auf` : !art.arena ? `${art.plaetze} Spieler, Bots füllen auf` : art.teams ? '5 gegen 5, Bots füllen auf' : `${art.plaetze} Spieler, jeder für sich, Bots füllen auf`;
 
 /** Ausrüstungen zur Wahl (Tasten 1–5 im Todesbildschirm, gilt ab dem nächsten Einstieg). */
 export const KLASSEN = [
@@ -90,15 +96,15 @@ export class Modus {
   }
   zahl(team) { return this.spieler().filter(p => p.team === team).length; }
   /**
-   * Seite für einen Menschen: die eigene Wahl aus der Lobby, sonst dort, wo die meisten Menschen sind; Bots füllen die andere Seite.
-   * Ganz ohne Bots gäbe es dann keine Gegner, deshalb bleiben die Seiten in dem Fall etwa gleich groß.
+   * Seite für einen Menschen: die eigene Wahl aus der Lobby, solange dort ein Platz frei ist, sonst dort, wo die meisten Menschen sind.
+   * Mehr als jeTeam() Menschen nimmt keine Seite auf, Bots füllen beide auf.
    */
   seite(p) {
-    const n = { 1: 0, 2: 0 }, w = p.teamWunsch;
-    for (const o of this.game.players.values()) if (o !== p && !o.bot) { const t = o.inMatch ? o.team : o.teamWunsch; if (n[t] != null) n[t]++; }
-    if (this.game.botCount > 0) return n[w] != null ? w : n[2] > n[1] ? 2 : 1;
-    const a = this.zahl(1), b = this.zahl(2);
-    return n[w] != null && (w === 1 ? a - b : b - a) <= 1 ? w : a <= b ? 1 : 2;
+    const fest = { 1: 0, 2: 0 }, n = { 1: 0, 2: 0 }, w = p.teamWunsch, menschen = this.game.menschen(), je = jeTeam(this.def, menschen.length);
+    for (const o of menschen) if (o !== p) { if (o.inMatch) { fest[o.team]++; n[o.team]++; } else if (n[o.teamWunsch] != null) n[o.teamWunsch]++; }
+    if (fest[w] < je) return w;
+    if (!this.game.botCount) return n[1] <= n[2] ? 1 : 2; // ohne Bots gäbe es sonst keine Gegner
+    const t = n[2] > n[1] ? 2 : 1; return n[t] < je ? t : 3 - t;
   }
   /** Team zuteilen und Zähler nullen. */
   aufnehmen(p) {
@@ -108,7 +114,21 @@ export class Modus {
     Object.assign(p, { inMatch: true, alive: false, kills: 0, tode: 0, punkte: 0, stufe: 0, amStufe: 0, state: null, ping: null, down: null, helping: 0, aus: false, wieder: Infinity, bleed: { light: false, heavy: false } });
   }
   /** Spätbeitritt während der Runde: sofort mitspielen. */
-  beitreten(p) { this.aufnehmen(p); this.einsteigen(p); this.neu = true; }
+  beitreten(p) { this.aufnehmen(p); this.nachruecken(); this.einsteigen(p); this.neu = true; }
+  /**
+   * Hält die feste Zahl mitten in der Runde: Kommt ein Mensch dazu, macht der schwächste Bot seiner Seite Platz, geht einer
+   * (auch nur in den Lobby-Bildschirm, `aus`), rückt ein Bot nach. Der Sprengsatz füllt stattdessen zu jeder Runde auf (bombe.js).
+   */
+  nachruecken() {
+    const g = this.game; if (!this.def.plaetze || !g.collision || g.testBots != null) return;
+    for (const team of this.teams ? [1, 2] : [0]) {
+      const l = this.spieler().filter(p => !team || p.team === team), bots = l.filter(p => p.bot).sort((a, b) => a.alive - b.alive || a.punkte - b.punkte || a.kills - b.kills);
+      let fehlt = (team ? this.def.plaetze / 2 : this.def.plaetze) - l.filter(p => !p.bot && !p.aus).length - bots.length;
+      for (; fehlt < 0 && bots.length; fehlt++) botWeg(g, bots.shift());
+      for (; fehlt > 0; fehlt--) this.einsteigen(neuerBot(g, this, this.botNr = (this.botNr || this.def.plaetze) + 1, team));
+    }
+    this.neu = true;
+  }
 
   waffen(p) { return this.id === 'gungame' ? [LEITER[p.stufe]] : (KLASSEN.find(k => k.id === p.klasse) || KLASSEN[0]).waffen; }
   /** Freier Startplatz: weit weg von Gegnern, außer Sicht, nahe am eigenen Team. */
@@ -144,7 +164,7 @@ export class Modus {
     const fremd = by && by !== v;
     v.alive = false; v.tode = (v.tode || 0) + 1; v.wieder = now + (this.def.respawn || RESPAWN_MS);
     if (fremd) { by.kills++; if (this.id === 'dm' || this.id === 'tdm') by.punkte++; }
-    g.broadcast({ t: 'kill', killer: fremd ? by.id : 0, victim: v.id, w: w || null, kills: by ? by.kills : 0, place: 0, wieder: v.wieder });
+    g.broadcast({ t: 'kill', killer: fremd ? by.id : 0, victim: v.id, w: w || null, ...(v.kopf && fremd && { kopf: 1 }), kills: by ? by.kills : 0, place: 0, wieder: v.wieder });
     this.flaggeFallen(v);
     if (fremd) {
       if (this.id === 'tdm') this.punkte[by.team]++;

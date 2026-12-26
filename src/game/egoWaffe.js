@@ -11,6 +11,10 @@ import { Ansehen, ansehenVon, ansehenTon, ansehenTeilchen } from './ansehen.js';
 import { Feder, Hueftschuss } from './hueftschuss.js';
 import { klingenLicht } from '../weapons/messer.js';
 import { createDrache } from './drache.js';
+import { createSzene } from './satzSzenen.js';
+import { hautWerte, hautZeit, hautWelt } from '../weapons/haut.js';
+import { zierTeile, stelle } from '../weapons/zierrat.js';
+import { LANG } from '../weapons/saetze.js';
 import { Hand, haltung, mischeHaltung, richtung, greife, zeige, handKapseln, handschuhMaterial, aermelMaterial } from './haende.js';
 
 const { max, min, sin, cos, abs, exp, PI } = Math;
@@ -130,7 +134,8 @@ function analysiere(modell, def) {
 
 // Hände beim Ansehen: offene Hand (Winkel wie OFFEN), Ort und Drehung der Hände im Bild, wenn sie loslassen
 const LOCKER = F([0.05, 0.05, 0.12, 0.1], [0.01, 0.12, 0.2, 0.15], [-0.03, 0.2, 0.28, 0.2], [-0.09, 0.28, 0.35, 0.25], [0.12, -0.05, 0.05, 0.05]);
-const WEG = { links: { p: new THREE.Vector3(-0.2, -0.46, -0.24), q: richtung([0.25, 0.35, -0.9], [0.5, 0.8, 0.2]) }, stuetz: { p: new THREE.Vector3(-0.2, -0.3, -0.42), q: richtung([-0.15, -0.35, -0.92], [0.15, -0.94, 0.3]) }, tief: { p: new THREE.Vector3(0.13, -0.3, -0.25), q: richtung([-0.2, 0.3, -0.93], [0.85, 0.5, 0.1]) } };
+const WEG = { links: { p: new THREE.Vector3(-0.2, -0.46, -0.24), q: richtung([0.25, 0.35, -0.9], [0.5, 0.8, 0.2]) }, stuetz: { p: new THREE.Vector3(-0.2, -0.3, -0.42), q: richtung([-0.15, -0.35, -0.92], [0.15, -0.94, 0.3]) }, halte: { p: new THREE.Vector3(-0.2, -0.17, -0.4), q: richtung([0.42, 0.2, -0.88], [-0.15, -0.95, -0.25]) }, kamera: { p: new THREE.Vector3(-0.185, -0.1, -0.36), q: richtung([0.35, 0.55, -0.76], [-0.9, 0.2, -0.3]) }, tief: { p: new THREE.Vector3(0.13, -0.3, -0.25), q: richtung([-0.2, 0.3, -0.93], [0.85, 0.5, 0.1]) } };
+const LEER = { rotor: 2, zettel0: 0.8, zettel1: -0.8, zettel2: 0.7, herz: 0.6, rad1: 0.5, rad2: 0.5, ring: 0.25, nudelring: 0.5, zeiger: 0.6, auge: 0.2 }; // Zierteile, die nach einem Schuss kurz nachschwingen
 const KLINGE = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), 68 * PI / 180), KLINGE_IV = KLINGE.clone().invert(); // Lage der Klinge im Messermodell (messer.js)
 const HOCH = new THREE.Vector3(0, 1, 0), RING = [0, -0.107, 0.025], FADEN = new THREE.Vector3(0.012, -0.045, 0), KNAUF = new THREE.Vector3(0, -0.118, 0.048);
 const zeigend = (seite, vor, ruecken) => { const h = haltung(); h.quat.copy(richtung(vor, ruecken)); h.w.set(F([0.02, 0.08, 0.1, 0.08], [0, 1.2, 1.4, 0.8], [-0.02, 1.25, 1.45, 0.8], [-0.04, 1.3, 1.45, 0.8], [0, 0.5, 0.6, 0.5])); const k = handKapseln(h, seite), o = 11 * 4; return { h, spitze: new THREE.Vector3(k[o], k[o + 1], k[o + 2]) }; };
@@ -174,24 +179,43 @@ export function createEgoWaffe({ camera, scene = null, modell = weaponModel, sou
     if (akt.klingeN) pT.set(0, (Math.random() - 0.5) * 0.02, -0.01 - u * 0.11).applyMatrix4(akt.klingeN.matrixWorld); else if (art === 'strom' && T.magazin) pT.set((Math.random() - 0.5) * 0.03, -0.03 - u * 0.05, (Math.random() - 0.5) * 0.05).applyMatrix4(T.magazin.o.matrixWorld); else pT.set((Math.random() - 0.5) * 0.05, 0.03, 0.05 - (ans.t % 0.4) / 0.4 * 0.5 - u * 0.05).applyMatrix4(akt.w.matrixWorld);
     ansehenTeilchen(p, art, pT);
   };
+  // Waffen-Skins: Szene je Satz, bewegliche Werte der Oberfläche und Zierteile (haut.js, zierrat.js, satzSzenen.js)
+  const szenen = new Map(), sz = { anker: new THREE.Vector3(), quer: new THREE.Quaternion(), m: new THREE.Matrix4(), hand: new THREE.Vector3(), griff: new THREE.Vector3(), laenge: null, gross: 1, g: 0, welt: [0, 0, 0], teilchen: null }, qLinks = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -PI / 2);
+  function hautSetzen(e, dt) {
+    const H = ans.haut, an = ans.an && ans.def.satz === e.satz, nachgluehen = exp(-schussT * 2.6) * (schussT < 3 ? 1 : 0), W = sz.welt; W[0] = W[1] = hautWelt.value; W[2] = 0;
+    if (an && ans.def.welt) { let l = hautWelt.value; for (const [a, b, n] of ans.def.welt) { const z = n === ans.def.welt.length - 1 ? hautWelt.value : (hautWelt.value + 1 + n * 3) % 11; if (ans.t >= a && ans.t < b) { W[0] = l; W[1] = z; W[2] = (ans.t - a) / (b - a); break; } if (ans.t >= b) { l = z; W[0] = W[1] = l; } } if (ans.stopp) { W[0] = W[1] = hautWelt.value; W[2] = 0; } }
+    for (const h of e.haut) { h.h1.value.set(an ? H.kraft : 0, an ? H.lauf : 0, nachgluehen, an ? H.weg : 0); h.h2.value.set(an ? H.schmelz : 0, W[0], W[1], e.satz === 'roentgen' ? (an ? H.spreiz : 0) : W[2]); }
+    const ohne = an && !ans.stopp && !!ans.def.ohneA && ans.t > ans.def.ohneA[0] && ans.t < ans.def.ohneA[1]; for (const o of e.zierA) o.visible = !ohne; const fest = !an || H.weg < 0.45 && H.schmelz < 0.2; for (const o of e.glas) o.visible = fest;
+    for (const n in e.zier) stelle(e.zier, n, (an ? ans.zier[n] || 0 : 0) + (LEER[n] ? nachgluehen * LEER[n] : 0));
+  }
+  function szeneZeigen(e) {
+    for (const [n, s] of szenen) if (n !== e.satz || !ans.an || ans.t < ans.def.szene) s.ruhe(); if (!e.satz || !ans.an || ans.t < ans.def.szene) return;
+    const q = traeger.quaternion; sz.m.compose(e.w.position, e.w.quaternion, einh).premultiply(m1.compose(traeger.position, q, einh)); sz.anker.copy(e.anker).applyMatrix4(sz.m); sz.quer.copy(q).multiply(e.w.quaternion).multiply(qLinks); sz.hand.set(0, 0, -0.1).applyQuaternion(hL.quat).add(hL.pos).applyQuaternion(q).add(traeger.position); sz.griff.set(0, 0, -0.07).applyQuaternion(hR.quat).add(hR.pos).applyQuaternion(q).add(traeger.position); sz.laenge = e.lang; sz.gross = e.gross; sz.g = ans.g; sz.teilchen = dTeil; szenen.get(e.satz).update(ans.t - ans.def.szene, sz);
+  }
   let drache = null; const dK = new THREE.Vector3(), dO = new THREE.Vector3(), dTeil = (art, o) => { const p = partikel?.(); if (p) ansehenTeilchen(p, art, dO.copy(o).applyMatrix4(gruppe.matrixWorld)); }; // Drache des Creator-Karambits (drache.js)
   const hA = haltung(), hB = haltung(), hR = haltung(), hL = haltung(), qE = new THREE.Quaternion(), eE = new THREE.Euler(), p1 = new THREE.Vector3(), p2 = new THREE.Vector3(), p3 = new THREE.Vector3(), ellR = new THREE.Vector3(), ellL = new THREE.Vector3(), m1 = new THREE.Matrix4(), m2 = new THREE.Matrix4(), einh = new THREE.Vector3(1, 1, 1);
 
   function hole(id, def) {
     const k = schluessel(id, def.auf); if (speicher.has(k)) return speicher.get(k); // Waffe samt Aufsätzen (def.auf)
-    const w = modell(id, def.auf), a = def.nah ? analysiereMesser(w) : analysiere(w, def), T = waffenteile(w), ruhe = {};
+    const [wid, satz = null] = id.split('@'), w = modell(wid, def.auf, satz), a = def.nah ? analysiereMesser(w) : analysiere(w, def), T = waffenteile(w), ruhe = {};
     for (const n in T) { T[n].o.updateMatrix(); ruhe[n] = new THREE.Matrix4(); let p = T[n].o; ruhe[n].copy(p.matrix); while ((p = p.parent) && p !== w) { p.updateMatrix(); ruhe[n].premultiply(p.matrix); } ruhe[n].invert(); }
     w.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; o.frustumCulled = false; o.material = egoMaterial(o.material); } });
-    const e = { id, k, def, w, ...a, T, ruhe, off: def.nah ? { hip: new THREE.Vector3(0.15, -0.165, -0.4), sight: new THREE.Vector3(), auge: 0.4 } : weaponOffsets(w, def.zoom || 1), klinge: def.nah && w.userData.klappt ? w.getObjectByName('klinge') : null, klingeN: def.nah ? w.getObjectByName('klinge') : null, schenkel: def.nah ? w.getObjectByName('schenkel') : null }; if (def.nah) e.licht = klingenLicht(e.klingeN.children[0].material); if (e.schenkel) e.schenkelOrt = e.schenkel.position.clone(); if (ansehenVon(id).drache) drache ??= createDrache(gruppe); speicher.set(k, e); return e;
+    const e = { id, k, def, w, ...a, T, ruhe, off: def.nah ? { hip: new THREE.Vector3(0.15, -0.165, -0.4), sight: new THREE.Vector3(), auge: 0.4 } : weaponOffsets(w, def.zoom || 1), klinge: def.nah && w.userData.klappt ? w.getObjectByName('klinge') : null, klingeN: def.nah ? w.getObjectByName('klinge') : null, schenkel: def.nah ? w.getObjectByName('schenkel') : null }; if (def.nah) e.licht = klingenLicht(e.klingeN.children[0].material); if (e.schenkel) e.schenkelOrt = e.schenkel.position.clone(); if (ansehenVon(id).drache) drache ??= createDrache(gruppe);
+    if (satz) {
+      const l = new Set(); e.satz = satz; e.zierA = []; e.glas = [];
+      w.traverse(o => { if (o.name === 'zierA' && !o.userData.rechts) e.zierA.push(o); if (!o.isMesh) return; if (o.material.name?.startsWith('haut')) l.add(o.material); else e.glas.push(o); });
+      e.haut = [...l].map(hautWerte); e.zier = zierTeile(w); e.anker = new THREE.Vector3(...(w.userData.anker || [0, 0.02, -0.05])); e.gross = (w.userData.anker?.[3] ?? 0.012) * 140; e.lang = LANG[wid]; if (!szenen.has(satz)) szenen.set(satz, createSzene(gruppe, satz));
+    }
+    speicher.set(k, e); return e;
   }
   function einsetzen(e) {
-    ans.ende(true); leuchte(); faden.visible = false; if (akt) { akt.w.position.set(0, 0, 0); akt.w.quaternion.identity(); traeger.remove(akt.w); } akt = e; wdef = e?.def ?? null; laden.stop(); rZ.null(); rX.null(); rY.null(); rR.null(); hs.setze(e && !e.def.nah ? e.id : null, e?.def.sound); schussT = 9; zufall = 0; nahB = null; links.gruppe.visible = !e?.def.nah;
+    ans.ende(true); leuchte(); faden.visible = false; if (akt) { akt.w.position.set(0, 0, 0); akt.w.quaternion.identity(); traeger.remove(akt.w); } akt = e; wdef = e?.def ?? null; laden.stop(); rZ.null(); rX.null(); rY.null(); rR.null(); hs.setze(e && !e.def.nah ? e.id.split('@')[0] : null, e?.def.sound); schussT = 9; zufall = 0; nahB = null; links.gruppe.visible = !e?.def.nah;
     if (e) { if (e.def.nah) sound?.messer?.('ziehen'); traeger.add(e.w); laden.port.copy(e.port); laden.def = e.def; }
   }
   function leuchte() { const l = akt?.licht; if (!l) return; const f = ans.def?.licht?.farbe; if (f) l.farbe.value.setRGB(f[0], f[1], f[2]); l.wert.value.set(ans.lauf[0], ans.an ? ans.lauf[1] : 0, ans.an ? ans.glut : 0); }
   /** Handziel beim Ansehen: feste Orte im Bild, Ziele am Messer oder die Griffe vom Nachladen. */
   function ansGriff(name, seite, z) {
-    if (name === 'vorn' && akt.def.nah || name === 'weg' || name === 'tief' || name === 'stuetz') { const o = WEG[name] || WEG.links; qT.copy(traeger.quaternion).invert(); z.pos.copy(o.p).sub(traeger.position).applyQuaternion(qT); z.quat.multiplyQuaternions(qT, o.q); z.w.set(LOCKER); return z; }
+    if (name === 'vorn' && akt.def.nah || name === 'weg' || name === 'tief' || name === 'stuetz' || name === 'halte' || name === 'kamera') { const o = WEG[name] || WEG.links; qT.copy(traeger.quaternion).invert(); z.pos.copy(o.p).sub(traeger.position).applyQuaternion(qT); z.quat.multiplyQuaternions(qT, o.q); z.w.set(LOCKER); return z; }
     const Z = akt.Z;
     if (name === 'finger') { z.w.set(Z.finger.h.w); z.quat.multiplyQuaternions(akt.w.quaternion, Z.finger.h.quat); z.pos.set(-0.004 - ans.finger[1] / 1000, 0, -ans.finger[0] / 1000).applyQuaternion(KLINGE).applyQuaternion(akt.w.quaternion).add(akt.w.position); z.pos.sub(pT.copy(Z.finger.spitze).applyQuaternion(akt.w.quaternion)); return z; }
     if (name === 'spitze') { z.w.set(Z.spitze.h.w); z.quat.copy(Z.spitze.h.quat); z.pos.copy(KNAUF).sub(Z.spitze.spitze); z.pos.x += ans.frei[3]; z.pos.y += ans.frei[4]; z.pos.z += ans.frei[5]; return z; }
@@ -219,7 +243,7 @@ export function createEgoWaffe({ camera, scene = null, modell = weaponModel, sou
       const e = id ? hole(id, def) : null; if (!akt) { einsetzen(e); neu = undefined; wechsel = 0.14; } else { if (neu === undefined) wechsel = 0; neu = e; }
     },
     /** Modell und Griffpunkte vorab berechnen (sonst beim ersten Aufheben, einmalig einige 10 ms). */
-    vorbereiten(id, def) { hole(id, def); },
+    vorbereiten(id, def) { return hole(id, def).w; },
     /** Jackenfarbe des Skins für die Ärmel. */
     setAermel(hex) { const c = new THREE.Color(hex), h = {}; c.getHSL(h, THREE.SRGBColorSpace); stoffMat.color.setHSL(h.h, min(h.s, 0.2 + h.s * 0.3), min(0.03 + h.l * 0.68, 0.6), THREE.SRGBColorSpace); },
     schuss() {
@@ -238,7 +262,7 @@ export function createEgoWaffe({ camera, scene = null, modell = weaponModel, sou
     nachladen(def, ammo) { munition = ammo; laden.start(def, ammo); if (!def.rl || def.rl !== 'shell') munition = def.mag ?? Infinity; api.leer = ammo <= 0; },
     /** z = { zielen, tempo, sprint, ducken, boden, laden, yaw, pitch, phase, sichtbar, t, wand? (0..1 Wand nah), nah?, dazu aus haltungsbild.js liegen, stuetz, rutsch, hub } */
     update(dt, z) {
-      dt = min(dt, 0.1); zeit += dt; letztes = z; gruppe.visible = z.sichtbar !== false && !!akt; schussT += dt;
+      dt = min(dt, 0.1); zeit += dt; hautZeit.value += dt; letztes = z; gruppe.visible = z.sichtbar !== false && !!akt; schussT += dt;
       // Waffenwechsel: 0 → 0,14 s herunter, dann die neue herauf
       if (neu !== undefined) { wechsel += dt; if (wechsel >= 0.14) { einsetzen(neu); neu = undefined; } } else if (wechsel < 1) wechsel += dt;
       const unten = neu !== undefined ? sanft(wechsel / 0.14) : 1 - sanft((wechsel - 0.14) / 0.34);
@@ -316,6 +340,7 @@ export function createEgoWaffe({ camera, scene = null, modell = weaponModel, sou
         const d = ans.def, t = ans.t, g = ans.g;
         if (d.links) { spur(d.links, t, 'vorn', aL); ansGriff(aL.von, -1, hF); if (aL.w > 0) { ansGriff(aL.nach, -1, hG); mischeHaltung(hB, hF, hG, aL.w); hB.pos.y -= sin(aL.w * PI) * 0.03; } else mischeHaltung(hB, hF, hF, 0); if (nah) { if (g < 1) ansGriff('weg', -1, hL); mischeHaltung(hL, g < 1 ? hL : hB, hB, g); } else mischeHaltung(hL, hL, hB, g); }
         if (nah) links.gruppe.visible = !!d.links && (aL.w > 0.01 || aL.von !== 'vorn' && aL.von !== 'weg');
+        if (ans.mit > 0) { hB.w.set(hL.w); hB.pos.copy(hL.pos).applyQuaternion(e.w.quaternion).add(e.w.position); hB.quat.multiplyQuaternions(e.w.quaternion, hL.quat); mischeHaltung(hL, hL, hB, ans.mit * g); }
         if (d.rechts) { spur(d.rechts, t, 'griff', aR); ansGriff(aR.von, 1, hF); if (aR.w > 0) { ansGriff(aR.nach, 1, hG); mischeHaltung(hB, hF, hG, aR.w); } else mischeHaltung(hB, hF, hF, 0); mischeHaltung(hR, hR, hB, g); }
         if (ans.auf > 0 && !(d.rechts && aR.w === 1 && aR.nach !== 'griff')) oeffne(hR, ans.auf * (d.rechts ? aR.nach === 'griff' ? aR.w || 1 : 1 - aR.w : 1), 1);
       } else if (nah) links.gruppe.visible = nied > 0.02;
@@ -325,6 +350,7 @@ export function createEgoWaffe({ camera, scene = null, modell = weaponModel, sou
       const stossZ = klemm(rZ.x + (nah ? 0 : H[5]), 0, 0.12) * frei; // Ellbogen geben beim Rückstoß nach
       ellR.set(0.27 + stossZ * 0.4 + (kurz ? 0.05 : -0.01) * ziel - spr * 0.02, -0.42 - (kurz ? 0.08 * ziel : 0) - unten * 0.2, (kurz ? 0.10 - 0.12 * ziel : 0.10) + stossZ * 0.8).applyMatrix4(m2); ellL.set(-0.22 - (kurz ? 0.04 * ziel : 0), -0.43 - (kurz ? 0.06 * ziel : 0) - unten * 0.2, kurz ? 0.02 - 0.05 * ziel : -0.06).applyMatrix4(m2);
       rechts.setze(hR, ellR, nah ? 1.3 : 0.95); links.setze(hL, ellL);
+      if (e.satz) hautSetzen(e, dt); if (szenen.size) szeneZeigen(e);
     },
     /** Mündung im Weltraum. */
     muendung(ziel) { if (!akt) return ziel.setFromMatrixPosition(camera.matrixWorld); traeger.updateMatrix(); akt.w.updateWorldMatrix(true, false); return ziel.fromArray(akt.w.userData.muzzle || [0, 0.02, -0.5]).applyMatrix4(akt.w.matrixWorld); },

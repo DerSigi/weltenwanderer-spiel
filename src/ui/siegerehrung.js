@@ -1,4 +1,5 @@
 // Siegerehrung: Nach einem Sieg in einem Team-Modus steht das ganze Siegerteam auf der Bühne der Lobby (buehne.js), jeder in seiner Siegespose.
+// Sie stehen im Basislager vor dem Portal, dahinter liegt die Welt, auf der gespielt wurde: portal(offen) öffnet es (lobby.js).
 // kopf(ausweis) und titel(id) liefern Profilbild und Titel der Spielerkarte (ausweis.js).
 // Der Server schickt mit `end` die Liste `sieger` (src/net/siegerehrung.js). Ablauf: Blende → Kamerafahrt → alle im Bild mit Namen →
 // weiter() bzw. nach EHRUNG_MS: Das Team rückt nach rechts und links erscheint die Tabelle (Endbildschirm in main.js). stopp() räumt auf.
@@ -27,11 +28,11 @@ export function plaetze(n) {
 }
 
 /** buehne() → Bühne der Lobby oder null, esc = HTML maskieren */
-export function createSiegerehrung({ buehne, esc, kopf = () => '', titel = () => '' }) {
+export function createSiegerehrung({ buehne, esc, kopf = () => '', titel = () => '', portal = () => {} }) {
   const el = document.createElement('div'); el.id = 'ehrung'; el.hidden = true;
   el.innerHTML = '<div class="kopf"><small></small><b></b><span></span></div><div class="namen"></div><p class="hinweis">' + kbd('Space') + ' Weiter zur Tabelle</p><i class="blende"></i>'; document.body.appendChild(el);
   const namen = el.querySelector('.namen'), blende = el.querySelector('.blende'), v = new THREE.Vector3();
-  let B = null, gruppe = null, figuren = [], offen = [], t = 0, breit = 0, reihen = 1, fertig = null, seite = 0, rand = 0, vorherSichtbar = null, podest = null;
+  let B = null, gruppe = null, figuren = [], offen = [], t = 0, breit = 0, reihen = 1, fertig = null, geoeffnet = false, seite = 0, rand = 0, vorherSichtbar = null, podest = null;
 
   function bauePodest(n) {
     const g = new THREE.Group(), stahl = B.material.stahl, gelb = B.material.gelb;
@@ -45,7 +46,7 @@ export function createSiegerehrung({ buehne, esc, kopf = () => '', titel = () =>
   }
   function baue(s, i, [x, y, z, r]) {
     const f = buildSkinnedPlayer({ THREE, toon, palette, mesh, rng: makeRng(Math.abs(s.id) * 31 + 7) }, skinById(s.skin), s.color), pose = poseById(s.siegpose) || poseById(KATEGORIEN.pose.standard);
-    f.traverse(o => { if (o.isMesh) o.castShadow = true; }); ruesten(f, pose);
+    f.traverse(o => { if (o.isMesh) o.castShadow = true; }); ruesten(f, pose, s.skin);
     const p = r ? new THREE.Group() : B.platz(gruppe, x, z, false); if (r) { p.position.set(x, y, z); gruppe.add(p); }
     f.rotation.y = Math.PI - x * 0.07; p.add(f);
     figuren.push({ f, pose, leben: new Leben(f.userData.parts, s.id, { buehne: true }), ab: BLENDE + 0.25 + (i % REIHE) * 0.22 + r * 0.35, tag: null, s, r });
@@ -84,9 +85,9 @@ export function createSiegerehrung({ buehne, esc, kopf = () => '', titel = () =>
     /** m = Nachricht `end`; text = { ort, titel, unter, sieg }; danach = wird einmal aufgerufen, wenn die Tabelle kommen soll. false = nicht möglich */
     start(m, text, ich, danach) {
       B = buehne(); if (!B || !m.sieger?.length) return false;
-      E.stopp(); E.aktiv = true; E.danach = danach; fertig = false; t = 0; E.bis = performance.now() + EHRUNG_MS - 300; seite = 1; rand = m.modus ? 0.6 : 0.4; const P = plaetze(m.sieger.length);
+      E.stopp(); E.aktiv = true; E.danach = danach; E.sieg = !!text.sieg; geoeffnet = fertig = false; t = 0; E.bis = performance.now() + EHRUNG_MS - 300; seite = 1; rand = m.modus ? 0.6 : 0.4; const P = plaetze(m.sieger.length);
       breit = Math.max(...P.map(p => Math.abs(p[0]))); reihen = P.at(-1)[3] + 1;
-      vorherSichtbar = B.figuren.children.map(o => [o, o.visible]); for (const o of B.figuren.children) o.visible = false;
+      B.drehe(0); vorherSichtbar = B.figuren.children.map(o => [o, o.visible]); for (const o of B.figuren.children) o.visible = false;
       gruppe = new THREE.Group(); B.figuren.add(gruppe); podest = bauePodest(m.sieger.length); gruppe.add(podest); B.licht(breit, -(reihen - 1) * TIEFE / 2);
       offen = m.sieger.map((s, i) => () => baue(s, i, P[i]));
       el.querySelector('.kopf small').textContent = text.ort; el.querySelector('.kopf b').textContent = text.titel; el.querySelector('.kopf span').textContent = text.unter + (m.mehr ? `, hier ${m.sieger.length} von ${m.sieger.length + m.mehr}` : '');
@@ -99,6 +100,7 @@ export function createSiegerehrung({ buehne, esc, kopf = () => '', titel = () =>
       if (!E.aktiv) return;
       if (offen.length) { for (let i = 0; i < 2 && offen.length; i++) offen.shift()(); if (offen.length) return; [...namen.children].forEach((n, i) => { figuren[i].tag = n; }); dt = 0; } // hinter der schwarzen Blende aufbauen
       dt = Math.min(dt, 0.1); t += dt; blende.style.opacity = 1 - glatt(t / BLENDE);
+      B.lampe.color.setHex(0xd8efe8); B.lampe.position.set(0, 3.6, -5.2); B.lampe.intensity = 95; portal(glatt((t - 0.55) / 1.5)); if (!geoeffnet && t > 0.55) { geoeffnet = true; dispatchEvent(new CustomEvent('ww-klang', { detail: { was: E.sieg ? 'sieg' : 'niederlage' } })); }
       bewege(dt); kamera(dt); B.camera.updateMatrixWorld(); schilder(); B.render(performance.now() / 1000);
       if (performance.now() >= E.bis) E.weiter();
     },

@@ -1,5 +1,6 @@
 // Kartenwahl: Host wechselt in der Lobby die Karte, alle bekommen sie (auch Spätbeitreter),
 // Runde mit Bots auf jeder Karte, danach zurück zur Lindenau-Insel. Start: node tools/test-karten.mjs
+import './probe.mjs';
 import assert from 'node:assert/strict';
 import { Scene } from 'three';
 import { GameServer, LOBBY } from '../src/net/gamelogic.js';

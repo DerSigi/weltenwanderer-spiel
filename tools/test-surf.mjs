@@ -1,7 +1,8 @@
 // Surf-Parcours ohne Browser: Jede Strecke ist schaffbar (Autopilot mit den Eingaben eines Menschen), gleich für alle, bleibt im Luftraum über der Karte,
 // Stücke stehen sich nicht im Weg, die Bewegung hängt nicht an der Bildrate; dazu der Ablauf auf dem Server. Start: node tools/test-surf.mjs [Strecken=40]
+import './probe.mjs';
 import assert from 'node:assert/strict'; import { Strecke, lage, punkt, startplatz, TEMPO, BONUS, sperreTrifft } from '../src/game/surfStrecke.js'; import { SurfLauf, TAKT } from '../src/game/surfPhysik.js'; import { pilot } from './surf-pilot.mjs';
-import { GameServer } from '../src/net/gamelogic.js'; import { MODI, modusById, mitBots, kleineKarte } from '../src/net/modi.js'; import { kartenFuer } from '../src/world/terrain.js';
+import { GameServer } from '../src/net/gamelogic.js'; import { MODI, modusById, teilnehmer, kleineKarte } from '../src/net/modi.js'; import { kartenFuer } from '../src/world/terrain.js';
 const S = { lage, punkt }, N = +process.argv[2] || 40, dreh = (e) => ({ yaw: e.yaw, vor: 0, seite: 0, sprung: false });
 
 // ---------- Strecke ----------
@@ -47,7 +48,7 @@ for (let i = 1; i <= 8; i++) { const l = new SurfLauf(new Strecke(i * 31)), e = 
 { const l = new SurfLauf(new Strecke(5)), e = { ...dreh(l), sprung: true }; l.schritt(e); assert.ok(l.v[1] > 6 && !l.boden, 'springt'); l.setze(0); assert.deepEqual([l.boden, l.tempo], [true, 0]); }
 
 // ---------- Server ----------
-{ const surf = modusById('surf'); assert.ok(MODI.includes(surf) && !mitBots(surf) && !kleineKarte(surf)); assert.deepEqual(kartenFuer(surf), kartenFuer(modusById('royale')), 'läuft auf den großen Karten'); }
+{ const surf = modusById('surf'); assert.ok(MODI.includes(surf) && teilnehmer(surf) === 0 && !kleineKarte(surf)); assert.deepEqual(kartenFuer(surf), kartenFuer(modusById('royale')), 'läuft auf den großen Karten'); }
 {
   let uhr = 1e6; const server = new GameServer(null), post = [[], []]; server.now = () => uhr; const conns = post.map(l => ({ send: (s) => l.push(JSON.parse(s)) })), senden = (i, m) => server.handle(conns[i], m), letzte = (i, t) => post[i].filter(m => m.t === t).at(-1);
   server.join(conns[0], 'Anna', 'wanderer', 'standard'); senden(0, { t: 'settings', spielart: 'surf', botCount: 12 }); senden(0, { t: 'start' }); const phase = letzte(0, 'phase'); assert.equal(phase.modus.id, 'surf'); assert.ok(phase.modus.seed > 0); assert.equal([...server.players.values()].filter(p => p.bot).length, 0, 'keine Bots');

@@ -100,6 +100,7 @@ export class Bombenmodus extends Modus {
     if (p.bot) p.ai.neu(p.state.w);
     this.game.broadcast({ t: 'respawn', id: p.id, p: p.state.p, y: p.state.y, waffen: [p.besitz.haupt, p.besitz.neben], sh: p.shield, gadget: p.besitz.gadget, runde: this.nr });
   }
+  nachruecken() {} // ein Leben je Runde: Bots kommen erst zur nächsten Runde (auffuellen)
   beitreten(p) {
     this.aufnehmen(p); p.vorher = { geld: p.geld, besitz: structuredClone(p.besitz) };
     if (this.phase === 'kauf') { this.auffuellen(); this.einsteigen(p); }
@@ -148,7 +149,7 @@ export class Bombenmodus extends Modus {
     const g = this.game; if (!v.alive) return; const fremd = by && by !== v && by.team !== v.team;
     v.alive = false; v.tode = (v.tode || 0) + 1; v.wieder = Infinity; v.shield = 0; this.abbrechen(v); v.besitz = neuerBesitz();
     if (fremd) { by.kills++; by.punkte += 2; this.bezahlen(by, SOLD.abschuss); this.geldMelden(by); }
-    g.broadcast({ t: 'kill', killer: fremd ? by.id : 0, victim: v.id, w: w || null, kills: by ? by.kills : 0, place: 0 });
+    g.broadcast({ t: 'kill', killer: fremd ? by.id : 0, victim: v.id, w: w || null, ...(v.kopf && fremd && { kopf: 1 }), kills: by ? by.kills : 0, place: 0 });
     this.bombeFallen(v); this.neu = true; this.pruefen();
   }
 
