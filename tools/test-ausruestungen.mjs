@@ -1,4 +1,4 @@
-// Gespeicherte Ausrüstungen (Form, Zusammenführen), Merkliste und Klang je Mitspieler (ohne Browser). Im Browser: test-komfort-browser.mjs - 640 lobby
+// Gespeicherte Ausrüstungen (Form, Zusammenführen), Merkliste und Klang je Mitspieler (ohne Browser). Im Browser: test-komfort-browser.mjs - 640 ende
 import assert from 'node:assert/strict';
 import { cleanSets, mergeSets, PLAETZE, NAME_LAENGE } from '../src/net/ausruestungen.js';
 import { cleanProfil, mergeProfil } from '../src/net/profile.js';
