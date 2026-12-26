@@ -1,5 +1,6 @@
 // Trefferanzeige, FPS-Anzeige und Sturz einer Leiche aus dem Helikopter im Browser (Solo-Runde mit einem Bot).
 // node build.mjs && node tools/test-treffer-browser.mjs [Bildordner] [Grafikstufe]   (braucht Playwright)
+import './probe.mjs';
 import { createRequire } from 'node:module'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const HTML = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../dist/index.html'), ORDNER = process.argv[2], STUFE = process.argv[3] || 'niedrig', fehler = [], t0 = Date.now();
@@ -12,9 +13,9 @@ const bis = async (f, was, ms = 30000) => { try { await p.waitForFunction(f, nul
 // Bild: Spielzeit anhalten, einmal zeichnen, aufnehmen
 const bild = async (n) => { if (!ORDNER) return; await w(() => new Promise(f => { window.__bild = f; })); await p.screenshot({ path: `${ORDNER}/treffer-${n}.jpg`, type: 'jpeg', quality: 90, timeout: 60000 }); await w(() => { window.__halt = false; }); };
 try {
-  await p.goto(`file://${HTML}?grafik=${STUFE}&test=1`);
+  await p.goto(`file://${HTML}?grafik=${STUFE}&test=1&bots=1`);
   await w(() => { const g = __ww.grafik, r = g.render; g.render = (dt, s) => { const f = window.__bild; if (!f) return; window.__bild = null; r(dt, s); f(); }; });
-  await p.fill('#pname', 'Tester'); await p.fill('#bots', '1'); await bis(() => /^\d+ FPS$/.test(document.querySelector('#fps').textContent), 'FPS-Anzeige in der Lobby'); if (ORDNER) await p.screenshot({ path: `${ORDNER}/treffer-lobby.jpg`, type: 'jpeg' });
+  await p.fill('#pname', 'Tester'); await bis(() => /^\d+ FPS$/.test(document.querySelector('#fps').textContent), 'FPS-Anzeige in der Lobby'); if (ORDNER) await p.screenshot({ path: `${ORDNER}/treffer-lobby.jpg`, type: 'jpeg' });
   await p.click('#startbtn'); await bis(() => __ww.me.id && document.querySelector('#intro.connected'), 'beigetreten');
   await w(() => document.activeElement?.blur()); await p.keyboard.press('F4'); await bis(() => document.querySelector('#grafikSet:not([hidden])'), 'F4');
   await w(() => document.querySelector('[data-c=fps]').click()); pruef(await w(() => document.querySelector('#fps').hidden && localStorage.getItem('ww-fps') === '0'), 'FPS-Anzeige aus');

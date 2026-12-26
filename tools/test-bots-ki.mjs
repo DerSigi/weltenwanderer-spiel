@@ -1,6 +1,7 @@
 // Bot-KI im Battle Royale: Persönlichkeiten, Landung ohne Waffe, Truhen, Wege in Häuser, Seilwinde und Seilrutsche, Auffüllen des
 // eigenen Teams, Folgen, Markierung, Chat, Aufhelfen.
 // Start: node tools/test-bots-ki.mjs [Karte]
+import './probe.mjs';
 import '../src/net/modi.js'; // zuerst, wie im Browser: ein Ladekreis über gamelogic.js bricht hier sofort ab
 import assert from 'node:assert/strict';
 import { Scene } from 'three';

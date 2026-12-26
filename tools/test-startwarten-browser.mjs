@@ -1,5 +1,6 @@
 // Rundenstart wartet auf alle: Zwei Freunde in einer Lobby, Ben lädt langsam. Braucht Playwright und einen fertigen Build:
 // node build.mjs && node tools/test-startwarten-browser.mjs [Bildordner]
+import './probe.mjs';
 import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { spawn } from 'node:child_process'; import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url';
 const { chromium } = createRequire(import.meta.url)('playwright'), BILDER = process.argv[2], ordner = fs.mkdtempSync(path.join(os.tmpdir(), 'ww-startwarten-')), port = 20000 + Math.floor(Math.random() * 20000), t0 = Date.now();
 if (BILDER) fs.mkdirSync(BILDER, { recursive: true });

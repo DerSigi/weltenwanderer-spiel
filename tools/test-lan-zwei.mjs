@@ -3,6 +3,7 @@
 //   node build.mjs && node tools/test-lan-zwei.mjs [port]      (startet und beendet den Server selbst)
 //   node tools/test-lan-zwei.mjs ws://192.168.1.23:8080/ws     (laufender Server, z. B. auf dem Host im LAN)
 // Mit KURZ=1 entfällt das Warten auf die erste Zonenverkleinerung (~2 Minuten).
+import './probe.mjs';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';

@@ -19,7 +19,7 @@ async function spiel(art, bots, team = 1) {
     server: (code) => w(`(() => { const S = __ww.net.server, M = S.modus, ich = S.players.get(__ww.me.id), bots = [...S.players.values()].filter(q => q.bot && q.alive && q.team !== ich.team); return (() => { ${code} })(); })()`),
     stand: () => w(() => ({ aktiv: __ww.wiederholung.killcam, lebt: __ww.me.alive, schaut: __ww.me.spectate, geister: [...__ww.remotes.values()].filter(r => r.geist).length, versteckt: [...__ww.remotes.values()].filter(r => r.versteckt).length, zeit: performance.now() })),
   };
-  await p.goto(`file://${HTML}?grafik=niedrig&test=1`); await p.fill('#pname', 'Torben'); await p.fill('#bots', String(bots)).catch(() => {}); await p.waitForTimeout(1200); await p.click('#startbtn'); await S.bis(() => __ww.me.id && document.querySelector('#intro.connected'), art + ': beigetreten');
+  await p.goto(`file://${HTML}?grafik=niedrig&test=1&bots=${bots}`); await p.fill('#pname', 'Torben'); await p.waitForTimeout(1200); await p.click('#startbtn'); await S.bis(() => __ww.me.id && document.querySelector('#intro.connected'), art + ': beigetreten');
   await w(() => { const g = __ww.grafik, r = g.render; let n = 0; g.render = (dt, s) => { if (n++ === 0 || window.__bild) { for (let i = window.__bild ? 5 : 0; i >= 0; i--) r(window.__bild ? 0.4 : dt, s); /* Belichtung einpendeln */ const f = window.__bild; window.__bild = 0; if (f) requestAnimationFrame(() => f()); } }; });
   await S.server(`S.handle(ich.conn, { t: 'settings', botCount: ${bots}, teamSize: ${team} })`); await w(() => document.activeElement?.blur()); await p.keyboard.press('Enter'); return S;
 }

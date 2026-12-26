@@ -1,6 +1,7 @@
 // Lobby im Browser gegen den echten Server: Team vor dem Beitreten, Auswahl für Gäste und Anführer, nächste Runde während einer
 // laufenden einstellen, keine Kampfgeräusche im Lobby-Bildschirm, Freundemenü ein- und ausklappen.
 // Braucht Playwright und einen fertigen Build: node build.mjs && node tools/test-lobby-auswahl.mjs [Bildordner]
+import './probe.mjs';
 import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 import { spawn } from 'node:child_process'; import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url';
 import { waehleArt } from './spielart-waehlen.mjs';
@@ -49,7 +50,7 @@ try {
   await kai.click('#lbParty [data-act=modus1]'); await bis(kai, () => __ww.game.teamSize === 1 && !document.querySelector('#lbParty .lb-team'), 'Solo ohne Teams'); ok('Battle Royale: gemeinsames Team in Duos, keins in Solo');
 
   // Runde läuft, Kai ist raus und im Lobby-Bildschirm
-  await waehleArt(kai, '#lbParty', 'dm'); await kai.fill('#lbParty .botzahl', '0'); await bis(kai, () => __ww.game.spielart === 'dm' && __ww.game.botCount === 0, 'Deathmatch ohne Bots'); await kai.click('#lbParty [data-act=start]');
+  await waehleArt(kai, '#lbParty', 'dm'); await kai.evaluate(() => __ww.net.send({ t: 'settings', botCount: 0 })); await bis(kai, () => __ww.game.spielart === 'dm' && __ww.game.botCount === 0, 'Deathmatch ohne Bots'); await kai.click('#lbParty [data-act=start]');
   for (const p of [kai, ben]) await bis(p, () => __ww.game.phase === 'match' && !__ww.lobby.visible && __ww.me.alive, 'Runde läuft');
   const schuesse = () => ben.evaluate(async () => { const { me, net } = __ww, a = [me.pos.x, me.pos.y + 1.6, me.pos.z]; for (let i = 0; i < 6; i++) { net.send({ t: 'shot', w: 'grenzer', a, b: [a[0] + 20, a[1], a[2]] }); await new Promise(f => setTimeout(f, 200)); } });
   await kai.evaluate(() => Promise.resolve(__ww.sound.init())); const imSpiel = await pegel(kai, schuesse); assert(imSpiel > 0.001, 'Kontrolle: im Spiel sind Schüsse zu hören, ' + imSpiel);
@@ -58,10 +59,10 @@ try {
   const menue = await pegel(kai, () => kai.evaluate(() => __ww.sound.click(1500, 0.06, 0.3))); assert(menue > 0.001, 'Menüklänge bleiben hörbar'); ok(`Schüsse im Spiel ${imSpiel.toFixed(3)}, in der Lobby ${inLobby.toFixed(5)}`);
 
   // Nächste Runde einstellen, während Ben noch spielt
-  await waehleArt(kai, '#lbParty', 'koth'); await kai.click('#lbParty [data-act=mapNext]'); await kai.fill('#lbParty .botzahl', '3'); const ziel = await kai.evaluate(() => document.querySelector('#lbParty .karte b').textContent);
+  await waehleArt(kai, '#lbParty', 'koth'); await kai.click('#lbParty [data-act=mapNext]'); const ziel = await kai.evaluate(() => document.querySelector('#lbParty .karte b').textContent);
   assert.equal(await an(kai, '#lbParty [data-art=koth]'), 'true'); assert(await ben.evaluate(() => __ww.game.phase === 'match' && __ww.game.spielart === 'dm'), 'Bens Runde bleibt, wie sie ist'); await bild(kai, 'naechste-runde');
   await ben.evaluate(() => __ww.net.send({ t: 'returnLobby', aufgeben: 1 }));
-  for (const p of [kai, ben]) await bis(p, k => __ww.game.phase === 'lobby' && __ww.game.spielart === 'koth' && __ww.game.botCount === 3 && document.querySelector('#lbParty .karte b').textContent === k, 'nächste Runde übernommen', ziel);
+  for (const p of [kai, ben]) await bis(p, k => __ww.game.phase === 'lobby' && __ww.game.spielart === 'koth' && document.querySelector('#lbParty .karte b').textContent === k, 'nächste Runde übernommen', ziel);
   ok('nächste Runde vorgemerkt und übernommen: King of the Hill, ' + ziel);
   assert.deepEqual(fehler, []); console.log('OK · Auswahl, Ruhe und Freundemenü in der Lobby');
 } catch (e) { console.error(e); console.log(fehler.join('\n')); process.exitCode = 1; } finally { await b.close(); await new Promise(f => { s.on('exit', f); s.kill(); }); fs.rmSync(ordner, { recursive: true, force: true }); }

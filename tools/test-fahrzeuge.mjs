@@ -1,5 +1,6 @@
 // Fahrzeuge: Stellplätze, Einsteigen, Sitze, Fahren, Aufprall, Überfahren, Explosion, Bots als Fahrer und Piloten.
 // Start: node tools/test-fahrzeuge.mjs [bots] [Karte]   (bots = ausführliche Ausgabe der Bot-Runde)
+import './probe.mjs';
 import assert from 'node:assert/strict';
 import { Scene } from 'three';
 import { GameServer } from '../src/net/gamelogic.js';

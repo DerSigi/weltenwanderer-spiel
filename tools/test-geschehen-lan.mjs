@@ -1,5 +1,6 @@
 // Aufträge, Reisepass und Rückkehr mit fünf Spielern über den echten WebSocket-Server: Wer sieht was, wer bekommt was?
 // node tools/test-geschehen-lan.mjs [port]   (dauert gut 20 s, baut den Server in einen Zwischenordner, startet und beendet ihn selbst)
+import './probe.mjs';
 import { spawn } from 'node:child_process'; import { fileURLToPath } from 'node:url'; import path from 'node:path'; import { createRequire } from 'node:module'; import fs from 'node:fs'; import os from 'node:os'; import * as esbuild from 'esbuild';
 const WebSocket = createRequire(import.meta.url)('ws'), wurzel = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), PORT = process.argv[2] || '8197';
 const ordner = fs.mkdtempSync(path.join(os.tmpdir(), 'ww-geschehen-')), datei = path.join(ordner, 'server.cjs'); await esbuild.build({ entryPoints: [path.join(wurzel, 'src/net/start.js')], bundle: true, platform: 'node', format: 'cjs', outfile: datei, logLevel: 'error' });

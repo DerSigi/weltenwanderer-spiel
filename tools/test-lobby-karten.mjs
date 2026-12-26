@@ -10,7 +10,7 @@ await p.addInitScript(() => { HTMLCanvasElement.prototype.requestPointerLock = (
 p.on('pageerror', e => fehler.push('Ausnahme: ' + e.stack.slice(0, 600)));
 const w = (f, a) => p.evaluate(f, a), pruef = (ok, was, info = '') => { if (!ok) offen++; console.log(((Date.now() - t0) / 1000).toFixed(0).padStart(4) + ' s', ok ? 'ok    ' : 'FEHLER', was, info); };
 const text = (s) => p.locator(s).first().textContent(), bild = async (n) => { if (ORDNER) await p.screenshot({ path: `${ORDNER}/${n}.jpg`, type: 'jpeg', quality: 90 }); };
-const laden = async () => { await p.goto(`file://${HTML}?grafik=niedrig&test=1`); await p.waitForSelector('#lbMapName'); await p.waitForTimeout(800); };
+const laden = async () => { await p.goto(`file://${HTML}?grafik=niedrig&test=1&bots=4`); await p.waitForSelector('#lbMapName'); await p.waitForTimeout(800); };
 // Ohne Grafikkarte nur jedes 60. Bild zeichnen
 const start = async () => { await p.click('#startbtn'); await w(() => { const g = __ww.grafik, r = g.render; let n = 0; g.render = (dt, s) => { if (n++ % 60 === 0) r(dt, s); }; }); };
 const karte = (id) => p.waitForFunction(k => __ww.net.server.map === k && document.querySelector('#lbParty .karte'), id, { polling: 100 }).then(() => true, () => false);
@@ -44,7 +44,7 @@ try {
   if (TEIL.includes('3')) { // Zufällige Karte: vor dem Beitreten wählen, wird gemerkt, beim Start ausgelost
   await laden(); await w(() => { localStorage.setItem('ww-spielart', 'royale'); localStorage.setItem('ww-map', 'insel'); }); await laden();
   await p.locator('#join [data-step=map][data-dir="-1"]').click(); pruef(await text('#lbMapName') === 'Zufällige Karte' && await text('#lbMapPick') === '7 / 7', 'Zufällige Karte vor dem Beitreten'); await bild('start-zufall');
-  await laden(); pruef(await text('#lbMapName') === 'Zufällige Karte', 'nach dem Neuladen gemerkt'); await p.fill('#bots', '4'); await start();
+  await laden(); pruef(await text('#lbMapName') === 'Zufällige Karte', 'nach dem Neuladen gemerkt'); await start();
   await p.waitForFunction(() => __ww.net?.server.zufall && document.querySelector('#lbParty .karte'), null, { polling: 100 }); await w(() => { document.activeElement?.blur(); Math.random = (r => () => window.__fest ?? r())(Math.random); __ww.net.server.gespielt = 'insel'; });
   await w(() => { window.__fest = 0; }); await p.keyboard.press('Enter'); await w(() => { delete window.__fest; });
   await p.waitForFunction(() => __ww.net.server.phase === 'match', null, { polling: 100 }); await p.waitForTimeout(500);

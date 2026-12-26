@@ -1,8 +1,9 @@
 // Teamzuteilung im Battle Royale: Menschen aus einer Lobby spielen zusammen. Start mit node tools/test-teams.mjs
+import './probe.mjs';
 import assert from 'node:assert/strict';
 import { Scene } from 'three';
 import { GameServer } from '../src/net/gamelogic.js';
-import { Modus } from '../src/net/modi.js';
+import { Modus, modusById } from '../src/net/modi.js';
 import { Collision } from '../src/game/collision.js';
 import { buildWorld } from '../src/world/world.js';
 
@@ -43,7 +44,7 @@ pruefe('Solo bleibt jeder gegen jeden', () => { const l = lobby(3); assert.equal
 pruefe('Spielarten mit zwei Teams: Menschen auf einer Seite, Bots gleichen aus', () => {
   const runde = (n, bots, wahl = {}, spaeter = 0) => {
     const l = lobby(n), g = l.g; g.botCount = bots; g.players.forEach(p => { p.team = p.id * 100; }); for (const i in wahl) l.waehle(+i, wahl[i]);
-    const m = Object.assign(Object.create(Modus.prototype), { game: g, teams: 2 }); l.p.forEach(p => m.aufnehmen(p));
+    const m = Object.assign(Object.create(Modus.prototype), { game: g, teams: 2, def: modusById('tdm') }); l.p.forEach(p => m.aufnehmen(p));
     const b = Array.from({ length: bots }, (_, i) => { const x = { id: 9000 + i, bot: true }; g.players.set(x.id, x); m.aufnehmen(x); return x; });
     for (let i = 0; i < spaeter; i++) { const p = g.join({ send() {} }, 'S' + i); m.aufnehmen(p); l.p.push(p); }
     return { menschen: l.p.map(p => p.team), seiten: [m.zahl(1), m.zahl(2)] };

@@ -3,7 +3,10 @@
 // deshalb müssen beide dieselbe Liste bauen; Collision.kisten ruft das hier auf.
 import { Vector3 } from 'three';
 import { lootSpots } from './lootSpots.js';
-import { heightAt, roadDist, extraMap } from './terrain.js';
+import { heightAt, roadDist, extraMap, insSpielfeld } from './terrain.js';
+
+/** So viele Truhen hat jede große Karte mindestens: zwei je Teilnehmer im Battle Royale (100, siehe modi.js), auf viel Land mehr. */
+export const TRUHEN_MIN = 200, TRUHEN_JE_KM2 = 200;
 
 /** Liste von { cid, kind: 'chest' | 'crate', x, y, z, rot, weit }. weit = Sichtweite im Browser. */
 export function kistenListe(world, col) {
@@ -22,6 +25,16 @@ export function kistenListe(world, col) {
     const c = { cid: (kind === 'chest' ? 'c' : 'a') + anzahl[kind]++, kind, x, y, z, rot, weit: hoehe == null ? 160 : inside ? 32 : 100 }, f = feld(x, z);
     out.push(c); if (!raster.has(f)) raster.set(f, []); raster.get(f).push(c); return true;
   };
-  for (const spot of lootSpots(world, { roadDist, heightAt })) for (const c of spot.cands) if (put(spot.kind, c)) break;
+  const drin = (x, z) => { const [a, b] = insSpielfeld(x, z, 6); return a === x && b === z; };
+  const orte = lootSpots(world, { roadDist, heightAt, drin });
+  for (const spot of orte) for (const c of spot.cands) if (put(spot.kind, c)) break;
+  let land = 0; if (anzahl.chest < 1000) for (let x = -780; x < 800; x += 40) for (let z = -780; z < 800; z += 40) if (heightAt(x, z) > 2) land += 0.0016; // km²
+  const soll = Math.max(TRUHEN_MIN, Math.round(land * TRUHEN_JE_KM2));
+  // Auffüllen aus der Reserve, erst weit weg von anderen Truhen, dann enger
+  const einsam = (c, weit) => !out.some(k => k.kind === 'chest' && Math.hypot(k.x - c.x, k.z - c.z) < weit);
+  for (const weit of [45, 30, 20, 12]) for (const spot of orte.mehr) {
+    if (anzahl.chest >= soll) return out;
+    for (const c of spot.cands) if (einsam(c, weit) && put('chest', c)) break;
+  }
   return out;
 }

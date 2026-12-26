@@ -1,5 +1,6 @@
 // Aufträge, Händler, zweite Chance, Ereignisse und Lieferungen vom Himmel im Battle Royale: jede Regel einzeln am Server, danach
 // ganze Runden nur mit Bots, die alles davon benutzen. Start: node tools/test-geschehen.mjs [Karte] (LOG=1 zeigt die Bot-Runden genauer)
+import './probe.mjs';
 import '../src/net/modi.js'; // zuerst, wie im Browser
 import assert from 'node:assert/strict';
 import { Scene } from 'three';

@@ -11,7 +11,7 @@ const fehler = []; seite.on('pageerror', e => fehler.push(e.stack || e.message))
 await seite.addInitScript(() => { HTMLCanvasElement.prototype.requestPointerLock = () => Promise.reject(new Error('kein Mausfang im Test')); });
 const url = `file://${path.join(wurzel, 'dist/index.html')}?grafik=${stufe}&test=1&messer=`; await seite.addInitScript(() => { try { localStorage.setItem('ww-map', 'insel'); localStorage.setItem('ww-spielart', 'royale'); } catch (e) {} }); await seite.goto(url);
 await seite.evaluate(() => { const g = __ww.grafik, r = __ww.renderer; window.echt = [g.render, r.render]; g.render = () => {}; r.render = () => {}; }); // gezeichnet wird nur für die Bilder, sonst dauert es in Software Minuten
-await waehleArt(seite, '#lbArten', 'surf'); assert.ok(await seite.$eval('#bots', e => e.closest('[hidden]') !== null), 'Bots sind im Surf nicht einstellbar');
+await waehleArt(seite, '#lbArten', 'surf');
 await seite.fill('#pname', 'Tester'); await seite.click('#startbtn'); await seite.waitForFunction(() => __ww.me.id && document.querySelector('#intro.connected') && document.querySelector('#laden').hidden && __ww.game.spielart === 'surf');
 await seite.evaluate(helfer + ';window.SURF=SURF');
 await seite.evaluate((n) => (__ww.net.send({ t: 'settings', surfSeed: +n || 77 }), __ww.net.send({ t: 'start' })), process.env.SEED); await seite.waitForFunction(() => __ww.modus.surf?.lauf && __ww.me.inMatch); assert.equal(await seite.evaluate(() => __ww.game.map), 'insel', 'große Karte');

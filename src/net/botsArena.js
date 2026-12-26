@@ -33,7 +33,7 @@ class Kopf { // Gedächtnis eines Bots
 }
 
 export function spawnArenaBots(game, modus) {
-  for (let i = 0; i < game.arenaBots(); i++) neuerBot(game, modus, i);
+  for (let i = 0, n = game.botCount; i < n; i++) neuerBot(game, modus, i);
 }
 /** Ein Bot tritt der Runde bei; team legt sein Team fest (sonst teilt der Modus zu). */
 export function neuerBot(game, modus, i, team = 0) {
@@ -44,6 +44,11 @@ export function neuerBot(game, modus, i, team = 0) {
   modus.aufnehmen(bot); if (team) bot.team = team; ai.angriff = modus.zahl(bot.team) % 3 !== 0; // zwei von drei greifen an
   game.players.set(id, bot);
   game.broadcast({ t: 'join', id, name: bot.name, bot: true, color: bot.color, skin: bot.skin, glider: bot.glider, siegpose: bot.siegpose, ausweis: bot.ausweis, team: bot.team, alive: true, state: null }); return bot;
+}
+/** Ein Bot verlässt die laufende Runde. */
+export function botWeg(game, bot) {
+  game.modus.weg(bot); bot.alive = bot.inMatch = false; // andere Bots haben ihn vielleicht noch im Blick
+  game.players.delete(bot.id); game.broadcast({ t: 'leave', id: bot.id, name: bot.name, bot: true });
 }
 
 const augen = (p, s) => _a.set(p[0], p[1] + (String(s).startsWith('crouch') ? 0.9 : 1.45), p[2]);
