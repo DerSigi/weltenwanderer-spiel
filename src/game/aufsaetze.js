@@ -67,7 +67,7 @@ export function waffeMit(w, auf) {
 
 // ---------- Freischalten für die Spielarten ohne Beute ----------
 /** Eliminierungen mit der Waffe bis zum ersten, zweiten … Aufsatz (Reihenfolge wie aufsaetzeFuer). */
-export const FREI_AB = [5, 15, 30, 50, 75, 100, 130, 160];
+export const FREI_AB = [5, 15, 30, 50, 75, 100, 130, 160, 200];
 export const freiAb = (w, x) => FREI_AB[aufsaetzeFuer(w).indexOf(x)] ?? Infinity;
 export const freieAufsaetze = (w, kills) => aufsaetzeFuer(w).filter(x => (kills || 0) >= freiAb(w, x));
 /** Zähler je Waffe säubern und zusammenführen (Profil, d.waffen). */

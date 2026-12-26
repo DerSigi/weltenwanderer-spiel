@@ -16,7 +16,7 @@ const MED_FARBE = '#9fe3a0', css = (r) => RARITIES[r].css, HEIL_TEXT = { bandage
 
 const CSS = `${WERTE_CSS}
 /* Was das Fenster selbst zeigt oder verdecken würde, tritt so lange zurück. Leben und Waffe in der Hand bleiben zu sehen. */
-body.inv-offen :is(#lobbyHint,#schiess,#medlist,#ammolist,#slots){visibility:hidden}
+body.inv-offen :is(#lobbyHint,#lobbypanel,#schiess,#medlist,#ammolist,#slots){visibility:hidden}
 #inv{position:fixed;inset:0;z-index:6;display:none;pointer-events:none;font:500 var(--hud-fs-3)/1.25 var(--tech);color:var(--weiss);user-select:none;-webkit-user-select:none}#inv.an{display:block}
 #inv .seite{position:absolute;top:7vh;bottom:12.5vh;display:flex;flex-direction:column;gap:.7em;pointer-events:auto;box-sizing:border-box;padding:1em 1.1em;background:var(--flaeche-dicht);border-radius:var(--rund-gross);animation:ww-auf var(--ruhig) var(--schwung)}
 #inv .links{left:var(--hud-edge);width:min(25vw,23em)}#inv .rechts{right:var(--hud-edge);width:min(38vw,35em)}#inv.liste .rechts{width:min(46vw,44em)}

@@ -8,7 +8,7 @@ import { KISTEN, kisteById, inhalt, ziehe } from './kisten.js';
 import { gesperrt, kontoName } from './konto.js';
 import { leereStat, zaehle, zaehlePartner } from '../net/statistik.js';
 import { leererStand, punkteAus, tagesWechsel, aufgabenFuer, melde } from '../net/aufgaben.js';
-import { anbauen, aufsaetzeFuer, freieAufsaetze, freiAb, AUFSAETZE } from './aufsaetze.js';
+import { anbauen, cleanAufbau, aufsaetzeFuer, freieAufsaetze, freiAb, AUFSAETZE } from './aufsaetze.js';
 import { mergeBelohnung, punkteAusClan } from '../net/clanAufgaben.js';
 
 // EP pro Ereignis
@@ -165,6 +165,9 @@ export function addWaffenKill(w) {
 export const werkbank = (w) => aufsaetzeFuer(w).map(id => ({ id, ...AUFSAETZE[id], ab: freiAb(w, id), frei: waffenKills(w) >= freiAb(w, id), an: getAufbau(w).includes(id) }));
 /** Gewählte Aufsätze einer Waffe, nur freigeschaltete. Gilt in allen Spielarten ohne Beute. */
 export const getAufbau = (w) => (aufbau[w] || []).filter(x => waffenKills(w) >= freiAb(w, x));
+/** Die ganze Auswahl lesen und setzen (gespeicherte Ausrüstungen): { <Waffe>: [Aufsätze] }. Noch gesperrte werden beim Lesen ausgelassen. */
+export const getAufbauAlle = () => { const r = {}; for (const w in aufbau) { const l = getAufbau(w); if (l.length) r[w] = l; } return r; };
+export function setAufbauAlle(o) { aufbau = cleanAufbau(o); festhalten(); save(); }
 /** Aufsatz an- oder abbauen. */
 export function setAufsatz(w, x, an = true) {
   const l = getAufbau(w), neu = an ? waffenKills(w) >= freiAb(w, x) && anbauen(w, l, x)?.auf : l.filter(o => o !== x); if (!neu) return false;
