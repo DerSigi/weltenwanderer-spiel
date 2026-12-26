@@ -23,6 +23,9 @@ tools/test-bombenklang.mjs
 tools/test-flugtruhenklang.mjs
 tools/test-siegerehrung.mjs
 tools/test-schild.mjs
+tools/test-aufsaetze.mjs
+tools/test-ruestung.mjs
+tools/test-inventar.mjs
 tools/test-messer.mjs
 tools/test-ansehen.mjs
 tools/test-hueftschuss.mjs
@@ -67,3 +70,7 @@ tools/test-werkstatt.mjs
 tools/test-beute-sicht.mjs
 tools/test-hallen.mjs
 tools/test-kabine.mjs
+tools/test-geschehen.mjs
+tools/test-geschehen-lan.mjs
+tools/test-musik.mjs
+tools/test-rad.mjs

@@ -3,6 +3,9 @@
 import { kistenBei } from '../world/kistenRaster.js';
 import { WEAPONS, AMMO, fullReloadTime } from '../game/weapons.js';
 import { GEAR, RANKS, gearRarity, gearTier, activeSynergies } from '../game/gear.js';
+import { AUFSAETZE, RANG as AUFSATZRANG, waffeMit, anbauen, aufPlatz, passt } from '../game/aufsaetze.js';
+import { RUESTUNG, guete } from '../game/ruestung.js';
+import { legeAn } from './ruesten.js';
 import { MEDS } from './heilmittel.js';
 import { gehen, flach, standplatz, TEMPO } from './botWege.js';
 
@@ -14,6 +17,8 @@ const GADGETWERT = { federstiefel: 2, windsohlen: 2.5, lastenkraxe: 1.5, sanitas
 
 export const leereTaschen = () => ({ inv: [null, null], am: {}, md: {}, gr: [] });
 export const waffe = (bot) => bot.state.inv[bot.ai.slot] || null;
+/** Waffendefinition mit den Aufsätzen, die an diesem Stück sitzen. */
+export const defVon = (it) => waffeMit(it.w, it.x);
 export const gadget = (bot, slot) => bot.state.gr.find(g => GEAR[g.g].slot === slot) || null;
 const schuesse = (bot, it) => it ? it.m + (bot.state.am[WEAPONS[it.w].ammo] || 0) : 0;
 export const bewaffnet = (bot) => bot.state.inv.some(it => schuesse(bot, it) > 0);
@@ -33,18 +38,19 @@ export function waffenwahl(bot, weit, now) {
 }
 /** Nachladen beginnen, falls Munition da ist. */
 export function nachladen(bot, now) {
-  const { ai, state: s } = bot, it = waffe(bot); if (!it || ai.laden) return false; const d = WEAPONS[it.w], fehlt = d.mag - it.m; if (fehlt <= 0 || !(s.am[d.ammo] > 0)) return false;
+  const { ai, state: s } = bot, it = waffe(bot); if (!it || ai.laden) return false; const d = defVon(it), fehlt = d.mag - it.m; if (fehlt <= 0 || !(s.am[d.ammo] > 0)) return false;
   ai.laden = now + (d.rl === 'shell' ? d.reload * Math.min(fehlt, s.am[d.ammo]) : fullReloadTime(d)) * 1000; return true;
 }
 export function ladenFertig(bot, now) {
-  const { ai, state: s } = bot; if (ai.laden && now >= ai.laden) { const it = waffe(bot); ai.laden = 0; if (it) { const d = WEAPONS[it.w], n = Math.min(d.mag - it.m, s.am[d.ammo] || 0); it.m += n; s.am[d.ammo] -= n; } } s.rl = ai.laden ? 1 : 0;
+  const { ai, state: s } = bot; if (ai.laden && now >= ai.laden) { const it = waffe(bot); ai.laden = 0; if (it) { const d = defVon(it), n = Math.min(d.mag - it.m, s.am[d.ammo] || 0); it.m += n; s.am[d.ammo] -= n; } } s.rl = ai.laden ? 1 : 0;
 }
 
 // ---------- Heilen ----------
 /** Passendes Heilmittel für den Zustand oder null. */
 export function heilmittel(bot, schild = true) {
   const m = bot.state.md, b = bot.bleed; if (b.heavy && m.tourniquet > 0) return 'tourniquet'; if (b.light && m.bandage > 0) return 'bandage';
-  if (bot.hp < 65 && m.medkit > 0) return 'medkit'; if ((bot.hp < 85 || schild && bot.shield < 55) && m.supply > 0) return 'supply'; if (bot.hp < 80 && m.medkit > 0 && bot.hp <= 60) return 'medkit'; if (bot.hp < 75 && m.bandage > 1) return 'bandage'; return null;
+  if (bot.hp < 65 && m.medkit > 0) return 'medkit'; if ((bot.hp < 85 || schild && bot.shield < 55) && m.supply > 0) return 'supply'; if (bot.hp < 80 && m.medkit > 0 && bot.hp <= 60) return 'medkit'; if (bot.hp < 75 && m.bandage > 1) return 'bandage';
+  if (m.flick > 0 && Object.values(bot.ruest || {}).some(t => t.h < RUESTUNG[t.r].halt * 0.45)) return 'flick'; return null;
 }
 export function heilen(bot, art, now) { bot.ai.heilt = { art, bis: now + MEDS[art].time * 1000 * (bot.ai.heilen || 1), hp: bot.hp + bot.shield }; bot.ai.laden = 0; }
 /** true, solange er sich behandelt. */
@@ -56,27 +62,36 @@ export function heiltGerade(game, bot, now) {
 // ---------- Aufheben ----------
 /** Wie gern hätte der Bot diesen Gegenstand? 0 = gar nicht. */
 export function reiz(bot, it) {
-  const { ai, state: s } = bot, voll = ai.platz || 1;
+  const { ai, state: s } = bot, voll = ai.platz || 1; if (it.k === 'c') return 1.4; if (it.k === 'p') return 0; // Reisepässe: botGeschehen.js
   if (it.k === 'w') {
     if (!WEAPONS[it.w]) return 0; if (s.inv.some(o => o?.w === it.w)) return s.inv.some(o => o?.w === it.w && schuesse(bot, o) < WEAPONS[it.w].mag * 2) && it.mag > 4 && s.inv.includes(null) ? 0.5 : 0;
     if (s.inv.includes(null)) return 4 + wert(bot, it.w); const neu = wert(bot, it.w) - Math.min(...s.inv.map((o, i) => wertMit(bot, i, it.w))); return neu > 0.9 ? 1 + neu : 0;
   }
   if (it.k === 'a') { const n = s.am[it.a] || 0, meins = s.inv.some(o => o && WEAPONS[o.w].ammo === it.a); return meins ? (n < AMMO[it.a].max * voll * 0.75 ? (n < AMMO[it.a].stack * 2 ? 3 : 1) : 0) : n < AMMO[it.a].stack ? 0.4 : 0; }
-  if (it.k === 'm') { const n = s.md[it.m] || 0; return n < Math.round(MEDS[it.m].max * voll) ? (n ? 0.9 : 2.2) : 0; }
+  if (it.k === 'u') return aufsatzPlatz(bot, it.u) ? 1.3 : 0;
+  if (it.k === 'r') { const d = RUESTUNG[it.r], alt = guete(bot.ruest?.[d?.teil]), neu = guete(it); return !d || neu < alt + 3 ? 0 : alt ? 1.2 : 2.4; }
+  if (it.k === 'm') { const n = s.md[it.m] || 0; if (it.m === 'flick' && !Object.keys(bot.ruest || {}).length) return 0; return n < Math.round(MEDS[it.m].max * voll) ? (n ? 0.9 : 2.2) : 0; }
   if (it.k === 'g') { const alt = gadget(bot, GEAR[it.g].slot), w = (g) => GADGETWERT[g.g] + RANKS.indexOf(gearRarity(g)) * 0.5; return !alt ? 1.5 + w(it) * 0.5 : w(it) > w(alt) + 0.6 ? 1 : 0; }
   return 0;
+}
+/** An welche Waffe käme dieser Aufsatz? Erst ein freier Platz, dann einer mit einem schlechteren Aufsatz. → Waffe im Inventar oder null */
+function aufsatzPlatz(bot, x) {
+  const l = bot.state.inv.filter(o => o && passt(x, o.w)), platz = AUFSAETZE[x]?.platz, rang = (id) => AUFSATZRANG.indexOf(AUFSAETZE[id].rarity);
+  return l.find(o => !aufPlatz(o.x, platz)) || l.find(o => rang(aufPlatz(o.x, platz)) < rang(x)) || null;
 }
 /** Wert der Waffe in Platz i, wenn daneben noch neu läge: eine für nah und eine für weit ist am besten. */
 function wertMit(bot, i, neu) { const o = bot.state.inv[1 - i], w = bot.state.inv[i].w; return wert(bot, w) + (schuesse(bot, bot.state.inv[i]) ? 0 : -3) + (o && NAH.has(o.w) === NAH.has(neu) ? 1.2 : 0); }
 
 /** Gegenstand vom Boden nehmen. */
 export function nimm(game, bot, item, now) {
-  const { ai, state: s } = bot; if (!game.items.delete(item.id)) return; game.broadcast({ t: 'itemDel', id: item.id }); const voll = ai.platz || 1, rest = (n, extra) => { if (n > 0) legAb(game, bot, { ...extra, n }); };
+  const { ai, state: s } = bot; if (game.geschehen?.nimm(bot, item) || !game.items.delete(item.id)) return; game.broadcast({ t: 'itemDel', id: item.id }); const voll = ai.platz || 1, rest = (n, extra) => { if (n > 0) legAb(game, bot, { ...extra, n }); };
   if (item.k === 'w') {
-    let i = s.inv.indexOf(null); if (i < 0) { i = wertMit(bot, 0, item.w) <= wertMit(bot, 1, item.w) ? 0 : 1; const o = s.inv[i]; legAb(game, bot, { k: 'w', w: o.w, mag: o.m }); }
-    s.inv[i] = { w: item.w, m: item.mag ?? WEAPONS[item.w].mag }; ai.slot = -1; if (!waffenwahl(bot, 20, now)) ziehen(bot, i, now); // ohne Munition trotzdem in die Hand
+    let i = s.inv.indexOf(null); if (i < 0) { i = wertMit(bot, 0, item.w) <= wertMit(bot, 1, item.w) ? 0 : 1; const o = s.inv[i]; legAb(game, bot, { k: 'w', w: o.w, mag: o.m, auf: o.x }); }
+    s.inv[i] = { w: item.w, m: item.mag ?? WEAPONS[item.w].mag, ...(item.auf?.length && { x: item.auf.slice() }) }; ai.slot = -1; if (!waffenwahl(bot, 20, now)) ziehen(bot, i, now); // ohne Munition trotzdem in die Hand
   } else if (item.k === 'a') { const n = Math.min(item.n, Math.round(AMMO[item.a].max * voll) - (s.am[item.a] || 0)); s.am[item.a] = (s.am[item.a] || 0) + n; rest(item.n - n, { k: 'a', a: item.a }); }
   else if (item.k === 'm') { const n = Math.min(item.n, Math.round(MEDS[item.m].max * voll) - (s.md[item.m] || 0)); s.md[item.m] = (s.md[item.m] || 0) + n; rest(item.n - n, { k: 'm', m: item.m }); }
+  else if (item.k === 'r') legeAn(game, bot, item);
+  else if (item.k === 'u') { const o = aufsatzPlatz(bot, item.u), neu = o && anbauen(o.w, o.x, item.u); if (!neu) { legAb(game, bot, { k: 'u', u: item.u }); return; } o.x = neu.auf; if (neu.alt) legAb(game, bot, { k: 'u', u: neu.alt }); }
   else if (item.k === 'g') { const alt = gadget(bot, GEAR[item.g].slot); if (alt) { s.gr = s.gr.filter(g => g !== alt); legAb(game, bot, { k: 'g', g: alt.g, r: alt.r, n: Math.ceil(alt.n) }); } s.gr = [...s.gr, { g: item.g, r: gearRarity(item), n: item.n ?? (gearTier(item).n || 1) }]; gadgetsWirken(bot); }
 }
 /** Etwas neben sich legen (Tausch oder Gabe an Mitspieler). Eigene Ablage hebt der Bot nicht gleich wieder auf. */
@@ -116,6 +131,6 @@ export function hole(game, bot, now, dt, tempo = TEMPO.sprinten) {
   const r = gehen(game, bot, b.frei ||= standplatz(game, b.p) || b.p, now, dt, { tempo: L > 6 ? tempo : TEMPO.laufen, nah: 0.7 }); if (r === 'geht') return true;
   if (r === 'da' && !b.nah) { b.nah = true; b.frei = b.p; ai.gang = null; return true; } (ai.pech ||= new Map()).set(b.id, now + 60000); ai.beute = null; ai.gang = null; ai.sucheAb = 0; return false;
 }
-export const seltenheit = (it) => it.k === 'w' ? WEAPONS[it.w].rarity : it.k === 'g' ? gearRarity(it) : 'common';
+export const seltenheit = (it) => it.k === 'w' ? WEAPONS[it.w].rarity : it.k === 'g' ? gearRarity(it) : it.k === 'u' ? AUFSAETZE[it.u].rarity : it.k === 'r' ? RUESTUNG[it.r].rarity : 'common';
 export const besonders = (it) => RANKS.indexOf(seltenheit(it)) >= 3;
-export const benannt = (it) => it.k === 'w' ? WEAPONS[it.w].name : it.k === 'g' ? GEAR[it.g].name : it.k === 'm' ? MEDS[it.m].name : AMMO[it.a].name;
+export const benannt = (it) => it.k === 'w' ? WEAPONS[it.w].name : it.k === 'g' ? GEAR[it.g].name : it.k === 'm' ? MEDS[it.m].name : it.k === 'u' ? AUFSAETZE[it.u].name : it.k === 'r' ? RUESTUNG[it.r].name : it.k === 'c' ? 'Wegmünzen' : AMMO[it.a].name;

@@ -5,9 +5,10 @@ import { startRevive, stopHelping, REVIVE_RANGE, able } from './revive.js';
 import { nutze } from './interaktiv.js';
 import { zumFahrzeug } from './botfahrt.js';
 import { gehen, unterwegs, winde, rutsche, flach, standplatz, TEMPO } from './botWege.js';
-import { bewaffnet, ladenFertig, nachladen, waffe, heilmittel, heilen, heiltGerade, mangel, sucheBeute, hole, besonders, benannt, reiz, waffenwahl } from './botBeute.js';
+import { bewaffnet, ladenFertig, nachladen, waffe, defVon, heilmittel, heilen, heiltGerade, mangel, sucheBeute, hole, besonders, benannt, reiz, waffenwahl } from './botBeute.js';
 import { sicht, hoere, schiesse, gefecht, flucht, nutzeGadget, kaempfer, getarnt } from './botKampf.js';
 import { trupp, sag, markiere, melden, aufraeumen, gabe } from './botTeam.js';
+import { geschehen } from './botGeschehen.js';
 import { messerZiel, messern, wegstecken } from './botMesser.js';
 import { WEAPONS } from '../game/weapons.js';
 import { heightAt as boden } from '../world/terrain.js';
@@ -43,7 +44,7 @@ export function denken(game, bot, now, dt, zone) {
 
   // ---- Kein Gegner in Sicht ----
   if (ai.kampf) { if (ai.kampf.art === 'flucht' && now < ai.kampf.bis + 2500 && frisch && nah < 60) { if (now < ai.kampf.bis) { flucht(game, bot, frisch.p, now, dt); return; } } else if (now > ai.kampf.bis) ai.kampf = null; }
-  if (!ai.laden && waffe(bot) && waffe(bot).m < WEAPONS[waffe(bot).w].mag * (frisch ? .5 : .85)) nachladen(bot, now); if (!frisch && waffe(bot) && ai.w && !ai.laden && now > (ai.wechselAb || 0)) { ai.wechselAb = now + 3000; const i = s.inv.findIndex(o => o && o.m < WEAPONS[o.w].mag * .5 && s.am[WEAPONS[o.w].ammo] > 0); if (i >= 0 && i !== ai.slot) { ai.slot = i; ai.w = s.w = s.inv[i].w; nachladen(bot, now); } else waffenwahl(bot, 25, now); }
+  if (!ai.laden && waffe(bot) && waffe(bot).m < defVon(waffe(bot)).mag * (frisch ? .5 : .85)) nachladen(bot, now); if (!frisch && waffe(bot) && ai.w && !ai.laden && now > (ai.wechselAb || 0)) { ai.wechselAb = now + 3000; const i = s.inv.findIndex(o => o && o.m < defVon(o).mag * .5 && s.am[WEAPONS[o.w].ammo] > 0); if (i >= 0 && i !== ai.slot) { ai.slot = i; ai.w = s.w = s.inv[i].w; nachladen(bot, now); } else waffenwahl(bot, 25, now); }
   const mittel = now > (ai.heilAb || 0) && heilmittel(bot, !frisch); if (mittel && !(frisch && nah < 14 && t.mut > .5)) { if (!(frisch && nah < 40 && t.mut < .75) || ai.versteckt || now - frisch.t > 2500) { ai.versteckt = false; ai.heilAb = now + 400; heilen(bot, mittel, now); s.po = 'crouch'; return; } flucht(game, bot, frisch.p, now, dt); if (s.po === 'crouch' && !ai.bogen) ai.versteckt = true; return; }
   if (now > (ai.gadgetAb || 0)) nutzeGadget(game, bot, 'ruhe', frisch?.p || T.feind?.p, now); wittern(game, bot, now);
   if (ai.turm) { aufDemTurm(game, bot, now, dt, spaet || eng); return; }
@@ -56,6 +57,7 @@ export function denken(game, bot, now, dt, zone) {
     if (ai.beute || beuteSuchen(game, bot, now, Math.min(60, ruf)) || ruf > 60 && beuteSuchen(game, bot, now, ruf) || !T.menschen.length && beuteSuchen(game, bot, now, 480)) if (hole(game, bot, now, dt)) return;
   }
   if (B && !(B.art === 'folge') && befolgen(game, bot, T, B, now, dt, zone)) return;
+  if (game.geschehen && !(frisch && nah < 25) && geschehen(game, bot, now, dt, chef, mensch, B?.art === 'frei' ? 90 : 26)) return; // Aufträge, zweite Chance, Händler, Lieferungen
   // Dem Team zu Hilfe
   if (!frisch && T.feind && now - T.feind.t < 5000 && T.feind.von !== bot.id && bewaffnet(bot) && M < 40 && flach(T.feind.p, s.p) < 90 && (t.hilfe > .45 || mensch)) { ai.feind = { ...T.feind, geahnt: true }; if (flach(T.feind.p, s.p) > 24) { gehen(game, bot, T.feind.p, now, dt, { tempo: TEMPO.sprinten, nah: 18 }); return; } }
   if (frisch && bewaffnet(bot) && M < 32 && nachsetzen(game, bot, frisch, nah, now, dt)) return;

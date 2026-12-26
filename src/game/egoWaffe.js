@@ -5,6 +5,7 @@ import { MeshBVH } from 'three-mesh-bvh';
 import { LICHT } from '../render/himmel.js';
 import { weaponModel } from './weapons.js';
 import { weaponOffsets } from './aim.js';
+import { schluessel } from './aufsaetze.js';
 import { ReloadAnimator, waffenteile, spur } from './reloadAnim.js';
 import { Ansehen, ansehenVon, ansehenTon, ansehenTeilchen } from './ansehen.js';
 import { Feder, Hueftschuss } from './hueftschuss.js';
@@ -177,11 +178,11 @@ export function createEgoWaffe({ camera, scene = null, modell = weaponModel, sou
   const hA = haltung(), hB = haltung(), hR = haltung(), hL = haltung(), qE = new THREE.Quaternion(), eE = new THREE.Euler(), p1 = new THREE.Vector3(), p2 = new THREE.Vector3(), p3 = new THREE.Vector3(), ellR = new THREE.Vector3(), ellL = new THREE.Vector3(), m1 = new THREE.Matrix4(), m2 = new THREE.Matrix4(), einh = new THREE.Vector3(1, 1, 1);
 
   function hole(id, def) {
-    if (speicher.has(id)) return speicher.get(id);
-    const w = modell(id), a = def.nah ? analysiereMesser(w) : analysiere(w, def), T = waffenteile(w), ruhe = {};
+    const k = schluessel(id, def.auf); if (speicher.has(k)) return speicher.get(k); // Waffe samt Aufsätzen (def.auf)
+    const w = modell(id, def.auf), a = def.nah ? analysiereMesser(w) : analysiere(w, def), T = waffenteile(w), ruhe = {};
     for (const n in T) { T[n].o.updateMatrix(); ruhe[n] = new THREE.Matrix4(); let p = T[n].o; ruhe[n].copy(p.matrix); while ((p = p.parent) && p !== w) { p.updateMatrix(); ruhe[n].premultiply(p.matrix); } ruhe[n].invert(); }
     w.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; o.frustumCulled = false; o.material = egoMaterial(o.material); } });
-    const e = { id, def, w, ...a, T, ruhe, off: def.nah ? { hip: new THREE.Vector3(0.15, -0.165, -0.4), sight: new THREE.Vector3(), auge: 0.4 } : weaponOffsets(w, def.zoom || 1), klinge: def.nah && w.userData.klappt ? w.getObjectByName('klinge') : null, klingeN: def.nah ? w.getObjectByName('klinge') : null, schenkel: def.nah ? w.getObjectByName('schenkel') : null }; if (def.nah) e.licht = klingenLicht(e.klingeN.children[0].material); if (e.schenkel) e.schenkelOrt = e.schenkel.position.clone(); if (ansehenVon(id).drache) drache ??= createDrache(gruppe); speicher.set(id, e); return e;
+    const e = { id, k, def, w, ...a, T, ruhe, off: def.nah ? { hip: new THREE.Vector3(0.15, -0.165, -0.4), sight: new THREE.Vector3(), auge: 0.4 } : weaponOffsets(w, def.zoom || 1), klinge: def.nah && w.userData.klappt ? w.getObjectByName('klinge') : null, klingeN: def.nah ? w.getObjectByName('klinge') : null, schenkel: def.nah ? w.getObjectByName('schenkel') : null }; if (def.nah) e.licht = klingenLicht(e.klingeN.children[0].material); if (e.schenkel) e.schenkelOrt = e.schenkel.position.clone(); if (ansehenVon(id).drache) drache ??= createDrache(gruppe); speicher.set(k, e); return e;
   }
   function einsetzen(e) {
     ans.ende(true); leuchte(); faden.visible = false; if (akt) { akt.w.position.set(0, 0, 0); akt.w.quaternion.identity(); traeger.remove(akt.w); } akt = e; wdef = e?.def ?? null; laden.stop(); rZ.null(); rX.null(); rY.null(); rR.null(); hs.setze(e && !e.def.nah ? e.id : null, e?.def.sound); schussT = 9; zufall = 0; nahB = null; links.gruppe.visible = !e?.def.nah;
@@ -214,7 +215,7 @@ export function createEgoWaffe({ camera, scene = null, modell = weaponModel, sou
     get def() { return wdef; },
     /** Waffe wechseln (null = keine). ammo = Patronen im Magazin (offener Verschluss, wenn leer). */
     setWaffe(id, def, ammo = Infinity) {
-      munition = ammo ?? Infinity; const jetzt = neu !== undefined ? neu : akt; if ((jetzt?.id ?? null) === (id ?? null)) return;
+      munition = ammo ?? Infinity; const jetzt = neu !== undefined ? neu : akt; if ((jetzt?.k ?? null) === (id ? schluessel(id, def.auf) : null)) return;
       const e = id ? hole(id, def) : null; if (!akt) { einsetzen(e); neu = undefined; wechsel = 0.14; } else { if (neu === undefined) wechsel = 0; neu = e; }
     },
     /** Modell und Griffpunkte vorab berechnen (sonst beim ersten Aufheben, einmalig einige 10 ms). */
