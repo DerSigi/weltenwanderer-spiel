@@ -1167,7 +1167,8 @@ function aufschieben(m) {
   if (m.t === 'map' || m.t === 'welcome') {
     spaeter = null; const map = cleanMap(m.map);
     // Läuft der Server in diesem Browser, braucht er die echte Welt für Bots und Fahrzeuge
-    if (SHOT || net.server || net.host || map === world.map || !lobby.visible || (m.t === 'welcome' ? m.phase : game.phase) !== 'lobby') return false;
+    // Ein zweites „welcome“ ist der Wechsel in eine andere Lobby: danach steht man immer im Lobby-Bildschirm (lobbyRaeumen)
+    if (SHOT || net.server || net.host || map === world.map || !(lobby.visible || m.t === 'welcome' && me.id) || (m.t === 'welcome' ? m.phase : game.phase) !== 'lobby') return false;
     spaeter = { map, spawn: m.spawn, rest: [] };
     if (m.t === 'welcome') { net.send({ t: 'laedt', map }); spaeter.rest.push({ ...m, t: 'weltstand' }); return false; }
     if (!kartenWunsch || game.zufall) game.map = map; hudLobby(); hudParty(); return true;

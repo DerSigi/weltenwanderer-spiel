@@ -33,7 +33,7 @@ try {
 
   await neu.goto('about:blank'); await neu.goto(url + '#lobby=' + await p.evaluate(() => sessionStorage.getItem('ww-lobby'))); await drin(neu, 'Mia'); await p.waitForFunction(() => __ww.game.lobby.filter(x => !x.bot).length === 2, null, { polling: 100 }); ok('Einladungslink führt ohne Klick in die Lobby');
   await Promise.all([(async () => {
-    await p.evaluate(() => { __ww.net.send({ t: 'settings', spielart: 'dm', botCount: 0 }); }); await p.waitForFunction(() => __ww.world.map === 'viertel', null, { polling: 100 }); await p.evaluate(() => __ww.net.send({ t: 'start' })); await neu.waitForFunction(() => __ww.game.phase === 'match', null, { polling: 100 });
+    await p.evaluate(() => { __ww.net.send({ t: 'settings', spielart: 'dm', botCount: 0 }); }); await p.waitForFunction(() => __ww.game.map === 'viertel', null, { polling: 100 }); await p.evaluate(() => __ww.net.send({ t: 'start' })); await neu.waitForFunction(() => __ww.game.phase === 'match', null, { polling: 100 });
     await neu.evaluate(() => __ww.lobby.show()); await neu.waitForFunction(() => document.querySelector('#pname').readOnly && !document.querySelector('.kontoBtn').offsetParent, null, { polling: 100 }); ok('in der Runde sind Name und Konto fest');
   })(), (async () => {
     // Der Name gehört auf dem Server zu einem Konto: Anmeldung öffnet sich, danach drin
