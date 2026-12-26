@@ -43,7 +43,7 @@ try {
   }
   if (TEIL.includes('3')) { // Zufällige Karte: vor dem Beitreten wählen, wird gemerkt, beim Start ausgelost
   await laden(); await w(() => { localStorage.setItem('ww-spielart', 'royale'); localStorage.setItem('ww-map', 'insel'); }); await laden();
-  await p.locator('#join [data-step=map][data-dir="-1"]').click(); pruef(await text('#lbMapName') === 'Zufällige Karte' && await text('#lbMapPick') === '6 / 6', 'Zufällige Karte vor dem Beitreten'); await bild('start-zufall');
+  await p.locator('#join [data-step=map][data-dir="-1"]').click(); pruef(await text('#lbMapName') === 'Zufällige Karte' && await text('#lbMapPick') === '7 / 7', 'Zufällige Karte vor dem Beitreten'); await bild('start-zufall');
   await laden(); pruef(await text('#lbMapName') === 'Zufällige Karte', 'nach dem Neuladen gemerkt'); await p.fill('#bots', '4'); await start();
   await p.waitForFunction(() => __ww.net?.server.zufall && document.querySelector('#lbParty .karte'), null, { polling: 100 }); await w(() => { document.activeElement?.blur(); Math.random = (r => () => window.__fest ?? r())(Math.random); __ww.net.server.gespielt = 'insel'; });
   await w(() => { window.__fest = 0; }); await p.keyboard.press('Enter'); await w(() => { delete window.__fest; });
