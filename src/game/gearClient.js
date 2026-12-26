@@ -299,6 +299,10 @@ export class GearClient {
       if (k >= 1) { this.scene.remove(f.obj); f.obj.material.dispose(); this.fx.splice(i, 1); }
     }
   }
+  /** Rauch, Feuer und Nebel zum Vorzeichnen beim Laden. Bleiben bestehen, sonst verschwindet ihr Shader mit der letzten Wolke. */
+  muster() {
+    return this.proben ||= [rauchMat(0, 0xb0b0b0), rauchMat(0, 0xff7a2a, 5, { blending: THREE.AdditiveBlending }), bodenNebel(rauchMat(0, 0xb0b0b0), 0)].map(m => new THREE.Sprite(m));
+  }
   puff(p, color, life, size, vel, rise = 0, grow = 2, o0 = 0.9) {
     const glut = (color >> 16) === 0xff, m = new THREE.Sprite(rauchMat(this.fxNr = ((this.fxNr || 0) + 1) % 97, color, glut ? 5 : 1.4, { opacity: o0, ...(glut ? { blending: THREE.AdditiveBlending } : {}) })); size *= 2.6; // Feuer leuchtet, Rauch nicht
     m.position.copy(p); m.scale.setScalar(size); this.scene.add(m);

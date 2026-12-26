@@ -13,14 +13,20 @@ export function bild(key, w, h, malen, wiederholen = false) {
 export function gewebe(key, { map = null, farbe = 0xffffff, rauh = 0.62, durch = 0.5, kaestchen = 0.011, surf = 'stoff', vertexColors = false } = {}) {
   if (mats.has(key)) return mats.get(key);
   const m = new T.MeshStandardMaterial({ color: farbe, map, roughness: rauh, metalness: 0, side: T.DoubleSide, vertexColors }); finishSurface(m, { surf, kachel: 2.2, staerke: surf === 'stoff' ? 0.4 : 0.05, farbe: 0.35 });
-  const vor = m.onBeforeCompile, k0 = m.customProgramCacheKey; m.customProgramCacheKey = () => k0() + 'gewebe' + durch + ',' + kaestchen;
-  m.onBeforeCompile = (sh) => { vor(sh);
-    if (kaestchen) sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', `{ vec3 rn=abs(localN); vec2 rq=(rn.y>.55?localP.xz:rn.x>rn.z?localP.zy:localP.xy)/${kaestchen.toFixed(4)}; vec2 rw=fwidth(rq), rl=smoothstep(vec2(.10)+rw,vec2(.02),abs(fract(rq)-.5)); float rs=max(rl.x,rl.y)*(1.0-smoothstep(.25,.7,max(rw.x,rw.y))); diffuseColor.rgb*=1.0-rs*.2; }\n#include <roughnessmap_fragment>`);
+  const vor = m.onBeforeCompile, k0 = m.customProgramCacheKey; m.customProgramCacheKey = () => k0() + 'gewebe' + !!kaestchen; // Durchlass und Raster sind Uniforms, sonst übersetzt jeder Schirm eigene Shader
+  m.onBeforeCompile = (sh) => { vor(sh); Object.assign(sh.uniforms, { uDurch: { value: durch * 0.318 }, uRaster: { value: kaestchen } }); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uDurch,uRaster;');
+    if (kaestchen) sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', `{ vec3 rn=abs(localN); vec2 rq=(rn.y>.55?localP.xz:rn.x>rn.z?localP.zy:localP.xy)/uRaster; vec2 rw=fwidth(rq), rl=smoothstep(vec2(.10)+rw,vec2(.02),abs(fract(rq)-.5)); float rs=max(rl.x,rl.y)*(1.0-smoothstep(.25,.7,max(rw.x,rw.y))); diffuseColor.rgb*=1.0-rs*.2; }\n#include <roughnessmap_fragment>`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
       #if NUM_SUN_LIGHTS>0
-        { float gl=max(dot(-normal,sunLights[0].direction),0.0); reflectedLight.directDiffuse+=diffuseColor.rgb*(.35+.65*diffuseColor.rgb/max(max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b)),.05))*sunLights[0].color*gl*${(durch * 0.318).toFixed(4)}; }
+        { float gl=max(dot(-normal,sunLights[0].direction),0.0); reflectedLight.directDiffuse+=diffuseColor.rgb*(.35+.65*diffuseColor.rgb/max(max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b)),.05))*sunLights[0].color*gl*uDurch; }
       #endif`); };
   mats.set(key, m); return m;
+}
+/** Von jeder Bauart des Gewebes ein Stück, zum Vorzeichnen beim Laden (src/render/vorzeichnen.js) */
+export function gewebeProben() {
+  const geo = new T.PlaneGeometry(0.1, 0.1), l = []; geo.setAttribute('color', new T.Float32BufferAttribute(new Float32Array(12).fill(1), 3)); const druck = bild('probe', 4, 4, () => {});
+  for (const surf of ['stoff', 'polymer']) for (const map of [null, druck]) for (const vertexColors of [false, true]) for (const kaestchen of [0, 0.011]) { const m = new T.Mesh(geo, gewebe(['probe', surf, !!map, vertexColors, kaestchen].join(), { surf, map, vertexColors, kaestchen })); m.castShadow = true; l.push(m); }
+  return l;
 }
 /** Gestrichelte Naht (Zickzack-Doppelstich) auf der Leinwand. */
 export function naht(c, pts, b = 5, farbe = 'rgba(235,232,220,.55)', grund = 'rgba(0,0,0,.28)') {

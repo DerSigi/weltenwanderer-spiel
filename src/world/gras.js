@@ -115,15 +115,18 @@ export function createGras(boden, menge) {
     }
     for (const s of stufen) s.mesh.geometry.instanceCount = s.n;
   }
-  let alt = '';
+  const stoff = () => {
+    const liste = Array.from({ length: MAX }, () => new THREE.Vector2()), uWeite = { value: WEIT };
+    const mat = halmMaterial({ uBoden: { value: boden }, uWelt: { value: bw }, uMitte: { value: mitte }, uWind: wind, uMenge: { value: menge }, uWeite, uStueck: { value: liste } });
+    mat.customProgramCacheKey = () => 'halme'; return { mat, liste, uWeite };
+  };
+  let alt = ''; const stoffe = []; // bleiben über alle Stufen, sonst wird der Shader bei jedem Wechsel neu übersetzt
   gruppe.userData.dichte = (k, w = k < 0.4 ? 55 : k < 0.8 ? 75 : WEIT) => {
     if (alt === (alt = k + '/' + w)) return; // andere Grafikwerte geändert
-    for (const s of stufen) { s.mesh.geometry.dispose(); s.mesh.material.dispose(); gruppe.remove(s.mesh); } zuletzt.elements.fill(0); weite = w;
+    for (const s of stufen) { s.mesh.geometry.dispose(); gruppe.remove(s.mesh); } zuletzt.elements.fill(0); weite = w;
     const voll = Math.round(DICHTE * k * STUECK * STUECK / 3) * 3;
-    stufen = [[1, 1, 3], [dichteBei(NAH), 1, 2], [dichteBei(MITTE), 3, 1]].map(([anteil, felder, glieder]) => {
-      const s = { n: 0, liste: Array.from({ length: MAX }, () => new THREE.Vector2()) };
-      const mat = halmMaterial({ uBoden: { value: boden }, uWelt: { value: bw }, uMitte: { value: mitte }, uWind: wind, uMenge: { value: menge }, uWeite: { value: Math.max(WEIT, w) }, uStueck: { value: s.liste } });
-      mat.customProgramCacheKey = () => 'halme';
+    stufen = [[1, 1, 3], [dichteBei(NAH), 1, 2], [dichteBei(MITTE), 3, 1]].map(([anteil, felder, glieder], i) => {
+      const { mat, liste, uWeite } = stoffe[i] ||= stoff(); uWeite.value = Math.max(WEIT, w); const s = { n: 0, liste };
       s.mesh = new THREE.Mesh(rasen(Math.max(3, Math.round(voll * anteil)), voll, felder, glieder), mat); s.mesh.frustumCulled = false; s.mesh.receiveShadow = true; s.mesh.castShadow = false;
       s.mesh.onBeforeRender = (r, sz, cam) => { sammeln(cam); mat.uniformsNeedUpdate = true; }; gruppe.add(s.mesh); return s;
     });

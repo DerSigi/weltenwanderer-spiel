@@ -10,6 +10,7 @@ import { AUFTRAG, AUFTRAG_NAME, REICHWEITE, RUECKKEHR } from '../net/geschehenWe
 const hex = n => '#' + n.toString(16).padStart(6, '0'), GOLD = '#f3cb6b', ROT = '#ff8f7d', PORTAL = '#6fe0cf', LILA = hex(PORTALFARBE.beuteportal);
 /** Zeichen auf der Karte: [Symbol, Farbe des Lichts, Größe] */
 const KARTE = { brett: [o => o.auftrag, '#fff', 0.8], station: ['rueckkehr', PORTAL, 1], haendler: ['haendler', GOLD, 1], abwurf: ['lootdrop', '#ff9a5a', 1.15], beuteportal: ['beuteportal', LILA, 1.15], tresor: ['tresor', ROT, 1], paket: ['lieferung', GOLD, 1.05], ziel: ['ping', GOLD, 1.1] };
+const ORTE = ['brett', 'haendler', 'abwurf', 'tresor', 'paket', 'ziel', 'station', 'beuteportal'];
 const TUT = { brett: '', paket: 'Paket aufnehmen', ziel: 'Paket abliefern', tresor: 'Tresor aufbohren', abwurf: 'Kiste öffnen', station: 'Zurückholen' };
 /** Feste Kreise [x, z, r] je Ort, damit man nicht durch Bretter und Tische läuft. */
 const FEST = { brett: [[-0.55, 0, 0.5], [0, 0, 0.5], [0.55, 0, 0.5]], haendler: [[-0.5, 1.75, 0.6], [0.5, 1.75, 0.6], [0, 1.1, 0.5]], abwurf: [[-0.4, 0, 0.85], [0.4, 0, 0.85]], tresor: [[0, 0, 0.85]] };
@@ -38,8 +39,10 @@ export function createGeschehen(o) {
       else if (z.modell && d > grenze * 1.15) wegModell(z);
     }
   }
-  /** Programme der Portale einmal vor der Landung übersetzen, sonst ruckelt es beim ersten Anblick. */
-  function vorwaermen() { if (vorrat || !o.renderer.compile) return; vorrat = baueOrt(o.ctx(1), { id: 0, art: 'abwurf', p: [0, -500, 0], y: 0, ab: 0, landet: 1 }, werk); vorrat.traverse(m => { m.visible = true; }); try { o.renderer.compile(vorrat, o.camera, o.scene); } catch { /* dann eben später */ } }
+  /** Je Ort ein Modell zum Vorzeichnen beim Laden. Bleibt bestehen: Wird das letzte Portal weggeräumt, wäre sonst auch sein Shader weg. */
+  function muster() {
+    return vorrat ||= ORTE.map(art => { const g = baueOrt(o.ctx(1), { id: 0, art, p: [0, 0, 0], y: 0, ab: 0, bis: 0, landet: 1, team: 0 }, werk); g.traverse(m => { m.visible = true; }); return g; });
+  }
 
   function setze(l) {
     for (const n of l) {
@@ -88,7 +91,7 @@ export function createGeschehen(o) {
   const ENDE = { vorbei: ['Auftrag abgelaufen', ''], verloren: ['Auftrag verloren', ''], andere: ['Jemand war schneller', 'Einen Teil des Lohns bekommt ihr trotzdem'] };
   function onNet(m) {
     switch (m.t) {
-      case 'geschehen': if (m.neu) { setze(m.neu); if (me.air === 'bus') vorwaermen(); } if (m.weg) loesche(m.weg); return true;
+      case 'geschehen': if (m.neu) { setze(m.neu); } if (m.weg) loesche(m.weg); return true;
       case 'tat': {
         const z = orte.get(m.id); if (m.aus) { taten.delete(m.by); if (z) z.o.bohrt = [...taten.values()].some(t => t.id === m.id); if (m.by === me.id && tat) { tat = null; haelt = 0; if (m.fertig) sound.open(); } return true; }
         taten.set(m.by, m); if (z) z.o.bohrt = m.art === 'tresor'; if (m.by === me.id) { if (haelt === m.id) tat = m; else o.send({ t: 'tat' }); } return true;
@@ -127,7 +130,7 @@ export function createGeschehen(o) {
   }
   let zuletzt = [];
   return {
-    get muenzen() { return me.muenzen || 0; }, orte, taten, get auftrag() { return auftrag; }, get offen() { return !!laden; }, hud, onNet, leeren, schliessen,
+    get muenzen() { return me.muenzen || 0; }, orte, taten, get auftrag() { return auftrag; }, get offen() { return !!laden; }, hud, onNet, leeren, schliessen, muster,
     /** Stand aus dem welcome (Beitritt mitten in der Runde) */
     stand(l) { leeren(); setze(l || []); },
     /** Rundenbeginn und -ende: alles weg, der Server schickt danach die Orte der neuen Runde */

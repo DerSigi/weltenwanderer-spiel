@@ -122,6 +122,8 @@ import { TODESART } from './net/fahrbetrieb.js';
 import { BORDWAFFEN } from './game/fahrzeugDaten.js';
 import { baueStand, createSchiessstand } from './game/schiessstand.js';
 import { createTeamMap } from './game/map.js';
+import { gewebeProben } from './vehicles/schirm.js';
+import { messerProben } from './weapons/messer.js';
 import { createGeschehen } from './game/geschehenClient.js'; // Aufträge, Händler, Rückkehr, Loot Drops
 import { kleinesModell } from './game/geschehenWelt.js';
 import { PINGS, RAD as PING_RAD } from './net/markierungen.js';
@@ -184,7 +186,23 @@ world.colliders.length = 0;
 grafik.onStufe(q => { world.gras?.userData.dichte(q.gras, q.grasweite); detailweite.wert = q.detail; });
 // Andere Texturgröße oder Filterung gilt sofort. Nicht, wenn nur die Automatik heruntergeht: Das Umladen ruckelt.
 grafik.onStufe(q => { if (grafik.wahl === 'auto' && grafik.stufe !== 'hoch' || q.textur === texturWahl.textur && q.filter === texturWahl.filter) return; texturWahl = q; texturenBereit.then(() => ladeTexturen(TEXTUREN, q.textur, q.filter)).catch(e => console.warn('Texturen', e)); });
-let vorgewaermt = null; // Shader der neuen Karte, läuft im Hintergrund (geladenMelden)
+// Beim Laden alles einmal zeichnen, was in der Runde vorkommen kann, damit es dort nicht ruckelt (src/render/vorzeichnen.js). Nur hinter dem Ladebild.
+let vorbereitet = null, vorbereitung = null, rundenMuster = null; // Welt, die fertig vorbereitet ist · laufende Vorbereitung (geladenMelden wartet darauf)
+const VORZEICHNEN_MAX = 12000;
+function weltVorbereiten() {
+  if (SHOT || vorbereitet === world) return vorbereitung; vorbereitet = world;
+  const arbeit = texturenBereit.then(() => { rundenMuster ||= musterBauen(); return grafik.vorzeichnen([...rundenMuster, ...geschehen.muster(), ...gear.muster(), ...[...remotes.values()].map(r => r.root)]); }).catch(e => console.warn('Vorzeichnen', e));
+  return vorbereitung = Promise.race([arbeit, new Promise(f => setTimeout(f, VORZEICHNEN_MAX))]);
+}
+const unvorbereitet = () => !SHOT && vorbereitet !== world;
+/** Von allem, was herumliegen oder in der Hand sein kann, ein Stück */
+function musterBauen() {
+  const l = [], c = ctx0(3), stab = new THREE.Group(); for (const s of Object.keys(RARITIES)) fundmarke(stab, s); l.push(stab, new THREE.Mesh(scheinGeo, blood.lachenMat));
+  for (const w of [...Object.keys(WEAPONS), ...messerProben().map(m => 'messer:' + m)]) l.push(weaponModel(w), egoWaffe.vorbereiten(w, waffenDef(w)));
+  for (const g of Object.keys(GEAR)) l.push(gearModel(g, GEAR[g].rarity)); for (const u of Object.keys(AUFSAETZE)) l.push(aufsatzModell(u, c)); for (const r of Object.keys(RUESTUNG)) l.push(ruestungsModell(r, c));
+  for (const a of Object.keys(AMMO)) l.push(ammoModel(a)); for (const m of Object.keys(MEDS)) l.push(medModel(m)); l.push(kleinesModell(c, { k: 'c', n: 10 }), kleinesModell(c, { k: 'p' }));
+  l.push(...gewebeProben(), makeGliderFor(0xffffff, null)); interaktiv.vogelBau(); return l;
+}
 /** Kartenwechsel: Welt, Kollision, Kisten, Bodenbeute, Minikarte und Inselkarte neu aufbauen. */
 function switchWorld(id) {
   id = cleanMap(id); if (id === world.map) return false;
@@ -194,8 +212,7 @@ function switchWorld(id) {
   for (const iid of [...items.keys()]) removeItem(iid);
   for (const [rid, r] of remotes) if (r.dummy) removeRemote(rid);
   teamMap.refresh(); blood.clear(); interaktiv.neueWelt(); stadtleben.neueWelt(); nahverkehr.neueWelt(); rolltreppen.neueWelt(); geraete.neueWelt(); zerstoerung.neueWelt(); grafik.neueWelt(world.terrain); world.gras?.userData.dichte(grafik.qualitaet.gras, grafik.qualitaet.grasweite);
-  vorgewaermt = lobby.visible || zusammen() ? grafik.vorwaermen().catch(e => console.warn('Vorwärmen', e)) : null; // neue Shader übersetzen, solange noch die Lobby zu sehen ist oder andere auch noch laden
-  return true;
+  weltVorbereiten(); return true;
 }
 const _bo = new THREE.Vector3(), _bd = new THREE.Vector3(0, -1, 0);
 const blood = new Blood(scene, (x, y, z) => { const h = col.raycast(_bo.set(x, Math.max(y, heightAt(x, z) + 0.5), z), _bd, 6); return Math.max(h ? h.point.y : heightAt(x, z), WATER_LEVEL); });
@@ -1005,15 +1022,16 @@ let kartenWunsch = null, kartenTimer = 0;
 function karteSenden(vorschau = lobby.visible) { clearTimeout(kartenTimer); if (!kartenWunsch) return; const map = kartenWunsch; kartenWunsch = null; net.send({ t: 'settings', map, vorschau: vorschau && !SHOT }); }
 function rundeStarten() {
   karteSenden(true); const los = () => net.send(startWarten.laeuft ? { t: 'start', ohne: 1 } : { t: 'start' }); // die neue Karte schickt der Server dann mit dem Start
-  if (spaeter && !game.zufall && spaeter.map === game.map && !zusammen()) weltNachholen(los); else los(); // allein wartet der Server nicht auf das Laden
+  if (zusammen() || game.zufall) los(); else if (spaeter?.map === game.map) weltNachholen(los);
+  else if (!spaeter && unvorbereitet()) { ladebildFuer(world.map); ladebildBisFertig(kartenbau = [], los); } else los(); // allein wartet der Server nicht auf das Laden
 }
 /** Spielen noch andere Menschen in dieser Lobby? */
 function zusammen(l = game.lobby) { return l.some(p => p.id !== me.id && !p.bot); }
-/** Dem Server melden, dass die Karte steht: Er beginnt die Runde erst, wenn das alle getan haben. Zu mehreren zählen auch Texturen und Shader dazu, höchstens LADEN_MAX. */
+/** Dem Server melden, dass die Karte steht: Er beginnt die Runde erst, wenn das alle getan haben. Das Vorzeichnen zählt dazu, zu mehreren auch die Texturen, höchstens LADEN_MAX. */
 const LADEN_MAX = 20000;
 function geladenMelden(map, mehrere) {
-  const fertig = () => net.send({ t: 'karteFertig', map }); if (!mehrere) { fertig(); return; }
-  Promise.race([Promise.allSettled([texturenBereit, vorgewaermt]), new Promise(f => setTimeout(f, LADEN_MAX))]).then(fertig);
+  const fertig = () => net.send({ t: 'karteFertig', map }); if (!mehrere) { if (vorbereitung) vorbereitung.then(fertig); else fertig(); return; }
+  Promise.race([Promise.allSettled([texturenBereit, vorbereitung]), new Promise(f => setTimeout(f, LADEN_MAX))]).then(fertig);
 }
 /** Rundenstart durchs Portal (src/ui/weltensprung.js): deckt die ersten Bilder ab, in denen noch Shader übersetzt werden */
 const sprung = createWeltensprung({ bild: id => kartenBild(id), name: mapName, esc });
@@ -1183,17 +1201,27 @@ function zustellen(m) {
   if (kartenbau) { kartenbau.push(m); return; }
   if (aufschieben(m)) return;
   if (spaeter) { still(() => verarbeiten(m)); return; }
+  // Die Karte stand schon beim Öffnen der Seite: vorbereiten, sobald es losgeht (nicht in der Lobby, dort würde es stocken)
+  if (unvorbereitet()) {
+    if (m.t === 'warten' && m.laden?.includes(me.id) || m.t === 'phase' && m.phase !== 'lobby' || m.t === 'welcome' && m.phase !== 'lobby' && cleanMap(m.map) === world.map) { ladebildFuer(world.map); ladebildBisFertig(kartenbau = [m]); return; }
+  }
   const ziel = m.t === 'map' || m.t === 'welcome' && (!istHostWahl(m) || wunschKarte() === cleanMap(m.map)) ? cleanMap(m.map) : null;
   if (!ziel || ziel === world.map || SHOT) { still(() => verarbeiten(m)); return; }
   if (m.t === 'welcome') net.send({ t: 'laedt', map: ziel }); // ein Start wartet auch auf Leute, die gerade erst dazukommen
   weltBauen(m, ziel);
 }
+const ladebildFuer = id => { $('laden').querySelector('b').textContent = mapName(id); $('laden').hidden = false; };
+/** Ladebild, bis die Karte vorbereitet ist; was solange ankommt, folgt danach. */
+function ladebildBisFertig(rest, danach) {
+  const fertig = () => { kartenbau = null; $('laden').hidden = true; net?.send({ t: 'karteFertig', map: world.map }); for (const r of rest) zustellen(r); danach?.(); };
+  const p = weltVorbereiten(); if (p) p.then(fertig); else fertig();
+}
 function weltBauen(m, ziel, warteschlange = [], danach = null) {
-  kartenbau = warteschlange; $('laden').querySelector('b').textContent = mapName(ziel); $('laden').hidden = false;
+  kartenbau = warteschlange; ladebildFuer(ziel);
   let los = () => {
-    los = () => {}; const rest = kartenbau; kartenbau = null; messung.ereignis('Karte ' + ziel);
+    los = () => {}; const rest = kartenbau; messung.ereignis('Karte ' + ziel);
     try { if (m.t !== 'map' || !rest.some(r => r.t === 'map')) still(() => verarbeiten(m)); } // eine neuere Kartenwahl wartet schon: die alte gar nicht erst bauen
-    finally { $('laden').hidden = true; for (const r of rest) zustellen(r); danach?.(); }
+    finally { ladebildBisFertig(rest, danach); }
   };
   requestAnimationFrame(() => setTimeout(() => los(), 0)); setTimeout(() => los(), 250); // im Hintergrund kommt kein Bild
 }
@@ -1238,7 +1266,7 @@ function verarbeiten(m) {
       if (hostPick && !SHOT) {
         net.send({ t: 'settings', teamSize: +$('mode').value, ...(params.has('test') && params.has('bots') && { botCount: +params.get('bots') }) }); // bots: nur für Tests
       }
-      if (world.map === game.map) geladenMelden(m.map, zusammen(m.players));
+      if (world.map === game.map) { if (unvorbereitet()) net.send({ t: 'laedt', map: m.map }); else geladenMelden(m.map, zusammen(m.players)); } // der Start wartet dann auf uns (warten)
       if (hostPick) net.send({ t: 'settings', map: wunschKarte(), ...(!SHOT && { spielart: chosenArt, vorschau: lobby.visible && wunschKarte() !== world.map }) }); // steht die Karte schon, gilt sie gleich
       if (hostPick && !SHOT && wunschTeam && modusById(chosenArt).teams) net.send({ t: 'team', team: wunschTeam });
       break;
