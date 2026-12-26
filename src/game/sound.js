@@ -157,8 +157,8 @@ export class Sound {
     teil('lowpass', 900, 0.8, vol * 1.5, 0.09); teil('bandpass', 2600, 0.9, vol * 0.5, 0.05); teil('bandpass', 4200, 3, vol * 0.35, 0.03, 0.045); // Druck, Zischen, Verschluss
     const o = c.createOscillator(), og = c.createGain(); o.frequency.setValueAtTime(170 * r, t); o.frequency.exponentialRampToValueAtTime(60, t + 0.08); this.env(og, t, 0.002, 0.08, vol * 0.9); o.connect(og).connect(bus); o.start(t); o.stop(t + 0.15);
   }
-  beep(freq, dur, type = 'sine', vol = 0.2, slide = 1, at = null) {
-    if (!this.ctx || this.stumm || !(vol > 0.0002)) return; const c = this.ctx, t = c.currentTime, o = c.createOscillator(), g = c.createGain();
+  beep(freq, dur, type = 'sine', vol = 0.2, slide = 1, at = null, delay = 0) {
+    if (!this.ctx || this.stumm || !(vol > 0.0002)) return; const c = this.ctx, t = c.currentTime + delay, o = c.createOscillator(), g = c.createGain();
     o.type = type; o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(freq * slide, t + dur);
     this.env(g, t, 0.005, dur, vol); o.connect(g).connect(this.out(at, dur)); o.start(t); o.stop(t + dur + 0.05);
   }
