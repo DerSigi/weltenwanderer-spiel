@@ -220,7 +220,7 @@ function zeigeStart() { fenster.loadFile(path.join(__dirname, 'start', 'start.ht
 
 function erstelleFenster() {
   fenster = new BrowserWindow({
-    width: 1440, height: 900, minWidth: 960, minHeight: 600, backgroundColor: '#07090b', title: 'Weltenwanderer', fullscreen: !!einstellungen.vollbild,
+    width: 1440, height: 900, minWidth: 960, minHeight: 600, backgroundColor: '#07141a', title: 'Weltenwanderer', fullscreen: !!einstellungen.vollbild,
     autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' },
   });

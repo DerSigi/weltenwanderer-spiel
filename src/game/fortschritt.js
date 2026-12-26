@@ -12,11 +12,12 @@ import { leereStat, zaehle, zaehlePartner } from '../net/statistik.js';
 import { leererStand, punkteAus, tagesWechsel, aufgabenFuer, melde } from '../net/aufgaben.js';
 import { anbauen, cleanAufbau, aufsaetzeFuer, freieAufsaetze, freiAb, AUFSAETZE } from './aufsaetze.js';
 import { mergeBelohnung, punkteAusClan } from '../net/clanAufgaben.js';
+import { zaehleOrt } from '../net/orte.js';
 
 // EP pro Ereignis
 export const EP = { minute: 10, match: 100, kill: 50, zombie: 10, sieg: 250 };
 
-const leer = () => ({ sekunden: 0, matches: 0, kills: 0, siege: 0, ep: 0, stat: leereStat(), auf: leererStand(), clan: {}, waffen: {} });
+const leer = () => ({ sekunden: 0, matches: 0, kills: 0, siege: 0, ep: 0, stat: leereStat(), auf: leererStand(), clan: {}, orte: {}, waffen: {} });
 const ls = { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
 // Der Stand eines Kontos bleibt zu, solange es nicht angemeldet ist (man spielt dann als namenloser Gast)
 const lsKey = (name) => 'ww-profil:' + (gesperrt(name) ? '' : profilKey(name) || '');
@@ -169,17 +170,17 @@ export const addZeit = (sek) => add(() => {
   const m0 = Math.floor(data.sekunden / 60); data.sekunden += sek;
   data.ep += (Math.floor(data.sekunden / 60) - m0) * EP.minute;
 });
-// art = Spielart, für die Statistik je Spielart (net/statistik.js)
-export const addMatch = (art) => add(() => { data.matches++; data.ep += EP.match; zaehle(data.stat, art, { n: 1 }); });
+// art = Spielart, für die Statistik je Spielart (net/statistik.js), karte = für den Stempel im Reisepass (net/orte.js)
+export const addMatch = (art, karte) => add(() => { data.matches++; zaehleOrt(data.orte, karte, { n: 1 }); data.ep += EP.match; zaehle(data.stat, art, { n: 1 }); });
 /** inRunde = eigene Eliminierungen in dieser Runde (für die beste Runde), mensch = Opfer war kein Bot */
 export const addKill = (art, inRunde = 1, mensch = false) => add(() => { data.kills++; data.ep += EP.kill; zaehle(data.stat, art, { k: 1, h: mensch ? 1 : 0, b: inRunde }); });
 /** Zombie erledigt: wenig EP, weil es je Runde sehr viele sind. Zählt nur in der Statistik der Spielart, nicht zu den Eliminierungen. */
 export const addZombie = (art, inRunde = 1) => add(() => { data.ep += EP.zombie; zaehle(data.stat, art, { k: 1, b: inRunde }); });
-export const addSieg = (art) => add(() => { data.siege++; data.ep += EP.sieg; zaehle(data.stat, art, { s: 1 }); });
+export const addSieg = (art, karte) => add(() => { data.siege++; zaehleOrt(data.orte, karte, { s: 1 }); data.ep += EP.sieg; zaehle(data.stat, art, { s: 1 }); });
 // Nur Statistik, ohne EP
 export const addTod = (art) => { zaehle(data.stat, art, { t: 1 }); save(); };
 /** Mitten in eine laufende Runde eingestiegen: zählt als Runde der Spielart, EP gibt es dafür wie bisher keine. */
-export const addSpaet = (art) => { zaehle(data.stat, art, { n: 1 }); save(); };
+export const addSpaet = (art, karte) => { zaehleOrt(data.orte, karte, { n: 1 }); zaehle(data.stat, art, { n: 1 }); save(); };
 /** Surf: weiteste Strecke ohne Sturz in m. Gespeichert wird nur, wenn sie wächst. */
 export const addWeite = (art, m) => { if (Math.floor(m) > weite(art)) { zaehle(data.stat, art, { w: Math.floor(m) }); save(); } };
 export const weite = (art) => data.stat.m[art]?.w || 0;

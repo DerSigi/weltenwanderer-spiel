@@ -1,10 +1,11 @@
 // Gespeicherte Ausrüstungen: Bereich „Ausrüstungen“ im Menü der Lobby, erreichbar über den Knopf bei der Ausrüstung. Gespeichert im Profil (src/net/ausruestungen.js).
 // Was dazugehört, melden die Teile selbst an: { id, name, lies() → Wert, setze(Wert) → false, wenn nicht (mehr) freigeschaltet, text(Wert) → Name für die Liste, leer = nicht zeigen }.
+import { symbol } from './symbole.js';
 import { NAME_LAENGE } from '../net/ausruestungen.js';
 
 const CSS = `#setListe{display:grid;grid-template-columns:minmax(0,1fr);gap:.6em;margin-top:1em}#setListe .platz{display:flex;align-items:center;gap:.8em;padding:.7em .8em;background:var(--flaeche2);border-radius:var(--rund)}#setListe .platz.an{box-shadow:inset 3px 0 var(--welt)}
 #setListe .text{flex:1;min-width:0}#setListe input{width:100%;box-sizing:border-box;font:700 1.15em/1.3 var(--tech);color:var(--weiss);background:none;border:0;border-bottom:1px solid transparent;padding:0}#setListe input:is(:hover,:focus){border-color:var(--linie);outline:0}#setListe input:focus{border-color:var(--welt)}
-#setListe small{display:block;color:var(--leise);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#setListe button{flex:none;width:auto;margin:0}.lb-sets{margin-left:auto}`;
+#setListe small{display:block;color:var(--leise);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#setListe button{flex:none;width:auto;margin:0}`;
 const sicher = (s) => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`), fest = (v) => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([p], [q]) => (p < q ? -1 : 1))) : x)), gleich = (a, b) => fest(a) === fest(b);
 
 /** F = fortschritt.js, teile = Liste wie oben, fertig() nach dem Anziehen, toast, nur() → true, wo man umziehen darf */
@@ -35,7 +36,7 @@ export function createAusruestungen({ menue, F, teile, fertig, toast, nur }) {
   liste.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('input')) e.target.blur(); });
   const bereich = menue.bereich({ id: 'ausruestungen', name: 'Ausrüstungen', el, nur, auf() { frage = ''; fuelle(); } });
   // Knopf in der Lobby bei der Ausrüstung, nicht im Shop
-  const kopf = document.querySelector('.lb-pane[data-pane~=spind] .lb-kopf'); if (kopf) { const b = document.createElement('button'); b.type = 'button'; b.className = 'ww-knopf lb-sets'; b.textContent = 'Gespeicherte Ausrüstungen'; b.addEventListener('click', () => bereich.open()); kopf.appendChild(b); }
-  st.textContent += '#intro:not([data-tab=spind]) .lb-sets{display:none}';
+  const kopf = document.querySelector('.lb-pane[data-pane~=spind] .lb-kats'); if (kopf) { const b = document.createElement('button'); b.type = 'button'; b.className = 'lb-sets'; b.innerHTML = symbol('ausruestung') + 'Gespeichert'; b.title = 'Gespeicherte Ausrüstungen'; b.addEventListener('click', () => bereich.open()); kopf.appendChild(b); }
+  st.textContent += '#intro:not([data-tab=spind]) .lb-kats .lb-sets{display:none}';
   return { ...bereich, anziehen };
 }
