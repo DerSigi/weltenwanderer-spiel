@@ -82,6 +82,9 @@ import { toast, verbindungWeg } from './ui/meldungen.js';
 import { createHinweise } from './ui/hinweise.js';
 import { createKartenwahl } from './ui/kartenwahl.js';
 import { artenListe as artenAuswahl } from './ui/spielarten.js';
+import { titelkarte, titelFaellig } from './ui/titelkarte.js';
+import { createWeltensprung } from './ui/weltensprung.js';
+import { zeigeBelohnung } from './ui/belohnung.js';
 import { createTastatur } from './ui/tastatur.js';
 import { kartenBild } from './ui/kartenBilder.js';
 import * as Konto from './game/konto.js';
@@ -972,7 +975,7 @@ const stepMap = (id, dir, art) => { const l = kartenWahl(art), i = l.findIndex(m
 const lobbyKarte = () => game.phase === 'lobby' && game.zufall ? ZUFALL.id : game.map;
 /** Karte, die im Portal steht: vor dem Beitreten und während einer Runde die gewählte, bei der Siegerehrung die gespielte. */
 const gewaehlteKarte = () => ehrung?.aktiv ? game.map : started ? lobbyWahl().map : gemerkteKarte(modusById(chosenArt));
-const kulissenKarte = () => ehrung?.aktiv ? game.map : 'lager'; // Hauptmenü: Basislager, die gewählte Karte steht im Portal
+const kulissenKarte = () => 'lager'; // Hauptmenü und Siegerehrung stehen im Basislager, die Karte zeigt sich im Portal
 const wahlBild = (id, art) => kartenBild(id === ZUFALL.id && kleineKarte(art) ? 'zufall-klein' : id);
 function rememberMap(id, art) { const klein = kleineKarte(art); if (klein) chosenArena = id; else chosenMap = id; try { localStorage.setItem(klein ? 'ww-arena-map' : 'ww-map', id); } catch (e) {} showMap(); }
 // Läuft noch eine Runde, stellt der Anführer im Lobby-Bildschirm schon die nächste ein. Der Server nimmt Einstellungen nur in der
@@ -1000,6 +1003,9 @@ function geladenMelden(map, mehrere) {
   const fertig = () => net.send({ t: 'karteFertig', map }); if (!mehrere) { fertig(); return; }
   Promise.race([Promise.allSettled([texturenBereit, vorgewaermt]), new Promise(f => setTimeout(f, LADEN_MAX))]).then(fertig);
 }
+/** Rundenstart durchs Portal (src/ui/weltensprung.js): deckt die ersten Bilder ab, in denen noch Shader übersetzt werden */
+const sprung = createWeltensprung({ bild: id => kartenBild(id), name: mapName, esc });
+function sprungInRunde() { if (SHOT || document.hidden) return; sprung.rein(game.map, artName(), lobby.visible ? [57, 34] : [50, 45]); let n = 0; const warte = () => { if (++n < 5) requestAnimationFrame(warte); else sprung.raus(game.map); }; requestAnimationFrame(warte); }
 const startWarten = createStartWarten({ ich: () => me.id, name: id => game.lobby.find(p => p.id === id)?.name || 'Jemand', leitet: () => me.id === game.host, jetzt: () => Date.now() + (game.timeOffset || 0),
   bereit: () => { if (lobby.visible) lobby.hide(); } }); // wer fertig ist, wartet auf dem Übungsplatz
 // Spielart wählen (nur Host, nur in der Lobby), ebenfalls gemerkt. Der Server wechselt dazu selbst auf die passende Karte.
@@ -1235,6 +1241,7 @@ function verarbeiten(m) {
       ehrungAus(); startWarten.setze(null);
       teamMap.clearPings(); if (m.phase === 'bus' || m.phase === 'arena' || m.phase === 'lobby') { interaktiv.stand(); nahverkehr.stand(); geraete.stand(); zerstoerung.zuruecksetzen(); }
       if (m.phase === 'bus' || m.phase === 'lobby') { gear.clearDeployables(); $('spectating').textContent=''; blood.clear(); effekte.leeren(); me.collapse = null; me.deathT = -1; me.wantSpectate = false; me.down = null; me.helping = null; for (const r of remotes.values()) { r.collapse = null; r.bleed = null; r.down = null; } }
+      if (m.phase === 'bus' || m.phase === 'arena') sprungInRunde();
       if (m.phase === 'bus') {
         $('paused').style.display='none'; runde = neueRunde(); zeigeEinsatz();
         me.jumpBuf=-1; me.mantle=null; me.swimming=false; me.sprint=false; me.vel.set(0,0,0);
@@ -1275,7 +1282,7 @@ function verarbeiten(m) {
       if (me.inMatch) { partnerMerken(); partnerBuchen(won); }
       menue.close('aktion'); chat.schliessen(); rundenEnde(won, m);
       // Team-Modi: erst das Siegerteam mit seinen Posen, dann die Tabelle
-      const tabelle = () => { $('endscreen').style.display = 'flex'; }, dabei = me.inMatch;
+      const tabelle = () => { $('endscreen').style.display = 'flex'; belohnen(); }, dabei = me.inMatch;
       if (lobby.visible || !ehrung.start(m, { ort: $('endort').textContent, titel: won ? 'Sieg' : dabei ? 'Niederlage' : 'Runde vorbei', unter: won ? 'Dein Team hat gewonnen' : 'Das Siegerteam', sieg: won }, me.id, tabelle)) tabelle();
       else { document.body.classList.add('ehrung-an'); teamMap.close(); $('death').style.display = 'none'; stopEmote(); closeWheel(); }
       break;
@@ -1956,8 +1963,8 @@ function spielerTabelle(max = 99) {
 const MODUS = { 1: 'Solo', 2: 'Duos', 3: 'Trios', 4: 'Squads' };
 let runde = { start: 0, ende: 0, platz: 0, ep: 0, partner: new Set() }; // Zahlen der laufenden Runde für Pause und Rundenende
 const PFEIL = ['M10 1 2 7l8 6z', 'M2 1l8 6-8 6z'].map(d => `<svg viewBox="0 0 12 14" fill="currentColor" aria-hidden="true"><path d="${d}"/></svg>`);
-const neueRunde = () => ({ start: serverNow(), ende: 0, platz: 0, ep: Fortschritt.stats().ep, partner: new Set() });
-const zahl = (wert, name) => `<div><b>${wert}</b><small>${name}</small></div>`;
+const neueRunde = () => ({ start: serverNow(), ende: 0, platz: 0, ep: Fortschritt.stats().ep, orte: { ...Fortschritt.stats().orte?.[game.map] }, partner: new Set() });
+const zahl = (wert, name, vor = '') => `<div><b${typeof wert === 'number' ? ` data-zahl="${wert}" data-vor="${vor}"` : ''}>${vor}${wert}</b><small>${name}</small></div>`;
 const rundenZeit = () => fmtTime(Math.max(0, (runde.ende || serverNow()) - runde.start));
 function zeigeEinsatz() {
   const el = $('einsatz'); el.querySelector('b').textContent = mapName(game.map); el.querySelector('span').textContent = `${artName()}, ${game.lobby.length + (game.lobby.some(p => p.bot) ? 0 : botsMit(modusById(game.spielart), game.botCount || 0, game.lobby.length))} Spieler`;
@@ -1974,8 +1981,14 @@ function rundenEnde(won, m) {
     $('endtext').textContent = !won && !modus.aktiv.teams && m.winners?.length ? `Gewonnen: ${m.winners[0]}` : ''; $('endtabelle').innerHTML = modus.endtabelle(); runde.ende = 0;
     if (m.wellen != null) { if (!won) $('endtitle').textContent = `Welle ${m.wellen + 1} erreicht`; $('endtext').textContent = m.wellen === 1 ? 'Eine Welle überstanden' : `${m.wellen || 'Keine'} Wellen überstanden`; }
   }
-  $('endzahlen').innerHTML = dabei ? zahl(me.kills, me.kills === 1 ? 'Eliminierung' : 'Eliminierungen') + zahl(rundenZeit(), m.modus ? 'Rundenzeit' : 'überlebt') + zahl('+' + Math.max(0, st.ep - runde.ep), 'EP') : '';
-  $('endep').innerHTML = dabei ? `<div><b>Stufe ${st.level}</b><small>${st.stufe.rest} / ${st.stufe.noetig} EP</small></div><i class="bar"><i style="width:${(st.stufe.rest / st.stufe.noetig * 100).toFixed(1)}%"></i></i>` : '';
+  $('endzahlen').innerHTML = dabei ? zahl(me.kills, me.kills === 1 ? 'Eliminierung' : 'Eliminierungen') + zahl(rundenZeit(), m.modus ? 'Rundenzeit' : 'überlebt') + zahl(Math.max(0, st.ep - runde.ep), 'EP', '+') : '';
+  $('endep').innerHTML = ''; // zeigt erst, was es gab, wenn die Tabelle da ist (belohnen)
+}
+/** Zahlen, Stufe und neue Stempel zählen und schlagen ein, sobald der Endbildschirm sichtbar ist */
+function belohnen() {
+  if (runde.belohnt || !$('endzahlen').innerHTML) return; runde.belohnt = true;
+  const vorher = runde.orte, jetzt = Fortschritt.stats().orte?.[game.map] || [], sieg = !vorher[1] && jetzt[1] > 0, neu = sieg || !vorher[0] && jetzt[0] > 0;
+  zeigeBelohnung({ zahlen: $('endzahlen'), ep: $('endep'), von: runde.ep, bis: Fortschritt.stats().ep, stempel: neu ? { karte: game.map, name: mapName(game.map), sieg } : null });
 }
 const menue = createMenue({
   titel: () => (started && !lobby.visible ? (game.phase === 'lobby' ? 'Übungsplatz' : 'Pause') : 'Einstellungen'),
@@ -2087,6 +2100,7 @@ const lobby = SHOT && !params.get('lobby') ? { active: false, visible: false, sk
     // Emote in der Lobby: läuft als Pose 'emote:<id>' im normalen Zustand, Mitspieler sehen es auf ihrer Lobby-Bühne
     onEmote: (id) => { if (!net || !me.id) return; if (id) startEmote(id); else stopEmote(); },
     poseOf: (id) => remotes.get(id)?.pose });
+if (!SHOT && lobby.active && (params.has('titel') || !params.has('test') && !params.get('lobby') && titelFaellig())) { lobby.ruht = true; titelkarte({ bild: kartenBild, bereit: lobby.ersteBilder, fertig: () => { lobby.ruht = false; } }); }
 // Werkstatt (WERKSTATT.md): hochgeladene Kosmetik kommt ohne Neuladen dazu, Figuren damit werden neu gebaut
 async function werkstattAbgleich(erzwingen) {
   if (!(await ladeWerkstatt(erzwingen))) return;
@@ -2100,7 +2114,7 @@ else if (!SHOT) { werkstattAbgleich(); setInterval(werkstattAbgleich, 20000); }
 if (lobby.active) texturenBereit.then(() => new Promise(f => setTimeout(f, 400))).then(() => { if (lobby.visible) return grafik.vorwaermen(); }).catch(e => console.warn('Vorwärmen', e));
 lobby.statistik?.verbinden((mehr) => { if (!freunde.stand?.konto) return false; net.send({ t: 'haus', was: 'rangliste', ...mehr }); return true; });
 // Siegerehrung nach Team-Modi (src/ui/siegerehrung.js), steht auf der Bühne der Lobby
-const ehrung = createSiegerehrung({ buehne: () => lobby.buehne, esc, kopf: kopfHtml, titel: titelHtml });
+const ehrung = createSiegerehrung({ buehne: () => lobby.buehne, portal: (offen) => lobby.portalZeigt?.(game.map, offen), esc, kopf: kopfHtml, titel: titelHtml });
 function ehrungAus() { ehrung.stopp(); document.body.classList.remove('ehrung-an'); }
 /** Surf: neue Strecke oder die des eigenen besten Laufs, auf der sein Geist mitsurft */
 function surfWahl(seed) {

@@ -116,7 +116,7 @@ export function createLobby({ onLook, onEmote, poseOf, sound = null, renderer = 
   function setMyTag() {
     myTag.innerHTML = karteHtml(meinName(), lobby.ausweis, { clan: lobby.connected && lobby.clan?.kuerzel(lobby.myId), zusatz: `Stufe ${F.stats().level}` });
   }
-  $('pname')?.addEventListener('input', () => { if (!lobby.connected && F.setName(kontoName() || $('pname').value)) lobby.refreshProfil(); else setMyTag(); });
+  $('pname')?.addEventListener('input', () => { if (!lobby.connected && F.setName(kontoName() || $('pname').value)) lobby.refreshProfil(); else { setMyTag(); if (intro.dataset.tab === 'pass') pass.zeigen(); } });
   /** Freunde aus dem Tailscale-Netz, die (noch) nicht in deiner Runde sind */
   const holoFriends = () => friends.available && friends.phase === 'online' && !friends.room && !lobby.connected ? friends.peers.filter(p => p.Online) : [];
   function buildParty() {
@@ -226,14 +226,19 @@ export function createLobby({ onLook, onEmote, poseOf, sound = null, renderer = 
   }, true);
 
   // ---------- Portal: zeigt die gewählte Welt, beim Wechsel schließt es sich kurz ----------
-  let imPortal = null, auf = 0; const bilder = new Map(), lader = new THREE.TextureLoader();
+  let imPortal = null, auf = 0, anPortal = null; const bilder = new Map(), lader = new THREE.TextureLoader();
   function portalBild(id) { const url = weltBild?.(id); if (!url) return null; if (!bilder.has(url)) { const t = lader.load(url, () => { imPortal = null; }); t.colorSpace = THREE.SRGBColorSpace; bilder.set(url, t); } return bilder.get(url); }
   function portalTakt(dt) {
-    const id = welt(), P = buehne.teile?.portal; if (id !== document.documentElement.dataset.welt) setzeWelt(id); if (!P) { imPortal = null; auf = 0; return; }
+    const id = welt(), P = buehne.teile?.portal; if (id !== document.documentElement.dataset.welt) setzeWelt(id); if (P !== anPortal) { anPortal = P; imPortal = null; auf = 0; } if (!P) return;
     const da = imPortal === id; auf = Math.max(0, Math.min(1, auf + (da ? dt / 0.7 : -dt / 0.22)));
     if (!da && auf <= 0) { imPortal = id; const b = portalBild(id); P.setze({ farbe: weltVon(id).licht, bild: b?.image ? b : null }); buehne.kante.color.set(weltVon(id).licht); }
     P.setze({ offen: auf >= 1 ? 1 : 1 - Math.pow(1 - auf, 3) });
   }
+  /** Siegerehrung: diese Welt sofort ins Portal, offen = 0 … 1 */
+  lobby.portalZeigt = (id, offen) => {
+    const P = buehne?.teile?.portal; if (P !== anPortal) { anPortal = P; imPortal = null; } if (!P) return; if (offen > 0 && imPortal !== id) { imPortal = id; const b = portalBild(id); setzeWelt(id); P.setze({ farbe: weltVon(id).licht, bild: b?.image ? b : null }); buehne.kante.color.set(weltVon(id).licht); }
+    P.setze({ offen, hell: 1 + Math.max(0, Math.sin(Math.min(1, offen) * Math.PI)) * 1.6 }); auf = offen;
+  };
   const auswahl = () => intro.dataset.tab === 'spind' || intro.dataset.tab === 'shop';
   let versatz = 0.1; const fahrt = buehne && createLagerKamera(buehne);
   /** Zu jedem Reiter gehört ein Ort im Basislager (basislager.js) */
@@ -242,7 +247,8 @@ export function createLobby({ onLook, onEmote, poseOf, sound = null, renderer = 
   function placeCamera(dt) {
     const w = innerWidth, h = innerHeight, narrow = w < 900 && h > 480;
     const ort = ortVon(), wide = lobby.kat === 'gleiter' && auswahl(), crowd = partyList.length > 0 && ort === 'portal';
-    if (schau) { schau.position.y = ort === 'werkbank' ? 0 : 1.0 + Math.sin(last * 0.0012) * 0.02; schau.rotation.y = spin + (ort === 'werkbank' ? 0 : fahrt.winkel); }
+    const bank = ort === 'werkbank' && buehne.teile?.waffenplatz; // Messer und Waffen schweben über der Werkbank
+    if (schau) { if (bank && schau.parent !== bank) { bank.add(schau); schau.scale.multiplyScalar(0.5); } schau.position.y = (bank ? 0.12 : 1.0) + Math.sin(last * 0.0012) * 0.012; schau.rotation.y = spin + (bank ? 0 : fahrt.winkel); }
     const p = fahrt.fahre(ort, dt, last * 0.001, wide ? { weit: 15, hoch: 3, blick: 3 } : crowd ? { weit: 8.4 } : null);
     versatz += ((ort === 'portal' ? (crowd ? 0.225 : 0.17) : wide ? -0.11 : ort === 'tisch' ? -0.2 : -0.09) - versatz) * Math.min(1, dt * 4);
     const x = narrow || ort === 'tisch' ? 0 : ort === 'werkbank' ? 0.42 : 0.95 * p.weit / 6.3;
@@ -252,7 +258,7 @@ export function createLobby({ onLook, onEmote, poseOf, sound = null, renderer = 
   }
   addEventListener('resize', resize);
 
-  const t0 = performance.now(); let last = t0, laeuft = 0;
+  const t0 = performance.now(); let last = t0, laeuft = 0, bildZahl = 0, ersteDa = () => {}; lobby.ersteBilder = new Promise(f => { ersteDa = f; });
   const weiter = () => { if (!laeuft && buehne) laeuft = requestAnimationFrame(n => messung.misst('lobby', () => frame(n), true)); };
   /** Figur auf der Bühne: tanzt oder steht lebendig da (Gewicht verlagern, umsehen, Gesten). Wer neu dazukommt, winkt. */
   const ruhelage = { pose: 'idle', yaw: 0 };
@@ -262,7 +268,7 @@ export function createLobby({ onLook, onEmote, poseOf, sound = null, renderer = 
     if (em) l.fremd(dt, em.id, () => em.pose(parts, emT)); else l.pose(dt, pose);
   }
   function frame(now) {
-    laeuft = 0; if (!lobby.visible || !buehne) return; weiter();
+    laeuft = 0; if (!lobby.visible || !buehne) return; weiter(); if (lobby.ruht && bildZahl > 3) return; bildZahl++; if (bildZahl === 3) ersteDa(); // unter der Title Card nur die ersten Bilder, sie übersetzen die Shader
     const t = (now - t0) / 1000, dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); last = now;
     placeCamera(dt); portalTakt(dt);
     if (truhe) { truheAuf += ((spinner.offen ? 1 : 0) - truheAuf) * Math.min(1, dt * 5); truhe.userData.oeffnen(truheAuf); truhe.rotation.y = Math.PI + spin + fahrt.winkel; }

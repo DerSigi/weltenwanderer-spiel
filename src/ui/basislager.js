@@ -16,11 +16,11 @@ const G = Math.PI / 180, PORTAL_R = 9.4, R = 6.6;
 /** Orte: winkel = Richtung von der Mitte aus (0 = Norden, im Uhrzeigersinn), abstand = Mitte → Ort.
  *  kamera: ziel = Blickpunkt auf der Linie zum Ort (0 = Figur), weit = Abstand der Kamera davon, hoch und blick = Höhe der Kamera und des Blickpunkts, lampe = Licht [Farbe, Stärke, Höhe, vor dem Ort] */
 export const ORTE = {
-  portal: { winkel: 0, abstand: PORTAL_R, ziel: 0, weit: 6.3, hoch: 1.12, blick: 0.98, lampe: [0xd8efe8, 95, 3.6, 4.2] },
-  werkbank: { winkel: -72 * G, abstand: R, ziel: 5.9, weit: 2.75, hoch: 1.72, blick: 1.2, lampe: [0xffc27a, 26, 2.25, 0.55] },
+  portal: { winkel: 0, abstand: PORTAL_R, ziel: 0, weit: 6.5, hoch: 1.2, blick: 1.16, lampe: [0xd8efe8, 95, 3.6, 4.2] },
+  werkbank: { winkel: -72 * G, abstand: R, ziel: 5.9, weit: 3.1, hoch: 1.66, blick: 1.28, lampe: [0xffc27a, 20, 2.2, 1.1] },
   zelt: { winkel: -144 * G, abstand: R, ziel: 0, weit: 6.3, hoch: 1.12, blick: 0.98, lampe: [0xffb468, 44, 1.9, 0.3] },
-  tisch: { winkel: 144 * G, abstand: R, ziel: 5.2, weit: 5.6, hoch: 1.75, blick: 1.0, lampe: [0xffb060, 14, 1.5, 0.9] },
-  stand: { winkel: 72 * G, abstand: R, ziel: 0, weit: 6.3, hoch: 1.12, blick: 0.98, lampe: [0xffbe78, 60, 2.2, 0.6] },
+  tisch: { winkel: 144 * G, abstand: R, ziel: 5.2, weit: 5.6, hoch: 1.75, blick: 1.0, lampe: [0xffb060, 26, 1.7, 1.6] },
+  stand: { winkel: 72 * G, abstand: R, ziel: 0, weit: 6.3, hoch: 1.12, blick: 0.98, lampe: [0xffbe78, 105, 2.3, 0.2] },
 };
 /** Punkt auf der Linie zu einem Ort: a Meter von der Mitte, s Meter nach rechts (von der Kamera aus gesehen) */
 export const punkt = (o, a, s = 0) => [Math.sin(o.winkel) * a + Math.cos(o.winkel) * s, -Math.cos(o.winkel) * a + Math.sin(o.winkel) * s];
@@ -48,7 +48,7 @@ function baue(K) {
   const laterne = (x, y, z) => { S.t(M.messing, rohr(0.075, 0.03), x, y + 0.015, z); S.t(M.hell, rohr(0.03, 0.09, 10, 0.024), x, y + 0.1, z); for (let i = 0; i < 4; i++) S.t(M.messing, rohr(0.006, 0.17, 6), x + Math.cos(i * 1.571 + 0.785) * 0.06, y + 0.11, z + Math.sin(i * 1.571 + 0.785) * 0.06); S.t(M.messing, new THREE.ConeGeometry(0.085, 0.07, 14), x, y + 0.225, z); S.t(M.messing, new THREE.TorusGeometry(0.035, 0.005, 6, 14), x, y + 0.285, z); };
 
   // ---------- Portal im gebrochenen Torbogen ----------
-  K.stelle(buildArch, 0, -PORTAL_R - 0.35, 0, { stufe: 0, saat: 3, k: 0.98 });
+  K.stelle((c) => buildArch({ ...c, ohneEfeu: true }), 0, -PORTAL_R - 0.35, 0, { stufe: 0, saat: 3, k: 0.98 });
   const portal = createPortal({ breite: 4.2, hoehe: 4.6, funken: 90 }); portal.position.set(0, 0.26, -PORTAL_R + 0.45); K.gruppe.add(portal);
   { const m = new THREE.Mesh(new THREE.CircleGeometry(1, 40).scale(2.1, 2.3, 1), new THREE.MeshBasicMaterial({ colorWrite: false })); m.position.set(0, 2.61, -PORTAL_R + 0.44); K.gruppe.add(m); } // nur Tiefe: hält die Unschärfe der Ferne aus dem Portal
   for (const [x, z, k, s] of [[-4.9, -9.6, 1.0, 2], [5.2, -10.2, 1.25, 3], [-6.2, -11.6, 1.6, 1], [7.0, -12.7, 1.9, 2]]) K.stelle(buildRockLarge, x, z, x * 2, { k: k * 0.62, saat: s, stufe: 0, y: -0.1 });

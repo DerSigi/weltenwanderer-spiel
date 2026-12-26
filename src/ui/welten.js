@@ -21,7 +21,7 @@ export const WELTEN = {
   luxor: { licht: '#f7bd62', land: 'Oberägypten', ort: [67, 74], motiv: '<path d="M22 40l1-28 3-5 3 5 1 28M18 40h16M4 40l9-14 7 10M34 18a4 4 0 1 1 7 3M37 40l3-8 4 8"/>' },
   himeji: { licht: '#ffb0c4', land: 'Japan', ort: [89, 45], motiv: '<path d="M10 40l3-9h22l3 9M8 31c4 0 6-3 8-6h16c2 3 4 6 8 6M16 25v-4M32 25v-4M12 21c4 0 5-3 7-6h10c2 3 3 6 7 6M20 15c2 0 3-3 4-6 1 3 2 6 4 6M21 40v-5h6v5"/>' },
   calvarienberg: { licht: '#f4b98d', land: 'Ahrweiler', ort: [43, 31], motiv: '<path d="M14 40V22l10-9 10 9v18M24 13V5M21 8h6M21 40v-7a3 3 0 0 1 6 0v7M24 21a2.5 2.5 0 1 1-.1 0M5 40c5-1 6-5 9-7M43 40c-5-1-6-5-9-7"/>' },
-  zufall: { licht: PORTALLICHT, land: 'Unbekannt', ort: [78, 20], motiv: '<path d="M24 5a19 19 0 1 1-.1 0M24 11l4 11-4-2-4 2zM24 37l-4-11 4 2 4-2z"/>' },
+  zufall: { licht: PORTALLICHT, land: 'Unbekannt', ort: [91, 15], motiv: '<path d="M24 5a19 19 0 1 1-.1 0M24 11l4 11-4-2-4 2zM24 37l-4-11 4 2 4-2z"/>' },
 };
 const LEER = { licht: PORTALLICHT, land: 'Zwischen den Welten', ort: [50, 50], motiv: WELTEN.zufall.motiv };
 export const welt = (id) => WELTEN[id] || LEER;

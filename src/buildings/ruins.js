@@ -370,6 +370,7 @@ export function buildArch(ctx) {
     K.add(box, M.dark, cx, SPR + 0.05, -D / 2 - 0.16, 0, 0, Math.PI / 4, 0.16, 0.16, 0.04);
     // Efeu an Pfeiler
     const ih = 1.5 + rng() * 2;
+    if (ctx.ohneEfeu) continue; // im Basislager steht das Portal darin, dort stören die flachen Ranken
     B(M.moss, 0.45, ih, 0.1, cx + sx * 0.1, 0.9 + ih / 2, D / 2 + 0.03);
     B(M.leaf, 0.3, ih * 0.6, 0.1, cx + sx * 0.3, 0.9 + ih * 0.3, D / 2 + 0.05);
   }

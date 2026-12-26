@@ -271,7 +271,7 @@ export function createBuehne(renderer, qualitaet = () => ({ msaa: 4, ssr: 24 }),
     kante.position.copy(KP).applyAxisAngle(HOCH, w);
     if (kanteFest) { const a = Math.acos(Math.cos(w)); kante.position.lerp(KF.set(...kanteFest), 1 - THREE.MathUtils.smoothstep(a, 0.15, 1.1)); }
   }
-  const lichtstaerke = () => { fuehrung.intensity = 185 * vorn * (gruppe ? 1.9 : 1); kante.intensity = rueck * (gruppe ? 330 : 210); };
+  const lichtstaerke = () => { fuehrung.intensity = 185 * vorn * (gruppe ? 2.5 : 1); kante.intensity = rueck * (gruppe ? 330 : 210); };
   function wechsle(id) {
     kulisse?.frei(); kulisse = null; jetzt = id; const k = KULISSEN[id];
     if (k) try { kulisse = baueKulisse(id, sammler); scene.add(kulisse.gruppe); } catch (e) { console.error(e); kulisse?.frei(); kulisse = null; }

@@ -52,8 +52,9 @@ export function kartenZeichnung() {
   const rose = `<g transform="translate(905 515)">${[0, 90, 180, 270].map(a => `<path transform="rotate(${a})" d="M0-46L8-8 0 0z" class="voll"/><path transform="rotate(${a})" d="M0-46L-8-8 0 0z"/>`).join('')}${[45, 135, 225, 315].map(a => `<path transform="rotate(${a})" d="M0-28L5-7 0 0-5-7z"/>`).join('')}<circle r="33"/><circle r="36"/><text y="-52">N</text></g>`;
   return fertig = `<path class="netz" d="${netz}"/>${[[0.12, 'fern'], [0.24, 'mittel'], [0.37, 'nah']].map(([s, k]) => `<path class="see ${k}" d="${linie(feld, s)}"/>`).join('')}<path class="land" d="${kueste}"/><g class="strich">${wellen}${baeume}${berge}${rose}</g><path class="rahmen" d="M8 8h984v584H8zM14 14h972v572H14z"/>`;
 }
-/** Gestrichelte Route durch die Welten ids, von West nach Ost */
+/** Gestrichelte Route durch die Welten ids, von der westlichsten jeweils zur nächsten */
 export function route(ids) {
   const p = ids.filter(i => WELTEN[i] && i !== 'zufall').map(i => [WELTEN[i].ort[0] * 10, WELTEN[i].ort[1] * 6]).sort((a, b) => a[0] - b[0]); if (p.length < 2) return '';
+  for (let i = 1; i < p.length - 1; i++) { const d = (q) => Math.hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1]); let n = i; for (let j = i; j < p.length; j++) if (d(p[j]) < d(p[n])) n = j; [p[i], p[n]] = [p[n], p[i]]; } // immer zur nächsten Welt
   return `<path class="route" d="M${p[0]}${p.slice(1).map((q, i) => { const a = p[i], mx = (a[0] + q[0]) / 2, my = (a[1] + q[1]) / 2 - Math.min(40, Math.hypot(q[0] - a[0], q[1] - a[1]) * 0.18); return `Q${mx} ${my} ${q}`; }).join('')}"/>`;
 }
