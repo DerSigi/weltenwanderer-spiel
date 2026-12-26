@@ -13,6 +13,9 @@ const cleanSet = (s) => {
   if (!s || typeof s !== 'object') return { ts: 0 }; const ts = zeit(s.ts), w = s.w && !Array.isArray(s.w) && cleanWert(s.w, 3), n = cleanName(s.n);
   return n && w && typeof w === 'object' && Object.keys(w).length && JSON.stringify(w).length <= MAX_WERT ? { n, w, ts } : { ts };
 };
-export const cleanSets = (l) => Array.from({ length: PLAETZE }, (_, i) => cleanSet(Array.isArray(l) ? l[i] : null));
+/** Alle Plätze, auch die leeren */
+export const allePlaetze = (l) => Array.from({ length: PLAETZE }, (_, i) => cleanSet(Array.isArray(l) ? l[i] : null));
+/** Fürs Profil: wer nie etwas gespeichert hat, braucht keine leeren Plätze */
+export const cleanSets = (l) => { l = allePlaetze(l); return l.some(s => s.ts) ? l : []; };
 /** Je Platz gewinnt die neuere Fassung, auch wenn sie ihn geleert hat. */
-export const mergeSets = (a, b) => { a = cleanSets(a); b = cleanSets(b); return a.map((s, i) => (b[i].ts > s.ts ? b[i] : s)); };
+export const mergeSets = (a, b) => { a = allePlaetze(a); b = allePlaetze(b); return cleanSets(a.map((s, i) => (b[i].ts > s.ts ? b[i] : s))); };

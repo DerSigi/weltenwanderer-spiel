@@ -1,12 +1,12 @@
 // Gespeicherte Ausrüstungen (Form, Zusammenführen), Merkliste und Klang je Mitspieler (ohne Browser). Im Browser: test-komfort-browser.mjs - 640 ende
 import assert from 'node:assert/strict';
-import { cleanSets, mergeSets, PLAETZE, NAME_LAENGE } from '../src/net/ausruestungen.js';
+import { allePlaetze, cleanSets, mergeSets, PLAETZE, NAME_LAENGE } from '../src/net/ausruestungen.js';
 import { cleanProfil, mergeProfil } from '../src/net/profile.js';
 import { createMerkliste } from '../src/ui/mitspieler.js';
 import { Sound } from '../src/game/sound.js';
 
 // Unsinn fällt weg, Plätze bleiben fest
-const leer = Array.from({ length: PLAETZE }, () => ({ ts: 0 })); for (const x of [null, 'x', {}, [1, null, { n: 'a' }], [{ n: '', w: { skin: 'a' } }]]) assert.deepEqual(cleanSets(x), leer);
+const leer = Array.from({ length: PLAETZE }, () => ({ ts: 0 })); for (const x of [null, 'x', {}, [1, null, { n: 'a' }], [{ n: '', w: { skin: 'a' } }]]) { assert.deepEqual(allePlaetze(x), leer); assert.deepEqual(cleanSets(x), []); }
 const w = { skin: 'toni', aufsaetze: { grenzer: ['rotpunkt', 'dämpfer', 'griff'], x: 5 }, tief: { a: { b: { c: 'd' } } } }, [s] = cleanSets([{ n: ' <b>Nacht'.padEnd(60, 'x'), w, ts: 5.7 }]);
 assert.equal(s.n.length, NAME_LAENGE); assert(!/[<>]/.test(s.n)); assert.equal(s.ts, 5); assert.deepEqual(s.w, { skin: 'toni', aufsaetze: { grenzer: ['rotpunkt', 'griff'] }, tief: { a: {} } });
 assert.deepEqual(cleanSets([{ n: 'groß', w: Object.fromEntries(Array.from({ length: 40 }, (_, i) => ['k' + i, 'v'.repeat(40)])), ts: 3 }])[0], { ts: 3 }); assert.equal(({}).p, undefined);
