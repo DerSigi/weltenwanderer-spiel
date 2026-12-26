@@ -339,6 +339,8 @@ export function createLobby({ onLook, onEmote, poseOf, sound = null, renderer = 
     return `<img alt="" data-foto="${k}" src="${da || LEER}">`;
   }
   const imBild = (k) => { const i = intro.querySelector(`img[data-foto="${k}"]`)?.getBoundingClientRect(); return i && i.height > 0 && i.bottom > 0 && i.top < innerHeight; };
+  /** Warteschlange leeren, nur das Foto im Reisepass bleibt angemeldet: Er wird nicht mit dem Spind neu gezeichnet */
+  function leereOffen() { offen.length = 0; for (const i of $('lbPass').querySelectorAll('img[data-foto]')) if (!thumbs.has(i.dataset.foto)) offen.push(i.dataset.foto); }
   function fotosWeiter() {
     if (!offen.length) return; const k = offen.splice(Math.max(0, offen.findIndex(imBild)), 1)[0]; // was man gerade sieht, zuerst
     const url = thumb(...k.split(':')); thumbs.set(k, url);
@@ -383,12 +385,12 @@ export function createLobby({ onLook, onEmote, poseOf, sound = null, renderer = 
   let sicher = null, sicherUhr = 0; // Kauf braucht zwei Klicks: Ware, die gerade bestätigt werden muss
   function hudSpind() {
     const werk = !!lobby.werk; $('lbWerkbank').hidden = !werk; $('lbSkins').hidden = $('lbSpindCount').hidden = $('lbEquip').hidden = werk;
-    if (werk) { for (const id of ['lbSuche', 'lbFilter', 'lbSort']) $(id).hidden = true; $('lbShopInfo').hidden = true; for (const b of intro.querySelectorAll('[data-kat]')) b.setAttribute('aria-selected', b.dataset.kat === 'werkbank'); offen.length = 0; werkbank.neu(); return; }
+    if (werk) { for (const id of ['lbSuche', 'lbFilter', 'lbSort']) $(id).hidden = true; $('lbShopInfo').hidden = true; for (const b of intro.querySelectorAll('[data-kat]')) b.setAttribute('aria-selected', b.dataset.kat === 'werkbank'); leereOffen(); werkbank.neu(); return; }
     const shop = imShop(), liste = regal(), sel = gewaehlt(), punkte = F.punkte();
     for (const b of intro.querySelectorAll('[data-kat]')) b.setAttribute('aria-selected', b.dataset.kat === (lobby.kiste ? 'kiste' : lobby.kat));
     $('lbSpindCount').innerHTML = shop ? `<b>${esc(F.punkteText(punkte))}</b>` : `${liste.filter(x => x.u.frei).length} von ${liste.length} freigeschaltet`;
     $('lbShopInfo').hidden = !shop; $('lbShopInfo').textContent = 'Jeder Sieg bringt einen Siegpunkt, in jeder Spielart. Mehr gibt es für die täglichen Aufgaben unter „Karriere“.' + (kontoName() ? '' : ' Ohne Konto bleiben Käufe nur auf diesem Gerät.');
-    $('lbSkins').dataset.art = lobby.kiste ? 'kiste' : lobby.kat; for (const id of ['lbSuche', 'lbFilter', 'lbSort']) $(id).hidden = !!lobby.kiste; offen.length = 0; // Bilder anderer Kategorien müssen nicht mehr gemacht werden
+    $('lbSkins').dataset.art = lobby.kiste ? 'kiste' : lobby.kat; for (const id of ['lbSuche', 'lbFilter', 'lbSort']) $(id).hidden = !!lobby.kiste; leereOffen(); // Bilder anderer Kategorien müssen nicht mehr gemacht werden
     if (lobby.kiste) { hudKisten(); return; }
     const suche = $('lbSuche').value.trim().toLocaleLowerCase('de-DE'), auswahlListe = gesiebt(liste), passt = suche ? auswahlListe.filter(({ s }) => (s.name + ' ' + s.desc).toLocaleLowerCase('de-DE').includes(suche)) : auswahlListe;
     const haut = lobby.kat === 'waffe' ? F.getHaut() : null, st = haut && F.stats(); let satz = null;
@@ -515,16 +517,16 @@ export function createLobby({ onLook, onEmote, poseOf, sound = null, renderer = 
   tab(['spind', 'shop', 'pass', 'fortschritt', 'clan', 'statistik', 'neues'].includes(q.get('lobby')) ? q.get('lobby') : 'spielen');
   if (q.get('kat') === 'werkbank') zeigeWerkbank(); else if (q.get('kat') === 'kiste') { waehleKiste(F.kisten()[0].id); rebuild(); hudSpind(); } else if (KATEGORIEN[q.get('kat')]) { lobby.kat = q.get('kat'); lobby.preview = null; vorwahl(); rebuild(); hudSpind(); }
   document.body.classList.toggle('lobby-offen', !!buehne); weiter();
-  bereit?.then(() => { if (!buehne) return; buehne.neu(); offen.length = 0; for (const k of thumbs.keys()) offen.push(k); thumbs.clear(); if (auswahl()) hudSpind(); });
+  bereit?.then(() => { if (!buehne) return; buehne.neu(); const alt = [...thumbs.keys()]; thumbs.clear(); leereOffen(); for (const k of alt) if (!offen.includes(k)) offen.push(k); if (auswahl()) hudSpind(); });
 
   /** Werkstatt: ein Stück an der Figur zeigen (ohne Angabe: zurück zur eigenen Auswahl). */
   lobby.probe = (kat, id) => {
     tab('spind'); lobby.kat = kat || 'skin'; lobby.preview = lobby.emoteId = lobby.kiste = null;
     if (kat === 'emote') { lobby.emoteId = id; emoteT0 = (performance.now() - t0) / 1000; } else if (kat) lobby.preview = id;
-    thumbs.clear(); offen.length = 0; spin = 0.35; rebuild(); hudSpind();
+    thumbs.clear(); leereOffen(); spin = 0.35; rebuild(); hudSpind();
   };
   /** Werkstatt-Stücke sind dazugekommen oder weg: Auswahl und Bilder neu. */
-  lobby.neueWare = () => { thumbs.clear(); offen.length = 0; lobby.emoteId = null; partyKey = ''; lobby.refreshProfil(); buildParty(); };
+  lobby.neueWare = () => { thumbs.clear(); leereOffen(); lobby.emoteId = null; partyKey = ''; lobby.refreshProfil(); buildParty(); };
   /** Profil wurde gewechselt (anderer Name) oder vom Host übernommen: Auswahl, Stufe und Spind neu zeigen */
   lobby.refreshProfil = () => {
     lobby.skinId = F.getAuswahl('skin'); lobby.gliderId = F.getAuswahl('gleiter'); lobby.poseId = F.getAuswahl('pose'); lobby.messerId = F.getAuswahl('messer'); lobby.ausweis = F.getAusweis(); lobby.preview = null; vorwahl();
