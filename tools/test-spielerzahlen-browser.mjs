@@ -37,7 +37,7 @@ await seite.fill('#pname', 'Tester'); await seite.click('#startbtn');
 await seite.waitForFunction(k => __ww.me.id && document.querySelector('#intro.connected') && __ww.world.map === k && document.querySelector('#laden').hidden, karte);
 
 // 2. Lobby und Übungsplatz: kein Regler, Taste B ohne Wirkung
-const zahl = () => seite.evaluate(() => __ww.net.server.botCount), n = art === 'royale' ? 99 : 9;
+const zahl = () => seite.evaluate(() => __ww.net.server.botCount), n = { royale: 99, zombies: 3 }[art] ?? 9; // gegen die Wellen sind es vier Überlebende
 await ohneRegler('Lobby'); assert.equal(await zahl(), n); await bild('1-lobby');
 await seite.evaluate(() => document.activeElement?.blur()); await seite.keyboard.press('o'); await seite.waitForFunction(() => !__ww.lobby.visible);
 await ohneRegler('Übungsplatz'); await seite.keyboard.press('b'); await seite.waitForTimeout(150); assert.equal(await zahl(), n); await bild('2-uebungsplatz');
