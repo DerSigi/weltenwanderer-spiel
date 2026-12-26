@@ -9,7 +9,8 @@ const CSS = `
 #treffer svg{position:absolute;left:50%;top:50%;width:max(400px,48vmin);height:max(400px,48vmin);transform:translate(-50%,-50%);overflow:visible;filter:drop-shadow(0 0 2px #000c)}
 #treffer path{opacity:0}
 #hpwrap .spur,#shwrap .spur{position:absolute;top:0;bottom:0;width:0;background:#ff4a36}#shwrap .spur{background:#e8f6ff}
-#hpwrap .minus{position:absolute;left:calc(var(--hud-fs-1)*2.05);bottom:15px;font-size:var(--hud-fs-2);font-weight:700;line-height:1;color:#ff7c69;opacity:0;font-variant-numeric:tabular-nums;white-space:nowrap}#hpwrap .minus.schild{color:#a9dcf8}`;
+#hpwrap .spur,#shwrap .spur{border-radius:2px}
+#hpwrap .minus{position:absolute;left:calc(100% + .45em);bottom:-.25em;font-size:var(--hud-fs-2);font-weight:700;line-height:1;color:#ff7c69;opacity:0;font-variant-numeric:tabular-nums;white-space:nowrap}#hpwrap .minus.schild{color:#a9dcf8}`;
 const ROT = '#ff4530', BLAU = '#7cc8f2', SICHELN = 6, DAUER = 1.9, NS = 'http://www.w3.org/2000/svg';
 
 /** Sichel mit Spitze nach außen, oben am Ring; b = halbe Breite in Grad. */
@@ -53,7 +54,7 @@ export function createTrefferanzeige({ hud, camera }) {
       if (a + b < 0.5) return; summe = (minusT > 0.5 ? summe : 0) + a + b; minusT = 1.5; minus.textContent = '−' + Math.round(summe); minus.classList.toggle('schild', !a);
     },
     /** o: { von: Ort der Quelle oder null, id: Schütze, leben, schild: verlorene Punkte, bruch: Schild zerbrochen } */
-    treffer({ von = null, id = null, leben: a = 0, schild: b = 0, bruch = false }) {
+    treffer({ von = null, id = null, leben: a = 0, schild: b = 0, bruch = false }) { // Schaden, den die Rüstung ganz abfängt, zeigt dieselbe Farbe wie der Schild
       const k = Math.min(1, 0.35 + (a + b) / 55), farbe = a > 0 ? ROT : BLAU; el.style.setProperty('--tf', a > 0 ? '#a3150ccc' : '#2f8fc4b0');
       randA = Math.max(randA, (von ? 0.3 : 0.65) * k + (bruch ? 0.45 : 0)); let w = null;
       if (von && Math.hypot(von.x - camera.position.x, von.z - camera.position.z) > 0.4) {

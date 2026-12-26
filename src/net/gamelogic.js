@@ -352,6 +352,7 @@ export class GameServer {
   }
   /** ort = Quelle des Schadens, wenn sie nicht beim Verursacher liegt (Explosionen), für die Richtungsanzeige. */
   damage(v, dmg, by, w, head, ort = null) {
+    v.kopf = !!head && !!by; // letzter Treffer, für die Abschussliste
     if (this.modus) { if (!v.alive || this.modus.geschuetzt(v, by)) return; v.treffT = this.now(); if (this.modus.rechne) dmg = this.modus.rechne(v, dmg, by); }
     if (by && by !== v && !v.bleedTick) { v.treffT = this.now(); v.vonId = by.id; } // Bots merken, wer sie trifft
     if (v.down) { hurtDowned(this, v, dmg, by, w); return; }
@@ -380,7 +381,7 @@ export class GameServer {
     }
     const teamsAlive = this.aliveTeams();
     const teamOut = !teamsAlive.has(v.team);
-    this.broadcast({ t: 'kill', bleed: !!v.bledOut, killer: by && by !== v ? by.id : 0, victim: v.id, w: w || null, kills: by ? by.kills : 0, place: teamOut ? teamsAlive.size + 1 : 0, zone: !by && !w });
+    this.broadcast({ t: 'kill', bleed: !!v.bledOut, killer: by && by !== v ? by.id : 0, victim: v.id, w: w || null, ...(v.kopf && by && { kopf: 1 }), kills: by ? by.kills : 0, place: teamOut ? teamsAlive.size + 1 : 0, zone: !by && !w });
     teamWipe(this, v.team);
     this.checkWin();
   }

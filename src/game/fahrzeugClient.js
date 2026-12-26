@@ -23,12 +23,12 @@ const klemme = (v, a, b) => Math.max(a, Math.min(b, v)), zufall = (a, b) => a + 
 const CSS = `
 #fahrt{display:none;position:fixed;left:50%;bottom:var(--hud-edge);transform:translateX(-50%);text-align:center;font-family:var(--tech);color:var(--hud-text);text-shadow:var(--hud-shadow);min-width:clamp(230px,34vmin,380px);padding:.5em 1.2em calc(var(--hud-fs-3) * 3.6);background:radial-gradient(ellipse at 50% 70%,#0a171ea6,#0a171e66 55%,#0a171e00 78%)}
 #fahrt.an{display:block}#fahrt .kopf{display:flex;align-items:flex-end;justify-content:center;gap:1.1em}
-#fahrt .wert b{font-size:calc(var(--hud-fs-1) * 1.35);font-weight:500;line-height:1;font-variant-numeric:tabular-nums}#fahrt .wert small{font-size:var(--hud-fs-3);color:var(--hud-text-dim);margin-left:.35em}
+#fahrt .wert b{font:800 calc(var(--hud-fs-1) * 1.05)/1 var(--titel);letter-spacing:-.03em;font-variant-numeric:tabular-nums}#fahrt .wert small{font-size:var(--hud-fs-3);color:var(--hud-text-dim);margin-left:.35em}
 #fahrt .name{font-size:var(--hud-fs-3);color:var(--hud-text);margin-bottom:.15em}
-#fahrt .huelle{height:3px;margin:.45em 0 .5em;background:#ffffff2b;box-shadow:0 0 0 1px #0006}#fahrt .huelle i{display:block;height:100%;background:#e9f1e4}
+#fahrt .huelle{height:4px;border-radius:2px;overflow:hidden;margin:.45em 0 .5em;background:#ffffff2b;box-shadow:0 0 0 1px #0006}#fahrt .huelle i{display:block;height:100%;background:#e9f1e4}
 #fahrt .waffe{display:flex;align-items:center;justify-content:center;gap:.7em;margin:0 0 .5em;font-size:var(--hud-fs-3)}#fahrt .waffe i{display:block;width:7em;height:3px;background:#ffffff2b}#fahrt .waffe i b{display:block;height:100%;background:#f3c064}
-#fahrt .sitze{display:flex;justify-content:center;gap:5px;font-size:var(--hud-fs-3)}#fahrt .sitze span{padding:.12em .6em;background:var(--hud-bg);border-bottom:2px solid #ffffff2e;color:var(--hud-text-dim);white-space:nowrap;max-width:11em;overflow:hidden;text-overflow:ellipsis}
-#fahrt .sitze .da{color:var(--hud-text);border-color:#ffffff8c}#fahrt .sitze .ich{border-color:var(--bern2);color:var(--bern2)}
+#fahrt .sitze{display:flex;justify-content:center;gap:5px;font-size:var(--hud-fs-3)}#fahrt .sitze span{padding:.12em .6em;background:var(--hud-bg);border-radius:var(--rund);border-bottom:2px solid #ffffff2e;color:var(--hud-text-dim);white-space:nowrap;max-width:11em;overflow:hidden;text-overflow:ellipsis}
+#fahrt .sitze .da{color:var(--hud-text);border-color:#ffffff8c}#fahrt .sitze .ich{border-color:var(--welt);color:var(--welt-hell)}
 #fahrt .tasten{position:absolute;left:50%;bottom:.3em;transform:translateX(-50%);width:44vw;line-height:1.65;text-wrap:balance;font-size:var(--hud-fs-3);color:var(--hud-text-dim);transition:opacity .6s}#fahrt .tasten span{white-space:nowrap}#fahrt .tasten.weg{opacity:0}`;
 
 /** Vorlage zerlegen: Bezüge auf bewegliche Teile als Nummern in der Traverse-Folge, damit Kopien sie wiederfinden. */

@@ -144,7 +144,7 @@ export class Modus {
     const fremd = by && by !== v;
     v.alive = false; v.tode = (v.tode || 0) + 1; v.wieder = now + (this.def.respawn || RESPAWN_MS);
     if (fremd) { by.kills++; if (this.id === 'dm' || this.id === 'tdm') by.punkte++; }
-    g.broadcast({ t: 'kill', killer: fremd ? by.id : 0, victim: v.id, w: w || null, kills: by ? by.kills : 0, place: 0, wieder: v.wieder });
+    g.broadcast({ t: 'kill', killer: fremd ? by.id : 0, victim: v.id, w: w || null, ...(v.kopf && fremd && { kopf: 1 }), kills: by ? by.kills : 0, place: 0, wieder: v.wieder });
     this.flaggeFallen(v);
     if (fremd) {
       if (this.id === 'tdm') this.punkte[by.team]++;

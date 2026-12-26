@@ -10,7 +10,7 @@
   --welt:#6fe0cf;--welt-hell:color-mix(in srgb,var(--welt) 62%,#fff);--welt-tief:color-mix(in srgb,var(--welt) 34%,var(--nacht));--glut:color-mix(in srgb,var(--welt) 45%,#0000);
   --portal:#6fe0cf;
   /* Feste Bedeutungen */
-  --gold:#f3cb6b;--gruen:#8fdca6;--rot:#ff8f7d;--schild:#86c5f0;--gas:#b9e233;
+  --gold:#f3cb6b;--gruen:#8fdca6;--rot:#ff8f7d;--schild:#86c5f0;--gas:#b9e233;--kopf:#ffd75e;
   /* Flächen und Linien */
   --flaeche:#08141ac7;--flaeche-dicht:#08141af2;--flaeche2:#dff2ef21;--flaeche3:#dff2ef38;--linie:#dff2ef2b;--linie2:#dff2ef5c;
   /* Papier: nur für Dinge, die in der Welt aus Papier sind (Reisekarte, Reisepass, Fahrkarten) */
