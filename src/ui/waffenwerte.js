@@ -10,7 +10,7 @@ const ZEILEN = [
   { name: 'Reichweite', wert: d => Math.sqrt(d.range / 900), text: d => `${Math.round(d.range)} m` },
   { name: 'Genau aus der Hüfte', wert: d => 1 - Math.min(1, d.spread / 6.5), text: d => `${zahl(d.spread, 1)}°` },
   { name: 'Genau beim Zielen', wert: d => (d.scope ? 1 : 1 - Math.min(1, d.spread * 0.35 * (d.zielStreu || 1) / 2.2)), text: d => (d.scope ? '0°' : `${zahl(d.spread * 0.35 * (d.zielStreu || 1), 2)}°`) },
-  { name: 'Ruhig im Dauerfeuer', wert: d => 1 - Math.min(1, STOSS[d.sound] * (d.rueck || 1) / 0.075), text: d => (d.rueck ? `${Math.round((1 - d.rueck) * 100)} % weniger Rückstoß` : '') },
+  { name: 'Ruhig im Dauerfeuer', wert: d => 1 - Math.min(1, STOSS[d.sound] * (d.rueck || 1) / 0.075), text: d => (d.rueck ? `${Math.round((1 - d.rueck) * 100)} % ruhiger` : 'normal') },
   { name: 'Magazin', wert: d => Math.min(1, Math.sqrt(d.mag / 130)), text: d => String(d.mag) },
   { name: 'Nachladen', wert: d => 1 - Math.min(1, fullReloadTime(d) / 6), text: d => `${zahl(fullReloadTime(d), 1)} s` },
   { name: 'Vergrößerung', wert: d => Math.min(1, d.zoom / 8), text: d => `${zahl(d.zoom, d.zoom % 1 ? 1 : 0)}×` },
