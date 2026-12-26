@@ -2,7 +2,7 @@
 // Schritt, Sprint, Landung, Waffenwechsel und Nachladen. Hängt an der Kamera und wird mit der Welt gezeichnet.
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
-import { SONNE } from '../render/himmel.js';
+import { LICHT } from '../render/himmel.js';
 import { weaponModel } from './weapons.js';
 import { weaponOffsets } from './aim.js';
 import { schluessel } from './aufsaetze.js';
@@ -22,7 +22,7 @@ const klemm = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
 const sanft = (x) => { x = klemm(x); return x * x * (3 - 2 * x); };
 
 // ---------- Material: der eigene Körper soll die Waffe nicht verschatten ----------
-const V = SONNE.clone().multiplyScalar(1.2), SCHUB = `vec4(${V.x.toFixed(4)},${V.y.toFixed(4)},${V.z.toFixed(4)},0.0)`;
+const SCHUB = 'vec4(uSonneR*1.2,0.0)'; // die Sonne steht je Karte anders: Richtung kommt als Uniform (LICHT)
 const kopien = new WeakMap();
 /** Kopie eines Materials, deren Schattenabfrage 1,2 m zur Sonne verschoben ist. */
 export function egoMaterial(mat, { okklusion = false } = {}) {
@@ -31,8 +31,8 @@ export function egoMaterial(mat, { okklusion = false } = {}) {
   const m = mat.clone(), schluessel = mat.customProgramCacheKey();
   m.customProgramCacheKey = () => 'ego' + okklusion + schluessel;
   m.onBeforeCompile = (sh, r) => {
-    mat.onBeforeCompile.call(m, sh, r);
-    sh.vertexShader = sh.vertexShader.replace('#include <shadowmap_vertex>', `
+    mat.onBeforeCompile.call(m, sh, r); sh.uniforms.uSonneR = LICHT.uSonneR;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 uSonneR;').replace('#include <shadowmap_vertex>', `
       #ifdef USE_SHADOWMAP
         worldPosition+=${SCHUB};
       #endif

@@ -14,7 +14,8 @@ const w = (f, a) => p.evaluate(f, a), url = `file://${process.env.SEITE || path.
 const lade = async () => { await p.goto(url); await p.waitForSelector('#shotdata', { state: 'attached' }); };
 const bild = async (n) => { if (ordner !== '-') await p.screenshot({ path: path.join(ordner, n + '.jpg'), type: 'jpeg', quality: 90 }); };
 const zeichne = () => w(() => { __ww.grafik.render(0.016); });
-await p.addInitScript(() => { try { if (!localStorage.getItem('ww-grafik')) localStorage.setItem('ww-grafik', 'niedrig'); } catch (e) {} });
+// Nicht per addInitScript: Greift das auf localStorage zu, ist er nach dem Neuladen einer file://-Seite oft leer (im Spiel selbst nicht)
+await p.goto(`file://${path.resolve(HIER, '../package.json')}`); await w(() => localStorage.setItem('ww-grafik', 'niedrig'));
 await lade();
 
 if (teil === 'werte') {
@@ -34,7 +35,7 @@ for (const [gruppen, eigen] of [[QUALITAET, true], [PERSOENLICH, false]]) for (c
   pruef(true, `${reiter}: ${liste.length} Einstellungen bedient`);
 }
 pruef(await w(() => __ww.grafik.wahl) === 'eigene', 'Änderung schaltet auf „Eigene“');
-await lade(); const nach = await w(() => ({ ...__ww.grafik.qualitaet, ...__ww.grafik.bildwerte, wahl: __ww.grafik.wahl })); pruef(nach.wahl === 'eigene' && Object.entries(erwartet).every(([k, v]) => nach[k] === v), 'nach dem Neuladen alles gespeichert');
+await lade(); const nach = await w(() => ({ ...__ww.grafik.qualitaet, ...__ww.grafik.bildwerte, wahl: __ww.grafik.wahl })); pruef(nach.wahl === 'eigene' && Object.entries(erwartet).every(([k, v]) => nach[k] === v), 'nach dem Neuladen alles gespeichert', Object.entries(erwartet).filter(([k, v]) => nach[k] !== v).map(([k, v]) => `${k}: ${nach[k]} statt ${v}`).join(', '));
 await p.keyboard.press('F4'); await p.click('#grafikSet [data-w=niedrig]'); pruef(await w(() => __ww.grafik.qualitaet.ao) === STUFEN.niedrig.ao, 'Stufe „Niedrig“'); await p.click('#grafikSet [data-w=eigene]'); pruef(await w(() => __ww.grafik.qualitaet.ao) === erwartet.ao, '„Eigene“ kommt unverändert zurück');
 for (const r of ['bild', 'kamera']) { await p.click(`#grafikSet [data-r=${r}]`); await p.click(`#gr-${r} [data-standard]`); }
 pruef(await w((s) => Object.entries(s).every(([k, v]) => ['grenze', 'lobbySparen', 'mindest'].includes(k) || __ww.grafik.bildwerte[k] === v), STANDARD), 'Standard wiederhergestellt');

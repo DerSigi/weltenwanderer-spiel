@@ -21,7 +21,7 @@ const liste = [
 export default () => ({
   id: 'himeji', size: 400, lobby: { x: 0, z: 48 }, pois: [['Hauptturm', 0, 0], ['Torii-Weg', 0, 34], ['Koiteich', -42, 0], ['Garten', 0, -36]], roads: [],
   colors: ['#2c4a55', '#8b8674', '#4f6134', '#77736a', '#8f8b82'], beuteDichte: 0, zellen: [{ x: 0, z: 0, w: 116, d: 116 }],
-  boden: { trocken: true, asphalt: 0x8d877a, gehweg: 0xa39d8e },
+  boden: { trocken: true, art: 'kies', asphalt: 0x8d877a, gehweg: 0xa39d8e },
   bloecke: [{ x: 0, z: 0, w: 62, d: 28, art: 'haus' }], wege: [], objekte: objekte(liste), netz: { punkte: [], kanten: [] }, frei: () => false,
   arena: {
     grenze: R, hoch: G + 9,

@@ -20,7 +20,7 @@ const liste = [
 export default () => ({
   id: 'luxor', size: 400, lobby: { x: 0, z: 52 }, pois: [['Säulenhalle', 0, 0], ['Sphingenallee', 0, 41], ['Pyramide', -43, -12], ['Grabung', 40, -14]], roads: [],
   colors: ['#2e6a70', '#c9b07a', '#b39a63', '#a88d5c', '#c4ad7c'], beuteDichte: 0, zellen: [{ x: 0, z: 0, w: 124, d: 124 }],
-  boden: { trocken: true, asphalt: 0xc2a46c, gehweg: 0xcdb079 },
+  boden: { trocken: true, art: 'sand', asphalt: 0xc2a46c, gehweg: 0xcdb079 },
   bloecke: [{ x: 0, z: 0, w: 58, d: 32, art: 'haus' }], wege: [], objekte: objekte(liste), netz: { punkte: [], kanten: [] }, frei: () => false,
   arena: {
     grenze: R, hoch: G + 9.5,

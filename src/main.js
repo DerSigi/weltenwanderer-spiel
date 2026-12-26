@@ -170,6 +170,7 @@ const startKarte = (art) => { const id = gemerkteKarte(art); return id === ZUFAL
 // Ist eine Runden-Spielart gemerkt, gleich ihre Karte bauen, sonst lädt das Spiel beim Beitreten ein zweites Mal
 // Testbilder (?shot) zeigen genau die gewünschte Karte, auch eine kleine
 let world = buildWorld(scene, { lowDetail: !!SHOT, map: SHOT && params.get('karte') ? chosenMap : !SHOT && !params.get('karte') && modusById(chosenArt).arena ? startKarte(modusById(chosenArt)) : startKarte(modusById('royale')) });
+grafik.setStimmung(world.map);
 setzeWelt(world.map); // Waffen-Skins „Zwischen den Welten“
 let maske = grundrisse(world.colliders, world.grundrisse), karte = null; // Luftbild für Minikarte und Inselkarte (kartenbild.js), entsteht beim ersten Zeichnen
 const luftbild = () => karte ||= luftbildBauen(world.terrain, maske);
@@ -185,7 +186,7 @@ let vorgewaermt = null; // Shader der neuen Karte, läuft im Hintergrund (gelade
 /** Kartenwechsel: Welt, Kollision, Kisten, Bodenbeute, Minikarte und Inselkarte neu aufbauen. */
 function switchWorld(id) {
   id = cleanMap(id); if (id === world.map) return false;
-  world.dispose(); world = buildWorld(scene, { lowDetail: !!SHOT, map: id }); setzeWelt(id);
+  world.dispose(); world = buildWorld(scene, { lowDetail: !!SHOT, map: id }); grafik.setStimmung(id); setzeWelt(id);
   maske = grundrisse(world.colliders, world.grundrisse); karte = null; world.colliders.push(...standBau.userData.fest); col.reset(world.colliders, world.terrain, world.instanzen, world.plan?.netz); world.colliders.length = 0;
   kistenLeeren(); containers.length = 0; placeContainers();
   for (const iid of [...items.keys()]) removeItem(iid);

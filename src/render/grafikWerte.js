@@ -4,12 +4,12 @@
 // Neue Einstellung: Eintrag hier genügt für Menü, Prüfung und Speicher. Wirken muss sie in grafik.js bzw. main.js.
 
 /** Qualitätsstufen. skala = Auflösung, msaa/fxaa = Kantenglättung, schatten/weite/schattenTakt = Schattenkarte (Kantenlänge, Meter, ferner Teil jedes wievielte Bild), ssr = Strahlschritte,
- *  ao = Abfragen der Umgebungsverdeckung, gras/grasweite = Dichte und Meter, gas = Abtastschritte im Giftgas, umgebung = Kantenlänge der Umgebungskarte, textur/filter = Texturgröße und anisotrope Filterung, detail = Faktor für Detailstufen. */
+ *  ao = Abfragen der Umgebungsverdeckung, gras/grasweite = Dichte und Meter, gas = Abtastschritte im Giftgas, umgebung = Kantenlänge der Umgebungskarte, himmel = Breite des Himmelsbilds, textur/filter = Texturgröße und anisotrope Filterung, detail = Faktor für Detailstufen. */
 export const STUFEN = {
-  niedrig: { name: 'Niedrig', skala: 0.75, msaa: 0, fxaa: 0, schatten: 1024, weite: 90, schattenTakt: 2, ssr: 0, ao: 0, gras: 0.25, grasweite: 55, gas: 10, umgebung: 64, textur: 512, filter: 8, detail: 1 },
-  mittel: { name: 'Mittel', skala: 1, msaa: 2, fxaa: 0, schatten: 2048, weite: 130, schattenTakt: 2, ssr: 14, ao: 6, gras: 0.55, grasweite: 75, gas: 16, umgebung: 128, textur: 512, filter: 8, detail: 1 },
-  hoch: { name: 'Hoch', skala: 1, msaa: 4, fxaa: 0, schatten: 3072, weite: 170, schattenTakt: 2, ssr: 24, ao: 10, gras: 1, grasweite: 96, gas: 24, umgebung: 128, textur: 1024, filter: 8, detail: 1 },
-  ultra: { name: 'Ultra', skala: 1.25, msaa: 4, fxaa: 0, schatten: 4096, weite: 230, schattenTakt: 2, ssr: 40, ao: 16, gras: 1.6, grasweite: 96, gas: 36, umgebung: 256, textur: 1024, filter: 8, detail: 1 },
+  niedrig: { name: 'Niedrig', skala: 0.75, msaa: 0, fxaa: 0, schatten: 1024, weite: 90, schattenTakt: 2, ssr: 0, ao: 0, gras: 0.25, grasweite: 55, gas: 10, umgebung: 64, himmel: 1024, textur: 512, filter: 8, detail: 1 },
+  mittel: { name: 'Mittel', skala: 1, msaa: 2, fxaa: 0, schatten: 2048, weite: 130, schattenTakt: 2, ssr: 14, ao: 6, gras: 0.55, grasweite: 75, gas: 16, umgebung: 128, himmel: 2048, textur: 512, filter: 8, detail: 1 },
+  hoch: { name: 'Hoch', skala: 1, msaa: 4, fxaa: 0, schatten: 3072, weite: 170, schattenTakt: 2, ssr: 24, ao: 10, gras: 1, grasweite: 96, gas: 24, umgebung: 128, himmel: 3072, textur: 1024, filter: 8, detail: 1 },
+  ultra: { name: 'Ultra', skala: 1.25, msaa: 4, fxaa: 0, schatten: 4096, weite: 230, schattenTakt: 2, ssr: 40, ao: 16, gras: 1.6, grasweite: 96, gas: 36, umgebung: 256, himmel: 4096, textur: 1024, filter: 8, detail: 1 },
 };
 
 const prozent = (v) => Math.round(v * 100) + ' %', meter = (v) => v + ' m', grad = (v) => v + '°';
@@ -31,6 +31,7 @@ export const QUALITAET = {
     ['ao', 'Umgebungsschatten', 'Weiche Schatten in Ecken, unter Möbeln und Fahrzeugen.', [[0, 'Aus'], [6, 'Niedrig'], [10, 'Mittel'], [16, 'Hoch'], [24, 'Sehr hoch']]],
     ['ssr', 'Spiegelungen', 'Spiegelt die Umgebung in Wasser, Pfützen, Glas und glatten Böden.', [[0, 'Aus'], [14, 'Niedrig'], [24, 'Mittel'], [40, 'Hoch'], [64, 'Sehr hoch']]],
     ['umgebung', 'Umgebungslicht', 'Schärfe von Himmel und Häusern in Metall und Glas.', [[64, 'Niedrig'], [128, 'Mittel'], [256, 'Hoch']]],
+    ['himmel', 'Himmel', 'Wie fein Wolken und Berge am Horizont gezeichnet werden. Kostet nur Grafikspeicher, keine Bildrate.', [[1024, 'Niedrig'], [2048, 'Mittel'], [3072, 'Hoch'], [4096, 'Sehr hoch']]],
   ],
   welt: [
     ['detail', 'Detailweite', 'Ab welcher Entfernung Bäume, Häuser und Verzierungen einfacher werden.', { min: 0.6, max: 2, step: 0.1, text: prozent }],
