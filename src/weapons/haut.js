@@ -9,9 +9,12 @@ export const hautZeit = { value: 0 };
 export const hautWelt = { value: 0 };
 export const WELTEN = { insel: 0, fjord: 1, mesa: 2, delta: 3, stadt: 4, viertel: 4, himeji: 5, luxor: 6, wiesn: 7, weisseshaus: 8, bank: 8, louvre: 8, reichstag: 8, grandcentral: 8, ahrweiler: 9, calvarienberg: 9, alcatraz: 10 };
 export const WELT_ZAHL = 11;
+const weltSicht = []; // h2 der gemeinsamen Materialien von „Zwischen den Welten“ (Waffen der anderen, Vorschau)
+/** Karte gewechselt: „Zwischen den Welten“ zeigt sie überall. */
+export function setzeWelt(karte) { hautWelt.value = WELTEN[karte] ?? 0; for (const h of weltSicht) h.y = h.z = hautWelt.value; }
 
 const HILFE = `
-uniform float uSkinZeit,uZier; uniform vec2 uLang; uniform vec4 uH1,uH2;
+uniform float uSkinZeit,uZier; uniform vec3 uFern[2]; uniform vec2 uLang; uniform vec4 uH1,uH2;
 float hh(float x){ return fract(sin(x*127.1)*43758.5453); }
 vec2 h22(vec2 p){ vec3 a=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973)); a+=dot(a,a.yzx+33.33); return fract((a.xx+a.yz)*a.zy); }
 float h13(vec3 p){ p=fract(p*.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
@@ -139,13 +142,13 @@ const speicher = new WeakMap(), werte = new WeakMap();
 /** Bewegliche Werte eines Materials (oder seiner Kopie in der Ich-Ansicht): h1 = Kraft, Lauf, Schuss, Weg (0 da … 1 aufgelöst), h2 = Schmelzen, Welt vorher, Welt nachher, Fortschritt. */
 export function hautWerte(mat) { let w = werte.get(mat); if (!w) werte.set(mat, w = { h1: { value: new THREE.Vector4(0, 0, 0, 0) }, h2: { value: new THREE.Vector4(0, 0, 0, 0) } }); return w; }
 /** Material eines Waffenteils für einen Satz. lang = [hinten, Mündung] in mm nach vorn. zier = Zierteil: Farbe bleibt, nur Auflösen und Schmelzen wirken. */
-export function satzMaterial(mat, satz, lang, zier = false) {
+export function satzMaterial(mat, satz, lang, zier = false, fern = [0x808080, 0x808080]) {
   if (!G[satz] || !mat.isMeshStandardMaterial || !mat.customProgramCacheKey().startsWith('waffe')) return mat;
   let je = speicher.get(mat); if (!je) speicher.set(mat, je = new Map()); const k = satz + zier; if (je.has(k)) return je.get(k);
   const m = mat.clone(), schluessel = mat.customProgramCacheKey(); m.name = 'haut-' + satz; if (satz === 'roentgen' && !zier) { m.transparent = true; m.depthWrite = false; } m.customProgramCacheKey = () => 'haut-' + satz + schluessel;
   m.onBeforeCompile = function (sh, r) { // this = Material oder seine Kopie in der Ich-Ansicht
     mat.onBeforeCompile.call(this, sh, r); const w = hautWerte(this);
-    Object.assign(sh.uniforms, { uSkinZeit: hautZeit, uH1: w.h1, uH2: w.h2, uLang: { value: new THREE.Vector2(...lang) }, uZier: { value: zier ? 1 : 0 } });
+    Object.assign(sh.uniforms, { uSkinZeit: hautZeit, uH1: w.h1, uH2: w.h2, uLang: { value: new THREE.Vector2(...lang) }, uZier: { value: zier ? 1 : 0 }, uFern: { value: fern.map(c => new THREE.Color(c)) } });
     // Schmelzen: Die Waffe sackt zu einem Tropfen in der Hand zusammen
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform vec4 uH2; uniform float uZier;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -163,12 +166,14 @@ export function satzMaterial(mat, satz, lang, zier = false) {
           if(uH2.x>.3) oAO=1.; if(uZier<.5&&(z<2.5${satz === 'roentgen' ? '||true' : satz === 'kommtwieder' ? '||uH2.x>.3' : ''})){ ${G[satz]}
             c=mix(c,mix(c*1.9+.02,vec3(.55),m*.5),clamp(oAb,0.,1.)*${satz === 'roentgen' ? '0.' : '.55'}); }
           else if(uZier>.5){ if(st==14) e+=vColor.rgb*(vColor.rgb*2.2-2.1+2.6*K+2.*S); else if(st==12){ c=c*c*(1.35-.35*c); ${satz === 'drachenei' ? 'if(c.r>c.g*8.){ vec4 u=schuppe(vec2(-p.y,p.x)/6.); c*=mix(.25,1.25,smoothstep(0.,.2,u.z)); r=.22; m=.3; }' : ''} } }
+          ${satz === 'roentgen' ? '' : '{ float fe=smoothstep(5.,13.,length(fwidth(lP))*1000.)*(1.-uZier); vec3 u=z>.5&&z<1.5?uFern[1]:uFern[0]; c=mix(c,u,fe*.85); e*=1.-fe*.8; kn*=1.-fe; r=mix(r,.5,fe); }'} // Weit weg flimmert das Muster: dort nur noch Farbe (dieselbe wie in waffeFern.js)
           if(uH1.w>.001){ float a=fb3(p*.05)*.72+.28*h13(floor(p*.6)); float w=uH1.w*1.04; if(a<w) discard; e+=mix(vec3(1.8,.9,.25),vec3(.3,.8,1.9),${['welten', 'kommtwieder', 'sternenkarte'].includes(satz) ? '1.' : '0.'})*(1.-smoothstep(0.,.07,a-w)); }
           diffuseColor.rgb=c; roughnessFactor=clamp(r,.05,1.); metalnessFactor=clamp(m,0.,1.); hE=e; hK=kn; }
         #include <normal_fragment_maps>`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=hE;')
       .replace('#include <clearcoat_normal_fragment_begin>', 'normal=normalize(normal+vM*hK);\n#include <clearcoat_normal_fragment_begin>');
   };
+  if (satz === 'welten') { const h = hautWerte(m).h2.value; h.y = h.z = hautWelt.value; weltSicht.push(h); }
   je.set(k, m); return m;
 }
 /** Kopie eines Skin-Materials mit eigenen beweglichen Werten (für Requisiten, die sich unabhängig von der Waffe auflösen). */

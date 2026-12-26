@@ -25,6 +25,7 @@ tools/test-siegerehrung.mjs
 tools/test-schild.mjs
 tools/test-messer.mjs
 tools/test-ansehen.mjs
+tools/test-waffenskins.mjs
 tools/test-hueftschuss.mjs
 tools/test-einzelstueck.mjs
 tools/test-revive.mjs

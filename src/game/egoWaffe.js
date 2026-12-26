@@ -238,7 +238,7 @@ export function createEgoWaffe({ camera, scene = null, modell = weaponModel, sou
       const e = id ? hole(id, def) : null; if (!akt) { einsetzen(e); neu = undefined; wechsel = 0.14; } else { if (neu === undefined) wechsel = 0; neu = e; }
     },
     /** Modell und Griffpunkte vorab berechnen (sonst beim ersten Aufheben, einmalig einige 10 ms). */
-    vorbereiten(id, def) { hole(id, def); },
+    vorbereiten(id, def) { return hole(id, def).w; },
     /** Jackenfarbe des Skins für die Ärmel. */
     setAermel(hex) { const c = new THREE.Color(hex), h = {}; c.getHSL(h, THREE.SRGBColorSpace); stoffMat.color.setHSL(h.h, min(h.s, 0.2 + h.s * 0.3), min(0.03 + h.l * 0.68, 0.6), THREE.SRGBColorSpace); },
     schuss() {

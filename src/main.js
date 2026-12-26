@@ -15,6 +15,7 @@ import { grundrisse, kartenBild as luftbildBauen } from './game/kartenbild.js';
 import { createMinimap, GAS_FARBE } from './game/minimap.js';
 import { WEAPONS, RARITIES, AMMO, weaponModel, waffenDef } from './game/weapons.js';
 import { messerById } from './weapons/messer.js';
+import { setzeWelt } from './weapons/haut.js';
 import { waffeStufe } from './game/waffeFern.js';
 import { posePlayer } from './characters/player.js';
 import { Leben } from './characters/animation.js';
@@ -143,6 +144,7 @@ const startKarte = (art) => { const id = gemerkteKarte(art); return id === ZUFAL
 // Ist eine Runden-Spielart gemerkt, gleich ihre Karte bauen, sonst lädt das Spiel beim Beitreten ein zweites Mal
 // Testbilder (?shot) zeigen genau die gewünschte Karte, auch eine kleine
 let world = buildWorld(scene, { lowDetail: !!SHOT, map: SHOT && params.get('karte') ? chosenMap : !SHOT && !params.get('karte') && modusById(chosenArt).arena ? startKarte(modusById(chosenArt)) : startKarte(modusById('royale')) });
+setzeWelt(world.map); // Waffen-Skins „Zwischen den Welten“
 let maske = grundrisse(world.colliders, world.grundrisse), karte = null; // Luftbild für Minikarte und Inselkarte (kartenbild.js), entsteht beim ersten Zeichnen
 const luftbild = () => karte ||= luftbildBauen(world.terrain, maske);
 const standBau = baueStand(ctx0(5), scene); world.colliders.push(...standBau.userData.fest); // Schießstand, steht über jeder Karte
@@ -157,7 +159,7 @@ let vorgewaermt = null; // Shader der neuen Karte, läuft im Hintergrund (gelade
 /** Kartenwechsel: Welt, Kollision, Kisten, Bodenbeute, Minikarte und Inselkarte neu aufbauen. */
 function switchWorld(id) {
   id = cleanMap(id); if (id === world.map) return false;
-  world.dispose(); world = buildWorld(scene, { lowDetail: !!SHOT, map: id });
+  world.dispose(); world = buildWorld(scene, { lowDetail: !!SHOT, map: id }); setzeWelt(id);
   maske = grundrisse(world.colliders, world.grundrisse); karte = null; world.colliders.push(...standBau.userData.fest); col.reset(world.colliders, world.terrain, world.instanzen, world.plan?.netz); world.colliders.length = 0;
   kistenLeeren(); containers.length = 0; placeContainers();
   for (const iid of [...items.keys()]) removeItem(iid);
@@ -192,7 +194,7 @@ function surfaceAt(x, y, z, onFloor) {
 // ---------- Spielzustand ----------
 const R = 0.35;
 const me = {
-  id: 0, name: 'Spieler', color: 0x3f6fa8, team: 0, pos: new THREE.Vector3(LOBBY.x, 0, LOBBY.z), vel: new THREE.Vector3(), yaw: Math.PI, pitch: 0,
+  id: 0, name: 'Spieler', color: 0x3f6fa8, haut: {}, team: 0, pos: new THREE.Vector3(LOBBY.x, 0, LOBBY.z), vel: new THREE.Vector3(), yaw: Math.PI, pitch: 0,
   stance: 'stand', sliding: false, slideT: 0, grounded: false, onFloor: false, swimming: false, eye: 1.65, slopeF: 1,
   hp: 100, shield: 0, alive: true, inMatch: false, kills: 0, inv: [null, null], slot: 0, ammo: {}, reloadT: 0, fireCd: 0, burst: 0, ads: false, fly: false,
   surface: SURFACES.grass, moving: false, sprint: false, air: null, mantle: null, lastGround: 0, jumpBuf: -1, jumped: false, spectate: null,
@@ -448,14 +450,16 @@ function refreshHeldModels() {
   egoKey = null; bodyWeapon?.parent?.remove(bodyWeapon); bodyWeapon = null;
   if (me.slot !== MESSERPLATZ) me.waffenplatz = me.slot; const w = inHand(); if (!w || !myModel) return;
   if (haltMesser()) nahkampf.gezogen();
-  bodyWeapon = weaponModel(w); bodyWeapon.traverse(o => { if (o.isMesh) { o.material = GEIST; o.castShadow = true; o.userData.fremd = true; } });
+  bodyWeapon = weaponModel(w); /* nur Schatten, darum ohne Waffen-Skin */ bodyWeapon.traverse(o => { if (o.isMesh) { o.material = GEIST; o.castShadow = true; o.userData.fremd = true; } });
   myModel.userData.parts.handR.add(bodyWeapon);
 }
+/** Waffe mit dem Skin ihres Besitzers, wie egoWaffe.js sie kennt: '<Waffe>@<Satz>'. */
+const mitHaut = (id, haut) => (id && haut?.[id] ? id + '@' + haut[id] : id);
 function egoWaffeWaehlen(r) {
-  const it = me.inv[me.slot], id = r ? r.wid : me.alive ? inHand() : null, key = r ? r.id + ':' + r.wid + ':' + r.skin : 'ich:' + me.slot + ':' + id;
+  const it = me.inv[me.slot], id = r ? r.wid : me.alive ? inHand() : null, haut = r ? r.haut : me.haut, key = r ? r.id + ':' + mitHaut(id, haut) + ':' + r.skin : 'ich:' + me.slot + ':' + mitHaut(id, haut);
   if (key === egoKey) return; egoKey = key;
   egoWaffe.setAermel(r ? jackenFarbe(skinById(r.skin), r.color) : jackenFarbe(skinById(me.skin), me.color));
-  egoWaffe.setWaffe(id, id ? waffenDef(id) : null, r ? WEAPONS[id]?.mag : it?.ammo);
+  egoWaffe.setWaffe(mitHaut(id, haut), id ? waffenDef(id) : null, r ? WEAPONS[id]?.mag : it?.ammo);
 }
 // Eigener Körper: 'ego' = ohne Kopf und Arme, 'emote' = Arme sichtbar, 'schatten' = nur Schatten, 'aus' = gar nicht
 let koerperArt = null, meinLeben = null;
@@ -653,6 +657,20 @@ function zeigeKappe(r, an) {
   if (r.kappe) r.kappe.visible = an; if (!an || r.kappe) return; let m = kappenStoff.get(r.color); if (!m) kappenStoff.set(r.color, m = new THREE.MeshStandardMaterial({ color: r.color, roughness: 0.9, side: THREE.DoubleSide }));
   r.kappe = new THREE.Mesh(kappe, m); r.root.add(r.kappe);
 }
+/** Shader aller getragenen Waffen-Skins im Hintergrund übersetzen, sonst stockt das Bild, wenn einer zum ersten Mal auftaucht. */
+const hautWarm = new Set(); let hautUhr = 0;
+function hautVorwaermen() {
+  clearTimeout(hautUhr); hautUhr = setTimeout(() => {
+    const lager = new THREE.Group(), nimm = (haut, ich) => { for (const [w, s] of Object.entries(haut || {})) { const k = (ich ? 'ich:' : '') + w + '@' + s; if (hautWarm.has(k)) continue; hautWarm.add(k); const m = ich ? egoWaffe.vorbereiten(w + '@' + s, waffenDef(w)) : weaponModel(w, [], s); if (!m.parent) lager.add(m); } };
+    nimm(me.haut, true); for (const r of remotes.values()) nimm(r.haut); if (!lager.children.length) return;
+    lager.visible = false; scene.add(lager); grafik.vorwaermen().catch(e => console.warn('Vorwärmen', e)).then(() => lager.removeFromParent());
+  }, 400);
+}
+/** Waffen-Skins eines Mitspielers wechseln: Die Waffe in seiner Hand wird gleich getauscht. */
+function neueHaut(r, haut) {
+  const vorher = r.haut?.[r.wid]; r.haut = haut; hautVorwaermen(); if (!r.weapon || vorher === haut[r.wid]) return;
+  const p = r.weapon.parent; r.weapon.removeFromParent(); r.weapon = weaponModel(r.wid, [], haut[r.wid]); p?.add(r.weapon); if (r.lodShadow === false) setRemoteShadow(r, false);
+}
 // Skin/Gleiter eines Mitspielers wechseln (Nachricht 'look')
 function restyleRemote(r, skin, glider) {
   r.skin = skin; r.gliderId = glider;
@@ -664,8 +682,8 @@ function restyleRemote(r, skin, glider) {
   if (r.weapon) { r.weapon.parent?.remove(r.weapon); r.parts.handR.add(r.weapon); }
   r.kappe?.removeFromParent(); r.kappe = null; nimmGleiter(r); figurWeg(old);
 }
-function restyleMe(skin, glider, siegpose = me.siegpose, ausweis = me.ausweis) {
-  const gleich = me.skin === skin && me.glider === glider; me.skin = skin; me.glider = glider; me.siegpose = siegpose; me.ausweis = ausweis; if (gleich) return; if (!myModel) return;
+function restyleMe(skin, glider, siegpose = me.siegpose, ausweis = me.ausweis, haut = me.haut) {
+  const gleich = me.skin === skin && me.glider === glider; me.skin = skin; me.glider = glider; me.siegpose = siegpose; me.ausweis = ausweis; me.haut = haut; hautVorwaermen(); if (gleich) return; if (!myModel) return;
   const old = myModel; myModel = buildSkinnedPlayer(ctx0(me.id * 31 + 7), skinById(skin), me.color);
   myModel.traverse(o => { if (o.isMesh) o.castShadow = true; }); myModel.visible = old.visible; bodyWeapon?.parent?.remove(bodyWeapon); figurWeg(old); scene.add(myModel);
   setMyGlider(me.color, glider); refreshHeldModels();
@@ -714,7 +732,7 @@ function applyRemoteState(r, s) {
   const rl = !!s.rl; if (rl !== !!r.rl && r.hasPos && r.alive && !r.dummy) sound.reloadStep(rl ? 'out' : 'in', r.cur, r.id); r.rl = rl;
   if (s.w !== r.wid) {
     if (r.weapon) r.weapon.parent.remove(r.weapon); r.weapon = null; r.wid = s.w;
-    if (s.w && waffenDef(s.w)) { r.weapon = weaponModel(s.w); r.parts.handR.add(r.weapon); if (r.lodShadow === false) setRemoteShadow(r, false); }
+    if (s.w && waffenDef(s.w)) { r.weapon = weaponModel(s.w, [], r.haut?.[s.w]); r.parts.handR.add(r.weapon); if (r.lodShadow === false) setRemoteShadow(r, false); }
   }
 }
 // Detailstufe für Fernspieler (viele Bots): Abstand zur Kamera, bei Zoom (Zielfernrohr) entsprechend verkürzt
@@ -1143,7 +1161,7 @@ function verarbeiten(m) {
       if (m.profil) { Fortschritt.uebernehmen(m.profil); lobby.refreshProfil?.(); } // Skins/Fortschritt, die der Host in diesem Konto kennt
       myModel = buildSkinnedPlayer(ctx0(m.id * 31 + 7), skinById(m.skin), m.color);
       myModel.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(myModel);
-      me.skin = m.skin; me.glider = m.glider; me.siegpose = m.siegpose; me.ausweis = m.ausweis; setMyGlider(m.color, m.glider);
+      me.skin = m.skin; me.glider = m.glider; me.siegpose = m.siegpose; me.ausweis = m.ausweis; me.haut = m.haut || {}; hautVorwaermen(); setMyGlider(m.color, m.glider);
       lobby.setConnected(m.name); hudParty();
       m.players.forEach(p => { const r = addRemote(p); if (p.down) r.down = { until: p.down }; }); m.items.forEach(addItem); m.opened.forEach(setOpened); interaktiv.stand(m.tueren); nahverkehr.stand(m.aufzuege); geraete.stand(m.dinge); zerstoerung.zuruecksetzen();
       if (m.fahrzeuge) fahrzeuge.onNet({ t: 'fahrzeuge', l: m.fahrzeuge });
@@ -1178,8 +1196,8 @@ function verarbeiten(m) {
       if (game.phase === 'match' && me.inMatch) partnerMerken();
       hudLobby(); hudParty(); chat.neu(); break;
     }
-    case 'look': { const r = remotes.get(m.id); if (r) { r.siegpose = m.siegpose; r.ausweis = m.ausweis; if (r.skin !== m.skin || r.gliderId !== m.glider) restyleRemote(r, m.skin, m.glider); } break; }
-    case 'join': addRemote({...m, inMatch:!!m.bot}); if(!m.bot) toast(`${m.name} ist beigetreten`); break;
+    case 'look': { const r = remotes.get(m.id); if (r) { r.siegpose = m.siegpose; r.ausweis = m.ausweis; if (m.haut) neueHaut(r, m.haut); if (r.skin !== m.skin || r.gliderId !== m.glider) restyleRemote(r, m.skin, m.glider); } break; }
+    case 'join': addRemote({...m, inMatch:!!m.bot}); if (m.haut && !m.bot) hautVorwaermen(); if(!m.bot) toast(`${m.name} ist beigetreten`); break;
     case 'leave': teamMap.delPing(m.id); removeRemote(m.id); if(!m.bot) toast(`${m.name} hat das Spiel verlassen`); break;
     case 'state': { const r = remotes.get(m.id); if (r) applyRemoteState(r, m.s); break; }
     case 'states': for (const [id, st] of m.l) { const r = remotes.get(id); if (r) applyRemoteState(r, st); } break;
@@ -2081,7 +2099,7 @@ const schiessstand = createSchiessstand({ bau: standBau, ctx: ctx0(6), me, camer
 placeContainers();
 const intro = $('intro');
 const lobby = SHOT && !params.get('lobby') ? { active: false, visible: false, skin: () => params.get('skin') || 'wanderer', glider: () => params.get('glider') || 'standard', siegpose: () => 'stolz', close() {}, show() {}, hide() {}, setConnected() {}, setParty() {} }
-  : createLobby({ renderer, grafik, sound, bereit: texturenBereit, karte: kulissenKarte, onLook: (skin, glider, siegpose, ausweis) => { refreshHeldModels(); if (net && me.id) { net.send({ t: 'look', skin, glider, siegpose, ausweis }); restyleMe(skin, glider, siegpose, ausweis); } },
+  : createLobby({ renderer, grafik, sound, bereit: texturenBereit, karte: kulissenKarte, onLook: (skin, glider, siegpose, ausweis, haut) => { refreshHeldModels(); if (net && me.id) { net.send({ t: 'look', skin, glider, siegpose, ausweis, haut }); restyleMe(skin, glider, siegpose, ausweis, haut); } },
     // Emote in der Lobby: läuft als Pose 'emote:<id>' im normalen Zustand, Mitspieler sehen es auf ihrer Lobby-Bühne
     onEmote: (id) => { if (!net || !me.id) return; if (id) startEmote(id); else stopEmote(); },
     poseOf: (id) => remotes.get(id)?.pose });
