@@ -15,7 +15,7 @@ const teil = async (n, f) => { if (!TEIL || TEIL.split(',').includes(n)) await f
 const hin = (id, weg = 1.8, hoch = 0, seite = 0) => w(([id, weg, hoch, seite]) => { document.querySelector('#prompt').textContent = ''; const o = __t.G.orte.get(id), m = __ww.me, a = o.y + seite, x = o.p[0] + Math.sin(a) * weg, z = o.p[2] + Math.cos(a) * weg; m.air = null; m.vel.set(0, 0, 0); m.pos.set(x, o.p[1] + 0.1, z); m.yaw = Math.atan2(x - o.p[0], z - o.p[2]); m.pitch = Math.atan2(o.p[1] + hoch - m.pos.y - 1.65, weg); }, [id, weg, hoch, seite]);
 const muenzen = () => w(() => __ww.me.muenzen);
 try {
-  await p.goto(`file://${HTML}?grafik=${STUFE}&test=1`);test=1&bots=5`);
+  await p.goto(`file://${HTML}?grafik=${STUFE}&test=1&bots=5`);
   await w(() => { const g = __ww.grafik, r = g.render; g.render = (dt, s) => { const f = window.__bild; if (!f) return; window.__bild = null; for (let i = 0; i < 3; i++) r(dt, s); f(); }; });
   await p.fill('#pname', 'Tester'); await p.click('#startbtn'); await bis(() => __ww.me.id && document.querySelector('#intro.connected'), 'beigetreten');
   await w(() => { document.activeElement?.blur(); __ww.net.send({ t: 'settings', teamSize: 2, map: 'insel', spielart: 'royale' }); }); await p.waitForTimeout(400);

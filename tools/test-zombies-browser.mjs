@@ -23,7 +23,7 @@ try {
   const server = (code) => w(`(() => { const S = __ww.net.server, M = S.modus, ich = S.players.get(__ww.me.id); ${code} })()`);
   await waehleArt(p, '#lbArten', 'zombies'); assert.match(await p.textContent('#lbKlein'), /Bis 4 gemeinsam.*Bots füllen auf/); assert.equal(await p.locator('#lbTeam button').count(), 0, 'keine Teamwahl');
   assert.match(await p.textContent('#startInfo'), /gemeinsam gegen die Wellen/); await p.click('#startbtn'); await bis(p, () => __ww.me.id && document.querySelector('#intro.connected') && document.querySelector('#laden').hidden);
-  assert.match(await p.textContent('#lbParty'), /Alle in einem Team/); await bild(p, 'lobby'); await w(() => document.activeElement?.blur()); await p.keyboard.press('Enter'); await bis(p, () => __ww.modus.aktiv?.welle && __ww.me.alive && __ww.game.phase === 'match');
+  assert.match(await p.textContent('#lbParty'), /Bis 4 gemeinsam/); await bild(p, 'lobby'); await w(() => document.activeElement?.blur()); await p.keyboard.press('Enter'); await bis(p, () => __ww.modus.aktiv?.welle && __ww.me.alive && __ww.game.phase === 'match');
   assert.equal(await server('return M.spieler().length'), 4); assert.match(await p.textContent('#modus'), /bis Welle 1/); ok('Runde mit drei Bots');
   // Einkauf vor der ersten Welle: Geld reicht nur für Kleines
   await server('M.ab = S.now() + 60000; M.melden(); ich.geld = 6000; M.geldMelden(ich);'); await bis(p, () => __ww.modus.aktiv.welle.ab > Date.now() + 1e4 || document.querySelector('#sold b').textContent === '6.000'); await p.keyboard.press('b'); assert(await p.isVisible('#zshop')); assert(!await p.isVisible('#shop'));
