@@ -1,0 +1,26 @@
+# Richtet den Discord-Server ein (Kanäle, Rolle, feste Texte) und meldet, was dort noch fehlt. Von Hand starten, beliebig oft.
+# Die Meldung nach jedem Spiel-Update macht der Schritt „discord“ in desktop.yml. Beschreibung: AGENTS.md, „Discord“.
+name: Discord-Server einrichten
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: discord
+  cancel-in-progress: false
+
+jobs:
+  einrichten:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }   # ganze Historie, daraus entstehen die Patch Notes
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node tools/discord.mjs einrichten melden
+        env:
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          DISCORD_SERVER_ID: ${{ vars.DISCORD_SERVER_ID }}
