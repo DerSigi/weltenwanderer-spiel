@@ -12,6 +12,7 @@ import { steht } from './botKampf.js';
 import { trupp, sag, markiere } from './botTeam.js';
 import { wegsuche } from './wegsuche.js';
 import { denken } from './botHirn.js';
+const BOT_POSEN = SIEGPOSE_IDS.filter(p => p !== 'eingespielt'); // die gehört zu Figur und Waffen-Skins, beides zusammen haben Bots nie
 
 const airborne = new Set(['bus','fall','glide']);
 const at = (bus,k) => [bus.from[0]+(bus.to[0]-bus.from[0])*k, bus.from[1]+(bus.to[1]-bus.from[1])*k];
@@ -72,7 +73,7 @@ export function spawnBots(game,colors) {
     ziele.push(dest);
     const state={p:[x,game.bus.y,z],po:'bus',w:null,y:0,pi:0,...leereTaschen()};
     const conn={send(){}};
-    const bot={id,bot:true,name:botName(game,skin),color:colors[i%colors.length],skin,glider:GLIDER_IDS[(id*3+i)%GLIDER_IDS.length],siegpose:SIEGPOSE_IDS[(id*7+i)%SIEGPOSE_IDS.length],ausweis:botAusweis(id*3+i,skin),
+    const bot={id,bot:true,name:botName(game,skin),color:colors[i%colors.length],skin,glider:GLIDER_IDS[(id*3+i)%GLIDER_IDS.length],siegpose:BOT_POSEN[(id*7+i)%BOT_POSEN.length],ausweis:botAusweis(id*3+i,skin),
       team:mitMensch?plaetze[i-eigene]:maxTeam+1+gruppe,hp:100,shield:0,alive:true,inMatch:true,kills:0,
       bleed:{},state,conn,ai:{dest,k,typ,mitMensch,w:null,slot:0,nextShot:0,turn:i%2?1:-1}};
     conn.player=bot; gadgetsWirken(bot); // Bots schicken dieselben Nachrichten wie Menschen: game.handle(bot.conn, …)

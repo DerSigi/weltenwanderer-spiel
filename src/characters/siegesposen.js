@@ -11,6 +11,8 @@ import { stelleBein } from './animation.js';
 import { grundhaltung, bein, kopf } from './emotes.js';
 import { buildGrenzer } from '../weapons/waffen.js';
 import { toon } from '../world/materials.js';
+import { SAETZE, beziehe } from '../weapons/saetze.js';
+import { eigenesMaterial, hautWerte } from '../weapons/haut.js';
 
 const sin = Math.sin, cos = Math.cos, PI = Math.PI, TAU = PI * 2;
 const klemm = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), misch = (a, b, k) => a + (b - a) * k;
@@ -186,9 +188,13 @@ export const POSEN = [
   { id: 'salto', name: 'Salto rückwärts', rarity: 'legendary', desc: 'Überschlag, Landung auf einem Bein, dann ganz lässig aufstehen.', foto: 2, pose: salto },
 ];
 
-/** Gewehr in die Hand geben oder wegnehmen, passend zur Pose. Mehrfach aufrufen schadet nicht. */
-export function ruesten(figur, pose) {
+/** Gewehr in die Hand geben oder wegnehmen, passend zur Pose. Mehrfach aufrufen schadet nicht.
+ *  outfit = Kennung des Outfits: Für Posen mit partner bekommt das Gewehr den Waffen-Skin, der zum Outfit gehört. */
+export function ruesten(figur, pose, outfit = null) {
   const hand = figur.userData.parts.handR, da = hand.children.find((c) => c.userData.siegwaffe);
-  if (pose?.waffe && !hand.children.length) { const g = buildGrenzer({ toon, rarityColor: 0x8a8f94 }); g.userData.siegwaffe = true; g.traverse((o) => { if (o.isMesh) o.castShadow = true; }); hand.add(g); }
-  else if (!pose?.waffe && da) { hand.remove(da); da.traverse((o) => o.geometry?.dispose()); }
+  if (pose?.waffe && !hand.children.length) { const g = buildGrenzer({ toon, rarityColor: 0x8a8f94 }); g.userData.siegwaffe = true;
+    const satz = pose.partner && SAETZE.find((s) => s.figur === outfit)?.id;
+    if (satz) { const glut = new Set(), eigen = new Map(); beziehe(g, 'grenzer', satz).traverse((o) => { if (!o.isMesh) return; let m = eigen.get(o.material); if (!m) eigen.set(o.material, m = eigenesMaterial(o.material)); o.material = m; if (m.name.startsWith('haut')) glut.add(hautWerte(m).h1.value); }); g.userData.glut = [...glut]; }
+    g.traverse((o) => { if (o.isMesh) o.castShadow = true; }); hand.add(g); }
+  else if (!pose?.waffe && da) { hand.remove(da); da.traverse((o) => { o.geometry?.dispose(); if (da.userData.glut && o.material?.name.startsWith('haut')) o.material.dispose(); }); }
 }

@@ -142,6 +142,7 @@ try {
     a.state.p = [40, y, 418]; b.state.p = [46, y, 418]; for (const o of [a, b]) if (o.state.po === 'sitz') o.state.po = 'idle';
     for (const o of g.players.values()) if (o !== a && o !== b && o.state) o.state.p = [o.state.p[0] + 3000, -50, 0];
     g.zone.cx = g.zone.ncx = 40; g.zone.cz = g.zone.ncz = 418; g.zone.r = g.zone.nr = 900; g.zone.waitEnd = g.zone.shrinkEnd = Infinity;
+    a.shield = 0; a.ruest = null; // sonst übersteht er den Treffer mit gefundener Rüstung
     g.damage(a, 200, human, 'grenzer', false);
     assert.ok(a.down && a.alive);
     for (let i = 0; i < 150 && a.down; i++) { now += 100; g.tick(); }

@@ -8,6 +8,7 @@ import { gehen, unterwegs, winde, rutsche, flach, standplatz, TEMPO } from './bo
 import { bewaffnet, ladenFertig, nachladen, waffe, defVon, heilmittel, heilen, heiltGerade, mangel, sucheBeute, hole, besonders, benannt, reiz, waffenwahl } from './botBeute.js';
 import { sicht, hoere, schiesse, gefecht, flucht, nutzeGadget, kaempfer, getarnt } from './botKampf.js';
 import { trupp, sag, markiere, melden, aufraeumen, gabe } from './botTeam.js';
+import { geschehen } from './botGeschehen.js';
 import { messerZiel, messern, wegstecken } from './botMesser.js';
 import { WEAPONS } from '../game/weapons.js';
 import { heightAt as boden } from '../world/terrain.js';
@@ -56,6 +57,7 @@ export function denken(game, bot, now, dt, zone) {
     if (ai.beute || beuteSuchen(game, bot, now, Math.min(60, ruf)) || ruf > 60 && beuteSuchen(game, bot, now, ruf) || !T.menschen.length && beuteSuchen(game, bot, now, 480)) if (hole(game, bot, now, dt)) return;
   }
   if (B && !(B.art === 'folge') && befolgen(game, bot, T, B, now, dt, zone)) return;
+  if (game.geschehen && !(frisch && nah < 25) && geschehen(game, bot, now, dt, chef, mensch, B?.art === 'frei' ? 90 : 26)) return; // Aufträge, zweite Chance, Händler, Lieferungen
   // Dem Team zu Hilfe
   if (!frisch && T.feind && now - T.feind.t < 5000 && T.feind.von !== bot.id && bewaffnet(bot) && M < 40 && flach(T.feind.p, s.p) < 90 && (t.hilfe > .45 || mensch)) { ai.feind = { ...T.feind, geahnt: true }; if (flach(T.feind.p, s.p) > 24) { gehen(game, bot, T.feind.p, now, dt, { tempo: TEMPO.sprinten, nah: 18 }); return; } }
   if (frisch && bewaffnet(bot) && M < 32 && nachsetzen(game, bot, frisch, nah, now, dt)) return;

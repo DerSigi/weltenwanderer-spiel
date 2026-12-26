@@ -2,6 +2,7 @@
 // Braucht Playwright und einen fertigen Build: node build.mjs && node tools/test-lobby-karten.mjs [Bildordner|-] [1|2|3|4] (Teil 1: wählen, Teil 2: neu laden und starten, Teil 3: zufällige Karte, Teil 4: Moduswechsel, einzeln gleichzeitig startbar)
 import { STADTKARTEN } from '../src/world/extra-maps/staedte.mjs';
 import { createRequire } from 'node:module'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
+import { waehleArt } from './spielart-waehlen.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const HTML = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../dist/index.html'), ORDNER = process.argv[2] === '-' ? '' : process.argv[2], TEIL = process.argv[3] || '1234', t0 = Date.now(), fehler = []; let offen = 0;
 const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 1280, height: 720 } }); p.setDefaultTimeout(90000);
@@ -28,7 +29,7 @@ try {
   // Neuere Karten stehen hinter dem Louvre: von hinten bis dorthin zurückblättern
   for (let i = 4; i < klein; i++) await p.locator('#lbParty [data-act=mapPrev]').click();
   pruef(await karte('louvre') && !await w(() => __ww.net.server.zufall), 'weiter zurück: Louvre');
-  const art = async (id) => { await w(i => document.querySelector(`#lbParty [data-act="art-${i}"], #lbParty [data-art="${i}"], #lbParty [data-act="art${i}"]`).click(), id); };
+  const art = (id) => waehleArt(p, '#lbParty', id);
   await art('royale'); await p.waitForFunction(() => __ww.game.spielart === 'royale');
   pruef(await text('#lbParty .karte b') === 'Lindenau-Insel' && await w(() => __ww.world.map === 'louvre'), 'Insel in der Vorschau, Louvre bleibt geladen');
   await art('ctf'); await p.waitForFunction(() => __ww.game.spielart === 'ctf');
@@ -59,9 +60,9 @@ try {
       __ww.grafik.neueWelt = t => { __bau.push(__ww.world.map); neu(t); };
       document.querySelector('#startbtn').click();
     });
-    await p.waitForSelector('#lbParty [data-art=dm]');
+    await p.waitForSelector('#lbParty [data-art=royale]');
     const wechsel = async id => {
-      await w(i => document.querySelector('#lbParty [data-art=' + i + ']').click(), id);
+      await waehleArt(p, '#lbParty', id);
       await p.waitForFunction(i => __ww.game.spielart === i, id);
     };
     await w(() => document.querySelector('#lbParty [data-act=mapNext]').click());

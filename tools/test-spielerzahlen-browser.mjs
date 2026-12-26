@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { waehleArt } from './spielart-waehlen.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 const [karte = 'stadt', art = 'royale', sekunden = '15', bilder = ''] = process.argv.slice(2);
@@ -30,7 +31,7 @@ await oeffnen();
 // Erst nach dem Laden schreiben: ein Zugriff aus addInitScript lässt Chromium den Speicher bei file:// manchmal vergessen
 await seite.evaluate(([k, a]) => { localStorage.setItem('ww-map', k); localStorage.setItem('ww-arena-map', k); /* kleine Karten werden getrennt gemerkt */ localStorage.setItem('ww-spielart', a); localStorage.setItem('ww-bots', '7'); }, [karte, art]);
 await oeffnen(); await ohneRegler('Startmenü');
-for (const [a, text] of [['royale', /mit 100 Spielern/], ['tdm', /5 gegen 5/], ['dm', /mit 10 Spielern/], ['zombies', /gegen die Wellen/], ['surf', /allein oder mit Freunden/], [art, /./]]) { await seite.click(`#lbArten [data-art=${a}]`); assert.match(await seite.textContent('#startInfo'), text, a); }
+for (const [a, text] of [['royale', /mit 100 Spielern/], ['tdm', /5 gegen 5/], ['dm', /mit 10 Spielern/], ['zombies', /gegen die Wellen/], ['surf', /allein oder mit Freunden/], [art, /./]]) { await waehleArt(seite, '#lbArten', a); assert.match(await seite.textContent('#startInfo'), text, a); }
 await bild('0-startmenue');
 await seite.fill('#pname', 'Tester'); await seite.click('#startbtn');
 await seite.waitForFunction(k => __ww.me.id && document.querySelector('#intro.connected') && __ww.world.map === k && document.querySelector('#laden').hidden, karte);
