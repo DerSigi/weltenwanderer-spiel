@@ -1,5 +1,24 @@
 [
   {
+    "version": "3.0",
+    "name": "Reise durch die Welten",
+    "datum": "2026-12-26",
+    "von": "Krewan",
+    "davor": "a295fc4",
+    "bild": "title-card-und-reise-durchs-portal",
+    "punkte": [
+      ["Neues Hauptmenü im Basislager", "Ein Lager bei Nacht, vier Reiter statt acht, eine gezeichnete Reisekarte und ein Reisepass mit einem Stempel für jede Welt."],
+      ["Battle Royale mit 100 Teilnehmern", "Dazu Aufträge, Händler im Portal, Loot Drops, ein Sturm, der dreht, und eine zweite Chance für ausgeschiedene Mitspieler."],
+      ["Inventar, Aufsätze und Rüstung", "Zwölf Aufsätze machen deine Waffen ruhiger oder schneller, aber nie stärker. Westen und Helme schützen dich, wenn der Schild weg ist."],
+      ["150 Waffen-Skins", "15 Sets für alle zehn Waffen, jeder Skin mit eigener Bewegung beim Ansehen."],
+      ["Eigener Soundtrack und Erzähler", "Eine Titelmelodie, die in jeder der 17 Welten anders klingt. In der Runde bleibt es still, damit du Schritte hörst."],
+      ["Neue Anzeige und Treffer", "Alles in der Runde ist neu gestaltet. Zeichen und Ton zeigen dir genau, was du getroffen hast."],
+      ["Jede Welt in eigenem Licht", "Eigener Himmel, echte Wolken und eine passende Landschaft am Horizont für jede Karte."],
+      ["Mehr Miteinander", "Markierungen sagen, was du meinst, ihr stimmt über die nächste Karte ab, und jede Runde bekommt eine Auswertung."],
+      ["Feste Teams", "In den Teamspielarten spielt ihr immer fünf gegen fünf. Bots füllen auf und machen Platz, sobald Freunde dazukommen."]
+    ]
+  },
+  {
     "version": "2.3",
     "datum": "2026-12-22",
     "punkte": [

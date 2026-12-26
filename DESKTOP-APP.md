@@ -63,7 +63,7 @@ Gemessen am 20.12.2026, ab Merge auf `main`:
 
 ## Regeln für Änderungen
 - **Spiel ändern:** wie immer (`AGENTS.md`). Nach dem Merge auf `main` bekommt jede App das Update automatisch. Nichts in `desktop/` anfassen.
-- **Neue Version nennen:** In `neuigkeiten.json` oben einen Eintrag mit `version`, `datum` und `punkte` (Titel, Satz) ergänzen. Der Launcher zeigt ihn als „Neu in Version …“, die Release-Seite auf GitHub ebenso. Ohne neuen Eintrag bleibt der Name gleich.
+- **Neue Version nennen:** In `neuigkeiten.json` oben einen Eintrag mit `version`, `datum` und `punkte` (Titel, Satz) ergänzen. Der Launcher zeigt ihn als „Neu in Version …“, die Release-Seite auf GitHub ebenso. Ohne neuen Eintrag bleibt der Name gleich. Für eine große Version kommt ein ausführlicher Text nach `neuigkeiten/<version>.md`, den zeigt das Spiel unter „Neuigkeiten“ (Aufbau: `artikel()` in `tools/neues.mjs`).
 - **Das Spiel braucht eine neue Funktion der App-Hülle** (z. B. neue Brücke in `preload.cjs`):
   1. `desktop/` ändern und `version` in `desktop/package.json` erhöhen (z. B. 1.0.0 → 1.1.0).
   2. In `tools/spiel-manifest.mjs` `MIN_APP` auf diese Version setzen.

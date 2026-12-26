@@ -1,6 +1,6 @@
 // Prüft die Liste für den Reiter „Neuigkeiten“ an einem kleinen Git-Repo: node tools/test-neues.mjs
 import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { execFileSync } from 'node:child_process';
-import { ARTEN, angaben, kennung, neues, neuesBilder, protokoll } from './neues.mjs';
+import { ARTEN, angaben, artikel, kennung, neues, neuesBilder, protokoll } from './neues.mjs';
 const o = fs.mkdtempSync(path.join(os.tmpdir(), 'ww-neues-')); let uhr = 1700000000, nr = 0;
 const git = (...a) => execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', '-c', 'commit.gpgsign=false', ...a], { cwd: o, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, GIT_COMMITTER_DATE: `${++uhr} +0000`, GIT_AUTHOR_DATE: `${uhr} +0000` } });
 const schreib = (name, text) => { fs.mkdirSync(path.dirname(path.join(o, name)), { recursive: true }); fs.writeFileSync(path.join(o, name), text); };
@@ -25,6 +25,16 @@ try {
   pr('Zwei', { 'texturen/a.webp': '1' }, '**Eins**: a.', '**Umbau** (#7): Kein Spielcode.', '**Zwei**: b.'); assert.deepEqual(titel(), ['Eins + Zwei', 'Ohne Protokollzeile', 'Leiser Motor', '1.1: Punkt 1.1', '1.0: Punkt 1.0']);
   pr('Patch', { 'src/a.js': '5' }, '**Sprung** (auf Kais Wunsch, #9): **Patch Notes:** Du springst jetzt höher (1,2 m). **Technik:** Wert in `bewegung.js`.'); assert.deepEqual(neues(o)[0].punkte, [['Sprung', 'Du springst jetzt höher (1,2 m).', { art: 'Verbesserung', von: 'DerSigi' }]], 'Patch Notes gehen vor');
   schreib('HANDOFF.md', fs.readFileSync(path.join(o, 'HANDOFF.md'), 'utf8').replace('**Eins**: a.', '**Eins**: a.\n- 2026-12-22 · Claude · **Eins**: **Patch Notes:** Besser erklärt.')); assert.equal(neues(o)[1].punkte[0][1], 'Besser erklärt.', 'nachträglich verbessert, auch bei doppelter Zeile'); git('checkout', '-q', 'HANDOFF.md');
+  // Ausführlicher Text einer Version, einzelne Updates davor bleiben mit „davor“ stehen
+  const a = artikel('# Reise\n\nHallo <du> & **ihr**\n\n## Eins\n\n### Punkt [Balance]\n\n![Bild](sprung)\n\n- a\n- **b**: c\n\n| A | B |\n|---|---|\n| 1 | |\n\n> Darum.\n\n## Zwei\n\nEnde');
+  assert.deepEqual([a.titel, a.kapitel, a.bilder], ['Reise', ['Eins', 'Zwei'], ['sprung']]);
+  assert.equal(a.html, '<p>Hallo &lt;du&gt; &amp; <b>ihr</b></p><section data-kapitel="0"><h3>Eins</h3><h4>Punkt <i class="ne-art" data-art="Balance">Balance</i></h4><img data-bild="sprung" alt="Bild" decoding="async"><ul><li>a</li><li><b>b</b>: c</li></ul><table><tr><th>A</th><th>B</th></tr><tr><td>1</td><td></td></tr></table><aside class="ne-wort"><b>Kommentar vom Entwickler</b><p>Darum.</p></aside></section><section data-kapitel="1"><h3>Zwei</h3><p>Ende</p></section>');
+  assert.throws(() => artikel('### x [Quatsch]'), /unbekannte Art/);
+  const vorher = titel(), ab = String(git('rev-parse', 'HEAD')).trim(); git('checkout', '-q', '-b', 'gross');
+  pr('Teil von 2.0', { 'src/b.js': '1' }, '**Teil**: x.'); schreib('neuigkeiten/2.0.md', '# Gross\n\n## Eins\n\nText');
+  pr('Version 2.0', { 'neuigkeiten.json': JSON.stringify([{ ...v('2.0'), davor: ab, von: 'Krewan', bild: 'sprung' }, v('1.1'), v('1.0')]) });
+  assert.deepEqual(titel(), ['2.0: Punkt 2.0', ...vorher], 'mit davor bleiben die einzelnen Updates, die Teile der Version selbst nicht'); assert.equal(neues(o)[0].artikel.titel, 'Gross'); assert.equal(neues(o)[0].punkte[0][2].von, 'Krewan');
+  git('checkout', '-q', 'main'); git('reset', '-q', '--hard', ab); assert.deepEqual(titel(), vorher);
   // Bilder: nach dem Titel benannt, weitere mit Nummer, Ausnahmen in bilder.json
   assert.equal(kennung('Käpt’n Größe: „Neu“ – 2 Türen'), 'kaeptn-groesse-neu-2-tueren');
   for (const n of ['sprung', 'sprung-2', 'fremd']) schreib(`texturen/neues/${n}.webp`, n); schreib('texturen/neues/bilder.json', '{"Zwei":["karten/luxor","sprung"]}');
@@ -40,6 +50,7 @@ try {
   for (const [t, [art, von]] of Object.entries(JSON.parse(fs.readFileSync(new URL('./neues-alt.json', import.meta.url), 'utf8')))) assert(ARTEN.includes(art) && [undefined, 'Krewan', 'DerSigi'].includes(von), t);
   assert.equal(protokoll('- 2026-12-22 · ChatGPT · **Menü** (auf Kais Wunsch, #1). Alle sehen die Karte. Offen bleibt ein Test.').get('Menü'), 'Alle sehen die Karte.', 'Punkt statt Doppelpunkt');
   assert(protokoll(fs.readFileSync(new URL('../HANDOFF.md', import.meta.url), 'utf8')).size > 20, 'Format der Protokollzeilen in HANDOFF.md');
+  for (const n of fs.readdirSync(new URL('../neuigkeiten/', import.meta.url))) for (const b of artikel(fs.readFileSync(new URL('../neuigkeiten/' + n, import.meta.url), 'utf8')).bilder) assert(fs.existsSync(new URL(b.startsWith('karten/') ? `../texturen/${b}.webp` : `../texturen/neues/${b}.webp`, import.meta.url)), `${n}: Bild ${b} fehlt`);
   // Die echten Bilder: jeder Name in bilder.json gibt es, keines ist zu groß
   const bo = new URL('../texturen/neues/', import.meta.url), wurzel = new URL('../texturen/', import.meta.url);
   for (const [t, l] of Object.entries(JSON.parse(fs.readFileSync(new URL('bilder.json', bo), 'utf8')))) for (const n of l) assert(fs.existsSync(new URL((n.startsWith('karten/') ? n : 'neues/' + n) + '.webp', wurzel)), `Bild ${n} zu „${t}“ fehlt`);

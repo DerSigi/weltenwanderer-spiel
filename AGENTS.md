@@ -262,7 +262,7 @@ Neue Nachrichten in **beiden** Dateien (`gamelogic.js` und `main.js` → `onNet`
 - Bei Konflikt oder rotem Test nimmt er das Label weg und schreibt den Grund in den Pull Request. Beheben, dann das Label neu setzen. Bei Konflikten startet er erst nach bis zu 20 Minuten.
 - Label nur an eigene Pull Requests, an fremde nur, wenn deren Seite oder Kai darum bittet. Es heißt: darf ohne weitere Rückfrage an alle Spieler. Label entfernen = aussteigen.
 - Einträge in `HANDOFF.md` führt er selbst zusammen, bei den gebauten Dateien behält er den Stand von `main`.
-- Neue Tests in `tools/tests.txt` eintragen, nicht in den Workflows. Änderungen unter `.github/workflows` hat der Zug bei #79 selbst gemergt; lehnt GitHub das einmal ab, gilt die Ausnahme unten.
+- Neue Tests in `tools/tests.txt` eintragen, nicht in den Workflows. Braucht ein solcher Test einen Browser, startet er ihn mit `starteBrowser()` aus `tools/browser.mjs`: Auf GitHub gibt es kein Playwright, nur Chrome. Änderungen unter `.github/workflows` hat der Zug bei #79 selbst gemergt; lehnt GitHub das einmal ab, gilt die Ausnahme unten.
 - **Jeder Merge mit Spielcode geht sofort als Update an alle Spieler.** Deshalb vor dem Label `node build.mjs` und die passenden Tests laufen lassen, beides fehlerfrei.
 - Konflikte löst die Seite, der der Pull Request gehört: aktuelles `main` in den Branch mergen, dabei nie Änderungen der anderen Seite verwerfen, im Zweifel im Pull Request fragen.
 - Kein direkter Push und kein Force-Push auf `main`. Geht nach einem Merge etwas kaputt, den Merge mit einem neuen Pull Request zurücknehmen (auch der fährt mit dem Zug) und die andere Seite im Issue informieren.
