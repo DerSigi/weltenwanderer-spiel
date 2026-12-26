@@ -12,13 +12,13 @@ import { buildCrateStack, buildLogPile } from '../buildings/landmarks.js';
 import { buildPineTree, buildBush, buildRockLarge, buildRockSmall, buildGrassTuft } from '../nature/nature.js';
 import { createPortal } from '../game/portal.js';
 
-const G = Math.PI / 180, PORTAL_R = 8.2, R = 6.6;
+const G = Math.PI / 180, PORTAL_R = 9.4, R = 6.6;
 /** Orte: winkel = Richtung von der Mitte aus (0 = Norden, im Uhrzeigersinn), abstand = Mitte → Ort.
  *  kamera: ziel = Blickpunkt auf der Linie zum Ort (0 = Figur), weit = Abstand der Kamera davon, hoch und blick = Höhe der Kamera und des Blickpunkts, lampe = Licht [Farbe, Stärke, Höhe, vor dem Ort] */
 export const ORTE = {
-  portal: { winkel: 0, abstand: PORTAL_R, ziel: 0, weit: 6.3, hoch: 1.12, blick: 0.98, lampe: [0x9fd8d0, 0, 2.5, 2] },
+  portal: { winkel: 0, abstand: PORTAL_R, ziel: 0, weit: 6.3, hoch: 1.12, blick: 0.98, lampe: [0xd8efe8, 95, 3.6, 4.2] },
   werkbank: { winkel: -72 * G, abstand: R, ziel: 5.9, weit: 2.75, hoch: 1.72, blick: 1.2, lampe: [0xffc27a, 26, 2.25, 0.55] },
-  zelt: { winkel: -144 * G, abstand: R, ziel: 0, weit: 6.3, hoch: 1.12, blick: 0.98, lampe: [0xffb468, 60, 1.75, 0.2] },
+  zelt: { winkel: -144 * G, abstand: R, ziel: 0, weit: 6.3, hoch: 1.12, blick: 0.98, lampe: [0xffb468, 44, 1.9, 0.3] },
   tisch: { winkel: 144 * G, abstand: R, ziel: 5.2, weit: 5.6, hoch: 1.75, blick: 1.0, lampe: [0xffb060, 14, 1.5, 0.9] },
   stand: { winkel: 72 * G, abstand: R, ziel: 0, weit: 6.3, hoch: 1.12, blick: 0.98, lampe: [0xffbe78, 60, 2.2, 0.6] },
 };
@@ -26,10 +26,10 @@ export const ORTE = {
 export const punkt = (o, a, s = 0) => [Math.sin(o.winkel) * a + Math.cos(o.winkel) * s, -Math.cos(o.winkel) * a + Math.sin(o.winkel) * s];
 
 export const LAGER = {
-  sonne: [-0.62, 0.62, -0.5], licht: [0x8fb4d8, 1.5], kante: 0x6fe0cf, kanteFest: [0, 3.6, -6.8], umgebung: 0.42, fuehrung: 0.62, rueck: 1.5, weite: 26,
+  ohneMarken: true, sonne: [-0.62, 0.74, 0.3], licht: [0x9cc0e2, 2.6], kante: 0x6fe0cf, kanteFest: [0, 3.6, -6.8], umgebung: 0.7, fuehrung: 0.8, rueck: 0.85, weite: 26,
   himmel: [[.045, .115, .14], [.012, .038, .058], [.003, .010, .020], [.012, .026, .036], [.05, .10, .12], [.05, .09, .11], [0, 0, 0]], wolken: 0.55, sterne: 1.3,
   dunst: [[.012, .034, .043], [.02, .05, .06], [16, .016, .8]], strahlen: [.02, .04, .05], unscharf: 1.5, hell: 1.12, teilchen: [1.1, .75, .32], fall: 0,
-  boden: { surf: 'erde', kachel: 0.42, staerke: 1, farbe: 0x4e4a40, nass: 0.015, rau: [.62, .85] },
+  boden: { surf: 'erde', kachel: 0.42, staerke: 1, farbe: 0x4e4a40, nass: -0.3, rau: [.72, .92] },
   baue,
 };
 
@@ -49,9 +49,9 @@ function baue(K) {
 
   // ---------- Portal im gebrochenen Torbogen ----------
   K.stelle(buildArch, 0, -PORTAL_R - 0.35, 0, { stufe: 0, saat: 3, k: 0.98 });
-  const portal = createPortal({ breite: 4.3, hoehe: 4.7, funken: 90 }); portal.position.set(0, 0.26, -PORTAL_R + 0.45); K.gruppe.add(portal);
+  const portal = createPortal({ breite: 4.2, hoehe: 4.6, funken: 90 }); portal.position.set(0, 0.26, -PORTAL_R + 0.45); K.gruppe.add(portal);
   { const m = new THREE.Mesh(new THREE.CircleGeometry(1, 40).scale(2.1, 2.3, 1), new THREE.MeshBasicMaterial({ colorWrite: false })); m.position.set(0, 2.61, -PORTAL_R + 0.44); K.gruppe.add(m); } // nur Tiefe: hält die Unschärfe der Ferne aus dem Portal
-  for (const [x, z, k, s] of [[-4.6, -8.4, 1.0, 2], [4.9, -9.0, 1.25, 3], [-5.8, -10.4, 1.6, 1], [6.6, -11.5, 1.9, 2]]) K.stelle(buildRockLarge, x, z, x * 2, { k: k * 0.62, saat: s, stufe: 0, y: -0.1 });
+  for (const [x, z, k, s] of [[-4.9, -9.6, 1.0, 2], [5.2, -10.2, 1.25, 3], [-6.2, -11.6, 1.6, 1], [7.0, -12.7, 1.9, 2]]) K.stelle(buildRockLarge, x, z, x * 2, { k: k * 0.62, saat: s, stufe: 0, y: -0.1 });
 
   // ---------- Werkbank ----------
   am(ORTE.werkbank, () => {

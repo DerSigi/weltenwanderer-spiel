@@ -262,13 +262,14 @@ export function createBuehne(renderer, qualitaet = () => ({ msaa: 4, ssr: 24 }),
     ['uH1', 'uH2', 'uH3', 'uWd', 'uWl', 'uGl', 'uSo'].forEach((n, i) => satz(HU[n], k.himmel[i])); HU.uWo.value = k.wolken; HU.uSt.value = k.sterne;
     satz(G.uD0, k.dunst[0]); satz(G.uD1, k.dunst[1]); G.uDs.value.set(...k.dunst[2]); satz(G.uVf, k.strahlen); G.uAussen.value = w ? 1 : 0; G.uUn.value = k.unscharf; G.uHell.value = k.hell;
     const b = k.boden; boden.material = bodenMaterial(b.surf, b.kachel, b.staerke); boden.material.color.set(b.farbe); U.uMark.value = b.marken ? 1 : 0; U.uNass.value = b.nass; U.uRau.value.set(...b.rau); U.uUfer.value = b.ufer ?? -1e4; satz(U.uWasser, b.wasser || [0, 0, 0]); satz(U.uWeg, b.weg?.[1] || [0, 0, 0]); U.uWegB.value = b.weg?.[0] || 0;
-    satz(staub.material.uniforms.uTf, k.teilchen); staub.material.uniforms.uFl.value = k.fall; scene.environmentIntensity = k.umgebung; vorn = k.fuehrung; rueck = k.rueck; kanteFest = k.kanteFest || null; feuer.intensity = 0; lampe.intensity = 0; drehe(); lichtstaerke();
+    satz(staub.material.uniforms.uTf, k.teilchen); staub.material.uniforms.uFl.value = k.fall; scene.environmentIntensity = k.umgebung; vorn = k.fuehrung; rueck = k.rueck; kanteFest = k.kanteFest || null; feuer.intensity = 0; lampe.intensity = 0; for (const m of mMat) m.visible = !k.ohneMarken; drehe(); lichtstaerke();
   }
-  /** Führungs- und Kantenlicht mit der Kamera um die Mitte drehen. Ein festes Kantenlicht (Portal) bleibt stehen. */
-  let winkel = 0, kanteFest = null; const KP = new THREE.Vector3(-3.4, 3.9, -3.6), HOCH = new THREE.Vector3(0, 1, 0);
+  /** Führungs- und Kantenlicht mit der Kamera um die Mitte drehen. Ein festes Kantenlicht (Portal) gilt nur, solange die Kamera zum Portal schaut, danach wandert es hinter die Figur. */
+  let winkel = 0, kanteFest = null; const KP = new THREE.Vector3(-3.4, 3.9, -3.6), KF = new THREE.Vector3(), HOCH = new THREE.Vector3(0, 1, 0);
   function drehe(w = winkel) {
     winkel = w; fuehrung.position.copy(FP).applyAxisAngle(HOCH, w); fuehrung.target.position.copy(FZ).applyAxisAngle(HOCH, w);
-    if (kanteFest) kante.position.set(...kanteFest); else kante.position.copy(KP).applyAxisAngle(HOCH, w);
+    kante.position.copy(KP).applyAxisAngle(HOCH, w);
+    if (kanteFest) { const a = Math.acos(Math.cos(w)); kante.position.lerp(KF.set(...kanteFest), 1 - THREE.MathUtils.smoothstep(a, 0.15, 1.1)); }
   }
   const lichtstaerke = () => { fuehrung.intensity = 185 * vorn * (gruppe ? 1.9 : 1); kante.intensity = rueck * (gruppe ? 330 : 210); };
   function wechsle(id) {

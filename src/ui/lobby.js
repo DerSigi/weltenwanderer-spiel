@@ -1,6 +1,6 @@
-// Startbildschirm „Lobby“: 3D-Bühne in buehne.js mit einer Kulisse je Karte (kulissen.js, sonst Hangar im Abendlicht), große Spielfigur, Menüleiste
-// (Spielen, Spind, Shop, Fortschritt, Einstellungen), Stufe/EP oben rechts. Spind und Shop teilen sich einen Bereich:
-// der Spind zeigt, was man hat oder erspielt, der Shop die Ware für Siegpunkte (Einträge mit preis in kosmetik.js). Aussehen: src/ui/menue.css.
+// Startbildschirm „Lobby“: 3D-Bühne in buehne.js, darauf das Basislager (basislager.js) mit der Spielfigur in der Mitte. Vier Hauptreiter (Spielen, Ausrüstung, Karriere,
+// Shop), zu jedem fährt die Kamera an einen Ort im Lager (ortVon). Ausrüstung = data-tab „spind“, Karriere = pass, fortschritt, statistik und clan. Spind und Shop teilen sich einen Bereich:
+// der Spind zeigt, was man hat oder erspielt, der Shop die Ware für Siegpunkte (Einträge mit preis in kosmetik.js). Aussehen: src/ui/menue.css und hauptmenue.css.
 // Die Figuren sind dieselben Modelle wie im Spiel. Gezeichnet wird mit dem Renderer des Spiels (createLobby({ renderer })).
 // Nach dem Beitreten bleibt die Lobby erreichbar (Taste O im Übungsplatz) und zeigt die Mitspieler neben dir.
 // Vor dem Beitreten stehen Freunde aus dem Tailscale-Netz als Hologramm auf den freien Plätzen (Einladen/Beitreten).
@@ -30,11 +30,15 @@ import { setzeWelt, welt as weltVon } from './welten.js';
 import { createLagerKamera } from './lagerKamera.js';
 import { klappe, klappKopf } from './freunde.js';
 import { createStatistik } from './statistik.js';
+import { createReisepass, neueStempel } from './reisepass.js';
+import { schriftzug } from './logo.js';
+import { symbol, waffenSymbol } from './symbole.js';
 import { zeigeNeues, neuestesKarte } from './neuigkeiten.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ctx = (seed, extra = {}) => ({ THREE, toon, palette, mesh, rng: makeRng(seed), ...extra });
+const KARRIERE = ['pass', 'fortschritt', 'statistik', 'clan']; // Unterseiten des Reiters „Karriere“
 const WERKBANK = ['messer', 'waffe']; // Kategorien, die auf der Werkbank liegen
 const JACKE = 0x3f6fa8; // Jackenfarbe der Grundfigur in der Lobby
 const LOCK_SVG = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 7V5a4 4 0 0 1 8 0v2h1v8H3V7h1Zm2 0h4V5a2 2 0 0 0-4 0v2Z" fill="currentColor"/></svg>';
@@ -233,7 +237,7 @@ export function createLobby({ onLook, onEmote, poseOf, sound = null, renderer = 
   const auswahl = () => intro.dataset.tab === 'spind' || intro.dataset.tab === 'shop';
   let versatz = 0.1; const fahrt = buehne && createLagerKamera(buehne);
   /** Zu jedem Reiter gehört ein Ort im Basislager (basislager.js) */
-  const ortVon = () => { const t = intro.dataset.tab; return t === 'shop' ? 'stand' : t === 'spind' ? (WERKBANK.includes(lobby.kat) ? 'werkbank' : 'zelt') : ['fortschritt', 'statistik', 'clan'].includes(t) ? 'tisch' : 'portal'; };
+  const ortVon = () => { const t = intro.dataset.tab; return t === 'shop' ? 'stand' : t === 'spind' ? (WERKBANK.includes(lobby.kat) ? 'werkbank' : 'zelt') : KARRIERE.includes(t) ? 'tisch' : 'portal'; };
   function resize() { if (buehne && lobby.visible) buehne.groesse(); }
   function placeCamera(dt) {
     const w = innerWidth, h = innerHeight, narrow = w < 900 && h > 480;
@@ -295,7 +299,7 @@ export function createLobby({ onLook, onEmote, poseOf, sound = null, renderer = 
   function hudLevel() {
     hudPunkte();
     const st = F.stats();
-    $('lbLevel').innerHTML = `<span class="lvl">Stufe ${st.level}</span><div><div class="xp"><i style="width:${(st.stufe.rest / st.stufe.noetig * 100).toFixed(1)}%"></i></div><small>${st.stufe.rest} / ${st.stufe.noetig} EP</small></div>`;
+    $('lbLevel').innerHTML = `<span class="lvl">Stufe ${st.level}</span><i class="ww-balken" title="${st.stufe.rest} von ${st.stufe.noetig} EP"><i style="width:${(st.stufe.rest / st.stufe.noetig * 100).toFixed(1)}%"></i></i>`; $('lbKopf').innerHTML = `<img alt="" src="${bildUrl(lobby.ausweis.bild)}">`;
   }
 
   // ---------- Spind: Vorschaubilder ----------
@@ -351,7 +355,7 @@ export function createLobby({ onLook, onEmote, poseOf, sound = null, renderer = 
     const shop = imShop(), liste = regal(), sel = gewaehlt(), punkte = F.punkte();
     for (const b of intro.querySelectorAll('[data-kat]')) b.setAttribute('aria-selected', b.dataset.kat === (lobby.kiste ? 'kiste' : lobby.kat));
     $('lbSpindCount').innerHTML = shop ? `<b>${esc(F.punkteText(punkte))}</b>` : `${liste.filter(x => x.u.frei).length} von ${liste.length} freigeschaltet`;
-    $('lbShopInfo').hidden = !shop; $('lbShopInfo').textContent = 'Jeder Sieg bringt einen Siegpunkt, in jeder Spielart. Mehr gibt es für die täglichen Aufgaben im Reiter „Fortschritt“.' + (kontoName() ? '' : ' Ohne Konto bleiben Käufe nur auf diesem Gerät.');
+    $('lbShopInfo').hidden = !shop; $('lbShopInfo').textContent = 'Jeder Sieg bringt einen Siegpunkt, in jeder Spielart. Mehr gibt es für die täglichen Aufgaben unter „Karriere“.' + (kontoName() ? '' : ' Ohne Konto bleiben Käufe nur auf diesem Gerät.');
     $('lbSkins').dataset.art = lobby.kiste ? 'kiste' : lobby.kat; for (const id of ['lbSuche', 'lbFilter', 'lbSort']) $(id).hidden = !!lobby.kiste; offen.length = 0; // Bilder anderer Kategorien müssen nicht mehr gemacht werden
     if (lobby.kiste) { hudKisten(); return; }
     const suche = $('lbSuche').value.trim().toLocaleLowerCase('de-DE'), auswahlListe = gesiebt(liste), passt = suche ? auswahlListe.filter(({ s }) => (s.name + ' ' + s.desc).toLocaleLowerCase('de-DE').includes(suche)) : auswahlListe;
@@ -410,7 +414,7 @@ export function createLobby({ onLook, onEmote, poseOf, sound = null, renderer = 
   function equip(id) {
     if (lobby.kat === 'emote' || !F.unlockInfo(id, F.stats(), lobby.kat).frei) return;
     F.setAuswahl(lobby.kat, id);
-    if (lobby.kat === 'skin') lobby.skinId = id; else if (lobby.kat === 'gleiter') lobby.gliderId = id; else if (lobby.kat === 'messer') lobby.messerId = id; else if (AUSWEIS.includes(lobby.kat)) { lobby.ausweis = F.getAusweis(); setMyTag(); } else lobby.poseId = id;
+    if (lobby.kat === 'skin') lobby.skinId = id; else if (lobby.kat === 'gleiter') lobby.gliderId = id; else if (lobby.kat === 'messer') lobby.messerId = id; else if (AUSWEIS.includes(lobby.kat)) { lobby.ausweis = F.getAusweis(); setMyTag(); hudLevel(); } else lobby.poseId = id;
     if (!imShop()) lobby.preview = null; rebuild(); hudSpind();
     onLook && onLook(lobby.skinId, lobby.gliderId, lobby.poseId, lobby.ausweis);
   }
@@ -422,42 +426,46 @@ export function createLobby({ onLook, onEmote, poseOf, sound = null, renderer = 
   $('lbEquip').addEventListener('click', () => { if (lobby.kiste) { lobby.preview = lobby.emoteId = null; rebuild(); spinner.start(F.kistenInhalt(lobby.kiste).alle, kisteById(lobby.kiste)); return; } const id = gewaehlt(); if (!id) return; const u = F.unlockInfo(id, F.stats(), lobby.kat); if (u.preis && !u.frei) kaufe(id); else equip(id); });
   lobby.punkteNeu = () => { hudPunkte(); if (auswahl()) hudSpind(); };
   function hudPunkte() { $('lbShopTab').textContent = F.punkte() || ''; hudAufgaben(); }
-  function hudAufgaben() { $('lbAufTab').textContent = offeneAufgaben(); $('lbHeute').innerHTML = aufgabenKurz(); }
+  function hudAufgaben() { $('lbAufTab').textContent = (neueStempel() + (+offeneAufgaben() || 0)) || ''; $('lbHeute').innerHTML = aufgabenKurz(); }
 
   // ---------- Fortschritt ----------
   function hudFortschritt() {
     $('lbAufgaben').innerHTML = aufgabenListe();
-    const st = F.stats(), h = Math.floor(st.minuten / 60), m = st.minuten % 60;
-    const kacheln = [['Stufe', st.level], ['Spielzeit', h ? `${h}:${String(m).padStart(2, '0')} h` : `${m} min`], ['Runden', st.matches], ['Eliminierungen', st.kills], ['Siege', st.siege], ['Siegpunkte', F.punkte()], ['EP gesamt', st.ep.toLocaleString('de-DE')]];
+    const st = F.stats();
     const naechste = Object.entries(KATEGORIEN).flatMap(([k, kat]) => kat.liste.map(s => ({ s, k, u: F.unlockInfo(s.id, st, k) })))
       .filter(x => !x.u.frei && !x.u.ware && !x.u.mit && !x.u.geheim).sort((a, b) => b.u.anteil - a.u.anteil).slice(0, 5);
-    $('lbStats').innerHTML = kacheln.map(([k, v]) => `<div><b>${v}</b><small>${k}</small></div>`).join('');
     $('lbNext').innerHTML = naechste.length ? naechste.map(({ s, k, u }) => `<li style="--rar:${RARITIES[s.rarity].css}">${bildchen(k, s.id)}<div><b>${esc(s.name)}</b><small>${esc(ART_NAME[k])}</small><i class="bar"><i style="width:${(u.anteil * 100).toFixed(0)}%"></i></i></div><span class="stand">${esc(u.text)}<br>${u.wert} von ${u.ziel}</span></li>`).join('') : '<li><b>Alles freigeschaltet</b></li>';
     $('lbEpInfo').textContent = `EP pro Minute ${F.EP.minute}, pro Runde ${F.EP.match}, pro Eliminierung ${F.EP.kill}, pro Sieg ${F.EP.sieg}. Jeder Sieg bringt außerdem einen Siegpunkt für den Shop.`;
   }
 
   const statistik = lobby.statistik = createStatistik({ el: $('lbStatistik'), esc });
+  const pass = createReisepass({ el: $('lbPass'), esc, name: meinName, clan: () => lobby.connected && lobby.clan?.kuerzel(lobby.myId), foto: (id) => bildchen('skin', id), ausweis: () => lobby.ausweis });
 
   // ---------- Reiter ----------
   function tab(name) {
-    for (const b of intro.querySelectorAll('[data-tab]')) b.setAttribute('aria-selected', b.dataset.tab === name);
+    for (const b of intro.querySelectorAll('[data-tab]')) b.setAttribute('aria-selected', b.dataset.tab === name || (b.dataset.tab === 'pass' && !!b.closest('.lb-tabs') && KARRIERE.includes(name)));
+    intro.querySelector('.lb-unter').hidden = !KARRIERE.includes(name);
     for (const p of intro.querySelectorAll('[data-pane]')) p.hidden = !p.dataset.pane.split(' ').includes(name);
     intro.dataset.tab = name;
     if (lobby.preview || lobby.emoteId || lobby.kat !== 'skin' || lobby.kiste || name === 'shop') { lobby.kiste = null; lobby.preview = null; lobby.emoteId = null; lobby.kat = 'skin'; vorwahl(); rebuild(); }
     sicher = null; if (auswahl()) hudSpind();
     if (name === 'spielen') hudAufgaben();
+    if (name === 'pass') { pass.zeigen(); hudAufgaben(); }
     if (name === 'fortschritt') hudFortschritt();
     if (name === 'statistik') statistik.zeigen();
     if (name === 'clan') lobby.clan?.zeigen();
     if (name === 'neues') zeigeNeues($('lbNeues'), esc);
   }
-  intro.querySelector('.lb-tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) tab(b.dataset.tab); });
+  for (const wo of ['.lb-tabs', '.lb-unter', '.lb-ecke']) intro.querySelector(wo).addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) tab(b.dataset.tab); });
+  $('lbLogo').innerHTML = schriftzug(); $('lbLogo').addEventListener('click', () => tab('spielen'));
+  intro.querySelector('.lb-ecke [data-tab=neues]').innerHTML = symbol('neuigkeiten'); $('lbEinst').innerHTML = symbol('einstellungen');
+  for (const b of intro.querySelectorAll('.lb-kats [data-kat]')) b.insertAdjacentHTML('afterbegin', b.dataset.kat === 'messer' ? waffenSymbol('messer') : symbol({ skin: 'outfit', pose: 'siegpose', bild: 'profilbild' }[b.dataset.kat] || b.dataset.kat));
 
   neuestesKarte($('lbNeu'), esc, () => { tab('neues'); zeigeNeues($('lbNeues'), esc, true); });
 
   hudLevel(); rebuild(); setMyTag();
   const q = new URLSearchParams(location.search);
-  tab(['spind', 'shop', 'fortschritt', 'clan', 'statistik', 'neues'].includes(q.get('lobby')) ? q.get('lobby') : 'spielen');
+  tab(['spind', 'shop', 'pass', 'fortschritt', 'clan', 'statistik', 'neues'].includes(q.get('lobby')) ? q.get('lobby') : 'spielen');
   if (q.get('kat') === 'kiste') { waehleKiste(F.kisten()[0].id); rebuild(); hudSpind(); } else if (KATEGORIEN[q.get('kat')]) { lobby.kat = q.get('kat'); lobby.preview = null; vorwahl(); rebuild(); hudSpind(); }
   document.body.classList.toggle('lobby-offen', !!buehne); weiter();
   bereit?.then(() => { if (!buehne) return; buehne.neu(); offen.length = 0; for (const k of thumbs.keys()) offen.push(k); thumbs.clear(); if (auswahl()) hudSpind(); });
@@ -473,14 +481,14 @@ export function createLobby({ onLook, onEmote, poseOf, sound = null, renderer = 
   /** Profil wurde gewechselt (anderer Name) oder vom Host übernommen: Auswahl, Stufe und Spind neu zeigen */
   lobby.refreshProfil = () => {
     lobby.skinId = F.getAuswahl('skin'); lobby.gliderId = F.getAuswahl('gleiter'); lobby.poseId = F.getAuswahl('pose'); lobby.messerId = F.getAuswahl('messer'); lobby.ausweis = F.getAusweis(); lobby.preview = null; vorwahl();
-    hudLevel(); setMyTag(); rebuild(); hudSpind(); if (intro.dataset.tab === 'fortschritt') hudFortschritt(); if (intro.dataset.tab === 'statistik') statistik.zeigen();
+    hudLevel(); setMyTag(); rebuild(); hudSpind(); if (intro.dataset.tab === 'fortschritt') hudFortschritt(); if (intro.dataset.tab === 'pass') pass.zeigen(); if (intro.dataset.tab === 'statistik') statistik.zeigen();
   };
   lobby.skin = () => lobby.skinId;
   lobby.glider = () => lobby.gliderId;
   lobby.siegpose = () => lobby.poseId;
   lobby.messer = () => lobby.messerId;
   /** Nach dem Beitreten: Formular weg, Mitspieler-Karte an */
-  lobby.setConnected = (name) => { lobby.connected = true; if (name) lobby.myName = name; intro.classList.add('connected'); setMyTag(); buildParty(); };
+  lobby.setConnected = (name) => { lobby.connected = true; if (name) lobby.myName = name; $('pname').value = lobby.myName; $('pname').readOnly = true; intro.classList.add('connected'); setMyTag(); buildParty(); };
   lobby.show = (tabName = 'spielen') => {
     if (!lobby.active) return;
     lobby.visible = true; intro.style.display = ''; document.body.classList.add('lobby-offen'); hudLevel(); setMyTag(); tab(tabName); last = performance.now(); weiter();
