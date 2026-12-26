@@ -16,7 +16,7 @@ const karte = (id) => p.waitForFunction(k => __ww.net.server.map === k && docume
 try {
   if (TEIL.includes('1')) {
   await laden(); await bild('start');
-  pruef(await text('#lbMapPick') === '1 / 6', 'Battle Royale: fünf große Karten und Zufall', await text('#lbMapPick'));
+  pruef(await text('#lbMapPick') === '1 / 7', 'Battle Royale: sechs große Karten und Zufall', await text('#lbMapPick'));
   await w(() => localStorage.setItem('ww-spielart', 'dm')); await laden();
   const klein = STADTKARTEN.filter(m => m.arena).length;
   pruef(await text('#lbMapPick') === `1 / ${klein + 1}` && await text('#lbMapName') === 'Speicherviertel', 'Deathmatch: alle kleinen Karten und Zufall', await text('#lbMapName'));
@@ -42,7 +42,7 @@ try {
   }
   if (TEIL.includes('3')) { // Zufällige Karte: vor dem Beitreten wählen, wird gemerkt, beim Start ausgelost
   await laden(); await w(() => { localStorage.setItem('ww-spielart', 'royale'); localStorage.setItem('ww-map', 'insel'); }); await laden();
-  await p.locator('#join [data-step=map][data-dir="-1"]').click(); pruef(await text('#lbMapName') === 'Zufällige Karte' && await text('#lbMapPick') === '6 / 6', 'Zufällige Karte vor dem Beitreten'); await bild('start-zufall');
+  await p.locator('#join [data-step=map][data-dir="-1"]').click(); pruef(await text('#lbMapName') === 'Zufällige Karte' && await text('#lbMapPick') === '7 / 7', 'Zufällige Karte vor dem Beitreten'); await bild('start-zufall');
   await laden(); pruef(await text('#lbMapName') === 'Zufällige Karte', 'nach dem Neuladen gemerkt'); await start();
   await p.waitForFunction(() => __ww.net?.server.zufall && document.querySelector('#lbParty .karte'), null, { polling: 100 }); await w(() => { document.activeElement?.blur(); Math.random = (r => () => window.__fest ?? r())(Math.random); __ww.net.server.gespielt = 'insel'; });
   await w(() => { window.__fest = 0; }); await p.keyboard.press('Enter'); await w(() => { delete window.__fest; });
