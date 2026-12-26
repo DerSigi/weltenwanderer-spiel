@@ -51,7 +51,10 @@ export function aufraeumen(game, bot, now) { if (bot.ai.pingWeg && now > bot.ai.
 /** Mensch setzt (p) oder löscht (null) eine Markierung: sein Team geht hin. */
 export function hoertPing(game, von, p) {
   if (von.bot || game.phase !== 'match') return; const T = game.trupps?.get(von.team), now = game.now(); if (!T) return;
-  if (!p) { if (T.befehl?.art === 'ping' && T.befehl.by === von.id) T.befehl = null; return; }
+  if (!p) { if (['ping', 'los'].includes(T.befehl?.art) && T.befehl.by === von.id) T.befehl = null; return; }
+  if (['hilfe', 'munition', 'heilung'].includes(p.art)) return hoertChat(game, von, p.art); // dieselbe Bitte wie im Teamchat
+  if (p.art === 'achtung') return;
+  if (p.art === 'gegner') { T.befehl = { art: 'los', p: [p.x, p.y, p.z], by: von.id, t: now, bis: now + 25000 }; const b = freund(game, T, von); if (b && now > (T.jaAb || 0)) { T.jaAb = now + 8000; sag(game, b, 'los', { name: von.name }, true); } return; }
   T.befehl = { art: 'ping', p: [p.x, p.y, p.z], by: von.id, t: now, bis: now + 90000 }; const b = freund(game, T, von); if (b && now > (T.jaAb || 0)) { T.jaAb = now + 8000; sag(game, b, 'ping', {}, true); }
 }
 /** Der nächste handlungsfähige Bot im Team, der antwortet. */
@@ -82,7 +85,7 @@ function uebrig(o, art, von) {
   const { inv, am, md } = o.state;
   if (art === 'heilung') { for (const m of ['medkit', 'supply', 'bandage']) if (md[m] > (o.hp > 70 ? 0 : 1)) return { k: 'm', m, n: Math.max(1, Math.floor(md[m] / 2)) }; return null; }
   if (art === 'munition') { const will = (von.state?.inv || []).filter(Boolean).map(i => WEAPONS[i.w]?.ammo), meins = inv.filter(Boolean).map(i => WEAPONS[i.w].ammo); for (const a of [...will, ...(will.length ? [] : Object.keys(am))]) { const n = am[a] || 0, g = meins.includes(a) ? Math.floor(n / 2) : n; if (g >= Math.min(5, AMMO[a]?.stack || 5)) return { k: 'a', a, n: g }; } return null; }
-  if (inv.every(Boolean)) { const i = 1 - o.ai.slot; return { k: 'w', w: inv[i].w, mag: inv[i].m, i }; } return null;
+  if (inv.every(Boolean)) { const i = 1 - o.ai.slot; return { k: 'w', w: inv[i].w, mag: inv[i].m, auf: inv[i].x, i }; } return null;
 }
 function gib(game, T, von, art, erster) {
   const l = T.leute.filter(o => o.bot && able(o) && !o.sitz).map(o => ({ o, was: uebrig(o, art, von) })).filter(e => e.was).sort((a, b) => flach(a.o.state.p, von.state.p) - flach(b.o.state.p, von.state.p)); if (!l.length) return void sag(game, erster, 'leer', {}, true);
@@ -91,6 +94,6 @@ function gib(game, T, von, art, erster) {
 /** Gabe überreichen, sobald er neben dem Empfänger steht. Rückgabe: Ort des Empfängers oder null. */
 export function gabe(game, bot, now) {
   const g = bot.ai.gabe, an = g && game.players.get(g.an); if (!g) return null; if (!an?.alive || !an.state?.p || an.sitz || now > g.bis) { bot.ai.gabe = null; return null; } if (flach(an.state.p, bot.state.p) > 3 || Math.abs(an.state.p[1] - bot.state.p[1]) > 2) return an.state.p;
-  const { inv, am, md } = bot.state, w = g.was; bot.ai.gabe = null; if (w.k === 'm') { w.n = Math.min(w.n, md[w.m] || 0); md[w.m] -= w.n; } else if (w.k === 'a') { w.n = Math.min(w.n, am[w.a] || 0); am[w.a] -= w.n; } else { const i = inv.findIndex(o => o?.w === w.w); if (i < 0 || !bewaffnet(bot)) return null; w.mag = inv[i].m; inv[i] = null; const a = WEAPONS[w.w].ammo, n = Math.floor((am[a] || 0) / 2); if (n) { am[a] -= n; legAb(game, bot, { k: 'a', a, n }); } if (i === bot.ai.slot) { bot.ai.slot = 1 - i; bot.ai.w = bot.state.w = inv[1 - i]?.w ?? null; } }
+  const { inv, am, md } = bot.state, w = g.was; bot.ai.gabe = null; if (w.k === 'm') { w.n = Math.min(w.n, md[w.m] || 0); md[w.m] -= w.n; } else if (w.k === 'a') { w.n = Math.min(w.n, am[w.a] || 0); am[w.a] -= w.n; } else { const i = inv.findIndex(o => o?.w === w.w); if (i < 0 || !bewaffnet(bot)) return null; w.mag = inv[i].m; w.auf = inv[i].x; inv[i] = null; const a = WEAPONS[w.w].ammo, n = Math.floor((am[a] || 0) / 2); if (n) { am[a] -= n; legAb(game, bot, { k: 'a', a, n }); } if (i === bot.ai.slot) { bot.ai.slot = 1 - i; bot.ai.w = bot.state.w = inv[1 - i]?.w ?? null; } }
   if (w.k === 'w' || w.n > 0) legAb(game, bot, w); return null;
 }

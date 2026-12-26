@@ -1,7 +1,8 @@
 // Bots für die Spielarten der kleinen Karte (modi.js). Sie laufen auf dem Wegenetz (rasternetz.js) durch Türen und Treppenhäuser,
 // verfolgen das Ziel der jeweiligen Spielart und kämpfen mit Reaktionszeit statt sofort zu treffen.
 import { Vector3 } from 'three';
-import { WEAPONS, fullReloadTime } from '../game/weapons.js';
+import { fullReloadTime } from '../game/weapons.js';
+import { waffeMit, zufallsAufbau } from '../game/aufsaetze.js';
 import { BOT_SKIN_IDS, GLIDER_IDS, SIEGPOSE_IDS, botAusweis } from './skinIds.js';
 import { Rasternetz } from './rasternetz.js';
 import { botTuer } from './interaktiv.js';
@@ -28,7 +29,7 @@ export function arenaNetz(game, arena) {
 class Kopf { // Gedächtnis eines Bots
   constructor(i) { this.i = i; this.angriff = true; this.seite = i % 2 ? 1 : -1; this.typ = neuerTyp(); this.koennen = 0.55 + this.typ.koennen * 0.45; }
   neu(w) { Object.assign(this, { weg: [], knoten: -1, zielT: 0, ziel: null, gesehen: 0, zielId: 0, bemerkt: 0, frei: 0, gemeldet: null, messer: null }); this.waffe(w); }
-  waffe(w) { this.w = w; this.mag = WEAPONS[w].mag; this.schussT = Math.max(this.schussT || 0, 0); this.laden = 0; this.messer = null; }
+  waffe(w) { this.w = w; this.auf = this.ohneAufsatz ? [] : zufallsAufbau(w); this.mag = waffeMit(w, this.auf).mag; this.schussT = Math.max(this.schussT || 0, 0); this.laden = 0; this.messer = null; }
 }
 
 export function spawnArenaBots(game, modus) {
@@ -39,6 +40,7 @@ export function neuerBot(game, modus, i, team = 0) {
   const id = game.nextId++, ai = new Kopf(i), skin = BOT_SKIN_IDS[(id * 7 + i) % BOT_SKIN_IDS.length];
   const bot = { id, bot: true, name: botName(game, skin), color: [0x3f6fa8, 0xb5533c, 0x5f8f3e, 0xc9a55a, 0x8a4fb0, 0x2f9c9c][i % 6], skin, glider: GLIDER_IDS[(id * 3 + i) % GLIDER_IDS.length], siegpose: SIEGPOSE_IDS[(id * 7 + i) % SIEGPOSE_IDS.length], ausweis: botAusweis(id * 3 + i, skin),
     team: 0, hp: 100, shield: 0, klasse: zufall(KLASSEN_FOLGE), conn: { send() {} }, ai };
+  ai.ohneAufsatz = modus.id === 'gungame'; // dort haben alle dieselbe Waffe
   modus.aufnehmen(bot); if (team) bot.team = team; ai.angriff = modus.zahl(bot.team) % 3 !== 0; // zwei von drei greifen an
   game.players.set(id, bot);
   game.broadcast({ t: 'join', id, name: bot.name, bot: true, color: bot.color, skin: bot.skin, glider: bot.glider, siegpose: bot.siegpose, ausweis: bot.ausweis, team: bot.team, alive: true, state: null }); return bot;
@@ -137,17 +139,17 @@ function sehen(bot, z, now) {
   const { ai } = bot, haelt = ai.steht && !ai.weg.length, r = ai.typ.reaktion;
   if (z.o.zombie) { ai.bemerkt = ai.frei = now; ai.schussT = Math.max(ai.schussT, now + ((haelt ? 180 : 280) + Math.random() * 420) * r / 520); return; }
   ai.bemerkt = now + r * (0.7 + Math.random() * 0.5) * (haelt ? 0.6 : 1) * (bot.vonId === z.o.id || now - ai.gesehen < 1500 ? 0.7 : 1); // wer Stellung hält, beschossen wird oder schon kämpft, reagiert schneller
-  ai.frei = ai.bemerkt + zielzeit(ai.typ, z.d, WEAPONS[ai.w]) * (haelt ? 0.6 : 1); // die Waffe liegt dort schon an
+  ai.frei = ai.bemerkt + zielzeit(ai.typ, z.d, waffeMit(ai.w, ai.auf)) * (haelt ? 0.6 : 1); // die Waffe liegt dort schon an
   ai.schussT = Math.max(ai.schussT, ai.frei);
 }
 function schiessen(game, bot, z, now, modusTraegt, modusRuhe) {
-  const ai = bot.ai, d = WEAPONS[ai.w], s = bot.state; if (now < ai.schussT || ai.laden > now) return;
+  const ai = bot.ai, d = waffeMit(ai.w, ai.auf), s = bot.state; if (now < ai.schussT || ai.laden > now) return;
   if (z.d > d.range * 0.9) return;
   const kraft = d.dmg * d.pellets, fall = z.d > d.range * 0.5 ? 1 - 0.5 * (z.d - d.range * 0.5) / (d.range * 0.5) : 1, streu = d.pellets > 1 ? Math.max(0.25, Math.min(1, 9 / Math.max(z.d, 1))) : 1;
   const bewegt = z.o.state.po === 'run' || z.o.state.po === 'slide' ? (modusTraegt ? 0.45 : 0.7) : 1, ruhig = !modusRuhe ? 1 : (ai.steht && s.po === 'aim' ? 1.35 : s.po === 'run' ? 0.6 : 1) * (z.o.ai?.steht && z.o.state.po === 'aim' ? 0.75 : 1), trifft = Math.random() < Math.max(0.12, 0.6 - z.d * 0.008) * bewegt * ai.koennen * ruhig * (z.o.zombie ? 1 : Math.min(1, 0.5 + (now - ai.frei) / 2400)); // Sprengsatz: wer eine Stellung hält, trifft besser als wer rennt, und ist hinter Deckung schwerer zu treffen
   const von = new Vector3(s.p[0], s.p[1] + 1.42, s.p[2]), nach = augen(z.o.state.p, z.o.state.po).clone().setY(z.o.state.p[1] + (String(z.o.state.po).startsWith('crouch') ? 0.8 : 1.2));
   if (!trifft) { const v = 0.35 + z.d * 0.02; nach.x += (Math.random() < 0.5 ? -1 : 1) * v; nach.z += (Math.random() < 0.5 ? -1 : 1) * v; nach.y += Math.random() * 0.8; const r = nach.clone().sub(von), l = r.length(), h = game.collision.raycast(von, r.divideScalar(l), 60); nach.copy(von).addScaledVector(r, h ? h.distance : 60); }
-  bot.schutz = 0; game.broadcast({ t: 'shot', id: bot.id, a: von.toArray().map(v => +v.toFixed(2)), b: nach.toArray().map(v => +v.toFixed(2)), w: ai.w });
+  bot.schutz = 0; game.broadcast({ t: 'shot', id: bot.id, a: von.toArray().map(v => +v.toFixed(2)), b: nach.toArray().map(v => +v.toFixed(2)), w: ai.w, ...(d.leise && { l: 1 }) });
   // Schussfolge so, dass jede Waffe auf ähnlich viel Schaden je Sekunde kommt
   ai.schussT = now + Math.max(280, Math.min(2300, kraft / 45 * 1000)) * (0.8 + Math.random() * 0.6);
   if (--ai.mag <= 0) { ai.mag = d.mag; ai.laden = now + fullReloadTime(d) * 1000; }

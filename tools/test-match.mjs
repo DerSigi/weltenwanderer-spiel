@@ -40,9 +40,9 @@ try {
   const floor = heightAt(40,418);
   shooter.state.p = [40,floor,418]; shooter.state.po = 'idle'; shooter.hp = 100; shooter.ai.w = shooter.state.w = 'grenzer'; shooter.ai.slot = 0; shooter.state.inv = [{ w:'grenzer', m:30 }, null]; shooter.state.am = { '556':90 };
   // Angefangenes von vorher vergessen (Sprung, Seil, Weg, Beute …), zum Spieler schauen und das geparkte Auto daneben stehen lassen.
-  Object.assign(shooter.ai, { bogen:null, seil:null, gang:null, turm:null, beute:null, stelle:null, feind:null, kampf:null, heilt:null, wagen:0, meide:Infinity }); shooter.state.y = 0;
+  Object.assign(shooter.ai, { bogen:null, seil:null, gang:null, turm:null, beute:null, stelle:null, feind:null, kampf:null, heilt:null, wagen:0, meide:Infinity, messer:null }); shooter.state.y = 0;
   for (const b of bots) if (b !== shooter && b.alive) b.state.p = [-600,20,-600]; // die anderen stören nicht
-  game.handle(host, {t:'state',s:{p:[40,floor,412],po:'idle'}});
+  game.handle(host, {t:'state',s:{p:[40,floor,412],y:Math.PI,po:'idle'}}); // Blick zum Bot, sonst nimmt er von hinten das Messer
   for (let i=0; i<180 && human.hp===100; i++) tick();
   assert(human.hp<100);
   game.handle(host, {t:'returnLobby'});
