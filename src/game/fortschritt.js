@@ -8,17 +8,18 @@ import { KISTEN, kisteById, inhalt, ziehe } from './kisten.js';
 import { gesperrt, kontoName } from './konto.js';
 import { leereStat, zaehle, zaehlePartner } from '../net/statistik.js';
 import { leererStand, punkteAus, tagesWechsel, aufgabenFuer, melde } from '../net/aufgaben.js';
+import { anbauen, cleanAufbau, aufsaetzeFuer, freieAufsaetze, freiAb, AUFSAETZE } from './aufsaetze.js';
 import { mergeBelohnung, punkteAusClan } from '../net/clanAufgaben.js';
 import { zaehleOrt } from '../net/orte.js';
 
 // EP pro Ereignis
 export const EP = { minute: 10, match: 100, kill: 50, zombie: 10, sieg: 250 };
 
-const leer = () => ({ sekunden: 0, matches: 0, kills: 0, siege: 0, ep: 0, stat: leereStat(), auf: leererStand(), clan: {}, orte: {} });
+const leer = () => ({ sekunden: 0, matches: 0, kills: 0, siege: 0, ep: 0, stat: leereStat(), auf: leererStand(), clan: {}, orte: {}, waffen: {} });
 const ls = { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
 // Der Stand eines Kontos bleibt zu, solange es nicht angemeldet ist (man spielt dann als namenloser Gast)
 const lsKey = (name) => 'ww-profil:' + (gesperrt(name) ? '' : profilKey(name) || '');
-let data = leer(), wahl = { skin: null, gleiter: null, pose: null, messer: null, banner: null, bild: null, titel: null, ts: 0 }, kauf = [], aktiv = null;
+let data = leer(), wahl = { skin: null, gleiter: null, pose: null, messer: null, banner: null, bild: null, titel: null, ts: 0 }, kauf = [], aufbau = {}, aktiv = null;
 const listeners = new Set();
 /** fn(profil) wird nach jeder Änderung aufgerufen (main.js schickt das Profil dann an den Host). */
 export const onChange = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
@@ -26,7 +27,7 @@ let spaeter = 0;
 const sichern = () => { clearTimeout(spaeter); spaeter = 0; save(); };
 const save = () => { ls.set(aktiv, JSON.stringify(profil())); for (const fn of listeners) fn(profil()); };
 /** Aktuelles Profil im Format von profile.js */
-export const profil = () => ({ d: { ...data }, skin: wahl.skin, glider: wahl.gleiter, siegpose: wahl.pose, messer: wahl.messer, ausweis: Object.fromEntries(AUSWEIS.map(k => [k, wahl[k]])), kauf: [...kauf], ts: wahl.ts });
+export const profil = () => ({ d: { ...data }, skin: wahl.skin, glider: wahl.gleiter, siegpose: wahl.pose, messer: wahl.messer, ausweis: Object.fromEntries(AUSWEIS.map(k => [k, wahl[k]])), aufbau: { ...aufbau }, kauf: [...kauf], ts: wahl.ts });
 
 /** Profil zum Benutzernamen laden (beim Tippen des Namens und beim Beitritt). Alter Stand ohne Namen wird einmalig übernommen. */
 export function setName(name) {
@@ -38,14 +39,14 @@ export function setName(name) {
     let alt = null; try { alt = JSON.parse(ls.get('ww-fortschritt') || 'null'); } catch (e) {}
     if (alt) { p = { d: alt, skin: ls.get('ww-skin'), glider: ls.get('ww-gleiter'), ts: 1 }; ls.set('ww-profil-migriert', '1'); }
   }
-  data = leer(); wahl = { skin: null, gleiter: null, pose: null, messer: null, banner: null, bild: null, titel: null, ts: 0 }; kauf = [];
-  if (p) { const c = cleanProfil(p); data = { ...leer(), ...c.d }; wahl = { skin: p.skin ? c.skin : null, gleiter: p.glider ? c.glider : null, pose: p.siegpose ? c.siegpose : null, messer: p.messer ? c.messer : null, ...Object.fromEntries(AUSWEIS.map(k => [k, p.ausweis?.[k] ? c.ausweis[k] : null])), ts: c.ts }; kauf = c.kauf; ls.set(k, JSON.stringify(profil())); }
+  data = leer(); wahl = { skin: null, gleiter: null, pose: null, messer: null, banner: null, bild: null, titel: null, ts: 0 }; kauf = []; aufbau = {};
+  if (p) { const c = cleanProfil(p); data = { ...leer(), ...c.d }; wahl = { skin: p.skin ? c.skin : null, gleiter: p.glider ? c.glider : null, pose: p.siegpose ? c.siegpose : null, messer: p.messer ? c.messer : null, ...Object.fromEntries(AUSWEIS.map(k => [k, p.ausweis?.[k] ? c.ausweis[k] : null])), ts: c.ts }; kauf = c.kauf; aufbau = c.aufbau; ls.set(k, JSON.stringify(profil())); }
   return true;
 }
 /** Profil vom Host übernehmen (Werte: jeweils das Größere, Käufe: alle, Auswahl: die neuere). */
 export function uebernehmen(p) {
   const m = mergeProfil(profil(), p);
-  data = { ...leer(), ...m.d }; wahl = { skin: m.skin, gleiter: m.glider, pose: m.siegpose, messer: m.messer, ...m.ausweis, ts: m.ts }; kauf = m.kauf;
+  data = { ...leer(), ...m.d }; wahl = { skin: m.skin, gleiter: m.glider, pose: m.siegpose, messer: m.messer, ...m.ausweis, ts: m.ts }; kauf = m.kauf; aufbau = m.aufbau;
   ls.set(aktiv, JSON.stringify(profil()));
 }
 setName(kontoName() || ls.get('ww-name') || '');
@@ -117,9 +118,11 @@ export function getAuswahl(kat) {
 }
 /** Spielerkarte { banner, bild, titel } */
 export const getAusweis = () => Object.fromEntries(AUSWEIS.map(k => [k, getAuswahl(k)]));
+/** Heutige Auswahl ganz festschreiben: Beim Zusammenführen gewinnt die neuere als Ganzes. */
+function festhalten() { wahl = { skin: getAuswahl('skin'), gleiter: getAuswahl('gleiter'), pose: getAuswahl('pose'), messer: getAuswahl('messer'), ...getAusweis(), ts: Math.max(Date.now(), wahl.ts + 1) }; }
 export function setAuswahl(kat, id) {
   if (!(kat in wahl) || !freieIds(kat).includes(id)) return;
-  wahl = { skin: getAuswahl('skin'), gleiter: getAuswahl('gleiter'), pose: getAuswahl('pose'), messer: getAuswahl('messer'), ...getAusweis(), ts: Math.max(Date.now(), wahl.ts + 1) }; wahl[kat] = id; save();
+  festhalten(); wahl[kat] = id; save();
 }
 export const getSkin = () => getAuswahl('skin');
 export const setSkin = (id) => setAuswahl('skin', id);
@@ -151,6 +154,26 @@ export const addSpaet = (art, karte) => { zaehleOrt(data.orte, karte, { n: 1 });
 export const addWeite = (art, m) => { if (Math.floor(m) > weite(art)) { zaehle(data.stat, art, { w: Math.floor(m) }); save(); } };
 export const weite = (art) => data.stat.m[art]?.w || 0;
 export const addPartner = (namen, sieg) => { if (namen.length) { zaehlePartner(data.stat, namen, sieg); save(); } };
+
+// ---------- Waffenaufsätze (Werkbank) ----------
+export const waffenKills = (w) => data.waffen[w] || 0;
+/** Eliminierung mit einer Waffe zählen. → gerade freigeschaltete Aufsätze */
+export function addWaffenKill(w) {
+  if (!aufsaetzeFuer(w).length) return []; const vorher = freieAufsaetze(w, waffenKills(w)).length;
+  data.waffen = { ...data.waffen, [w]: waffenKills(w) + 1 }; save(); return freieAufsaetze(w, waffenKills(w)).slice(vorher);
+}
+/** Alle Aufsätze einer Waffe mit Stand: [{ id, …AUFSAETZE, frei, ab, an }] */
+export const werkbank = (w) => aufsaetzeFuer(w).map(id => ({ id, ...AUFSAETZE[id], ab: freiAb(w, id), frei: waffenKills(w) >= freiAb(w, id), an: getAufbau(w).includes(id) }));
+/** Gewählte Aufsätze einer Waffe, nur freigeschaltete. Gilt in allen Spielarten ohne Beute. */
+export const getAufbau = (w) => (aufbau[w] || []).filter(x => waffenKills(w) >= freiAb(w, x));
+/** Die ganze Auswahl lesen und setzen (gespeicherte Ausrüstungen): { <Waffe>: [Aufsätze] }. Noch gesperrte werden beim Lesen ausgelassen. */
+export const getAufbauAlle = () => { const r = {}; for (const w in aufbau) { const l = getAufbau(w); if (l.length) r[w] = l; } return r; };
+export function setAufbauAlle(o) { aufbau = cleanAufbau(o); festhalten(); save(); }
+/** Aufsatz an- oder abbauen. */
+export function setAufsatz(w, x, an = true) {
+  const l = getAufbau(w), neu = an ? waffenKills(w) >= freiAb(w, x) && anbauen(w, l, x)?.auf : l.filter(o => o !== x); if (!neu) return false;
+  aufbau = { ...aufbau, [w]: neu }; festhalten(); save(); return true;
+}
 
 // ---------- Tägliche Aufgaben ----------
 /** Die drei Aufgaben von heute mit Stand: [{ id, text, ziel, stand, fertig, punkte, stufe, wo?, teiler? }] */

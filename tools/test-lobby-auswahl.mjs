@@ -16,6 +16,7 @@ async function geraet(name, zusatz = '') {
     for (const n of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'drawRangeElements']) { const o = WebGL2RenderingContext.prototype[n]; WebGL2RenderingContext.prototype[n] = function (...a) { if (window.__malen) return o.apply(this, a); }; }
     const raf = requestAnimationFrame.bind(window); window.requestAnimationFrame = f => window.__malen ? raf(f) : setTimeout(() => raf(f), 100); HTMLCanvasElement.prototype.requestPointerLock = () => Promise.reject(new Error('im Test gesperrt'));
   });
+  await p.addInitScript(() => localStorage.setItem('ww-audio', JSON.stringify({ musik: 0, stimme: 0 }))); // gemessen werden die Geräusche der Runde, nicht der Soundtrack
   p.on('pageerror', e => fehler.push(name + ': ' + e.stack.slice(0, 500)));
   await p.goto(`http://localhost:${port}/?grafik=niedrig&test=1${zusatz}`); await p.fill('#pname', name); return p;
 }
