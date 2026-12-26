@@ -506,7 +506,7 @@ export function createLobby({ onLook, onEmote, poseOf, sound = null, renderer = 
   for (const wo of ['.lb-tabs', '.lb-unter', '.lb-ecke']) intro.querySelector(wo).addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) tab(b.dataset.tab); });
   $('lbLogo').innerHTML = schriftzug(); $('lbLogo').addEventListener('click', () => tab('spielen'));
   intro.querySelector('.lb-ecke [data-tab=neues]').innerHTML = symbol('neuigkeiten'); $('lbEinst').innerHTML = symbol('einstellungen');
-  for (const b of intro.querySelectorAll('.lb-kats [data-kat]')) b.insertAdjacentHTML('afterbegin', b.dataset.kat === 'messer' ? waffenSymbol('messer') : symbol({ skin: 'outfit', pose: 'siegpose', bild: 'profilbild' }[b.dataset.kat] || b.dataset.kat));
+  for (const b of intro.querySelectorAll('.lb-kats [data-kat]')) b.insertAdjacentHTML('afterbegin', b.dataset.kat === 'messer' || b.dataset.kat === 'waffe' ? waffenSymbol(b.dataset.kat === 'waffe' ? 'grenzer' : 'messer') : symbol({ skin: 'outfit', pose: 'siegpose', bild: 'profilbild' }[b.dataset.kat] || b.dataset.kat));
 
   neuestesKarte($('lbNeu'), esc, () => { tab('neues'); zeigeNeues($('lbNeues'), esc, true); });
 

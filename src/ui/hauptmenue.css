@@ -46,9 +46,9 @@ body.lobby-offen .lb-pane[data-pane=spielen] .karte .schritt{position:absolute;r
 /* Ausrüstung und Shop: Kategorien als Leiste mit Symbolen, daneben das Gitter */
 .lb-pane[data-pane~=spind]{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);column-gap:1.6em;width:min(56vw,62em)}
 .lb-pane[data-pane~=spind]>.lb-kopf{display:contents}
-.lb-pane[data-pane~=spind] .lb-kats{grid-row:1/-1;grid-column:1;flex-direction:column;gap:.15em;overflow:auto;scrollbar-width:none;max-height:100%}
-#intro .lb-kats button:not([data-kat=kiste]){display:flex}#intro .lb-kats button{align-items:center;gap:.7em;padding:.5em .9em .5em .7em;border:0;border-radius:var(--rund);font-size:1.18em;line-height:1.2;color:var(--leise);white-space:nowrap}#intro .lb-kats button:hover{color:var(--weiss);background:var(--flaeche2)}#intro .lb-kats button[aria-selected=true]{color:var(--weiss);background:var(--welt-tief);box-shadow:inset 3px 0 var(--welt)}
-.lb-kats .ww-symbol{width:1.45em;height:1.45em;vertical-align:0}.lb-kats .ww-waffe{width:1.45em;height:1.45em}.lb-kats button:is([data-kat=waffe],[data-kat=banner],.lb-sets){margin-top:.7em}#intro[data-tab=shop] .lb-kats [data-kat=werkbank]{display:none}
+.lb-pane[data-pane~=spind] .lb-kats{grid-row:1/-1;grid-column:1;flex-flow:column nowrap;gap:.1em!important;overflow:auto;scrollbar-width:none;max-height:100%}
+#intro .lb-kats button:not([data-kat=kiste]){display:flex}#intro .lb-kats button{flex:none;align-items:center;gap:.7em;padding:.36em .9em .36em .7em;border:0;border-radius:var(--rund);font-size:1.18em;line-height:1.2;color:var(--leise);white-space:nowrap}#intro .lb-kats button:hover{color:var(--weiss);background:var(--flaeche2)}#intro .lb-kats button[aria-selected=true]{color:var(--weiss);background:var(--welt-tief);box-shadow:inset 3px 0 var(--welt)}
+.lb-kats .ww-symbol{width:1.45em;height:1.45em;vertical-align:0}.lb-kats .ww-waffe{width:1.45em;height:1.45em}.lb-kats button:is([data-kat=waffe],[data-kat=banner],.lb-sets){margin-top:.5em}#intro[data-tab=shop] .lb-kats [data-kat=werkbank]{display:none}
 #intro:not([data-tab=spind]) .lb-kats .lb-sets{display:none!important}
 #lbWerkbank{grid-column:2;grid-row:1/-1}#lbWerkbank:not([hidden])~*,.lb-pane:has(#lbWerkbank:not([hidden])) #lbSpindKopf{display:none}
 #lbSpindKopf{grid-column:2;display:flex;align-items:baseline;gap:1em;margin-bottom:1em}#lbSpindKopf>.sub{margin-left:auto;color:var(--leise)}
