@@ -13,7 +13,7 @@ body.lobby-offen #intro:not([data-tab=spielen]){background:linear-gradient(270de
 .lb-profil .rufname{gap:.7em}.lb-profil .rufname label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}#intro .lb-profil .rufname input{width:7.2em;font-size:1.3em;line-height:1.2;border-color:#0000;transition:border-color var(--schnell)}#intro .lb-profil .rufname input:hover:not(:read-only),#intro .lb-profil .rufname input:placeholder-shown{border-color:var(--linie2)}#intro .lb-profil .rufname input:focus{border-color:var(--welt)}
 #intro .lb-profil .kontoBtn{padding:.2em .7em;border-radius:var(--rund);font-size:.95em}
 #lbLevel{gap:.6em;align-items:center;margin-top:.15em}#lbLevel .lvl{font-size:1em;color:var(--leise)}#lbLevel .ww-balken{width:7em}
-#intro.connected .lb-profil .rufname{display:flex}#intro.connected .lb-profil .kontoBtn{display:none}
+#intro.connected .lb-profil .rufname{display:flex}#intro.connected:not(.umbenennbar) .lb-profil .kontoBtn{display:none}
 /* Hauptaktion und kleine Knöpfe */
 #intro .haupt,#menue .haupt{border-radius:var(--rund-gross);background:var(--welt);color:var(--tinte);transition:background var(--schnell),box-shadow var(--ruhig),transform var(--ruhig) var(--schwung)}
 #intro .haupt:hover:enabled,#menue .haupt:hover:enabled{background:var(--welt-hell)!important;box-shadow:0 0 2.6em var(--glut);transform:none}#intro .haupt:active:enabled{transform:scale(.985)}

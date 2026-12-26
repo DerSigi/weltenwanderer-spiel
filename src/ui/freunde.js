@@ -24,6 +24,8 @@ export function helloZusatz() {
   return { lobby: speicher.get(CODE) || undefined, sitz };
 }
 export const eingeladen = () => ausLink;
+/** Beim nächsten Laden eine neue eigene Lobby statt der bisherigen */
+export const lobbyVergessen = () => speicher.set(CODE, '');
 
 /** send(msg) an den Server, leitet() = bin ich Anführer?, inRunde() = läuft gerade meine Runde?, frage(text, ja) = Rückfrage */
 export function createFreunde({ send, esc, toast, leitet, inRunde }) {

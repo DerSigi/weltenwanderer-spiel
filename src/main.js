@@ -33,6 +33,7 @@ import { ladeWerkstatt } from './game/werkstatt.js';
 import { createWerkstattFenster } from './ui/werkstatt.js';
 import { createFreunde, helloZusatz, eingeladen } from './ui/freunde.js';
 import { createOnline } from './ui/online.js';
+import { createDirektstart } from './ui/direktstart.js';
 import { KATEGORIEN, EMOTES, gleiterById, emoteById } from './game/kosmetik.js';
 import * as Fortschritt from './game/fortschritt.js';
 import { createAufgabenEreignisse } from './game/aufgabenEreignisse.js';
@@ -1181,7 +1182,7 @@ function verarbeiten(m) {
   tagwerk.nachricht(m); online.onNet(m); if (clan.onNet(m)) { buehneLeute(); return; } if (freunde.onNet(m)) { chat.neu(); buehneLeute(); clan.neu(); return; } if (lobby.statistik?.onNet(m)) return;
   if (modus.onNet(m) && m.t !== 'stufe') return;
   switch (m.t) {
-    case 'anmeldung': abgelehnt = true; kontoUI.abgelehnt(m, helloName); break; // Host lehnt ab: neu anmelden, dann zweites hello
+    case 'anmeldung': abgelehnt = true; direkt.abgelehnt(); kontoUI.abgelehnt(m, helloName); break; // Host lehnt ab: neu anmelden, dann zweites hello
     case 'welcome': {
       if (me.id) lobbyRaeumen(m);
       const hostPick = istHostWahl(m);
@@ -2184,7 +2185,8 @@ const lobby = SHOT && !params.get('lobby') ? { active: false, visible: false, sk
     // Emote in der Lobby: läuft als Pose 'emote:<id>' im normalen Zustand, Mitspieler sehen es auf ihrer Lobby-Bühne
     onEmote: (id) => { if (!net || !me.id) return; if (id) startEmote(id); else stopEmote(); },
     poseOf: (id) => remotes.get(id)?.pose });
-if (!SHOT && lobby.active && (params.has('titel') || !params.has('test') && !params.get('lobby') && titelFaellig())) { lobby.ruht = true; titelkarte({ bild: kartenBild, bereit: lobby.ersteBilder, fertig: () => { lobby.ruht = false; } }); }
+let vorspann = null;
+if (!SHOT && lobby.active && (params.has('titel') || !params.has('test') && !params.get('lobby') && titelFaellig())) { lobby.ruht = true; vorspann = titelkarte({ bild: kartenBild, bereit: lobby.ersteBilder, fertig: () => { lobby.ruht = false; } }); }
 // Gespeicherte Ausrüstungen: neue Teile hier anmelden (ausruestungen.js)
 const KOSMETIK_TEILE = { skin: 'Outfit', gleiter: 'Gleiter', messer: 'Messer', pose: 'Siegespose', banner: 'Banner', bild: 'Profilbild', titel: 'Titel' };
 createAusruestungen({ menue, F: Fortschritt, toast, nur: () => lobby.visible, teile: [
@@ -2220,7 +2222,7 @@ function buehneLeute() { if (lobby.active && me.id) lobby.setParty(game.lobby.fi
 // Mitspieler-Karte in der Lobby (rechts) und Mitspieler auf der Bühne
 function hudParty() {
   if (!lobby.active || !me.id) return;
-  freunde.neu();
+  freunde.neu(); direkt.stand();
   buehneLeute(); const others = game.lobby.filter(p => p.id !== me.id && !p.bot);
   const own = me.id === game.host, live = game.phase !== 'lobby', w = lobbyWahl(), art = modusById(own ? w.spielart : game.spielart), karteId = own ? w.map : lobbyKarte();
   const skinName = (id) => (KATEGORIEN.skin.liste.find(s => s.id === id) || KATEGORIEN.skin.liste[0]).name;
@@ -2274,7 +2276,7 @@ try { $('pname').value = localStorage.getItem('ww-name') || ''; } catch (e) {}
 // Konto (Benutzername + Passwort): gilt für den eigenen Stand auf diesem Gerät und wird beim Beitreten vom Host geprüft
 const kontoUI = createKontoUI({
   amHost: () => onServer || abgelehnt, onGast: name => melden(name),
-  onWechsel: () => { Tasten.lade(); $('pname').dispatchEvent(new Event('input')); if (abgelehnt && Konto.kontoName()) melden(); },
+  onWechsel: () => { Tasten.lade(); $('pname').dispatchEvent(new Event('input')); if (abgelehnt && Konto.kontoName()) melden(); else direkt.kontoWechsel(); },
 });
 $('pname').dispatchEvent(new Event('input')); // Namensschild in der Lobby
 $('vpnButton').hidden=onServer;
@@ -2329,7 +2331,9 @@ function melden(gast) {
 let profilTimer = 0;
 Fortschritt.onChange(() => { if (!profilTimer) profilTimer = setTimeout(() => { profilTimer = 0; if (net && me.id && !net.local) net.send({ t: 'profil', profil: Fortschritt.profil() }); }, 1000); });
 $('join').addEventListener('submit',start);
+const direkt = createDirektstart({ an: onServer, start: () => start(), verbunden: () => !!me.id, meinName: () => me.name, inRunde: () => game.phase !== 'lobby', allein: () => !game.lobby.some(p => p.id !== me.id && !p.bot) });
 if (onServer && wiederBeitreten()) setTimeout(start); // Seite hat sich nach einem Update selbst neu geladen
+else if (!SHOT && location.pathname !== '/werkstatt' && (!params.has('test') || params.has('direkt'))) direkt.los(vorspann); // Tests klicken selbst auf „Spielen“, außer mit &direkt=1
 document.addEventListener('pointerlockchange', () => {
   if (isLocked()) { dragMode=false; $('paused').style.display='none'; modus.kauf?.mausGefangen(); geschehen.mausGefangen(); } else lockFrei=performance.now();
   // Maus frei mitten in der Runde (Esc oder Fensterwechsel): Pausemenü
