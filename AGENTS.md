@@ -31,6 +31,7 @@ node tools/test-schiessstand.mjs [Bildordner] [Karte] # Schießstand: alle Waffe
 node tools/test-surf.mjs # Surf-Parcours: ein Autopilot schafft jede Strecke, Bewegung, Server; im Browser: tools/test-surf-browser.mjs [Bildordner] [Stufe]
 node tools/test-lobby-karten.mjs # Kartenwahl in der Lobby (Browser)
 node tools/test-anzeige-browser.mjs [Bildordner|-] [Breite] # Bedienung und Anzeigen (Browser, nach node build.mjs): Tastatur in der Lobby, Kartenübersicht, Filter, Fadenkreuz, Meldungen, Magazinhinweis, neu verbinden
+node tools/test-lobby-vorschau-browser.mjs [Bildordner] # Ausrüstung und Shop (Browser, nach node build.mjs): nichts steht zwischen Kamera und Figur, Gleiter oder Waffe
 node tools/test-lobby-auswahl.mjs [Bildordner] # Lobby (Browser, nach node build.mjs): Teams, nächste Runde vormerken, keine Kampfgeräusche, Freundemenü
 node tools/test-geldraub.mjs  # Geldraub auf der Notenbank, Regeln und kompletter Bot-Lauf
 node tools/test-bombe.mjs [Karte…|alle] [spiele=3] # Bombenmodus: Regeln, Wege und Sicht der Karte, ganze Spiele nur mit Bots (Quote der Angreifer, Ziel 40 bis 65 %)
