@@ -4,6 +4,7 @@ import { siegerehrung, beenden, willZurueck } from './siegerehrung.js';
 import { cleanProfil, profilKey } from './profile.js';
 import { arenaNetz } from './botsArena.js';
 import { modusById, kleineKarte, KLASSEN } from './modi.js';
+import { stimme, beendeWahl } from './abstimmung.js';
 import { pruefePing, PING_PAUSE } from './markierungen.js';
 import { neuerModus } from './bombe.js';
 import { botNachricht, botListe } from './botsVerwalten.js';
@@ -198,6 +199,7 @@ export class GameServer {
       case 'kauf': case 'aktion': case 'ablegen': case 'weiter': case 'surf': this.modus?.nachricht?.(p, msg); break; // Bombenmodus (bombe.js), Surf (surf.js)
       case 'bot': botNachricht(this, p, msg, MAX_BOTS); break; // Bots während der Runde (botsVerwalten.js)
       case 'wieder': if (this.modus && p.aus) { p.aus = false; p.wieder = Math.max(this.now() + 1000, Number.isFinite(p.wieder) ? p.wieder : 0); } break; // aus dem Lobby-Bildschirm zurück ins Spiel
+      case 'stimme': stimme(this, p, msg.k); break; // nächste Karte (abstimmung.js)
       case 'returnLobby':
         if (this.modus && this.phase === 'match') { if (msg.aufgeben && !p.bot) this.modus.tod(p, p, 'aufgabe'); if (!p.alive) { p.aus = true; this.menschenWeg(); } break; }
         // aufgeben: Runde lebend verlassen (Pausemenü), man scheidet aus
@@ -405,7 +407,7 @@ export class GameServer {
     this.phase = 'lobby'; this.items.clear(); this.opened.clear(); tuerenZu(this); this.bus = null; this.zone = null;
     for (const p of this.players.values()) { p.alive = true; p.hp = 100; p.shield = 0; p.state = null; p.kills = 0; p.inMatch = false; p.ping = null; p.bleed = { light: false, heavy: false }; p.down = null; p.helping = 0; p.aus = false; p.getarnt = 0; p.team = p.teamWunsch || 0; }
     for (const p of this.players.values()) this.sendTo(p, { t: 'phase', phase: 'lobby', spawn: this.lobbySpot() });
-    aufstellen(this); this.broadcast(this.lobbyInfo());
+    beendeWahl(this); aufstellen(this); this.broadcast(this.lobbyInfo());
   }
 
   /**
