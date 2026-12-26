@@ -1,5 +1,6 @@
 // Viele Bots in den Runden-Modi auf den kleinen Karten: läuft die Runde zu Ende, bleiben alle auf der Karte, wie lange dauert ein Schritt?
 // Start: node tools/test-viele-bots-orte.mjs [Karte] [Spielart] [Botzahl]
+import './probe.mjs';
 import assert from 'node:assert/strict';
 import { Scene } from 'three';
 import { GameServer } from '../src/net/gamelogic.js';
@@ -14,8 +15,8 @@ const collisionFor = (map) => { const w = buildWorld(new Scene(), { collisionOnl
 const game = new GameServer(collisionFor(karte), { collisionFor }), post = [], host = { send: s => { if (post.length < 5e5) post.push(JSON.parse(s).t); } }; let now = 1e6; game.now = () => now; Math.random = makeRng(+process.env.SEED || 77);
 game.join(host, 'Host'); game.handle(host, { t: 'settings', map: karte, spielart: art, botCount: zahl }); assert.equal(game.map, karte); assert.equal(game.botCount, zahl);
 for (let i = 0; i < 40; i++) { now += 100; game.tick(); } // Wegenetz entsteht in der Lobby
-game.handle(host, { t: 'start' }); const bots = [...game.players.values()].filter(p => p.bot), soll = modusById(art).plaetze ? modusById(art).plaetze - 1 : zahl; assert.equal(bots.length, soll, 'Botzahl'); assert.equal(new Set(bots.map(b => b.name)).size, soll, 'Namen eindeutig');
-assert.equal(game.arenaBots(), soll); const teile = soll > 40 ? 4 : 1, zeiten = [], a = extraMap().arena; let ticks = 0;
+game.handle(host, { t: 'start' }); const bots = [...game.players.values()].filter(p => p.bot), soll = art === 'bombe' ? 9 : zahl; assert.equal(bots.length, soll, 'Botzahl'); assert.equal(new Set(bots.map(b => b.name)).size, soll, 'Namen eindeutig');
+assert.equal(game.botCount, soll); const teile = soll > 40 ? 4 : 1, zeiten = [], a = extraMap().arena; let ticks = 0;
 while (game.phase === 'match' && ticks++ < 18000) {
   for (let t = 0; t < teile; t++) { now += 100 / teile; const s = performance.now(); game.tick(t, teile); zeiten.push(performance.now() - s); }
   if (ticks % 50 === 0) for (const b of bots) if (b.alive) assert(Math.abs(b.state.p[0]) <= a.grenze + 1 && Math.abs(b.state.p[2]) <= a.grenze + 1 && b.state.p[1] > -1, `${b.name} außerhalb: ${b.state.p}`);

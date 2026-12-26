@@ -3,7 +3,7 @@ import { BOT_SKIN_IDS, GLIDER_IDS, SIEGPOSE_IDS, botAusweis } from './skinIds.js
 // Gegner werden genau einmal auf dem Server simuliert, auch im lokalen Spiel. Hier stehen Absprung, Landung und der Takt;
 // Entscheidungen: botHirn.js, Persönlichkeiten: botTypen.js, Wege: botWege.js + wegsuche.js, Beute: botBeute.js, Gefecht: botKampf.js, Team: botTeam.js.
 import { Vector3 } from 'three';
-import { heightAt, LOBBY, WORLD_SIZE } from '../world/terrain.js';
+import { heightAt, insSpielfeld, LOBBY, WORLD_SIZE } from '../world/terrain.js';
 import { fahrtBot } from './botfahrt.js';
 import { neuerTyp } from './botTypen.js';
 import { botName } from './botNamen.js';
@@ -12,16 +12,18 @@ import { steht } from './botKampf.js';
 import { trupp, sag, markiere } from './botTeam.js';
 import { wegsuche } from './wegsuche.js';
 import { denken } from './botHirn.js';
+const BOT_POSEN = SIEGPOSE_IDS.filter(p => p !== 'eingespielt'); // die gehört zu Figur und Waffen-Skins, beides zusammen haben Bots nie
 
 const airborne = new Set(['bus','fall','glide']);
 const at = (bus,k) => [bus.from[0]+(bus.to[0]-bus.from[0])*k, bus.from[1]+(bus.to[1]-bus.from[1])*k];
 
 // Neue Landepunkte liegen im Inneren der Insel und außerhalb von Wänden.
 export function landing(x,z,col) {
+  [x,z]=insSpielfeld(x,z,12);
   const N=col.navi; if (N) { const dach=Math.random()<.65?N.dach(x,z,80):-1; return N.punkt(dach>=0?dach:N.zufall(x,z,70,'frei')); } // Stadt: auf Dächern, Straßen und Höfen
   for (let i=0; i<72; i++) {
     const a=i*2.4, r=3+i*1.6;
-    const px=x+r*Math.cos(a), pz=z+r*Math.sin(a), h=heightAt(px,pz);
+    const [px,pz]=insSpielfeld(x+r*Math.cos(a),z+r*Math.sin(a),3), h=heightAt(px,pz);
     if (h<2 || h>165 || Math.abs(heightAt(px+1,pz)-h)>.65) continue;
     if (col.floorBelow(px,h+24,pz,24)!=null) continue;
     const res=col.capsule(new Vector3(px,h,pz),1.8,.4);
@@ -36,38 +38,42 @@ function wagenBei(game,x,z,belegt) {
   const f=l[Math.floor(Math.random()*l.length)]; belegt.add(f.id); return f.z;
 }
 
-/** Landeplatz bei einer Truhe: Mutige springen dorthin, wo schon andere landen, Vorsichtige und Sammler an ruhige Ecken. */
-function truhenplatz(game,x,z,weit,typ,ziele) {
-  const l=kistenBei(game.collision.kisten,x,z,weit).filter(k=>k.kind==='chest' && Math.hypot(k.x-x,k.z-z)<weit); if (!l.length) return landing(x,z,game.collision);
+/**
+ * Landeplatz bei einer Truhe: Mutige springen dorthin, wo schon andere landen, Vorsichtige und Sammler an ruhige Ecken. Jeder
+ * bekommt seine eigene Truhe (vergeben), solange es im Umkreis oder etwas weiter noch freie gibt.
+ */
+function truhenplatz(game,x,z,weit,typ,ziele,vergeben) {
+  [x,z]=insSpielfeld(x,z,30); let l=[]; for (const w of [weit,weit*1.6,weit*2.6]) { l=kistenBei(game.collision.kisten,x,z,w).filter(k=>k.kind==='chest' && !vergeben.has(k) && Math.hypot(k.x-x,k.z-z)<w); if (l.length) break; }
+  if (!l.length) return landing(x,z,game.collision);
   let best=null, bw=-1e9;
-  for (let i=0;i<8;i++) { const k=l[Math.floor(Math.random()*l.length)]; let n=0, voll=0; for (const p of ziele) { const L=Math.hypot(p[0]-k.x,p[2]-k.z); if (L<45) n++; if (L<12) voll++; } const w=(typ.mut+typ.neugier>1.4?1:-1.5)*Math.min(n,3)+Math.random()-voll*4; // möglichst jeder eine eigene Truhe
+  for (let i=0;i<8;i++) { const k=l[Math.floor(Math.random()*l.length)]; let n=0, voll=0; for (const p of ziele) { const L=Math.hypot(p[0]-k.x,p[2]-k.z); if (L<45) n++; if (L<12) voll++; } const w=(typ.mut+typ.neugier>1.4?1:-1.5)*Math.min(n,3)+Math.random()-voll*4;
     if (w>bw) { bw=w; best=k; } }
-  return landing(best.x,best.z,game.collision);
+  vergeben.add(best); return landing(best.x,best.z,game.collision);
 }
 /** Bots füllen freie Plätze im Team eines Menschen auf. false = Bots bilden nur eigene Teams. */
 const MITSPIELER=true;
 export function spawnBots(game,colors) {
-  const menschen=[...game.players.values()].filter(p=>!p.bot), maxTeam=Math.max(...menschen.map(p=>p.team));
+  const anzahl=game.botCount, menschen=game.menschen(), maxTeam=Math.max(...menschen.map(p=>p.team));
   // Die Teams der Menschen zuerst auffüllen (die letzten Bots der Liste), der Rest bildet eigene Teams
   const plaetze=[]; if (MITSPIELER && game.teamSize>1) for (const t of new Set(menschen.map(p=>p.team))) for (let n=menschen.filter(p=>p.team===t).length;n<game.teamSize;n++) plaetze.push(t);
-  const eigene=game.botCount-Math.min(plaetze.length,game.botCount), ziele=[];
-  let treff=null; const belegt=new Set();
-  // Ab 100 Bots landen sie weiter gestreut, sonst stehen alle in einem Streifen unter der Flugroute und sind nach einer Minute aufgerieben
-  const weite=Math.max(1,Math.min(WORLD_SIZE/420,Math.sqrt(game.botCount/99)*1.4-.4));
-  for (let i=0;i<game.botCount;i++) {
+  const eigene=anzahl-Math.min(plaetze.length,anzahl), ziele=[];
+  let treff=null; const belegt=new Set(), vergeben=new Set();
+  // Je mehr Bots, desto weiter landen sie gestreut, sonst stehen alle in einem Streifen unter der Flugroute und sind nach einer Minute aufgerieben
+  const weite=Math.max(1,Math.min(WORLD_SIZE/420,Math.sqrt(anzahl/30)*1.4-.4));
+  for (let i=0;i<anzahl;i++) {
     const id=game.nextId++, typ=neuerTyp(), skin=BOT_SKIN_IDS[(id*7+i)%BOT_SKIN_IDS.length];
     const gruppe=Math.floor(i/game.teamSize), erster=gruppe*game.teamSize, mitMensch=i>=eigene;
-    const k=.23+.54*((erster+.5)/game.botCount)+(i-erster)*.004, [x,z]=at(game.bus,k);
+    const k=.23+.54*((erster+.5)/anzahl)+(i-erster)*.004, [x,z]=at(game.bus,k);
     const a=i*2.4, radius=65+Math.random()*115*weite;
     // Ein Teil der Teams landet bei einem freien Fahrzeug, damit gefahren und geflogen wird (nicht in der Stadt: dort gehen Bots zu Fuß).
     if (i===erster) { treff=null; if (gruppe%5<1 && !game.collision.navi) treff=wagenBei(game,x,z,belegt); }
     // Der Erste sucht den Ort aus, die anderen im Team landen an Truhen in seiner Nähe
     const da=i>erster && !mitMensch && ziele[ziele.length-1];
-    const dest=treff?landing(treff.x,treff.z,game.collision):da?truhenplatz(game,da[0],da[2],45,typ,ziele):truhenplatz(game,x+radius*Math.cos(a),z+radius*Math.sin(a),70*weite,typ,ziele);
+    const dest=treff?landing(treff.x,treff.z,game.collision):da?truhenplatz(game,da[0],da[2],45,typ,ziele,vergeben):truhenplatz(game,x+radius*Math.cos(a),z+radius*Math.sin(a),70*weite,typ,ziele,vergeben);
     ziele.push(dest);
     const state={p:[x,game.bus.y,z],po:'bus',w:null,y:0,pi:0,...leereTaschen()};
     const conn={send(){}};
-    const bot={id,bot:true,name:botName(game,skin),color:colors[i%colors.length],skin,glider:GLIDER_IDS[(id*3+i)%GLIDER_IDS.length],siegpose:SIEGPOSE_IDS[(id*7+i)%SIEGPOSE_IDS.length],ausweis:botAusweis(id*3+i,skin),
+    const bot={id,bot:true,name:botName(game,skin),color:colors[i%colors.length],skin,glider:GLIDER_IDS[(id*3+i)%GLIDER_IDS.length],siegpose:BOT_POSEN[(id*7+i)%BOT_POSEN.length],ausweis:botAusweis(id*3+i,skin),
       team:mitMensch?plaetze[i-eigene]:maxTeam+1+gruppe,hp:100,shield:0,alive:true,inMatch:true,kills:0,
       bleed:{},state,conn,ai:{dest,k,typ,mitMensch,w:null,slot:0,nextShot:0,turn:i%2?1:-1}};
     conn.player=bot; gadgetsWirken(bot); // Bots schicken dieselben Nachrichten wie Menschen: game.handle(bot.conn, …)

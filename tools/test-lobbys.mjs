@@ -1,4 +1,5 @@
 // Mehrere Lobbys, Freunde, Einladungen und Anführer am fertigen Server. Start: node build.mjs && node tools/test-lobbys.mjs
+import './probe.mjs';
 import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { spawn } from 'node:child_process'; import { fileURLToPath } from 'node:url';
 import WebSocket from 'ws';
 
@@ -90,7 +91,7 @@ try {
   for (const s of [x, y, gast]) s.ws.close();
 
   // Neustart des Servers: gleiche Lobby, gleicher Anführer, gleiche Einstellungen, Freunde bleiben
-  await enden(); await starten(); await kai.rein(code); assert.deepEqual([kai.code, kai.lobby.map, kai.lobby.botCount], [code, 'fjord', 3]); await ben.rein(code); await bis(() => ben.leitet && kai.mit === 'Ben,Kai', 'Ben leitet wieder'); assert.equal(kai.haus.freunde[0].name, 'Ben');
+  await enden(); await starten(); await kai.rein(code); assert.deepEqual([kai.code, kai.lobby.map], [code, 'fjord']); await ben.rein(code); await bis(() => ben.leitet && kai.mit === 'Ben,Kai', 'Ben leitet wieder'); assert.equal(kai.haus.freunde[0].name, 'Ben');
   kai.tu('neu'); await bis(() => kai.mit === 'Kai' && kai.leitet && ben.mit === 'Ben', 'Lobby verlassen'); assert.notEqual(kai.code, code);
   kai.tu('entfernen', { name: 'Ben' }); await bis(() => !kai.haus.freunde.length && !ben.haus.freunde.length, 'Freundschaft beendet');
   console.log('OK · Lobbys: parallele Runden, Freunde, Einladung, Anführer, Update für alle, Neustart'); for (const s of [kai, ben]) s.ws.close();

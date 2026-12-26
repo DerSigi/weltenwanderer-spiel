@@ -34,6 +34,11 @@ let extra = null;
 export const LOBBY = { x: 40, z: 418, r: 14 };
 /** Aktive Zusatzkarte ({ pois, roads, colors, heightAt, … }) oder null für die Lindenau-Insel. */
 export const extraMap = () => extra;
+/** Punkt ins umgrenzte Spielfeld rücken, rand = Abstand zur unsichtbaren Mauer. Die haben nur Karten mit Altstadt (Ahrweiler), dahinter ist Kulisse. */
+export function insSpielfeld(x, z, rand = 0) {
+  const f = extra?.altstadt && extra.zellen?.[0]; if (!f) return [x, z];
+  const a = f.w / 2 - rand, b = f.d / 2 - rand; return [Math.max(f.x - a, Math.min(f.x + a, x)), Math.max(f.z - b, Math.min(f.z + b, z))];
+}
 /** Index des Orts, der auf Zusatzkarten als Übungsplatz dient: der südlichste. */
 export function lobbyPoiIndex(w) { let best = 0; w.pois.forEach((p, i) => { if (p[2] > w.pois[best][2]) best = i; }); return best; }
 /** Wechselt das Gelände. Gebäude, Wege und Bauplätze baut erst buildWorld neu auf. */

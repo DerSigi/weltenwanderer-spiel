@@ -28,7 +28,7 @@ export function createPortal({ farbe = 0x6fe0cf, breite = 2.2, hoehe = 3, bild =
       vec3 tief=uF*uF*.035+vec3(.003,.007,.010), c=mix(tief,uF*.55,pow(wj,2.6)*1.5*smoothstep(.0,1.0,r/o)); 
       if(uMit>.5){ // Blick in die Welt, am Rand vom Wirbel verzogen
         vec2 v=q*.5*vec2(uV.x/uV.y,1.0)/uBa*vec2(1.0,uBa)+b.xy*-.16; float rand=smoothstep(.35,1.0,r/o); v+=(vec2(wi,wj)-.4)*.11*rand; v=clamp(v*.92+.5,.01,.99);
-        vec3 t=texture2D(uB,v).rgb; t=pow(t,vec3(2.0))*1.15; c=mix(t,c+uF*.10*wj,smoothstep(.55,1.02,r/o)*.85); c+=uF*pow(max(wj-.42,0.0),2.0)*1.4*rand; }
+        vec3 t=texture2D(uB,v).rgb*1.25; c=mix(t,c+uF*.10*wj,smoothstep(.55,1.02,r/o)*.85); c+=uF*pow(max(wj-.42,0.0),2.0)*1.4*rand; }
       float ring=exp(-abs(d)*62.0)*(1.0+zack*2.2), hof=exp(-max(d,0.0)*7.5)*.34*step(-.02,d), saum=exp(d*9.0)*.75*innen;
       float strahl=pow(max(fbm(kr*7.0+uT*.12)-.28,0.0)*1.9,2.0)*exp(-max(d,0.0)*5.0)*step(0.0,d)*.5;
       vec3 licht=(uF*3.2+vec3(1.1))*ring*2.0+uF*(saum*(.5+wj)+hof+strahl); float kante=smoothstep(${RAND.toFixed(2)},1.12,max(abs(q.x),abs(q.y))), auf=smoothstep(0.0,.12,uO);

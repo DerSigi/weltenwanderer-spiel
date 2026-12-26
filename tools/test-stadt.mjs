@@ -1,4 +1,5 @@
 // Stadtkarte Eisenhafen: Häuser, Türen, Kisten, Wegenetz und Häuserkampf der Bots. Start: node tools/test-stadt.mjs [Botzahl]
+import './probe.mjs';
 import assert from 'node:assert/strict';
 import { Scene, Vector3 } from 'three';
 import { GameServer } from '../src/net/gamelogic.js';

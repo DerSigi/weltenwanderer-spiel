@@ -1,5 +1,6 @@
 // Aufträge, Reisepass und Rückkehr mit fünf Spielern über den echten WebSocket-Server: Wer sieht was, wer bekommt was?
 // node tools/test-geschehen-lan.mjs [port]   (dauert gut 20 s, baut den Server in einen Zwischenordner, startet und beendet ihn selbst)
+import './probe.mjs';
 import { spawn } from 'node:child_process'; import { fileURLToPath } from 'node:url'; import path from 'node:path'; import { createRequire } from 'node:module'; import fs from 'node:fs'; import os from 'node:os'; import * as esbuild from 'esbuild';
 const WebSocket = createRequire(import.meta.url)('ws'), wurzel = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), PORT = process.argv[2] || '8197';
 const ordner = fs.mkdtempSync(path.join(os.tmpdir(), 'ww-geschehen-')), datei = path.join(ordner, 'server.cjs'); await esbuild.build({ entryPoints: [path.join(wurzel, 'src/net/start.js')], bundle: true, platform: 'node', format: 'cjs', outfile: datei, logLevel: 'error' });
@@ -39,4 +40,5 @@ try {
   n = B.n; C.steh([r[0].p[0] + 4, r[0].p[1], r[0].p[2]], 'grenzer'); C.send({ t: 'hit', target: A.id, dmg: 30, head: false, w: 'grenzer' }); await warte(300); pruef(!B.seit(n, 'hp').some(m => m.id === A.id && m.dmg > 0), 'kurz nach der Rückkehr geschützt');
   B.ws.close(); await warte(300); pruef(A.ws.readyState === 1 && C.ws.readyState === 1, 'Runde läuft weiter, wenn einer geht');
 } catch (e) { pruef(false, 'Ablauf', e.stack); }
-server.removeAllListeners('exit'); server.kill(); fs.rmSync(ordner, { recursive: true, force: true }); console.log(offen ? `${offen} Fehler` : 'alles ok'); process.exit(offen ? 1 : 0);
+server.removeAllListeners('exit'); const aus = new Promise(f => server.once('exit', f)); server.kill(); await aus; fs.rmSync(ordner, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }); // schreibt beim Beenden noch
+console.log(offen ? `${offen} Fehler` : 'alles ok'); process.exit(offen ? 1 : 0);

@@ -100,6 +100,7 @@ export class Bombenmodus extends Modus {
     if (p.bot) p.ai.neu(p.state.w);
     this.game.broadcast({ t: 'respawn', id: p.id, p: p.state.p, y: p.state.y, waffen: [p.besitz.haupt, p.besitz.neben], sh: p.shield, gadget: p.besitz.gadget, runde: this.nr });
   }
+  nachruecken() {} // ein Leben je Runde: Bots kommen erst zur nächsten Runde (auffuellen)
   beitreten(p) {
     this.aufnehmen(p); p.vorher = { geld: p.geld, besitz: structuredClone(p.besitz) };
     if (this.phase === 'kauf') { this.auffuellen(); this.einsteigen(p); }

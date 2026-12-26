@@ -1,6 +1,7 @@
 // Killcam im Browser: Runden-Modus (Wiedereinstieg pünktlich, alles wie vorher), Überspringen, Abschalten, Battle Royale (Zeitlupe, danach Zuschauen), Niederschlag im Team, Tod durch ein Fahrzeug.
 // Die vier Teile lassen sich gleichzeitig starten.
 // Braucht Playwright und einen fertigen Build: node build.mjs && node tools/test-killcam-browser.mjs [Bildordner|-] [Breite] [runde|royale|nieder|auto]
+import './probe.mjs';
 import { createRequire } from 'node:module'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const HTML = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../dist/index.html'), ORDNER = process.argv[2] === '-' ? '' : process.argv[2], B = +process.argv[3] || 640, TEIL = process.argv[4] || '', t0 = Date.now(), fehler = []; let offen = 0;
@@ -19,7 +20,7 @@ async function spiel(art, bots, team = 1) {
     server: (code) => w(`(() => { const S = __ww.net.server, M = S.modus, ich = S.players.get(__ww.me.id), bots = [...S.players.values()].filter(q => q.bot && q.alive && q.team !== ich.team); return (() => { ${code} })(); })()`),
     stand: () => w(() => ({ aktiv: __ww.wiederholung.killcam, lebt: __ww.me.alive, schaut: __ww.me.spectate, geister: [...__ww.remotes.values()].filter(r => r.geist).length, versteckt: [...__ww.remotes.values()].filter(r => r.versteckt).length, zeit: performance.now() })),
   };
-  await p.goto(`file://${HTML}?grafik=${ORDNER ? 'mittel' : 'niedrig'}&test=1`); await p.fill('#pname', 'Kai'); await p.fill('#bots', String(bots)).catch(() => {}); await p.waitForTimeout(1200); await p.click('#startbtn'); await S.bis(() => __ww.me.id && document.querySelector('#intro.connected'), art + ': beigetreten');
+  await p.goto(`file://${HTML}?grafik=${ORDNER ? 'mittel' : 'niedrig'}&test=1&bots=${bots}`); await p.fill('#pname', 'Kai'); await p.waitForTimeout(1200); await p.click('#startbtn'); await S.bis(() => __ww.me.id && document.querySelector('#intro.connected'), art + ': beigetreten');
   await w(() => { const g = __ww.grafik, r = g.render; let n = 0; g.render = (dt, s) => { if (n++ === 0 || window.__bild) { r(dt, s); const f = window.__bild; window.__bild = 0; if (f) requestAnimationFrame(() => f()); } }; });
   await S.server(`S.handle(ich.conn, { t: 'settings', botCount: ${bots}, teamSize: ${team} })`); await w(() => document.activeElement?.blur()); await p.keyboard.press('Enter'); return S;
 }

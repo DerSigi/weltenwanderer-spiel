@@ -83,6 +83,18 @@ function gewehrgitarre(p, t) {
   arm(p, -1, weg(HAENGT_L, [-0.36, 0.34, -0.3], k), [-1, -0.8, 0]); kopf(p, 0.12 * k - 0.16 * wippe * k, 0.2 * sin(t * 1.7), 0);
 }
 
+/** Gewehr einmal um die Hand wirbeln, hochreißen und präsentieren. Der Waffen-Skin glüht dabei auf. */
+function eingespielt(p, t) {
+  const k = ab(t, 0.15, 0.6), dreh = ab(t, 0.7, 1.75), hoch = zack(t, 1.75, 2.15), u = Math.max(0, t - 5) % 7, zeig = ab(u, 0.2, 1) * (1 - ab(u, 5.2, 6.2)) * ab(t, 5, 5.1);
+  stand(p, t, { b: 0.22, vorR: 0.1, tief: 0.05 * k * (1 - hoch) }); p.torso.rotation.y = -0.22 * k + 0.34 * hoch - 0.25 * zeig; p.torso.rotation.x += 0.07 * hoch;
+  const oben = weg([0.3, 0.05, -0.3], weg([0.34, 0.16, -0.36], weg([0.33, 0.86, -0.08], [0.1, 0.3, -0.42], zeig), hoch), k);
+  if (bewaffnet(p)) {
+    halteEinhand(p, oben, { pitch: misch(0, 0.3, k) + dreh * PI * 2 + misch(1.05, 0.12, zeig) * hoch, gier: misch(-0.35 * k, misch(-0.9, 1.5, zeig), hoch), roll: 0.1 * zeig }, new THREE.Vector3(1, -0.6, -0.1));
+    const g = p.handR.children.find((c) => c.userData.glut), kraft = Math.max(hoch * (0.25 + 0.75 * Math.exp(-Math.max(0, t - 2.1) * 0.9)), 0.8 * zeig); for (const h of g?.userData.glut || []) h.x = klemm(kraft);
+  } else arm(p, 1, weg(HAENGT_R, oben, k), [1, -0.5, -0.2]);
+  arm(p, -1, weg(HAENGT_L, weg(HUEFTE_L, [-0.26, 0.2, -0.36], zeig), k), RAUS_L); kopf(p, 0.2 * hoch * (1 - zeig) - 0.1 * zeig, -0.12 * hoch + 0.1 * zeig, 0.04 * hoch);
+}
+
 export const POSEN_SERIE = [
   { id: 'heldenblick', name: 'Heldenblick', rarity: 'common', desc: 'Fäuste in die Hüften, Blick in die Ferne.', foto: 2, pose: heldenblick },
   { id: 'nummer-eins', name: 'Nummer eins', rarity: 'uncommon', desc: 'Ein Finger in den Himmel, damit es alle wissen.', foto: 2, pose: nummereins },
@@ -94,4 +106,5 @@ export const POSEN_SERIE = [
   { id: 'rauchfahne', name: 'Rauchender Lauf', rarity: 'epic', desc: 'Einmal über die Mündung pusten. Revierheld.', foto: 2.6, waffe: true, pose: rauchfahne },
   { id: 'gewehrgitarre', name: 'Schießeisen-Solo', rarity: 'epic', desc: 'Ein Gewehr hat auch nur eine Saite weniger.', foto: 2, waffe: true, pose: gewehrgitarre },
   { id: 'schwebesitz', name: 'Schwebesitz', rarity: 'legendary', desc: 'Schneidersitz, eine Handbreit über den Dingen.', foto: 2.4, pose: schwebesitz },
+  { id: 'eingespielt', name: 'Eingespielt', rarity: 'legendary', desc: 'Figur und Waffe aus einem Guss. Einmal wirbeln, dann glänzen.', foto: 2.6, waffe: true, partner: true, pose: eingespielt },
 ];

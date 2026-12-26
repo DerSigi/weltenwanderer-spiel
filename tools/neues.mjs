@@ -71,7 +71,8 @@ export function neues(ordner = ORDNER) {
       if (version(vor) !== versionen[0].version) { versionen[0].zeit = +zeit; break; }
       if (!namen.some(n => SPIEL.test(n))) continue;
       const bekannt = protokoll(datei(vor, 'HANDOFF.md')), titel = text.split('\n')[0].trim();
-      const punkte = [...protokoll(datei(h, 'HANDOFF.md'))].filter(([t]) => !bekannt.has(t)).map(([t, s]) => [t, heute.has(t) ? heute.get(t) : s]).filter(([, s]) => s !== null);
+      const zeilen = [...protokoll(datei(h, 'HANDOFF.md'))].filter(([t]) => !bekannt.has(t)).map(([t, s]) => [t, heute.has(t) ? heute.get(t) : s]), punkte = zeilen.filter(([, s]) => s !== null);
+      if (zeilen.length && !punkte.length) continue; // alles „Kein Spielcode“: Spieler merken davon nichts
       updates.push({ zeit: +zeit, punkte: (punkte.length ? punkte : [[titel, heute.get(titel) || '']]).map(punkt) });
     }
   } catch { /* kein Git oder nur ein Teil der Historie */ }

@@ -1,5 +1,6 @@
 // Türen, Winden, Seilrutschen und Glocken auf allen Karten:  node tools/test-interaktiv.mjs [karte …]
 // Zu heißt zu (Laufen und Schüsse), offen heißt frei, Ausstiege sind begehbar, der Server prüft jeden Handgriff, Bots öffnen Türen.
+import './probe.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process'; import { fileURLToPath } from 'node:url';
 import { Scene, Vector3 } from 'three';

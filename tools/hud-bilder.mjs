@@ -1,6 +1,6 @@
 // Bilder der Rundenanzeige in vielen Lagen, dazu die Prüfung, dass sich keine Anzeigen überlappen und keine aus dem Bild ragt.
 // node build.mjs && node tools/hud-bilder.mjs [Ordner|-] [Breite=1600] [Szene,…|alle] [Größe der Anzeigen in %=100] [HTML-Datei]   (braucht Playwright)
-import { createRequire } from 'node:module'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { waehleArt } from './spielart-waehlen.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright'), [ORDNER = '-', B = '1600', WAHL = 'alle', GROESSE = '100', DATEI] = process.argv.slice(2);
 const HTML = path.resolve(DATEI || path.join(path.dirname(fileURLToPath(import.meta.url)), '../dist/index.html')), W = +B, H = Math.round(W * 9 / 16), fehler = [], t0 = Date.now(); let offen = 0;
 /** Szene = [Spielart, Karte, Teamgröße, Vorbereitung im Browser]. s = Server im Browser, m = eigene Figur, g = ein Gegner, f = ein Mitspieler */
@@ -31,15 +31,15 @@ async function gruppe(liste) {
     const warte = window.setTimeout.bind(window); window.setTimeout = (f, ms, ...a) => warte(f, ms >= 2000 && ms <= 8000 ? ms * 30 : ms, ...a); // Meldungen bleiben für die Aufnahme stehen
     const raf = requestAnimationFrame.bind(window); window.requestAnimationFrame = f => window.__bild ? raf(f) : warte(() => raf(f), 50);
     HTMLCanvasElement.prototype.requestPointerLock = () => Promise.reject(new Error('im Test gesperrt')); Math.random = (z => () => (z = z * 16807 % 2147483647) / 2147483647)(4711);
-    localStorage.setItem('ww-map', karte); localStorage.setItem('ww-fps', '0'); localStorage.setItem('ww-tipps', JSON.stringify(Object.fromEntries('heilen,sprint,wechsel,liste,karte,ping,ducken,ansehen,abspringen'.split(',').map(k => [k, 9])))); if (gr !== 100) localStorage.setItem('ww-anzeige', JSON.stringify({ groesse: gr }));
+    localStorage.setItem('ww-map', karte); localStorage.setItem('ww-fps', '0'); localStorage.setItem('ww-mitspieler', '{"magnet-manni":{"s":1}}'); localStorage.setItem('ww-tipps', JSON.stringify(Object.fromEntries('heilen,sprint,wechsel,liste,karte,ping,ducken,ansehen,abspringen'.split(',').map(k => [k, 9])))); if (gr !== 100) localStorage.setItem('ww-anzeige', JSON.stringify({ groesse: gr }));
   }, [art, karte, +GROESSE]);
-  await p.goto(`file://${HTML}?grafik=${ORDNER === '-' ? 'niedrig' : 'mittel'}&test=1`);
+  await p.goto(`file://${HTML}?grafik=${ORDNER === '-' ? 'niedrig' : 'mittel'}&test=1&bots=11`);
   await w(() => { const g = __ww.grafik, r = g.render; g.render = (dt, s) => { const f = window.__bild; if (!f) return; r(dt, s); if (!--window.__n) { window.__bild = null; f(); } }; });
-  await p.fill('#pname', 'Torben'); await w(() => { const b = document.getElementById('bots'); b.value = 11; b.dispatchEvent(new Event('input')); }); await w(t => { const m = document.getElementById('mode'); m.value = String(t); m.dispatchEvent(new Event('change')); }, team);
+  await p.fill('#pname', 'Torben'); await w(t => { const m = document.getElementById('mode'); m.value = String(t); m.dispatchEvent(new Event('change')); }, team);
   await w(() => document.getElementById('join').requestSubmit()); await p.waitForFunction(() => __ww.me.id && document.querySelector('#intro.connected'), null, { polling: 100 });
   if (art !== 'lobby') {
     await w(a => { __ww.net.send({ t: 'settings', art: a, modus: a, spielart: a }); }, art); await p.waitForTimeout(300);
-    if (await w(a => (__ww.game.spielart || 'royale') !== a, art)) { await w(a => document.querySelector(`#lbParty [data-art=${a}]`)?.click(), art); await p.waitForFunction(a => __ww.game.spielart === a, art, { polling: 100 }); }
+    if (await w(a => (__ww.game.spielart || 'royale') !== a, art)) { await waehleArt(p, '#lbParty', art); await p.waitForFunction(a => __ww.game.spielart === a, art, { polling: 100 }); }
     await w(() => __ww.net.send({ t: 'start' })); await p.waitForFunction(() => __ww.game.phase === 'match' && [...__ww.remotes.values()].some(r => r.inMatch && !r.dummy) || __ww.modus?.surf, null, { polling: 100 });
   } else await w(() => __ww.lobby.hide());
   await w(() => { const s = __ww.net.server; s.botCount = 0; const u = s.tick; window.__s = s; if (__ww.lobby.visible) __ww.lobby.hide(); document.activeElement?.blur(); });

@@ -1,5 +1,6 @@
 // Panzer und Jagdflugzeug: Panzerung je Seite, geschützter Fahrer, Kanone (Vorrat, Ladezeit, Volltreffer, Splitter, Deckung),
 // Turm-MG und Bordkanonen, Rammen, Start, Flug und Absturz des Jagdflugzeugs. Start: node tools/test-bordwaffen.mjs
+import './probe.mjs';
 import assert from 'node:assert/strict';
 import { Scene } from 'three';
 import { GameServer } from '../src/net/gamelogic.js';

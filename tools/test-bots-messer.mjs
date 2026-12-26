@@ -1,5 +1,6 @@
 // Bots mit dem Messer: ohne Waffe, mit leerem Magazin, von hinten; nie aus der Ferne, nicht durch Wände, danach wieder mit der Waffe.
 // Battle Royale und kleine Karten, auf einer leeren Plattform. Start: node tools/test-bots-messer.mjs [Läufe=60]
+import './probe.mjs';
 import '../src/net/modi.js'; // zuerst, wie im Browser
 import assert from 'node:assert/strict';
 import { BoxGeometry, PlaneGeometry, Mesh } from 'three';

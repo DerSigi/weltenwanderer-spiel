@@ -1,6 +1,7 @@
 // Teamchat im echten Spiel: Bots füllen das eigene Team auf, T öffnet die Zeile, Buchstaben steuern dabei nicht die Figur, Bots antworten.
 // Vorher bauen: node build.mjs
 // Start: node tools/test-chat-browser.mjs [Bilderordner außerhalb des Repos]
+import './probe.mjs';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -12,11 +13,11 @@ const seite = await browser.newPage({ viewport: { width: 1280, height: 720 }, de
 seite.setDefaultTimeout(60000); const fehler = []; seite.on('pageerror', e => fehler.push(e.message));
 await seite.addInitScript(() => { HTMLCanvasElement.prototype.requestPointerLock = () => Promise.reject(new Error('kein Mausfang im Test')); });
 const oeffnen = async () => {
-  await seite.goto(`file://${datei}?grafik=niedrig&test=1`);
+  await seite.goto(`file://${datei}?grafik=niedrig&test=1&bots=11`);
   await seite.evaluate(() => { const g = __ww.grafik, r = __ww.renderer, zeichnen = g.render.bind(g), echt = r.render, leer = () => {}; window.zeichne = dt => { r.render = echt; zeichnen(dt); r.render = leer; }; g.render = leer; r.render = leer; }); // gezeichnet wird nur auf Wunsch
 };
 await oeffnen(); await seite.evaluate(() => { localStorage.setItem('ww-map', 'insel'); localStorage.setItem('ww-spielart', 'royale'); }); await oeffnen();
-await seite.fill('#pname', 'Tester'); await seite.click('[data-mode="4"]'); await seite.fill('#bots', '11'); await seite.press('#bots', 'Tab'); await seite.click('#startbtn');
+await seite.fill('#pname', 'Tester'); await seite.click('[data-mode="4"]'); await seite.click('#startbtn');
 await seite.waitForFunction(() => __ww.me.id && document.querySelector('#intro.connected') && document.querySelector('#laden').hidden && __ww.net.server.botCount === 11);
 await seite.evaluate(() => __ww.net.send({ t: 'start' })); await seite.waitForFunction(() => __ww.game.phase !== 'lobby');
 assert.equal(await seite.evaluate(() => { const s = __ww.net.server; return [...s.players.values()].filter(p => p.bot && p.team === s.players.get(__ww.me.id).team).length; }), 3, 'Bots füllen das Team des Spielers auf');

@@ -1,4 +1,5 @@
 // Siegerehrung, Server: `end` nennt das ganze Siegerteam, Menschen fehlen nie, zurück in die Lobby erst wenn alle wollen.
+import './probe.mjs';
 import assert from 'node:assert/strict';
 import { GameServer } from '../src/net/gamelogic.js';
 import { Scene } from 'three';

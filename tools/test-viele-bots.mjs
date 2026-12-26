@@ -1,14 +1,15 @@
 // Lasttest: viele Bots bis zum Sieg, misst Tick-Dauer und Datenmenge pro Client.
 // Ein Schritt ist ein Viertel eines Ticks (25 ms), so wie taktgeber() ihn ausführt.
 // Start: node tools/test-viele-bots.mjs [Botzahl]
+import './probe.mjs';
 import assert from 'node:assert/strict';
 import { Scene } from 'three';
-import { GameServer, MAX_BOTS } from '../src/net/gamelogic.js';
+import { GameServer } from '../src/net/gamelogic.js';
 import { Collision } from '../src/game/collision.js';
 import { buildWorld } from '../src/world/world.js';
 import { makeRng } from '../src/world/noise.js';
 
-const count = Math.min(MAX_BOTS, +(process.argv[2] || 300));
+const count = +(process.argv[2] || 99);
 const teile = count > 40 ? 4 : 1;
 const world = buildWorld(new Scene(), { collisionOnly: true });
 const game = new GameServer(new Collision(world.colliders, world.terrain));
@@ -21,8 +22,6 @@ Math.random = makeRng(77);
 const human = game.join(host, 'Host');
 game.handle(host, { t: 'settings', teamSize: 1, botCount: count });
 assert.equal(game.botCount, count);
-game.handle(host, { t: 'settings', botCount: MAX_BOTS + 1 });
-assert.equal(game.botCount, count, 'über dem Maximum wird abgelehnt');
 game.handle(host, { t: 'start' });
 const bots = [...game.players.values()].filter(p => p.bot);
 assert.equal(bots.length, count);

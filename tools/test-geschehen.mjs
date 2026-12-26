@@ -1,5 +1,6 @@
 // Aufträge, Händler, zweite Chance, Ereignisse und Lieferungen vom Himmel im Battle Royale: jede Regel einzeln am Server, danach
 // ganze Runden nur mit Bots, die alles davon benutzen. Start: node tools/test-geschehen.mjs [Karte] (LOG=1 zeigt die Bot-Runden genauer)
+import './probe.mjs';
 import '../src/net/modi.js'; // zuerst, wie im Browser
 import assert from 'node:assert/strict';
 import { Scene } from 'three';
@@ -87,9 +88,9 @@ for (let n = 0; n < 6; n++) {
 // 7. Ganze Runden nur mit Bots
 {
   const zaehl = {}, plus = (k, n = 1) => { zaehl[k] = (zaehl[k] || 0) + n; }; let laengste = 0;
-  for (let n = 0; n < 3; n++) {
+  for (let n = 0; n < 3 || (n < 6 && !zaehl['zurück']); n++) { // eine Rückkehr kommt in drei Runden nur 0- bis 4-mal vor, je nach Zufall: dann bis zu sechs
     const g = new GameServer(col); g.map = g.royaleMap = karte; g.now = () => now; const c = { send(s) { const m = JSON.parse(s); if (m.t === 'tat' && m.fertig) plus('tat ' + g.geschehen?.orte.get(m.id)?.art); if (m.t === 'respawn') plus('zurück'); } }, h = g.join(c, 'Zuschauer');
-    g.handle(c, { t: 'settings', teamSize: n ? 2 + n : 1, botCount: 40 }); g.handle(c, { t: 'start' }); h.alive = h.inMatch = false; const G = g.geschehen, H = G.handel; G.handel = function (p, m) { const r = H.call(this, p, m); if (r) plus('kauf ' + m.ware.replace(/s\d/, 'selten')); return r; };
+    g.handle(c, { t: 'settings', teamSize: n ? 2 + (n - 1) % 2 + 1 : 1, botCount: 40 }); g.handle(c, { t: 'start' }); h.alive = h.inMatch = false; const G = g.geschehen, H = G.handel; G.handel = function (p, m) { const r = H.call(this, p, m); if (r) plus('kauf ' + m.ware.replace(/s\d/, 'selten')); return r; };
     const Z = G.zahle; G.zahle = function (p, z, w) { plus('Münzen ' + w, z); Z.call(this, p, z, w); }; let takte = 0; while (g.phase === 'match' && takte++ < 7000) { now += 100; const t = process.hrtime.bigint(); g.tick(); laengste = Math.max(laengste, Number(process.hrtime.bigint() - t) / 1e6); }
     assert.equal(g.phase, 'end', 'die Runde endet'); console.log(`Runde ${n + 1}: ${(takte / 600).toFixed(1)} min`);
   }
