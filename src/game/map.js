@@ -1,8 +1,10 @@
 // Große Inselkarte (Taste M / Klick auf die Minikarte) und Team-Markierungen („Pings“).
 // Orte kommen aus world.POIS, Zone/Luftschiff/Team aus dem Spielzustand von main.js.
-import { kbd } from './tasten.js';
+import { kbd, taste } from './tasten.js';
 import { heightAt, WORLD_SIZE, WATER_LEVEL } from '../world/terrain.js';
 import { gasKachel, GAS_FARBE } from './minimap.js';
+import { PINGS } from '../net/markierungen.js';
+import { symbol } from '../ui/symbole.js';
 
 const CSS = `
 #minimap{pointer-events:auto;cursor:pointer}
@@ -15,9 +17,12 @@ const CSS = `
 #bigmap .lg i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
 #pings{position:fixed;inset:0;pointer-events:none}
 #pings .pg{position:absolute;left:0;top:0;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;
-  font-size:13px;font-weight:600;letter-spacing:.03em;white-space:nowrap;text-shadow:var(--hud-outline)}
-#pings .pg b{display:block;width:9px;height:9px;transform:rotate(45deg);border:1px solid #fff;background:var(--c);box-shadow:0 0 3px #000a;margin-top:4px}
-#pings .pg.edge{opacity:.8}
+  font-size:var(--hud-fs-3);line-height:1.15;font-weight:600;white-space:nowrap;text-shadow:var(--hud-outline);transition:opacity var(--ruhig)}
+#pings .pg b{font-size:1.12em;font-weight:700}#pings .pg small{font-size:.92em;font-weight:500}#pings .pg b:empty,#pings .pg em:empty{display:none}
+#pings .pg i{display:grid;place-items:center;width:2em;height:2em;margin-top:.25em;border-radius:50%;color:#fff;background:color-mix(in srgb,var(--c) 55%,#07141a);box-shadow:0 0 0 2px var(--c),0 0 4px 2px #000a;--symbol-licht:#fff;text-shadow:none}
+#pings .pg i .ww-symbol{width:1.35em;height:1.35em;vertical-align:0}#pings .pg.neu i{animation:pg-neu .7s var(--schwung)}@keyframes pg-neu{from{transform:scale(2.1);opacity:0}}
+#pings .pg em{font-style:normal;color:var(--gruen)}#pings .pg.edge{opacity:.8}#pings .pg.edge :is(b,span,em){display:none}#pings .pg.mitte:not(.blick){opacity:.4}
+@media(prefers-reduced-motion:reduce){#pings .pg.neu i{animation:none}}
 `;
 const FONT = '"Barlow Condensed","Avenir Next Condensed","Roboto Condensed",Bahnschrift,"Arial Narrow","Helvetica Neue",system-ui,sans-serif'; // wie --tech im Template
 
@@ -32,6 +37,7 @@ const css = (c) => '#' + ((c >>> 0) & 0xffffff).toString(16).padStart(6, '0');
  * @param o.view       () => { me:{x,z,yaw}, mates:[{name,css,x,z}], zone, next, bus, phase }
  * @param o.who        (id) => { name, color } | null
  * @param o.myId       () => eigene Spieler-ID
+ * @param o.was        ([art, id]) => Name der markierten Beute
  * @param o.send       (msg) => void
  * @param o.onToggle   (open) => void – main.js gibt Maus/Pointer-Lock frei bzw. stellt ihn wieder her
  */
@@ -105,11 +111,11 @@ export function createTeamMap(o) {
     }
     // Team-Markierungen
     for (const [id, p] of pings) {
-      const x = toMap(p.x), z = toMap(p.z), w = o.who(id), c = w ? css(w.color) : '#fff';
-      cx.save(); cx.translate(x, z); cx.fillStyle = c; cx.strokeStyle = '#fff'; cx.lineWidth = 2 * u;
+      const x = toMap(p.x), z = toMap(p.z), w = o.who(id);
+      cx.save(); cx.translate(x, z); cx.fillStyle = p.css; cx.strokeStyle = '#fff'; cx.lineWidth = 2 * u;
       cx.beginPath(); cx.moveTo(0, 0); cx.lineTo(-7 * u, -11 * u); cx.arc(0, -14 * u, 8 * u, Math.PI * 0.8, Math.PI * 0.2); cx.closePath(); cx.fill(); cx.stroke();
       cx.font = `700 ${12.5 * u}px ${FONT}`; cx.textBaseline = 'middle'; cx.textAlign = 'left'; cx.lineWidth = 3 * u; cx.strokeStyle = '#000b';
-      const label = `${w ? w.name : '?'} · ${Math.round(Math.hypot(p.x - v.me.x, p.z - v.me.z))} m`;
+      const label = `${p.titel ? p.titel + ', ' : ''}${w ? w.name : '?'} · ${Math.round(Math.hypot(p.x - v.me.x, p.z - v.me.z))} m`;
       cx.strokeText(label, 11 * u, -14 * u); cx.fillStyle = '#fff'; cx.fillText(label, 11 * u, -14 * u); cx.restore();
     }
     // Teammitglieder und eigene Position mit Blickrichtung
@@ -146,20 +152,21 @@ export function createTeamMap(o) {
   o.minimap.addEventListener('mousedown', e => { e.preventDefault(); e.stopPropagation(); setOpen(!open); });
 
   // ---------- Pings ----------
-  function sendPing(x, y, z) {
+  function sendPing(x, y, z, art, was) {
     if (o.view().phase !== 'match') { o.toast && o.toast('Markierungen gibt es nur im Match'); return; }
-    o.send({ t: 'ping', x: +x.toFixed(1), y: +y.toFixed(1), z: +z.toFixed(1) });
+    o.send({ t: 'ping', x: +x.toFixed(1), y: +y.toFixed(1), z: +z.toFixed(1), ...(art && { art }), ...(was && { was }) });
   }
   function clearOwn() { if (pings.has(o.myId())) o.send({ t: 'unping' }); }
   const beamGeo = new THREE.CylinderGeometry(0.18, 0.18, 1, 6, 1, true); beamGeo.translate(0, 0.5, 0);
-  function setPing(id, x, y, z) {
+  /** m = Nachricht `ping`: { x, y, z, art?, was? }. Farbe der Marke: die der Bedeutung (Gegner, Vorsicht, Hilfe), sonst die des Spielers. */
+  function setPing(id, { x, y, z, art = 'hin', was = null }) {
     delPing(id);
-    const w = o.who(id), c = w ? w.color : 0xffffff;
-    const el = document.createElement('div'); el.className = 'pg'; el.style.setProperty('--c', css(c));
-    el.innerHTML = '<span></span><small></small><b></b>'; pingLayer.appendChild(el);
+    const w = o.who(id), P = PINGS[art] || PINGS.hin, c = P.farbe ? parseInt(P.farbe.slice(1), 16) : w ? w.color : 0xffffff, titel = was && art === 'beute' ? o.was?.(was) || P.name : art === 'hin' ? '' : P.name;
+    const el = document.createElement('div'); el.className = 'pg neu'; el.style.setProperty('--c', css(c));
+    el.innerHTML = `<em></em><b></b><span></span><small></small><i>${symbol(P.symbol)}</i>`; el.children[1].textContent = titel; el.children[2].textContent = w ? w.name : '?'; pingLayer.appendChild(el);
     const beam = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.55, depthWrite: false, fog: false }));
     beam.position.set(x, y, z); beam.scale.y = 80; beam.renderOrder = 6; scene.add(beam);
-    pings.set(id, { x, y, z, el, beam, name: w ? w.name : '?', css: css(c) });
+    pings.set(id, { x, y, z, art, was, titel, el, beam, name: w ? w.name : '?', css: css(c), ja: [], bis: P.dauer ? performance.now() + P.dauer : Infinity });
     if (open) draw();
   }
   function delPing(id) {
@@ -168,21 +175,29 @@ export function createTeamMap(o) {
   }
   // Ping per Fadenkreuz: Strahl aus der Kamera; erneut auf die eigene Markierung = löschen
   const _o = new THREE.Vector3(), _d = new THREE.Vector3(), _p = new THREE.Vector3();
-  function pingCrosshair(raycast) {
+  const imBlick = (p) => { _p.set(p.x, p.y + 1, p.z).sub(_o); return _d.angleTo(_p) < Math.max(0.035, 2.5 / Math.max(1, _p.length())); };
+  /** Markierung, auf die man gerade schaut: { id, eigen } oder null */
+  function angeschaut() {
+    if (!pings.size) return null; camera.getWorldPosition(_o); camera.getWorldDirection(_d);
+    for (const [id, p] of pings) if (imBlick(p)) return { id, eigen: id === o.myId() };
+    return null;
+  }
+  /** Punkt unter dem Fadenkreuz: Vector3 oder null */
+  function zielpunkt(raycast) {
     camera.getWorldPosition(_o); camera.getWorldDirection(_d);
-    const own = pings.get(o.myId());
-    if (own) {
-      _p.set(own.x, own.y + 1, own.z).sub(_o);
-      if (_d.angleTo(_p) < Math.max(0.035, 2.5 / Math.max(1, _p.length()))) { clearOwn(); return; }
-    }
     const hit = raycast(_o, _d, 900);
     if (hit) _p.copy(hit.point);
     else { // kein Treffer: entlang des Strahls bis zum Gelände/Wasser suchen
       let t = 0; for (; t < 1500; t += 6) { _p.copy(_o).addScaledVector(_d, t); if (_p.y <= Math.max(heightAt(_p.x, _p.z), WATER_LEVEL)) break; }
-      if (t >= 1500) return;
+      if (t >= 1500) return null;
       _p.y = Math.max(heightAt(_p.x, _p.z), WATER_LEVEL);
     }
-    sendPing(_p.x, _p.y, _p.z);
+    return _p.clone();
+  }
+  /** von hat zur Markierung von id „Verstanden“ gesagt */
+  function bestaetigt(id, von) {
+    const p = pings.get(id), w = o.who(von); if (!p || !w) return;
+    if (!p.ja.includes(w.name)) p.ja.push(w.name); p.el.firstChild.textContent = p.ja.length > 2 ? `Verstanden: ${p.ja.length}` : `Verstanden: ${p.ja.join(', ')}`;
   }
 
   // HUD-Marker mit Entfernung, am Bildrand festgehalten wenn außerhalb
@@ -190,8 +205,10 @@ export function createTeamMap(o) {
   function update() {
     if (open) draw();
     if (!pings.size) return;
-    const W = innerWidth, H = innerHeight; camera.getWorldPosition(_o);
-    for (const p of pings.values()) {
+    const W = innerWidth, H = innerHeight, jetzt = performance.now(); camera.getWorldPosition(_o); camera.getWorldDirection(_d);
+    for (const [id, p] of pings) {
+      if (jetzt > p.bis) { delPing(id); continue; }
+      const blick = imBlick(p); if (blick !== p.blick) { p.blick = blick; p.el.classList.toggle('blick', blick); }
       _v.set(p.x, p.y + 1.2, p.z);
       const dist = Math.hypot(p.x - _o.x, p.y - _o.y, p.z - _o.z);
       _v.project(camera);
@@ -201,15 +218,15 @@ export function createTeamMap(o) {
       if (edge) { px /= Math.max(f, 1e-6); py /= Math.max(f, 1e-6); }
       const sx = W / 2 + px, sy = H / 2 + py;
       p.el.style.transform = `translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px) translate(-50%,-100%)`;
-      p.el.classList.toggle('edge', edge);
-      const txt = `${Math.round(dist)} m`; if (p.el.dataset.d !== txt) { p.el.dataset.d = txt; p.el.firstChild.textContent = p.name; p.el.children[1].textContent = txt; }
+      p.el.classList.toggle('edge', edge); p.el.classList.toggle('mitte', !edge && Math.hypot(px, py) < H * 0.09); // im Fadenkreuz durchscheinend, außer man schaut die Marke selbst an
+      const txt = `${Math.round(dist)} m${blick && id !== o.myId() && !p.ja.includes(o.who(o.myId())?.name) ? `, ${taste('KeyQ')}: Verstanden` : ''}`; if (p.el.dataset.d !== txt) { p.el.dataset.d = txt; p.el.children[3].textContent = txt; }
       p.beam.material.opacity = Math.min(0.6, 0.2 + dist / 300); p.beam.scale.x = p.beam.scale.z = Math.max(1, dist / 70);
     }
   }
 
   return {
     isOpen: () => open, open: () => setOpen(true), close: () => setOpen(false), toggle: () => setOpen(!open),
-    update, pingCrosshair, setPing, delPing, clearOwn, sendPing,
+    update, zielpunkt, angeschaut, bestaetigt, setPing, delPing, clearOwn, sendPing,
     clearPings() { for (const id of [...pings.keys()]) delPing(id); },
     refresh() { draw(); }, // nach Kartenwechsel
     hasOwn: () => pings.has(o.myId()),
