@@ -1,5 +1,5 @@
 // Discord-Bot von Weltenwanderer. Läuft nicht dauerhaft, sondern wird von GitHub gestartet:
-//   node tools/discord.mjs einrichten   legt fehlende Kanäle und die Rolle an, hält die festen Texte aktuell (.github/workflows/discord.yml, von Hand)
+//   node tools/discord.mjs einrichten   legt fehlende Kanäle und Rollen an, hält die festen Texte aktuell (.github/workflows/discord.yml, von Hand)
 //   node tools/discord.mjs melden       schreibt neue Updates in #neuigkeiten (.github/workflows/desktop.yml, nach jeder Auslieferung)
 // Gelöscht oder umgebaut wird auf dem Server nie etwas: Vorhandene Kanäle erkennt er am Namen und lässt sie, wie sie sind.
 // Umgebung: DISCORD_BOT_TOKEN (GitHub-Secret, nie in den Code), DISCORD_SERVER_ID nur, wenn der Bot auf mehreren Servern ist.
@@ -19,7 +19,15 @@ const rechte = (...namen) => String(namen.reduce((s, n) => s | RECHT[n], 0n));
 export const BOT_RECHTE = rechte(...Object.keys(RECHT));
 
 const TEXT = 0, SPRACHE = 2, KATEGORIE = 4;
-const ROLLE = { name: 'Entwickler', color: PORTALLICHT, hoist: true, permissions: '0' };
+// Von oben nach unten, wie sie in der Mitgliederliste stehen. Vergeben werden sie von Hand, Rechte bringt keine mit; nur „Entwickler“ sieht #team-intern.
+export const ROLLEN = [
+  { name: 'Entwickler', color: PORTALLICHT },
+  { name: 'Supporter', color: 0xe86fa8 }, // unterstützt das Spiel oder hilft anderen
+  { name: 'OG', color: 0xf2b84b },        // von Anfang an dabei
+  { name: 'Creator', color: 0xa884f3 },   // macht Clips, Bilder oder Skins
+  { name: 'Tester', color: 0x6fa8f0 },    // probiert Neues zuerst aus und meldet Fehler
+  { name: 'Spieler', color: 0x8fcf7a },
+];
 // lesen: nur der Bot schreibt · intern: nur für die Rolle „Entwickler“ sichtbar
 export const AUFBAU = [
   { name: 'Basislager', kanaele: [
@@ -114,8 +122,16 @@ export async function einrichten(api, serverId, ordner = ORDNER, log = console.l
   const bild = 'data:image/png;base64,' + fs.readFileSync(path.join(ordner, 'desktop', 'build', 'icon.png'), 'base64');
   if (!server.icon) { await api('PATCH', g, { icon: bild }); log('Serverbild gesetzt'); }
   if (!bot.avatar) { await api('PATCH', '/users/@me', { avatar: bild }); log('Profilbild des Bots gesetzt'); }
-  let rolle = (await api('GET', g + '/roles')).find(r => gleich(r.name, ROLLE.name));
-  if (!rolle) { rolle = await api('POST', g + '/roles', ROLLE); log('Rolle angelegt:', ROLLE.name); }
+  const rollen = await api('GET', g + '/roles'), unsere = []; let neueRolle = false;
+  for (const soll of ROLLEN) {
+    let r = rollen.find(r => gleich(r.name, soll.name));
+    if (!r) { r = await api('POST', g + '/roles', { ...soll, hoist: true, permissions: '0' }); neueRolle = true; log('Rolle angelegt:', soll.name); }
+    unsere.push(r);
+  }
+  const rolle = unsere[0];
+  // Nur nach dem Anlegen sortieren, damit eine von Hand geänderte Reihenfolge bleibt. Rollen über seiner eigenen darf der Bot nicht verschieben.
+  if (neueRolle) try { await api('PATCH', g + '/roles', unsere.map((r, i) => ({ id: r.id, position: unsere.length - i }))); }
+  catch (e) { if (!(e instanceof DiscordFehler)) throw e; log('::warning::Rollen angelegt, aber nicht sortiert: ' + e.message); }
 
   const alle = await api('GET', g + '/channels'), ids = {};
   for (const [platz, gruppe] of AUFBAU.entries()) {

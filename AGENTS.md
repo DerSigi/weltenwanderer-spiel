@@ -261,7 +261,7 @@ Neue Nachrichten in **beiden** Dateien (`gamelogic.js` und `main.js` → `onNet`
 ### Discord
 `tools/discord.mjs` ist der Bot (Kais Wunsch vom 26.12.2026, #253). Er läuft nicht dauerhaft, GitHub startet ihn:
 - **Melden:** Nach jedem Spiel-Update schreibt der Schritt `discord` in `desktop.yml` die Patch Notes in `#neuigkeiten`. Quelle ist `tools/neues.mjs`, also dieselbe Zeile in `HANDOFF.md` wie für die Lobby. Extra pflegen muss man nichts. Er pingt niemanden.
-- **Einrichten:** Workflow „Discord-Server einrichten“ von Hand starten, beliebig oft. Er legt nur an, was fehlt, und löscht nie etwas. Kanäle stehen in `AUFBAU`, die Texte für `#willkommen` und `#regeln` in `texte()`: dort ändern, mergen, Workflow starten.
+- **Einrichten:** Workflow „Discord-Server einrichten“ von Hand starten, beliebig oft. Er legt nur an, was fehlt, und löscht nie etwas. Kanäle stehen in `AUFBAU`, Rollen in `ROLLEN` (ohne Rechte, vergeben von Hand), die Texte für `#willkommen` und `#regeln` in `texte()`: dort ändern, mergen, Workflow starten.
 - Der Token steht nur im GitHub-Secret `DISCORD_BOT_TOKEN`, nie im Code, in Issues oder im Chat. Fehlt er, wird Discord übersprungen.
 
 ### Mergen
