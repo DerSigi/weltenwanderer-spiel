@@ -1,13 +1,18 @@
 // Seltene Beute für Lieferungen vom Himmel, Beuteportale, Tresore und Händler.
-// Weitere Arten (Aufsätze, Rüstung …): in SONDERBEUTE eine Funktion (rang, rng) => Gegenstand ohne Ort oder null ergänzen, dazu ihre Seltenheit in stufeVon.
+// Weitere Arten: in SONDERBEUTE eine Funktion (rang, rng) => Gegenstand ohne Ort oder null ergänzen, dazu ihre Seltenheit in stufeVon.
 import { WEAPONS, WEAPON_IDS, AMMO } from '../game/weapons.js';
 import { GEAR, GEAR_IDS, RANKS, gearItem, gearRarity } from '../game/gear.js';
+import { AUFSAETZE, zufallsAufsatz } from '../game/aufsaetze.js';
+import { RUESTUNG, zufallsRuestung } from '../game/ruestung.js';
 
 const aus = (l, rng) => l[Math.floor(rng() * l.length)], rang = (s) => RANKS.indexOf(s);
-export const SONDERBEUTE = [];
+export const SONDERBEUTE = [
+  (stufe, rng) => { const u = zufallsAufsatz(rng, null, stufe); return u && { k: 'u', u }; },
+  (stufe, rng) => zufallsRuestung(rng, stufe),
+];
 
 /** Seltenheit eines Gegenstands, für Preis und Farbe. */
-export function stufeVon(it) { return it.k === 'w' ? WEAPONS[it.w].rarity : it.k === 'g' ? gearRarity(it) : it.stufe || 'rare'; }
+export function stufeVon(it) { return it.k === 'w' ? WEAPONS[it.w].rarity : it.k === 'g' ? gearRarity(it) : it.k === 'u' ? AUFSAETZE[it.u].rarity : it.k === 'r' ? RUESTUNG[it.r].rarity : 'rare'; }
 
 /** Waffe ab der Seltenheit mindestens. */
 export function selteneWaffe(mindestens, rng = Math.random) {

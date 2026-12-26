@@ -38,7 +38,7 @@ class Lage {
     }
   }
 }
-const zustand = (id, s) => [id, s.p[0], s.p[1], s.p[2], +(s.y || 0).toFixed(3), +(s.pi || 0).toFixed(3), s.po, s.w || null, (s.rl ? 1 : 0) + (s.lu ? 2 : 0)];
+const zustand = (id, s) => [id, s.p[0], s.p[1], s.p[2], +(s.y || 0).toFixed(3), +(s.pi || 0).toFixed(3), s.po, s.w || null, (s.rl ? 1 : 0) + (s.lu ? 2 : 0), ...(s.wx?.length ? [s.wx] : [])];
 /** Zeitangaben einer Nachricht auf den Abschnittsbeginn beziehen, damit der Client sie auf seine Uhr umrechnen kann. */
 function relativ(m, ab) {
   const { now, ...k } = m; if (k.b) k.b = { ...k.b, bis: k.b.bis ? k.b.bis - ab : 0 };

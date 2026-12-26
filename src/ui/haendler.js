@@ -1,8 +1,10 @@
 // Fenster des Händlers im Battle Royale. Waren kommen vom Server (src/net/geschehen.js), bezahlt wird mit Wegmünzen.
-// Neue Arten von Ware (Aufsätze, Rüstung) melden sich in WARENKUNDE an: art → (ware) => ({ name, text, bild, symbol, farbe }).
+// Neue Arten von Ware melden sich in WARENKUNDE an: art → (ware) => ({ name, text, bild, symbol, farbe }).
 import { kbd } from '../game/tasten.js';
 import { WEAPONS, AMMO, RARITIES } from '../game/weapons.js';
 import { GEAR, gearRarity } from '../game/gear.js';
+import { AUFSAETZE } from '../game/aufsaetze.js';
+import { RUESTUNG } from '../game/ruestung.js';
 import { MEDS } from '../net/heilmittel.js';
 import { SHOP_BILD } from './shopBilder.js';
 import { symbol } from './symbole.js';
@@ -12,6 +14,8 @@ const rar = r => ({ text: RARITIES[r].name, farbe: RARITIES[r].css });
 export const WARENKUNDE = {
   w: o => ({ name: WEAPONS[o.w].name, bild: SHOP_BILD[o.w], ...rar(WEAPONS[o.w].rarity) }),
   g: o => ({ name: GEAR[o.g].name, bild: SHOP_BILD[o.g], ...rar(gearRarity(o)) }),
+  u: o => { const d = AUFSAETZE[o.u], r = rar(d.rarity); return { name: d.name, bild: SHOP_BILD[o.u], farbe: r.farbe, text: `${r.text}, für ${d.fuer.length > 3 ? d.fuer.length + ' Waffen' : d.fuer.map(w => WEAPONS[w].name).join(', ')}` }; },
+  r: o => { const d = RUESTUNG[o.r], r = rar(d.rarity); return { name: d.name, bild: SHOP_BILD[o.r], farbe: r.farbe, text: `${r.text}, fängt ${Math.round(d.schutz * 100)} % ab` }; },
   m: o => ({ name: (o.n > 1 ? `${o.n}× ` : '') + (MEDS[o.m]?.name || o.m), text: HEILT[o.m] || '', bild: SHOP_BILD[o.m] }),
   a: o => ({ name: o.a ? `${o.n}× ${AMMO[o.a].name}` : 'Munition', text: 'Passend zur Waffe in der Hand', bild: SHOP_BILD.muni }),
 };

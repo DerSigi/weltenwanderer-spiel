@@ -9,6 +9,8 @@ import { buildWorld } from '../src/world/world.js';
 import { makeRng } from '../src/world/noise.js';
 import { heightAt } from '../src/world/terrain.js';
 import { HALTEN, MUENZEN, AUFTRAG, RUECKKEHR, LIEFERUNG, PREIS, HAENDLER } from '../src/net/geschehenWerte.js';
+import { seltenes, stufeVon } from '../src/net/sonderbeute.js';
+import { RANKS } from '../src/game/gear.js';
 
 const karte = process.argv[2] || 'insel'; Math.random = makeRng(+(process.env.SEED || 5));
 const welt = buildWorld(new Scene(), { collisionOnly: true, map: karte }), col = new Collision(welt.colliders, welt.terrain, welt.instanzen, welt.plan?.netz);
@@ -60,7 +62,9 @@ const pruef = (n) => console.log('ok ·', n);
   const { g, G, L, lauf, bei, post } = runde(4, 2), [a, b, c] = L; now = g.bus.t0 + HAENDLER.ab; lauf(300); const h = G.nach('haendler')[0]; assert(h, 'der Händler ist da'); const kauf = (ware) => g.handle(a.conn, { t: 'handel', id: h.id, ware });
   a.muenzen = 500; kauf('supply'); assert.equal(a.muenzen, 500, 'zu weit weg'); bei(a, h); a.muenzen = 10; kauf('supply'); assert.equal(a.muenzen, 10, 'zu wenig Münzen'); a.muenzen = 900; kauf('supply'); assert.equal(a.muenzen, 870); assert.equal(post(a, 'got').at(-1).item.m, 'supply');
   const s = h.waren.find(w => w.id === 's0'); kauf('s0'); assert.equal(a.muenzen, 870 - s.preis); assert.equal(post(a, 'got').at(-1).item.w, s.w); kauf('s0'); assert.equal(a.muenzen, 870 - s.preis, 'nur einmal da');
-  a.state.w = 'falkenauge'; kauf('muni'); assert.equal(post(a, 'got').at(-1).item.a, '300', 'Munition passt zur Waffe'); const vor = a.muenzen; kauf('rueck'); assert.equal(a.muenzen, vor, 'niemand gefallen'); b.raus = true; g.eliminate(b, c, 'grenzer'); kauf('rueck'); assert(b.alive); assert.equal(a.muenzen, vor - PREIS.rueck); pruef('Händler');
+  a.state.w = 'falkenauge'; kauf('muni'); assert.equal(post(a, 'got').at(-1).item.a, '300', 'Munition passt zur Waffe'); const vor = a.muenzen; kauf('rueck'); assert.equal(a.muenzen, vor, 'niemand gefallen'); b.raus = true; g.eliminate(b, c, 'grenzer'); kauf('rueck'); assert(b.alive); assert.equal(a.muenzen, vor - PREIS.rueck);
+  h.waren.push({ id: 's8', k: 'u', u: 'laser', preis: 1, uebrig: 1 }, { id: 's9', k: 'r', r: 'weste2', h: 80, preis: 1, uebrig: 1 }); kauf('s8'); assert.equal(post(a, 'got').at(-1).item.u, 'laser'); kauf('s9'); assert.deepEqual(a.ruest.weste, { r: 'weste2', h: 80 }, 'die Weste sitzt gleich'); pruef('Händler');
+  for (const st of ['uncommon', 'rare', 'epic', 'legendary']) { const arten = new Set(); for (let i = 0; i < 200; i++) { const it = seltenes(st); assert(it && RANKS.indexOf(stufeVon(it)) >= RANKS.indexOf(st), st); arten.add(it.k); } if (st !== 'legendary') assert.equal([...arten].sort().join(''), 'gru', 'Gadget, Rüstung und Aufsatz'); }
 }
 // 5. Aufträge
 {
