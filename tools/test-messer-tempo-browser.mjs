@@ -1,6 +1,7 @@
 // Lauftempo mit Messer in der Hand gegenüber einer Waffe, im echten Spiel: Gehen, Sprint, niedergeschlagen.
 // Vorher bauen: node build.mjs
 // Start: node tools/test-messer-tempo-browser.mjs
+import './probe.mjs';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -13,11 +14,11 @@ const seite = await browser.newPage({ viewport: { width: 640, height: 360 } });
 seite.setDefaultTimeout(60000); const fehler = []; seite.on('pageerror', e => fehler.push(e.message));
 await seite.addInitScript(() => { HTMLCanvasElement.prototype.requestPointerLock = () => Promise.reject(new Error('kein Mausfang im Test')); });
 const oeffnen = async () => {
-  await seite.goto(`file://${datei}?grafik=niedrig&test=1`);
+  await seite.goto(`file://${datei}?grafik=niedrig&test=1&bots=11`);
   await seite.evaluate(() => { __ww.grafik.render = () => {}; __ww.renderer.render = () => {}; }); // Bilder braucht der Test nicht
 };
 await oeffnen(); await seite.evaluate(() => { localStorage.setItem('ww-map', 'insel'); localStorage.setItem('ww-spielart', 'royale'); }); await oeffnen();
-await seite.fill('#pname', 'Tester'); await seite.click('[data-mode="4"]'); await seite.fill('#bots', '11'); await seite.press('#bots', 'Tab'); await seite.click('#startbtn');
+await seite.fill('#pname', 'Tester'); await seite.click('[data-mode="4"]'); await seite.click('#startbtn');
 await seite.waitForFunction(() => __ww.me.id && document.querySelector('#intro.connected') && document.querySelector('#laden').hidden && __ww.net.server.botCount === 11);
 await seite.evaluate(() => __ww.net.send({ t: 'start' })); await seite.waitForFunction(() => __ww.game.phase !== 'lobby');
 

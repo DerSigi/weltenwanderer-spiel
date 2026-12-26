@@ -1,4 +1,5 @@
 // Bots heißen wie ihr Outfit (src/net/botNamen.js), im Battle Royale und in den Spielarten. Start: node tools/test-bot-namen.mjs
+import './probe.mjs';
 import assert from 'node:assert/strict';
 import { Scene } from 'three';
 import { GameServer } from '../src/net/gamelogic.js';

@@ -50,7 +50,7 @@ export class LobbyHaus {
     const l = { code: alt ? code : this.code(), raum: r, besitzer: alt ? alt.besitzer : u.key, offen: alt ? !!alt.offen : true, stand: null }; r.lobby = l; this.lobbys.set(l.code, l);
     r.an({ neu: alt?.einst || null }); r.an({ sperre: this.sperre }); setTimeout(() => this.vorrat(), 3000).unref?.(); return l;
   }
-  merken(l) { const s = l.stand; if (s && this.leute(l).length) this.freunde.merkeLobby(l.code, { besitzer: l.besitzer, offen: l.offen, einst: { map: s.map, spielart: s.spielart, botCount: s.botCount, teamSize: s.teamSize } }); }
+  merken(l) { const s = l.stand; if (s && this.leute(l).length) this.freunde.merkeLobby(l.code, { besitzer: l.besitzer, offen: l.offen, einst: { map: s.map, spielart: s.spielart, teamSize: s.teamSize } }); }
   /** Alles belegt: in die leerste offene Lobby */
   ausweich(u) { const l = [...this.lobbys.values()].filter(x => x.offen).sort((a, b) => this.leute(a).length - this.leute(b).length)[0]; if (l) this.sag(u, 'Alle Lobbys sind belegt, du spielst in einer offenen mit'); return l || null; }
   /** Leute auf dem ganzen Server. Ein Konto in zwei Fenstern zählt einmal. */

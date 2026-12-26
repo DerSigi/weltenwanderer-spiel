@@ -1,12 +1,12 @@
-// Bot-Zahl eintippen (Startmenü, Lobby, Übungsplatz) und Runde mit vielen Bots im echten Spiel, dazu Messwerte.
+// Feste Spielerzahl im echten Spiel: Startmenü, Lobby und Übungsplatz ohne Bot-Regler, dann eine Runde mit allen Teilnehmern, dazu Messwerte.
 // Vorher bauen: node build.mjs
-// Start: node tools/test-bots-browser.mjs [Karte] [Spielart] [Bots] [Sekunden] [Bilderordner außerhalb des Repos]
+// Start: node tools/test-spielerzahlen-browser.mjs [Karte] [Spielart] [Sekunden] [Bilderordner außerhalb des Repos]
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
-const [karte = 'stadt', art = 'royale', n = '300', sekunden = '15', bilder = ''] = process.argv.slice(2);
+const [karte = 'stadt', art = 'royale', sekunden = '15', bilder = ''] = process.argv.slice(2);
 const datei = fileURLToPath(new URL('../dist/index.html', import.meta.url));
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const seite = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: bilder ? 2 : 1 });
@@ -23,46 +23,24 @@ const oeffnen = async () => {
     g.render = leer; r.render = leer;
   });
 };
-const server = () => seite.evaluate(() => __ww.net.server.botCount);
+const ohneRegler = async wo => { assert.equal(await seite.locator('#bots, .botzahl, [data-act^=bots], [data-action^=bots], [data-step=bots]').count(), 0, wo + ': Bot-Zahl ist nicht einstellbar'); };
 
-// 1. Startmenü: tippen, begrenzen, merken
+// 1. Startmenü: Text je Spielart, kein Regler, eine früher gemerkte Zahl ändert nichts
 await oeffnen();
 // Erst nach dem Laden schreiben: ein Zugriff aus addInitScript lässt Chromium den Speicher bei file:// manchmal vergessen
-await seite.evaluate(([k, a]) => { localStorage.setItem('ww-map', k); localStorage.setItem('ww-arena-map', k); /* kleine Karten werden getrennt gemerkt */ localStorage.setItem('ww-spielart', a); }, [karte, art]);
-await seite.fill('#pname', 'Tester');
-await seite.fill('#bots', '5000'); await seite.press('#bots', 'Tab');
-assert.equal(await seite.inputValue('#bots'), '1000', 'mehr als 1000 wird begrenzt');
-assert.match(await seite.textContent('#lbBotWarnung'), /ruckeln/);
-await seite.fill('#bots', '250'); await seite.press('#bots', 'Tab');
-await oeffnen();
-assert.equal(await seite.inputValue('#bots'), '250', 'die Zahl bleibt gemerkt');
-await seite.fill('#pname', 'Tester');
-await seite.click('#startbtn');
+await seite.evaluate(([k, a]) => { localStorage.setItem('ww-map', k); localStorage.setItem('ww-arena-map', k); /* kleine Karten werden getrennt gemerkt */ localStorage.setItem('ww-spielart', a); localStorage.setItem('ww-bots', '7'); }, [karte, art]);
+await oeffnen(); await ohneRegler('Startmenü');
+for (const [a, text] of [['royale', /mit 100 Spielern/], ['tdm', /5 gegen 5/], ['dm', /mit 10 Spielern/], ['zombies', /gegen die Wellen/], ['surf', /allein oder mit Freunden/], [art, /./]]) { await seite.click(`#lbArten [data-art=${a}]`); assert.match(await seite.textContent('#startInfo'), text, a); }
+await bild('0-startmenue');
+await seite.fill('#pname', 'Tester'); await seite.click('#startbtn');
 await seite.waitForFunction(k => __ww.me.id && document.querySelector('#intro.connected') && __ww.world.map === k && document.querySelector('#laden').hidden, karte);
-await seite.waitForFunction(() => __ww.net.server.botCount === 250);
 
-// 2. Lobby und Übungsplatz: Ziffern einzeln tippen, Feld behält Fokus, obwohl der Server jedes Mal antwortet
-async function tippen(bereich, name) {
-  const feld = `${bereich} .botzahl`;
-  await seite.click(feld);
-  for (const z of n) { await seite.keyboard.press(z); await seite.waitForTimeout(120); }
-  assert.equal(await seite.inputValue(feld), n); assert.equal(await server(), +n);
-  assert(await seite.evaluate(f => document.activeElement === document.querySelector(f), feld), 'Fokus bleibt im Feld');
-  await bild(name);
-  await seite.keyboard.press('Control+a'); await seite.keyboard.press('Backspace');
-  assert.equal(await seite.inputValue(feld), ''); assert.equal(await server(), +n, 'leeres Feld ändert nichts');
-  await seite.keyboard.press('Enter'); await seite.waitForTimeout(150);
-  assert.equal(await seite.inputValue(feld), n, 'leer gelassen gilt die alte Zahl');
-  assert.equal(await seite.evaluate(() => __ww.game.phase), 'lobby', 'Enter im Feld startet die Runde nicht');
-  await seite.click(feld); await seite.keyboard.type('9999', { delay: 60 }); await seite.waitForTimeout(150);
-  assert.equal(await server(), 1000); assert.equal(await seite.inputValue(feld), '1000');
-  await seite.fill(feld, n); await seite.keyboard.press('Enter'); await seite.waitForTimeout(150);
-  assert.equal(await server(), +n);
-}
-await tippen('#lbParty', '1-lobby');
-await seite.keyboard.press('o'); await seite.waitForFunction(() => !__ww.lobby.visible); // zum Übungsplatz
-await tippen('#lobbypanel', '2-uebungsplatz');
-console.log('ok Bot-Zahl eintippen');
+// 2. Lobby und Übungsplatz: kein Regler, Taste B ohne Wirkung
+const zahl = () => seite.evaluate(() => __ww.net.server.botCount), n = art === 'royale' ? 99 : 9;
+await ohneRegler('Lobby'); assert.equal(await zahl(), n); await bild('1-lobby');
+await seite.evaluate(() => document.activeElement?.blur()); await seite.keyboard.press('o'); await seite.waitForFunction(() => !__ww.lobby.visible);
+await ohneRegler('Übungsplatz'); await seite.keyboard.press('b'); await seite.waitForTimeout(150); assert.equal(await zahl(), n); await bild('2-uebungsplatz');
+console.log('ok Zahl der Teilnehmer steht fest');
 
 // 3. Runde: alle Bots gehen über der Stadt nieder, der Spieler steht mittendrin und ist unverwundbar
 const r = await seite.evaluate(async sek => {
@@ -83,11 +61,11 @@ const r = await seite.evaluate(async sek => {
   const q = (l, k) => +(l.slice().sort((a, b) => a - b)[Math.floor(l.length * k)] || 0).toFixed(1);
   return { bots: bots.length, leben: bots.filter(b => b.alive).length, bild: [q(bilder, .5), q(bilder, .95)], schritt: [q(takt, .5), q(takt, .95), q(takt, .9999)] };
 }, +sekunden);
-assert.equal(r.bots, +n);
+assert.equal(r.bots, n);
 if (bilder) { await seite.evaluate(() => { __ww.update(1 / 60, performance.now() / 1000); for (let i = 0; i < 3; i++) window.zeichne(1 / 60); }); await bild('3-runde'); }
 console.log(`${karte}/${art} · ${r.bots} Bots, ${r.leben} leben noch`);
 console.log(`Spiellogik je Bild: Mitte ${r.bild[0]} ms · 95 % ${r.bild[1]} ms`);
 console.log(`Bot-Schritt: Mitte ${r.schritt[0]} ms · 95 % ${r.schritt[1]} ms · max ${r.schritt[2]} ms`);
 assert.deepEqual(fehler, [], 'keine Fehler im Spiel');
 await browser.close();
-console.log('OK · Bot-Zahl eintippen und Runde mit vielen Bots');
+console.log('OK · feste Spielerzahl im Browser');

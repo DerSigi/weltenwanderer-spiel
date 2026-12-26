@@ -14,11 +14,11 @@ const wo = () => w(() => { const z = __ww.fahrzeuge.ich?.z || __ww.me.pos; retur
 // Außenaufnahme: Kamera für ein Bild neben das Fahrzeug stellen (Versatz in Fahrzeugkoordinaten)
 const aussen = async (n, v) => { if (!ORDNER) return; await w((v) => { window.__aussen = v; __ww.fahrzeuge.kamera_ ||= __ww.fahrzeuge.kamera; }, v); await bild(n); await w(() => { window.__aussen = null; }); };
 try {
-  await p.goto(`file://${HTML}?grafik=${STUFE}&test=1&karte=${KARTE}`);
+  await p.goto(`file://${HTML}?grafik=${STUFE}&test=1&bots=0&karte=${KARTE}`);
   // Ohne Grafikkarte dauert ein Bild lange: nur auf Wunsch zeichnen, die Spiellogik läuft in jedem Takt
   await w(() => { const g = __ww.grafik, r = g.render; g.render = (dt, s) => { const f = window.__bild; if (!f) return; const c = __ww.camera, a = window.__aussen, m = __ww.fahrzeuge.ich; window.__bild = null; if (a && m) { const o = c.position.clone(), q = c.quaternion.clone(), s1 = Math.sin(m.z.ya), c1 = Math.cos(m.z.ya); c.position.set(m.z.x + a[0] * c1 + a[2] * s1, Math.max(m.z.y + a[1], __ww.heightAt(m.z.x + a[0] * c1 + a[2] * s1, m.z.z - a[0] * s1 + a[2] * c1) + 0.4), m.z.z - a[0] * s1 + a[2] * c1); c.lookAt(m.z.x, m.z.y + (a[3] ?? 1), m.z.z); c.fov = 55; c.updateProjectionMatrix(); c.updateMatrixWorld(); r(dt, s); c.position.copy(o); c.quaternion.copy(q); } else r(dt, s); f(); }; });
   if (ORDNER) await p.addStyleTag({ content: '#lobbypanel{display:none!important}' });
-  await p.fill('#pname', 'Tester'); await p.fill('#bots', '0'); await w(() => document.querySelector('#startbtn').click()); await bis(() => __ww.me.id && document.querySelector('#intro.connected'), 'beigetreten');
+  await p.fill('#pname', 'Tester'); await w(() => document.querySelector('#startbtn').click()); await bis(() => __ww.me.id && document.querySelector('#intro.connected'), 'beigetreten');
   await w(() => document.activeElement?.blur()); await p.keyboard.press('o'); await bis(() => !__ww.lobby.visible, 'Übungsplatz'); await p.waitForTimeout(800); await bis(() => __ww.fahrzeuge.liste.size > 20, 'Fahrzeuge da');
   await w((a) => { const m = __ww.me, l = [...__ww.fahrzeuge.liste.values()].filter(f => f.a === a).sort((p, q) => Math.hypot(p.z.x - m.pos.x, p.z.z - m.pos.z) - Math.hypot(q.z.x - m.pos.x, q.z.z - m.pos.z)), z = l[0].z, r = a === 'boot' ? 2.6 : a === 'panzer' ? 2.7 : a === 'jet' ? 2 : 1.9; m.pos.set(z.x + Math.cos(z.ya) * r, Math.max(z.y, -1), z.z - Math.sin(z.ya) * r); m.vel.set(0, 0, 0); m.yaw = z.ya + Math.PI / 2; m.pitch = -0.3; }, ART);
   await bis(() => /fahren|steuern|fliegen/.test(document.querySelector('#prompt').textContent), 'Hinweis zum Einsteigen'); await p.waitForTimeout(600); await bild('davor');

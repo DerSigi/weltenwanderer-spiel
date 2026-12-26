@@ -1,5 +1,6 @@
 // Bots treffen nicht sofort: Zeit vom ersten Blickkontakt bis zum ersten Schuss und Treffer, ruhige Drehung statt Herumreißen, Waffe vorher im Anschlag.
 // Battle Royale und kleine Karten, auf einer leeren Plattform. Start: node tools/test-bots-zielen.mjs [Läufe=60] (NUR=1 misst nur)
+import './probe.mjs';
 import '../src/net/modi.js'; // zuerst, wie im Browser
 import assert from 'node:assert/strict';
 import { BoxGeometry, PlaneGeometry, Mesh } from 'three';

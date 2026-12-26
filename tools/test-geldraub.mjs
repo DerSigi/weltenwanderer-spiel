@@ -1,4 +1,5 @@
 // Regeln und kompletter Bot-Lauf in der Notenbank. Start mit node tools/test-geldraub.mjs
+import './probe.mjs';
 import assert from 'node:assert/strict';
 import { Scene } from 'three';
 import { GameServer } from '../src/net/gamelogic.js';

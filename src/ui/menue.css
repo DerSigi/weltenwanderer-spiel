@@ -58,7 +58,7 @@ body.lobby-offen #intro:not([data-tab=spielen]){background:linear-gradient(270de
 #intro .arten button{justify-self:start;font-size:1.17em;font-weight:600;line-height:1.2;color:var(--leise);padding:.16em 0;border-bottom:2px solid #0000;transition:color .12s}
 #intro .arten button:hover{color:var(--weiss)}#intro .arten [aria-checked=true]{color:var(--weiss);border-color:var(--bern)}.lb-wahl .sub{color:var(--leise)}
 .lb-wahl .schritt label{color:var(--leise);margin-right:.35em}
-#intro .lb-wahl input{width:2.5em;text-align:center;font-size:1.17em;font-weight:600;background:none;border:0;border-bottom:1px solid var(--linie);border-radius:0;padding:0;-moz-appearance:textfield;color-scheme:dark;user-select:text}#intro input::-webkit-inner-spin-button{-webkit-appearance:none}#intro .lb-wahl input:focus{outline:0;border-color:var(--bern)}.botwarnung{margin:-.2em 0 .7em;text-align:right;color:var(--bern)}.botwarnung:empty{display:none}
+#intro input::-webkit-inner-spin-button{-webkit-appearance:none}
 .lb-wahl .schritt>b{min-width:1.8em;text-align:center;font-size:1.17em;font-weight:600}.lb-wahl select{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 /* Eigenes Team, Strich in der Teamfarbe */
 .lb-team{display:flex;align-items:baseline;justify-content:space-between;gap:.3em 1.2em;margin:0 0 .8em}.lb-team>span{flex:none;color:var(--leise)}.lb-team .reiter{flex-wrap:wrap;gap:.1em 1.15em}
@@ -185,9 +185,6 @@ body.lobby-offen #intro:not([data-tab=spielen]){background:linear-gradient(270de
 #grafikSet .me-stufen{grid-template-columns:repeat(6,1fr)}#grafikSet .me-zeile{grid-template-columns:minmax(0,1fr) 15em 5.2em}#grafikSet .me-text{min-height:0;margin:.8em 0 1.1em}#grafikSet .zahlen{margin:0 0 1.3em}#grafikSet .zahlen b{font-size:2em}#grafikSet [hidden]{display:none}
 .me-reiter{display:flex;flex-wrap:wrap;gap:.2em 1.5em;margin-bottom:.5em}#menue .me-reiter button{padding:.35em 0;font-size:1.25em;font-weight:600;color:var(--leise);border-bottom:3px solid #0000}#menue .me-reiter button:hover{color:var(--weiss)}#menue .me-reiter button[aria-selected=true]{color:var(--weiss);border-color:var(--bern)}#menue .me-reiter .durchblick{margin-left:auto}#menue .me-reiter .durchblick[aria-pressed=true]{color:var(--bern)}
 #menue.durchblick{background:linear-gradient(90deg,#0000 0,#0000 22%,#050f14b8 34%,#050f14b8 78%,#0000 100%);-webkit-backdrop-filter:none;backdrop-filter:none}#menue.durchblick :is(.me-links,footer){opacity:0;pointer-events:none}
-.bots-tasten{display:flex;flex-wrap:wrap;gap:.5em;font-size:1.17em}#menue .bots-tasten .knopf{padding:.6em 1.1em}#menue .bots-tasten [data-bot=alle]{margin-left:auto}#menue #botsSet .knopf:disabled{opacity:.4;cursor:default}
-.bots-listen{margin-top:1em;font-size:1.1em}.bots-listen.zwei{display:grid;grid-template-columns:1fr 1fr;gap:0 2.4em;margin-top:0}.bots-listen h3{font-size:1.14em}
-.bots-zeile{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:1em;padding:.4em 0;border-top:1px solid var(--linie)}.bots-zeile span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bots-zeile small{color:var(--leise);font-variant-numeric:tabular-nums;white-space:nowrap}
 .me-text{min-height:2.8em;margin:1em 0 1.4em;font-size:1.1em;color:#cad6d3;max-width:36em}
 /* Tastenliste: zwei Spalten, je Zeile Handlung und Tasten */
 #help{margin-top:2.2em;columns:2;column-gap:3.4em}#help section{break-inside:avoid;margin-bottom:1.5em}#help h3{margin:0 0 .3em}

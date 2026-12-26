@@ -1,5 +1,6 @@
 // Zombie-Modus ohne Browser: Wellen, Einkauf, Niederschlagen, Aufhelfen, Wiederkehr, Beitritt, Spielende.
 // Start: node tools/test-zombies.mjs [Karte] (viertel, weisseshaus, bank, alcatraz, louvre) · Verlauf je Welle: LOG=1, Zufall: SEED=…, Runden bis Welle BIS=26 (sonst 5)
+import './probe.mjs';
 import assert from 'node:assert/strict';
 import { Scene } from 'three';
 import { GameServer } from '../src/net/gamelogic.js';

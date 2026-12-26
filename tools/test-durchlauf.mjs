@@ -18,8 +18,8 @@ const bild = async (n) => { if (!ORDNER) return; await w(() => new Promise(f => 
 const halten = async (tasten, ms) => { for (const k of tasten) await p.keyboard.down(k); await p.waitForTimeout(ms); const r = await w(() => { const m = __ww.me; return { x: m.pos.x, z: m.pos.z, v: Math.hypot(m.vel.x, m.vel.z), sprint: m.sprint, stance: m.stance }; }); for (const k of tasten) await p.keyboard.up(k); return r; };
 const speicher = () => w(() => ({ ...__ww.renderer.info.memory, programme: __ww.renderer.info.programs.length }));
 try {
-  await p.goto(`file://${HTML}?grafik=niedrig&test=1`);
-  await p.fill('#pname', 'Tester'); await p.fill('#bots', '12'); await p.waitForTimeout(1500); await bild('lobby');
+  await p.goto(`file://${HTML}?grafik=niedrig&test=1&bots=12`);
+  await p.fill('#pname', 'Tester'); await p.waitForTimeout(1500); await bild('lobby');
   await p.click('#startbtn'); await bis(() => __ww.me.id && document.querySelector('#intro.connected'), 'beigetreten');
   // Ohne Grafikkarte dauert ein Bild der Welt lange: nur jedes 90. zeichnen und vor jeder Aufnahme eins, die Spiellogik läuft in jedem Takt
   await w(() => { const g = __ww.grafik, r = g.render; let n = 0; g.render = (dt, s) => { const t = performance.now(); if (n++ % 90 === 0 || window.__bild) { r(dt, s); window.__bild = 0; window.__dauer = performance.now() - t; } }; });

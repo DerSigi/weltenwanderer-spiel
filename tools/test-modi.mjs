@@ -1,5 +1,6 @@
 // Spielarten der kleinen Karte ohne Browser: jede Art läuft mit Bots bis zum Ende (Sprengsatz: test-bombe.mjs). Start: node tools/test-modi.mjs [Spielart] [karte|Kennung]
 // Übungsbau auf einer Plattform hoch über der Insel: Mauern, ein Haus mit Tür, Treppe und Obergeschoss.
+import './probe.mjs';
 import assert from 'node:assert/strict';
 import { BoxGeometry, PlaneGeometry, Mesh } from 'three';
 import { GameServer } from '../src/net/gamelogic.js';

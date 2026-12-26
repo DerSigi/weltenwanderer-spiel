@@ -1,5 +1,6 @@
 // Niederschlagen, Wiederbeleben, Ausbluten, Team-Aus, Verbindungsabbruch und Sieg direkt in der Server-Logik.
 // Start: node tools/test-revive.mjs
+import './probe.mjs';
 import assert from 'node:assert/strict';
 import { Scene } from 'three';
 import { GameServer } from '../src/net/gamelogic.js';

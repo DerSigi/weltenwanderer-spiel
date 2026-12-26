@@ -90,7 +90,7 @@ body.lobby-offen #hud,body.lobby-offen #teampanel,body.lobby-offen #downbanner,b
 #lobbypanel .team{border-top:1px solid var(--linie);margin-top:.6em;padding-top:.45em;line-height:1.45;font-weight:600}#lobbypanel .team b{font-weight:600}
 #lobbypanel button{display:flex;align-items:center;justify-content:space-between;width:100%;margin-top:4px;padding:.5em .75em;font:600 1.05em var(--tech);color:var(--tinte);background:var(--weiss);border:0;cursor:pointer}
 #lobbypanel button.secondary{background:var(--flaeche2);color:var(--weiss)}#lobbypanel button:hover{background:var(--bern);color:var(--tinte)}#lobbypanel button:not(.secondary){padding:.5em .6em;font-size:1.6em;font-weight:700;text-transform:uppercase}#lobbypanel button:not(.secondary) kbd{font-size:.55em;background:#06161b26}
-#lobbypanel .botrow{display:flex;gap:4px}#lobbypanel .botrow label{flex:1;display:flex;align-items:center;justify-content:center;gap:.4em;cursor:text}#lobbypanel .botzahl{width:2.6em;font:inherit;font-weight:600;text-align:right;color:inherit;background:none;border:0;border-bottom:1px solid var(--bern);border-radius:0;padding:0;user-select:text}#lobbypanel .botzahl:focus{outline:0}#lobbypanel .botrow button.step{width:auto;flex:0 0 2.3em;justify-content:center}
+#lobbypanel .botrow{display:flex;gap:4px}#lobbypanel .botrow button.step{width:auto;flex:0 0 2.3em;justify-content:center}
 /* Ausgeschieden: eigene Anzeigen weg, beim Zuschauen auch die große Meldung */
 #hud.tot :is(#bottom,#ammolist,#medlist,#status,#gearlist,#synlist){visibility:hidden}#hud.schaut #death{display:none!important}
 #death{display:none;position:fixed;left:clamp(16px,4.2vw,120px);bottom:12vh;flex-direction:column;align-items:flex-start;font-size:clamp(14px,min(.95vw,1.69vh),30px);text-shadow:0 0 .8em #000c;animation:sicht .6s .5s backwards}
@@ -142,8 +142,7 @@ body.lobby-offen #hud,body.lobby-offen #teampanel,body.lobby-offen #downbanner,b
       <div><b id="lbMapName"></b><span class="info" id="lbMapInfo"></span></div></div>
     <div id="lbArten"></div>
     <div class="lb-wahl"><span class="sub" id="lbKlein" hidden>Kleine Karte, Wiedereinstieg</span><div class="reiter" id="lbModi" role="radiogroup" aria-label="Teamgröße"><button type="button" role="radio" data-mode="1">Solo</button><button type="button" role="radio" data-mode="2">Duos</button><button type="button" role="radio" data-mode="3">Trios</button><button type="button" role="radio" data-mode="4">Squads</button></div>
-      <select id="mode" aria-hidden="true" tabindex="-1"><option value="1">Solo</option><option value="2">Duos</option><option value="3">Trios</option><option value="4">Squads</option></select>
-      <div class="schritt"><label for="bots">Bots</label><button type="button" data-step="bots" data-dir="-1" aria-label="Ein Bot weniger">−</button><input id="bots" type="number" min="0" max="1000" step="1" value="8" inputmode="numeric"><button type="button" data-step="bots" data-dir="1" aria-label="Ein Bot mehr">+</button></div></div><p class="sub botwarnung" id="lbBotWarnung"></p><div id="lbTeam"></div>
+      <select id="mode" aria-hidden="true" tabindex="-1"><option value="1">Solo</option><option value="2">Duos</option><option value="3">Trios</option><option value="4">Squads</option></select></div><div id="lbTeam"></div>
     <button id="startbtn" class="haupt" type="submit"><b>Spielen</b><span id="startInfo"></span></button>
     <button type="button" id="vpnButton" hidden><b>Mit Freunden spielen</b><small>Tailscale: <span id="vpnBadge">Privat</span></small></button>
     <p id="mpinfo"></p>
