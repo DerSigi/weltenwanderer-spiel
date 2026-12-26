@@ -6,7 +6,9 @@ import * as THREE from 'three';
 import { SunLight } from 'three/examples/jsm/lights/SunLight.js';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { ssrUniforms } from './spiegelung.js';
-import { SONNE } from './himmel.js';
+import { SONNE, LICHT, DUNST_GLSL } from './himmel.js';
+import { stimmung } from './stimmung.js';
+import { createLuft } from './luft.js';
 import { createGas, GAS_GLSL } from './gas.js';
 import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
 import { STUFEN, STANDARD, eigeneStufe, persoenlich, pruefeWert, farbMatrix, lies, merke } from './grafikWerte.js';
@@ -32,14 +34,12 @@ export const EBENE_UMGEBUNG = 1;
 
 const VERT = 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.0,1.0); }';
 const NEBEL = `
-uniform mat4 uInvP; uniform mat4 uInvV; uniform vec3 uAuge; uniform vec3 uSonne; uniform float uDunst;
+uniform mat4 uInvP; uniform mat4 uInvV; uniform vec3 uAuge; uniform vec3 uSonne; uniform float uDunst; ${DUNST_GLSL}
 vec3 blick(vec2 uv,float d){ vec4 p=uInvP*vec4(uv*2.0-1.0,d*2.0-1.0,1.0); return p.xyz/p.w; }
 vec3 nebel(vec3 c, vec3 vp){
   vec3 w=(uInvV*vec4(vp,1.0)).xyz-uAuge; float l=length(w); vec3 r=w/l; float k=.012, y=clamp(r.y*l*k,-30.0,30.0);
   float saeule=abs(y)<1e-3?1.0:(1.0-exp(-y))/y; float od=l*uDunst*exp(-max(uAuge.y,0.0)*k)*saeule;
-  float f=1.0-exp(-od-l*uDunst*.12); float s=max(dot(r,uSonne),0.0);
-  vec3 fc=mix(vec3(.56,.60,.635),vec3(1.05,.90,.72),pow(s,4.0)*.7+.12)*.9+vec3(1.0,.78,.52)*pow(s,24.0)*.45;
-  return mix(c,fc,min(f,.97));
+  float f=1.0-exp(-od-l*uDunst*.12); return mix(c,dunstFarbe(r,uSonne),min(f,.97));
 }`;
 const pass = (frag, uniforms, defines = {}) => new FullScreenQuad(new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: 'varying vec2 vUv;\n' + frag, uniforms, defines, depthTest: false, depthWrite: false, toneMapped: false }));
 const rt = (w, h, o = {}) => new THREE.WebGLRenderTarget(Math.max(1, w | 0), Math.max(1, h | 0), { type: THREE.HalfFloatType, depthBuffer: false, ...o });
@@ -80,9 +80,13 @@ export function createGrafik(renderer, scene, camera, himmel) {
   const fuell = new THREE.HemisphereLight(0xe6e2da, 0x6a5f4c, 0.32); scene.add(fuell);
   for (const o of [sonne, fuell, himmel]) o.layers.enable(EBENE_UMGEBUNG); // sonst bliebe die Umgebungskarte schwarz (kein Himmel, kein Licht)
 
+  let st = stimmung('insel'); const luft = createLuft(scene); // treibende Blätter, Staub, Schnee
+
   // gemeinsame Uniforms (Objekte werden geteilt)
   const G = { tC: { value: null }, tD: { value: null }, tH: { value: null }, tAO: { value: null }, tB: { value: null }, tE: { value: null }, tW: { value: null },
-    uInvP: { value: new THREE.Matrix4() }, uInvV: { value: new THREE.Matrix4() }, uP: { value: new THREE.Matrix4() }, uAuge: { value: new THREE.Vector3() }, uSonne: { value: SONNE },
+    uInvP: { value: new THREE.Matrix4() }, uInvV: { value: new THREE.Matrix4() }, uP: { value: new THREE.Matrix4() }, uAuge: { value: new THREE.Vector3() }, uSonne: { value: SONNE }, uDunstF: LICHT.uDunstF, uDunstS: LICHT.uDunstS, uSonneF: LICHT.uSonneF,
+    // Bildton der Karte (stimmung.js)
+    uTonS: { value: new THREE.Vector3(1, 1, 1) }, uTonL: { value: new THREE.Vector3(1, 1, 1) }, uTon: { value: new THREE.Vector2(0.95, 0.2) },
     uDunst: { value: 0.00105 }, uPx: { value: new THREE.Vector2() }, uZeit: { value: 0 }, uDt: { value: 0.016 }, uSonneUv: { value: new THREE.Vector3() }, tGas: { value: null }, uImGas: { value: 0 }, uSprung: { value: 1 }, uZiel: { value: 0 }, uUnter: { value: 0 },
     // Bildwerte aus dem Menü, 1 bzw. 0 = unverändert
     uHell: { value: 1 }, uDunkel: { value: 0 }, uKontrast: { value: 1 }, uSatt: { value: 1 }, uTemp: { value: 0 }, uScharf: { value: 1 }, uBloom: { value: 1 }, uKorn: { value: 1 }, uRand: { value: 1 }, uSaum: { value: 1 }, uFarbe: { value: new THREE.Matrix3() }, uRoh: { value: 0 }, tFertig: { value: null } };
@@ -108,7 +112,7 @@ export function createGrafik(renderer, scene, camera, himmel) {
   // Belichtung folgt dem Bild nur wenig und langsam: Wer aus einem Haus tritt, soll draußen dasselbe Licht sehen wie durch die Tür. Räume sind über ihr Material hell genug (detail.js, vZus.x).
   const mess = pass(`uniform sampler2D tW,tE; uniform float uDt,uSprung; void main(){ float s=0.,g=0.; for(int y=0;y<8;y++)for(int x=0;x<12;x++){ vec2 u=(vec2(x,y)+.5)/vec2(12.,8.); float w=1.-.7*length(u-.5); s+=log(max(dot(textureLod(tW,u,0.).rgb,vec3(.21,.72,.07)),.004))*w; g+=w; }
       float z=clamp(.74*pow(.30/exp(s/g)/.74,.3),.5,1.05); float a=textureLod(tE,vec2(.5),0.).r; gl_FragColor=vec4(uSprung>.5?z:mix(a,z,1.-exp(-uDt*.8)),0.,0.,1.); }`, G);
-  const ende = pass(`uniform sampler2D tC,tD,tH,tAO,tB,tE,tGas; uniform float uImGas; uniform vec3 uSonneUv; uniform float uZeit,uZiel,uUnter,uHell,uDunkel,uKontrast,uSatt,uTemp,uScharf,uBloom,uKorn,uRand,uSaum,uRoh; uniform mat3 uFarbe; uniform vec2 uPx; ${NEBEL}
+  const ende = pass(`uniform sampler2D tC,tD,tH,tAO,tB,tE,tGas; uniform float uImGas; uniform vec3 uSonneUv; uniform float uZeit,uZiel,uUnter,uHell,uDunkel,uKontrast,uSatt,uTemp,uScharf,uBloom,uKorn,uRand,uSaum,uRoh; uniform mat3 uFarbe; uniform vec2 uPx; uniform vec3 uTonS,uTonL,uSonneF; uniform vec2 uTon; ${NEBEL}
     vec3 film(vec3 v){ v=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777)*v; v=(v*(v+.0245786)-.000090537)/(v*(.983729*v+.4329510)+.238081);
       return clamp(mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602)*v,0.,1.); }
     float h1(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
@@ -129,11 +133,11 @@ export function createGrafik(renderer, scene, camera, himmel) {
         c=davor; }
       if(uUnter>.5) c=mix(c*vec3(.35,.62,.62),vec3(.02,.09,.1),1.-exp(v.z*.16));
       // Lichtschein der Sonne durch Lücken
-      if(uSonneUv.z>0.){ vec2 u=vUv,s=(uSonneUv.xy-vUv)/14.; float a=0.; for(int i=0;i<14;i++){ u+=s*(.7+.6*h1(gl_FragCoord.xy)); a+=step(2000.,textureLod(tH,clamp(u,0.,1.),0.).a); } c+=vec3(1.,.74,.46)*a/14.*uSonneUv.z*.34*gift.a*exp(-length((uSonneUv.xy-vUv)*vec2(uPx.y/uPx.x,1.))*2.3); }
+      if(uSonneUv.z>0.){ vec2 u=vUv,s=(uSonneUv.xy-vUv)/14.; float a=0.; for(int i=0;i<14;i++){ u+=s*(.7+.6*h1(gl_FragCoord.xy)); a+=step(2000.,textureLod(tH,clamp(u,0.,1.),0.).a); } c+=uSonneF*.52*a/14.*uSonneUv.z*.34*gift.a*exp(-length((uSonneUv.xy-vUv)*vec2(uPx.y/uPx.x,1.))*2.3); }
       vec3 b=textureLod(tB,vUv,0.).rgb; c=mix(c,b*gift.a+gift.rgb,.075*uBloom); if(uImGas>0.) c*=mix(vec3(1.),vec3(.62,.74,.22),uImGas*smoothstep(.06,.5,r2)*.8);
-      c*=textureLod(tE,vec2(.5),0.).r*1.28*uHell; c*=1.-r2*.62*uRand;
-      c=film(c); float l=dot(c,vec3(.2126,.7152,.0722)); float gruen=smoothstep(.0,.22,min(c.r,c.g)-c.b)*step(c.r*.86,c.g)*gift.a; c=mix(vec3(l),c,.86-.26*gruen)*(1.-.17*gruen); // etwas entsättigt, warme Lichter
-      c=mix(c*vec3(.99,1.0,1.012),c*vec3(1.025,1.,.965),smoothstep(.06,.7,l)); c=mix(c,c*c*(3.-2.*c),.16);
+      c*=textureLod(tE,vec2(.5),0.).r*1.72*uHell; c*=1.-r2*.62*uRand;
+      c=film(c); float l=dot(c,vec3(.2126,.7152,.0722)); float gruen=smoothstep(.0,.22,min(c.r,c.g)-c.b)*step(c.r*.86,c.g)*gift.a; c=mix(vec3(l),c,uTon.x-.24*gruen)*(1.-.14*gruen); // Laub gedämpft, damit es neben Stein und Haut nicht giftig wirkt
+      c*=mix(uTonS,uTonL,smoothstep(.04,.62,l)); c=mix(c,c*c*(3.-2.*c),uTon.y); // Schatten und Lichter im Ton der Karte
       c=max(mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,uSatt),0.)*(1.+uTemp*vec3(.14,.01,-.16)); c=clamp(uFarbe*c,0.,1.);
       c*=1.+uDunkel*1.5*exp(-8.*dot(c,vec3(.2126,.7152,.0722))); c=clamp(.18*pow(c/.18,vec3(uKontrast)),0.,1.); // Kontrast um mittleres Grau
       gl_FragColor=vec4(c,1.); 
@@ -168,7 +172,7 @@ export function createGrafik(renderer, scene, camera, himmel) {
   function seiteZeichnen(i) {
     const [x, y, z, a, b, c] = RICHT[i]; umCam.position.copy(umMitte); umCam.up.set(a, b, c); umCam.lookAt(umMitte.x + x, umMitte.y + y, umMitte.z + z); umCam.updateMatrixWorld();
     const auto = renderer.shadowMap.autoUpdate, hp = himmel.position.clone(), sd = himmel.material.uniforms.showSunDisc, nt = himmel.material.uniforms.uNeutral, nw = nt.value, ss = ssrUniforms.uSSR.value;
-    renderer.shadowMap.autoUpdate = false; himmel.position.copy(umMitte); sd.value = 0; nt.value = 0.8; ssrUniforms.uSSR.value = 0;
+    renderer.shadowMap.autoUpdate = false; himmel.position.copy(umMitte); sd.value = 0; nt.value = st.neutral; ssrUniforms.uSSR.value = 0;
     renderer.setRenderTarget(wuerfel, i); renderer.clear(); renderer.render(scene, umCam);
     renderer.shadowMap.autoUpdate = auto; himmel.position.copy(hp); sd.value = 1; nt.value = nw; ssrUniforms.uSSR.value = ss;
   }
@@ -193,7 +197,8 @@ export function createGrafik(renderer, scene, camera, himmel) {
     // Die Endpunkte liegen bereits gefiltert vor. Nur Zwischenbilder brauchen ein Mischziel.
     blende = hart ? 1 : 0;
     scene.environment = (hart ? umNeu : umAlt).texture;
-    scene.environmentIntensity = 1.12; umBereit = true;
+    scene.environmentIntensity = 1.65; // Schatten hell genug, dass niemand darin verschwindet
+    umBereit = true;
   }
   function umgebungAnlegen() {
     if (!wuerfel || wuerfel.width !== Q.umgebung) { wuerfel?.dispose(); wuerfel = new THREE.WebGLCubeRenderTarget(Q.umgebung, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); seite = -1; umOrt.x = Infinity; }
@@ -246,6 +251,11 @@ export function createGrafik(renderer, scene, camera, himmel) {
     /** Persönlichen Wert (Bildfarben, Kamera, Bildrate) ändern, unabhängig von der Stufe. */
     setBild(k, v) { bildwerte[k] = pruefeWert(k, v, STANDARD[k]); merke(SPEICHER_BILD, bildwerte); bildSetzen(); for (const f of bildHorcher) f(bildwerte); },
     onBild(fn) { bildHorcher.push(fn); fn(bildwerte); },
+    /** Lichtstimmung einer Karte (stimmung.js): Sonne, Himmel, Dunst, Bildton. Vor `neueWelt` aufrufen. */
+    setStimmung(id) {
+      st = stimmung(id); himmel.setze(st); luft.setze(st.luft); sonne.position.copy(SONNE); sonne.color.set(st.licht[0]); sonne.intensity = st.licht[1]; fuell.color.set(st.fuell[0]); fuell.groundColor.set(st.fuell[1]); fuell.intensity = st.fuell[2];
+      G.uDunst.value = 0.00105 * st.dunst; G.uTonS.value.fromArray(st.ton.schatten); G.uTonL.value.fromArray(st.ton.lichter); G.uTon.value.set(st.ton.satt, st.ton.kontrast); fernKarte = null;
+    },
     /** Nach Kartenwechsel: Umgebungskarte sofort neu aufnehmen. */
     neueWelt(terrain) { if (terrain) giftgas.neueWelt(terrain); umOrt.x = Infinity; seite = -1; umBereit = false; renderer.shadowMap.needsUpdate = true; },
     groesse,
@@ -257,11 +267,11 @@ export function createGrafik(renderer, scene, camera, himmel) {
       renderer.setRenderTarget(bild); const fertig = renderer.compileAsync(scene, camera); renderer.setRenderTarget(null); await fertig;
     },
     render(dt = 0.016, sofort = false) {
-      zeit += dt; renderer.info.reset(); camera.updateMatrixWorld(); if (!bild) groesse();
+      zeit += dt; renderer.info.reset(); camera.updateMatrixWorld(); if (!bild) groesse(); himmel.malen(renderer, Q.himmel);
       messen(dt);
       messung.teil('umgebung', true); umgebung(sofort || !umBereit, dt);
       ssrUniforms.uVorbild.value = halb.texture; ssrUniforms.uSSR.value = G.uSprung.value ? 0 : Q.ssr;
-      schattenPlanen(camera, sofort);
+      schattenPlanen(camera, sofort); luft.update(dt, camera, grafik.dachUeber, hoehe);
       messung.teil('welt', true); renderer.setRenderTarget(bild); renderer.clear(); renderer.render(scene, camera); messung.teil('nach', true);
       G.uInvP.value.copy(camera.projectionMatrixInverse); G.uInvV.value.copy(camera.matrixWorld); G.uP.value.copy(camera.projectionMatrix); G.uAuge.value.setFromMatrixPosition(camera.matrixWorld);
       VP.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
@@ -299,6 +309,6 @@ export function createGrafik(renderer, scene, camera, himmel) {
     gemessen += dt; bilder++; if (gemessen < 2) return; const fps = bilder / gemessen; gemessen = bilder = 0; langsam = fps < Math.min(bildwerte.mindest, (bildwerte.grenze || 1e3) * 0.85) ? langsam + 1 : 0;
     const namen = Object.keys(STUFEN), i = namen.indexOf(stufe); if (langsam >= 3 && i > 0) { langsam = -2; grafik.setStufe(namen[i - 1], false); }
   }
-  anwenden(); bildSetzen(); addEventListener('resize', groesse);
+  anwenden(); bildSetzen(); grafik.setStimmung('insel'); addEventListener('resize', groesse);
   return grafik;
 }

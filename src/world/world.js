@@ -10,7 +10,8 @@ import * as farm from '../buildings/farm.js';
 import * as L from '../buildings/landmarks.js';
 import * as nature from '../nature/nature.js';
 import { bodenTextur, createGras } from './gras.js';
-import { createWasser } from './wasser.js';
+import { createWasser, createUmland } from './wasser.js';
+import { stimmung } from '../render/stimmung.js';
 import { wind } from '../nature/laub.js';
 import { baueStadt } from './stadt.js';
 import { Nahverkehr } from './nahverkehr.js';
@@ -285,9 +286,10 @@ scene.add(terrain);
 
 // Wasser: durchsichtig am Ufer, spiegelt Landschaft und Himmel, Wellen und Schaum (src/world/wasser.js)
 const boden = collisionOnly ? null : bodenTextur(terrain, placed, pads);
-const water = collisionOnly ? new THREE.Mesh(new THREE.PlaneGeometry(8000, 8000)) : createWasser(boden, EX ? new THREE.Color(EX.colors[0]).multiplyScalar(0.35) : new THREE.Color(palette.water));
+const STIMMUNG = stimmung(MAP_ID);
+const water = collisionOnly ? new THREE.Mesh(new THREE.PlaneGeometry(8000, 8000)) : STIMMUNG.umland ? createUmland(STIMMUNG.umland) : createWasser(boden, STIMMUNG.wasser);
 water.rotation.x = -Math.PI / 2; water.position.y = WATER_LEVEL; water.receiveShadow = true;
-if (!collisionOnly) animated.push((t) => { water.userData.zeit(t); });
+if (!collisionOnly) animated.push((t) => { water.userData.zeit?.(t); });
 const gras = collisionOnly ? null : createGras(boden, VEGETATION[EX?.id]?.grass ?? 1);
 if (gras) scene.add(gras);
 scene.add(water);

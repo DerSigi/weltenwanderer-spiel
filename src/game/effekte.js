@@ -3,7 +3,7 @@
 // Gezeichnet wird ins HDR-Bild (Werte über 1 überstrahlen), Tone Mapping und Nebel folgen in src/render/grafik.js.
 import * as THREE from 'three';
 import { ssrUniforms } from '../render/spiegelung.js';
-import { SONNE } from '../render/himmel.js';
+import { SONNE, LICHT } from '../render/himmel.js';
 import { heightAt, WATER_LEVEL } from '../world/terrain.js';
 
 const R = Math.random, spanne = (a, b) => a + (b - a) * R();
@@ -37,7 +37,7 @@ function rauschen() {
 export const ART = { RAUCH: 0, FLAMME: 1, FUNKE: 2, BROCKEN: 3, SCHEIN: 4, STRAHL: 5, TROPFEN: 6, RING: 7, FONTAENE: 8, BLITZ: 9, SPLITTER: 10, FEUERBALL: 11 };
 const FELDER = 20; // Zahlen je Partikel
 const P_VERT = `
-attribute vec4 aPos,aVel,aForm,aFarbe,aArt; uniform float uZeit; uniform vec3 uWind; uniform sampler2D uVorbild;
+uniform vec3 uSonneR; attribute vec4 aPos,aVel,aForm,aFarbe,aArt; uniform float uZeit; uniform vec3 uWind; uniform sampler2D uVorbild;
 varying vec2 vQ; varying vec4 vF; varying vec4 vI; varying float vZ; varying vec3 vSonne; varying vec2 vDreh; varying float vNah;
 void main(){
   float t=uZeit-aPos.w, k=t/aVel.w; int art=int(aArt.x+.5);
@@ -52,11 +52,11 @@ void main(){
   else if(strahl){ vec3 a=(viewMatrix*vec4(aVel.xyz,0.0)).xyz; vec3 o=mv.xyz+a*(q.y*.5+.5); vec3 q3=cross(normalize(a),normalize(o)); float l=length(q3); mv.xyz=o+q3/max(l,.05)*q.x*s; vF.a*=smoothstep(.02,.4,l)*.9+.1; }
   else if(aArt.z>0.0){ vec3 a=(viewMatrix*vec4(v,0.0)).xyz; float l=length(a.xy); vec2 d=l>1e-4?a.xy/l:vec2(0.0,1.0); float len=max(s,l*aArt.z), br=max(s,px*.75); vF.a*=min(1.0,s/br*1.25); mv.xy+=d*q.y*len+vec2(-d.y,d.x)*q.x*br; }
   else { float w0=aArt.y*6.283+aArt.w*t, c=cos(w0), si=sin(w0); float br=max(s,px*.6); if(s<br) vF.a*=s/br; mv.xy+=mat2(c,si,-si,c)*q*br; vDreh=vec2(c,si); }
-  vZ=-mv.z; vNah=smoothstep(.06,art==0?.55:.2,vZ); vSonne=(viewMatrix*vec4(${SONNE.toArray().map(x => x.toFixed(4)).join(',')},0.0)).xyz; gl_Position=projectionMatrix*mv;
+  vZ=-mv.z; vNah=smoothstep(.06,art==0?.55:.2,vZ); vSonne=(viewMatrix*vec4(uSonneR,0.0)).xyz; gl_Position=projectionMatrix*mv;
 }`;
 const P_FRAG = `
-uniform sampler2D uVorbild,uRausch; varying vec2 vQ; varying vec4 vF; varying vec4 vI; varying float vZ; varying vec3 vSonne; varying vec2 vDreh; varying float vNah;
-vec3 licht(vec3 n){ float l=clamp(dot(n,vSonne)*.6+.4,0.0,1.0)*(1.0-clamp((vI.x-floor(vI.x+.5))*2.5,0.0,1.0)); return vec3(.40,.46,.55)*(.75+.25*n.y)+vec3(1.62,1.36,1.08)*l; }
+uniform sampler2D uVorbild,uRausch; uniform vec3 uSonneF,uHimmelF; varying vec2 vQ; varying vec4 vF; varying vec4 vI; varying float vZ; varying vec3 vSonne; varying vec2 vDreh; varying float vNah;
+vec3 licht(vec3 n){ float l=clamp(dot(n,vSonne)*.6+.4,0.0,1.0)*(1.0-clamp((vI.x-floor(vI.x+.5))*2.5,0.0,1.0)); return uHimmelF*(.75+.25*n.y)+uSonneF*l; }
 vec3 glut(float h){ return mix(mix(vec3(.55,.06,.01),vec3(1.0,.34,.06),smoothstep(0.0,.4,h)),vec3(1.0,.80,.48),smoothstep(.35,1.0,h)); }
 void main(){
   int art=int(vI.x+.5); float k=vI.z, saat=vI.y, r=length(vQ), a=0.0; vec3 c=vF.rgb; bool hell=false;
@@ -98,7 +98,7 @@ export class Partikel {
     this.buf = new THREE.InstancedInterleavedBuffer(new Float32Array(max * FELDER), FELDER, 1); this.buf.setUsage(THREE.DynamicDrawUsage); this.d = this.buf.array;
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', quad()); g.setIndex([0, 1, 2, 0, 2, 3]);
     ['aPos', 'aVel', 'aForm', 'aFarbe', 'aArt'].forEach((n, j) => g.setAttribute(n, new THREE.InterleavedBufferAttribute(this.buf, 4, j * 4))); g.instanceCount = 0;
-    this.u = { uZeit: { value: 0 }, uWind: { value: new THREE.Vector3(0.35, 0.12, 0.2) }, uRausch: { value: rauschen() }, uVorbild: ssrUniforms.uVorbild };
+    this.u = { uZeit: { value: 0 }, uWind: { value: new THREE.Vector3(0.35, 0.12, 0.2) }, uRausch: { value: rauschen() }, uVorbild: ssrUniforms.uVorbild, uSonneR: LICHT.uSonneR, uSonneF: LICHT.uSonneF, uHimmelF: LICHT.uHimmelF };
     const m = new THREE.ShaderMaterial({ vertexShader: P_VERT, fragmentShader: P_FRAG, uniforms: this.u, transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide,
       blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
     this.netz = new THREE.Mesh(g, m); this.netz.frustumCulled = false; this.netz.renderOrder = 8; this.netz.visible = false; this.netz.matrixAutoUpdate = false; scene.add(this.netz);
