@@ -2353,7 +2353,7 @@ function finishShot() {
     document.body.prepend(img); renderer.domElement.style.visibility = 'hidden';
   }
 }
-if (params.has('test')) window.__ww = { geschehen, musik, inventar, inventarFenster, truhenklang, rolltreppen, nahverkehr, geraete, zerstoerung, aufgabe, messung, schiessstand, sound, bombenklang, schadenklang, onNet, egoWaffe, nahkampf, switchSlot, currentWeapon, schritt: (n) => { for (let i = 0; i < n; i++) update(1 / 30, 5 + i / 30); minimap.sofort(); }, karte: () => teamMap.open(), me, get modus() { return modus; }, game, remotes, grafik, renderer, scene, camera, fahrzeuge, lobby, ehrung, wiederholung, killcam, items, containers, heightAt, keys, update, interaktiv, get world() { return world; }, get net() { return net; }, get col() { return col; } }; // für tools/test-durchlauf.mjs
+if (params.has('test')) window.__ww = { Fortschritt, geschehen, musik, inventar, inventarFenster, truhenklang, rolltreppen, nahverkehr, geraete, zerstoerung, aufgabe, messung, schiessstand, sound, bombenklang, schadenklang, onNet, egoWaffe, nahkampf, switchSlot, currentWeapon, schritt: (n) => { for (let i = 0; i < n; i++) update(1 / 30, 5 + i / 30); minimap.sofort(); }, karte: () => teamMap.open(), me, get modus() { return modus; }, game, remotes, grafik, renderer, scene, camera, fahrzeuge, lobby, ehrung, wiederholung, killcam, items, containers, heightAt, keys, update, interaktiv, get world() { return world; }, get net() { return net; }, get col() { return col; } }; // für tools/test-durchlauf.mjs
 if (SHOT) {
   // Testmodus: ?shot=x,z,yaw,pitch,höhe[&demo=fp|bus|fall|glide][&sim=Tasten:Frames:yaw]
   const [x, z, yw, pt, hh] = SHOT.split(',').map(Number);
