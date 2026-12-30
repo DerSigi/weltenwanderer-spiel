@@ -1,11 +1,11 @@
 // Prüft den Discord-Bot an einem nachgebauten Discord-Server, ohne Netz und ohne Token: node tools/test-discord.mjs
 import assert from 'node:assert/strict'; import fs from 'node:fs'; import http from 'node:http'; import os from 'node:os'; import path from 'node:path'; import { execFileSync } from 'node:child_process';
-import { AUFBAU, BOT_RECHTE, ROLLEN, einrichten, melden, nachricht, verbinde } from './discord.mjs';
+import { AUFBAU, BOT_RECHTE, ROLLEN, alsIssue, einrichten, fehler, melden, nachricht, verbinde } from './discord.mjs';
 import { neues } from './neues.mjs';
 
 // --- Nachgebautes Discord: merkt sich alles und prüft die Grenzen der echten Schnittstelle ---
 const BOT = 'b1', darf = (r) => (BigInt(r || 0) & ~BigInt(BOT_RECHTE)) === 0n;
-const welt = { guilds: [], rollen: [], kanaele: [], posts: {}, bot: { id: BOT, avatar: null }, schreibend: 0, stoerung: [] }; let nr = 100;
+const welt = { guilds: [], rollen: [], kanaele: [], posts: {}, bot: { id: BOT, avatar: null }, schreibend: 0, stoerung: [], flags: 0, mitglieder: {}, gesetzt: {} }; let nr = 100;
 const dienst = http.createServer(async (q, a) => {
   const teile = []; for await (const t of q) teile.push(t);
   const roh = Buffer.concat(teile), sende = (s, d) => { a.writeHead(s, { 'content-type': 'application/json' }); a.end(JSON.stringify(d)); };
@@ -17,7 +17,15 @@ const dienst = http.createServer(async (q, a) => {
   if (q.method !== 'GET') welt.schreibend++;
   const p = q.url.split('?')[0], w = `${q.method} ${p}`; let m;
   if (w === 'GET /users/@me/guilds') return sende(200, welt.guilds);
-  if (w === 'GET /applications/@me') return sende(200, { id: 'app7' });
+  if (w === 'GET /applications/@me') return sende(200, { id: 'app7', flags: welt.flags });
+  if (w === 'PATCH /applications/@me') { assert.equal(d.flags & ~(1 << 19), welt.flags, 'nur diese eine Freigabe'); welt.flags = d.flags; return sende(200, {}); }
+  if (w === 'GET /guilds/g1') return sende(200, { id: 'g1', owner_id: 'kai' });
+  if ((m = /^\/guilds\/g1\/members\/(\w+)$/.exec(p))) return welt.mitglieder[m[1]] ? sende(200, { roles: welt.mitglieder[m[1]] }) : sende(404, { message: 'Unknown Member' });
+  if ((m = /^\/channels\/(\d+)\/messages\/(\d+)\/reactions\/([^/]+)(\/@me)?$/.exec(p))) {
+    const n = welt.posts[m[1]].find(x => x.id === m[2]), e = decodeURIComponent(m[3]), wer = n.wer ||= {};
+    if (!m[4]) return sende(200, (wer[e] || []).map(id => ({ id })));
+    (wer[e] ||= []).push(BOT); n.reactions = Object.entries(wer).map(([name, l]) => ({ emoji: { name }, count: l.length, me: l.includes(BOT) })); a.writeHead(204); return a.end();
+  }
   if (w === 'GET /users/@me') return sende(200, welt.bot);
   if (w === 'PATCH /users/@me') { welt.bot.avatar = 'x'; return sende(200, welt.bot); }
   if (w === 'PATCH /guilds/g1') { assert.match(d.icon, /^data:image\/png;base64,/); welt.guilds[0].icon = 'x'; return sende(200, {}); }
@@ -32,7 +40,7 @@ const dienst = http.createServer(async (q, a) => {
   if ((m = /^\/channels\/(\d+)\/messages(?:\/(\d+))?$/.exec(p))) {
     const liste = welt.posts[m[1]] ||= [];
     if (q.method === 'GET') return sende(200, liste);
-    for (const e of d.embeds) {
+    for (const e of d.embeds || []) {
       assert(e.title.length <= 256 && e.description.length <= 4096 && (e.footer?.text || '').length <= 2048 && e.title.length + e.description.length + (e.footer?.text || '').length <= 6000, 'zu lang für Discord');
       assert.equal(!!e.image, datei, 'Bild und Anhang gehören zusammen'); assert(!/<#undefined>/.test(e.description), 'Verweis auf einen Kanal, den es nicht gibt');
     }
@@ -101,6 +109,25 @@ try {
   assert.equal(sprung.description, 'Du springst höher, \\_fast\\_ 2 m.'); assert(sprung.image); assert.equal(sprung.footer.text, 'Balance'); assert.match(zwei.description, /\*\*Eins\*\*\nA\.\n\n\*\*Zwei\*\*\nB\./);
   posts('neuigkeiten').splice(1, 1); assert.equal(await melden(api, '', o, still), 0, 'eine von Hand gelöschte Meldung kommt nicht wieder');
   posts('neuigkeiten').unshift({ id: '9', author: { id: 'kai' }, embeds: [{ timestamp: '2099-01-01T00:00:00Z' }] }); pr({ 'src/a.js': '4' }, '**Drei**: **Patch Notes:** C.'); assert.equal(await melden(api, '', o, still), 1, 'fremde Nachrichten zählen nicht');
+
+  // Fehlermeldungen: gesehen, angenommen, genau ein Issue
+  assert(welt.flags & 1 << 19, 'einrichten gibt das Lesen frei');
+  const issues = []; let kaputt = false;
+  const gh = async (methode, pfad, d) => { if (methode === 'GET') { assert.match(pfad, /labels=discord&state=all/); return [...issues]; } const i = { number: issues.length + 1, html_url: 'https://github.com/x/y/issues/' + (issues.length + 1), ...d }; issues.push(i); if (kaputt) welt.stoerung.push([403, { message: 'weg' }]); return i; };
+  const los = () => fehler(api, '', o, still, gh), entw = welt.rollen.find(r => r.name === 'Entwickler').id; welt.mitglieder = { krewan: [entw], spieler: ['99'] };
+  const meldung = (content, mehr = {}) => { const n = { id: String(++nr), type: 0, author: { id: 'spieler' }, content, attachments: [], ...mehr }; (welt.posts[kanal('fehler-melden').id] ||= []).unshift(n); return n; };
+  const annehmen = (n, wer) => { ((n.wer ||= {})['✅'] ||= []).push(wer); n.reactions = Object.entries(n.wer).map(([name, l]) => ({ emoji: { name }, count: l.length, me: l.includes(BOT) })); };
+  const hat = (n, e) => !!n.wer?.[e]?.includes(BOT), antworten = () => posts('fehler-melden').filter(n => n.author.id === BOT);
+  const m1 = meldung('Tür in Luxor klemmt\nIch komme nicht mehr raus.'), m2 = meldung('Noch einer'), plausch = meldung('Bei mir auch', { type: 19 });
+  assert.equal(await los(), 0); assert(hat(m1, '👀') && hat(m2, '👀') && !hat(plausch, '👀'), 'nur neue Meldungen gelten als gesehen'); assert.equal(issues.length, 0, 'ohne Annahme kein Issue');
+  annehmen(m1, 'spieler'); annehmen(m1, 'weggegangen'); assert.equal(await los(), 0, 'Spieler können nicht annehmen');
+  annehmen(m1, 'krewan'); annehmen(m2, 'kai'); assert.equal(await los(), 2, 'Entwickler und Besitzer schon');
+  assert.equal(issues[0].title, 'Discord: Tür in Luxor klemmt'); assert.deepEqual(issues[0].labels, ['bug', 'discord']); assert.match(issues[0].body, /> Ich komme nicht mehr raus\./); assert(!/spieler/.test(issues[0].body), 'kein Name im öffentlichen Repo');
+  assert.equal(antworten().length, 2); assert.equal(antworten().at(-1).message_reference.message_id, m1.id); assert.match(antworten().at(-1).content, /issues\/1/); assert(hat(m1, '📌'));
+  assert.equal(await los(), 0); assert.equal(issues.length, 2); assert.equal(antworten().length, 2, 'nichts doppelt');
+  const m3 = meldung('', { attachments: [{}] }); annehmen(m3, 'kai'); kaputt = true; await assert.rejects(los(), /403/); kaputt = false; assert.equal(await los(), 0, 'abgebrochener Lauf: Issue wird wiedergefunden'); assert.equal(issues.length, 3); assert(hat(m3, '📌')); assert.match(issues[2].title, /nur mit Bild/); assert.match(issues[2].body, /Ein Anhang/);
+  const boese = alsIssue({ content: '@DerSigi <@123> <!-- geheim --> ![x](http://a.b/c.png) ' + 'lang '.repeat(500) }, 'L'); assert(!/@DerSigi|<@|<!--|!\[x/.test(boese.title + boese.body), 'fremder Text ist entschärft'); assert(boese.title.length <= 110);
+  welt.flags = 0; await assert.rejects(los(), /keine Nachrichten lesen/); welt.flags = 1 << 18; assert.equal(await los(), 0);
 
   // Sehr viele und sehr lange Punkte, und alle echten Einträge des Spiels
   const lang = nachricht({ zeit: 1, version: '9.9', punkte: Array.from({ length: 30 }, (_, i) => ['Punkt ' + i, '*'.repeat(3000), {}]) }, o).daten.embeds[0]; assert(lang.description.length <= 4096); assert.match(lang.description, /weitere/);
