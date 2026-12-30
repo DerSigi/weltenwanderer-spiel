@@ -475,7 +475,7 @@ export function createLobby({ onLook, onEmote, poseOf, sound = null, renderer = 
   }
   $('lbEquip').addEventListener('click', () => { if (lobby.kiste) { lobby.preview = lobby.emoteId = null; rebuild(); spinner.start(F.kistenInhalt(lobby.kiste).alle, kisteById(lobby.kiste)); return; } const id = gewaehlt(); if (!id) return; const u = F.unlockInfo(id, F.stats(), lobby.kat); if (u.preis && !u.frei) kaufe(id); else equip(id); });
   lobby.punkteNeu = () => { hudPunkte(); if (auswahl()) hudSpind(); };
-  function hudPunkte() { $('lbShopTab').textContent = F.punkte() || ''; hudAufgaben(); }
+  function hudPunkte() { $('lbShopTab').textContent = F.punkte() ? F.punkteZahl() : ''; hudAufgaben(); }
   function hudAufgaben() { $('lbAufTab').textContent = (neueStempel() + (+offeneAufgaben() || 0)) || ''; $('lbHeute').innerHTML = aufgabenKurz(); }
 
   // ---------- Fortschritt ----------

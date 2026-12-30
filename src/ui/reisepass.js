@@ -45,7 +45,7 @@ export function createReisepass({ el, esc, name, clan, foto, ausweis }) {
   return {
     zeigen() {
       const s = F.stats(), h = Math.floor(s.minuten / 60), orte = s.orte || {}, alt = gesehen.lies(), da = MAPS.filter(m => stempelStufe(orte[m.id])), n = name(), c = clan();
-      const zahlen = [['Runden', s.matches], ['Siege', s.siege], ['Eliminierungen', s.kills], ['Spielzeit', h ? `${ganz(h)} Std.` : `${s.minuten} Min.`], ['Siegpunkte', F.punkte()], ['EP gesamt', s.ep]], meist = (o, w) => Object.entries(o).sort((a, b) => w(b[1]) - w(a[1])).find(x => w(x[1]) > 0)?.[0];
+      const zahlen = [['Runden', s.matches], ['Siege', s.siege], ['Eliminierungen', s.kills], ['Spielzeit', h ? `${ganz(h)} Std.` : `${s.minuten} Min.`], ['Siegpunkte', F.punkte() === Infinity ? '∞' : F.punkte()], ['EP gesamt', s.ep]], meist = (o, w) => Object.entries(o).sort((a, b) => w(b[1]) - w(a[1])).find(x => w(x[1]) > 0)?.[0];
       const ort = meist(orte, w => w[0]), art = meist(s.stat.m, w => w.n), lieber = [['Lieblingswelt', ort ? MAPS.find(m => m.id === ort)?.name : ''], ['Lieblingsspiel', art ? modusById(art).name : '']].filter(x => x[1]);
       let nr = 0; const liste = [...MAPS].sort((a, b) => stempelStufe(orte[b.id]) - stempelStufe(orte[a.id]));
       el.innerHTML = `<div class="pass"><section><h3>Reisepass<small>der Weltenwanderer</small></h3>

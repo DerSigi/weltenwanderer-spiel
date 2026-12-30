@@ -12,6 +12,14 @@ for (const k of F.kisten()) assert.ok(!F.kistenInhalt(k.id).alle.some(x => x.s.i
 F.uebernehmen({ messer: ID, kauf: ['messer:' + ID], ts: Date.now() + 1e6 }); assert.equal(F.getAuswahl('messer'), 'feldmesser');
 Konto.abmelden(); await Konto.anmelden('sIgI', 'geheim123', { neu: true }); F.setName('sIgI'); assert.ok(F.unlockInfo(ID, undefined, 'messer').frei); F.setAuswahl('messer', ID); assert.equal(F.getAuswahl('messer'), ID);
 Konto.abmelden(); F.setName('Sigi'); assert.equal(F.getAuswahl('messer'), 'feldmesser', 'nach dem Abmelden weg');
+// Endlos Siegpunkte: nur angemeldet als Sigi. Alles lässt sich kaufen, der Stand sinkt nie, und jeder Kauf übersteht Speichern und Abgleich mit dem Host
+assert.ok(F.punkte() < Infinity, 'Gast mit dem Namen Sigi'); await Konto.anmelden('Torben', 'geheim123', { neu: true }); F.setName('Torben'); assert.equal(F.punkte(), 0); assert.equal(F.punkteZahl(), '0');
+await Konto.anmelden('Sigi', 'geheim123'); F.setName('Sigi'); assert.equal(Konto.kontoName(), 'Sigi'); assert.equal(F.punkte(), Infinity); assert.equal(F.punkteText(F.punkte()), '∞ Siegpunkte'); const siege = F.stats().siege;
+const { KATEGORIEN } = await import('../src/game/kosmetik.js'), gekauft = [];
+for (const [kat, k] of Object.entries(KATEGORIEN)) for (const s of k.liste) if (k.unlocks[s.id]?.preis) { assert.ok(F.kaufen(kat, s.id), s.id); gekauft.push([kat, s.id]); }
+for (const k of F.kisten()) while (F.kistenInhalt(k.id).offen.length) { const g = F.kisteOeffnen(k.id); assert.ok(g, k.id); gekauft.push([g.kat, g.s.id]); }
+F.uebernehmen(JSON.parse(JSON.stringify(F.profil()))); for (const [kat, id] of gekauft) assert.ok(F.gekauft(kat, id), 'verloren: ' + kat + ':' + id);
+assert.equal(F.punkte(), Infinity); assert.equal(F.stats().siege, siege, 'Siege bleiben echt'); Konto.abmelden(); F.setName('Sigi'); assert.ok(F.punkte() < Infinity, 'nach dem Abmelden vorbei');
 assert.ok(darfMesser('feldmesser', null) && darfMesser(ID, 'sigi') && !darfMesser(ID, 'sigi2') && !darfMesser(ID, null));
 
 // Host: nur das angemeldete Konto darf es zeigen
