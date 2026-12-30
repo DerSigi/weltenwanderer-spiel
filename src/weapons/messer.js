@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { toon } from '../world/materials.js';
 import { werkbank, spiegel, linie } from './baukasten.js';
+import { baueFlasche } from './flasche.js';
 
 const NEIGUNG = 68 * Math.PI / 180; // Klinge aus der Waagerechten aufgerichtet
 
@@ -71,7 +72,7 @@ const stoffe = new Map(), lichter = new WeakMap();
 /** Licht auf der Klinge beim Ansehen, je Material: farbe (linear), wert = (Ort des Streifens 0…1, dessen Stärke, Glut im Muster). */
 export function klingenLicht(mat) { let l = lichter.get(mat); if (!l) lichter.set(mat, l = { farbe: { value: new THREE.Color(0) }, wert: { value: new THREE.Vector3() } }); return l; }
 /** Muster mit eigenem Shader, je eines (fürs Vorzeichnen beim Laden) */
-export const messerProben = () => { const da = new Map(); for (const m of MESSER) { const g = MUSTER[m.muster]?.g; if (g && !da.has(g)) da.set(g, m.id); } return [...da.values()]; };
+export const messerProben = () => { const da = new Map(); for (const m of MESSER) { const g = MUSTER[m.muster]?.g ?? m.muster; if (g && !da.has(g)) da.set(g, m.id); } return [...da.values()]; };
 function klingenStoff(id) {
   if (stoffe.has(id)) return stoffe.get(id);
   const d = MUSTER[id], farben = [0, 1, 2, 3].map(i => new THREE.Color(d.f[i] ?? d.f[d.f.length - 1]));
@@ -246,6 +247,7 @@ export const MESSER = [
   M('kralle-drachenhaut', 'Krallenmesser Drachenschuppe', 'legendary', 'kralle', 'drachenhaut', 'Dem Drachen ist eine ausgefallen.', { griff: 0x0c1c14, metall: 0x3a8a5a }),
   M('machete-magma', 'Machete Magmaader', 'legendary', 'machete', 'lava', 'Die Risse glimmen noch.', { griff: 0x1a1210, metall: 0x8a4a2a }),
   M('kukri-magma', 'Haumesser Glutnest', 'legendary', 'kukri', 'lava', 'Frisch aus dem Krater.', { griff: 0x241410, metall: 0xa05a30 }),
+  M('wodkaflasche', 'Wodkaflasche Filmriss', 'legendary', 'flasche', 'glas', 'Eigentlich zum Zuschlagen. Beim Ansehen siegt der Durst.'), // Glas und Inhalt in flasche.js
   M('karambit-creator', 'Creator-Karambit Blue Gem', 'legendary', 'karambit', 'blaudiamant', 'Aus einem einzigen blauen Diamanten geschliffen. In der Klinge schläft ein Drache.', { griff: 0x15171c, metall: 0x8dbbe0 }), // nur für ein Konto, siehe NUR_FUER in src/net/skinIds.js
 ];
 export const messerById = (id) => MESSER.find(m => m.id === id) || MESSER[0];
@@ -254,6 +256,7 @@ const fertig = new Map();
 /** Neues Modell eines Messers (Geometrien und Materialien gemeinsam). userData.nah = Nahkampf, Untergruppe 'klinge' klappt um die x-Achse auf. */
 export function messerModell(id) {
   const d = messerById(id); let src = fertig.get(d.id);
+  if (!src && d.form === 'flasche') { const innen = baueFlasche(werkbank({ toon }), klingenLicht); innen.name = 'messer'; innen.rotation.x = NEIGUNG; src = new THREE.Group(); src.add(innen); src.userData = { name: d.name, nah: true, form: d.form, klappt: false, muzzle: [0, 0.17, -0.07] }; fertig.set(d.id, src); }
   if (!src) {
     const K = werkbank({ toon }), r = FORMEN[d.form](K, d.f), geo = r.g || r, innen = K.fertig(d.name, {}), blatt = new THREE.Mesh(geo, klingenStoff(d.muster)), kg = new THREE.Group();
     blatt.castShadow = blatt.receiveShadow = true; kg.name = 'klinge'; if (r.dreh) { const [v, y] = r.dreh; kg.position.set(0, y / 1000, -v / 1000); geo.translate(0, -y / 1000, v / 1000); }

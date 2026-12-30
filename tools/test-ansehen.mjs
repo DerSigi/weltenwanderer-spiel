@@ -1,6 +1,6 @@
 // Ansehen: jede Waffe und jedes Messer hat eine eigene, sauber endende Bewegung; Abbruch durch Schießen, Zielen, Nachladen, Hieb und Wechsel, im Sprint läuft sie weiter. Start: node tools/test-ansehen.mjs
 import assert from 'node:assert/strict'; import * as THREE from 'three';
-import { WAFFEN, Ansehen, ansehenTeilchen, ansehenTon } from '../src/game/ansehen.js'; import { WEAPON_IDS, waffenDef } from '../src/game/weapons.js'; import { MESSER } from '../src/weapons/messer.js'; import { createEgoWaffe } from '../src/game/egoWaffe.js';
+import { WAFFEN, Ansehen, ansehenTeilchen, ansehenTon } from '../src/game/ansehen.js'; import { WEAPON_IDS, waffenDef } from '../src/game/weapons.js'; import { MESSER } from '../src/weapons/messer.js'; import { pegel, pegelFuer } from '../src/weapons/flasche.js'; import { createEgoWaffe } from '../src/game/egoWaffe.js';
 const ids = [...WEAPON_IDS, ...MESSER.map(m => 'messer:' + m.id)], U = 2 * Math.PI, voll = (w) => Math.abs(w / U - Math.round(w / U)) < 1e-9;
 assert.deepEqual(Object.keys(WAFFEN).sort(), [...ids].sort(), 'genau ein Eintrag je Waffe und Messer');
 assert.equal(new Set(Object.values(WAFFEN).map(w => JSON.stringify([w.lage, w.frei, w.teile]))).size, ids.length, 'keine zwei gleich');
@@ -38,5 +38,10 @@ for (const id of ids) {
   const [, a] = bild({}); lauf(400); const [ruhe, b] = bild(S); assert.ok(weit(a, b) < 0.2, `${id}: im Sprint anders zu sehen`); lauf(Math.round(WAFFEN[id].d * 30) + 90, S); assert.equal(ego.siehtAn, false, id); assert.ok(weit(stand(), ruhe) < 0.03, id + ': nicht zurück in der Sprinthaltung');
   lauf(60, S); ego.ansehen(); lauf(20, S); lauf(20); assert.ok(ego.siehtAn, id + ': Anhalten bricht ab'); lauf(400);
 }
+// Wodkaflasche: wird beim Ansehen leer, danach kommt eine volle; bei Abbruch bleibt der Rest, nach einem Wechsel ist sie wieder voll. Der Inhalt behält in jeder Lage sein Volumen
+{ const id = 'messer:wodkaflasche', stand = () => pegel(ego.waffe.getObjectByName('wodka').material).hoehe.value, kappe = () => ego.waffe.getObjectByName('kappe').visible; ego.setWaffe(id, waffenDef(id), 30); lauf(120); const voll = stand(); assert.ok(voll > 0.5 && kappe());
+  ego.ansehen(); let min = 9, offen = 0; for (let t = 0; t < WAFFEN[id].d + 0.05; t += 1 / 60) { lauf(1); min = Math.min(min, stand()); if (!kappe()) offen += 1 / 60; } assert.ok(min < -1, 'nicht leer getrunken'); assert.ok(offen > 3, 'Kappe bleibt drauf'); lauf(120); assert.ok(Math.abs(stand() - voll) < 0.02 && kappe(), 'keine neue Flasche');
+  ego.ansehen(); lauf(60 * 4.6); ego.hieb('hieb'); lauf(200); assert.ok(kappe() && stand() < voll - 0.2 && stand() > -1, 'Rest nach Abbruch'); ego.setWaffe('grenzer', waffenDef('grenzer'), 30); lauf(60); ego.setWaffe(id, waffenDef(id), 30); lauf(150); assert.ok(Math.abs(stand() - voll) < 0.02, 'nach dem Wechsel nicht voll');
+  for (const o of [[0, 1, 0], [0, 0, 1], [0, 0, -1], [0, 0.6, -0.8]]) { let vor = -1.3; for (const s of [0, 0.1, 0.3, 0.5, 0.8, 1]) { const h = pegelFuer(s, new THREE.Vector3(...o)); assert.ok(h > vor && h <= 1.05, `Pegel ${o} ${s}: ${h}`); vor = h; } } }
 for (const w of Object.values(WAFFEN)) for (const [, , , art] of w.teilchen || []) { teile = 0; ansehenTeilchen(partikel, art, { x: 0, y: 0, z: 0 }); assert.equal(teile, 1, 'Teilchen ' + art); }
 assert.equal(new Ansehen().an, false); ansehenTon(null, 'fang'); console.log(`test-ansehen ok: ${WEAPON_IDS.length} Waffen, ${MESSER.length} Messer`); process.exit(0);

@@ -57,7 +57,7 @@ const MESSER_UNLOCKS = {
   'dolch-tiefsee': { preis: 5 }, 'falter-zuckerwatte': { kiste: 'klingen' }, 'kralle-purpurnebel': { kiste: 'klingen' }, 'kralle-vulkan': { kiste: 'klingen' }, 'feld-goldrausch': { siege: 25 }, 'karambit-creator': { nur: NUR_FUER['karambit-creator'] },
   'feld-bretterbude': { matches: 10 }, 'kukri-blank': { kills: 30 }, 'beil-metzgerei': { minuten: 120 }, 'machete-gestruepp': { level: 7 }, 'jagd-bienenstock': { preis: 2 }, 'klapp-platine': { preis: 2 },
   'dolch-marmorsaal': { preis: 2 }, 'feld-zuckerstange': { preis: 2 }, 'machete-koi': { preis: 3 }, 'kukri-sternenhimmel': { preis: 3 }, 'falter-oelfilm': { preis: 3 }, 'beil-marmorschwarz': { preis: 3 },
-  'kralle-drachenhaut': { preis: 5 }, 'machete-magma': { preis: 4 }, 'kukri-magma': { kiste: 'klingen' },
+  'kralle-drachenhaut': { preis: 5 }, 'machete-magma': { preis: 4 }, 'kukri-magma': { kiste: 'klingen' }, wodkaflasche: { preis: 5 },
 };
 const ordne = (unlocks, liste) => Object.keys(unlocks).map(id => liste.find(x => x.id === id)).filter(Boolean);
 
