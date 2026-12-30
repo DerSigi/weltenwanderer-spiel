@@ -38,7 +38,7 @@ export const HAUT_WAFFEN = ['stechling', 'flintbuechse', 'wespe', 'grenzer', 'dr
 export const MESSER_IDS = ['feldmesser', 'feld-nachtwache', 'feld-unterholz', 'jagd-dachbodenfund', 'klapp-hosentasche', 'jagd-wellenstahl', 'klapp-haerteofen',
   'dolch-raureif', 'falter-quecksilber', 'jagd-dschungelkatze', 'klapp-abendglut', 'dolch-spinnenkeller', 'falter-giftkueche',
   'kralle-wellenstahl', 'dolch-tiefsee', 'falter-zuckerwatte', 'kralle-purpurnebel', 'kralle-vulkan', 'feld-goldrausch', 'karambit-creator',
-  'feld-bretterbude', 'kukri-blank', 'beil-metzgerei', 'machete-gestruepp', 'jagd-bienenstock', 'klapp-platine', 'dolch-marmorsaal', 'feld-zuckerstange', 'machete-koi', 'kukri-sternenhimmel', 'falter-oelfilm', 'beil-marmorschwarz', 'kralle-drachenhaut', 'machete-magma', 'kukri-magma'];
+  'feld-bretterbude', 'kukri-blank', 'beil-metzgerei', 'machete-gestruepp', 'jagd-bienenstock', 'klapp-platine', 'dolch-marmorsaal', 'feld-zuckerstange', 'machete-koi', 'kukri-sternenhimmel', 'falter-oelfilm', 'beil-marmorschwarz', 'kralle-drachenhaut', 'machete-magma', 'kukri-magma', 'wodkaflasche'];
 // Spielerkarte (src/game/ausweis.js). Profilbilder: ein Porträt je Outfit und die eigenen Motive
 export const BANNER_IDS = ['feldweg', 'stahlblech', 'waldtarn', 'altholz', 'fjordlicht', 'auwald', 'kugelfang', 'tafelland', 'hinterhof', 'inselknast', 'blutmond',
   'grossstadt', 'siegesgold', 'warnband', 'stadttarn', 'wuestentarn', 'sattelleder', 'glaspyramide', 'karbon', 'glutriss', 'polarlicht'];

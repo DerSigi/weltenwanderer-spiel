@@ -58,7 +58,7 @@ function makeGlider(id, color = JACKE) {
 function messerSchau(id, gross = 5.2) {
   const m = messerModell(id), aussen = new THREE.Group(), kipp = new THREE.Group(), b = new THREE.Box3(), c = new THREE.Vector3();
   m.children[0].rotation.set(Math.PI / 2, 0, 0); kipp.add(m); m.updateMatrixWorld(true); b.setFromObject(m).getCenter(c); m.position.sub(c);
-  m.rotation.y = 0; kipp.rotation.set(0, Math.PI / 2, 0); const roll = new THREE.Group(); roll.rotation.z = -0.5; roll.add(kipp); aussen.add(roll); aussen.scale.setScalar(gross); return aussen;
+  m.rotation.y = 0; kipp.rotation.set(0, Math.PI / 2, 0); const roll = new THREE.Group(); roll.rotation.z = m.userData.form === 'flasche' ? Math.PI - 0.3 : -0.5; roll.add(kipp); aussen.add(roll); aussen.scale.setScalar(gross); return aussen;
 }
 
 /** Waffe mit Skin zum Anschauen: linke Seite nach vorn, die Mitte im Ursprung. id = Eintrag aus KATEGORIEN.waffe, laenge = Größe in m */

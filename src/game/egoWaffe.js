@@ -11,6 +11,7 @@ import { Ansehen, ansehenVon, ansehenTon, ansehenTeilchen } from './ansehen.js';
 import { Feder, Hueftschuss } from './hueftschuss.js';
 import { klingenLicht } from '../weapons/messer.js';
 import { createDrache } from './drache.js';
+import { createFlasche } from './austrinken.js';
 import { createSzene } from './satzSzenen.js';
 import { hautWerte, hautZeit, hautWelt } from '../weapons/haut.js';
 import { zierTeile, stelle } from '../weapons/zierrat.js';
@@ -176,7 +177,7 @@ export function createEgoWaffe({ camera, scene = null, modell = weaponModel, sou
   const faden = new THREE.Mesh(new THREE.CylinderGeometry(0.0006, 0.0006, 1, 5), new THREE.MeshStandardMaterial({ color: 0xd8dce0, roughness: 0.35 })); faden.visible = false; faden.frustumCulled = false; traeger.add(faden);
   const ton = (art) => ansehenTon(sound, art), teilchen = (art) => { // aus der Klinge bzw. der Waffe heraus
     const p = partikel?.(); if (!p || !gruppe.visible) return; const u = Math.random(), T = akt.T; akt.w.updateWorldMatrix(true, true);
-    if (akt.klingeN) pT.set(0, (Math.random() - 0.5) * 0.02, -0.01 - u * 0.11).applyMatrix4(akt.klingeN.matrixWorld); else if (art === 'strom' && T.magazin) pT.set((Math.random() - 0.5) * 0.03, -0.03 - u * 0.05, (Math.random() - 0.5) * 0.05).applyMatrix4(T.magazin.o.matrixWorld); else pT.set((Math.random() - 0.5) * 0.05, 0.03, 0.05 - (ans.t % 0.4) / 0.4 * 0.5 - u * 0.05).applyMatrix4(akt.w.matrixWorld);
+    if (akt.flasche?.ort(art, pT)) ; else if (akt.klingeN) pT.set(0, (Math.random() - 0.5) * 0.02, -0.01 - u * 0.11).applyMatrix4(akt.klingeN.matrixWorld); else if (art === 'strom' && T.magazin) pT.set((Math.random() - 0.5) * 0.03, -0.03 - u * 0.05, (Math.random() - 0.5) * 0.05).applyMatrix4(T.magazin.o.matrixWorld); else pT.set((Math.random() - 0.5) * 0.05, 0.03, 0.05 - (ans.t % 0.4) / 0.4 * 0.5 - u * 0.05).applyMatrix4(akt.w.matrixWorld);
     ansehenTeilchen(p, art, pT);
   };
   // Waffen-Skins: Szene je Satz, bewegliche Werte der Oberfläche und Zierteile (haut.js, zierrat.js, satzSzenen.js)
@@ -200,7 +201,7 @@ export function createEgoWaffe({ camera, scene = null, modell = weaponModel, sou
     const [wid, satz = null] = id.split('@'), w = modell(wid, def.auf, satz), a = def.nah ? analysiereMesser(w) : analysiere(w, def), T = waffenteile(w), ruhe = {};
     for (const n in T) { T[n].o.updateMatrix(); ruhe[n] = new THREE.Matrix4(); let p = T[n].o; ruhe[n].copy(p.matrix); while ((p = p.parent) && p !== w) { p.updateMatrix(); ruhe[n].premultiply(p.matrix); } ruhe[n].invert(); }
     w.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; o.frustumCulled = false; o.material = egoMaterial(o.material); } });
-    const e = { id, k, def, w, ...a, T, ruhe, off: def.nah ? { hip: new THREE.Vector3(0.15, -0.165, -0.4), sight: new THREE.Vector3(), auge: 0.4 } : weaponOffsets(w, def.zoom || 1), klinge: def.nah && w.userData.klappt ? w.getObjectByName('klinge') : null, klingeN: def.nah ? w.getObjectByName('klinge') : null, schenkel: def.nah ? w.getObjectByName('schenkel') : null }; if (def.nah) e.licht = klingenLicht(e.klingeN.children[0].material); if (e.schenkel) e.schenkelOrt = e.schenkel.position.clone(); if (ansehenVon(id).drache) drache ??= createDrache(gruppe);
+    const e = { id, k, def, w, ...a, T, ruhe, off: def.nah ? { hip: new THREE.Vector3(0.15, -0.165, -0.4), sight: new THREE.Vector3(), auge: 0.4 } : weaponOffsets(w, def.zoom || 1), klinge: def.nah && w.userData.klappt ? w.getObjectByName('klinge') : null, klingeN: def.nah ? w.getObjectByName('klinge') : null, schenkel: def.nah ? w.getObjectByName('schenkel') : null }; if (def.nah) e.licht = klingenLicht(e.klingeN.children[0].material); if (e.schenkel) e.schenkelOrt = e.schenkel.position.clone(); if (def.nah && w.userData.form === 'flasche') e.flasche = createFlasche(gruppe, w); if (ansehenVon(id).drache) drache ??= createDrache(gruppe);
     if (satz) {
       const l = new Set(); e.satz = satz; e.zierA = []; e.glas = [];
       w.traverse(o => { if (o.name === 'zierA' && !o.userData.rechts) e.zierA.push(o); if (!o.isMesh) return; if (o.material.name?.startsWith('haut')) l.add(o.material); else e.glas.push(o); });
@@ -209,7 +210,7 @@ export function createEgoWaffe({ camera, scene = null, modell = weaponModel, sou
     speicher.set(k, e); return e;
   }
   function einsetzen(e) {
-    ans.ende(true); leuchte(); faden.visible = false; if (akt) { akt.w.position.set(0, 0, 0); akt.w.quaternion.identity(); traeger.remove(akt.w); } akt = e; wdef = e?.def ?? null; laden.stop(); rZ.null(); rX.null(); rY.null(); rR.null(); hs.setze(e && !e.def.nah ? e.id.split('@')[0] : null, e?.def.sound); schussT = 9; zufall = 0; nahB = null; links.gruppe.visible = !e?.def.nah;
+    ans.ende(true); leuchte(); faden.visible = false; akt?.flasche?.ruhe(); e?.flasche?.neu(); if (akt) { akt.w.position.set(0, 0, 0); akt.w.quaternion.identity(); traeger.remove(akt.w); } akt = e; wdef = e?.def ?? null; laden.stop(); rZ.null(); rX.null(); rY.null(); rR.null(); hs.setze(e && !e.def.nah ? e.id.split('@')[0] : null, e?.def.sound); schussT = 9; zufall = 0; nahB = null; links.gruppe.visible = !e?.def.nah;
     if (e) { if (e.def.nah) sound?.messer?.('ziehen'); traeger.add(e.w); laden.port.copy(e.port); laden.def = e.def; }
   }
   function leuchte() { const l = akt?.licht; if (!l) return; const f = ans.def?.licht?.farbe; if (f) l.farbe.value.setRGB(f[0], f[1], f[2]); l.wert.value.set(ans.lauf[0], ans.an ? ans.lauf[1] : 0, ans.an ? ans.glut : 0); }
@@ -350,8 +351,9 @@ export function createEgoWaffe({ camera, scene = null, modell = weaponModel, sou
       // Ellbogen bleiben am Körper, die Unterarme folgen den Händen
       traeger.updateMatrix(); m2.copy(traeger.matrix).invert();
       const stossZ = klemm(rZ.x + (nah ? 0 : H[5]), 0, 0.12) * frei; // Ellbogen geben beim Rückstoß nach
-      ellR.set(0.27 + stossZ * 0.4 + (kurz ? 0.05 : -0.01) * ziel - spr * 0.02, -0.42 - (kurz ? 0.08 * ziel : 0) - unten * 0.2, (kurz ? 0.10 - 0.12 * ziel : 0.10) + stossZ * 0.8).applyMatrix4(m2); ellL.set(-0.22 - (kurz ? 0.04 * ziel : 0), -0.43 - (kurz ? 0.06 * ziel : 0) - unten * 0.2, kurz ? 0.02 - 0.05 * ziel : -0.06).applyMatrix4(m2);
+      ellR.set(0.27 + stossZ * 0.4 + (kurz ? 0.05 : -0.01) * ziel - spr * 0.02, -0.42 - (kurz ? 0.08 * ziel : 0) - unten * 0.2, (kurz ? 0.10 - 0.12 * ziel : 0.10) + stossZ * 0.8); if (seh) e.flasche?.ellbogen(ans, ellR); ellR.applyMatrix4(m2); ellL.set(-0.22 - (kurz ? 0.04 * ziel : 0), -0.43 - (kurz ? 0.06 * ziel : 0) - unten * 0.2, kurz ? 0.02 - 0.05 * ziel : -0.06).applyMatrix4(m2);
       rechts.setze(hR, ellR, nah ? 1.3 : 0.95); links.setze(hL, ellL);
+      e.flasche?.update(dt, ans);
       if (e.satz) hautSetzen(e, dt); if (szenen.size) szeneZeigen(e);
     },
     /** Mündung im Weltraum. */

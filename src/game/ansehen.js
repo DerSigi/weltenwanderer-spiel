@@ -13,6 +13,7 @@
 // Neue Waffe oder neues Messer: Eintrag unten, tools/test-ansehen.mjs prüft ihn. Ansehen: node tools/ansehen-bilder.mjs <ordner> [id …]
 import { ART } from './effekte.js';
 import { satzAblauf } from './ansehenSaetze.js';
+import { AUSTRINKEN } from './austrinken.js';
 
 const PI = Math.PI, U = 2 * PI;
 const MITTE = [0, -0.03, 0.012], GRIFF = [0, -0.055, 0.02]; // Drehpunkte am Messer: Schwerpunkt, Griffmitte
@@ -147,6 +148,7 @@ export const WAFFEN = {
     auf: [[0.5, 0], [0.64, 0.9], [3.8, 0.9], [4.06, 0]], rechts: [[0.9, 1.45, 'spitze'], [3.55, 3.95, 'griff']], licht: { farbe: [1.5, 1, 0.3], glut: [[1.5, 0], [1.7, 0.45], [3.4, 0.6], [4.2, 0.2], [5, 0]], lauf: [[4.5, 0, 0], [4.6, 0.05, 2], [5.2, 1, 2], [5.35, 1.1, 0]] },
     ton: [[0.62, 'wirbel'], [0.9, 'wirbel'], [1.25, 'wirbel'], [1.6, 'pling'], [1.8, 'glitzern'], [2.7, 'glitzern'], [4.05, 'fang'], [4.6, 'pling']], teilchen: [[0.6, 1.6, 40, 'gold'], [1.6, 1.7, 500, 'gold'], [1.7, 3.6, 70, 'gold'], [4.6, 5.2, 40, 'gold']] },
 };
+WAFFEN['messer:wodkaflasche'] = AUSTRINKEN;
 // Neuere Messer: Bewegung eines Messers gleicher Seltenheit, ruhiger oder weiter ausgeführt und mit eigenem Licht.
 // k = Zeitdehnung (ab 1), w = Ausschlag der Armbewegung; die Ruhelage am Anfang und Ende bleibt. teilchen: Art ersetzen, null = keine.
 function abwandlung(von, k, w, { farbe, teilchen } = {}) {
@@ -268,6 +270,13 @@ export function ansehenTon(s, art) {
     case 'kick': k(180, 0.08, 0.5, 'lowpass', 1); k(1100, 0.03, 0.2, 'bandpass', 1.2); break;
     case 'schwung': [196, 247, 294, 330].forEach((f, i) => { bz(f, 0.13, 'triangle', 0.035, 1, i * 0.15 + (i % 2) * 0.04); k(5200, 0.03, 0.08, 'highpass', 1, i * 0.15); }); break;
     case 'riss': b(160, 0.9, 'sawtooth', 0.02, 4); b(1200, 0.8, 'sine', 0.018, 0.4); for (let i = 0; i < 6; i++) k(900 + i * 500, 0.2, 0.09, 'bandpass', 1.2, i * 0.08); break;
+    // Wodkaflasche (austrinken.js)
+    case 'plopp': b(240, 0.07, 'sine', 0.22, 2.6); k(900, 0.05, 0.4, 'bandpass', 2); k(4200, 0.12, 0.07, 'highpass', 0.8, 0.02); break;
+    case 'spucken': k(2600, 0.07, 0.25, 'bandpass', 0.9); k(700, 0.05, 0.2, 'lowpass', 1); break;
+    case 'schluck': b(150, 0.11, 'sine', 0.2, 0.55); k(420, 0.09, 0.34, 'bandpass', 5); k(760, 0.06, 0.24, 'bandpass', 8, 0.13); k(560, 0.07, 0.24, 'bandpass', 8, 0.2); break;
+    case 'aah': for (let i = 0; i < 7; i++) k(1500 - i * 110, 0.2, 0.07 - i * 0.006, 'bandpass', 1.4, i * 0.09); break;
+    case 'ruelps': for (let i = 0; i < 13; i++) { const f = 105 - i * 2.4 + Math.random() * 16; bz(f, 0.07, 'sawtooth', 0.055 * Math.sin((i + 1.5) / 15 * PI), 0.86, i * 0.045); k(430 - i * 12, 0.06, 0.2 * Math.sin((i + 1) / 14 * PI), 'bandpass', 2.5, i * 0.045); } break;
+    case 'scherben': k(5200, 0.05, 0.3, 'highpass', 0.8); for (let i = 0; i < 11; i++) k(3400 + Math.random() * 4200, 0.05, 0.2 * (1 - i / 13), 'bandpass', 9, i * 0.028 + Math.random() * 0.03); break;
     case 'hieb': s.messer?.('hieb'); break;
     default: s.reloadStep?.(art);
   }
@@ -290,6 +299,9 @@ export function ansehenTeilchen(p, art, { x, y, z }) {
     case 'gift': s(q(0.03), w(0, 0.08), q(0.03), w(0.6, 1.1), 0.01, w(0.03, 0.05), 1, -0.04, 0.14, 0.5, 0.16, 0.18, ART.RAUCH, 0, 1); break;
     case 'gifttropfen': s(0, -0.05, 0, 0.6, 0.003, 0.0028, 0, 3.5, 0.15, 0.9, 0.2, 0.9, ART.TROPFEN, 0.01); break;
     case 'blasen': { const g = w(0.0014, 0.0045); s(q(0.05), w(0.08, 0.24), q(0.05), w(0.6, 1.4), g, g * 1.5, 0.8, -0.08, 0.35, 0.6, 0.9, 0.5, ART.TROPFEN); break; }
+    case 'perlen': { const g = w(0.0016, 0.0042); s(q(0.012), w(0.03, 0.09), q(0.012), w(0.16, 0.34), g, g * 1.2, 0.5, 0, 0.75, 0.9, 1, 0.55, ART.TROPFEN); break; }
+    case 'spritzer': s(q(0.16), w(0.02, 0.3), q(0.16), w(0.2, 0.4), w(0.0012, 0.0028), 0.001, 1, 4, 0.75, 0.88, 1, 0.8, ART.TROPFEN, 0.01); break;
+    case 'neige': s(0, 0, 0, 0.5, 0.003, 0.0028, 0, 4, 0.8, 0.92, 1, 0.95, ART.TROPFEN, 0.012); break;
     case 'eis': s(q(0.5), w(-0.2, 0.4), q(0.5), w(0.3, 0.7), w(0.0012, 0.003), 0.0008, 2, 1.6, 0.9, 1.15, 1.4, 0.9, ART.SPLITTER, 0, 6); break;
     case 'hauch': s(q(0.06), w(0, 0.09), q(0.06), w(0.6, 1.1), 0.014, w(0.05, 0.08), 1.5, -0.02, 0.75, 0.85, 0.95, 0.16, ART.RAUCH, 0, 0.8); break;
     case 'rost': s(q(0.12), w(-0.05, 0.12), q(0.12), w(0.4, 0.7), w(0.0008, 0.002), 0.0008, 1, 3.5, 0.45, 0.17, 0.06, 0.9, ART.BROCKEN); break;
