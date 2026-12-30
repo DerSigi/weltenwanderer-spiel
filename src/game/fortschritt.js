@@ -13,6 +13,7 @@ import { leererStand, punkteAus, tagesWechsel, aufgabenFuer, melde } from '../ne
 import { anbauen, cleanAufbau, aufsaetzeFuer, freieAufsaetze, freiAb, AUFSAETZE } from './aufsaetze.js';
 import { mergeBelohnung, punkteAusClan } from '../net/clanAufgaben.js';
 import { zaehleOrt } from '../net/orte.js';
+import { ENDLOS_PUNKTE } from '../net/skinIds.js';
 
 // EP pro Ereignis
 export const EP = { minute: 10, match: 100, kill: 50, zombie: 10, sieg: 250 };
@@ -67,7 +68,9 @@ export function stats() {
   return { ...data, minuten: Math.floor(data.sekunden / 60), level: s.stufe, stufe: s };
 }
 
-export const punkteText = (n) => (n === 1 ? '1 Siegpunkt' : `${n} Siegpunkte`);
+/** Punktestand als Zahl für die Anzeige, ohne Ende ein ∞ */
+export const punkteZahl = (n = punkte()) => (n === Infinity ? '∞' : String(n));
+export const punkteText = (n) => (n === 1 ? '1 Siegpunkt' : `${punkteZahl(n)} Siegpunkte`);
 const BED = {
   level: (n) => `Stufe ${n}`, minuten: (n) => n >= 60 ? `${n / 60} Std. spielen` : `${n} Min. spielen`,
   matches: (n) => `${n} Runden spielen`, kills: (n) => `${n} Eliminierungen`, siege: (n) => n === 1 ? '1 Sieg' : `${n} Siege`,
@@ -75,8 +78,8 @@ const BED = {
 const preisVon = (kat, id) => KATEGORIEN[kat]?.unlocks[id]?.preis || 0;
 /** Was ein Eintrag aus kauf gekostet hat: 'skin:x' den Preis der Ware, 'skin:x@star' den der Kiste, 'satz:x@18' den dabei stehenden (er hängt davon ab, was man schon hatte). */
 const kosten = (k) => { const [ware, kiste] = k.split('@'); if (ware.startsWith('satz:')) return Math.max(0, Math.floor(+kiste) || 0); return kiste ? kisteById(kiste)?.preis || 0 : preisVon(...ware.split(':')); };
-/** Siegpunkte, die noch auszugeben sind. Auf zwei Geräten getrennt Gekauftes kann mehr kosten als verdient, dann bleibt es bei 0. */
-export const punkte = () => Math.max(0, data.siege + punkteAus(data.auf) + punkteAusClan(data.clan) - kauf.reduce((s, k) => s + kosten(k), 0));
+/** Siegpunkte, die noch auszugeben sind. Auf zwei Geräten getrennt Gekauftes kann mehr kosten als verdient, dann bleibt es bei 0. Infinity für die Konten in ENDLOS_PUNKTE. */
+export const punkte = () => ENDLOS_PUNKTE.includes(profilKey(kontoName())) ? Infinity : Math.max(0, data.siege + punkteAus(data.auf) + punkteAusClan(data.clan) - kauf.reduce((s, k) => s + kosten(k), 0));
 let besitz = null, besitzVon = null; // Käufe als Menge, damit 150 Waffen-Skins nicht jedes Mal die ganze Liste durchsuchen
 export const gekauft = (kat, id) => {
   if (besitzVon !== kauf) { besitzVon = kauf; besitz = new Set(kauf.map(k => k.split('@')[0])); }

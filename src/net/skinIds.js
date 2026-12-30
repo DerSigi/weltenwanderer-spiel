@@ -49,6 +49,8 @@ export const TITEL_IDS = ['neuling', 'weltenwanderer', 'kistenknacker', 'frischl
   'legende', 'spaetzuender', 'dauerlaeufer', 'sammelwut', 'frontschwein', 'knochenbrecher', 'unverwuestlich', 'dreierpack', 'dorfaeltester', 'grossmeister', 'snackpause', 'nur-gucken', 'mama-ruft', 'kein-plan', 'erst-kaffee', 'buschbewohner', 'heimwerker', 'dachschaden', 'gratis-loot', 'hauptfigur', 'campingurlauber', 'lag-schuld', 'chef-vom-dienst', 'beruflich-hier', 'unbezahlbar'];
 /** Einzelstücke: Messer → Konto (Schlüssel wie profilKey), das es als einziges besitzt. Alle anderen sehen es nur im Spiel in dessen Hand, nie in Spind, Shop oder Fortschritt. */
 export const NUR_FUER = { 'karambit-creator': 'sigi' };
+/** Konten (Schlüssel wie profilKey), denen die Siegpunkte nie ausgehen. Zählt nur angemeldet, Siege und Ranglisten bleiben echt. */
+export const ENDLOS_PUNKTE = ['sigi'];
 /** Darf dieses Konto (profilKey des angemeldeten Namens, null = Gast) das Messer führen? */
 export const darfMesser = (id, konto) => !Object.hasOwn(NUR_FUER, id) || NUR_FUER[id] === konto;
 // Stücke aus der Werkstatt heißen 'w-…' und stehen nicht in den Listen. Wer eines nicht kennt, sieht die Grundfigur.

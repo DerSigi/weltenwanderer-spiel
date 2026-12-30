@@ -1391,7 +1391,7 @@ function verarbeiten(m) {
     case 'end': {
       game.phase = 'end'; game.endInfo = m; const won = m.team != null && m.team === me.team && me.inMatch;
       if (me.inMatch && !musik.schluss(won, ![...remotes.values()].some(r => r.inMatch && r.team === me.team)) && won) sound.win();
-      if (won) { fortschritt(Fortschritt.addSieg(game.spielart, game.map)); aufgabe({ was: 'sieg', art: game.spielart }); toast(`+1 Siegpunkt, du hast jetzt ${Fortschritt.punkte()} für den Shop`, '#f5a623'); }
+      if (won) { fortschritt(Fortschritt.addSieg(game.spielart, game.map)); aufgabe({ was: 'sieg', art: game.spielart }); toast(`+1 Siegpunkt, du hast jetzt ${Fortschritt.punkteZahl()} für den Shop`, '#f5a623'); }
       if (me.inMatch) { partnerMerken(); partnerBuchen(won); }
       menue.close('aktion'); chat.schliessen(); rundenEnde(won, m);
       // Team-Modi: erst das Siegerteam mit seinen Posen, dann die Tabelle
